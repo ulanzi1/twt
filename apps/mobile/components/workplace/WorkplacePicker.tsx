@@ -34,14 +34,20 @@
 //     branch: a failed refetch of page 1 moves the same count but shows the OTHER `search_error` line and unmounts this child, so its
 //     effect cannot run — ⛔ a re-check in its body, ⛔ an effect in the picker body (it would fire for a line that is not rendered).
 //   Counter-only deps (⛔ `t`, ⛔ the words): a language switch must not re-speak a standing line.
+// ── STORY 13.9 — TWO MORE CALLERS ────────────────────────────────────────────────────────────────────────────────────
+//   · a FIELD WORKER filling in for someone (`port`): the reads, the save, what a failure says and the words are the caller's; ⛔ a fork;
+//   · the person's own step opened on what a worker filled in (`initial`): once the districts have answered it opens on the date step, or —
+//     when the drafted choice no longer fits the list — on the district list with one line saying why (`openingFor`, `lib/workplace.ts`).
+//   Life Events and an ordinary signup pass neither and behave as before.
 // ── ⛔ The workplace is ⛔ never shown to anyone else; this screen names ⛔ a death, a claim or the people asked about one.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ScrollView } from 'react-native'
 
 import { FlashList } from '@shopify/flash-list'
 import { useQueryClient } from '@tanstack/react-query'
-import type { WorkplaceSummaryWire } from '@twt/contracts'
+import type { PostingUpdateRequest, WorkplaceSummaryWire } from '@twt/contracts'
+import type { TranslateParams } from '@twt/i18n'
 import { Button, H2, Input, Paragraph, Spinner, Text, View, XStack, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
@@ -53,16 +59,18 @@ import {
   buildListedRequest,
   EMPTY_ANSWER,
   isPlausibleTypedText,
+  openingFor,
   parseStartDate,
   refusalCopyKey,
   type WorkplaceAnswer,
   type WorkplaceAnswerKind,
+  type WorkplacePrefill,
 } from '../../lib/workplace'
 import { useWorkplaceT } from '../../lib/workplace-i18n'
 import { lifeEventsDeathReportedKey } from '../../lib/death-report-copy'
 import { invalidateKnownPeoplePrompts } from '../known-people/known-people-cache'
 import { AnnouncedText, useAnnounceOnChange } from '../peer-request/announce'
-import { useWorkplaceDistrictsQuery, useWorkplaceSearchQuery, workplaceKeys } from './useWorkplaceQueries'
+import { useWorkplaceDistrictsQuery, useWorkplaceSearchQuery, workplaceKeys, type WorkplaceReads } from './useWorkplaceQueries'
 
 type Phase = 'district' | 'kind' | 'search' | 'typed' | 'date'
 
@@ -73,6 +81,21 @@ export interface WorkplacePickerProps {
   readonly onSaved: () => void
   /** A transfer can be cancelled; the signup step cannot (AC5 — ⛔ skippable). */
   readonly onCancel?: () => void
+  /** Story 13.9 — another session reads and saves (a field worker, for the person). Absent ⇒ the member's own. */
+  readonly port?: WorkplacePort
+  /** Story 13.9 — open on this answer. Read ONCE, when the districts first answer: mount the picker after the draft has loaded. */
+  readonly initial?: WorkplacePrefill
+  /** Shown above the first heading of every phase but the search (Story 13.9: whose words these are). */
+  readonly note?: ReactNode
+}
+
+/** Story 13.9 — see `port`. `save` owns its own invalidations; `failure` its words. */
+export interface WorkplacePort {
+  readonly reads: WorkplaceReads
+  readonly words: (key: string, params?: TranslateParams) => string
+  readonly save: (body: PostingUpdateRequest, idempotencyKey: string) => Promise<void>
+  /** `listMoved` — the list changed under the person: the cached districts and search are dropped.  */
+  readonly failure: (err: unknown) => { readonly text: string; readonly listMoved: boolean }
 }
 
 /** `value`, settled for `ms` (the search box's debounce). */
@@ -87,10 +110,11 @@ function useDebounced<T>(value: T, ms: number): T {
 
 const ERROR_COLOR = '#C0392B'
 
-export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePickerProps) {
-  const t = useWorkplaceT()
+export function WorkplacePicker({ submitLabel, onSaved, onCancel, port, initial, note }: WorkplacePickerProps) {
+  const own = useWorkplaceT()
+  const t: typeof own = port ? (key, params) => port.words(key, params) : own
   const queryClient = useQueryClient()
-  const districts = useWorkplaceDistrictsQuery()
+  const districts = useWorkplaceDistrictsQuery(port?.reads)
 
   const [phase, setPhase] = useState<Phase>('district')
   const [answer, setAnswer] = useState<WorkplaceAnswer>(EMPTY_ANSWER)
@@ -102,11 +126,14 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
   // No-list Pariwar (SW7): the free-text box + the retirement toggle.
   const [freeDistrict, setFreeDistrict] = useState('')
   const [freeRetired, setFreeRetired] = useState(false)
+  // Story 13.9 — where to open waits for the districts' answer; `noLongerFits` — the drafted choice is not on the list any more.
+  const [opened, setOpened] = useState(initial === undefined)
+  const [noLongerFits, setNoLongerFits] = useState(false)
   // ONE key per ANSWER: a retry of the same answer replays; a changed answer is a new save.
   const keyRef = useRef<{ body: string; key: string } | null>(null)
 
   const searchKind = answer.kind === 'school' || answer.kind === 'office' ? answer.kind : null
-  const search = useWorkplaceSearchQuery(phase === 'search' ? answer.district : null, phase === 'search' ? searchKind : null, debouncedQuery)
+  const search = useWorkplaceSearchQuery(phase === 'search' ? answer.district : null, phase === 'search' ? searchKind : null, debouncedQuery, port?.reads)
 
   useAnnounceOnChange(phase === 'district' ? null : t(phaseTitleKey(phase, answer.kind), { district: answer.district ?? '' }), { skipInitial: true })
 
@@ -134,6 +161,11 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
     setBusy(true)
     setError(null)
     try {
+      if (port) {
+        await port.save(body, keyRef.current.key)
+        onSaved()
+        return
+      }
       await memberAuth.lifeEventsUpdatePosting(body, { idempotencyKey: keyRef.current.key })
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: workplaceKeys.all }),
@@ -146,6 +178,15 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
       ])
       onSaved()
     } catch (e) {
+      if (port) {
+        const f = port.failure(e)
+        setError(f.text)
+        if (f.listMoved) {
+          void queryClient.invalidateQueries({ queryKey: port.reads.districtsKey })
+          void queryClient.invalidateQueries({ queryKey: port.reads.searchKey(null, null, '').slice(0, 4) })
+        }
+        return
+      }
       // Story 6.38 (DL19): a claim filed for this member's death refuses the change — the `common` line (⛔ a workplace word).
       const deathKey = lifeEventsDeathReportedKey(e)
       if (deathKey !== null) {
@@ -195,11 +236,31 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
     )
   }
 
+  // Story 13.9 — the first answer of the districts read decides where the filled-in choice opens (React's set-state-during-render form: this
+  // render is thrown away and repeated at once, so nothing is painted on the wrong step).
+  if (!opened && initial !== undefined) {
+    const o = openingFor(initial, districts.data)
+    setOpened(true)
+    setPhase(o.phase)
+    setAnswer(o.answer)
+    setFreeDistrict(o.freeDistrict)
+    setFreeRetired(o.freeRetired)
+    setNoLongerFits(o.noLongerFits)
+    return null
+  }
+  const lead = (
+    <>
+      {note ?? null}
+      {noLongerFits ? <AnnouncedText text={t('prefill_no_longer_listed')} testID="workplace-prefill-changed" /> : null}
+    </>
+  )
+
   if (!districts.data.hasList) {
     const body = buildDistrictOnlyRequest(freeDistrict, freeRetired)
     return (
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <YStack gap="$4" px="$6" py="$6" bg="$background">
+          {lead}
           <H2 accessibilityRole="header">{t('step_title')}</H2>
           <Paragraph color="$colorPress">{t('no_list_intro')}</Paragraph>
           <Text>{t('district_label')}</Text>
@@ -250,6 +311,7 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
     return (
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
         <YStack gap="$3" px="$6" py="$6" bg="$background">
+          {lead}
           <H2 accessibilityRole="header">{t('step_title')}</H2>
           <Paragraph color="$colorPress">{t('step_intro')}</Paragraph>
           <Text fontWeight="500">{t('district_prompt')}</Text>
@@ -264,7 +326,8 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
                 accessibilityLabel={district}
                 theme={answer.district === district ? 'accent' : undefined}
                 justify="flex-start"
-                onPress={() => choose({ ...EMPTY_ANSWER, district }, 'kind')}
+                // Story 13.9 (AC9) — a filled-in date survives another district; an ordinary caller starts over, as before.
+                onPress={() => choose({ ...EMPTY_ANSWER, ...(initial ? { dateText: answer.dateText } : {}), district }, 'kind')}
               >
                 {district}
               </Button>
@@ -296,10 +359,13 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
       { kind: 'not_listed', key: 'not_listed', next: 'typed' },
       { kind: 'retired', key: 'retired', next: 'date' },
     ]
+    // Story 13.9 — a filled-in date is the day they STARTED, or the day they RETIRED: it never crosses from one question to the other.
+    const dateStillMeans = (kind: WorkplaceAnswerKind): boolean => initial === undefined || (kind === 'retired') === initialRetired(initial)
     const prompt = t('kind_prompt', { district: answer.district ?? '' })
     return (
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
         <YStack gap="$3" px="$6" py="$6" bg="$background">
+          {note ?? null}
           <H2 accessibilityRole="header">{prompt}</H2>
           {/* ⛔ `accessible`, ⛔ a label (see the district group) — the H2 is the group's name. */}
           <YStack gap="$2" accessibilityRole="radiogroup">
@@ -315,7 +381,7 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
                 py="$3"
                 onPress={() => {
                   setQuery('')
-                  choose({ kind: o.kind, workplace: null, typedName: '', typedPlace: '' }, o.next)
+                  choose({ kind: o.kind, workplace: null, typedName: '', typedPlace: '', ...(dateStillMeans(o.kind) ? {} : { dateText: '' }) }, o.next)
                 }}
               >
                 {t(o.key)}
@@ -411,7 +477,7 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
               (R2-3). The button is held while the rows are the previous `q`'s (`hasNextPage` would be THEIRS). */}
           {search.hasNextPage && search.isFetchNextPageError ? (
             <YStack flex={1} gap="$2">
-              <SearchMoreError errorCount={search.errorUpdateCount} />
+              <SearchMoreError errorCount={search.errorUpdateCount} text={t('search_error')} />
               <Button
                 accessibilityRole="button"
                 disabled={search.isFetchingNextPage}
@@ -494,6 +560,7 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <YStack gap="$3" px="$6" py="$6" bg="$background">
+        {note ?? null}
         <Text color="$colorPress">{t('chosen_label')}</Text>
         <Text fontWeight="600" accessibilityRole="text">
           {chosen}
@@ -536,17 +603,19 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel }: WorkplacePic
  * again whenever the query's `errorUpdateCount` moves while it stays mounted (a Retry that failed again). Counter-only deps — ⛔ `t` /
  * the words. ⛔ A body re-check: the caller renders it only while the Show-more failure is the one showing.
  */
-function SearchMoreError({ errorCount }: { errorCount: number }) {
-  const t = useWorkplaceT()
+function SearchMoreError({ errorCount, text }: { errorCount: number; text: string }) {
   useEffect(() => {
-    announce(t('search_error'))
+    announce(text)
   }, [errorCount])
   return (
     <Text fontSize="$2" color={ERROR_COLOR} accessibilityRole="alert" testID="workplace-search-more-error">
-      {t('search_error')}
+      {text}
     </Text>
   )
 }
+
+/** Whether the filled-in answer's date is a retirement. */
+const initialRetired = (initial: WorkplacePrefill): boolean => initial.request.choice === 'retired'
 
 /** The phase's spoken title (announced on a phase change — ⛔ a navigation event fires). */
 function phaseTitleKey(phase: Phase, kind: WorkplaceAnswerKind | null): string {

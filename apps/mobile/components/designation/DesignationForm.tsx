@@ -45,9 +45,21 @@ export interface DesignationFormProps {
   readonly onEdit?: () => void
   /** A line shown under the title (Life Events' saved line); the step passes none. */
   readonly status?: ReactNode
+  /**
+   * Story 13.9 — another session saves (a field worker, for the person): ⛔ a value of the member's own is read. The WORDS stay these
+   * (`-633` Q4 B: the same in a worker's draft); only what a refusal of the draft itself says is the caller's.
+   */
+  readonly port?: DesignationPort
+  /** Story 13.9 (AC9) — what a worker filled in: the SECOND choice, used only when the person's own read answers "none" and the field is untouched. */
+  readonly draft?: { readonly value: string; readonly mark: ReactNode } | undefined
 }
 
-export function DesignationForm({ submitLabel, onSaved, onEdit, status }: DesignationFormProps) {
+export interface DesignationPort {
+  readonly save: (designation: string, idempotencyKey: string) => Promise<void>
+  readonly failure: (err: unknown) => string
+}
+
+export function DesignationForm({ submitLabel, onSaved, onEdit, status, port, draft }: DesignationFormProps) {
   const t = useDesignationT()
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,6 +67,9 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
   // Bumped by EVERY set of the line, the same words included — ⛔ by a clear.
   const [errorSet, setErrorSet] = useState(0)
   const touched = useRef(false)
+  // Story 13.9 — the person has ⛔ designation of their own (their read answered so); and whether the field holds the worker's text.
+  const [ownIsNone, setOwnIsNone] = useState(false)
+  const [fromDraft, setFromDraft] = useState(false)
   // The field's text NOW (an async answer closes over an old render's `value`), and whether the form is still on screen.
   const latest = useRef('')
   const mounted = useRef(false)
@@ -69,10 +84,12 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
 
   // Prefill a returning person's value — only while the field is untouched.
   useEffect(() => {
+    if (port) return undefined
     let cancelled = false
     memberAuth
       .lifeEventsDesignation()
       .then((res) => {
+        if (!cancelled && res.designation === null) setOwnIsNone(true)
         if (cancelled || touched.current || res.designation === null) return
         latest.current = res.designation
         setValue(res.designation)
@@ -86,6 +103,15 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
       cancelled = true
     }
   }, [])
+
+  const draftValue = draft?.value
+  useEffect(() => {
+    if (!ownIsNone || draftValue === undefined || touched.current || latest.current !== '') return
+    latest.current = draftValue
+    setValue(draftValue)
+    setFromDraft(true)
+    setError(null)
+  }, [ownIsNone, draftValue])
 
   // Counter-only deps (⛔ `error`, ⛔ `t`): the body reads this render's line; it runs on mount too, where `error` is null.
   useEffect(() => {
@@ -131,10 +157,19 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
     // An earlier save's "updated" line must ⛔ stand beside this one's refusal.
     onEdit?.()
     try {
+      if (port) {
+        await port.save(value, keyRef.current.key)
+        if (current()) onSaved(value)
+        return
+      }
       const res = await memberAuth.lifeEventsUpdateDesignation({ designation: value }, { idempotencyKey: keyRef.current.key })
       if (current()) onSaved(res.designation ?? value)
     } catch (e) {
       if (!current()) return
+      if (port) {
+        showError(port.failure(e))
+        return
+      }
       const { key, namespace } = designationErrorKey(e)
       showError(t(key, undefined, { namespace }))
     } finally {
@@ -147,6 +182,7 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
       <YStack gap="$4" px="$6" py="$6" bg="$background">
         <H2 accessibilityRole="header">{t('title')}</H2>
         {status ?? null}
+        {fromDraft ? (draft?.mark ?? null) : null}
         <Paragraph accessibilityRole="text">{t('body')}</Paragraph>
         <Paragraph color="$colorPress" accessibilityRole="text">
           {t('retired_hint')}

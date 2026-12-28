@@ -260,6 +260,21 @@ export default function FieldWorkerHomeScreen() {
                 <Text>{t('home.visits_open')}</Text>
               </Button>
             </YStack>
+            {/* Story 13.9 (QE12 A, QE13 A) — from the LIVE answer only, ⛔ the saved copy: offline, nothing behind it works. */}
+            {home.data?.canStartRegistrations === true ? (
+              <Button
+                height="auto"
+                minH={FIELD_TOUCH_TARGET}
+                py="$2"
+                noTextWrap
+                accessibilityRole="button"
+                accessibilityLabel={t('home.registrations')}
+                onPress={() => router.push('/(field-worker)/field-worker/registrations')}
+                testID="field-worker-open-registrations"
+              >
+                <Text>{t('home.registrations')}</Text>
+              </Button>
+            ) : null}
             <Button
               theme="accent"
               style={{ minHeight: FIELD_TOUCH_TARGET }}

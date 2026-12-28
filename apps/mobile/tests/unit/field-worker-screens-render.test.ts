@@ -264,6 +264,26 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
   const writeSnapshot = (writtenAt: Date) =>
     mock.store.set('field-worker-home:w-1', JSON.stringify({ writtenAt: writtenAt.toISOString(), data: { district: 'Saved District', code: '111111' } }))
 
+  it('Story 13.9 — the way to the registrations shows from a LIVE answer that says so, and never from the saved copy (QE12 A, QE13 A)', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', canStartRegistrations: true })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    fireEvent.click(screen.getByTestId('field-worker-open-registrations'))
+    expect(mock.push).toHaveBeenCalledWith('/(field-worker)/field-worker/registrations')
+    expect([...mock.store.values()].join()).not.toContain('canStartRegistrations')
+    cleanup()
+    mock.me.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-offline')).toBeInTheDocument()
+    expect(screen.queryByTestId('field-worker-open-registrations')).toBeNull()
+    cleanup()
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', canStartRegistrations: false })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.queryByTestId('field-worker-open-registrations')).toBeNull()
+  })
+
   it('the live answer: greeting, district, the code with a digit-by-digit label; the snapshot is written', async () => {
     mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
     renderIn(createElement(HomeScreen))

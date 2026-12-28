@@ -24,6 +24,7 @@
   "typed_hint": "Do not enter a phone number.",
   "started_label": "When did you start working here?",
   "retired_label": "When did you retire?",
+  "prefill_no_longer_listed": "What was filled in is no longer on the list. Please choose again.",
   "date_hint": "DD-MM-YYYY",
   "date_invalid": "Please enter a real date as DD-MM-YYYY, not in the future and not before 1950.",
   "chosen_label": "Your workplace",

@@ -26,7 +26,10 @@ import {
   type FieldWorkerVisitItem,
   type FieldWorkerVisitView,
   type FieldWorkerVisitsPageResult,
+  type RegistrationSectionBodies,
+  type WorkplaceSearchParams,
 } from '@twt/api-client'
+import type { RegistrationDraftStartBody, RegistrationDraftWriteResponse, RegistrationDraftsPage, WorkplaceDistrictsResponse, WorkplaceSearchResponse } from '@twt/contracts'
 
 import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from './with-timeout'
 import {
@@ -104,6 +107,21 @@ export const fieldWorkerApi = {
   completeVisit: (visitId: string, metPeople: number, key: string): Promise<{ visit: FieldWorkerVisitItem }> =>
     workerCall((c) => c.completeVisit(visitId, { metPeople }, key)),
   cancelVisit: (visitId: string, key: string): Promise<{ visit: FieldWorkerVisitItem }> => workerCall((c) => c.cancelVisit(visitId, key)),
+  /** Story 13.9 — the registrations this worker starts for people: the list (names and which sections are filled, ⛔ what they hold) … */
+  registrations: (cursor?: string): Promise<RegistrationDraftsPage> => workerCall((c) => c.registrations(cursor)),
+  /** … and the writes, one Idempotency-Key per payload (`useRegistrationWrite`). */
+  startRegistration: (body: RegistrationDraftStartBody, key: string): Promise<RegistrationDraftWriteResponse> => workerCall((c) => c.startRegistration(body, key)),
+  saveRegistrationSection: <S extends keyof RegistrationSectionBodies>(
+    draftId: string,
+    section: S,
+    body: RegistrationSectionBodies[S],
+    key: string,
+  ): Promise<RegistrationDraftWriteResponse> => workerCall((c) => c.saveRegistrationSection(draftId, section, body, key)),
+  stopRegistration: (draftId: string, key: string): Promise<unknown> => workerCall((c) => c.stopRegistration(draftId, key)),
+  /** The Pariwar's listed workplaces, on the WORKER's session (the picker's reads). */
+  registrationDistricts: (): Promise<WorkplaceDistrictsResponse> => workerCall((c) => c.registrationWorkplaceDistricts()),
+  registrationWorkplaces: (params: WorkplaceSearchParams, opts: { signal?: AbortSignal }): Promise<WorkplaceSearchResponse> =>
+    workerCall((c) => c.registrationWorkplaces(params, opts)),
   /** The worker's Pariwar choice (public — the select token; ⛔ the 401 retry: there is no session yet). */
   selectPariwar: (selectToken: string, pariwarId: string): Promise<FieldWorkerSession> =>
     withTimeout(client.selectPariwar(selectToken, pariwarId), CALL_TIMEOUT_MS),

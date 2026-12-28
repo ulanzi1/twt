@@ -100,6 +100,47 @@ export function buildDistrictOnlyRequest(district: string, isRetirement: boolean
   return { choice: 'district_only', district: d, isRetirement }
 }
 
+/** Story 13.9 — an answer someone else filled in: the request as it would be sent, and the listed workplace as it is NOW (`null` — another
+ *  kind of answer, or a workplace that has left the list). */
+export interface WorkplacePrefill {
+  readonly request: PostingUpdateRequest
+  readonly summary: WorkplaceSummaryWire | null
+}
+
+export interface WorkplaceOpening {
+  readonly phase: 'district' | 'date'
+  readonly answer: WorkplaceAnswer
+  readonly freeDistrict: string
+  readonly freeRetired: boolean
+  /** The filled-in choice is not on the list any more: one line says so, and the person chooses again. */
+  readonly noLongerFits: boolean
+}
+
+/**
+ * Where the picker opens on a filled-in answer, once the districts read has answered (Story 13.9, AC9). The search step cannot be opened: the
+ * request alone names neither a district nor a kind. A date is kept wherever there is one.
+ */
+export function openingFor(prefill: WorkplacePrefill, list: { readonly hasList: boolean; readonly items: ReadonlyArray<{ readonly district: string }> }): WorkplaceOpening {
+  const { request, summary } = prefill
+  const district = request.choice === 'workplace' ? (summary?.district ?? null) : request.district
+  const isRetired = request.choice === 'retired' || (request.choice === 'district_only' && request.isRetirement === true)
+  const dateText = request.choice === 'district_only' ? '' : toDisplayDate(request.startedOn)
+  const at = (phase: 'district' | 'date', answer: Partial<WorkplaceAnswer>, noLongerFits: boolean): WorkplaceOpening => ({
+    phase,
+    answer: { ...EMPTY_ANSWER, dateText, ...answer },
+    freeDistrict: district ?? '',
+    freeRetired: isRetired,
+    noLongerFits,
+  })
+  // ⛔ List: the free-text box, whatever was chosen; only a `district_only` answer was made for it.
+  if (!list.hasList) return at('district', {}, request.choice !== 'district_only')
+  const listed = district !== null && list.items.some((i) => i.district === district)
+  if (request.choice === 'district_only' || !listed) return at('district', {}, true)
+  if (request.choice === 'workplace') return at('date', { district, kind: summary!.kind, workplace: summary }, false)
+  if (request.choice === 'retired') return at('date', { district, kind: 'retired' }, false)
+  return at('date', { district, kind: 'not_listed', typedName: request.typedName, typedPlace: request.typedPlace ?? '' }, false)
+}
+
 /** The 409 the route answers while the SAME Idempotency-Key is still being served (`handlers.ts` `updatePosting`). */
 const IN_PROGRESS_CODE = 'life_events.idempotency_in_progress'
 

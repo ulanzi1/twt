@@ -451,6 +451,15 @@ scope:
     - apps/mobile/lib/field-worker-visits-snapshot.ts
     - apps/mobile/lib/field-worker-visits-cache.ts
     - apps/mobile/lib/field-worker-visit-form.ts
+    # ⭐ Story 13.9 (Task 7) — the registrations a worker starts for people: the list, the start, one registration, one part of it.
+    - apps/mobile/app/(field-worker)/field-worker/registrations/index.tsx
+    - apps/mobile/app/(field-worker)/field-worker/registrations/start.tsx
+    - apps/mobile/app/(field-worker)/field-worker/registrations/draft.tsx
+    - apps/mobile/app/(field-worker)/field-worker/registrations/section.tsx
+    - apps/mobile/components/field-worker/RegistrationFrame.tsx
+    - apps/mobile/components/field-worker/useWorkerRegistrations.ts
+    - apps/mobile/lib/worker-registration.ts
+    - apps/mobile/lib/registration-draft-cache.ts
     - apps/mobile/lib/future-date.ts
     - apps/mobile/components/field-worker/WorkerPariwarSelect.tsx
     - apps/mobile/components/settings/SignOutEntry.tsx

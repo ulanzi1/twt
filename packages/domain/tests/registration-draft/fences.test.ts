@@ -48,14 +48,18 @@ describe('Story 13.9 — fences', () => {
   const words = (code: string): string => code.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ');
 
   it('no health question, field or answer anywhere a worker writes a draft (I1)', () => {
-    const files = [
+    const roots = [
       'packages/domain/src/registration-draft',
       'packages/domain/src/schema/registration_drafts.ts',
       'packages/contracts/src/registration-drafts',
       'apps/api/src/modules/field-worker-self/registrations.ts',
       'apps/mobile/app/(field-worker)/field-worker/registrations',
-    ].flatMap(sources);
-    expect(files.length).toBeGreaterThan(5);
+      'apps/mobile/components/field-worker',
+      'apps/mobile/lib/worker-registration.ts',
+    ];
+    // A root that moved away would be skipped in silence.
+    expect(roots.filter((r) => sources(r).length === 0)).toEqual([]);
+    const files = roots.flatMap(sources);
     expect(files.filter((f) => HEALTH.test(words(codeOnly(readFileSync(f, 'utf8'))))).map(rel)).toEqual([]);
     expect(HEALTH.test(words('const medicalForm = 1'))).toBe(true);
     const columns = [registrationDrafts, registrationDraftRefusals, registrationDraftSmsSends].flatMap((t) => Object.keys(getTableColumns(t)));

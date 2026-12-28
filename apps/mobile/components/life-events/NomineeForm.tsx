@@ -23,7 +23,7 @@
 // longer matches what the mark was confirmed for), ⛔ held in this component, because a remount (a pick on the other slot, a
 // stale reload, a resumed draft) used to reset it (code review 2026-10-24).
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 // Story 6.18 (AC12) — the SHARED English-script predicate from `@twt/contracts`.
 // ⚠⚠ `isEnglishScriptName(x)`, ⛔ NOT `ENGLISH_NAME_REGEX.test(x.trim())` (code review 2026-09-20).
 // Three clients each hand-rolled that call. It gives the same answer today, but only by coincidence
@@ -101,10 +101,17 @@ export interface NomineeFormProps {
    * ⛔ named by a claim — V11); a kept mark shows and can be removed either way. `onFind` opens the find screen for a rank.
    */
   link?: { readonly canFind: boolean; readonly onFind: (rank: NomineeRank) => void }
+  /** Story 13.9 — another speaker's wording for a `nominees.*` key (a field worker asks ABOUT the person); `undefined` ⇒ the shared line. */
+  words?: (key: string) => string | undefined
+  /** Story 13.9 — a refusal is SPOKEN too (the worker's screens speak every state); Life Events' `link` implies it. */
+  spokenErrors?: boolean
+  /** Story 13.9 — shown right under the title (whose words the form opened with). */
+  note?: ReactNode
 }
 
 export function NomineeForm(props: NomineeFormProps) {
-  const t = useT()
+  const shared = useT()
+  const t = (key: string): string => props.words?.(key) ?? shared(key)
   const lt = useNomineeLinkT()
   const [inlineError, setInlineError] = useState<string | null>(null)
   // A sequence, so a REPEATED identical refusal is spoken again (the `AnnouncedText` key — see the error line below).
@@ -223,6 +230,7 @@ export function NomineeForm(props: NomineeFormProps) {
   return (
     <YStack gap="$4" px="$6" py="$6" bg="$background">
       <H2 accessibilityRole="header">{props.title}</H2>
+      {props.note ?? null}
       <Paragraph color="$colorPress" accessibilityRole="text">
         {props.intro}
       </Paragraph>
@@ -343,7 +351,7 @@ export function NomineeForm(props: NomineeFormProps) {
       {props.link && notice ? <AnnouncedText key={notice.seq} text={notice.text} color="$color" /> : null}
 
       {shownError ? (
-        props.link ? (
+        props.link || props.spokenErrors ? (
           // Life Events: SHOWN and SPOKEN on iOS too (a bare `alert` role / live region is Android-only — `announce.tsx`).
           <AnnouncedText key={`${errorSeq}:${shownError}`} text={shownError} kind="error" color="#C0392B" />
         ) : (

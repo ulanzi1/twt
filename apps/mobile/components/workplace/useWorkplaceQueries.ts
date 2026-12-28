@@ -13,7 +13,8 @@
 //   data is ⛔ never written to the cache, so the `gcTime: 0` marker still covers everything persisted.
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import type { WorkplaceKindWire } from '@twt/contracts'
+import type { WorkplaceSearchParams } from '@twt/api-client'
+import type { WorkplaceDistrictsResponse, WorkplaceKindWire, WorkplaceSearchResponse } from '@twt/contracts'
 
 import { memberAuth } from '../../lib/member-api'
 import { useSession } from '../../lib/session-context'
@@ -29,36 +30,52 @@ export const workplaceKeys = {
   history: (pariwarId: string | undefined, memberId: string | undefined) => ['workplace', pariwarId, memberId, 'history'] as const,
 }
 
+/**
+ * Story 13.9 — whose session reads the list: absent ⇒ the member's own. A field worker filling in for someone reads it on THEIR session, so the
+ * calls, the keys and what enables them come together (TR17: a picker left on the member's `enabled` loads for ever in the worker's app).
+ * ⚠ `searchKey` keeps the district and the kind at indexes 4 and 5 (`placeholderData` below reads them there).
+ */
+export interface WorkplaceReads {
+  readonly enabled: boolean
+  readonly districtsKey: readonly unknown[]
+  readonly searchKey: (district: string | null, kind: WorkplaceKindWire | null, q: string) => readonly unknown[]
+  readonly districts: () => Promise<WorkplaceDistrictsResponse>
+  readonly search: (params: WorkplaceSearchParams, opts: { signal?: AbortSignal }) => Promise<WorkplaceSearchResponse>
+  /** The caller's own cache rules, over the ones below (a worker's phone keeps nothing: `REGISTRATION_DRAFT_QUERY_OPTIONS`). */
+  readonly options: Readonly<Record<string, unknown>>
+}
+
 /** The Pariwar's LISTED districts + whether it has a list at all (`hasList: false` ⇒ the free-text box — SW7). */
-export function useWorkplaceDistrictsQuery() {
+export function useWorkplaceDistrictsQuery(reads?: WorkplaceReads) {
   const { session } = useSession()
   return useQuery({
-    queryKey: workplaceKeys.districts(session?.pariwarId, session?.memberId),
-    queryFn: () => memberAuth.workplaceDistricts(),
-    enabled: Boolean(session?.pariwarId),
+    queryKey: reads?.districtsKey ?? workplaceKeys.districts(session?.pariwarId, session?.memberId),
+    queryFn: () => (reads ? reads.districts() : memberAuth.workplaceDistricts()),
+    enabled: reads ? reads.enabled : Boolean(session?.pariwarId),
     staleTime: 10 * 60 * 1000,
+    ...reads?.options,
   })
 }
 
+const OWN_SEARCH: Pick<WorkplaceReads, 'search'> = { search: (params, opts) => memberAuth.workplaceSearch(params, opts) }
+
 /** One district's listed schools or offices, searched SERVER-side, page by page (SW4). */
-export function useWorkplaceSearchQuery(district: string | null, kind: WorkplaceKindWire | null, q: string) {
+export function useWorkplaceSearchQuery(district: string | null, kind: WorkplaceKindWire | null, q: string, reads?: WorkplaceReads) {
   const { session } = useSession()
   return useInfiniteQuery({
-    queryKey: workplaceKeys.search(session?.pariwarId, session?.memberId, district, kind, q),
+    queryKey: reads?.searchKey(district, kind, q) ?? workplaceKeys.search(session?.pariwarId, session?.memberId, district, kind, q),
     queryFn: ({ pageParam, signal }) =>
-      memberAuth.workplaceSearch(
-        { district: district!, kind: kind!, q, ...(pageParam !== undefined ? { cursor: pageParam } : {}) },
-        { signal },
-      ),
+      (reads ?? OWN_SEARCH).search({ district: district!, kind: kind!, q, ...(pageParam !== undefined ? { cursor: pageParam } : {}) }, { signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled: Boolean(session?.pariwarId) && district !== null && kind !== null,
+    enabled: (reads ? reads.enabled : Boolean(session?.pariwarId)) && district !== null && kind !== null,
     // The previous `q`'s rows stay (dimmed — `isPlaceholderData`) while the next ones load (R2-8).
     // The previous rows stay ONLY across a change of `q` in the SAME district and kind — another district's rows would
     // otherwise show, dimmed, until the new page lands (fix-diff review R2-8b). The key: [...,'search', district, kind, q].
     placeholderData: (previousData, previousQuery) =>
       previousQuery !== undefined && previousQuery.queryKey[4] === district && previousQuery.queryKey[5] === kind ? previousData : undefined,
     ...TRANSIENT,
+    ...reads?.options,
   })
 }
 

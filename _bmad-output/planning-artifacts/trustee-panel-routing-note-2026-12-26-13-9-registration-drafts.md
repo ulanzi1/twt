@@ -1,6 +1,10 @@
 # Trustee Panel — when a field worker starts someone's registration: what each side is told, what is kept, and who is credited (fourteen questions)
 
-> **Status: SENT 2026-12-26** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `30888cc07` (the
+> **Status: VERSION 2, WRITTEN 2026-12-29, ⛔ NOT RESENT YET** (BigDev resends the whole note and says when). It replaces the version sent on 26 December: questions 8, 11, 13
+> and 14 say more than they did (BigDev: *"Just edit the panel note, I will resend the same note"*). No question, option letter or suggestion changed. ⛔ Ruled yet. The version sent on
+> 26 December is kept at `68024d1f7` (`30888cc07` before the branch was rebased on 2026-12-29).
+>
+> **Status of version 1: SENT 2026-12-26** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `30888cc07` (the
 > version reported ready; E4 re-run after the send, all as stated). ⛔ Ruled yet. This status line was added AFTER the send — it was never shown to the Panel.
 >
 > **Status (as written): WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev read the Hindi in questions 6 and 11 on 2026-12-26: *"yes fine"*. Written for Story 13.9 under decision
@@ -19,6 +23,19 @@ limits on a worker, the on/off switch, and that a worker cannot open saved detai
 >
 > ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
 > ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+
+---
+
+# What changed since the note you received on 26 December
+
+If you have already read it, only these four places are new. The questions, the options and our suggestions are the same.
+
+- **Question 8:** if the person had pressed Continue, more than their number stays with us: also every screen they had already sent on, although the worker typed it.
+- **Question 11:** if the person has already recorded another worker's code, that code stays, and the worker who started the registration is not credited.
+- **Question 13:** before Continue, whoever holds the number also sees which parts were filled in and the day.
+- **Question 14:** sometimes we cannot tell whether the text arrived. The worker's list then says so.
+
+If you have already answered from the first note, please tell us whether your answers to these four stand.
 
 ---
 
@@ -44,7 +61,8 @@ them a member.
 - **Q5 — which day counts:** it matters only when the worker is suspended or ended between starting the draft and the teacher pressing Continue.
 - **Q6 — the photo sentence:** today it says only two officers see the ID photos. That is untrue if a field worker took them.
 - **Q7 — which District Admin:** the worker and the teacher can belong to different districts.
-- **Q8 — after "This wasn't me":** to press it, a person must sign in, and signing in itself leaves their number with us.
+- **Q8 — after "This wasn't me":** to press it, a person must sign in, and signing in itself leaves their number with us. If they had pressed Continue first, the screens they
+  had already sent on stay too, even where the worker typed them.
 - **Q10 — someone who got stuck:** anyone who has signed in even once already has a record, so a worker cannot start a draft for them.
 - **Q11 — Continue:** pressing it can earn the worker money, and lets the worker follow how the joining goes.
 - **Q12 — a change of mind:** once Continue records the worker as the helper, that record cannot be removed.
@@ -127,10 +145,13 @@ Today: *"Only the District Admin for your district and the Pariwar Admin see the
 
 ## Q8 — What stays with the Trust about a person who pressed "This wasn't me"?
 
+The draft itself is always deleted at once. This asks about the rest. **Before Continue**, that is only the number they signed in with. **After Continue**, it is also every screen they had already
+checked and sent on: their name, date of birth, workplace, designation or nominees, although the worker typed them.
+
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Their sign-in stays** (their number, and nothing they did not send themselves), **and the screen says so plainly.** | No worker can start another registration on that number. They can still join later by themselves. | The Trust keeps the number of someone who said no, with no end date. The number cannot be used to register them as a field worker. |
-| **B** | **Delete that too, when they press the button.** | Nothing is left. | New work. The same number could be used, and texted, again the next day. |
+| **A** | **Their sign-in stays** (their number, and, after Continue, any screen they had already sent on), **and the screen says so plainly.** | No worker can start another registration on that number. They can still join later by themselves. | The Trust keeps the number of someone who said no, with no end date; after Continue it also keeps the details they had sent on, including nominees, who are other people. The number cannot be used to register them as a field worker. |
+| **B** | **Delete that too, when they press the button.** | Nothing is left: not the number, and not what they had sent on. | New work. The same number could be used, and texted, again the next day. |
 
 **Our reading:** **A** — **because** it is what stops a second unwanted registration. *Built this way until you answer.*
 
@@ -154,9 +175,12 @@ Today: *"Only the District Admin for your district and the Pariwar Admin see the
 
 ## Q11 — What is a person told before they press Continue?
 
+If the person has already recorded **another** worker's code, that first code stays, as it does today. The worker who started this registration is then not credited, sees nothing of the joining,
+and the line below is left out because it would be untrue.
+
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | *"If you continue, {name} is recorded as having helped you register. They will see your name and how your joining is going: the steps done, the day you join and whether the fee is paid."* — *"आगे बढ़ने पर दर्ज होगा कि {name} ने रजिस्ट्रेशन में आपकी मदद की। वे आपका नाम और यह देख सकेंगे कि आपका जुड़ना कहाँ तक पहुँचा: पूरे हुए चरण, जुड़ने का दिन और शुल्क दिया गया है या नहीं।"* | They know who will see what. | **It does not say that the worker may be paid for this.** |
+| **A** | *"If you continue, {name} is recorded as having helped you register. They will see your name and how your joining is going: the steps done, the day you join and whether the fee is paid."* — *"आगे बढ़ने पर दर्ज होगा कि {name} ने रजिस्ट्रेशन में आपकी मदद की। वे आपका नाम और यह देख सकेंगे कि आपका जुड़ना कहाँ तक पहुँचा: पूरे हुए चरण, जुड़ने का दिन और शुल्क दिया गया है या नहीं।"* | They know who will see what. | **It does not say that the worker may be paid for this.** It also leaves out two details you have allowed the worker to see: how the identity check stands, and how many days are left to pay the fee. |
 | **B** | **A, plus:** *"The Trust may pay them for this."* — *"इसके लिए ट्रस्ट उन्हें भुगतान कर सकता है।"* | They also know the worker may earn from it. | A person may hesitate over a worker who really did help. |
 
 **Our reading:** **A** — **because** someone who types a worker's code today is not told about pay either; one rule for both is fairer. If you prefer B, tell us whether that screen
@@ -173,7 +197,8 @@ should say it too.
 
 ## Q13 — A worker mistypes the number, and a stranger opens the draft. What do they see before pressing Continue?
 
-After Continue, whoever holds the number sees everything typed: date of birth, workplace, nominees and, later, the ID photos.
+**Before Continue**, whoever holds the number sees the worker's name, the day, and which parts were filled in (for example "nominees"), but not what was typed. **After Continue** they see
+everything typed: date of birth, workplace, nominees and, later, the ID photos. This asks whether the typed name is also shown before Continue.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
@@ -186,9 +211,11 @@ answer.*
 
 ## Q14 — The text could not be sent. Does the draft stay?
 
+Sometimes the text company refuses the text, and sometimes it reports that the text did not arrive, or never tells us. Your answer covers all three.
+
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **It stays.** The worker's list says *"We could not send the text. Please ask the person to sign in to the app."*, and we are alerted. | They still see everything when they sign in. | **It departs from your ruling** of one text for each registration. A worker acting in bad faith is the only one who knows the person was not told. |
+| **A** | **It stays.** The worker's list says *"We could not send the text. Please ask the person to sign in to the app."* When we cannot tell whether it arrived, the list says *"The text may not have arrived. Please ask the person to sign in to the app."* We are alerted when it was refused or we were never told. | They still see everything when they sign in. | **It departs from your ruling** of one text for each registration. A worker acting in bad faith is the only one who knows the person was not told. |
 | **B** | **It ends at once.** | Nobody's details are held without a text. | Honest work is lost whenever the text company has a fault. |
 
 **Our reading:** **A** — **because** most failures will be faults, not bad faith. *Built this way until you answer.*
@@ -217,6 +244,8 @@ answer.*
 - **Earlier versions of this question:** the 21 November note on drafts and the 27 November follow-up, both answered. Neither raised these fourteen.
 - **Corrected before writing:** (1) we had recorded that your half of this was finished; it was finished only for the questions you had been asked. (2) An earlier draft of Q2 treated A as if it
   simply followed your ruling; it narrows it, and the table now says so. (3) An earlier draft of Q11 did not mention that the worker may be paid; option B was added for that.
+- **Corrected after the first sending (29 December):** the first note gave only the number as the cost of Q8 A; that was true before Continue and too little after it. It also did not say what
+  happens when another worker's code is already recorded (Q11), what is shown before Continue (Q13), or that we sometimes cannot tell whether a text arrived (Q14).
 - **Still uncertain:** (1) whether the law lets the Trust hold these details, or send this text, before the person agrees: that is counsel's, not asked here, and it also holds go-live.
   (2) How often numbers are mistyped, or texts fail: nothing is live and there is no data. (3) The Hindi lines are proposals: BigDev has read them; the words are yours to approve.
 
@@ -226,7 +255,7 @@ answer.*
 
 A field worker sits with a teacher and fills in the form; the teacher finishes it on their own phone. We suggest: give a worker one neutral line when a number cannot be used (1); on day 30
 delete the draft but not what the teacher confirmed themselves (2); count the worker's credit from the day the teacher presses Continue (5); tell the truth about who saw the ID cards (6);
-tell the worker's own District Admin about a "This wasn't me", or the Pariwar Admin if there is none (7); keep the number of someone who refused, and say so (8); do not let workers step into a
+tell the worker's own District Admin about a "This wasn't me", or the Pariwar Admin if there is none (7); keep the number of someone who refused, and anything they had already sent on, and say so (8); do not let workers step into a
 joining already begun, for now (10); tell the teacher what Continue does (11); give no credit and no view to a worker the teacher disowned (12); show the typed name first, so an honest stranger
 stops (13); and keep a draft when its text fails (14). Three confirms: the new permission (3), hiding details from the worker sooner than you asked (4), and leaving a refusal unexplained to
 the worker (9). If this section and the evidence below disagree, the evidence is the record.
@@ -236,7 +265,7 @@ the worker (9). If this section and the evidence below disagree, the evidence is
 
 # EVIDENCE — for the record, ⛔ not for the meeting
 
-Question numbers here are the same as PQ1–PQ14 in Story 13.9 (`_bmad-output/implementation-artifacts/13-9-field-worker-assisted-registration-draft.md`, v1.3).
+Question numbers here are the same as PQ1–PQ14 in Story 13.9 (`_bmad-output/implementation-artifacts/13-9-field-worker-assisted-registration-draft.md`, v1.3; for version 2 of this note, v2.0).
 
 ## E1 — What is already ratified, verbatim
 
@@ -271,6 +300,9 @@ Question numbers here are the same as PQ1–PQ14 in Story 13.9 (`_bmad-output/im
 ## E3 — What the code does (traced; nothing of the draft itself is built)
 
 - **8, 10:** signing up creates the person's record at sign-in, before any step: `signupCreate` writes the `members` and `member_identities` rows in one transaction.
+- **8, after Continue:** each screen is sent through the ordinary joining steps, so it is stored as the person's own; pressing "This wasn't me" deletes the draft, ⛔ those records. Nothing in the
+  system deletes an unfinished registration today.
+- **11:** a member has at most one recorded code; a different one is refused (`attribution.already_recorded`, `apps/api/src/modules/member-attribution/handlers.ts`).
 - **12:** the application may only read and add worker-code records, ⛔ change or delete them (migration `0027`: `GRANT SELECT, INSERT`).
 - **6:** the sentence quoted is the one on the consent screen today (`kyc_documents.consent_who`).
 - **11:** the screen where a person types a worker's code today says only *"It does not change your membership."*; nothing about pay (`signup.assisted.body`).
@@ -288,5 +320,6 @@ grep -n "consent_who" packages/i18n/locales/en/common.json      # the sentence o
 grep -n "signup.assisted.body" packages/i18n/locales/en/common.json      # nothing about pay
 grep -nE "GRANT .*member_attribution" packages/domain/migrations/*.sql      # one line: SELECT, INSERT
 grep -nE "createMember|insertMember|projectMemberState" apps/api/src/modules/auth/member/signup.handlers.ts      # the record made at sign-in
+grep -n "attribution.already_recorded" apps/api/src/modules/member-attribution/handlers.ts      # at least 1
 grep -rlE "registration_drafts|REGISTRATION_DRAFTS_ENABLED" packages apps --include=*.ts --include=*.sql --exclude-dir=node_modules      # EMPTY is expected: not built
 ```

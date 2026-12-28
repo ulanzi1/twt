@@ -9774,6 +9774,10 @@ without paying), and presses Submit — only Submit makes them a member. After s
 > ⭐ **2026-12-26** ([`2026-12-26-661`](../../.decision-log.md#decision-2026-12-26-661), author-commit): **split in two.** This story is everything except the ID photos; the PAN, the
 > masked Aadhaar and the selfie are Story 13.9a below. One sign-in factor stays, and the worker can never read back what they saved. The draft also asks the person's designation,
 > required, in the words Story 3.20 shipped ([`2026-12-24-633`](../../.decision-log.md#decision-2026-12-24-633) Q2 A, Q4 B). Fourteen questions are with the Panel (go-live, ⛔ the build).
+>
+> ⭐ **2026-12-29** ([`2026-12-29-709`](../../.decision-log.md#decision-2026-12-29-709), Trustee-ratified): all fourteen ruled A. On "This wasn't me" the officer is also told the person's name and mobile number, deleted on day 30
+> ([`2026-12-29-710`](../../.decision-log.md#decision-2026-12-29-710)); a worker the
+> person disowns gets no credit and no longer sees them (Story 13.5 must leave them out).
 
 ### Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
 

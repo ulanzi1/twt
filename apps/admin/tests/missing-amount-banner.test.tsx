@@ -70,7 +70,8 @@ describe('Story 7.20 — the line on every page', () => {
     show();
     const b = await banner();
     await waitFor(() => expect(b.querySelectorAll('li')).toHaveLength(2));
-    const [first, second] = [...b.querySelectorAll('li')] as [HTMLElement, HTMLElement];
+    const [first, second] = Array.from(b.querySelectorAll('li'));
+    if (!first || !second) throw new Error('two lines expected');
     expect(first).toHaveTextContent('Asha $& Sahyog has no contribution amount yet. No drive can be approved until one is set. Open the contribution amount page');
     expect(first.querySelector('a')).toHaveAttribute('href', `/p/${P(1)}/pool-fixed-amount`);
     expect(second).toHaveTextContent('Deep has no contribution amount yet. No drive can be approved until one is set. Someone with a role in this Pariwar who may set the amount must do it.');

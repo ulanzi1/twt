@@ -14,7 +14,9 @@
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import { ApiError, isOutcomeUnknown, type FixedAmountScheduleResult } from '../../api/client.js';
+import type { PoolFixedAmountScheduleEntry } from '@twt/contracts';
+
+import { ApiError, isOutcomeUnknown } from '../../api/client.js';
 import {
   attemptKey,
   FIXED_AMOUNT_VERSION_CONFLICT,
@@ -104,7 +106,7 @@ function FirstAmount({ pariwarId, show, newestVersion, first, saved, laterSave, 
   saved: number | null;
   /** This person has since saved something else on this page: what is said here about the first amount is old. */
   laterSave: boolean;
-  onSaved: (entry: FixedAmountScheduleResult['entry']) => void;
+  onSaved: (entry: PoolFixedAmountScheduleEntry) => void;
 }): ReactElement {
   const [amount, setAmount] = useState('');
   /** The amount the second press sends, which is the one its question shows; `null` before the first press. */

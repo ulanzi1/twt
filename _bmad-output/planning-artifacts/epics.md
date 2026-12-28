@@ -5447,6 +5447,8 @@ So that members are only ever asked for an amount the Trust chose.
 **When** those who may set the amount set the first one (two trustees, `2026-12-27-673`, once Story 7.21 is built)
 **Then** it can start at once: the 90 days apply to changes, not to the first amount
 
+> *2026-12-28 (built, `2026-12-28-696`, `-697`):* the first amount is an act of its own, `POST /api/v1/p/:pariwarId/admin/pool-fixed-amount/first`. It takes an amount and no date, is refused when an amount is in force, and closes any change scheduled ahead. Row 7.21 adds the second trustee to it, as to the other two.
+
 ### Story 7.21: Two Trustees Decide the Contribution Amount `[GOVERNANCE]`
 
 > Added 2026-12-26 by BigDev (`2026-12-26-670` item 5, narrowed by `2026-12-26-671`). **RULED `2026-12-27-673` (Q1 A, Q2 A)**; the criteria follow the ruling. Due before the first real Pariwar is created. Comes after Story 11b.24, which adds the version check this story keeps.

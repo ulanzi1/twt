@@ -17917,6 +17917,8 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
   emergency route cannot be used in production yet: the code for administrators is not delivered (deferral R4). Whether staging or production sets the
   value outside the repository was not checked. ⭐ Trigger: provisioning the first real Pariwar.
   - *Appended 2026-12-26:* OWNED by row `7-20` (`2026-12-26-670`): the default is removed and a Pariwar starts with no amount. Still open until that row lands.
+  - *Appended 2026-12-28:* **Closed by Story 7.20**, built on its branch; it takes effect when that branch lands. `POOL_GENESIS_FIXED_AMOUNT_INR` is read nowhere,
+    a new Pariwar has no amount, a drive cannot be approved until one is set, and the first one starts at once. A Pariwar that already has ₹500 keeps it.
 
 ## Deferred from: code review of 11b-24-settings-change-conflicts-and-audit-links.md (2026-12-27, HEAD c19eee177)
 

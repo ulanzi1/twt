@@ -412,9 +412,8 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   // Story 2.6 — T&C version registry trustee write surface (tenant-scoped;
   // audit-or-throw create + approve, gated on tc.publish / tc.approve).
   registerTermsModule(app, deps);
-  // Story 7.5 — trustee fixed-amount schedule surface (FR-15): GET the schedule + effective amount,
-  // POST a standard (90-day-notice) change (pool.fixed_amount_set), POST an emergency adjustment
-  // override (pool.fixed_amount_emergency, step-up-gated). Fires the member-notification scaffolding seam.
+  // Story 7.5 / 7.21 — the contribution amount (FR-15): one trustee enters a change, a different one approves it (an emergency: both with a
+  // step-up). Fires the member-notification scaffolding seam at the approval.
   registerPoolFixedAmountModule(app, deps);
   // Story 10.1 — the Helpdesk create-ticket primitive (the FIRST Epic-10 surface): POST
   // /api/v1/p/:pariwarId/helpdesk/tickets resolves member_scope_context, snapshots the in-force

@@ -832,16 +832,19 @@ export type AuthAuditEventType =
   | 'admin_appeal.case_read'
   // Story 6.24a (`2026-10-07-292` RF14 (b)) — the helpline appeal screen's read of a member's refused claims (`claim.file`).
   | 'admin_appeal.helpline_read'
-  // Story 7.5 — the per-Pariwar fixed-amount schedule surface (the FR-15 90-day-notice standard change +
-  // the emergency adjustment override). Post-action SINK lines (the durable records are the
-  // pool_fixed_amount_schedule row + the immutable pool_fixed_amount_emergency_attestations record). Context
-  // is NON-PII: change_type + version + fixed_amount + effective_from, and (emergency) the panel roster ids +
-  // documented_reason (policy/operational ONLY — never member-specific, D3, so it is safe in the audit line).
-  //   first     — a Pariwar's FIRST amount written, in force at once (Story 7.20). Its own type, ⛔ a flag in `context`: only a hash of
-  //               `context` is stored, so a flag could never be read back.
-  //   schedule  — a standard (90-day-notice) fixed-amount change written.
-  //   emergency — an emergency override written (schedule row + attestation, step-up-gated).
-  //   rejected  — a first/schedule/emergency attempt rejected by a guard (fail-closed AND audited).
+  // Story 7.5 — the per-Pariwar contribution amount (FR-15). Two trustees decide every change (Story 7.21, `2026-12-27-673`). Post-action SINK
+  // lines (the durable records are the pool_fixed_amount_proposals row, the pool_fixed_amount_schedule row and the immutable
+  // pool_fixed_amount_emergency_attestations record). Context is NON-PII: ids, kind, version, amount, dates, and for an emergency the
+  // documented_reason (policy/operational ONLY, never member-specific, D3).
+  //   entered   — a trustee ENTERED a change; nothing is set.
+  //   withdrawn — a trustee withdrew a waiting change.
+  //   first     — a second trustee approved a Pariwar's FIRST amount. The three kinds have their own type, ⛔ a flag in `context`: only a
+  //               hash of `context` is stored, so a flag could never be read back.
+  //   schedule  — a second trustee approved a standard (90-day-notice) change.
+  //   emergency — a second trustee approved an emergency change (both acts step-up-gated).
+  //   rejected  — an attempt to enter, approve or withdraw refused by a guard (fail-closed AND audited).
+  | 'admin_pool_fixed_amount.entered'
+  | 'admin_pool_fixed_amount.withdrawn'
   | 'admin_pool_fixed_amount.first'
   | 'admin_pool_fixed_amount.schedule'
   | 'admin_pool_fixed_amount.emergency'

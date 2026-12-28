@@ -1,339 +1,129 @@
-// The first contribution amount and the list of Pariwars without one, over HTTP — Story 7.20 (AC 6 to 10; Decisions `2026-12-26-670`,
-// `2026-12-28-696`, `-697`). The normal and emergency changes are in `fixed-amount.spec.ts`; the refused approval in `claims/cycle-freeze.spec.ts`.
+// The first contribution amount, and the line on every console page, over HTTP — Story 7.20 (`2026-12-26-670`, `2026-12-28-696`, `-697`) as
+// changed by Story 7.21 (AC 9, 15; `2026-12-29-707`): two trustees set a first amount, and the line also names the changes that wait.
+// Every act's retries, lost answers and refusals are in `fixed-amount.spec.ts`; the refused drive in `claims/cycle-freeze.spec.ts`.
 
 import { randomUUID } from 'node:crypto';
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createAuditLogSink } from '../../../src/audit/audit-log-sink.js';
-import type { AppDeps } from '../../../src/context.js';
-import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
-import { buildServer } from '../../../src/server.js';
-import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
-import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+import { hasDatabase, makeClient } from '../_setup.js';
+import { amountWorld, codeOf, inDays, type AmountWorld, type Client } from './_world.js';
 
-// One armed COMMIT really happens (`lost`) or is really undone (`undone`), and then throws (Story 11b.18 review; the shape of
-// `fixed-amount.spec.ts`). Not armed: the real function.
-const commit = vi.hoisted(() => ({ armed: null as 'lost' | 'undone' | null }));
-vi.mock('../../../src/modules/multi-tenant/scope-tx.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../src/modules/multi-tenant/scope-tx.js')>();
-  return {
-    ...actual,
-    closeScopeTx: async (tx: Parameters<typeof actual.closeScopeTx>[0], doCommit: boolean): Promise<void> => {
-      if (!doCommit || commit.armed === null || tx.closed) return actual.closeScopeTx(tx, doCommit);
-      const lands = commit.armed === 'lost';
-      commit.armed = null;
-      await actual.closeScopeTx(tx, lands);
-      throw new Error('Connection terminated unexpectedly (test)');
-    },
-  };
-});
-
-type Client = ReturnType<typeof makeClient>;
 interface Missing {
-  items: { pariwar_id: string; display_name: string; can_open: boolean }[];
+  items: { pariwar_id: string; display_name: string; can_set: boolean }[];
   limit: number;
   truncated: boolean;
+  waiting: { pariwar_id: string; display_name: string; proposal_id: string; fixed_amount: number; expires_at: string }[];
 }
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MISSING = '/api/v1/admin/pool-fixed-amount/missing';
 
-describe.skipIf(!hasDatabase)('Story 7.20 — the first contribution amount, over HTTP (live DB)', { timeout: 60_000 }, () => {
-  let td: TestDeps;
-  let deps: AppDeps;
-  let webauthn: FakeWebAuthnProvider;
-  let app: Awaited<ReturnType<typeof buildServer>>;
-  const users: string[] = [];
-  const pariwars: string[] = [];
-
+describe.skipIf(!hasDatabase)('the first contribution amount and the line on every page, over HTTP (live DB)', { timeout: 60_000 }, () => {
+  let w: AmountWorld;
   beforeAll(async () => {
-    webauthn = new FakeWebAuthnProvider();
-    td = buildTestDeps({ webauthn });
-    deps = td.deps;
-    app = await buildServer(deps);
+    w = await amountWorld();
   });
+  afterAll(() => w.close());
 
-  afterAll(async () => {
-    await app.close();
-    await td.pool.query('DELETE FROM pool_fixed_amount_schedule WHERE pariwar_id = ANY($1::uuid[])', [pariwars]);
-    await td.pool.query('DELETE FROM pariwar_passport WHERE pariwar_id = ANY($1::uuid[])', [pariwars]);
-    await td.pool.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [users]);
-    await td.pool.query('DELETE FROM role_grants WHERE user_id = ANY($1)', [users]);
-    await td.pool.query('DELETE FROM users WHERE id = ANY($1)', [users]);
-    await td.pool.end();
-  });
-
-  async function signIn(displayName = 'Trustee One', on = app): Promise<{ client: Client; userId: string }> {
-    const email = `first-${randomUUID()}@example.test`;
-    const password = 'CorrectHorseBatteryStaple9';
-    const userId = await service.createAdminAccount(deps, { email, password, displayName });
-    users.push(userId);
-    const id = `cred-${userId}`;
-    webauthn.nextRegistration = { verified: true, credential: { id, publicKey: 'pk', counter: 0 } };
-    webauthn.nextAuthentication = { verified: true, newCounter: 1 };
-    const client = makeClient(on);
-    const enrollmentToken = service.mintEnrollmentToken(deps, userId);
-    await client.inject({ method: 'POST', url: '/api/v1/auth/passkey/register/options', payload: { enrollmentToken } });
-    await client.inject({ method: 'POST', url: '/api/v1/auth/passkey/register/verify', payload: { response: { id: 'b' }, enrollmentToken } });
-    await client.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password } });
-    await client.inject({ method: 'POST', url: '/api/v1/auth/passkey/authenticate/options', payload: {} });
-    const ok = await client.inject({ method: 'POST', url: '/api/v1/auth/passkey/authenticate/verify', payload: { response: { id } } });
-    expect(ok.statusCode).toBe(200);
-    return { client, userId };
-  }
-
-  async function grant(userId: string, pariwarId: string, role: string, dimension: 'pariwar' | 'global' = 'pariwar'): Promise<void> {
-    await td.pool.query('INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2, $3, $4, $5)', [
-      userId, pariwarId, role, dimension, dimension === 'global' ? null : pariwarId,
-    ]);
-  }
-
-  /** ⚠ A very LOW id: a global holder's list stops at 500 Pariwars ordered by id, and a shared database may hold more. */
-  async function pariwar(name = 'Asha'): Promise<string> {
-    const id = `00000000-0000-4000-8000-${randomUUID().slice(24)}`;
-    pariwars.push(id);
-    await td.pool.query(
-      `INSERT INTO pariwar_passport (pariwar_id, display_name_en, display_name_hi, legal_name, branding_bundle, locale_default)
-       VALUES ($1, $2, 'आशा', 'Asha Trust', '{"logo_url":"https://x.test/l.png","primary_color":"#000000","secondary_color":"#FFFFFF"}'::jsonb, 'en')`,
-      [id, name],
-    );
-    return id;
-  }
-
-  async function holder(p: string, role = 'pariwar_admin') {
-    const a = await signIn();
-    await grant(a.userId, p, role);
-    return a;
-  }
-
-  const url = (p: string, tail = '') => `/api/v1/p/${p}/admin/pool-fixed-amount${tail}`;
-  const setFirst = (client: Client, p: string, body: Record<string, unknown> = {}, key?: string) =>
-    client.inject({
-      method: 'POST',
-      url: url(p, '/first'),
-      ...(key === undefined ? {} : { headers: { 'idempotency-key': key } }),
-      payload: { expected_version: null, fixed_amount: 310, ...body },
-    });
-  const schedule = (client: Client, p: string, expected_version: number | null, days: number, fixed_amount = 700) =>
-    client.inject({
-      method: 'POST',
-      url: url(p, '/schedule'),
-      payload: { expected_version, fixed_amount, effective_from: new Date(Date.now() + days * DAY_MS).toISOString() },
-    });
-  const codeOf = (res: { json: () => unknown }) => (res.json() as { error: { code: string } }).error.code;
-  const rows = async (p: string) =>
-    (await td.pool.query<{ version: number; fixed_amount: number }>('SELECT version, fixed_amount FROM pool_fixed_amount_schedule WHERE pariwar_id = $1 ORDER BY version', [p])).rows;
   const missing = async (client: Client, query = ''): Promise<Missing> => {
     const res = await client.inject({ method: 'GET', url: MISSING + query });
     expect(res.statusCode, res.body).toBe(200);
     return res.json() as Missing;
   };
 
-  /** What one Pariwar's requests put on the audit sink and the notification hook since the call. */
-  function since(p: string) {
-    const [a, h] = [td.auditSink.events.length, td.poolFixedAmountHook.events.length];
-    return () => ({
-      audits: td.auditSink.events
-        .slice(a)
-        .filter((e) => e.pariwarId === p && e.type.startsWith('admin_pool_fixed_amount.'))
-        .map((e) => [e.type, (e.context as { action?: string }).action ?? null, (e.context as { reason?: string }).reason ?? null]),
-      hooks: td.poolFixedAmountHook.events.slice(h).filter((e) => e.pariwarId === p).map((e) => [e.fixedAmount, e.cadence]),
-    });
-  }
-
-  // Story 11b.18 (`2026-12-28-704` item 2), for this act too: a lost answer to the COMMIT must not leave a saved amount with no record.
-  it('⭐⭐ the COMMIT landed and only its answer was lost: a 201, its audit event and its notification, and the key replays', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    const got = since(p);
-    const key = randomUUID();
-    commit.armed = 'lost';
-    const res = await setFirst(a.client, p, {}, key);
-    expect(commit.armed).toBeNull();
-    expect(res.statusCode, res.body).toBe(201);
-    expect(await rows(p)).toEqual([{ version: 1, fixed_amount: 310 }]);
-    expect(got()).toEqual({ audits: [['admin_pool_fixed_amount.first', null, null]], hooks: [[310, 'queued']] });
-    expect((await setFirst(a.client, p, {}, key)).json()).toEqual(res.json());
+  it('⭐ in force at the approval, with only an amount and a reason given', async () => {
+    const t = await w.two();
+    const res = await w.decide(t, 'first', null);
+    expect(res.json()).toMatchObject({ entry: { version: 1, fixed_amount: 310, change_type: 'standard', effective_until: null, created_by_actor: t.one.userId } });
+    expect((await w.view(t.one.client, t.p)).json()).toMatchObject({ effective_amount: 310, effective_version: 1 });
   });
 
-  it('⭐ a COMMIT that was undone is still an error: no amount, no event, no notification, and the key is free', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    const got = since(p);
-    const key = randomUUID();
-    commit.armed = 'undone';
-    expect((await setFirst(a.client, p, {}, key)).statusCode).toBe(500);
-    expect(await rows(p)).toEqual([]);
-    expect(got()).toEqual({ audits: [], hooks: [] });
-    expect((await setFirst(a.client, p, {}, key)).statusCode).toBe(201);
-  });
-
-  it('⭐⭐ Postgres cannot be asked either: a 503, nothing claimed, the key NOT freed; the retry reads the saved answer', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    const got = since(p);
-    const key = randomUUID();
-    const ask = deps.pool.query.bind(deps.pool) as (...args: unknown[]) => unknown;
-    const unreachable = vi.spyOn(deps.pool, 'query').mockImplementation(((...args: unknown[]) =>
-      String(args[0]).includes('pg_xact_status') ? Promise.reject(new Error('unreachable (test)')) : ask(...args)) as never);
-    commit.armed = 'lost';
-    const res = await setFirst(a.client, p, {}, key).finally(() => unreachable.mockRestore());
-    expect(res.statusCode).toBe(503);
-    expect(codeOf(res)).toBe('pool.fixed_amount_outcome_unknown');
-    expect(got()).toEqual({ audits: [], hooks: [] });
-    expect((await setFirst(a.client, p, {}, key)).statusCode).toBe(201);
-    expect(await rows(p)).toEqual([{ version: 1, fixed_amount: 310 }]);
-  });
-
-  it('⭐ in force at once, with only the amount given; its own audit event, one queued notification', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    const got = since(p);
-    const res = await setFirst(a.client, p);
-    expect(res.statusCode, res.body).toBe(201);
-    expect(res.json()).toMatchObject({ entry: { version: 1, fixed_amount: 310, change_type: 'standard', effective_until: null, created_by_actor: a.userId } });
-    const view = (await a.client.inject({ method: 'GET', url: url(p) })).json() as { effective_amount: number; effective_version: number };
-    expect([view.effective_amount, view.effective_version]).toEqual([310, 1]);
-    expect(got()).toEqual({ audits: [['admin_pool_fixed_amount.first', null, null]], hooks: [[310, 'queued']] });
-  });
-
-  it('⭐ with an amount in force it is a 409 and writes nothing: a rejected audit event with `action: first`', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    expect((await setFirst(a.client, p)).statusCode).toBe(201);
-    const got = since(p);
-    for (const expected_version of [1, null, 2]) {
-      const res = await setFirst(a.client, p, { expected_version, fixed_amount: 900 });
+  it('⭐ with an amount in force a first amount is a 409, and with none a change is: nothing is entered', async () => {
+    const t = await w.two({ elevated: true });
+    for (const kind of ['standard', 'emergency'] as const) {
+      const res = await w.enter(t.one.client, t.p, kind, null);
+      expect([res.statusCode, codeOf(res)], kind).toEqual([409, 'pool.fixed_amount_version_conflict']);
+    }
+    await w.decide(t, 'first', null);
+    for (const version of [1, null, 2]) {
+      const res = await w.enter(t.one.client, t.p, 'first', version, { body: { fixed_amount: 900 } });
       expect([res.statusCode, codeOf(res)]).toEqual([409, 'pool.fixed_amount_version_conflict']);
     }
-    expect(await rows(p)).toEqual([{ version: 1, fixed_amount: 310 }]);
-    const line = ['admin_pool_fixed_amount.rejected', 'first', 'PoolFixedAmountVersionConflictError'];
-    expect(got()).toEqual({ audits: [line, line, line], hooks: [] });
+    expect(await w.stored(t.p)).toEqual({ amounts: [310], records: [], changes: ['first:approved'] });
   });
 
-  it('⭐ two changes scheduled ahead do not lock the Pariwar out, and neither comes back afterwards', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    expect((await schedule(a.client, p, null, 95)).statusCode).toBe(201);
-    expect((await schedule(a.client, p, 1, 125, 900)).statusCode).toBe(201);
-    expect((await setFirst(a.client, p)).statusCode).toBe(409); // the page had not seen them
-    expect((await setFirst(a.client, p, { expected_version: 2 })).statusCode).toBe(201);
-    const view = (await a.client.inject({ method: 'GET', url: url(p) })).json() as { effective_amount: number; upcoming: unknown };
-    expect([view.effective_amount, view.upcoming]).toEqual([310, null]);
+  it('⭐ two changes planned ahead do not lock a Pariwar out, and neither comes back afterwards', async () => {
+    const t = await w.two();
+    // Such rows can only be older than Story 7.21: with nothing in force, only a first amount can be entered now.
+    for (const [i, d] of [95, 125].entries()) {
+      await w.td.pool.query(
+        `INSERT INTO pool_fixed_amount_schedule (pariwar_id, version, fixed_amount, effective_from, effective_until, change_type, created_by_actor) VALUES ($1, $2, 700, $3, $4, 'standard', 'old')`,
+        [t.p, i + 1, inDays(d), i === 0 ? inDays(125) : null],
+      );
+    }
+    expect((await w.enter(t.one.client, t.p, 'first', null)).statusCode).toBe(409); // the page had not seen them
+    await w.decide(t, 'first', 2);
+    expect((await w.view(t.one.client, t.p)).json()).toMatchObject({ effective_amount: 310, upcoming: null });
   });
 
-  it('a normal change at short notice is still a 400 on a Pariwar with no amount', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    const res = await schedule(a.client, p, null, 1);
-    expect([res.statusCode, codeOf(res)]).toEqual([400, 'pool.fixed_amount_notice_too_short']);
-    expect(await rows(p)).toEqual([]);
-  });
-
-  it('⭐⭐ the same key twice gives the first answer: one row, one audit event, one notification', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    const got = since(p);
-    const key = randomUUID();
-    const one = await setFirst(a.client, p, {}, key);
-    const two = await setFirst(a.client, p, {}, key);
-    expect([one.statusCode, two.statusCode]).toEqual([201, 201]);
-    expect(two.json()).toEqual(one.json());
-    expect(await rows(p)).toHaveLength(1);
-    expect(got()).toEqual({ audits: [['admin_pool_fixed_amount.first', null, null]], hooks: [[310, 'queued']] });
-    // The control: the same request without the key is a conflict.
-    expect((await setFirst(a.client, p)).statusCode).toBe(409);
-  });
-
-  it('⭐ two people at the same moment: one 201, one 409, one row', async () => {
-    const p = await pariwar();
-    const [a, b] = [await holder(p), await holder(p, 'trustee_panel')];
-    const res = await Promise.all([setFirst(a.client, p, {}, randomUUID()), setFirst(b.client, p, { fixed_amount: 400 }, randomUUID())]);
+  it('⭐ two trustees enter a first amount at the same moment: one 201, one 409, one change', async () => {
+    const t = await w.two();
+    const res = await Promise.all([t.one, t.other].map((x, i) => w.enter(x.client, t.p, 'first', null, { key: randomUUID(), body: { fixed_amount: 310 + i } })));
     expect(res.map((r) => r.statusCode).sort()).toEqual([201, 409]);
-    expect(await rows(p)).toHaveLength(1);
+    expect(codeOf(res.find((r) => r.statusCode === 409)!)).toBe('pool.fixed_amount_already_waiting');
+    expect((await w.stored(t.p)).changes).toEqual(['first:open']);
   });
 
-  it('a date, a missing version, or an amount outside the limits is a 400 and writes nothing', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    for (const body of [
-      { effective_from: new Date().toISOString() }, { expected_version: undefined }, { fixed_amount: 0 }, { fixed_amount: 310.5 }, { fixed_amount: 10_000_001 }, { fixed_amount: '310' },
-    ]) {
-      expect((await setFirst(a.client, p, body)).statusCode, JSON.stringify(body)).toBe(400);
+  it('a date, or an amount outside the limits, is a 400 and enters nothing', async () => {
+    const t = await w.two();
+    for (const body of [{ requested_from: null }, { effective_from: inDays(1) }, { fixed_amount: 0 }, { fixed_amount: 310.5 }, { fixed_amount: 10_000_001 }, { fixed_amount: '310' }]) {
+      expect((await w.enter(t.one.client, t.p, 'first', null, { body })).statusCode, JSON.stringify(body)).toBe(400);
     }
-    expect((await setFirst(a.client, p, {}, ' ')).statusCode).toBe(400);
-    expect(await rows(p)).toEqual([]);
+    expect((await w.stored(t.p)).changes).toEqual([]);
   });
 
-  it('⭐ 401 without a session, 404 without a role in that Pariwar, 403 without the permission; nothing is written', async () => {
-    const [p, other] = [await pariwar(), await pariwar()];
-    expect((await setFirst(makeClient(app), p, {}, randomUUID())).statusCode).toBe(401);
-    expect((await setFirst((await holder(other)).client, p, {}, randomUUID())).statusCode).toBe(404);
-    expect((await setFirst((await holder(p, 'helpline_operator')).client, p, {}, randomUUID())).statusCode).toBe(403);
-    expect(await rows(p)).toEqual([]);
-  });
+  // ── the line on every console page: Pariwars with no amount ──
 
-  it('⭐ the STORED audit row says it was the first amount (`action`), which is all that can be read back', async () => {
-    const sinkApp = await buildServer({ ...deps, auditSink: createAuditLogSink(deps.servicePool) });
-    try {
-      const p = await pariwar();
-      const a = await signIn('Trustee One', sinkApp);
-      await grant(a.userId, p, 'pariwar_admin');
-      expect((await setFirst(a.client, p)).statusCode).toBe(201);
-      await expect
-        .poll(
-          async () =>
-            (await td.pool.query<{ action: string }>(`SELECT action FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'admin_pool_fixed_amount.%'`, [p])).rows.map((r) => r.action),
-          { timeout: 10_000 },
-        )
-        .toEqual(['admin_pool_fixed_amount.first']);
-    } finally {
-      await sinkApp.close();
-    }
-  });
+  it('⭐⭐ who sees a Pariwar with no amount: a trustee there, someone who approves drives there, a global holder; no 403 and no denial line', async () => {
+    const [empty, set, elsewhere] = [await w.pariwar('Asha'), await w.two({ name: 'Deep' }), await w.pariwar('Kiran')];
+    await w.decide(set, 'first', null);
+    const trustee = await w.holder(empty);
+    await w.grant(trustee.userId, set.p, 'trustee_panel');
+    // ⭐ A Pariwar Admin holds `cycle.freeze` ALONE since Story 7.21: the case that no test could show in 7.20.
+    const admin = await w.holder(empty, 'pariwar_admin');
+    const other = await w.holder(elsewhere);
+    const nobody = await w.signIn('No Role');
+    const helpline = await w.holder(empty, 'helpline_operator');
+    const global = await w.holder(elsewhere, 'super_admin', 'Super Admin'); // ONE row, in ONE Pariwar
 
-  // ── the line on every console page ──
-
-  it('⭐ who sees what: a holder there, a holder elsewhere, a global holder, nobody; no 403 and no denial line', async () => {
-    const [empty, set, elsewhere] = [await pariwar('Asha'), await pariwar('Deep'), await pariwar('Kiran')];
-    const admin = await holder(empty);
-    await grant(admin.userId, set, 'pariwar_admin');
-    expect((await setFirst(admin.client, set)).statusCode).toBe(201);
-    const other = await holder(elsewhere);
-    const nobody = await signIn('No Role');
-    const helpline = await holder(empty, 'helpline_operator');
-    const global = await signIn('Super Admin');
-    await grant(global.userId, elsewhere, 'super_admin', 'global'); // ONE row, in ONE Pariwar
-
-    const denied = td.auditSink.events.length;
+    const from = w.td.auditSink.events.length;
+    const none = { limit: 500, truncated: false, waiting: [] };
     // One Pariwar with an amount and one without, in the same read: only the second.
-    expect(await missing(admin.client)).toEqual({ items: [{ pariwar_id: empty, display_name: 'Asha', can_open: true }], limit: 500, truncated: false });
+    expect(await missing(trustee.client)).toEqual({ items: [{ pariwar_id: empty, display_name: 'Asha', can_set: true }], ...none });
+    expect(await missing(admin.client)).toEqual({ items: [{ pariwar_id: empty, display_name: 'Asha', can_set: false }], ...none });
     expect((await missing(other.client)).items.map((i) => i.pariwar_id)).toEqual([elsewhere]);
-    for (const c of [nobody.client, helpline.client]) expect(await missing(c)).toEqual({ items: [], limit: 500, truncated: false });
+    for (const c of [nobody.client, helpline.client]) expect(await missing(c)).toEqual({ items: [], ...none });
 
-    const all = (await missing(global.client)).items.filter((i) => [empty, set, elsewhere].includes(i.pariwar_id));
-    // ⭐ The global holder sees both, and can open only the one where their grant row is (scope resolution answers 404 on the other).
-    expect(Object.fromEntries(all.map((i) => [i.pariwar_id, i.can_open]))).toEqual({ [empty]: false, [elsewhere]: true });
-    expect((await global.client.inject({ method: 'GET', url: url(empty) })).statusCode).toBe(404);
-    expect((await global.client.inject({ method: 'GET', url: url(elsewhere) })).statusCode).toBe(200);
-    expect(td.auditSink.events.slice(denied).filter((e) => e.type === 'authz.denied')).toEqual([]);
-
-    expect((await makeClient(app).inject({ method: 'GET', url: MISSING })).statusCode).toBe(401);
+    // ⭐ A Super Admin holds the KEY everywhere and can set the amount nowhere, not even where their role is.
+    const all = (await missing(global.client)).items.filter((i) => [empty, set.p, elsewhere].includes(i.pariwar_id));
+    expect(Object.fromEntries(all.map((i) => [i.pariwar_id, i.can_set]))).toEqual({ [empty]: false, [elsewhere]: false });
+    expect(w.td.auditSink.events.slice(from).filter((e) => e.type === 'authz.denied')).toEqual([]);
+    expect((await makeClient(w.app).inject({ method: 'GET', url: MISSING })).statusCode).toBe(401);
   });
 
-  it('⭐ a Pariwar whose only amount is scheduled ahead is listed; right after a first amount it is not', async () => {
-    const p = await pariwar();
-    const a = await holder(p, 'trustee_panel');
-    expect((await schedule(a.client, p, null, 95)).statusCode).toBe(201);
-    expect((await missing(a.client)).items.map((i) => i.pariwar_id)).toEqual([p]);
-    expect((await setFirst(a.client, p, { expected_version: 1 })).statusCode).toBe(201);
-    expect((await missing(a.client)).items).toEqual([]);
+  it('⭐ a Pariwar whose first amount is only ENTERED is still listed; right after the approval it is not', async () => {
+    const t = await w.two();
+    const id = w.idOf(await w.enter(t.one.client, t.p, 'first', null));
+    expect((await missing(t.one.client)).items.map((i) => i.pariwar_id)).toEqual([t.p]);
+    await w.approve(t.other.client, t.p, id);
+    expect((await missing(t.one.client)).items).toEqual([]);
   });
 
-  it('⭐ "in force" is asked of the database, not of this server: with the app clock an hour behind, the Pariwar is off the list right after the save', async () => {
-    const p = await pariwar();
-    const a = await holder(p);
-    expect((await setFirst(a.client, p)).statusCode).toBe(201);
+  it('⭐ "in force" and "until when" are asked of the database, not of this server: the app clock an hour behind changes nothing', async () => {
+    const t = await w.two();
+    await w.decide(t, 'first', null);
+    const id = w.idOf(await w.enter(t.one.client, t.p, 'standard', 1));
+    // 168 hours less 30 minutes ago... and then 168 hours ago: a clock an hour behind would still show it.
+    await w.td.pool.query(`UPDATE pool_fixed_amount_proposals SET entered_at = clock_timestamp() - interval '168 hours' WHERE proposal_id = $1`, [id]);
     const real = Date.now;
     const RealDate = globalThis.Date;
     class SlowDate extends RealDate {
@@ -344,19 +134,63 @@ describe.skipIf(!hasDatabase)('Story 7.20 — the first contribution amount, ove
     }
     globalThis.Date = SlowDate as DateConstructor;
     try {
-      expect((await missing(a.client)).items).toEqual([]);
+      expect(await missing(t.other.client)).toMatchObject({ items: [], waiting: [] });
     } finally {
       globalThis.Date = RealDate;
     }
   });
 
-  it('a cut-off list says so', async () => {
-    const [one, two] = [await pariwar(), await pariwar()];
-    const a = await holder(one);
-    await grant(a.userId, two, 'pariwar_admin');
-    const cut = await missing(a.client, '?limit=1');
-    expect([cut.items.length, cut.limit, cut.truncated]).toEqual([1, 1, true]);
-    expect((await missing(a.client, '?limit=2')).truncated).toBe(false);
-    for (const bad of ['?limit=0', '?limit=501', '?x=1']) expect((await a.client.inject({ method: 'GET', url: MISSING + bad })).statusCode).toBe(400);
+  it('a cut-off list says so, and never cuts the changes that wait', async () => {
+    const [one, two] = [await w.two({ name: 'One' }), await w.two({ name: 'Two' })];
+    await w.grant(one.other.userId, two.p, 'trustee_panel');
+    for (const t of [one, two]) await w.enter(t.one.client, t.p, 'first', null);
+    const cut = await missing(one.other.client, '?limit=1');
+    expect([cut.items.length, cut.limit, cut.truncated, cut.waiting.length]).toEqual([1, 1, true, 2]);
+    expect((await missing(one.other.client, '?limit=2')).truncated).toBe(false);
+    for (const bad of ['?limit=0', '?limit=501', '?x=1']) expect((await one.other.client.inject({ method: 'GET', url: MISSING + bad })).statusCode).toBe(400);
+  });
+
+  // ── the line on every console page: changes that wait (Story 7.21, AC 15) ──
+
+  it('⭐⭐ a change that waits is shown to the OTHER trustees of that Pariwar, and to nobody else', async () => {
+    const t = await w.two({ name: 'Asha' });
+    const elsewhere = await w.two({ name: 'Kiran' });
+    const id = w.idOf(await w.enter(t.one.client, t.p, 'first', null));
+    const admin = await w.holder(t.p, 'pariwar_admin');
+    const superAdmin = await w.holder(t.p, 'super_admin');
+    const third = await w.holder(t.p, 'trustee_panel');
+    const shown = (await missing(t.other.client)).waiting;
+    expect(shown).toEqual([{ pariwar_id: t.p, display_name: 'Asha', proposal_id: id, fixed_amount: 310, expires_at: expect.any(String) as string }]);
+    const enteredAt = (await w.td.pool.query<{ t: Date }>('SELECT entered_at AS t FROM pool_fixed_amount_proposals WHERE proposal_id = $1', [id])).rows[0]!.t;
+    expect(Date.parse(shown[0]!.expires_at) - enteredAt.getTime()).toBe(168 * 3_600_000);
+    expect((await missing(third.client)).waiting).toEqual(shown);
+    for (const who of [t.one, elsewhere.one, admin, superAdmin]) expect((await missing(who.client)).waiting).toEqual([]);
+    // A trustee whose role there was removed is not told either.
+    await w.revoke(third.userId, t.p);
+    expect((await missing(third.client)).waiting).toEqual([]);
+  });
+
+  it('⭐⭐ it goes once the change is approved, withdrawn, too old or overtaken — and a new one shows again', async () => {
+    const t = await w.two({ elevated: true });
+    const waits = async () => (await missing(t.other.client)).waiting.map((x) => x.proposal_id);
+    const enter = async (kind: 'first' | 'standard' | 'emergency', version: number | null) => w.idOf(await w.enter(t.one.client, t.p, kind, version));
+    let id = await enter('first', null);
+    expect(await waits()).toEqual([id]);
+    await w.withdraw(t.one.client, t.p, id);
+    expect(await waits()).toEqual([]);
+    id = await enter('first', null);
+    await w.td.pool.query(`UPDATE pool_fixed_amount_proposals SET entered_at = entered_at - interval '168 hours' WHERE proposal_id = $1`, [id]);
+    expect(await waits()).toEqual([]);
+    id = await enter('first', null);
+    expect(await waits()).toEqual([id]);
+    await w.approve(t.other.client, t.p, id);
+    expect(await waits()).toEqual([]);
+    await w.decide(t, 'standard', 1);
+    id = await enter('emergency', 2);
+    expect(await waits()).toEqual([id]);
+    // The planned change starts by itself.
+    await w.td.pool.query(`UPDATE pool_fixed_amount_schedule SET effective_until = clock_timestamp() - interval '1 minute' WHERE pariwar_id = $1 AND version = 1`, [t.p]);
+    await w.td.pool.query(`UPDATE pool_fixed_amount_schedule SET effective_from = clock_timestamp() - interval '1 minute' WHERE pariwar_id = $1 AND version = 2`, [t.p]);
+    expect(await waits()).toEqual([]);
   });
 });

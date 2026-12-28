@@ -5,22 +5,27 @@
 // / BenefitMechanism / ConsentType precedent): it imports the domain pgEnum + the contracts z.enum and
 // asserts value-alignment, plus pins the `.strict()` rejection of smuggled fields.
 
-import { schema } from '@twt/domain';
+import { pool, schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import {
   POOL_FIXED_AMOUNT_MAX_INR,
+  POOL_FIXED_AMOUNT_REASON_MAX_CHARS,
+  PoolFixedAmountApprovalResponse,
   PoolFixedAmountChangeType,
-  PoolFixedAmountEligibleAttestor,
-  PoolFixedAmountEligibleAttestorsResponse,
-  PoolFixedAmountFirstRequest,
+  PoolFixedAmountEmergencyProposalRequest,
+  PoolFixedAmountFirstProposalRequest,
+  PoolFixedAmountLastClosedChange,
   PoolFixedAmountMissingListResponse,
   PoolFixedAmountMissingQuery,
-  PoolFixedAmountEmergencyRequest,
-  PoolFixedAmountScheduleRequest,
+  PoolFixedAmountProposalKind,
+  PoolFixedAmountProposalResponse,
+  PoolFixedAmountScheduleEntry,
+  PoolFixedAmountStandardProposalRequest,
   PoolFixedAmountUpcomingChange,
   PoolFixedAmountView,
+  PoolFixedAmountWaitingChange,
 } from '../src/pools/fixed-amount.js';
 
 describe('pool fixed-amount change_type — domain ↔ contracts lockstep', () => {
@@ -28,6 +33,13 @@ describe('pool fixed-amount change_type — domain ↔ contracts lockstep', () =
     expect([...schema.poolFixedAmountChangeTypeEnum.enumValues].sort()).toEqual(
       [...PoolFixedAmountChangeType.options].sort(),
     );
+  });
+
+  it('the kinds, the outcomes and the limits of a change are the same on both sides (Story 7.21)', () => {
+    expect([...PoolFixedAmountProposalKind.options]).toEqual([...schema.FIXED_AMOUNT_PROPOSAL_KINDS]);
+    expect([...PoolFixedAmountLastClosedChange.shape.outcome.options]).toEqual([...schema.FIXED_AMOUNT_PROPOSAL_CLOSE_REASONS]);
+    expect(POOL_FIXED_AMOUNT_REASON_MAX_CHARS).toBe(pool.FIXED_AMOUNT_REASON_MAX_CHARS);
+    expect(POOL_FIXED_AMOUNT_MAX_INR).toBe(pool.MAX_POOL_FIXED_AMOUNT_INR);
   });
 });
 
@@ -39,84 +51,72 @@ function refusedFor(schema: { safeParse: (v: unknown) => z.SafeParseReturnType<u
   return parsed.error.issues.map((i) => (i.code === 'unrecognized_keys' ? i.keys.join() : String(i.path[0])));
 }
 
-describe('PoolFixedAmountScheduleRequest — strict validation', () => {
-  const valid = { expected_version: 1, fixed_amount: 600, effective_from: '2027-08-01T00:00:00.000Z' };
-  const refused = (over: Record<string, unknown>) => refusedFor(PoolFixedAmountScheduleRequest, { ...valid, ...over });
+describe('entering a change — the three requests (Story 7.21)', () => {
+  const first = { expected_version: null, fixed_amount: 310, reason: 'reserve adequacy' };
+  const dated = { ...first, expected_version: 1, requested_from: '2027-08-01T00:00:00.000Z' };
+  const REQUESTS = [
+    ['first', PoolFixedAmountFirstProposalRequest, first],
+    ['standard', PoolFixedAmountStandardProposalRequest, dated],
+    ['emergency', PoolFixedAmountEmergencyProposalRequest, dated],
+  ] as const;
 
-  it('accepts a well-formed standard-change body', () => {
-    expect(PoolFixedAmountScheduleRequest.parse(valid).fixed_amount).toBe(600);
+  it.each(REQUESTS)('%s: whole rupees above 0 and at most 1 crore; a reason of 1 to 1,000 characters, trimmed', (_kind, request, ok) => {
+    expect(refusedFor(request, ok)).toEqual([]);
+    for (const fixed_amount of [0, -1, 1.5, '310', POOL_FIXED_AMOUNT_MAX_INR + 1]) expect(refusedFor(request, { ...ok, fixed_amount })).toEqual(['fixed_amount']);
+    expect(refusedFor(request, { ...ok, fixed_amount: POOL_FIXED_AMOUNT_MAX_INR })).toEqual([]);
+    for (const reason of [undefined, '', '   ', 'x'.repeat(1001)]) expect(refusedFor(request, { ...ok, reason })).toEqual(['reason']);
+    expect(request.parse({ ...ok, reason: `  ${'x'.repeat(1000)} ` }).reason).toHaveLength(1000);
   });
 
-  it('rejects a non-positive amount', () => {
-    expect(refused({ fixed_amount: 0 })).toEqual(['fixed_amount']);
+  it.each(REQUESTS)('%s: expected_version is required and nullable (Story 11b.24)', (_kind, request, ok) => {
+    for (const good of [null, 4]) expect(refusedFor(request, { ...ok, expected_version: good })).toEqual([]);
+    for (const bad of [undefined, 0, -1, 1.5, '4']) expect(refusedFor(request, { ...ok, expected_version: bad })).toEqual(['expected_version']);
   });
 
-  it('rejects an unknown (smuggled) field', () => {
-    expect(refused({ change_type: 'emergency' })).toEqual(['change_type']); // the client never picks the discriminator
-  });
-
-  it('rejects an amount over the guard-rail ceiling', () => {
-    expect(refused({ fixed_amount: POOL_FIXED_AMOUNT_MAX_INR + 1 })).toEqual(['fixed_amount']);
-  });
-});
-
-describe('PoolFixedAmountEmergencyRequest — strict validation', () => {
-  const valid = {
-    expected_version: 1,
-    fixed_amount: 650,
-    effective_from: '2026-07-18T00:00:00.000Z',
-    documented_reason: 'reserve adequacy — actuarial review',
-    panel_actor_ids: ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'],
-  };
-  const refused = (over: Record<string, unknown>) => refusedFor(PoolFixedAmountEmergencyRequest, { ...valid, ...over });
-
-  it('accepts a well-formed emergency body', () => {
-    expect(PoolFixedAmountEmergencyRequest.parse(valid).panel_actor_ids).toHaveLength(2);
-  });
-
-  it('rejects a blank documented_reason', () => {
-    expect(refused({ documented_reason: '   ' })).toEqual(['documented_reason']);
-  });
-
-  it('rejects an empty panel roster', () => {
-    expect(refused({ panel_actor_ids: [] })).toEqual(['panel_actor_ids']);
-  });
-
-  it('rejects a lone-actor panel (below the minimum panel size)', () => {
-    expect(refused({ panel_actor_ids: [valid.panel_actor_ids[0]] })).toEqual(['panel_actor_ids']);
-  });
-
-  it('rejects a panel with a duplicate actor id', () => {
-    expect(refused({ panel_actor_ids: [valid.panel_actor_ids[0], valid.panel_actor_ids[0]] })).toEqual(['panel_actor_ids']);
-  });
-
-  it('rejects an amount over the guard-rail ceiling', () => {
-    expect(refused({ fixed_amount: POOL_FIXED_AMOUNT_MAX_INR + 1 })).toEqual(['fixed_amount']);
-  });
-
-  it('rejects a smuggled server-resolved display in the panel', () => {
-    // The server resolves displays, never the client.
-    expect(refused({ panel: [{ actor_id: 'x', actor_display: 'X' }] })).toEqual(['panel']);
-  });
-});
-
-describe('expected_version — required and nullable on BOTH amount requests (Story 11b.24)', () => {
-  const standard = { fixed_amount: 600, effective_from: '2027-08-01T00:00:00.000Z' };
-  const emergency = {
-    ...standard,
-    documented_reason: 'reserve adequacy',
-    panel_actor_ids: ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'],
-  };
-  it.each([
-    ['standard', PoolFixedAmountScheduleRequest, standard],
-    ['emergency', PoolFixedAmountEmergencyRequest, emergency],
-  ] as const)('%s', (_label, schema, body) => {
-    expect(refusedFor(schema, { ...body, expected_version: null })).toEqual([]);
-    expect(refusedFor(schema, { ...body, expected_version: 4 })).toEqual([]);
-    for (const bad of [undefined, 0, -1, 1.5, '4']) {
-      expect(refusedFor(schema, { ...body, expected_version: bad })).toEqual(['expected_version']);
+  it.each(REQUESTS)('⭐ %s: it cannot name a person, a kind or an approval: the server knows who acts', (_kind, request, ok) => {
+    for (const extra of ['panel_actor_ids', 'kind', 'change_type', 'approved_by', 'entered_by', 'effective_from']) {
+      expect(refusedFor(request, { ...ok, [extra]: 'x' })).toEqual([extra]);
     }
-    expect(refusedFor(schema, body)).toEqual(['expected_version']); // left out
+  });
+
+  it('a first amount has no date; the other two have one that may be empty (`null`), ⛔ not left out', () => {
+    expect(refusedFor(PoolFixedAmountFirstProposalRequest, { ...first, requested_from: null })).toEqual(['requested_from']);
+    for (const request of [PoolFixedAmountStandardProposalRequest, PoolFixedAmountEmergencyProposalRequest]) {
+      expect(refusedFor(request, { ...dated, requested_from: null })).toEqual([]);
+      for (const bad of [undefined, '', '2027-08-01']) expect(refusedFor(request, { ...dated, requested_from: bad })).toEqual(['requested_from']);
+    }
+  });
+});
+
+describe('what the page is told (Story 7.21)', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const AT = '2027-08-01T00:00:00.000Z';
+  const waiting = {
+    proposal_id: ID, kind: 'standard', fixed_amount: 700, reason: 'r', entered_by_display: 'A', entered_at: AT, expires_at: AT,
+    start_rule: 'notice', starts_at: AT, cancels: [{ fixed_amount: 600, effective_from: AT }], approve_block: null,
+  };
+  const entry = {
+    version: 1, fixed_amount: 700, effective_from: AT, effective_until: null, change_type: 'standard', created_by_actor: 'a', created_at: AT,
+    emergency_record: null, decided_by: { entered_by: 'A', approved_by: 'B' },
+  };
+
+  it('the waiting change says WHY it cannot be approved, ⛔ not a bare yes or no, and carries no account id', () => {
+    for (const approve_block of [null, 'entered_by_you', 'first_trustee_left']) expect(refusedFor(PoolFixedAmountWaitingChange, { ...waiting, approve_block })).toEqual([]);
+    for (const approve_block of [true, false, 'other', undefined]) expect(refusedFor(PoolFixedAmountWaitingChange, { ...waiting, approve_block })).toEqual(['approve_block']);
+    expect(refusedFor(PoolFixedAmountWaitingChange, { ...waiting, entered_by_actor_id: 'x' })).toEqual(['entered_by_actor_id']);
+  });
+
+  it('an amount names its two trustees, or nobody when it was written before; the field is never left out', () => {
+    expect(refusedFor(PoolFixedAmountScheduleEntry, entry)).toEqual([]);
+    expect(refusedFor(PoolFixedAmountScheduleEntry, { ...entry, decided_by: null })).toEqual([]);
+    expect(refusedFor(PoolFixedAmountScheduleEntry, { ...entry, decided_by: undefined })).toEqual(['decided_by']);
+  });
+
+  it('the answers are strict', () => {
+    expect(refusedFor(PoolFixedAmountProposalResponse, { proposal_id: ID, fixed_amount: 700 })).toEqual([]);
+    expect(refusedFor(PoolFixedAmountProposalResponse, { proposal_id: ID, fixed_amount: 700, entry })).toEqual(['entry']);
+    expect(refusedFor(PoolFixedAmountApprovalResponse, { proposal_id: ID, entry })).toEqual([]);
+    expect(refusedFor(PoolFixedAmountApprovalResponse, { proposal_id: ID })).toEqual(['entry']);
   });
 });
 
@@ -130,6 +130,9 @@ describe('PoolFixedAmountView.upcoming — Story 10.13 AC4', () => {
     upcoming: null,
     schedule: [],
     schedule_has_more: false,
+    can_act: false,
+    waiting: null,
+    last_closed: null,
   };
 
   it('accepts a null upcoming (no future change scheduled)', () => {
@@ -159,6 +162,10 @@ describe('PoolFixedAmountView.upcoming — Story 10.13 AC4', () => {
     expect(PoolFixedAmountView.safeParse(withoutUpcoming).success).toBe(false);
   });
 
+  it('⭐ the three fields of Story 7.21 are required too: a producer that forgot one is refused', () => {
+    for (const field of ['can_act', 'waiting', 'last_closed']) expect(refusedFor(PoolFixedAmountView, { ...baseView, [field]: undefined })).toEqual([field]);
+  });
+
   it('rejects a smuggled effective_until on upcoming (.strict())', () => {
     // An entry not yet in force has no meaningful close, and history's shape must not leak in here.
     expect(
@@ -184,61 +191,17 @@ describe('PoolFixedAmountView.upcoming — Story 10.13 AC4', () => {
   });
 });
 
-describe('PoolFixedAmountEligibleAttestor — Story 10.13 AC2', () => {
-  const attestor = {
-    actor_id: '22222222-2222-4222-8222-222222222222',
-    display_name: 'A. Trustee',
-  };
-
-  it('accepts an actor id + display name', () => {
-    expect(PoolFixedAmountEligibleAttestor.safeParse(attestor).success).toBe(true);
-  });
-
-  it('rejects a blank display name', () => {
-    // The directory excludes display-less key-holders at the source; this pins that a blank can never
-    // reach the wire even if a producer regressed, because offering one guarantees a 409 on submit.
-    expect(PoolFixedAmountEligibleAttestor.safeParse({ ...attestor, display_name: '' }).success).toBe(false);
-  });
-
-  it('rejects a smuggled role or grant field (.strict())', () => {
-    // The picker needs a name and an id. Leaking WHICH role confers eligibility would turn a
-    // convenience list into a grant-structure disclosure.
-    expect(PoolFixedAmountEligibleAttestor.safeParse({ ...attestor, role: 'trustee_panel' }).success).toBe(false);
-  });
-
-  it('accepts an EMPTY attestor list — a real, renderable state', () => {
-    // A Pariwar with fewer than two eligible attestors cannot form a panel at all. That must arrive as
-    // a well-formed empty list the UI can explain, never as an error the trustee has to decode.
-    expect(
-      PoolFixedAmountEligibleAttestorsResponse.safeParse({
-        pariwar_id: '11111111-1111-4111-8111-111111111111',
-        attestors: [],
-      }).success,
-    ).toBe(true);
-  });
-});
-
-describe('Story 7.20 — PoolFixedAmountFirstRequest', () => {
-  const ok = { expected_version: null, fixed_amount: 310 };
-  it('takes an amount and the version seen, and nothing else', () => {
-    expect(PoolFixedAmountFirstRequest.parse(ok)).toEqual(ok);
-    expect(PoolFixedAmountFirstRequest.safeParse({ ...ok, expected_version: 2 }).success).toBe(true);
-    expect(PoolFixedAmountFirstRequest.safeParse({ fixed_amount: 310 }).success).toBe(false);
-    // ⛔ No date: it starts at once (`2026-12-28-696` DL1).
-    expect(PoolFixedAmountFirstRequest.safeParse({ ...ok, effective_from: '2027-01-01T00:00:00.000Z' }).success).toBe(false);
-  });
-  it('whole rupees, above 0, at most 1 crore', () => {
-    for (const fixed_amount of [0, -1, 1.5, POOL_FIXED_AMOUNT_MAX_INR + 1]) expect(PoolFixedAmountFirstRequest.safeParse({ ...ok, fixed_amount }).success).toBe(false);
-    expect(PoolFixedAmountFirstRequest.safeParse({ ...ok, fixed_amount: POOL_FIXED_AMOUNT_MAX_INR }).success).toBe(true);
-  });
-});
-
 describe('Story 7.20 — the Pariwars with no amount', () => {
   it('the query is bounded 1 to 500 and strict; the answer is strict', () => {
     expect(PoolFixedAmountMissingQuery.parse({ limit: '500' })).toEqual({ limit: 500 });
     for (const q of [{ limit: '0' }, { limit: '501' }, { other: '1' }]) expect(PoolFixedAmountMissingQuery.safeParse(q).success).toBe(false);
-    const item = { pariwar_id: '11111111-1111-4111-8111-111111111111', display_name: 'Asha', can_open: false };
-    expect(PoolFixedAmountMissingListResponse.safeParse({ items: [item], limit: 500, truncated: false }).success).toBe(true);
-    expect(PoolFixedAmountMissingListResponse.safeParse({ items: [{ ...item, legal_name: 'x' }], limit: 500, truncated: false }).success).toBe(false);
+    const pariwar = { pariwar_id: '11111111-1111-4111-8111-111111111111', display_name: 'Asha' };
+    const item = { ...pariwar, can_set: false };
+    const waits = { ...pariwar, proposal_id: pariwar.pariwar_id, fixed_amount: 310, expires_at: '2027-08-01T00:00:00.000Z' };
+    const ok = { items: [item], limit: 500, truncated: false, waiting: [waits] };
+    expect(refusedFor(PoolFixedAmountMissingListResponse, ok)).toEqual([]);
+    expect(refusedFor(PoolFixedAmountMissingListResponse, { ...ok, items: [{ ...item, legal_name: 'x' }] })).toEqual(['legal_name']);
+    expect(refusedFor(PoolFixedAmountMissingListResponse, { ...ok, waiting: [{ ...waits, reason: 'x' }] })).toEqual(['reason']); // the line says who and how much, ⛔ why
+    expect(refusedFor(PoolFixedAmountMissingListResponse, { ...ok, waiting: undefined })).toEqual(['waiting']);
   });
 });

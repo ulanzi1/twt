@@ -590,7 +590,7 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     expect((refused.json() as { error: { code: string; message: string } }).error).toMatchObject({
       code: 'cycle_freeze.contribution_amount_not_set',
       message:
-        'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Set the amount first, then approve again.',
+        'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Two trustees must set the amount first; then approve again.',
     });
     const lines = td.auditSink.events.slice(from).filter((e) => e.type.startsWith('admin_cycle_freeze.'));
     expect(lines.map((e) => [e.type, e.context])).toEqual([
@@ -609,7 +609,17 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     expect(await commitRows()).toBe(0);
 
     amountPariwars.push(pariwarId);
-    const set = await admin.client.inject({ method: 'POST', url: `/api/v1/p/${pariwarId}/admin/pool-fixed-amount/first`, payload: { expected_version: null, fixed_amount: 310 } });
+    // Two trustees set it (Story 7.21): while it only WAITS, the same press is still refused. ⚠ The Pariwar Admin who approves drives cannot.
+    const amountUrl = `/api/v1/p/${pariwarId}/admin/pool-fixed-amount/proposals`;
+    const payload = { expected_version: null, fixed_amount: 310, reason: 'the first amount' };
+    expect((await admin.client.inject({ method: 'POST', url: `${amountUrl}/first`, payload })).statusCode).toBe(403);
+    const [one, other] = [await authenticate({ displayName: 'Trustee One' }), await authenticate({ displayName: 'Trustee Two' })];
+    for (const t of [one, other]) await grant(t.userId, pariwarId, 'trustee_panel');
+    const entered = await one.client.inject({ method: 'POST', url: `${amountUrl}/first`, payload });
+    expect(entered.statusCode, entered.body).toBe(201);
+    await elevateCommit(admin.client);
+    expect((await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: commitId } })).statusCode).toBe(409);
+    const set = await other.client.inject({ method: 'POST', url: `${amountUrl}/${(entered.json() as { proposal_id: string }).proposal_id}/approve` });
     expect(set.statusCode, set.body).toBe(201);
     await elevateCommit(admin.client);
     const approved = await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: commitId } });

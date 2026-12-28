@@ -268,10 +268,10 @@ function translateCycleFreezeError(err: unknown): never {
       { monthly_claim_cap: err.monthlyClaimCap, waiting_count: err.waitingCount },
     );
   }
-  // Story 7.20 (W1, `2026-12-28-696`) — the Pariwar has no contribution amount in force. The tx rolled back: nothing was approved.
+  // Story 7.20 (W1, `2026-12-28-696`; the words since Story 7.21: `2026-12-29-707` DL7) — the Pariwar has no contribution amount in force. The tx rolled back: nothing was approved.
   if (err instanceof poolDomain.PoolFixedAmountNotConfiguredError) {
     throw new ConflictError(
-      'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Set the amount first, then approve again.',
+      'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Two trustees must set the amount first; then approve again.',
       'cycle_freeze.contribution_amount_not_set',
     );
   }

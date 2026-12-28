@@ -15,10 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AppDeps } from '../../../src/context.js';
 import { withIdempotencyInTx } from '../../../src/lib/optional-idempotency.js';
 import { commitScopeTx } from '../../../src/lib/settled-commit.js';
-import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
-import { buildServer } from '../../../src/server.js';
-import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
 const REAL_URL = process.env['DATABASE_URL'];
 
@@ -60,7 +57,7 @@ if (REAL_URL) {
   url.port = String((server.address() as net.AddressInfo).port);
   process.env['DATABASE_URL'] = url.toString();
 }
-const { buildTestDeps, hasDatabase, makeClient } = await import('../_setup.js');
+const { hasDatabase } = await import('../_setup.js');
 
 afterAll(async () => {
   for (const s of sockets) s.destroy();
@@ -174,79 +171,37 @@ describe.skipIf(!hasDatabase)('commitScopeTx on a connection that really breaks 
 // Every connection breaks together, as when the database restarts. The amount writes hold a second transaction, the request's own; left
 // open, `onSend` committed it on a dead connection and a saved change was answered 500.
 describe.skipIf(!hasDatabase)('the contribution amount when EVERY connection breaks at its COMMIT (:live)', () => {
-  it.each(['first', 'schedule', 'emergency'] as const)('⭐⭐ %s: the change landed, so the answer is a 201, with one version, one event and one notification', async (route) => {
-    const webauthn = new FakeWebAuthnProvider();
-    const td = buildTestDeps({ webauthn });
-    const app = await buildServer(td.deps);
-    const pariwarId = randomUUID();
-    const email = `lc-${randomUUID()}@example.test`;
-    const password = 'CorrectHorseBatteryStaple9';
-    const userId = await service.createAdminAccount(td.deps, { email, password, displayName: 'Trustee One' });
-    const userIds = [userId];
+  it.each(['entering', 'approving', 'withdrawing'] as const)('⭐⭐ %s: it landed, so the answer is the normal one, with one event, and one notification only for an approval', async (act) => {
+    const { amountWorld } = await import('../pool-fixed-amount/_world.js');
+    const w = await amountWorld();
     try {
-      webauthn.nextRegistration = { verified: true, credential: { id: `cred-${userId}`, publicKey: 'pk', counter: 0 } };
-      webauthn.nextAuthentication = { verified: true, newCounter: 1 };
-      const client = makeClient(app);
-      const enrollmentToken = service.mintEnrollmentToken(td.deps, userId);
-      const post = (url: string, payload: Record<string, unknown>) => client.inject({ method: 'POST', url: `/api/v1/auth/${url}`, payload });
-      await post('passkey/register/options', { enrollmentToken });
-      await post('passkey/register/verify', { response: { id: 'b' }, enrollmentToken });
-      await post('login', { email, password });
-      await post('passkey/authenticate/options', {});
-      expect((await post('passkey/authenticate/verify', { response: { id: `cred-${userId}` } })).statusCode).toBe(200);
-      await td.pool.query(
-        `INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2::uuid, 'pariwar_admin', 'pariwar', $2::text)`,
-        [userId, pariwarId],
-      );
-      // The panel of an emergency change: two more people who hold the key.
-      const panel: string[] = [];
-      for (const name of ['Panel One', 'Panel Two']) {
-        const id = await service.createAdminAccount(td.deps, { email: `lc-${randomUUID()}@example.test`, password, displayName: name });
-        userIds.push(id);
-        panel.push(id);
-        await td.pool.query(
-          `INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2::uuid, 'pariwar_admin', 'pariwar', $2::text)`,
-          [id, pariwarId],
-        );
-      }
-      if (route === 'emergency') {
-        await post('step-up/request', { actionContext: 'pool_fixed_amount_emergency' });
-        expect((await post('step-up/verify', { otp: td.adminStepUpDelivery.last?.code })).statusCode).toBe(200);
-      }
-      const body = {
-        first: { fixed_amount: 310 },
-        schedule: { fixed_amount: 600, effective_from: new Date(Date.now() + 120 * 86_400_000).toISOString() },
-        emergency: { fixed_amount: 750, effective_from: new Date().toISOString(), documented_reason: 'reserve adequacy', panel_actor_ids: panel },
-      }[route];
-      const events = () => td.auditSink.events.filter((e) => e.pariwarId === pariwarId && e.type.startsWith('admin_pool_fixed_amount.')).map((e) => e.type);
+      const { p, one, other } = await w.two();
+      const [event, status, hooks, marker] = {
+        entering: ['entered', 201, [], 'insert into "pool_fixed_amount_proposals"'],
+        approving: ['first', 201, [[310, 'queued']], 'insert into "pool_fixed_amount_schedule"'],
+        withdrawing: ['withdrawn', 200, [], 'update "pool_fixed_amount_proposals"'],
+      }[act] as [string, number, unknown[], string];
+      const id = act === 'entering' ? '' : w.idOf(await w.enter(one.client, p, 'first', null));
       const send = (key: string) =>
-        client.inject({
-          method: 'POST',
-          url: `/api/v1/p/${pariwarId}/admin/pool-fixed-amount/${route}`,
-          headers: { 'idempotency-key': key },
-          payload: { ...body, expected_version: null },
-        });
+        act === 'entering' ? w.enter(one.client, p, 'first', null, { key }) : act === 'approving' ? w.approve(other.client, p, id, { key }) : w.withdraw(one.client, p, id, { key });
+      const got = w.since(p);
       const key = randomUUID();
-      Object.assign(relay, { cut: 'after', marker: 'insert into "pool_fixed_amount_schedule"', all: true });
+      Object.assign(relay, { cut: 'after', marker, all: true });
       const res = await send(key);
       expect(relay.cut).toBeNull();
-      expect(res.statusCode).toBe(201);
-      expect(events()).toEqual([`admin_pool_fixed_amount.${route}`]);
-      expect(td.poolFixedAmountHook.events.filter((e) => e.pariwarId === pariwarId)).toHaveLength(1);
+      expect(res.statusCode, res.body).toBe(status);
+      expect(got()).toEqual({ audits: [[event, null]], hooks });
 
       const again = await send(key);
-      expect([again.statusCode, again.json()]).toEqual([201, res.json()]);
-      const { rows } = await td.pool.query('SELECT version FROM pool_fixed_amount_schedule WHERE pariwar_id = $1', [pariwarId]);
-      expect(rows).toEqual([{ version: 1 }]);
+      expect([again.statusCode, again.json()]).toEqual([status, res.json()]);
+      expect(await w.stored(p)).toEqual({
+        amounts: act === 'approving' ? [310] : [],
+        records: [],
+        changes: [`first:${{ entering: 'open', approving: 'approved', withdrawing: 'withdrawn' }[act]}`],
+      });
     } finally {
       relay.cut = null;
-      await td.pool.query('DELETE FROM pool_fixed_amount_emergency_attestations WHERE pariwar_id = $1', [pariwarId]);
-      await td.pool.query('DELETE FROM pool_fixed_amount_schedule WHERE pariwar_id = $1', [pariwarId]);
-      await td.pool.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [userIds]);
-      await td.pool.query('DELETE FROM role_grants WHERE user_id = ANY($1)', [userIds]);
-      await td.pool.query('DELETE FROM users WHERE id = ANY($1)', [userIds]);
-      await app.close();
-      await td.pool.end();
+      await w.close();
     }
   }, 30_000);
 });

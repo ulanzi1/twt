@@ -1,42 +1,35 @@
-// Fixed-amount schedule admin handlers — Story 7.5 (Task 4; AC1/AC3/AC4/AC5).
+// The contribution amount's admin handlers — Story 7.5 (FR-15); Story 7.20 (the first amount); Story 7.21 (two trustees decide).
 //
-// The trustee surfaces that fill + read the per-Pariwar effective-dated fixed-amount schedule (FR-15): the current
-// schedule/effective-amount view, the FIRST amount (Story 7.20), the STANDARD (90-day-notice) change, the EMERGENCY adjustment
-// override, and the list of Pariwars with no amount (Story 7.20). v1 actor = pariwar_admin-as-Trustee-Lite; the route chain
-// proves an authenticated HUMAN admin + the pariwar-wide key + tenant, and the emergency route ADDS
-// a step-up gate.
+// ⭐ TWO TRUSTEES DECIDE EVERY AMOUNT (Trustee-ratified `2026-12-27-673`; `2026-12-29-707`). One ENTERS a change, which sets nothing; a
+// DIFFERENT one APPROVES it, and only then is the amount written; any trustee WITHDRAWS one that waits. The keys on the routes only ADMIT:
+// who may act is a `trustee_panel` grant at the Pariwar, asked by the domain (`pool/fixed-amount-proposals.ts`) and again by migration
+// 0264's triggers. An emergency change needs a fresh step-up for BOTH acts (DL4 A).
 //
-// ── Governance posture (D3) — equivalent to R9, WITHOUT the R9 voting lifecycle ──
-// The emergency override is a recorded, step-up-gated trustee attestation — the governance posture
-// is EQUIVALENT to R9 (step-up + recorded trustee attestation + auditability). It is deliberately
-// NOT the R9 voting lifecycle (no session/vote/quorum). Do NOT pull the R9 subsystem in here.
+// ── NOT the R9 voting lifecycle (D3) ──
+// Two recorded acts, no session/vote/quorum. Do NOT pull the R9 subsystem in here.
 //
 // ── Concerns THIS file owns (the 6.11/6.13/6.14 posture) ──────────────────────
 // (1) ACTOR-DISPLAY (R5) resolves FIRST, before any tx — server-side from users.display_name;
-//     NULL/empty → AdminDisplayNameMissingError (409) fail-closed, no row/event/audit. The emergency
-//     PANEL member displays are ALSO resolved fail-closed — they are the immutable attestation
-//     record's attribution ([[project_admin_display_name_attribution]]), never id-fallback.
-// (2) AUDIT IS A POST-COMMIT SINK — NON-PII: change_type + version + fixed_amount + effective_from,
-//     and (emergency) the panel roster ids + documented_reason (policy/operational ONLY — never
-//     member-specific, D3, so it is safe in the audit line). Rejected attempts are audited too.
-// (3) The notification SEAM fires POST-COMMIT (deps.poolFixedAmountChangedHook) — a console
-//     placeholder in v1 (Story 5.1 dispatcher precedent), NOT live fan-out.
-// (4) A STALE SAVE IS REFUSED, AND A RETRY IS NOT A SECOND CHANGE (Story 11b.24; `2026-12-26-668`), on EVERY write path: the body
-//     carries `expected_version` (a mismatch is 409 `pool.fixed_amount_version_conflict`), and an optional `Idempotency-Key`
-//     replays the first answer, with no second audit line and no second notification. ⭐ The key is checked FIRST.
+//     NULL/empty → AdminDisplayNameMissingError (409) fail-closed, no row/event. It is stored with each act, and is
+//     the name on the Emergency Adjustment Record ([[project_admin_display_name_attribution]]), never id-fallback.
+// (2) AUDIT IS A POST-COMMIT SINK — NON-PII: ids, kind, version, amount, dates, and (emergency) the
+//     documented_reason (policy/operational ONLY, D3). Rejected attempts are audited too.
+// (3) The notification SEAM (deps.poolFixedAmountChangedHook) fires POST-COMMIT at the APPROVAL only: before it, no amount changed.
+// (4) A STALE SAVE IS REFUSED, AND A RETRY IS NOT A SECOND CHANGE (Story 11b.24; `2026-12-26-668`), on EVERY write path: entering
+//     carries `expected_version` (a mismatch is 409 `pool.fixed_amount_version_conflict`), approving and withdrawing name the ONE change
+//     the person saw, and an optional `Idempotency-Key` replays the first answer, with no second audit line and no second notification.
+//     ⭐ The key is checked FIRST.
 
-import {
-  type PoolFixedAmountEligibleAttestorsResponse,
-  type PoolFixedAmountEmergencyRecord,
-  type PoolFixedAmountEmergencyRequest,
-  type PoolFixedAmountEmergencyResponse,
-  type PoolFixedAmountFirstRequest,
-  type PoolFixedAmountMissingListResponse,
-  type PoolFixedAmountMissingQuery,
-  type PoolFixedAmountScheduleEntry,
-  type PoolFixedAmountScheduleRequest,
-  type PoolFixedAmountScheduleResponse,
-  type PoolFixedAmountView,
+import type {
+  PoolFixedAmountApprovalResponse,
+  PoolFixedAmountEmergencyRecord,
+  PoolFixedAmountFirstProposalRequest,
+  PoolFixedAmountMissingListResponse,
+  PoolFixedAmountMissingQuery,
+  PoolFixedAmountProposalResponse,
+  PoolFixedAmountScheduleEntry,
+  PoolFixedAmountStandardProposalRequest,
+  PoolFixedAmountView,
 } from '@twt/contracts';
 import { idempotency, ids, pool as poolDomain, rbac, type schema } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -48,6 +41,7 @@ import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
+  NotFoundError,
   UnauthorizedError,
 } from '../../http-errors.js';
 import { assertUsableIdempotencyKey, withIdempotencyInTx } from '../../lib/optional-idempotency.js';
@@ -58,65 +52,38 @@ import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { loadGlobalActorGrants } from '../rbac/index.js';
 
-/** Story 7.5 — the pariwar-dimension key to set the amount: a standard change, and (Story 7.20) the first amount. */
+/** Enter a first or a normal change, approve one, withdraw any. */
 export const FIXED_AMOUNT_SET_KEY = 'pool.fixed_amount_set';
-/** The key to approve drives (`claims.cycle-freeze.handlers.ts`): its holder is told that nothing can be approved. */
-const CYCLE_FREEZE_KEY = 'cycle.freeze';
+/** The key to approve drives (`claims.cycle-freeze.handlers.ts`): its holder is told that nothing can be approved, and may SEE the amount
+ *  page (`2026-12-29-707` DL2 A). */
+export const CYCLE_FREEZE_KEY = 'cycle.freeze';
 
 type ScheduleRow = typeof schema.poolFixedAmountSchedule.$inferSelect;
 type AttestationRow = typeof schema.poolFixedAmountEmergencyAttestations.$inferSelect;
+type ProposalKind = schema.FixedAmountProposalKind;
 
-/** Map a fixed-amount domain error to its stable HTTP shape. Rethrows ApiErrors + unknown as-is. */
+/**
+ * Migration 0264's FIXED messages (SQLSTATE 23000), mapped to the domain refusal they back up: a grant removed between the domain's check and
+ * the write. ⛔ A race must never be a 500. (The shape of `disaster-window/handlers.ts`; ⛔ nothing is imported from there.)
+ */
+const TRIGGER_REFUSALS: readonly [RegExp, () => Error][] = [
+  [/pool_fixed_amount_proposals_guard: only a trustee_panel account/, () => new poolDomain.PoolFixedAmountNotTrusteeError('')],
+  [/pool_fixed_amount_proposals_guard: the person who entered this change is no longer/, () => new poolDomain.PoolFixedAmountFirstTrusteeLeftError('')],
+  [/pool_fixed_amount_proposals_guard: an approved or closed change never changes/, () => new poolDomain.PoolFixedAmountProposalSettledError('')],
+];
+
+export function fromTrigger(err: unknown): unknown {
+  const e = err as { code?: string; message?: string; cause?: { code?: string; message?: string } } | null;
+  const pg = e?.code === '23000' ? e : e?.cause?.code === '23000' ? e.cause : null;
+  if (!pg?.message) return err;
+  for (const [re, make] of TRIGGER_REFUSALS) if (re.test(pg.message)) return make();
+  return err;
+}
+
+/** Map a fixed-amount domain error to its stable HTTP shape (the words: `2026-12-29-707` X9). Rethrows ApiErrors + unknown as-is. */
 function translateFixedAmountError(err: unknown): never {
-  if (err instanceof poolDomain.PoolFixedAmountNoticeTooShortError) {
-    throw new BadRequestError(
-      'A standard change must take effect at least 90 days in the future',
-      'pool.fixed_amount_notice_too_short',
-    );
-  }
-  // Decision `2026-08-16-124` clause 6 — the emergency BACKDATING bound. 400, not 403: the request is
-  // shape-invalid against the schedule's own history, exactly like the notice floor above. ⚠ The
-  // message names the bound, never calls it a notice floor — the emergency path still has none.
-  if (err instanceof poolDomain.PoolFixedAmountEmergencyBackdatedBeforeHeadError) {
-    throw new BadRequestError(
-      'An emergency override may not take effect before the current amount did',
-      'pool.fixed_amount_emergency_backdated_before_head',
-    );
-  }
   if (err instanceof poolDomain.PoolFixedAmountReasonRequiredError) {
-    throw new BadRequestError(
-      'An emergency override requires a documented policy/operational reason',
-      'pool.fixed_amount_reason_required',
-    );
-  }
-  if (err instanceof poolDomain.PoolFixedAmountAttestationRequiredError) {
-    throw new BadRequestError(
-      'An emergency override requires a non-empty attesting trustee panel',
-      'pool.fixed_amount_attestation_required',
-    );
-  }
-  if (err instanceof poolDomain.PoolFixedAmountPanelTooSmallError) {
-    throw new BadRequestError(
-      `An emergency override requires an attesting panel of at least ${String(err.minimum)} distinct trustees`,
-      'pool.fixed_amount_panel_too_small',
-    );
-  }
-  if (err instanceof poolDomain.PoolFixedAmountPanelDuplicateActorError) {
-    throw new BadRequestError(
-      'The attesting panel roster must not list the same actor more than once',
-      'pool.fixed_amount_panel_duplicate_actor',
-    );
-  }
-  // Story 10.13 (AC3) — the ELIGIBILITY refusal. 403, not 400: the roster is well-formed and the
-  // request is well-shaped; what fails is AUTHORIZATION of a named actor, and conflating that with a
-  // shape error would tell the trustee to fix their input when the answer is "that person may not
-  // attest". Deliberately does NOT name the actor in the message — the id is in the audit line, and a
-  // 403 body is the wrong place to enumerate who does or does not hold a key.
-  if (err instanceof poolDomain.PoolFixedAmountPanelMemberUnauthorizedError) {
-    throw new ForbiddenError(
-      'Every attesting panel member must hold the emergency fixed-amount permission in this Pariwar',
-      'pool.fixed_amount_panel_member_unauthorized',
-    );
+    throw new BadRequestError('A reason of 1 to 1,000 characters is required', 'pool.fixed_amount_reason_required');
   }
   if (err instanceof poolDomain.PoolFixedAmountInvalidError) {
     throw new BadRequestError(
@@ -126,6 +93,33 @@ function translateFixedAmountError(err: unknown): never {
   }
   if (err instanceof poolDomain.PoolFixedAmountVersionConflictError) {
     throw new ConflictError('The contribution amount schedule has changed since this page was loaded — reload and try again', 'pool.fixed_amount_version_conflict');
+  }
+  if (err instanceof poolDomain.PoolFixedAmountNotTrusteeError) {
+    throw new ForbiddenError('Only a trustee of this Pariwar can enter, approve or withdraw a contribution amount.', err.code);
+  }
+  if (err instanceof poolDomain.PoolFixedAmountAlreadyWaitingError) {
+    throw new ConflictError('Another change is already waiting. Approve or withdraw it first.', err.code);
+  }
+  if (err instanceof poolDomain.PoolFixedAmountProposalNotFoundError) {
+    throw new NotFoundError('No such change of the contribution amount', err.code);
+  }
+  if (err instanceof poolDomain.PoolFixedAmountProposalSettledError) {
+    throw new ConflictError('This change is no longer waiting. Reload the page to see what happened.', err.code);
+  }
+  if (err instanceof poolDomain.PoolFixedAmountSamePersonError) {
+    throw new ConflictError('A different trustee must approve this change.', err.code);
+  }
+  if (err instanceof poolDomain.PoolFixedAmountProposalExpiredError) {
+    throw new ConflictError('This change was not approved within 7 days, so it can no longer be approved. Enter it again.', err.code);
+  }
+  if (err instanceof poolDomain.PoolFixedAmountFirstTrusteeLeftError) {
+    throw new ConflictError('The person who entered this is no longer a trustee of this Pariwar. Withdraw it and enter it again.', err.code);
+  }
+  if (err instanceof poolDomain.PoolFixedAmountProposalOvertakenError) {
+    throw new ConflictError('The contribution amount has changed since this was entered, so it can no longer be approved. Enter it again.', err.code);
+  }
+  if (err instanceof poolDomain.PoolFixedAmountWrongApprovalError) {
+    throw new ConflictError('This change is approved in another way: an emergency change needs a confirming code, the others do not', err.code);
   }
   throw err;
 }
@@ -153,8 +147,9 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
    * was lost would press again and be told the amount had changed, when they had changed it.
    * ⚠ `run` covers everything up to the audit event and the hook, so a replay repeats none of them. It must `record` its answer before it
    * commits the transaction it is given: the change and its answer stand or fall together.
+   * `route` names the act and, for approving and withdrawing, the change: one key can never answer for two of them.
    */
-  function once<T extends object>(request: FastifyRequest, ctx: FixedAmountContext, route: 'first' | 'schedule' | 'emergency', run: (record: (answer: T) => Promise<void>, scopeTx: ScopeTx) => Promise<T>): Promise<T> {
+  function once<T extends object>(request: FastifyRequest, ctx: FixedAmountContext, route: string, run: (record: (answer: T) => Promise<void>, scopeTx: ScopeTx) => Promise<T>): Promise<T> {
     return withIdempotencyInTx(
       request,
       idempotencyStore,
@@ -184,7 +179,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
    */
   async function commitOrUnknown(request: FastifyRequest, scopeTx: ScopeTx): Promise<void> {
     if ((await commitScopeTx(deps.pool, scopeTx)) === 'committed') return;
-    request.log.error({ pariwarId: scopeTx.pariwarId }, '[pool-fixed-amount] the outcome of the COMMIT is unknown: check the newest version');
+    request.log.error({ pariwarId: scopeTx.pariwarId }, '[pool-fixed-amount] the outcome of the COMMIT is unknown: check the newest change entered and the newest version');
     throw new CommitOutcomeUnknownError('pool.fixed_amount_outcome_unknown');
   }
 
@@ -243,6 +238,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
   function toEntry(
     row: ScheduleRow,
     emergencyByVersion: ReadonlyMap<number, AttestationRow>,
+    decidedBy: { readonly enteredBy: string; readonly approvedBy: string } | null,
   ): PoolFixedAmountScheduleEntry {
     const rec = row.changeType === 'emergency' ? emergencyByVersion.get(row.version) : undefined;
     return {
@@ -254,10 +250,154 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
       created_by_actor: row.createdByActor,
       created_at: row.createdAt.toISOString(),
       emergency_record: rec ? toEmergencyRecord(rec) : null,
+      decided_by: decidedBy === null ? null : { entered_by: decidedBy.enteredBy, approved_by: decidedBy.approvedBy },
     };
   }
 
+  /** A refused act: one `.rejected` line, then its HTTP shape. Throws, and `once` rolls back. */
+  function refuse(request: FastifyRequest, ctx: FixedAmountContext, raw: unknown, context: Record<string, unknown>): never {
+    const err = fromTrigger(raw);
+    audit(request, 'admin_pool_fixed_amount.rejected', ctx, { ...context, reason: rejectionReason(err) });
+    return translateFixedAmountError(err);
+  }
+
+  /**
+   * POST …/proposals/{first,standard,emergency} — a trustee ENTERS a change (AC 1). It sets nothing, so ⛔ no hook.
+   * ⚠ The order of every write here: usable key → `contextOf` → `endRequestTx` → `once` → `record` → `commitOrUnknown` → audit (→ hook).
+   */
+  const enter = (kind: ProposalKind) =>
+    async function enterChange(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountProposalResponse> {
+      // A bad key is a 400 with no audit line, whatever this handler would refuse next: `contextOf` audits a missing display name
+      // (11b.24 AC 6). The route's hooks and the body's validation have already run.
+      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE);
+      const ctx = await contextOf(request);
+      await endRequestTx(request);
+      const body = request.body as PoolFixedAmountFirstProposalRequest & Partial<PoolFixedAmountStandardProposalRequest>;
+      const asked = { action: `enter_${kind}`, fixed_amount: body.fixed_amount, requested_from: body.requested_from ?? null };
+      const response = await once(request, ctx, `enter-${kind}`, async (record, scopeTx): Promise<PoolFixedAmountProposalResponse> => {
+        let entered: schema.PoolFixedAmountProposalRow;
+        try {
+          entered = await poolDomain.enterFixedAmountProposal(scopeTx.tx, {
+            pariwarId: ctx.pariwarId,
+            kind,
+            expectedVersion: body.expected_version,
+            fixedAmount: body.fixed_amount,
+            requestedFrom: body.requested_from == null ? null : new Date(body.requested_from),
+            reason: body.reason,
+            actorId: ctx.actorId,
+            actorDisplay: ctx.actorDisplay,
+          });
+        } catch (err) {
+          return refuse(request, ctx, err, asked);
+        }
+        const answer = { proposal_id: entered.proposalId, fixed_amount: entered.fixedAmount };
+        await record(answer);
+        await commitOrUnknown(request, scopeTx);
+        audit(request, 'admin_pool_fixed_amount.entered', ctx, { ...asked, kind, proposal_id: entered.proposalId });
+        return answer;
+      });
+      // Outside the wrapper, so a replay is a 201 too.
+      void reply.status(201);
+      return response;
+    };
+
+  const APPROVED_EVENT = {
+    first: 'admin_pool_fixed_amount.first',
+    standard: 'admin_pool_fixed_amount.schedule',
+    emergency: 'admin_pool_fixed_amount.emergency',
+  } as const satisfies Record<ProposalKind, AuthAuditEventType>;
+
+  /**
+   * POST …/proposals/:proposalId/approve and …/approve-emergency — a DIFFERENT trustee approves, and the amount is written with it (AC 2).
+   * Two routes, because a route's hooks are fixed before the row is read: `emergency` says which one this is, and each refuses the other's.
+   */
+  const approve = (emergency: boolean) =>
+    async function approveChange(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountApprovalResponse> {
+      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE); // before `contextOf`, as in `enter`
+      const ctx = await contextOf(request);
+      await endRequestTx(request);
+      const proposalId = proposalIdOf(request);
+      const act = emergency ? 'approve-emergency' : 'approve';
+      const response = await once(request, ctx, `${act}:${proposalId}`, async (record, scopeTx): Promise<PoolFixedAmountApprovalResponse> => {
+        let done: poolDomain.ApproveFixedAmountProposalResult;
+        try {
+          done = await poolDomain.approveFixedAmountProposal(scopeTx.tx, {
+            pariwarId: ctx.pariwarId,
+            proposalId,
+            actorId: ctx.actorId,
+            actorDisplay: ctx.actorDisplay,
+            emergency,
+          });
+        } catch (err) {
+          return refuse(request, ctx, err, { action: act, proposal_id: proposalId });
+        }
+        const { proposal, schedule: entry, attestation } = done;
+        const answer = {
+          proposal_id: proposal.proposalId,
+          entry: toEntry(entry, new Map(attestation ? [[attestation.scheduleVersion, attestation]] : []), {
+            enteredBy: proposal.enteredByDisplay,
+            approvedBy: ctx.actorDisplay,
+          }),
+        };
+        await record(answer);
+        await commitOrUnknown(request, scopeTx);
+        audit(request, APPROVED_EVENT[proposal.kind], ctx, {
+          proposal_id: proposal.proposalId,
+          entered_by_actor_id: proposal.enteredByActorId,
+          change_type: entry.changeType,
+          version: entry.version,
+          fixed_amount: entry.fixedAmount,
+          effective_from: entry.effectiveFrom.toISOString(),
+          ...(attestation === null
+            ? {}
+            : {
+                // From the WRITTEN record, ⛔ not from the request: the line says what was really stored. Policy/operational only (D3).
+                panel_actor_ids: attestation.panel.map((m) => m.actor_id),
+                documented_reason: attestation.documentedReason,
+              }),
+        });
+        fireHook(deps, request, entry, emergency ? 'immediate' : 'queued');
+        return answer;
+      });
+      void reply.status(201); // outside the wrapper, so a replay is a 201 too
+      return response;
+    };
+
   return {
+    enterFirst: enter('first'),
+    enterStandard: enter('standard'),
+    enterEmergency: enter('emergency'),
+    approve: approve(false),
+    approveEmergency: approve(true),
+
+    /** POST …/proposals/:proposalId/withdraw — any trustee of the Pariwar, while the change waits (AC 8). ⛔ No hook: no amount changed. */
+    async withdraw(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountProposalResponse> {
+      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE); // before `contextOf`, as in `enter`
+      const ctx = await contextOf(request);
+      await endRequestTx(request);
+      const proposalId = proposalIdOf(request);
+      const response = await once(request, ctx, `withdraw:${proposalId}`, async (record, scopeTx): Promise<PoolFixedAmountProposalResponse> => {
+        let gone: schema.PoolFixedAmountProposalRow;
+        try {
+          gone = await poolDomain.withdrawFixedAmountProposal(scopeTx.tx, {
+            pariwarId: ctx.pariwarId,
+            proposalId,
+            actorId: ctx.actorId,
+            actorDisplay: ctx.actorDisplay,
+          });
+        } catch (err) {
+          return refuse(request, ctx, err, { action: 'withdraw', proposal_id: proposalId });
+        }
+        const answer = { proposal_id: gone.proposalId, fixed_amount: gone.fixedAmount };
+        await record(answer);
+        await commitOrUnknown(request, scopeTx);
+        audit(request, 'admin_pool_fixed_amount.withdrawn', ctx, { proposal_id: gone.proposalId, kind: gone.kind, fixed_amount: gone.fixedAmount });
+        return answer;
+      });
+      void reply.status(200);
+      return response;
+    },
+
     /**
      * GET /api/v1/admin/pool-fixed-amount/missing — the line on every console page (Story 7.20, AC 10), ACTOR-SCOPED. A GLOBAL holder of
      * `pool.fixed_amount_set` or `cycle.freeze` (incl. super_admin) sees every Pariwar with no amount in force; a Pariwar holder sees those
@@ -265,8 +405,11 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
      *
      * ⭐ DELIBERATE (checklist family 9), the shape of the disaster-window line's read (`disaster-window/handlers.ts` `active`):
      * `[adminSession]` only, and a BYPASSRLS read on `deps.serviceDb` with the Pariwar set bound EXPLICITLY. The gate is THIS function's
-     * grant check. BOTH keys count: after row 7-21 a Pariwar Admin no longer sets the amount but still approves drives. RE-EXAMINE when
+     * grant check. BOTH keys count: a Pariwar Admin does not set the amount (Story 7.21) but still approves drives. RE-EXAMINE when
      * a tenant-deactivation predicate ships (a deactivated Pariwar must stop showing) or a third key may see the line.
+     *
+     * ⭐ `can_set` and `waiting` (Story 7.21) ask for a `trustee_panel` grant IN that Pariwar, ⛔ not for the key: a Super Admin holds the key
+     * and can neither set nor approve an amount.
      *
      * ⚠ "In force" is asked of the DATABASE's clock, ⛔ `new Date()`: a first amount starts on that clock, and with an app clock slightly
      * behind it the Pariwar would still be listed right after the save, and nothing reads again.
@@ -286,33 +429,36 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
             .filter((g) => rbac.hasPermission([g], key, { dimension: 'pariwar', value: g.pariwarId, pariwarId: g.pariwarId }))
             .map((g) => g.pariwarId),
         );
-      // ⚠ Who can OPEN the page (`2026-12-28-697`): scope resolution answers 404 to anyone with no grant row IN that Pariwar, so a global
-      // grant held in another one does not count.
-      const opens = pariwarsHolding(FIXED_AMOUNT_SET_KEY);
-      const pariwarIds = global ? [] : [...new Set([...opens, ...pariwarsHolding(CYCLE_FREEZE_KEY)])];
+      // The test of `holdsPariwarRole`, over the grants already loaded.
+      const trusteeAt = new Set(grants.filter((g) => g.role === 'trustee_panel' && g.scopeDimension === 'pariwar').map((g) => g.pariwarId));
+      const pariwarIds = global ? [] : [...new Set([...pariwarsHolding(FIXED_AMOUNT_SET_KEY), ...pariwarsHolding(CYCLE_FREEZE_KEY)])];
       const q = request.query as PoolFixedAmountMissingQuery;
       const limit = Math.min(q.limit ?? poolDomain.PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP, poolDomain.PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP);
-      if (!global && pariwarIds.length === 0) return { items: [], limit, truncated: false };
-      const { rows, truncated } = await poolDomain.listPariwarsWithoutFixedAmount(
-        deps.serviceDb,
-        global ? 'all' : { pariwarIds },
-        await poolDomain.readDbNow(deps.serviceDb),
-        limit,
-      );
+      if (!global && pariwarIds.length === 0) return { items: [], limit, truncated: false, waiting: [] };
+      const at = await poolDomain.readDbNow(deps.serviceDb);
+      const { rows, truncated } = await poolDomain.listPariwarsWithoutFixedAmount(deps.serviceDb, global ? 'all' : { pariwarIds }, at, limit);
+      const waiting = await poolDomain.listFixedAmountProposalsWaitingFor(deps.serviceDb, [...trusteeAt], actorId, at);
       return {
-        items: rows.map((r) => ({ pariwar_id: r.pariwarId, display_name: r.displayNameEn, can_open: opens.has(r.pariwarId) })),
+        items: rows.map((r) => ({ pariwar_id: r.pariwarId, display_name: r.displayNameEn, can_set: trusteeAt.has(r.pariwarId) })),
         limit,
         truncated,
+        waiting: waiting.map((w) => ({
+          pariwar_id: w.pariwarId,
+          display_name: w.displayNameEn,
+          proposal_id: w.proposalId,
+          fixed_amount: w.fixedAmount,
+          expires_at: w.expiresAt.toISOString(),
+        })),
       };
     },
 
-    /** GET …/admin/pool-fixed-amount — the current schedule + the amount effective NOW (AC1). */
+    /** GET …/admin/pool-fixed-amount — the schedule, the amount effective NOW, the change that waits, and what this reader may do. */
     async getView(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountView> {
       const ctx = await contextOf(request);
       const tx = await openScopeTx(deps, ctx.pariwarIdStr);
       let ok = false;
       try {
-        // ⭐ Story 10.13 (AC4) — ONE DB-authoritative instant (§1.11) shared by BOTH reads, sourced
+        // ⭐ Story 10.13 (AC4) — ONE DB-authoritative instant (§1.11) shared by ALL the reads, sourced
         // here rather than defaulted twice. `resolveEffectiveFixedAmountRow` and
         // `resolveUpcomingFixedAmountChange` partition the schedule at `asOf` (in force at / strictly
         // after), so reading them at two different clock instants could show the SAME entry as both
@@ -327,6 +473,12 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
         const schedule = await poolDomain.listFixedAmountSchedule(tx.tx, ctx.pariwarId);
         const attestations = await poolDomain.listEmergencyAttestations(tx.tx, ctx.pariwarId);
         const emergencyByVersion = new Map(attestations.rows.map((a) => [a.scheduleVersion, a]));
+        const names = await poolDomain.listFixedAmountApprovers(
+          tx.tx,
+          ctx.pariwarId,
+          schedule.rows.flatMap((r) => (r.proposalId === null ? [] : [r.proposalId])),
+        );
+        const { canAct, waiting, lastClosed } = await poolDomain.readFixedAmountStanding(tx.tx, ctx.pariwarId, ctx.actorId, asOf);
         ok = true;
         void reply.status(200);
         return {
@@ -341,227 +493,45 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
                 change_type: upcoming.changeType,
               }
             : null,
-          schedule: schedule.rows.map((r) => toEntry(r, emergencyByVersion)),
+          schedule: schedule.rows.map((r) => toEntry(r, emergencyByVersion, r.proposalId === null ? null : (names.get(r.proposalId) ?? null))),
           schedule_has_more: schedule.hasMore,
+          can_act: canAct,
+          waiting:
+            waiting === null
+              ? null
+              : {
+                  proposal_id: waiting.proposal.proposalId,
+                  kind: waiting.proposal.kind,
+                  fixed_amount: waiting.proposal.fixedAmount,
+                  reason: waiting.proposal.reason,
+                  entered_by_display: waiting.proposal.enteredByDisplay,
+                  entered_at: waiting.proposal.enteredAt.toISOString(),
+                  expires_at: waiting.expiresAt.toISOString(),
+                  start_rule: waiting.start.rule,
+                  starts_at: waiting.start.startsAt.toISOString(),
+                  cancels: waiting.cancels.map((r) => ({ fixed_amount: r.fixedAmount, effective_from: r.effectiveFrom.toISOString() })),
+                  approve_block: waiting.approveBlock,
+                },
+          last_closed:
+            lastClosed === null
+              ? null
+              : {
+                  proposal_id: lastClosed.proposal.proposalId,
+                  fixed_amount: lastClosed.proposal.fixedAmount,
+                  outcome: lastClosed.status,
+                  entered_by_display: lastClosed.proposal.enteredByDisplay,
+                  withdrawn_by_display: lastClosed.proposal.closedByDisplay,
+                },
         };
       } finally {
         await closeScopeTx(tx, ok);
       }
-    },
-
-    /**
-     * ⭐ GET …/admin/pool-fixed-amount/eligible-attestors — the eligible-attestor directory (10.13 AC2).
-     *
-     * Gated on the EMERGENCY key at the route. Reads inside a scope tx because the accessor joins the
-     * RLS-scoped `role_grants` — a GET opening a transaction is architecturally MANDATORY here, not an
-     * inefficiency (RLS is transaction-scoped).
-     * ⚠ Convenience, never the boundary: `postEmergency` re-checks every submitted actor regardless.
-     */
-    async getEligibleAttestors(
-      request: FastifyRequest,
-      reply: FastifyReply,
-    ): Promise<PoolFixedAmountEligibleAttestorsResponse> {
-      const ctx = await contextOf(request);
-      const tx = await openScopeTx(deps, ctx.pariwarIdStr);
-      let ok = false;
-      try {
-        const attestors = await poolDomain.resolveEligibleFixedAmountAttestors(tx.tx, ctx.pariwarId);
-        ok = true;
-        void reply.status(200);
-        return {
-          pariwar_id: ctx.pariwarIdStr,
-          attestors: attestors.map((a) => ({ actor_id: a.actorId, display_name: a.displayName })),
-        };
-      } finally {
-        await closeScopeTx(tx, ok);
-      }
-    },
-
-    /**
-     * POST …/admin/pool-fixed-amount/first — the Pariwar's FIRST amount, in force at once (Story 7.20; `2026-12-26-670` item 3). Shaped like
-     * `postSchedule`; it takes no date, and with an amount already in force it is the 409 of a stale page.
-     */
-    async postFirst(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountScheduleResponse> {
-      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE); // before `contextOf`, as in `postSchedule`
-      const ctx = await contextOf(request);
-      await endRequestTx(request);
-      const body = request.body as PoolFixedAmountFirstRequest;
-      const response = await once(request, ctx, 'first', async (record, scopeTx): Promise<PoolFixedAmountScheduleResponse> => {
-        let entry: ScheduleRow;
-        try {
-          entry = await poolDomain.setFirstFixedAmount(scopeTx.tx, {
-            pariwarId: ctx.pariwarId,
-            expectedVersion: body.expected_version,
-            fixedAmount: body.fixed_amount,
-            actorId: ctx.actorId,
-          });
-        } catch (err) {
-          audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
-            action: 'first',
-            fixed_amount: body.fixed_amount,
-            reason: rejectionReason(err),
-          });
-          return translateFixedAmountError(err); // throws: `once` rolls back
-        }
-        const answer = { entry: toEntry(entry, new Map()) };
-        await record(answer);
-        await commitOrUnknown(request, scopeTx);
-        audit(request, 'admin_pool_fixed_amount.first', ctx, {
-          change_type: entry.changeType,
-          version: entry.version,
-          fixed_amount: entry.fixedAmount,
-          effective_from: entry.effectiveFrom.toISOString(),
-        });
-        fireHook(deps, request, entry, 'queued');
-        return answer;
-      });
-      // Outside the wrapper, so a replay is a 201 too.
-      void reply.status(201);
-      return response;
-    },
-
-    /** POST …/admin/pool-fixed-amount/schedule — a STANDARD (90-day-notice) change (AC1). */
-    async postSchedule(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountScheduleResponse> {
-      // A bad key is a 400 with no audit line, whatever this handler would refuse next: `contextOf` audits a missing display name
-      // (AC 6). The route's hooks and the body's validation have already run.
-      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE);
-      const ctx = await contextOf(request);
-      await endRequestTx(request);
-      const body = request.body as PoolFixedAmountScheduleRequest;
-      const effectiveFrom = new Date(body.effective_from);
-      const response = await once(request, ctx, 'schedule', async (record, scopeTx): Promise<PoolFixedAmountScheduleResponse> => {
-        let entry: ScheduleRow;
-        try {
-          entry = await poolDomain.scheduleStandardChange(scopeTx.tx, {
-            pariwarId: ctx.pariwarId,
-            expectedVersion: body.expected_version,
-            fixedAmount: body.fixed_amount,
-            effectiveFrom,
-            actorId: ctx.actorId,
-          });
-        } catch (err) {
-          audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
-            action: 'schedule',
-            fixed_amount: body.fixed_amount,
-            effective_from: body.effective_from,
-            reason: rejectionReason(err),
-          });
-          return translateFixedAmountError(err); // throws: `once` rolls back
-        }
-        const answer = { entry: toEntry(entry, new Map()) };
-        await record(answer);
-        await commitOrUnknown(request, scopeTx);
-        audit(request, 'admin_pool_fixed_amount.schedule', ctx, {
-          change_type: entry.changeType,
-          version: entry.version,
-          fixed_amount: entry.fixedAmount,
-          effective_from: entry.effectiveFrom.toISOString(),
-        });
-        // Notification seam (post-commit) — queued cadence for a standard change (v1 inert).
-        fireHook(deps, request, entry, 'queued');
-        return answer;
-      });
-      // Outside the wrapper, so a replay is a 201 too.
-      void reply.status(201);
-      return response;
-    },
-
-    /** POST …/admin/pool-fixed-amount/emergency — an EMERGENCY override (AC3/AC4). Step-up-gated. */
-    async postEmergency(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountEmergencyResponse> {
-      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE); // before `contextOf`, as in `postSchedule`
-      const ctx = await contextOf(request);
-      await endRequestTx(request);
-      const body = request.body as PoolFixedAmountEmergencyRequest;
-      const effectiveFrom = new Date(body.effective_from);
-
-      const response = await once(request, ctx, 'emergency', async (record, scopeTx): Promise<PoolFixedAmountEmergencyResponse> => {
-        // ⭐ Story 10.13 (AC3) — everything below runs in the scope tx, because the eligibility check reads
-        // `role_grants` and RLS is TRANSACTION-scoped. Everything that can refuse this override now runs
-        // inside one tx, so a refusal at any stage leaves NO schedule row and NO attestation row.
-        let result: poolDomain.ApplyEmergencyOverrideResult;
-        try {
-          // ⛔ ELIGIBILITY RUNS BEFORE THE DISPLAY RESOLUTION, AND THE ORDER IS LOAD-BEARING (AC3).
-          // An ineligible actor who ALSO has no display name would otherwise report the WRONG error —
-          // a 409 AdminDisplayNameMissing instead of the 403 eligibility refusal — and the audit line
-          // would record the wrong reason, which is the one artefact anyone reviewing a refused
-          // emergency override actually reads.
-          //
-          // Decision `2026-08-16-123` clause 2 (Q2.1 option (a), key-as-credential): every submitted
-          // panel member must hold `pool.fixed_amount_emergency` @ this Pariwar. Evaluated on the SCOPED
-          // client, so a cross-tenant holder's grants are invisible and fold to "no grants" ⇒ refused.
-          // ⚠ This is the BOUNDARY. The admin picker that offers the eligible attestors is CONVENIENCE
-          // and this check stands whether or not the client used it.
-          await poolDomain.assertFixedAmountPanelAuthorized(
-            scopeTx.client,
-            ctx.pariwarId,
-            body.panel_actor_ids,
-          );
-
-          // Resolve the attesting PANEL member displays FAIL-CLOSED — they are the immutable attestation
-          // record's attribution (the 6.11 admin-display discipline), never id-fallback. A missing display
-          // blocks the whole override (no row, no attestation) — the same posture as ctx display.
-          // ⚠ Reads `deps.pool` (the GLOBAL `users` table) deliberately: display attribution is global
-          // identity, and it is the ELIGIBILITY check above — not this one — that supplies the tenant and
-          // role predicates this path was missing before Story 10.13.
-          const panel: schema.PoolFixedAmountPanelMember[] = [];
-          for (const actorId of body.panel_actor_ids) {
-            const display = await getDisplayName(deps.pool, actorId);
-            if (display === null) throw new AdminDisplayNameMissingError(actorId);
-            panel.push({ actor_id: actorId, actor_display: display });
-          }
-
-          result = await poolDomain.applyEmergencyOverride(scopeTx.tx, {
-            pariwarId: ctx.pariwarId,
-            expectedVersion: body.expected_version,
-            fixedAmount: body.fixed_amount,
-            effectiveFrom,
-            documentedReason: body.documented_reason,
-            panel,
-            attestedByActor: ctx.actorId,
-            attestedDisplay: ctx.actorDisplay,
-          });
-        } catch (err) {
-          // Rejected attempts are audited too (this file's own posture, item 2). ONE rejection line now
-          // covers eligibility, display gaps and domain-validation failures alike — `rejectionReason`
-          // carries which, so the audit trail distinguishes "that person may not attest" from "that
-          // person has no display name" without a second call site to keep in sync.
-          audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
-            action: 'emergency',
-            fixed_amount: body.fixed_amount,
-            effective_from: body.effective_from,
-            panel_actor_ids: body.panel_actor_ids,
-            reason: rejectionReason(err),
-          });
-          return translateFixedAmountError(err); // throws: `once` rolls back
-        }
-        const { schedule: entry, attestation } = result;
-        const answer = {
-          entry: toEntry(entry, new Map([[attestation.scheduleVersion, attestation]])),
-          emergency_record: toEmergencyRecord(attestation),
-        };
-        await record(answer);
-        await commitOrUnknown(request, scopeTx);
-        // NON-PII audit — the panel roster ids + documented_reason (policy/operational only, D3 — safe).
-        audit(request, 'admin_pool_fixed_amount.emergency', ctx, {
-          change_type: entry.changeType,
-          version: entry.version,
-          fixed_amount: entry.fixedAmount,
-          effective_from: entry.effectiveFrom.toISOString(),
-          // Sourced from the WRITTEN attestation row, not from the request body or a local: the audit
-          // line should record the roster that was actually persisted to the immutable record.
-          panel_actor_ids: attestation.panel.map((m) => m.actor_id),
-          documented_reason: attestation.documentedReason,
-        });
-        // Notification seam (post-commit) — IMMEDIATE cadence for an emergency override (v1 inert).
-        fireHook(deps, request, entry, 'immediate');
-        return answer;
-      });
-      // Outside the wrapper, so a replay is a 201 too.
-      void reply.status(201);
-      return response;
     },
   };
 }
+
+const proposalIdOf = (request: FastifyRequest): ids.FixedAmountProposalId =>
+  ids.fixedAmountProposalId((request.params as { proposalId: string }).proposalId);
 
 /** Fire the member-notification scaffolding seam (post-commit; never throws into the response). */
 function fireHook(

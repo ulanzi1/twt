@@ -124,15 +124,15 @@ describe.skipIf(!hasDatabase)('pariwar-provisioning endpoints (Story 1.15)', () 
   }
 
   /** Grant the user a Pariwar-scoped-only admin (does NOT carry pariwar.provision at global). */
-  async function grantPariwarAdmin(userId: string, pariwarId: string): Promise<void> {
+  async function grantAt(userId: string, pariwarId: string, role: 'pariwar_admin' | 'trustee_panel'): Promise<void> {
     const c = await td.pool.connect();
     try {
       // $3 (not a reused $2) — pg deduces inconsistent types for a reused param
       // (uuid vs text); the documented scope-tx.spec.ts landmine.
       await c.query(
         `INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value)
-           VALUES ($1, $2, 'pariwar_admin', 'pariwar', $3)`,
-        [userId, pariwarId, pariwarId],
+           VALUES ($1, $2, $4, 'pariwar', $3)`,
+        [userId, pariwarId, pariwarId, role],
       );
     } finally {
       c.release();
@@ -173,15 +173,18 @@ describe.skipIf(!hasDatabase)('pariwar-provisioning endpoints (Story 1.15)', () 
     const { passport } = await provision(client);
     const rows = await td.pool.query('SELECT version, fixed_amount FROM pool_fixed_amount_schedule WHERE pariwar_id = $1', [passport.pariwarId]);
     expect(rows.rows).toEqual([]);
-    // It is on the line of every console page from this moment; its creator has no role there, so cannot open the page.
+    // It is on the line of every console page from this moment; its creator has no role there, so cannot set it.
     const list = await client.inject({ method: 'GET', url: '/api/v1/admin/pool-fixed-amount/missing' });
-    const { items, truncated } = list.json<{ items: { pariwar_id: string; can_open: boolean }[]; truncated: boolean }>();
-    if (!truncated) expect(items.find((i) => i.pariwar_id === passport.pariwarId)).toMatchObject({ can_open: false });
+    const { items, truncated } = list.json<{ items: { pariwar_id: string; can_set: boolean }[]; truncated: boolean }>();
+    if (!truncated) expect(items.find((i) => i.pariwar_id === passport.pariwarId)).toMatchObject({ can_set: false });
     // ⚠ That list stops at 500 and a shared database may hold more. Someone whose only role is in this Pariwar gets a list that cannot be cut.
-    const holder = await authenticate();
-    await grantPariwarAdmin(holder.userId, passport.pariwarId);
-    const own = await holder.client.inject({ method: 'GET', url: '/api/v1/admin/pool-fixed-amount/missing' });
-    expect(own.json<{ items: unknown[] }>().items).toMatchObject([{ pariwar_id: passport.pariwarId, can_open: true }]);
+    // Story 7.21: a trustee there can set it; the Pariwar Admin there only sees it.
+    for (const [role, can_set] of [['trustee_panel', true], ['pariwar_admin', false]] as const) {
+      const holder = await authenticate();
+      await grantAt(holder.userId, passport.pariwarId, role);
+      const own = await holder.client.inject({ method: 'GET', url: '/api/v1/admin/pool-fixed-amount/missing' });
+      expect(own.json<{ items: unknown[] }>().items).toMatchObject([{ pariwar_id: passport.pariwarId, can_set }]);
+    }
   }
 
   it('⭐ a new Pariwar has NO contribution amount', async () => {
@@ -277,7 +280,7 @@ describe.skipIf(!hasDatabase)('pariwar-provisioning endpoints (Story 1.15)', () 
 
   it('a Pariwar-scoped-only admin CANNOT provision (403) — global gate + cross-tenant write isolation', async () => {
     const { client, userId } = await authenticate();
-    await grantPariwarAdmin(userId, randomUUID());
+    await grantAt(userId, randomUUID(), 'pariwar_admin');
     const res = await client.inject({ method: 'POST', url: '/api/v1/provisioning/pariwars', payload: VALID_BODY });
     expect(res.statusCode).toBe(403);
   });

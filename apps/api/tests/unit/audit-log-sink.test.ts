@@ -106,6 +106,8 @@ describe('authEventToAuditInput', () => {
       'admin_fraud_ban.register_read',
       // Story 7.20 — a Pariwar's first contribution amount.
       'admin_pool_fixed_amount.first',
+      // Story 7.21 — a change entered by one trustee; withdrawn.
+      'admin_pool_fixed_amount.entered', 'admin_pool_fixed_amount.withdrawn',
     ];
     for (const type of types) {
       expect(authEventToAuditInput(evt({ type })).action).toMatch(DOTTED_ACTION);

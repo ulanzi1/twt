@@ -117,6 +117,8 @@ function FirstAmount({ pariwarId, show, newestVersion, first, amountInForce, sch
   const editing = amount !== '';
   const version = useSeenVersion(newestVersion, editing);
   const attempt = useRef<AttemptKey | null>(null);
+  /** The amount of a send that got no answer: it may have been saved. */
+  const [lostAmount, setLostAmount] = useState<number | null>(null);
 
   const messages = useRef<HTMLDivElement>(null);
   const question = useRef<HTMLDivElement>(null);
@@ -155,7 +157,10 @@ function FirstAmount({ pariwarId, show, newestVersion, first, amountInForce, sch
           setAsked(null);
           onSaved(entry);
         },
-        onError: (err) => noteAttemptOutcome(attempt, err, FIXED_AMOUNT_VERSION_CONFLICT),
+        onError: (err) => {
+          if (isOutcomeUnknown(err)) setLostAmount(body.fixed_amount);
+          noteAttemptOutcome(attempt, err, FIXED_AMOUNT_VERSION_CONFLICT);
+        },
       },
     );
   };
@@ -172,7 +177,9 @@ function FirstAmount({ pariwarId, show, newestVersion, first, amountInForce, sch
   const landed = schedule.some((e) => e.version === (sentBody?.expected_version ?? 0) + 1 && e.fixed_amount === sentBody?.fixed_amount);
   const overtaken = !show && editing && !outcomeOpen && !landed;
   const anothers = !show && outcomeOpen && !landed && amountInForce !== sentBody?.fixed_amount;
-  const error = first.isPending || laterSave ? undefined : show ? saveErrorMessage(first.error) : conflict || overtaken || anothers ? t('fixedAmount.save.versionConflict') : undefined;
+  // A conflict answering a RETRY of a send that got no answer, with that send in the schedule: their own save, not a refusal.
+  const refused = conflict && !(landed && lostAmount === sentBody?.fixed_amount);
+  const error = first.isPending || laterSave ? undefined : show ? saveErrorMessage(first.error) : refused || overtaken || anothers ? t('fixedAmount.save.versionConflict') : undefined;
   const changed = show && !error && editing && !first.isPending && version !== newestVersion;
 
   return (
@@ -383,7 +390,8 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
       'expected_version', // the same change again after a lost answer: see `submitStandard`
     );
     emergency.mutate(
-      // The step-up re-send below passes the same body, so it carries the same version and the same key.
+      // The step-up re-send below builds the body again from the fields: unchanged fields give the same version and key. (An untouched date
+      // may have moved forward meanwhile; the refused send saved nothing.)
       { body, idempotencyKey: attemptKey(emgAttempt, body) },
       {
         onSuccess: ({ entry }) => {
@@ -425,27 +433,25 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
       : firstSaved && { amount: firstSaved.fixed_amount, version: firstSaved.version, from: firstSaved.effective_from };
   // ⚠ While the first amount is being saved the view may already hold it: the page changes over once, when the save is answered.
   const noAmount = first.isPending || !inForce;
-  // The two change forms come onto the page when an amount is there. The emergency date starts THEN: at "now", or at the first whole
-  // minute of the amount in force when that is later (a FIRST amount starts in the middle of a minute, this field holds whole minutes,
-  // and an override may not start before the amount it replaces). ⚠ Only then: a date moved while the forms are on the page would
-  // record an override in the past, or turn a retry after a lost answer into a new change. (State set during render, as in `useSeenVersion`.)
-  const [formsShown, setFormsShown] = useState(false);
-  if (formsShown === noAmount) {
-    setFormsShown(!noAmount);
-    if (!noAmount) {
-      const now = localDatetimeInDays(0);
-      const floor = inForce?.from ? localDatetimeNotBefore(inForce.from) : '';
-      const start = floor > now ? floor : now;
-      setEmgStart(start);
-      setEmgEffectiveFrom(start);
-    }
-  }
   const eligible = attestors.data?.attestors ?? [];
 
   // ⚠ The emergency form is BUSY while its save OR the step-up verification is in progress: the verification sends the save itself
   // when it succeeds. With "Apply" still open during it, two saves could be in flight, and the first one's answer (a lost one
   // included) was then never handled; with the fields open, the save went out with values that were no longer on screen.
   const emgBusy = emergency.isPending || verifyStepUp.isPending;
+
+  // ⚠ An override may not start before the amount in force did, and that start can pass the date this form was given: a FIRST amount
+  // starts in the middle of a minute (the field holds whole minutes), and an override dated ahead takes effect later. A date the person
+  // has not touched then moves to "now", or to the first whole minute of that amount when that is later; ⛔ never back to the amount's
+  // own start, which would record an override in the past. ⛔ Not while a save is running or after a lost answer: the same change must
+  // go out again with the same date. (State set during render, as in `useSeenVersion`.)
+  const floor = inForce?.from ? localDatetimeNotBefore(inForce.from) : '';
+  if (floor > emgStart && emgEffectiveFrom === emgStart && !emgBusy && emgAttempt.current?.outcomeUnknown !== true) {
+    const now = localDatetimeInDays(0);
+    const start = floor > now ? floor : now;
+    setEmgStart(start);
+    setEmgEffectiveFrom(start);
+  }
 
   // ONE message per form, the first that applies (S4): a save error, then "changed while editing", then the last success.
   // ⛔ "Changed while editing" is not said while a save is in progress: the newer version is then usually the person's own.
@@ -497,7 +503,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
             onSaved={(entry) => {
               setFirstSaved(entry);
               setSavedVersion((v) => newer(v, entry.version));
-              // Its date was set when the page opened. (The emergency date starts when the two forms come onto the page, below.)
+              // Its date was set when the page opened. (The emergency date follows the amount in force, below.)
               resetStandard();
             }}
           />

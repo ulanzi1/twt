@@ -2,7 +2,7 @@
 // hooks and query cache; only the client functions are replaced. The page of a Pariwar that has one is in `fixed-amount-page.test.tsx`.
 
 import { focusManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -371,14 +371,78 @@ describe('Story 7.20 — the amount page with no amount in force', () => {
     expect(emergencyDate()).toBe('2026-12-28T14:00');
   });
 
-  it('⭐⭐ with the forms already on the page, somebody else’s later change does not move the date', async () => {
+  it('⭐⭐ a change that started after the form’s date moves an untouched date to NOW, never back to that start', async () => {
     setNow(at(10, 0));
     await open(startedAt(1, 310, at(9, 0)));
     expect(emergencyDate()).toBe('2026-12-28T10:00');
     setNow(at(14, 0));
     await reload(startedAt(2, 400, at(10, 30)));
+    await waitFor(() => expect(emergencyDate()).toBe('2026-12-28T14:00'));
+  });
+
+  it('⭐ a date the person set themselves is not moved', async () => {
+    setNow(at(10, 0));
+    await open(startedAt(1, 310, at(9, 0)));
+    fireEvent.change(within(screen.getByRole('region', { name: 'Emergency override' })).getByLabelText(/Effective from/), { target: { value: '2026-12-28T09:30' } });
+    setNow(at(14, 0));
+    await reload(startedAt(2, 400, at(10, 30)));
     expect(await screen.findByText(/schedule version 2/)).toBeInTheDocument();
+    expect(emergencyDate()).toBe('2026-12-28T09:30');
+  });
+
+  it('⭐⭐ the date is not moved while an override is being saved, nor after its answer is lost: the retry is the SAME request', async () => {
+    mocks.getFixedAmountEligibleAttestors.mockResolvedValue({
+      pariwar_id: PARIWAR,
+      attestors: [{ actor_id: 'a1', display_name: 'Alice' }, { actor_id: 'b1', display_name: 'Bharat' }],
+    });
+    setNow(at(10, 0));
+    const user = await open(startedAt(1, 310, at(9, 0)));
+    const emergency = () => within(screen.getByRole('region', { name: 'Emergency override' }));
+    await user.type(emergency().getByLabelText(/New amount/), '450');
+    await user.type(emergency().getByLabelText(/Documented reason/), 'reserve');
+    await user.click(await screen.findByLabelText('Alice'));
+    await user.click(screen.getByLabelText('Bharat'));
+    let lose!: (e: unknown) => void;
+    mocks.applyFixedAmountEmergency.mockReturnValueOnce(new Promise((_r, reject) => (lose = reject)));
+    await user.click(emergency().getByRole('button', { name: 'Apply emergency override' }));
+    setNow(at(14, 0));
+    await reload(startedAt(2, 400, at(10, 30)));
+    await screen.findByText(/schedule version 2/);
+    expect(emergencyDate()).toBe('2026-12-28T10:00'); // still saving
+    await act(async () => lose(new TypeError('Failed to fetch')));
+    await screen.findByText(NO_CONNECTION);
     expect(emergencyDate()).toBe('2026-12-28T10:00');
+    mocks.applyFixedAmountEmergency.mockReturnValueOnce(new Promise(() => undefined));
+    await user.click(emergency().getByRole('button', { name: 'Apply emergency override' }));
+    const calls = mocks.applyFixedAmountEmergency.mock.calls;
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toEqual(calls[0]);
+  });
+
+  it('⭐ a lost answer, then a retry refused as stale, and the first try HAD landed: it is not called refused', async () => {
+    const user = await open();
+    mocks.setFirstFixedAmount.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementationOnce(async () => {
+      mocks.getFixedAmountView.mockResolvedValue(inForce(1, 310));
+      throw new ApiError(409, CONFLICT, 'x');
+    });
+    await ask(user);
+    await user.click(yes());
+    await screen.findByRole('alert');
+    await user.click(yes());
+    await waitFor(() => expect(form()).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('⭐⭐ refused with nothing lost, and the other person set the SAME amount: the refusal is still read (AC 8)', async () => {
+    const user = await open();
+    mocks.setFirstFixedAmount.mockImplementation(async () => {
+      mocks.getFixedAmountView.mockResolvedValue(inForce(1, 310));
+      throw new ApiError(409, CONFLICT, 'x');
+    });
+    await ask(user);
+    await user.click(yes());
+    await waitFor(() => expect(form()).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSED);
   });
 
   it('an edited amount after a refusal of another kind is a new attempt, with a new key', async () => {

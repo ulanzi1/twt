@@ -5,7 +5,9 @@ import type { idempotency } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
-import { assertUsableIdempotencyKey, withOptionalIdempotency } from '../../src/lib/optional-idempotency.js';
+import { assertUsableIdempotencyKey, withIdempotencyInTx, withOptionalIdempotency } from '../../src/lib/optional-idempotency.js';
+import { CommitOutcomeUnknownError } from '../../src/lib/settled-commit.js';
+import type { ScopeTx } from '../../src/types.js';
 
 const OPTIONS = { namespace: 'ns:p1', invalidCode: 'x.key_invalid', inProgressCode: 'x.in_progress' };
 
@@ -125,5 +127,69 @@ describe('withOptionalIdempotency', () => {
     expect(await t.call()).toEqual({ version: 1 });
     expect(t.order).toEqual(['claim', 'run', 'release']);
     expect(t.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Story 11b.18 review: the answer is recorded in the write's own transaction. The live legs are in `drive-target/admin.spec.ts`,
+// `settings/failed-commit.spec.ts` and the domain's `keyed-store.spec.ts`.
+describe('withIdempotencyInTx', () => {
+  /** A transaction whose key row is `row`; `null`: there is none. */
+  function inTx(header: string | undefined, row: { status: string; result: unknown } | null = { status: 'pending', result: null }) {
+    const t = setup(header);
+    const query = vi.fn(async (sql: string) => {
+      const step = /FOR UPDATE/.test(sql) ? 'lock' : /^\s*UPDATE/.test(sql) ? 'record in tx' : sql;
+      t.order.push(step);
+      return step === 'lock' ? { rows: row === null ? [] : [row], rowCount: row === null ? 0 : 1 } : { rows: [], rowCount: 1 };
+    });
+    const scopeTx = { client: { query, release: vi.fn() }, tx: {}, pariwarId: 'p1', scopeSet: true } as unknown as ScopeTx;
+    const request = { headers: header === undefined ? {} : { 'idempotency-key': header }, log: { error: t.error } } as unknown as FastifyRequest;
+    const run = vi.fn(async (record: (answer: { version: number }) => Promise<void>) => {
+      t.order.push('run');
+      await record({ version: 1 });
+      return { version: 1 };
+    });
+    const call = () => withIdempotencyInTx(request, t.store as unknown as idempotency.KeyedStore, OPTIONS, scopeTx, run);
+    return { ...t, run, call };
+  }
+
+  it('no header — runs; `record` does nothing and no key is touched', async () => {
+    const t = inTx(undefined);
+    expect(await t.call()).toEqual({ version: 1 });
+    expect(t.order).toEqual(['run']);
+  });
+
+  it('⭐ claims, LOCKS, runs, and records inside the transaction — ⛔ never through the store', async () => {
+    const t = inTx('k');
+    expect(await t.call()).toEqual({ version: 1 });
+    expect(t.order).toEqual(['claim', 'lock', 'run', 'record in tx']);
+    expect(t.store.recordResult).not.toHaveBeenCalled();
+  });
+
+  it('⭐⭐ the claim was taken over but the first request had finished — its answer, ⛔ no second run', async () => {
+    const t = inTx('k', { status: 'completed', result: { version: 7 } });
+    expect(await t.call()).toEqual({ version: 7 });
+    expect(t.run).not.toHaveBeenCalled();
+    expect(t.store.release).not.toHaveBeenCalled();
+  });
+
+  it('the key is gone by the time it is locked — 409, ⛔ never an unprotected run', async () => {
+    const t = inTx('k', null);
+    await expect(t.call()).rejects.toMatchObject({ statusCode: 409, code: 'x.in_progress' });
+    expect(t.run).not.toHaveBeenCalled();
+  });
+
+  it('⭐⭐ a failed run rolls back BEFORE it frees the key: the other order would wait for its own lock', async () => {
+    const t = inTx('k');
+    const boom = new Error('boom');
+    t.run.mockRejectedValue(boom);
+    await expect(t.call()).rejects.toBe(boom);
+    expect(t.order).toEqual(['claim', 'lock', 'ROLLBACK', 'release']);
+  });
+
+  it('⭐⭐ an UNKNOWN outcome does ⛔ not free the key', async () => {
+    const t = inTx('k');
+    t.run.mockRejectedValue(new CommitOutcomeUnknownError('x.unknown'));
+    await expect(t.call()).rejects.toMatchObject({ statusCode: 503, code: 'x.unknown' });
+    expect(t.store.release).not.toHaveBeenCalled();
   });
 });

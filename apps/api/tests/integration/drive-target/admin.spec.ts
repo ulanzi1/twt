@@ -26,7 +26,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
@@ -488,6 +488,71 @@ describe.skipIf(!hasDatabase)('Drive-target reveal admin surface (Stories 11b.13
     expect(onB.statusCode).toBe(200);
     expect(onB.json<VisibilityBody>().visibility).toEqual({ revealToMembers: true, revealToPublic: false });
     expect(await auditLines(pariwarB, VISIBILITY_AUDIT_ACTION)).toBe(1);
+  });
+
+  // Code review 2026-12-28. The reveal has no version check, so nothing but the key can stop a second write.
+  it('⭐⭐ the switches and the key`s recorded answer are written by ONE transaction', async () => {
+    const { client, pariwarId } = await superAdmin();
+    const key = randomUUID();
+    expect((await put(client, pariwarId, goodBody(), { 'idempotency-key': key })).statusCode).toBe(200);
+    const { rows } = await td.pool.query<{ row_tx: string; key_tx: string; status: string }>(
+      `SELECT v.xmin::text AS row_tx, k.xmin::text AS key_tx, k.status
+         FROM pariwar_drive_target_visibility v, idempotency_keys k
+        WHERE v.pariwar_id = $1 AND k.key = $2`,
+      [pariwarId, `drive-target:visibility:${pariwarId}:${key}`],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.status).toBe('completed');
+    expect(rows[0]!.key_tx).toBe(rows[0]!.row_tx);
+  });
+
+  it('⭐⭐ a retry after the claim EXPIRED, while the first save is still running: one write, one audit line, one answer', async () => {
+    const { client, pariwarId } = await superAdmin();
+    const headers = { 'idempotency-key': randomUUID() };
+    const waiting = async (table: string): Promise<number> =>
+      Number(
+        (
+          await td.pool.query<{ n: string }>(
+            `SELECT count(*) AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE $1 AND pid <> pg_backend_pid()`,
+            [`%${table}%`],
+          )
+        ).rows[0]!.n,
+      );
+
+    // Hold this Pariwar's row, so the first save stops in the middle of its write. ⚠ The row must exist to be held.
+    expect((await put(client, pariwarId, goodBody(false, false, 'Before.'))).statusCode).toBe(200);
+    const blocker = await td.pool.connect();
+    let first: ReturnType<typeof put>;
+    let retry: ReturnType<typeof put>;
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT 1 FROM pariwar_drive_target_visibility WHERE pariwar_id = $1 FOR UPDATE', [pariwarId]);
+      first = put(client, pariwarId, goodBody(true, true, 'Publish it.'), headers);
+      void first.catch(() => undefined);
+      await vi.waitFor(async () => expect(await waiting('pariwar_drive_target_visibility')).toBe(1), { timeout: 10_000 });
+
+      // Six minutes later by the server's clock: the claim's five are over. Only `Date` moves; timers and the database do not.
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 6 * 60_000 });
+      retry = put(client, pariwarId, goodBody(true, true, 'Publish it.'), headers);
+      void retry.catch(() => undefined);
+      await vi.waitFor(async () => expect(await waiting('idempotency_keys')).toBe(1), { timeout: 10_000 });
+    } finally {
+      vi.useRealTimers();
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+    const [a, b] = await Promise.all([first, retry]);
+    expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+    expect(b.json()).toEqual(a.json());
+    expect(await auditLines(pariwarId, VISIBILITY_AUDIT_ACTION)).toBe(2); // "Before.", and ONE for the two requests
+    expect(await auditLines(pariwarId, `${VISIBILITY_AUDIT_ACTION}_rolled_back`)).toBe(0);
+  });
+
+  it('⭐ a refused save frees its key at once: the corrected request may use it, ⛔ and nothing hangs on the lock', async () => {
+    const { client, pariwarId } = await superAdmin();
+    const headers = { 'idempotency-key': randomUUID() };
+    expect((await put(client, pariwarId, goodBody(false, true), headers)).statusCode).toBe(422);
+    expect((await put(client, pariwarId, goodBody(true, true), headers)).statusCode).toBe(200);
   });
 
   it.each([

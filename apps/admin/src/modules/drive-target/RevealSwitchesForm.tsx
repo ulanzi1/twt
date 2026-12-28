@@ -30,6 +30,8 @@ export interface RevealSwitchesFormProps {
   submitError?: string;
   /** The reveal posture currently recorded. An unconfigured Pariwar is `false` / `false`. */
   current: { revealToMembers: boolean; revealToPublic: boolean };
+  /** The recorded decision is one this person sent and has had no answer for. The PAGE decides it: it knows what was sent and refused. */
+  recordedIsOwn: boolean;
   resetToken: number;
   /** ⭐ Fired the instant an edit begins — the parent drops a stale "Saved" line (code review Pass 3). */
   onEdit?: () => void;
@@ -44,6 +46,7 @@ export function RevealSwitchesForm({
   pending,
   submitError,
   current,
+  recordedIsOwn,
   resetToken,
   onEdit,
 }: RevealSwitchesFormProps): ReactElement {
@@ -56,11 +59,8 @@ export function RevealSwitchesForm({
     watch,
     formState: { errors, isDirty },
   } = useForm<FormValues>({ defaultValues: { rationale: '' }, mode: 'onChange' });
-  // The recorded switches moved under an edit, and not because of this person's own save. ⚠ Whether to SAY so is decided when drawing.
+  // The recorded switches moved under an edit. ⚠ Whether to SAY so, and that it was somebody else, is decided when drawing.
   const [movedUnderEdit, setMovedUnderEdit] = useState(false);
-  // The switches of the last save sent from here. A save whose answer was lost may have landed: when the recorded switches then
-  // become these, that is this person's own change read back, ⛔ not somebody else's (`2026-12-28-703` item 2).
-  const lastSentRef = useRef<{ revealToMembers: boolean; revealToPublic: boolean } | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   // ⭐ Re-seeds from the RECORDED posture on a save and whenever it changes — the form opens on the
@@ -75,7 +75,6 @@ export function RevealSwitchesForm({
     setRevealToMembers(current.revealToMembers);
     setRevealToPublic(current.revealToPublic);
     setMovedUnderEdit(false);
-    lastSentRef.current = null;
     setSubmitAttempted(false);
     reset({ rationale: '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- an explicit parent bump after a save
@@ -90,10 +89,7 @@ export function RevealSwitchesForm({
     const wasEditing =
       isDirty || revealToMembers !== before.revealToMembers || revealToPublic !== before.revealToPublic;
     if (wasEditing) {
-      const sent = lastSentRef.current;
-      const ownChange =
-        sent !== null && sent.revealToMembers === current.revealToMembers && sent.revealToPublic === current.revealToPublic;
-      setMovedUnderEdit(!ownChange);
+      setMovedUnderEdit(true);
       return;
     }
     setRevealToMembers(current.revealToMembers);
@@ -112,8 +108,10 @@ export function RevealSwitchesForm({
     else setMovedUnderEdit(false); // the edit is gone: the next one starts from what is recorded now
   }, [touched]);
 
-  // ⭐ Said ONLY while the recorded switches differ from the chosen ones. When they are the same there is nothing to reload for.
-  const changedUnderEdit = movedUnderEdit && differs;
+  // ⭐ Said ONLY while the recorded switches differ from the chosen ones: when they are the same there is nothing to reload for. And ⛔
+  // never of the person's own change: a save whose answer was lost may have landed and been read back (`2026-12-28-703` item 2).
+  // ⚠ "Own" is ⛔ not "the switches I last sent": a REFUSED save changed nothing, and a colleague may choose the same (review 2026-12-28).
+  const changedUnderEdit = movedUnderEdit && differs && !recordedIsOwn;
 
   // ⛔ `member ≥ public` — the ONE forbidden combination. ⚠ ONE-WAY: members-without-public is never
   // refused.
@@ -145,7 +143,6 @@ export function RevealSwitchesForm({
     // fresh rationale: a re-affirmation (*"reaffirmed after the Panel meeting"*) IS a governed act, and the trail is the point.
     // The cost is accepted: it writes one more audit line and becomes the "last changed" entry. ⛔ Do not disable Save on unchanged
     // switches: that is a governance change and owes its own decision entry.
-    lastSentRef.current = { revealToMembers, revealToPublic };
     onSubmit({
       visibility: { revealToMembers, revealToPublic },
       rationale: values.rationale.trim(),
@@ -211,15 +208,16 @@ export function RevealSwitchesForm({
           {t('driveTarget.reveal.orderInvalid')}
         </p>
       )}
-      {changedUnderEdit && (
-        <p
-          role="status"
-          className="rounded border border-status-warn-fg/40 bg-status-warn-fg/5 p-2 text-sm"
-          data-testid="drive-target-reveal-changed-under-edit"
-        >
-          {t('driveTarget.reveal.changedUnderEdit')}
-        </p>
-      )}
+      {/* The live region is ALWAYS here; only its words come and go. Added together with its words, it is often not read out. */}
+      <div
+        role="status"
+        className={changedUnderEdit ? 'rounded border border-status-warn-fg/40 bg-status-warn-fg/5 p-2 text-sm' : 'sr-only'}
+        data-testid="drive-target-edit-status"
+      >
+        {changedUnderEdit && (
+          <p data-testid="drive-target-reveal-changed-under-edit">{t('driveTarget.reveal.changedUnderEdit')}</p>
+        )}
+      </div>
 
       <div className="flex flex-col gap-1">
         <label htmlFor="dt-reveal-rationale" className="text-sm font-medium">

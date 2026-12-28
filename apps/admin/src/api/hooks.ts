@@ -58,7 +58,7 @@ export function useSession() {
  * True when the person must sign in again: the session read failed with a 401, or failed with no session held at all.
  * ⚠ A session read that FAILED TO REFRESH keeps its old `data` (the server was unreachable, a gateway answered 502). That is ⛔ not
  * a reason to leave the page: the route would unmount it and what the person typed would be lost (Story 11b.24 code review,
- * 2026-12-27; `RootLayout` draws the same line for its banner). Used by the two settings routes of that story only, so far.
+ * 2026-12-27; `RootLayout` draws the same line for its banner).
  */
 export function isSessionOver(session: { isError: boolean; data: unknown; error: unknown }): boolean {
   if (!session.isError) return false;
@@ -808,15 +808,17 @@ export function useDriveTargetVisibility(pariwarId: string) {
  * The PAGE supplies the `Idempotency-Key` (`attemptKey`). ⛔ After an error nothing is loaded again (`2026-12-28-703` item 2): after a
  * lost answer a reload could show the person their own change as if somebody else had made it.
  * `networkMode: 'always'` — by default a save made offline is held, silently, until the connection returns; the person must be told.
+ * `again` — this key was sent before. The answer may then be the FIRST save's, recorded earlier, and somebody may have decided
+ * differently since: it is ⛔ not put on the page as the current record; only the read that follows is (code review 2026-12-28).
  */
 export function useSetDriveTargetVisibility(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
     networkMode: 'always',
-    mutationFn: (vars: { body: Parameters<typeof api.setDriveTargetVisibility>[1]; idempotencyKey: string }) =>
+    mutationFn: (vars: { body: Parameters<typeof api.setDriveTargetVisibility>[1]; idempotencyKey: string; again: boolean }) =>
       api.setDriveTargetVisibility(pariwarId, vars.body, vars.idempotencyKey),
-    onSuccess: (row) => {
-      qc.setQueryData(driveTargetVisibilityKey(pariwarId), row);
+    onSuccess: (row, { again }) => {
+      if (!again) qc.setQueryData(driveTargetVisibilityKey(pariwarId), row);
       void qc.invalidateQueries({ queryKey: driveTargetVisibilityKey(pariwarId) });
     },
   });

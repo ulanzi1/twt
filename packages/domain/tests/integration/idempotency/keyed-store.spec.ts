@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createKeyedStore, purgeExpiredKeys } from '../../../src/idempotency/index.js';
+import { createKeyedStore, holdClaimInTx, IdempotencyKeyNotClaimedError, purgeExpiredKeys, recordResultInTx } from '../../../src/idempotency/index.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -240,5 +240,71 @@ describe.skipIf(!hasDatabase)('idempotency keyed store (live DB, own-committing)
 
     const gone = track(`test:takeover:gone:${randomUUID()}`);
     expect(await store.takeOver(gone, 3600, staleBefore)).toBe('acquired');
+  });
+
+  // ── The work and its result in ONE transaction (Story 11b.18 review) ─────────────────────────────
+
+  it('⭐⭐ holdClaimInTx + recordResultInTx: the result is there only once the work COMMITS, and for as long as asked', async () => {
+    const store = createKeyedStore(pool);
+    const key = track(`test:in-tx:${randomUUID()}`);
+    expect(await store.claim(key, 60)).toBe('acquired');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      expect(await holdClaimInTx(client, key)).toEqual({ state: 'held' });
+      await recordResultInTx(client, key, { n: 1 }, { extendTtlSeconds: 3600 });
+      expect(await store.getResult(key)).toBeNull(); // another connection does not see it yet
+      await client.query('ROLLBACK');
+      expect((await store.inspect(key))?.status).toBe('pending'); // undone together with the work
+
+      await client.query('BEGIN');
+      await holdClaimInTx(client, key);
+      await recordResultInTx(client, key, { n: 2 }, { extendTtlSeconds: 3600 });
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    expect(await store.getResult(key)).toEqual({ n: 2 });
+    expect((await store.inspect(key))!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 3_000_000);
+  });
+
+  it('⭐⭐ a take-over of an EXPIRED claim waits for the first transaction, and then finds its result', async () => {
+    const key = track(`test:in-tx-takeover:${randomUUID()}`);
+    expect(await createKeyedStore(pool).claim(key, 60)).toBe('acquired');
+    const later = createKeyedStore(pool, { clock: () => new Date(Date.now() + 120_000) }); // the claim has expired for this one
+    const [first, second] = [await pool.connect(), await pool.connect()];
+    try {
+      await first.query('BEGIN');
+      await holdClaimInTx(first, key);
+      let settled = false;
+      const takeover = (async () => {
+        await later.claim(key, 60);
+        await second.query('BEGIN');
+        const held = await holdClaimInTx(second, key);
+        settled = true;
+        return held;
+      })();
+      await new Promise((r) => setTimeout(r, 300));
+      expect(settled).toBe(false); // it is kept out while the first is working
+      await recordResultInTx(first, key, { by: 'first' }, { extendTtlSeconds: 3600 });
+      await first.query('COMMIT');
+      expect(await takeover).toEqual({ state: 'completed', result: { by: 'first' } });
+      await second.query('ROLLBACK');
+    } finally {
+      first.release();
+      second.release();
+    }
+  });
+
+  it('a released key is `gone`, and nothing can be recorded for it', async () => {
+    const key = `test:in-tx-gone:${randomUUID()}`;
+    const client = await pool.connect();
+    try {
+      expect(await holdClaimInTx(client, key)).toEqual({ state: 'gone' });
+      await expect(recordResultInTx(client, key, {}, { extendTtlSeconds: 60 })).rejects.toBeInstanceOf(IdempotencyKeyNotClaimedError);
+      await expect(recordResultInTx(client, key, {}, { extendTtlSeconds: 0 })).rejects.toBeInstanceOf(RangeError);
+    } finally {
+      client.release();
+    }
   });
 });

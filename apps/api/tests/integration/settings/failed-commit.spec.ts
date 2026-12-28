@@ -21,12 +21,18 @@ import { buildServer } from '../../../src/server.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
-const commit = vi.hoisted(() => ({ failNext: false, failed: 0 }));
+// `lostAnswer` (Story 11b.18 review): the commit really LANDS and then throws, as when the connection breaks before the answer arrives.
+const commit = vi.hoisted(() => ({ failNext: false, failed: 0, lostAnswer: false }));
 vi.mock('../../../src/modules/multi-tenant/scope-tx.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/modules/multi-tenant/scope-tx.js')>();
   return {
     ...actual,
     closeScopeTx: async (tx: Parameters<typeof actual.closeScopeTx>[0], doCommit: boolean): Promise<void> => {
+      if (doCommit && commit.lostAnswer) {
+        commit.lostAnswer = false;
+        await actual.closeScopeTx(tx, true);
+        throw new Error('Connection terminated unexpectedly (test)');
+      }
       if (!doCommit || !commit.failNext) return actual.closeScopeTx(tx, doCommit);
       commit.failNext = false;
       commit.failed += 1;
@@ -145,4 +151,54 @@ describe.skipIf(!hasDatabase)('Stories 11b.24, 11b.18 — a failed COMMIT on the
     expect(await count(table, pariwarId)).toBe(1);
     expect(await auditActions(pariwarId, action)).toEqual([action, `${action}_rolled_back`, action]);
   });
+
+  // ── The answer to the COMMIT is lost (Story 11b.18 review). Only the reveal asks Postgres what became of it. ──
+
+  const ACTION = 'pariwar.drive_target_visibility.changed';
+  const TABLE = 'pariwar_drive_target_visibility';
+  const reveal = (client: Awaited<ReturnType<typeof superAdmin>>['client'], pariwarId: string, key?: string) =>
+    client.inject({
+      method: 'PUT',
+      url: `/api/v1/p/${pariwarId}/admin/drive-target/visibility`,
+      ...(key === undefined ? {} : { headers: { 'idempotency-key': key } }),
+      payload: { visibility: { revealToMembers: true, revealToPublic: false }, rationale: 'r' },
+    });
+
+  it('⭐⭐ the reveal: the COMMIT landed and only its answer was lost — saved, ⛔ no `_rolled_back` line, and a retry is a replay', async () => {
+    const { client, pariwarId } = await superAdmin();
+    const key = randomUUID();
+    commit.lostAnswer = true;
+    const res = await reveal(client, pariwarId, key);
+    expect(commit.lostAnswer).toBe(false); // the armed commit was reached
+    expect(res.statusCode).toBe(200);
+    expect(await count(TABLE, pariwarId)).toBe(1);
+    expect(await auditActions(pariwarId, ACTION)).toEqual([ACTION]);
+
+    const again = await reveal(client, pariwarId, key);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toEqual(res.json());
+    expect(await auditActions(pariwarId, ACTION)).toEqual([ACTION]);
+  });
+
+  it.each([['with a key', randomUUID()], ['without a key', undefined]])(
+    '⭐⭐ the reveal, %s: Postgres cannot be asked either — a 503 of its own, ⛔ no `_rolled_back` line',
+    async (_label, key) => {
+      const { client, pariwarId } = await superAdmin();
+      // The one question `commitScopeTx` asks on another connection. Everything else goes to the real database.
+      const ask = deps.pool.query.bind(deps.pool) as (...args: unknown[]) => unknown;
+      const unreachable = vi.spyOn(deps.pool, 'query').mockImplementation(((...args: unknown[]) =>
+        String(args[0]).includes('pg_xact_status') ? Promise.reject(new Error('unreachable (test)')) : ask(...args)) as never);
+      commit.lostAnswer = true;
+      const res = await reveal(client, pariwarId, key).finally(() => unreachable.mockRestore());
+      expect(res.statusCode).toBe(503);
+      expect(res.json<{ error: { code: string } }>().error.code).toBe('pariwar.drive_target_outcome_unknown');
+      expect(await auditActions(pariwarId, ACTION)).toEqual([ACTION]);
+
+      if (key === undefined) return;
+      // The key was not freed. The change had landed, and its answer with it: the retry reads that answer and saves nothing.
+      const again = await reveal(client, pariwarId, key);
+      expect(again.statusCode).toBe(200);
+      expect(await auditActions(pariwarId, ACTION)).toEqual([ACTION]);
+    },
+  );
 });

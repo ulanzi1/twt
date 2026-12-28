@@ -27,7 +27,9 @@
 //         through HTTP: every one of its throw conditions is pre-empted upstream (Zod, the
 //         always-minted audit anchor, the 409 display-name check, the 403 hook). It is a BACKSTOP
 //         for non-HTTP callers, ⛔ not a response this API emits.
-// ⚠ A COMMIT that fails is a 500, and the audit log then has `…changed_rolled_back`. So is the `!scopeTx || !actorId` guard below: a
+//   503 — `pariwar.drive_target_outcome_unknown`: the answer to the COMMIT was lost AND Postgres could not be asked what became of it.
+//         The change may stand, so no `_rolled_back` line is written. The same request with the same key settles it.
+// ⚠ A COMMIT that was undone is a 500, and the audit log then has `…changed_rolled_back`. So is the `!scopeTx || !actorId` guard below: a
 // handler reached without its own hooks is a wiring bug, ⛔ not a caller error. Every DOMAIN error class this module can raise IS
 // REGISTERED in `middleware/error-mapping/index.ts`. ⛔ Do not add a domain throw here without registering it.
 //
@@ -54,10 +56,10 @@ import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError } from '../../http-errors.js';
-import { withOptionalIdempotency } from '../../lib/optional-idempotency.js';
+import { withIdempotencyInTx } from '../../lib/optional-idempotency.js';
+import { CommitOutcomeUnknownError, commitScopeTx } from '../../lib/settled-commit.js';
 import type { ScopeTx } from '../../types.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
-import { closeScopeTx } from '../multi-tenant/scope-tx.js';
 
 /** The one key (`super_admin` ONLY). ⛔ Sourced from the domain constant, ⛔ not re-typed: the key string lives in one place. */
 const MANAGE_DRIVE_TARGET_VISIBILITY_KEY = poolDomain.DRIVE_TARGET_VISIBILITY_PERMISSION_KEY;
@@ -133,16 +135,16 @@ export function createDriveTargetHandlers(deps: AppDeps) {
      * ⛔ It ⛔ cannot touch the target: the target is calculated, is not on the request shape and not a column on
      * the record this writes (D2).
      *
-     * ⛔ NO VERSION CHECK, by ruling (`2026-09-06-203` cl.5): the last save wins. ⇒ when a second run of the same key does happen (only
-     * the RECORDING of the first answer failed), it saves the same values again and writes a second audit line. ⛔ Not harmless in one
-     * rare case: if another Super Admin decided differently in between, the older choice replaces theirs. Both are in the audit log.
+     * ⛔ NO VERSION CHECK, by ruling (`2026-09-06-203` cl.5): the last save wins. ⇒ a second run of the same key could replace what
+     * another Super Admin decided in between, and nothing would refuse it. So the key's answer is recorded in the SAME transaction as the
+     * switches (`withIdempotencyInTx`): both are there or neither is, and one key is one write (code review 2026-12-28).
      */
     async setVisibility(request: FastifyRequest): Promise<DriveTargetVisibilityResponse> {
       const { scopeTx, tx, pariwarIdStr, actorId } = scopeCtx(request);
       const body = request.body as SetDriveTargetVisibilityRequest;
       const pariwarId = ids.pariwarId(pariwarIdStr);
 
-      return withOptionalIdempotency(
+      return withIdempotencyInTx<DriveTargetVisibilityResponse>(
         request,
         idempotencyStore,
         {
@@ -150,11 +152,12 @@ export function createDriveTargetHandlers(deps: AppDeps) {
           invalidCode: 'pariwar.drive_target_idempotency_key_invalid',
           inProgressCode: 'pariwar.drive_target_idempotency_in_progress',
         },
-        async () => {
+        scopeTx,
+        async (record) => {
           const actorDisplay = await requireDisplayName(actorId);
           const now = deps.clock();
 
-          return audit.withCompensatingAudit(deps.servicePool, {
+          const saved = await audit.withCompensatingAudit(deps.servicePool, {
             auditIntent: {
               pariwarId: pariwarIdStr,
               actorId,
@@ -196,14 +199,23 @@ export function createDriveTargetHandlers(deps: AppDeps) {
                 actorGrants: request.scopeGrants ?? [],
                 now,
               });
-              // ⭐ THE COMMIT IS HERE, INSIDE `mutate`, so a COMMIT that fails gets its `_rolled_back` line. In `onSend` it came after
-              // the audit was final, and the log kept a change that was never made. ⛔ The answer is built BEFORE it, and nothing that
-              // can throw may follow it: a throw after the commit would mark a saved change as rolled back. `onSend` then does nothing.
+              // ⭐ THE COMMIT IS HERE, INSIDE `mutate`, so a COMMIT that was undone gets its `_rolled_back` line. In `onSend` it came
+              // after the audit was final, and the log kept a change that was never made. ⛔ The answer is built and recorded BEFORE it,
+              // and nothing that can throw may follow it: a throw after the commit would mark a saved change as rolled back.
+              // ⚠ An UNKNOWN outcome is RETURNED, ⛔ not thrown, for the same reason. `onSend` then does nothing.
               const response = toVisibilityDto(row);
-              await closeScopeTx(scopeTx, true);
-              return response;
+              await record(response);
+              return { response, auditId, outcome: await commitScopeTx(deps.pool, scopeTx) };
             },
           });
+          if (saved.outcome === 'unknown') {
+            request.log.error(
+              { auditId: saved.auditId },
+              '[drive-target] the outcome of the COMMIT is unknown: the audit line may stand for a change that was not made',
+            );
+            throw new CommitOutcomeUnknownError('pariwar.drive_target_outcome_unknown');
+          }
+          return saved.response;
         },
       );
     },

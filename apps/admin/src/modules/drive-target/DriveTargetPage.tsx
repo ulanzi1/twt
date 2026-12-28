@@ -13,13 +13,16 @@
 //
 // ── A SAVE THAT FAILS IS DESCRIBED TRUTHFULLY (`2026-12-28-703`) ───────────────────────────────────────
 // After a lost answer the page says it does not know; it keeps the choices and the reason, loads nothing by itself, and pressing Save
-// again unchanged sends the SAME key.
+// again unchanged sends the SAME key. A save stays UNSETTLED until an answer settles it, whatever later tries are told; and "Saved. This
+// is now the reveal decision of record" is shown only while the record that was READ is the saved one (code review 2026-12-28).
 //
 // `pariwarId` is a prop (from the route) so the page is testable without a router (the
 // nominee-bank-masking / directory-publication / feature-flags precedent).
 
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
+
+import type { DriveTargetVisibilityResponse } from '@twt/contracts';
 
 import { ApiError, isOutcomeUnknown } from '../../api/client.js';
 import {
@@ -29,18 +32,61 @@ import {
   useSetDriveTargetVisibility,
 } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
-import { RevealSwitchesForm } from './RevealSwitchesForm.js';
+import { RevealSwitchesForm, type RevealSwitchesFormProps } from './RevealSwitchesForm.js';
+
+const IDEMPOTENCY_IN_PROGRESS = 'pariwar.drive_target_idempotency_in_progress';
 
 export interface DriveTargetPageProps {
   pariwarId: string;
 }
 
-/** The words for a SAVE that failed. ⛔ Not for a failed load: that has its own (`reveal.loadError`). */
-function errorMessage(error: unknown): string | undefined {
+/** One save sent from this page and not settled yet: no answer said "saved", and none said "refused". */
+interface UnsettledSave {
+  readonly sig: string;
+  readonly body: SaveBody;
+  /** Its answer was lost, or did not say. It may have been saved. */
+  readonly mayBeSaved: boolean;
+}
+type SaveBody = Parameters<RevealSwitchesFormProps['onSubmit']>[0];
+
+/**
+ * True when this answer leaves it open whether the change was saved: no answer, a server or gateway fault, or "still being processed".
+ * Any other answer is a refusal of THIS request; it says nothing about an earlier try with the same key.
+ */
+function mayHaveBeenSaved(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  return error.status >= 500 || error.code === IDEMPOTENCY_IN_PROGRESS;
+}
+
+type Switches = SaveBody['visibility'];
+const sameSwitches = (a: Switches, b: Switches): boolean =>
+  a.revealToMembers === b.revealToMembers && a.revealToPublic === b.revealToPublic;
+
+/** The recorded decision is the one `save` made: the same switches AND the same reason. Switches alone do not say who chose them. */
+const isRecordOf = (record: DriveTargetVisibilityResponse, save: SaveBody): boolean =>
+  record.configured && record.rationale === save.rationale && sameSwitches(record.visibility, save.visibility);
+
+/**
+ * The words for a SAVE that failed. ⛔ Not for a failed load: that has its own (`reveal.loadError`).
+ * `earlierUnknown`: an earlier save from this page may have landed. ⛔ No sentence may then say that nothing was saved: only THIS try was
+ * refused, and the person would believe a disclosure they made did not happen (code review 2026-12-28).
+ */
+function errorMessage(error: unknown, earlierUnknown: boolean): string | undefined {
   if (!error) return undefined;
   // ⭐ FIRST: no answer, an answer that could not be read, or a gateway's 502 / 503 / 504. The change may have been saved, so ⛔ never
   // say that it was not. ⛔ A raw `Error.message` is never shown: it is the browser's "Failed to fetch" or a JSON dump.
   if (isOutcomeUnknown(error)) return t('driveTarget.error.noConnection');
+  // ⚠ Two 409s share a status and must NOT share copy. This one speaks of the earlier save itself, so nothing is put before it.
+  if (error instanceof ApiError && error.status === 409 && error.code === IDEMPOTENCY_IN_PROGRESS) {
+    return t('driveTarget.error.idempotencyInProgress');
+  }
+  return earlierUnknown
+    ? `${t('driveTarget.error.earlierUnknown')} ${refusalAfterUnknown(error)}`
+    : refusal(error);
+}
+
+/** Why a try was refused, when nothing else is open. */
+function refusal(error: unknown): string {
   if (error instanceof ApiError) {
     // ⭐ EVERY DESIGNED STATUS GETS ITS OWN ANSWER. `unexpected` says the change "may not have been saved" and to reload: for most of
     // these that is untrue, and a reload fixes none of them.
@@ -55,11 +101,7 @@ function errorMessage(error: unknown): string | undefined {
         ? t('driveTarget.error.idempotencyKeyInvalid')
         : t('driveTarget.error.invalid');
     }
-    // ⚠ Two 409s share a status and must NOT share copy. An unrecognised one falls through to the generic copy rather than asserting
-    // a specific (probably wrong) cause.
-    if (error.status === 409 && code === 'pariwar.drive_target_idempotency_in_progress') {
-      return t('driveTarget.error.idempotencyInProgress');
-    }
+    // An unrecognised 409 falls through to the generic copy rather than asserting a specific (probably wrong) cause.
     if (error.status === 409 && code === 'admin.display_name_missing') {
       return t('driveTarget.error.displayNameMissing');
     }
@@ -70,6 +112,19 @@ function errorMessage(error: unknown): string | undefined {
     }
   }
   return t('driveTarget.error.unexpected');
+}
+
+/** The same, after an earlier save that may have landed: ⛔ none of these claims that nothing was saved. */
+function refusalAfterUnknown(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return t('driveTarget.error.sessionExpiredEarlierUnknown');
+    if (error.status === 403) return t('driveTarget.error.forbidden');
+    if (error.status === 404) return t('driveTarget.error.notYours');
+    if (error.status === 409 && error.code === 'admin.display_name_missing') {
+      return t('driveTarget.error.displayNameMissingEarlierUnknown');
+    }
+  }
+  return t('driveTarget.error.unexpected'); // "may not have been saved … reload to check": true here as well
 }
 
 /**
@@ -88,7 +143,11 @@ function formatTimestamp(iso: string): string {
 export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactElement {
   const visibility = useDriveTargetVisibility(pariwarId);
   const changeVisibility = useSetDriveTargetVisibility(pariwarId);
-  const [savedReveal, setSavedReveal] = useState(false);
+  // The last save that was confirmed, and when. ⚠ The answer may be the FIRST save's, replayed: see `savedLine`.
+  const [saved, setSaved] = useState<{ answer: DriveTargetVisibilityResponse; at: number } | null>(null);
+  const [unsettled, setUnsettled] = useState<readonly UnsettledSave[]>([]);
+  // Whether, when the last save was sent, an earlier one was still open. ⚠ Asked THEN: a failure must not count itself as "earlier".
+  const [earlierOpen, setEarlierOpen] = useState(false);
   const [revealResetToken, setRevealResetToken] = useState(0);
   // ⭐ ONE `Idempotency-Key` PER ATTEMPT AND BODY (`attemptKey`): pressing Save again unchanged sends the same key, so a save whose
   // answer was lost is not made twice; changing a switch or the reason makes a new key, so an edit is never swallowed by a replay.
@@ -99,7 +158,9 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
   // the previous Pariwar's view into this one's fresh form (the form remounts via `key={pariwarId}`,
   // but the mutation object does not). 2026-09-06 review.
   useEffect(() => {
-    setSavedReveal(false);
+    setSaved(null);
+    setUnsettled([]);
+    setEarlierOpen(false);
     // ⚠ A tenant switch is a NEW decision — drop any key held for the previous Pariwar's.
     attemptRef.current = null;
     changeVisibility.reset();
@@ -131,6 +192,38 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
   // be told the values are stale rather than shown a red alert above a Save button they can press.
   const revealStale = revealLoadError && showReveal;
 
+  // The recorded decision is one this person sent and has had no answer for: their own change read back, ⛔ not somebody else's.
+  const recordedIsOwn = visibility.data !== undefined && unsettled.some((u) => isRecordOf(visibility.data, u.body));
+
+  // ⭐ What may be said about a confirmed save is decided by the record that was READ, ⛔ not by the save's own answer: a replayed
+  // answer is the first save's, and a newer decision may stand. ⚠ A record read BEFORE the save says nothing about it either way.
+  const isOfRecord =
+    saved !== null &&
+    visibility.data !== undefined &&
+    visibility.data.updatedAt === saved.answer.updatedAt &&
+    visibility.data.rationale === saved.answer.rationale &&
+    sameSwitches(visibility.data.visibility, saved.answer.visibility);
+  const savedLine =
+    saved === null || changeVisibility.isPending || changeVisibility.error
+      ? undefined
+      : isOfRecord
+        ? t('driveTarget.result.revealSaved')
+        : visibility.dataUpdatedAt > saved.at
+          ? t('driveTarget.result.savedThenReplaced')
+          : t('driveTarget.result.savedNotRead');
+
+  // ⭐ ONE LIVE REGION FOR THE STATE OF THE PAGE, ALWAYS IN THE DOCUMENT. A region that is added together with its words is often not
+  // read out: "only a Super Admin can decide" arrived in no region at all. Only one of these holds at a time.
+  const pageStatus = visibility.isLoading
+    ? { id: 'loading', text: t('driveTarget.reveal.loading') }
+    : revealPaused
+      ? { id: 'offline', text: t('driveTarget.reveal.offline') }
+      : revealForbidden
+        ? { id: 'not-held', text: t('driveTarget.reveal.notHeld') }
+        : revealStale
+          ? { id: 'stale', text: t('driveTarget.reveal.stale') }
+          : null;
+
   return (
     <div className="flex flex-col gap-6">
       <header>
@@ -149,21 +242,19 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
       </section>
 
       {/* ⭐⭐ The switches are rendered ⛔ only when the server answered the read; every other state says which one it is. */}
-      {visibility.isLoading && (
-        <p role="status" data-testid="drive-target-reveal-loading">
-          {t('driveTarget.reveal.loading')}
-        </p>
-      )}
-      {revealPaused && (
-        <p role="status" data-testid="drive-target-reveal-offline">
-          {t('driveTarget.reveal.offline')}
-        </p>
-      )}
-      {revealForbidden && (
-        <p className="text-sm opacity-70" data-testid="drive-target-reveal-not-held">
-          {t('driveTarget.reveal.notHeld')}
-        </p>
-      )}
+      <div
+        role="status"
+        className={
+          pageStatus === null
+            ? 'sr-only'
+            : pageStatus.id === 'stale'
+              ? 'rounded border border-status-warn-fg/40 bg-status-warn-fg/5 p-3 text-sm'
+              : 'text-sm'
+        }
+        data-testid="drive-target-page-status"
+      >
+        {pageStatus && <p data-testid={`drive-target-reveal-${pageStatus.id}`}>{pageStatus.text}</p>}
+      </div>
       {revealNotYours && (
         <p role="alert" className="text-status-fail-fg" data-testid="drive-target-reveal-not-yours">
           {t('driveTarget.error.notYours')}
@@ -191,15 +282,6 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
             {t('driveTarget.reveal.retry')}
           </button>
         </section>
-      )}
-      {revealStale && (
-        <p
-          role="status"
-          className="rounded border border-status-warn-fg/40 bg-status-warn-fg/5 p-3 text-sm"
-          data-testid="drive-target-reveal-stale"
-        >
-          {t('driveTarget.reveal.stale')}
-        </p>
       )}
       {/* ⚠ `showReveal && visibility.data` was redundant — `showReveal` IS that check. */}
       {showReveal && (
@@ -232,27 +314,44 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
             key={pariwarId}
             current={visibility.data.visibility}
             pending={changeVisibility.isPending}
-            submitError={errorMessage(changeVisibility.error)}
+            recordedIsOwn={recordedIsOwn}
+            submitError={errorMessage(changeVisibility.error, earlierOpen)}
             resetToken={revealResetToken}
-            onEdit={() => setSavedReveal(false)}
-            onSubmit={(payload) =>
+            onEdit={() => setSaved(null)}
+            onSubmit={(body) => {
+              const keyBefore = attemptRef.current?.key;
+              const idempotencyKey = attemptKey(attemptRef, body);
+              const sig = JSON.stringify(body);
+              setEarlierOpen(unsettled.some((u) => u.mayBeSaved));
+              setUnsettled((all) => (all.some((u) => u.sig === sig) ? all : [...all, { sig, body, mayBeSaved: false }]));
               changeVisibility.mutate(
-                { body: payload, idempotencyKey: attemptKey(attemptRef, payload) },
+                { body, idempotencyKey, again: idempotencyKey === keyBefore },
                 {
-                  onSuccess: () => {
-                    setSavedReveal(true);
+                  onSuccess: (row) => {
+                    setSaved({ answer: row, at: Date.now() });
+                    setUnsettled([]);
                     attemptRef.current = null;
                     setRevealResetToken((n) => n + 1);
                   },
+                  onError: (error) =>
+                    // ⚠ A refusal settles a save only when no EARLIER try of it is open: the first one may have landed.
+                    setUnsettled((all) =>
+                      mayHaveBeenSaved(error)
+                        ? all.map((u) => (u.sig === sig ? { ...u, mayBeSaved: true } : u))
+                        : all.filter((u) => u.sig !== sig || u.mayBeSaved),
+                    ),
                 },
-              )
-            }
+              );
+            }}
           />
-          {savedReveal && !changeVisibility.isPending && !changeVisibility.error && (
-            <p role="status" className="mt-3 text-sm" data-testid="drive-target-reveal-saved">
-              {t('driveTarget.result.revealSaved')}
-            </p>
-          )}
+          {/* A live region that is always here, so that its words are read out when they arrive. */}
+          <div role="status" className="text-sm" data-testid="drive-target-save-status">
+            {savedLine !== undefined && (
+              <p className="mt-3" data-testid="drive-target-reveal-saved">
+                {savedLine}
+              </p>
+            )}
+          </div>
         </section>
       )}
     </div>

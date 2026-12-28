@@ -336,6 +336,55 @@ export function createKeyedStore(pool: pg.Pool, options: KeyedStoreOptions = {})
   return { claim, recordResult, getResult, release, inspect, takeOver };
 }
 
+/** What {@link holdClaimInTx} found. `gone`: no row is left (released or purged). */
+export type HeldClaim = { readonly state: 'held' } | { readonly state: 'completed'; readonly result: unknown } | { readonly state: 'gone' };
+
+/**
+ * Lock a claimed key's row in the CALLER'S OWN transaction, so the work and its recorded result settle together (Story 11b.18 review).
+ * Pair it with {@link recordResultInTx} on the same client, before the same COMMIT.
+ *
+ * The claim's TTL alone does not keep a second request out: it can expire while the first is still working. This lock does. A request
+ * that takes over the expired claim waits here (or in `claim`) until the first transaction ends, and then reads `completed`: it must
+ * return that result and ⛔ not work again. If the first rolled back, the row is still `pending` and the caller does the work.
+ *
+ * ⚠ While the lock is held, `release(key)` on another connection WAITS for it. Roll back first, then release.
+ */
+export async function holdClaimInTx(client: pg.PoolClient, key: string): Promise<HeldClaim> {
+  assertKey(key);
+  const { rows } = await client.query<{ status: 'pending' | 'completed'; result: unknown }>(
+    `SELECT status, result FROM idempotency_keys WHERE key = $1 FOR UPDATE`,
+    [key],
+  );
+  const row = rows[0];
+  if (!row) return { state: 'gone' };
+  return row.status === 'completed' ? { state: 'completed', result: row.result ?? null } : { state: 'held' };
+}
+
+/**
+ * Record a held key's result in the CALLER'S OWN transaction: it is there if, and only if, the work committed. Throws
+ * {@link IdempotencyKeyNotClaimedError} when the key is not pending. `extendTtlSeconds` as in `recordResult`.
+ */
+export async function recordResultInTx(
+  client: pg.PoolClient,
+  key: string,
+  result: unknown,
+  options: { readonly extendTtlSeconds: number; readonly clock?: () => Date },
+): Promise<void> {
+  assertKey(key);
+  const { extendTtlSeconds } = options;
+  if (!Number.isFinite(extendTtlSeconds) || extendTtlSeconds <= 0) {
+    throw new RangeError('[idempotency] extendTtlSeconds must be a positive, finite number');
+  }
+  const now = (options.clock ?? (() => new Date()))();
+  const updated = await client.query(
+    `UPDATE idempotency_keys
+       SET status = 'completed', result = $2::jsonb, completed_at = $3, expires_at = GREATEST(expires_at, $4)
+     WHERE key = $1 AND status = 'pending'`,
+    [key, JSON.stringify(result ?? null), now, new Date(now.getTime() + extendTtlSeconds * 1000)],
+  );
+  if (updated.rowCount === 0) throw new IdempotencyKeyNotClaimedError(key);
+}
+
 /**
  * TTL vacuum: delete every expired key in one statement (AC-5). Wired as the first
  * pg-boss-scheduled cron consumer in apps/jobs/src/boot.ts. Uses the DB clock

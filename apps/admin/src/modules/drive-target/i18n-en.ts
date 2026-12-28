@@ -12,7 +12,9 @@
 //     one. ⛔ Never write that no page shows the target.
 //   · Only while a drive is collecting: all three readers give the target to a `live` pool only.
 //   · "A few minutes" on the website: that list is cached for up to five (`s-maxage=300`).
-//   · After a lost answer the page ⛔ never says that nothing was saved: it does not know.
+//   · After a lost answer the page ⛔ never says that nothing was saved: it does not know. That stays so when the NEXT try is refused.
+//   · "This is now the reveal decision of record" ⛔ only while the record on the page IS the saved one.
+// ⚠ The five sentences marked (review) were written by the session for the code review of 2026-12-28; BigDev has not confirmed them.
 
 const EN: Record<string, string> = {
   // ── Page chrome ─────────────────────────────────────────────────────────────
@@ -70,9 +72,21 @@ const EN: Record<string, string> = {
 
   // ── Outcome copy ────────────────────────────────────────────────────────────
   'driveTarget.result.revealSaved': 'Saved. This is now the reveal decision of record.',
+  // (review) The save is confirmed, but the page has not read the current record since.
+  'driveTarget.result.savedNotRead': 'Your change was saved.',
+  // (review) The save is confirmed, and the record read after it is another one.
+  'driveTarget.result.savedThenReplaced':
+    'Your change was saved, but a newer decision has been recorded since. The newer one is shown above.',
   // ⚠ No answer, or a gateway's 502 / 503 / 504. The bank-masking page's sentence (Story 11b.24).
   'driveTarget.error.noConnection':
     'We could not reach the server, so we do not know whether your change was saved. Try again without changing anything: it will not be saved twice.',
+  // (review) Said BEFORE the reason when a try is refused while an earlier one is still unsettled.
+  'driveTarget.error.earlierUnknown': 'We still do not know whether your earlier save went through.',
+  // (review) The two refusals below claim "not saved" in their usual words; these do not.
+  'driveTarget.error.sessionExpiredEarlierUnknown':
+    'Your session has expired. Copy anything you have typed, then sign in again and check what is recorded here — reloading this page will take you to the sign-in screen.',
+  'driveTarget.error.displayNameMissingEarlierUnknown':
+    'Your user record has no display name set, and every change to this setting is recorded against the person who made it. Ask an administrator to add a display name to your account, then try again.',
   'driveTarget.error.forbidden':
     'Your account cannot change this. Only a Super Admin can decide who may see the target.',
   'driveTarget.error.displayNameMissing':

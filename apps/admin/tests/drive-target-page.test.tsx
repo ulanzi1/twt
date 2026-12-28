@@ -6,6 +6,8 @@
 //   · ⭐⭐ A `pariwar_admin` (a 403 on the read) sees one sentence saying who decides: ⛔ no form, ⛔ no error, ⛔ no retry.
 //   · ⭐⭐ A SAVE THAT FAILS IS DESCRIBED TRUTHFULLY (`2026-12-28-703`): a lost answer is never called "not saved", an offline save is not
 //     held in silence, and a person's own change is never called somebody else's.
+//   · ⭐⭐ (code review 2026-12-28) A refused retry never says that nothing was saved; "decision of record" is said only of the record that
+//     was read; a colleague's change is not hidden by a refused save; what arrives later is read out from a region that was already there.
 //   · The key: the same for an unchanged retry, a new one for an edit.
 
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
@@ -366,7 +368,7 @@ describe('DriveTargetPage — a save whose answer never came', () => {
     expect((await screen.findByTestId('drive-target-reveal-error')).textContent).toBe(WORDS.noConnection);
     expect(document.body.textContent).not.toMatch(/nothing (has been|was) saved/i);
 
-    await comeBack({ ...recorded(true), changedByDisplay: 'Asha Verma' }); // their own change, read back
+    await comeBack({ ...recorded(true), changedByDisplay: 'Asha Verma', rationale: 'Members may see it.' }); // their own change, read back
     expect(maybe('reveal-changed-under-edit')).toBeNull();
     expect(byId('reveal-error').textContent).toBe(WORDS.noConnection);
     expect(isOn('reveal-members')).toBe(true);
@@ -461,5 +463,161 @@ describe('DriveTargetPage — somebody else really changed the switches', () => 
     await comeBack({ ...recorded(true), changedByDisplay: 'Dhiraj Rahul' });
     await waitFor(() => expect(isOn('reveal-members')).toBe(true));
     expect(maybe('reveal-changed-under-edit')).toBeNull();
+  });
+});
+
+// Code review 2026-12-28.
+describe('DriveTargetPage — a save that was not settled, and what comes after it', () => {
+  const EARLIER = /^We still do not know whether your earlier save went through\. /;
+  const lost = () => new TypeError('Failed to fetch');
+  async function save(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(byId('reveal-members'));
+    await user.type(byId('reveal-rationale'), 'Members may see it.');
+    await user.click(byId('reveal-submit'));
+    await screen.findByTestId('drive-target-reveal-error');
+  }
+  /** Press Save again and wait for the answer to THAT press. */
+  async function again(user: ReturnType<typeof userEvent.setup>, n: number): Promise<string> {
+    await user.click(byId('reveal-submit'));
+    await waitFor(() => expect(saves()).toHaveLength(n));
+    await waitFor(() => expect(byId('reveal-submit').getAttribute('aria-busy')).toBe('false'));
+    return maybe('reveal-error')?.textContent ?? '';
+  }
+
+  it.each([
+    ['an ended session', new ApiError(401, 'auth.session_required', 'x'), /session has expired\. Copy anything/],
+    ['no display name', new ApiError(409, 'admin.display_name_missing', 'x'), /no display name set/],
+    ['a right that was taken away', new ApiError(403, 'rbac.permission_denied', 'x'), /Only a Super Admin can decide/],
+    ['another Pariwar', new ApiError(404, 'pariwar.not_found', 'x'), /not one you have access to/],
+    ['a refused body', new ApiError(400, 'validation_error', 'x'), /may not have been saved/],
+    ['a server fault', new ApiError(500, 'internal', 'x'), /may not have been saved/],
+  ])('⭐⭐ a retry refused by %s: ⛔ never "nothing was saved", for the same words or for edited ones', async (_label, error, words) => {
+    const user = await open(recorded(false));
+    client.setDriveTargetVisibility.mockRejectedValueOnce(lost()).mockRejectedValue(error);
+    await save(user);
+    for (const n of [2, 3]) {
+      const shown = await again(user, n);
+      expect(shown).toMatch(EARLIER);
+      expect(shown).toMatch(words);
+      expect(shown).not.toMatch(/nothing was saved|was not saved/i);
+      await user.type(byId('reveal-rationale'), ' More.'); // the next press is another attempt; the first is still open
+    }
+  });
+
+  it('"still being processed" speaks of the earlier save itself: nothing is put before it', async () => {
+    const user = await open(recorded(false));
+    client.setDriveTargetVisibility
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValue(new ApiError(409, 'pariwar.drive_target_idempotency_in_progress', 'x'));
+    await save(user);
+    expect(await again(user, 2)).toBe(WORDS.inProgress);
+  });
+
+  it('⭐⭐ a retry answered with the FIRST save, when a newer decision stands: said so, ⛔ not "of record"', async () => {
+    const user = await open(recorded(false));
+    const mine = { ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T01:00:00.000Z' };
+    const newer = { ...recorded(false), changedByDisplay: 'Dhiraj Rahul', rationale: 'Hide it.', updatedAt: '2026-12-28T02:00:00.000Z' };
+    client.setDriveTargetVisibility.mockRejectedValueOnce(lost()).mockResolvedValue(mine);
+    await save(user);
+
+    // The read after the retry is held back: the replayed answer must not be drawn as the current decision meanwhile.
+    let answerRead: (row: DriveTargetVisibilityResponse) => void = () => undefined;
+    client.getDriveTargetVisibility.mockReturnValue(
+      new Promise<DriveTargetVisibilityResponse>((resolveRead) => {
+        answerRead = resolveRead;
+      }),
+    );
+    await again(user, 2);
+    expect(byId('reveal-saved').textContent).toBe('Your change was saved.');
+    expect(byId('reveal-rationale-shown').textContent).toBe('Panel meeting.'); // ⛔ not the replayed one
+
+    await act(async () => answerRead(newer));
+    await waitFor(() => expect(byId('reveal-saved').textContent).toMatch(/a newer decision has been recorded since/));
+    expect(byId('reveal-rationale-shown').textContent).toBe('Hide it.');
+    expect(isOn('reveal-members')).toBe(false);
+  });
+
+  it('⭐ …and when the first save IS still the decision, the retry says so once it has been read', async () => {
+    const user = await open(recorded(false));
+    const mine = { ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T01:00:00.000Z' };
+    client.setDriveTargetVisibility.mockRejectedValueOnce(lost()).mockResolvedValue(mine);
+    await save(user);
+    client.getDriveTargetVisibility.mockResolvedValue(mine);
+    await again(user, 2);
+    await waitFor(() => expect(byId('reveal-saved').textContent).toBe('Saved. This is now the reveal decision of record.'));
+    expect(isOn('reveal-members')).toBe(true);
+  });
+
+  it('⭐⭐ "of record" goes when a LATER read shows a newer decision', async () => {
+    const user = await open(recorded(false));
+    const mine = { ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T01:00:00.000Z' };
+    client.setDriveTargetVisibility.mockResolvedValue(mine);
+    client.getDriveTargetVisibility.mockResolvedValue(mine);
+    await user.click(byId('reveal-members'));
+    await user.type(byId('reveal-rationale'), 'Members may see it.');
+    await user.click(byId('reveal-submit'));
+    await waitFor(() => expect(byId('reveal-saved').textContent).toMatch(/decision of record/));
+    // The same switches, by somebody else: only the time and the reason tell the two apart.
+    await comeBack({ ...mine, changedByDisplay: 'Dhiraj Rahul', rationale: 'Reaffirmed.', updatedAt: '2026-12-28T02:00:00.000Z' });
+    expect(byId('reveal-saved').textContent).toMatch(/a newer decision has been recorded since/);
+  });
+
+  it('⭐⭐ a REFUSED save hides nothing: a colleague who then saves those very switches is named as somebody else', async () => {
+    const user = await open(recorded(false));
+    client.setDriveTargetVisibility.mockRejectedValue(new ApiError(409, 'admin.display_name_missing', 'x'));
+    await save(user);
+    await user.click(byId('reveal-public')); // a further edit, so that the choices differ from what the colleague saves
+    await comeBack({ ...recorded(true), changedByDisplay: 'Dhiraj Rahul', rationale: 'Members may see it.' });
+    expect(byId('reveal-changed-under-edit').textContent).toMatch(/^Someone else changed/);
+  });
+
+  it('⭐⭐ after a LOST answer too: the same switches with another reason are somebody else`s', async () => {
+    const user = await open(recorded(false));
+    client.setDriveTargetVisibility.mockRejectedValue(lost());
+    await save(user);
+    await user.click(byId('reveal-public'));
+    await comeBack({ ...recorded(true), changedByDisplay: 'Dhiraj Rahul', rationale: 'A colleague`s own reason.' });
+    expect(byId('reveal-changed-under-edit').textContent).toMatch(/^Someone else changed/);
+  });
+});
+
+// A live region that is added to the page together with its words is often not read out. jsdom cannot hear: what is pinned is that the
+// SAME element was there, empty of these words, before they arrived.
+describe('DriveTargetPage — what arrives later is announced', () => {
+  it('⭐⭐ the 403 sentence arrives in the region that was there while the page was loading', async () => {
+    let refuse: (error: unknown) => void = () => undefined;
+    client.getDriveTargetVisibility.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    renderWithClient(<DriveTargetPage pariwarId={PARIWAR} />);
+    const region = byId('page-status');
+    expect(region.getAttribute('role')).toBe('status');
+    expect(region.contains(byId('reveal-loading'))).toBe(true);
+    await act(async () => refuse(new ApiError(403, 'rbac.permission_denied', 'Forbidden')));
+    expect(region.contains(await screen.findByTestId('drive-target-reveal-not-held'))).toBe(true);
+    expect(byId('page-status')).toBe(region);
+    expect(region.textContent).toBe(WORDS.notHeld);
+  });
+
+  it('⭐⭐ so do "Someone else changed…" and "Saved"', async () => {
+    const user = await open(recorded(false));
+    const edit = byId('edit-status');
+    const save = byId('save-status');
+    for (const region of [edit, save, byId('page-status')]) {
+      expect(region.getAttribute('role')).toBe('status');
+      expect(region.textContent).toBe('');
+    }
+    await user.type(byId('reveal-rationale'), 'My reason.');
+    await comeBack({ ...recorded(true, true), changedByDisplay: 'Dhiraj Rahul' });
+    expect(edit.textContent).toMatch(/^Someone else changed/);
+    expect(edit.isConnected).toBe(true);
+
+    client.setDriveTargetVisibility.mockResolvedValue(recorded(false));
+    client.getDriveTargetVisibility.mockResolvedValue(recorded(false));
+    await user.click(byId('reveal-submit'));
+    await waitFor(() => expect(save.textContent).toMatch(/^Saved\./));
+    expect(save.isConnected).toBe(true);
   });
 });

@@ -2874,8 +2874,8 @@ registry.registerPath({
     'A non-empty rationale is REQUIRED. This request CANNOT carry a target — a reveal can never ' +
     'change what is being revealed. There is no version check: the last save wins (Decision ' +
     '2026-09-06-203 cl.5). An optional `Idempotency-Key` header makes a retry of the same request ' +
-    'return the first answer. Writes a §1.5 hash-chain audit line on a separate connection, paired ' +
-    'with a compensating entry if the change or its commit fails; the id of the line is recorded ' +
+    'return the first answer, which is recorded together with the change. Writes a §1.5 hash-chain audit line on a separate connection, paired ' +
+    'with a compensating entry if the change or its commit is undone; the id of the line is recorded ' +
     'on the written row. ' +
     'Requires pariwar.manage_drive_target_visibility at pariwar scope (super_admin ONLY).',
   tags: driveTargetTags,
@@ -2912,6 +2912,11 @@ registry.registerPath({
         '(pariwar.drive_target_ungoverned_change is registered at 422 but is BACKSTOP ONLY, not ' +
         'reachable through this API: a blank rationale is a 400, the audit anchor is always ' +
         'server-minted, a missing display name is a 409 and a missing grant is a 403)',
+    ),
+    503: errorResponse(
+      'Nobody knows whether the change was saved: the answer to the commit was lost and the database ' +
+        'could not be asked (pariwar.drive_target_outcome_unknown). Send the same request again with ' +
+        'the same Idempotency-Key: it is not saved twice',
     ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });

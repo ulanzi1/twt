@@ -9,10 +9,13 @@
 export {
   createKeyedStore,
   purgeExpiredKeys,
+  holdClaimInTx,
+  recordResultInTx,
   IdempotencyKeyNotClaimedError,
   type KeyInspection,
   type KeyedStore,
   type KeyedStoreOptions,
   type RecordResultOptions,
   type ClaimOutcome,
+  type HeldClaim,
 } from './keyed-store.js';

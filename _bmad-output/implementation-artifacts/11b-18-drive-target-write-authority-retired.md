@@ -496,6 +496,10 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, 2026-12-28.
   `f9d4ef68c`. The second pass read that commit, ran 9,000 random steps on the page and a check in Chromium, and found nothing that blocks. One rare item is `11b.18-CR-W6`. No code changed after it.
   Page tests 73, browser pass 28 of 28 (before `f9d4ef68c`), the real-connection legs 5.
 - **The story does not wait for a screen reader** (`-704` item 3). It was not used; nothing here says it was.
+  - *Dated 2026-12-28, after `done`:* **BigDev listened to the page with VoiceOver on a Mac:** *"all heard"*. A seeded test setup on the code of `story/11b-18-open-items`; the steps named five things to hear: the two
+    switches and their state; "The target cannot be public while it is hidden from members…"; the reason field; "Saved. This is now the reveal decision of record."; and, as a Pariwar Admin,
+    "Only a Super Admin can decide…". The three messages were to be heard without moving. The browser was not asked. **Not in the steps:** "The saved switches have changed since you
+    started…" and the messages after a lost answer; the regions they use are built the same way.
 - **Left for later** (`deferred-work.md`): `11b.18-CR-W2`, nothing repairs an audit line whose outcome stayed unknown.
 
 ### File List
@@ -586,3 +590,4 @@ Against `f2c87d4a7`.
 | 2026-12-28 | 1.9 | PR #434's first run `52319952732`: 51/52, a timing test of `bank-parsers`. That package gets its own CI job (`.github/workflows/ci.yml`; BigDev: *"ok"*). No product code changed. |
 | 2026-12-28 | 2.0 | LANDED on `main`: PR #434, `33bdfa9fc..f8fd8dda8`, fast-forward, 7 commits, `scripts/land.sh 434`; `ci.yml` on the PR tip run `52324655202`, 53/53 on attempt 2; `main`'s own run `52329998359`, 53/53 on attempt 1. Row → `done`, AI-11b-10 → done |
 | 2026-12-28 | 2.1 | After `done`: what was left open (`2026-12-28-706`). `11b.18-CR-W3`, `-W6`, `-W7` closed; `-W2`, `-W4` accepted; `-W5` is row `7-27`. Branch `story/11b-18-open-items`. |
+| 2026-12-28 | 2.2 | BigDev listened to the page with VoiceOver: all heard (`2026-12-28-706` item 5). |

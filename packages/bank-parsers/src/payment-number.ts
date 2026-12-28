@@ -196,11 +196,18 @@ export function numbersAfterChannel(text: string): ReadonlySet<string> {
 
 /**
  * {@link numbersPrinted} for the text NEXT TO a payment, which holds the lines of several payments one under the other: each two that follow one
- * another are read together too. ⛔ Not only as one run: a number's tail, the next number and the following tail make one long word, and every one is lost.
+ * another are read together too. ⛔ Not only as one run: a number's tail, the next number and the following tail make one long word, and every one is
+ * lost. Only the two halves at the break can add anything, so only they are looked at: this runs for every deposit, inside the check's two seconds.
  */
 export function numbersAround(text: string): ReadonlySet<string> {
   const lines = text.split(/\r?\n/);
   const found = new Set(numbersPrinted(text));
-  for (let i = 1; i < lines.length; i += 1) for (const n of numbersPrinted(`${lines[i - 1]!}\n${lines[i]!}`)) found.add(n);
+  for (let i = 1; i < lines.length; i += 1) {
+    const [tail, head] = [wordAtEnd(lines[i - 1]!), /^[A-Za-z0-9]*/.exec(lines[i]!)![0]];
+    if (!/\d/.test(tail) || !/\d/.test(head) || lines[i]![head.length] === '@') continue; // an address is no number
+    const word = `${tail}${head}`;
+    const number = isMobile(word) ? null : savedPaymentNumber(word);
+    if (number !== null) found.add(number);
+  }
   return found;
 }

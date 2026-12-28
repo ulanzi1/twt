@@ -89,6 +89,10 @@ pins the SQL month to `deriveFreezeMonth`); `pool/spawn` is ⛔ in the list — 
 
 - **Leg (iv) is NOT transitive.** It reads the window path's own imports; a helper it imports could import a money module.
   The property spec's money-table fingerprint is what would catch a write.
+  *2026-12-28 (Story 7.20):* there is one such helper on the commit's path, `packages/domain/src/claim/drive-amount-set.ts`. It reads the
+  contribution amount in force at the commit's instant and refuses the whole commit when there is none (Decision `2026-12-26-670`): without
+  one, the claims would be approved and no drive could open. It writes nothing, does not read the window, and is the same check with or
+  without a disaster window.
 - **A name built at run time or reached through an allowlisted function.** `d['disaster' + 'Window']` is not seen; neither is
   indirect use through a function that is itself on the allowlist. The gate is import / identifier REACH, ⛔ data flow.
 - **A shell `if [ "$DISASTER" ]` inside a `run:` step**, a `${{ vars.* }}` in `env:` / `paths-ignore`, or a switch in a job's

@@ -1,6 +1,6 @@
 // The contribution amount's write race, over two real connections — Story 11b.24 (AC 2, 3, 4; decision `2026-12-26-668`).
 //
-// Both paths (`scheduleStandardChange`, `applyEmergencyOverride`) take one advisory lock per Pariwar and compare the version the
+// All three acts (`scheduleStandardChange`, `applyEmergencyOverride`, and Story 7.20's `setFirstFixedAmount`) take one advisory lock per Pariwar and compare the version the
 // person saw with the newest one INSIDE it. The second writer waits, re-reads, and is refused.
 //
 // ⚠ THE RACE IS FORCED: A is held open until B is SEEN waiting for the lock in `pg_locks` (`_lock-wait.ts`), ⛔ not for a fixed time:
@@ -21,7 +21,7 @@ import {
   applyEmergencyOverride,
   PoolFixedAmountVersionConflictError,
   scheduleStandardChange,
-  seedGenesisFixedAmount,
+  setFirstFixedAmount,
 } from '../../../src/pool/index.js';
 import { backendPid, waitUntilWaitingForAdvisoryLock, waitUntilWaitingForLock } from '../_lock-wait.js';
 
@@ -55,6 +55,10 @@ const emergency: Write = (db, pariwar, expectedVersion, amount) =>
     attestedByActor: 'trustee-a',
     attestedDisplay: 'Trustee A',
   });
+
+/** Story 7.20 — the first amount: no date, in force at once. */
+const first: Write = (db, pariwar, expectedVersion, amount) =>
+  setFirstFixedAmount(db, { pariwarId: toPariwarId(pariwar), expectedVersion, fixedAmount: amount, actorId: 'trustee-a' });
 
 describe.skipIf(!hasDatabase)('contribution amount — two-connection write race (own-committing)', () => {
   let pool: pg.Pool;
@@ -93,16 +97,16 @@ describe.skipIf(!hasDatabase)('contribution amount — two-connection write race
   }
 
   /** A writes and is held open; B writes meanwhile and is seen WAITING for the lock; only then A commits. Returns what B got. */
-  async function race(pariwar: string, expectedVersion: number | null, first: Write, second: Write): Promise<unknown> {
+  async function race(pariwar: string, expectedVersion: number | null, writeA: Write, writeB: Write): Promise<unknown> {
     let bError: unknown = null;
     const a = await beginScoped(pariwar);
     const b = await beginScoped(pariwar);
     try {
       const bPid = await backendPid(b);
-      await first(bindScopedDb(a), pariwar, expectedVersion, 600);
+      await writeA(bindScopedDb(a), pariwar, expectedVersion, 600);
       const bWrite = (async () => {
         try {
-          await second(bindScopedDb(b), pariwar, expectedVersion, 999);
+          await writeB(bindScopedDb(b), pariwar, expectedVersion, 999);
           await b.query('COMMIT');
         } catch (err) {
           bError = err;
@@ -169,7 +173,7 @@ describe.skipIf(!hasDatabase)('contribution amount — two-connection write race
         const pariwar = freshPariwar();
         const seed = await beginScoped(pariwar);
         try {
-          await seedGenesisFixedAmount(bindScopedDb(seed), { pariwarId: toPariwarId(pariwar), fixedAmount: 500 });
+          await first(bindScopedDb(seed), pariwar, null, 500);
           await seed.query('COMMIT');
         } finally {
           await seed.query('ROLLBACK').catch(() => undefined);
@@ -191,13 +195,61 @@ describe.skipIf(!hasDatabase)('contribution amount — two-connection write race
     );
   }
 
+  // ── Story 7.20 (AC 8) — two people set the FIRST amount at the same moment ──
+  for (const [name, writeA, writeB] of [
+    ['two first amounts', first, first],
+    ['a first amount, then a standard change from the same empty page', first, standard],
+    ['a standard change, then a first amount from the same empty page', standard, first],
+  ] as [string, Write, Write][]) {
+    it(
+      `⭐⭐ first amount — ${name}: exactly one is stored, the other is refused carrying version 1`,
+      async () => {
+        const pariwar = freshPariwar();
+        const err = await race(pariwar, null, writeA, writeB);
+        expect(err).toBeInstanceOf(PoolFixedAmountVersionConflictError);
+        expect((err as PoolFixedAmountVersionConflictError).actualVersion).toBe(1); // ⭐ the discriminator
+        expect((await stored(pariwar)).rows).toEqual([{ version: 1, fixed_amount: 600 }]);
+      },
+      TIMEOUT,
+    );
+  }
+
+  it(
+    '⭐ the first amount starts at the clock read AFTER the lock: never before the moment it could be stored',
+    async () => {
+      // B begins (its `now()` is fixed there), then waits for the lock while A holds it. With `now()` B's amount would claim to have been
+      // in force from before the wait, and an approval refused during the wait would look wrong afterwards.
+      const pariwar = freshPariwar();
+      const a = await beginScoped(pariwar);
+      const b = await beginScoped(pariwar);
+      let released: Date | undefined;
+      try {
+        await a.query('SELECT pg_advisory_xact_lock(hashtext($1))', [pariwar]);
+        const bPid = await backendPid(b);
+        const bWrite = first(bindScopedDb(b), pariwar, null, 310).then(() => b.query('COMMIT'));
+        await waitUntilWaitingForAdvisoryLock(pool, bPid);
+        released = (await pool.query<{ t: Date }>('SELECT clock_timestamp() AS t')).rows[0]!.t;
+        await a.query('ROLLBACK');
+        await bWrite;
+      } finally {
+        await a.query('ROLLBACK').catch(() => undefined);
+        await b.query('ROLLBACK').catch(() => undefined);
+        a.release();
+        b.release();
+      }
+      const row = (await pool.query<{ effective_from: Date }>('SELECT effective_from FROM pool_fixed_amount_schedule WHERE pariwar_id = $1', [pariwar])).rows[0]!;
+      expect(row.effective_from.getTime()).toBeGreaterThanOrEqual(released.getTime());
+    },
+    TIMEOUT,
+  );
+
   it(
     '⭐ the two paths share ONE lock: a standard save and an emergency save from the same page — the second is refused carrying version 2',
     async () => {
       const pariwar = freshPariwar();
       const seed = await beginScoped(pariwar);
       try {
-        await seedGenesisFixedAmount(bindScopedDb(seed), { pariwarId: toPariwarId(pariwar), fixedAmount: 500 });
+        await first(bindScopedDb(seed), pariwar, null, 500);
         await seed.query('COMMIT');
       } finally {
         await seed.query('ROLLBACK').catch(() => undefined);

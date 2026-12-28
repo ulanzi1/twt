@@ -27,7 +27,7 @@ import {
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { enterAppScope } from '../_helpers.js';
+import { enterAppScope, seedContributionAmount } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
 import { ALICE, BOB, CAROL, declareWindow, proposeOnDecision } from './_fixtures.js';
 
@@ -46,14 +46,16 @@ async function seedCommittable(client: Client, pid: PariwarId, n: number): Promi
   for (let i = 0; i < n; i++) await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
 }
 
-const commit = (client: Client, pid: PariwarId) =>
-  commitCycleFreeze(client, {
+const commit = async (client: Client, pid: PariwarId) => {
+  await seedContributionAmount(client, pid);
+  return commitCycleFreeze(client, {
     pariwarId: pid,
     commitId: randomUUID() as unknown as CycleFreezeCommitId,
     actorId: TRUSTEE,
     actorDisplay: 'Trustee One',
     actor: 'trustee',
   });
+};
 
 describe.skipIf(!hasDatabase)('Story 14.2 — the framing reads (live DB)', { timeout: 60000 }, () => {
   setupLiveDb();

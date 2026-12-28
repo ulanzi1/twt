@@ -1,10 +1,12 @@
 // packages/contracts/src/pools/fixed-amount.ts
 //
 // Fixed-amount schedule transport DTOs — Story 7.5 (FR-15). The request/response wire shapes for
-// the three admin surfaces that fill + read the per-Pariwar effective-dated fixed-amount schedule:
+// the admin surfaces that fill + read the per-Pariwar effective-dated fixed-amount schedule:
 //   · GET  …/admin/pool-fixed-amount            → the current schedule + effective amount (+ emergency records)
+//   · POST …/admin/pool-fixed-amount/first      → the FIRST amount of a Pariwar, in force at once (Story 7.20)
 //   · POST …/admin/pool-fixed-amount/schedule   → a STANDARD (90-day-notice) change
 //   · POST …/admin/pool-fixed-amount/emergency  → an EMERGENCY adjustment override (step-up-gated)
+//   · GET  /api/v1/admin/pool-fixed-amount/missing → the Pariwars with no amount in force (Story 7.20: the line on every console page)
 //
 // ── Contracts discipline (the r9-voting.ts / cycle-freeze.ts precedent) ──────────────────────
 // A contracts SOURCE file MUST NOT import `@twt/domain` (the browser-bundle rule). So the
@@ -179,6 +181,21 @@ export const PoolFixedAmountScheduleRequest = z
   .strict();
 export type PoolFixedAmountScheduleRequest = z.output<typeof PoolFixedAmountScheduleRequest>;
 
+/**
+ * POST …/admin/pool-fixed-amount/first — a Pariwar's FIRST amount (Story 7.20; `2026-12-26-670` item 3). ⛔ No date: it starts at once, on
+ * the database's clock (`2026-12-28-696` DL1), and a date sent anyway is a 400. With an amount already in force it is a 409
+ * `pool.fixed_amount_version_conflict`. Answered by {@link PoolFixedAmountScheduleResponse}.
+ */
+export const PoolFixedAmountFirstRequest = z
+  .object({
+    /** The NEWEST version in `schedule`, or `null` when there is none: the same rule as the two requests around this one. ⚠ It is not
+     *  always `null`: a change scheduled ahead on a Pariwar with no amount already has a version. */
+    expected_version: z.number().int().positive().nullable(),
+    fixed_amount: z.number().int().positive().max(POOL_FIXED_AMOUNT_MAX_INR),
+  })
+  .strict();
+export type PoolFixedAmountFirstRequest = z.output<typeof PoolFixedAmountFirstRequest>;
+
 /** POST …/admin/pool-fixed-amount/emergency — an EMERGENCY override (no notice floor; attestation required). */
 export const PoolFixedAmountEmergencyRequest = z
   .object({
@@ -227,3 +244,36 @@ export const PoolFixedAmountEmergencyResponse = z
   })
   .strict();
 export type PoolFixedAmountEmergencyResponse = z.output<typeof PoolFixedAmountEmergencyResponse>;
+
+// ── the Pariwars with no amount in force (Story 7.20, `2026-12-28-696` DL3) ──────────────────
+
+/** Most Pariwars one answer names — value-aligned with @twt/domain's PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP. */
+export const POOL_FIXED_AMOUNT_MISSING_MAX = 500;
+
+/** GET /api/v1/admin/pool-fixed-amount/missing — the line on every console page. */
+export const PoolFixedAmountMissingQuery = z
+  .object({ limit: z.coerce.number().int().min(1).max(POOL_FIXED_AMOUNT_MISSING_MAX).optional() })
+  .strict();
+export type PoolFixedAmountMissingQuery = z.output<typeof PoolFixedAmountMissingQuery>;
+
+export const PoolFixedAmountMissingItem = z
+  .object({
+    pariwar_id: z.string().uuid(),
+    /** The Pariwar's English name (the console is English). */
+    display_name: z.string(),
+    /** Whether the reader can open this Pariwar's amount page (`2026-12-28-697`). ⚠ It decides what is SHOWN; the page's own checks are the boundary. */
+    can_open: z.boolean(),
+  })
+  .strict();
+export type PoolFixedAmountMissingItem = z.output<typeof PoolFixedAmountMissingItem>;
+
+/** Only Pariwars where the reader holds `pool.fixed_amount_set` or `cycle.freeze`; anyone else gets an empty list, ⛔ a 403. */
+export const PoolFixedAmountMissingListResponse = z
+  .object({
+    items: z.array(PoolFixedAmountMissingItem),
+    limit: z.number().int().positive(),
+    /** `true` when more Pariwars have none than `limit`: the rest are not in `items`. */
+    truncated: z.boolean(),
+  })
+  .strict();
+export type PoolFixedAmountMissingListResponse = z.output<typeof PoolFixedAmountMissingListResponse>;

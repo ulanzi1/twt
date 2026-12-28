@@ -117,6 +117,10 @@ import {
   type PoolFixedAmountEmergencyResponse as FixedAmountEmergencyResult,
   type PoolFixedAmountScheduleRequest as FixedAmountSchedulePayload,
   type PoolFixedAmountEmergencyRequest as FixedAmountEmergencyPayload,
+  type PoolFixedAmountFirstRequest as FixedAmountFirstPayload,
+  POOL_FIXED_AMOUNT_MISSING_MAX,
+  PoolFixedAmountMissingListResponse,
+  type PoolFixedAmountMissingListResponse as FixedAmountMissingList,
   // Story 10.13 — the eligible-attestor directory the emergency picker consumes.
   PoolFixedAmountEligibleAttestorsResponse,
   type PoolFixedAmountEligibleAttestorsResponse as FixedAmountEligibleAttestors,
@@ -2905,6 +2909,24 @@ export function getFixedAmountEligibleAttestors(
     `${fixedAmountBase(pariwarId)}/eligible-attestors`,
     PoolFixedAmountEligibleAttestorsResponse,
   );
+}
+
+/** GET the Pariwars with no contribution amount in force that the signed-in admin may see (the line on every page; actor-scoped; Story 7.20). */
+export function getPariwarsWithoutFixedAmount(): Promise<FixedAmountMissingList> {
+  return apiFetch(`/api/v1/admin/pool-fixed-amount/missing?limit=${String(POOL_FIXED_AMOUNT_MISSING_MAX)}`, PoolFixedAmountMissingListResponse);
+}
+
+/** POST a Pariwar's FIRST amount, in force at once (Story 7.20). With an amount already in force the server answers the version conflict. */
+export function setFirstFixedAmount(
+  pariwarId: string,
+  body: FixedAmountFirstPayload,
+  idempotencyKey: string,
+): Promise<FixedAmountScheduleResult> {
+  return apiFetch(`${fixedAmountBase(pariwarId)}/first`, PoolFixedAmountScheduleResponse, {
+    method: 'POST',
+    headers: { 'idempotency-key': idempotencyKey },
+    body: JSON.stringify(body),
+  });
 }
 
 /** POST a STANDARD (90-day-notice) fixed-amount change (server enforces the +90d floor). */

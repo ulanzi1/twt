@@ -45,7 +45,7 @@ import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId 
 import type { ClaimId, CycleFreezeCommitId, IntakeAttemptId, MemberId, PariwarId } from '../../../src/ids/index.js';
 import type * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, enterAppScope, seedClauseVersion, seedRoleGrant } from '../_helpers.js';
+import { PARIWAR_A, enterAppScope, seedClauseVersion, seedRoleGrant, seedContributionAmount } from '../_helpers.js';
 import { returnedClaim } from './_correction-closure-fixture.js';
 import { claimAt, emitClaim } from './_one-payment-fixtures.js';
 import {
@@ -351,6 +351,7 @@ describe.skipIf(!hasDatabase)('Story 6.28 — closed: the other claims of a paid
       expect(await closedEventOf(client, x)).toMatchObject({ trigger: 'suspicion_appeal_allowed', held_by_claim_case_id: s });
       expect(await hasLiveRoutedRow(tx, pid, x)).toBe(false);
       expect(await readLiveR9VotingSession(tx, pid, x)).toBeFalsy();
+      await seedContributionAmount(client, pid);
       const commit = await commitCycleFreeze(client, {
         pariwarId: pid, commitId: randomUUID() as unknown as CycleFreezeCommitId, actorId: TRUSTEE, actorDisplay: 'Trustee One', actor: 'trustee',
       });

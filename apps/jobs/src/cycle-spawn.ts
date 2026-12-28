@@ -163,17 +163,17 @@ export async function runCycleSpawnParent(
       // (identifiers only need to be unique, not contiguous, like an invoice/sequence number),
       // not a correctness bug.
       //
-      // A PoolFixedAmountNotConfiguredError specifically means the Pariwar has NO fixed-amount
-      // schedule row at all (D5's genesis-seed contract broken — see migration 0076's backfill) —
-      // a terminal trustee CONFIG GAP, not a transient failure. pg-boss still retries it like any
+      // A PoolFixedAmountNotConfiguredError means the Pariwar had NO contribution amount in force at the
+      // cycle's `committed_at`. Since Story 7.20 the approval itself refuses that (`commitCycleFreeze`, the
+      // same instant), so this is a broken invariant, not a transient failure. pg-boss still retries it like any
       // other planning failure (this codebase has no retryable/non-retryable error split — every
       // worker relies on pg-boss's own retryLimit + DLQ), but the alarm is distinguished so an
-      // operator scanning logs can tell "will keep failing until the schedule is seeded" apart
+      // operator scanning logs can tell "will keep failing on every retry" apart
       // from a transient planning error.
       const alarmMessage =
         err instanceof poolDomain.PoolFixedAmountNotConfiguredError
           ? `[jobs] cycle-spawn-parent: CONFIG GAP — no fixed_amount schedule for cycle ${p.cycleId} ` +
-            `(PoolFixedAmountNotConfiguredError; see migration 0076 backfill) — operator action required — ${String(err)}`
+            `(PoolFixedAmountNotConfiguredError; the approval should have refused this; check the Pariwar's contribution amount at committed_at) — operator action required — ${String(err)}`
           : `[jobs] cycle-spawn-parent: planning failed for cycle ${p.cycleId} — ${String(err)}`;
       alarm(alarmMessage);
       await store.release(key).catch((releaseErr: unknown) => {

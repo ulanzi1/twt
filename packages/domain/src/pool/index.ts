@@ -38,7 +38,7 @@ export * from './assign.js';
 // Story 7.5 (Task 2) — the effective-dated fixed-amount schedule: the change_type-blind window
 // resolver (getEffectiveFixedAmount — the spawn saga's amount source, retiring the env constant) +
 // the standard (90-day-notice) + emergency-override write paths + the immutable Emergency
-// Adjustment Record + the genesis seed. The typed errors ride pool/errors.ts (already exported).
+// Adjustment Record + the first amount and the list of Pariwars without one (Story 7.20). The typed errors ride pool/errors.ts (already exported).
 export * from './fixed-amount.js';
 // Story 8.15 (Task 2) — the PURE stage selector for the My Pool card's staged fixed-amount transition
 // (UX-DR25): IST calendar months, ⛔ never cycles; emergency changes shown as plain facts only

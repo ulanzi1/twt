@@ -1,4 +1,4 @@
-// Story 11b.24, code review 2026-12-27 — what the three settings writes put on the wire, over a STUBBED `fetch`.
+// Story 11b.24, code review 2026-12-27 — what the settings writes put on the wire, over a STUBBED `fetch`.
 //
 // The page tests replace these three client functions, so nothing in them could see whether the `idempotency-key` header leaves the
 // browser. The server's header is optional: without it the request simply runs, so no API test fails either, and a retry after a
@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { applyFixedAmountEmergency, scheduleFixedAmountChange, setNomineeBankMaskingSchedule } from '../src/api/client.js';
+import { applyFixedAmountEmergency, getPariwarsWithoutFixedAmount, scheduleFixedAmountChange, setFirstFixedAmount, setNomineeBankMaskingSchedule } from '../src/api/client.js';
 
 const P = '11111111-1111-4111-8111-111111111111';
 const KEY = 'attempt-key-0001';
@@ -48,7 +48,7 @@ const RECORD = {
   attested_at: '2026-12-27T00:00:00.000Z',
 };
 
-describe('the three settings writes send the attempt`s Idempotency-Key and the version in the body', () => {
+describe('the settings writes send the attempt`s Idempotency-Key and the version in the body', () => {
   it('masking — PUT …/nominee-bank-masking/schedule', async () => {
     const answer = { setting: { mode: 'permanent' }, configured: true, effectiveFrom: '2026-12-27T00:00:00.000Z', changedByDisplay: 'K B', rationale: 'r', version: 4 };
     const f = stub(answer);
@@ -60,6 +60,24 @@ describe('the three settings writes send the attempt`s Idempotency-Key and the v
     expect(s.headers['idempotency-key']).toBe(KEY);
     expect(s.headers['content-type']).toBe('application/json');
     expect(JSON.parse(s.init.body as string)).toEqual(body);
+  });
+
+  it('contribution amount, the first — POST …/pool-fixed-amount/first, with no date (Story 7.20)', async () => {
+    const f = stub({ entry: ENTRY }, 201);
+    const body = { expected_version: null, fixed_amount: 310 };
+    await setFirstFixedAmount(P, body, KEY);
+    const s = sent(f);
+    expect(s.url).toBe(`/api/v1/p/${P}/admin/pool-fixed-amount/first`);
+    expect(s.init.method).toBe('POST');
+    expect(s.headers['idempotency-key']).toBe(KEY);
+    expect(JSON.parse(s.init.body as string)).toEqual(body);
+  });
+
+  it('the Pariwars with no amount — GET, asking for the most one answer may name (Story 7.20)', async () => {
+    const answer = { items: [{ pariwar_id: P, display_name: 'Asha', can_open: true }], limit: 500, truncated: false };
+    const f = stub(answer);
+    expect(await getPariwarsWithoutFixedAmount()).toEqual(answer);
+    expect((f.mock.calls[0] as [string])[0]).toBe('/api/v1/admin/pool-fixed-amount/missing?limit=500');
   });
 
   it('contribution amount, standard — POST …/pool-fixed-amount/schedule (a `null` version is SENT, not dropped)', async () => {

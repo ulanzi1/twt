@@ -40,6 +40,7 @@ import * as service from '../../../src/modules/auth/admin/admin-auth.service.js'
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { buildServer } from '../../../src/server.js';
 import { buildTestDeps, hasDatabase, makeClient, type CapturingStepUpDelivery, type TestDeps } from '../_setup.js';
+import { deleteContributionAmounts, seedContributionAmount } from '../_contribution-amount-fixture.js';
 import { seedNomineeNameCheck } from '../_nominee-name-check-fixture.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
@@ -74,8 +75,10 @@ describe.skipIf(!hasDatabase)('Story 6.28 — one payment per death through HTTP
     app = await buildServer(deps, { logStream });
   });
 
+  const amountPariwars: string[] = [];
   afterAll(async () => {
     await app.close();
+    await deleteContributionAmounts(td.pool, amountPariwars);
     const c = await td.pool.connect();
     try {
       if (createdUserIds.length > 0) {
@@ -157,6 +160,8 @@ describe.skipIf(!hasDatabase)('Story 6.28 — one payment per death through HTTP
     const pariwarId = randomUUID();
     const memberId = randomUUID();
     const claimCaseId = randomUUID();
+    amountPariwars.push(pariwarId);
+    await seedContributionAmount(td.pool, pariwarId); // Story 7.20 — a drive is approved only with an amount in force
     await inScope(pariwarId, async (s) => {
       const pid = ids.pariwarId(pariwarId);
       const mid = ids.memberId(memberId);

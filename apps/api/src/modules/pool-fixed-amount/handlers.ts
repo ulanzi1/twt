@@ -1,8 +1,8 @@
 // Fixed-amount schedule admin handlers — Story 7.5 (Task 4; AC1/AC3/AC4/AC5).
 //
-// The three trustee surfaces that fill + read the per-Pariwar effective-dated fixed-amount schedule
-// (FR-15): the current schedule/effective-amount view, the STANDARD (90-day-notice) change, and
-// the EMERGENCY adjustment override. v1 actor = pariwar_admin-as-Trustee-Lite; the route chain
+// The trustee surfaces that fill + read the per-Pariwar effective-dated fixed-amount schedule (FR-15): the current
+// schedule/effective-amount view, the FIRST amount (Story 7.20), the STANDARD (90-day-notice) change, the EMERGENCY adjustment
+// override, and the list of Pariwars with no amount (Story 7.20). v1 actor = pariwar_admin-as-Trustee-Lite; the route chain
 // proves an authenticated HUMAN admin + the pariwar-wide key + tenant, and the emergency route ADDS
 // a step-up gate.
 //
@@ -21,7 +21,7 @@
 //     member-specific, D3, so it is safe in the audit line). Rejected attempts are audited too.
 // (3) The notification SEAM fires POST-COMMIT (deps.poolFixedAmountChangedHook) — a console
 //     placeholder in v1 (Story 5.1 dispatcher precedent), NOT live fan-out.
-// (4) A STALE SAVE IS REFUSED, AND A RETRY IS NOT A SECOND CHANGE (Story 11b.24; `2026-12-26-668`), on BOTH write paths: the body
+// (4) A STALE SAVE IS REFUSED, AND A RETRY IS NOT A SECOND CHANGE (Story 11b.24; `2026-12-26-668`), on EVERY write path: the body
 //     carries `expected_version` (a mismatch is 409 `pool.fixed_amount_version_conflict`), and an optional `Idempotency-Key`
 //     replays the first answer, with no second audit line and no second notification. ⭐ The key is checked FIRST.
 
@@ -30,15 +30,18 @@ import {
   type PoolFixedAmountEmergencyRecord,
   type PoolFixedAmountEmergencyRequest,
   type PoolFixedAmountEmergencyResponse,
+  type PoolFixedAmountFirstRequest,
+  type PoolFixedAmountMissingListResponse,
+  type PoolFixedAmountMissingQuery,
   type PoolFixedAmountScheduleEntry,
   type PoolFixedAmountScheduleRequest,
   type PoolFixedAmountScheduleResponse,
   type PoolFixedAmountView,
 } from '@twt/contracts';
-import { idempotency, ids, pool as poolDomain, type schema } from '@twt/domain';
+import { idempotency, ids, pool as poolDomain, rbac, type schema } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
-import type { AppDeps } from '../../context.js';
+import { ADMIN_GLOBAL_NAMESPACE, type AppDeps } from '../../context.js';
 import type { AuthAuditEventType } from '../../audit/audit-sink.js';
 import {
   AdminDisplayNameMissingError,
@@ -53,6 +56,12 @@ import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import { loadGlobalActorGrants } from '../rbac/index.js';
+
+/** Story 7.5 — the pariwar-dimension key to set the amount: a standard change, and (Story 7.20) the first amount. */
+export const FIXED_AMOUNT_SET_KEY = 'pool.fixed_amount_set';
+/** The key to approve drives (`claims.cycle-freeze.handlers.ts`): its holder is told that nothing can be approved. */
+const CYCLE_FREEZE_KEY = 'cycle.freeze';
 
 type ScheduleRow = typeof schema.poolFixedAmountSchedule.$inferSelect;
 type AttestationRow = typeof schema.poolFixedAmountEmergencyAttestations.$inferSelect;
@@ -145,7 +154,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
    * ⚠ `run` covers everything up to the audit event and the hook, so a replay repeats none of them. It must `record` its answer before it
    * commits the transaction it is given: the change and its answer stand or fall together.
    */
-  function once<T extends object>(request: FastifyRequest, ctx: FixedAmountContext, route: 'schedule' | 'emergency', run: (record: (answer: T) => Promise<void>, scopeTx: ScopeTx) => Promise<T>): Promise<T> {
+  function once<T extends object>(request: FastifyRequest, ctx: FixedAmountContext, route: 'first' | 'schedule' | 'emergency', run: (record: (answer: T) => Promise<void>, scopeTx: ScopeTx) => Promise<T>): Promise<T> {
     return withIdempotencyInTx(
       request,
       idempotencyStore,
@@ -249,6 +258,54 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
   }
 
   return {
+    /**
+     * GET /api/v1/admin/pool-fixed-amount/missing — the line on every console page (Story 7.20, AC 10), ACTOR-SCOPED. A GLOBAL holder of
+     * `pool.fixed_amount_set` or `cycle.freeze` (incl. super_admin) sees every Pariwar with no amount in force; a Pariwar holder sees those
+     * of its own; anyone else gets `[]` with ⛔ denial line (it is fetched on EVERY page).
+     *
+     * ⭐ DELIBERATE (checklist family 9), the shape of the disaster-window line's read (`disaster-window/handlers.ts` `active`):
+     * `[adminSession]` only, and a BYPASSRLS read on `deps.serviceDb` with the Pariwar set bound EXPLICITLY. The gate is THIS function's
+     * grant check. BOTH keys count: after row 7-21 a Pariwar Admin no longer sets the amount but still approves drives. RE-EXAMINE when
+     * a tenant-deactivation predicate ships (a deactivated Pariwar must stop showing) or a third key may see the line.
+     *
+     * ⚠ "In force" is asked of the DATABASE's clock, ⛔ `new Date()`: a first amount starts on that clock, and with an app clock slightly
+     * behind it the Pariwar would still be listed right after the save, and nothing reads again.
+     */
+    async getMissing(request: FastifyRequest): Promise<PoolFixedAmountMissingListResponse> {
+      const actorId = request.requestContext.actorId;
+      if (!actorId) throw new Error('[pool-fixed-amount] the missing-amount read ran without an admin session');
+      const grants = await loadGlobalActorGrants(deps.servicePool, actorId);
+      const keys = [FIXED_AMOUNT_SET_KEY, CYCLE_FREEZE_KEY];
+      const global = keys.some((k) =>
+        rbac.hasPermission(grants, k, { dimension: 'global', value: null, pariwarId: ADMIN_GLOBAL_NAMESPACE }),
+      );
+      /** The Pariwars where a grant HELD THERE gives `key`. */
+      const pariwarsHolding = (key: string): Set<string> =>
+        new Set(
+          grants
+            .filter((g) => rbac.hasPermission([g], key, { dimension: 'pariwar', value: g.pariwarId, pariwarId: g.pariwarId }))
+            .map((g) => g.pariwarId),
+        );
+      // ⚠ Who can OPEN the page (`2026-12-28-697`): scope resolution answers 404 to anyone with no grant row IN that Pariwar, so a global
+      // grant held in another one does not count.
+      const opens = pariwarsHolding(FIXED_AMOUNT_SET_KEY);
+      const pariwarIds = global ? [] : [...new Set([...opens, ...pariwarsHolding(CYCLE_FREEZE_KEY)])];
+      const q = request.query as PoolFixedAmountMissingQuery;
+      const limit = Math.min(q.limit ?? poolDomain.PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP, poolDomain.PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP);
+      if (!global && pariwarIds.length === 0) return { items: [], limit, truncated: false };
+      const { rows, truncated } = await poolDomain.listPariwarsWithoutFixedAmount(
+        deps.serviceDb,
+        global ? 'all' : { pariwarIds },
+        await poolDomain.readDbNow(deps.serviceDb),
+        limit,
+      );
+      return {
+        items: rows.map((r) => ({ pariwar_id: r.pariwarId, display_name: r.displayNameEn, can_open: opens.has(r.pariwarId) })),
+        limit,
+        truncated,
+      };
+    },
+
     /** GET …/admin/pool-fixed-amount — the current schedule + the amount effective NOW (AC1). */
     async getView(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountView> {
       const ctx = await contextOf(request);
@@ -318,6 +375,48 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
       } finally {
         await closeScopeTx(tx, ok);
       }
+    },
+
+    /**
+     * POST …/admin/pool-fixed-amount/first — the Pariwar's FIRST amount, in force at once (Story 7.20; `2026-12-26-670` item 3). Shaped like
+     * `postSchedule`; it takes no date, and with an amount already in force it is the 409 of a stale page.
+     */
+    async postFirst(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountScheduleResponse> {
+      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE); // before `contextOf`, as in `postSchedule`
+      const ctx = await contextOf(request);
+      const body = request.body as PoolFixedAmountFirstRequest;
+      const response = await once(request, ctx, 'first', async (record, scopeTx): Promise<PoolFixedAmountScheduleResponse> => {
+        let entry: ScheduleRow;
+        try {
+          entry = await poolDomain.setFirstFixedAmount(scopeTx.tx, {
+            pariwarId: ctx.pariwarId,
+            expectedVersion: body.expected_version,
+            fixedAmount: body.fixed_amount,
+            actorId: ctx.actorId,
+          });
+        } catch (err) {
+          audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
+            action: 'first',
+            fixed_amount: body.fixed_amount,
+            reason: rejectionReason(err),
+          });
+          return translateFixedAmountError(err); // throws: `once` rolls back
+        }
+        const answer = { entry: toEntry(entry, new Map()) };
+        await record(answer);
+        await commitOrUnknown(request, scopeTx);
+        audit(request, 'admin_pool_fixed_amount.first', ctx, {
+          change_type: entry.changeType,
+          version: entry.version,
+          fixed_amount: entry.fixedAmount,
+          effective_from: entry.effectiveFrom.toISOString(),
+        });
+        fireHook(deps, request, entry, 'queued');
+        return answer;
+      });
+      // Outside the wrapper, so a replay is a 201 too.
+      void reply.status(201);
+      return response;
     },
 
     /** POST …/admin/pool-fixed-amount/schedule — a STANDARD (90-day-notice) change (AC1). */

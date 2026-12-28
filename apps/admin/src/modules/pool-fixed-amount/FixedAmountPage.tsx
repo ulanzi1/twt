@@ -1,5 +1,8 @@
 // Trustee fixed-amount schedule page — Story 7.5 (Task 6; AC1/AC3). The [SURFACE] demoable.
 //
+// Story 7.20: with NO amount in force the page shows that, and ONE form for the first amount (in force at once, pressed twice); the two
+// change forms are hidden, because there is nothing to change.
+//
 // Shows the current effective amount + the full schedule history (standard + emergency, with the
 // immutable Emergency Adjustment Records read-only), a standard-change form (a date picker enforcing
 // the +90d floor client-side — the server is the REAL gate), and an emergency-override form
@@ -11,7 +14,7 @@
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import { ApiError, isOutcomeUnknown } from '../../api/client.js';
+import { ApiError, isOutcomeUnknown, type FixedAmountScheduleResult } from '../../api/client.js';
 import {
   attemptKey,
   FIXED_AMOUNT_VERSION_CONFLICT,
@@ -22,6 +25,7 @@ import {
   useFixedAmountView,
   useRequestStepUp,
   useScheduleFixedAmountChange,
+  useSetFirstFixedAmount,
   useVerifyStepUp,
   type AttemptKey,
 } from '../../api/hooks.js';
@@ -83,6 +87,153 @@ function defaultStandardEffectiveFrom(): string {
  *  app does not import @twt/domain. Convenience only — never the boundary. */
 const STANDARD_EFFECTIVE_FROM_MIN = localDatetimeInDays(90);
 
+/**
+ * The first amount (Story 7.20, AC 11; `2026-12-28-696` DL1, DL2): one field, a second press that repeats the amount, no date.
+ *
+ * ⚠ This component stays on the page when its FORM goes: once an amount is in force (this person's, or somebody else's) the form has no
+ * use, and a message inside it would go with it. So what is said about the save is in the wrapper at the end, which is always there, and
+ * which takes the keyboard focus when the form is taken away from under it.
+ */
+function FirstAmount({ pariwarId, show, newestVersion, first, saved, laterSave, onSaved }: {
+  pariwarId: string;
+  /** Whether the form is on the page: no amount is in force, or this save is not answered yet. */
+  show: boolean;
+  newestVersion: number | null;
+  first: ReturnType<typeof useSetFirstFixedAmount>;
+  /** The amount this person set here, while it is still the one in force. */
+  saved: number | null;
+  /** This person has since saved something else on this page: what is said here about the first amount is old. */
+  laterSave: boolean;
+  onSaved: (entry: FixedAmountScheduleResult['entry']) => void;
+}): ReactElement {
+  const [amount, setAmount] = useState('');
+  /** The amount the second press sends, which is the one its question shows; `null` before the first press. */
+  const [asked, setAsked] = useState<number | null>(null);
+  const editing = amount !== '';
+  const version = useSeenVersion(newestVersion, editing);
+  const attempt = useRef<AttemptKey | null>(null);
+
+  const messages = useRef<HTMLDivElement>(null);
+  const question = useRef<HTMLDivElement>(null);
+  const setButton = useRef<HTMLButtonElement>(null);
+  const formHadFocus = useRef(false);
+  const wasShown = useRef(show);
+  useEffect(() => {
+    if (wasShown.current && !show && formHadFocus.current) messages.current?.focus();
+    wasShown.current = show;
+  }, [show]);
+  useEffect(() => {
+    if (asked !== null) question.current?.focus();
+  }, [asked]);
+
+  const ask = (): void => {
+    const n = Number(amount);
+    if (!Number.isInteger(n) || n <= 0) return;
+    setAsked(n);
+  };
+  const goBack = (): void => {
+    setAsked(null);
+    // The button is on the page again only after the next render.
+    setTimeout(() => setButton.current?.focus(), 0);
+  };
+  const send = (): void => {
+    if (asked === null) return;
+    const body = sameAttemptBody(attempt, { expected_version: version, fixed_amount: asked }, 'expected_version'); // see `submitStandard`
+    first.mutate(
+      { body, idempotencyKey: attemptKey(attempt, body) },
+      {
+        onSuccess: ({ entry }) => {
+          attempt.current = null;
+          setAmount('');
+          setAsked(null);
+          onSaved(entry);
+        },
+        onError: (err) => noteAttemptOutcome(attempt, err, FIXED_AMOUNT_VERSION_CONFLICT),
+      },
+    );
+  };
+
+  const conflict = first.error instanceof ApiError && first.error.code === FIXED_AMOUNT_VERSION_CONFLICT;
+  // ⚠ "No connection" and "still saving" are dropped once an amount is in force: it may be this person's own, and the page now shows it.
+  const outcomeOpen =
+    isOutcomeUnknown(first.error) || (first.error instanceof ApiError && first.error.code === 'pool.fixed_amount_idempotency_in_progress');
+  // An amount came into force while this person was still typing theirs. What they typed is gone with the form, so "what you typed is
+  // still here" would be untrue: the words of a refused save are the ones that hold.
+  const overtaken = !show && editing && !outcomeOpen;
+  const error = first.isPending || laterSave ? undefined : show ? saveErrorMessage(first.error) : conflict || overtaken ? t('fixedAmount.save.versionConflict') : undefined;
+  const changed = show && !error && editing && !first.isPending && version !== newestVersion;
+
+  return (
+    <>
+      {show && (
+        <section
+          aria-label={t('fixedAmount.first.heading')}
+          className="rounded border p-4"
+          onFocus={() => {
+            formHadFocus.current = true;
+          }}
+        >
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">{t('fixedAmount.first.heading')}</h2>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col text-xs">
+              <span className="opacity-70">{t('fixedAmount.first.field')}</span>
+              <input
+                className="rounded border px-2 py-1 text-sm"
+                inputMode="numeric"
+                value={amount}
+                disabled={first.isPending}
+                aria-describedby={`first-amount-hint-${pariwarId}`}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setAsked(null); // the question names the amount it was asked with
+                }}
+              />
+            </label>
+            {asked === null && (
+              <button ref={setButton} type="button" className="rounded bg-black px-4 py-2 text-sm text-white" onClick={ask}>
+                {t('fixedAmount.first.button')}
+              </button>
+            )}
+          </div>
+          <p id={`first-amount-hint-${pariwarId}`} className="mt-1 text-xs opacity-70">
+            {t('fixedAmount.first.hint')}
+          </p>
+          {asked !== null && (
+            <div
+              ref={question}
+              tabIndex={-1}
+              role="group"
+              aria-label={t('fixedAmount.first.confirm', { amount: asked })}
+              className="mt-3 rounded border border-status-warn-fg p-3"
+            >
+              <p className="text-sm">{t('fixedAmount.first.confirm', { amount: asked })}</p>
+              <div className="mt-2 flex gap-3">
+                <button type="button" className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50" disabled={first.isPending} onClick={send}>
+                  {t('fixedAmount.first.yes', { amount: asked })}
+                </button>
+                <button type="button" className="rounded border px-4 py-2 text-sm disabled:opacity-50" disabled={first.isPending} onClick={goBack}>
+                  {t('fixedAmount.first.back')}
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      <div ref={messages} tabIndex={-1}>
+        {error && (
+          <p role="alert" className="text-sm text-status-fail-fg">
+            {error}
+          </p>
+        )}
+        <div role="status">
+          {saved !== null && <p className="text-sm text-status-ok-fg">{t('fixedAmount.first.saved', { amount: saved })}</p>}
+          {changed && <p className="text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactElement {
   const view = useFixedAmountView(pariwarId);
   // ⚠ CONVENIENCE, NEVER THE BOUNDARY (the file-header posture, restated). The server re-checks every
@@ -91,6 +242,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
   const attestors = useFixedAmountEligibleAttestors(pariwarId);
   const standard = useScheduleFixedAmountChange(pariwarId);
   const emergency = useApplyFixedAmountEmergency(pariwarId);
+  const first = useSetFirstFixedAmount(pariwarId);
   const requestStepUp = useRequestStepUp();
   const verifyStepUp = useVerifyStepUp();
 
@@ -132,6 +284,8 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
   // after it failed.
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
   const newestVersion = newer(view.data?.schedule[0]?.version ?? null, savedVersion);
+  /** Story 7.20 — the first amount this person set here. It counts at once, even when the reload after the save failed. */
+  const [firstSaved, setFirstSaved] = useState<{ version: number; fixed_amount: number } | null>(null);
   const stdEditing = stdAmount !== '' || stdEffectiveFrom !== stdStart;
   const emgEditing = emgAmount !== '' || emgReason !== '' || emgPanel.size > 0 || emgEffectiveFrom !== emgStart;
   const stdVersion = useSeenVersion(newestVersion, stdEditing);
@@ -247,6 +401,13 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
   };
 
   const data = view.data;
+  // Story 7.20 — the amount in force: the server's, or the first amount just set when the view does not hold it yet.
+  const inForce =
+    data && data.effective_amount !== null
+      ? { amount: data.effective_amount, version: data.effective_version }
+      : firstSaved && { amount: firstSaved.fixed_amount, version: firstSaved.version };
+  // ⚠ While the first amount is being saved the view may already hold it: the page changes over once, when the save is answered.
+  const noAmount = first.isPending || !inForce;
   const eligible = attestors.data?.attestors ?? [];
 
   // ⚠ The emergency form is BUSY while its save OR the step-up verification is in progress: the verification sends the save itself
@@ -283,258 +444,279 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
         <>
           <section aria-label="Current effective amount" className="rounded border p-4">
             <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide opacity-70">Effective now</h2>
-            {data.effective_amount !== null ? (
+            {!noAmount && inForce ? (
               <p className="text-sm">
-                ₹{data.effective_amount} (schedule version {data.effective_version})
+                ₹{inForce.amount} (schedule version {inForce.version})
               </p>
             ) : (
-              <p className="text-sm text-status-warn-fg">
-                No effective amount configured — pool spawn will fail until a change is scheduled.
-              </p>
+              <p className="text-sm text-status-warn-fg">{t('fixedAmount.none')}</p>
             )}
           </section>
+
+          <FirstAmount
+            pariwarId={pariwarId}
+            show={noAmount}
+            newestVersion={newestVersion}
+            first={first}
+            saved={firstSaved !== null && inForce?.version === firstSaved.version ? firstSaved.fixed_amount : null}
+            laterSave={standard.isSuccess || emergency.isSuccess}
+            onSaved={(entry) => {
+              setFirstSaved(entry);
+              setSavedVersion((v) => newer(v, entry.version));
+              // Their dates were set when the page opened. An emergency "now" from before this amount started would be refused.
+              resetStandard();
+              resetEmergency();
+            }}
+          />
 
           {/* ⭐ Story 10.13 (AC4) — the SCHEDULED value, in its OWN labelled region between "Effective
               now" and the change forms. ⛔ Deliberately NOT another row in the undifferentiated history
               list below: that list is where this value hid, because a future-dated entry looks exactly
               like a past one there. A trustee about to schedule a change needs to see what is ALREADY
               coming before they add to it. */}
-          <section aria-label="Scheduled change" className="rounded border p-4">
-            <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide opacity-70">
-              {t('fixedAmount.scheduled.heading')}
-            </h2>
-            {data.upcoming ? (
-              <>
-                <p className="text-sm">
-                  ₹{data.upcoming.fixed_amount} {t('fixedAmount.scheduled.from')}{' '}
-                  {new Date(data.upcoming.effective_from).toLocaleDateString()} (
-                  {t('fixedAmount.scheduled.versionLabel')} {data.upcoming.version}, {data.upcoming.change_type})
-                </p>
-                <p className="mt-1 text-xs opacity-70">{t('fixedAmount.scheduled.hint')}</p>
-              </>
-            ) : (
-              <p className="text-sm opacity-70">{t('fixedAmount.scheduled.none')}</p>
-            )}
-          </section>
-
-          <section aria-label="Standard change" className="rounded border p-4">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
-              Schedule a standard change (90-day notice)
-            </h2>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col text-xs">
-                <span className="opacity-70">New amount (₹, whole rupees)</span>
-                <input
-                  className="rounded border px-2 py-1 text-sm"
-                  inputMode="numeric"
-                  value={stdAmount}
-                  // ⚠ Closed while the save is in progress: the form is reset when the answer comes, and what was typed meanwhile
-                  // would be wiped without a word (code review 2026-12-27). The same on every field of both forms.
-                  disabled={standard.isPending}
-                  onChange={(e) => setStdAmount(e.target.value)}
-                />
-              </label>
-              <label className="flex flex-col text-xs">
-                <span className="opacity-70">Effective from (≥ 90 days out)</span>
-                <input
-                  type="datetime-local"
-                  className="rounded border px-2 py-1 text-sm"
-                  min={STANDARD_EFFECTIVE_FROM_MIN}
-                  value={stdEffectiveFrom}
-                  disabled={standard.isPending}
-                  onChange={(e) => setStdEffectiveFrom(e.target.value)}
-                />
-              </label>
-              <button
-                type="button"
-                className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
-                disabled={standard.isPending}
-                onClick={submitStandard}
-              >
-                Schedule change
-              </button>
-            </div>
-            {stdError && (
-              <p role="alert" className="mt-2 text-sm text-status-fail-fg">
-                {stdError}
-              </p>
-            )}
-            {/* ⚠ The `role="status"` element is ALWAYS on the page and only its text comes and goes: a status element added with its
-                text already in it is not reliably spoken by a screen reader (checklist family 13 (d); code review 2026-12-27).
-                The success line and "changed while editing" both arrive inside it. */}
-            <div role="status">
-              {standard.isSuccess && !stdChanged && (
-                <p className="mt-2 text-sm text-status-ok-fg">
-                  Scheduled version {standard.data?.entry.version} — ₹{standard.data?.entry.fixed_amount} effective{' '}
-                  {standard.data ? new Date(standard.data.entry.effective_from).toLocaleDateString() : ''}.
-                </p>
+          {/* Story 7.20 — with no amount in force, only when there IS one coming: its empty text speaks of "the amount above". */}
+          {(!noAmount || data.upcoming) && (
+            <section aria-label="Scheduled change" className="rounded border p-4">
+              <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide opacity-70">
+                {t('fixedAmount.scheduled.heading')}
+              </h2>
+              {data.upcoming ? (
+                <>
+                  <p className="text-sm">
+                    ₹{data.upcoming.fixed_amount} {t('fixedAmount.scheduled.from')}{' '}
+                    {new Date(data.upcoming.effective_from).toLocaleDateString()} (
+                    {t('fixedAmount.scheduled.versionLabel')} {data.upcoming.version}, {data.upcoming.change_type})
+                  </p>
+                  <p className="mt-1 text-xs opacity-70">{t('fixedAmount.scheduled.hint')}</p>
+                </>
+              ) : (
+                <p className="text-sm opacity-70">{t('fixedAmount.scheduled.none')}</p>
               )}
-              {stdChanged && <p className="mt-2 text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
-            </div>
-          </section>
+            </section>
+          )}
 
-          <section aria-label="Emergency override" className="rounded border border-status-warn-fg p-4">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
-              Emergency adjustment override
-            </h2>
-            <p className="mb-2 text-xs text-status-warn-fg">
-              The documented reason MUST be a policy/operational justification — reserve adequacy, inflation,
-              regulatory change, actuarial review, or financial sustainability — and MUST NOT contain any
-              member-specific information. This is a permanent, immutable attestation record.
-            </p>
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-end gap-3">
-                <label className="flex flex-col text-xs">
-                  <span className="opacity-70">New amount (₹, whole rupees)</span>
-                  <input
-                    className="rounded border px-2 py-1 text-sm"
-                    inputMode="numeric"
-                    value={emgAmount}
-                    disabled={emgBusy}
-                    onChange={(e) => setEmgAmount(e.target.value)}
-                  />
-                </label>
-                <label className="flex flex-col text-xs">
-                  <span className="opacity-70">Effective from (may be immediate)</span>
-                  <input
-                    type="datetime-local"
-                    className="rounded border px-2 py-1 text-sm"
-                    value={emgEffectiveFrom}
-                    disabled={emgBusy}
-                    onChange={(e) => setEmgEffectiveFrom(e.target.value)}
-                  />
-                </label>
-              </div>
-              <label className="flex flex-col text-xs">
-                <span className="opacity-70">Documented reason (policy/operational only — never member-specific)</span>
-                <textarea
-                  className="rounded border px-2 py-1 text-sm"
-                  rows={2}
-                  value={emgReason}
-                  disabled={emgBusy}
-                  onChange={(e) => setEmgReason(e.target.value)}
-                />
-              </label>
-              {/* ⭐ Story 10.13 (AC2) — the eligible-attestor PICKER, replacing the raw-UUID textarea.
-                  ⚠ Loading / error / empty render OUTSIDE the list, never as rows inside it: a list that
-                  crosses empty→populated in place is a known hazard, and keeping the states separate is
-                  the discipline regardless of renderer ([[project_fabric_flatlist_empty_populated_crash]]).
-                  ⚠ A 403 here is a settled authorization fact (you hold the set key, not the emergency
-                  key) and gets its OWN message — never a generic failure that reads as an outage. */}
-              <fieldset className="flex flex-col gap-1 text-xs">
-                <legend className="opacity-70">{t('fixedAmount.panel.heading')}</legend>
-                <p className="opacity-70">{t('fixedAmount.panel.hint')}</p>
-                {/* ⚠ A failed RELOAD of the list sets `isError` while the list is still held. The list then stays, with the error above
-                    it: the ticks are still sent with the form, so the person must be able to see and change them (Story 11b.24
-                    code review, the S6 shape). */}
-                {attestors.isError && (
-                  <p role="alert" className="text-status-fail-fg">
-                    {attestors.error instanceof ApiError && attestors.error.status === 403
-                      ? t('fixedAmount.panel.forbidden')
-                      : t('fixedAmount.panel.error')}
+          {!noAmount && (
+            <>
+              <section aria-label="Standard change" className="rounded border p-4">
+                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
+                  Schedule a standard change (90-day notice)
+                </h2>
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="flex flex-col text-xs">
+                    <span className="opacity-70">New amount (₹, whole rupees)</span>
+                    <input
+                      className="rounded border px-2 py-1 text-sm"
+                      inputMode="numeric"
+                      value={stdAmount}
+                      // ⚠ Closed while the save is in progress: the form is reset when the answer comes, and what was typed meanwhile
+                      // would be wiped without a word (code review 2026-12-27). The same on every field of both forms.
+                      disabled={standard.isPending}
+                      onChange={(e) => setStdAmount(e.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col text-xs">
+                    <span className="opacity-70">Effective from (≥ 90 days out)</span>
+                    <input
+                      type="datetime-local"
+                      className="rounded border px-2 py-1 text-sm"
+                      min={STANDARD_EFFECTIVE_FROM_MIN}
+                      value={stdEffectiveFrom}
+                      disabled={standard.isPending}
+                      onChange={(e) => setStdEffectiveFrom(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
+                    disabled={standard.isPending}
+                    onClick={submitStandard}
+                  >
+                    Schedule change
+                  </button>
+                </div>
+                {stdError && (
+                  <p role="alert" className="mt-2 text-sm text-status-fail-fg">
+                    {stdError}
                   </p>
                 )}
-                {attestors.isLoading ? (
-                  <p role="status">{t('fixedAmount.panel.loading')}</p>
-                ) : !attestors.data ? null : eligible.length === 0 ? (
-                  <p role="status" className="text-status-warn-fg">
-                    {t('fixedAmount.panel.empty')}
-                  </p>
-                ) : (
-                  <>
-                    {eligible.length < 2 && (
-                      <p role="status" className="text-status-warn-fg">
-                        {t('fixedAmount.panel.insufficient')}
-                      </p>
-                    )}
-                    <ul className="flex flex-col gap-1">
-                      {eligible.map((a) => (
-                        <li key={a.actor_id}>
-                          <label className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={emgPanel.has(a.actor_id)}
-                              disabled={emgBusy}
-                              onChange={() => togglePanelMember(a.actor_id)}
-                            />
-                            {/* Display NAME is what a trustee recognises; the actor id is what is
-                                submitted. Showing the raw UUID as the label was the old surface's
-                                real defect — it made the roster unreviewable by the person signing it. */}
-                            <span>{a.display_name}</span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="opacity-70">
-                      {emgPanel.size} {t('fixedAmount.panel.selectedCount')} · {t('fixedAmount.panel.recordNote')}
+                {/* ⚠ The `role="status"` element is ALWAYS on the page and only its text comes and goes: a status element added with its
+                    text already in it is not reliably spoken by a screen reader (checklist family 13 (d); code review 2026-12-27).
+                    The success line and "changed while editing" both arrive inside it. */}
+                <div role="status">
+                  {standard.isSuccess && !stdChanged && (
+                    <p className="mt-2 text-sm text-status-ok-fg">
+                      Scheduled version {standard.data?.entry.version} — ₹{standard.data?.entry.fixed_amount} effective{' '}
+                      {standard.data ? new Date(standard.data.entry.effective_from).toLocaleDateString() : ''}.
                     </p>
-                  </>
-                )}
-              </fieldset>
-              <button
-                type="button"
-                className="w-fit rounded bg-status-fail-fg px-4 py-2 text-sm text-white disabled:opacity-50"
-                disabled={emgBusy}
-                onClick={runEmergency}
-              >
-                Apply emergency override
-              </button>
-            </div>
+                  )}
+                  {stdChanged && <p className="mt-2 text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
+                </div>
+              </section>
 
-            {stepUpRequired && (
-              <div className="mt-3 flex flex-col gap-2 rounded border border-dashed p-3">
-                <p className="text-sm">This action requires step-up verification.</p>
-                <button
-                  type="button"
-                  className="w-fit rounded border px-3 py-1 text-sm disabled:opacity-50"
-                  disabled={requestStepUp.isPending}
-                  onClick={() => requestStepUp.mutate(EMERGENCY_STEP_UP_CONTEXT)}
-                >
-                  Send verification code
-                </button>
-                {requestStepUp.isSuccess && (
-                  <div className="flex items-end gap-2">
+              <section aria-label="Emergency override" className="rounded border border-status-warn-fg p-4">
+                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
+                  Emergency adjustment override
+                </h2>
+                <p className="mb-2 text-xs text-status-warn-fg">
+                  The documented reason MUST be a policy/operational justification — reserve adequacy, inflation,
+                  regulatory change, actuarial review, or financial sustainability — and MUST NOT contain any
+                  member-specific information. This is a permanent, immutable attestation record.
+                </p>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-end gap-3">
                     <label className="flex flex-col text-xs">
-                      <span className="opacity-70">Enter code</span>
+                      <span className="opacity-70">New amount (₹, whole rupees)</span>
                       <input
                         className="rounded border px-2 py-1 text-sm"
-                        value={otp}
-                        onChange={(e) => setOtp(e.target.value)}
+                        inputMode="numeric"
+                        value={emgAmount}
+                        disabled={emgBusy}
+                        onChange={(e) => setEmgAmount(e.target.value)}
                       />
                     </label>
+                    <label className="flex flex-col text-xs">
+                      <span className="opacity-70">Effective from (may be immediate)</span>
+                      <input
+                        type="datetime-local"
+                        className="rounded border px-2 py-1 text-sm"
+                        value={emgEffectiveFrom}
+                        disabled={emgBusy}
+                        onChange={(e) => setEmgEffectiveFrom(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <label className="flex flex-col text-xs">
+                    <span className="opacity-70">Documented reason (policy/operational only — never member-specific)</span>
+                    <textarea
+                      className="rounded border px-2 py-1 text-sm"
+                      rows={2}
+                      value={emgReason}
+                      disabled={emgBusy}
+                      onChange={(e) => setEmgReason(e.target.value)}
+                    />
+                  </label>
+                  {/* ⭐ Story 10.13 (AC2) — the eligible-attestor PICKER, replacing the raw-UUID textarea.
+                      ⚠ Loading / error / empty render OUTSIDE the list, never as rows inside it: a list that
+                      crosses empty→populated in place is a known hazard, and keeping the states separate is
+                      the discipline regardless of renderer ([[project_fabric_flatlist_empty_populated_crash]]).
+                      ⚠ A 403 here is a settled authorization fact (you hold the set key, not the emergency
+                      key) and gets its OWN message — never a generic failure that reads as an outage. */}
+                  <fieldset className="flex flex-col gap-1 text-xs">
+                    <legend className="opacity-70">{t('fixedAmount.panel.heading')}</legend>
+                    <p className="opacity-70">{t('fixedAmount.panel.hint')}</p>
+                    {/* ⚠ A failed RELOAD of the list sets `isError` while the list is still held. The list then stays, with the error above
+                        it: the ticks are still sent with the form, so the person must be able to see and change them (Story 11b.24
+                        code review, the S6 shape). */}
+                    {attestors.isError && (
+                      <p role="alert" className="text-status-fail-fg">
+                        {attestors.error instanceof ApiError && attestors.error.status === 403
+                          ? t('fixedAmount.panel.forbidden')
+                          : t('fixedAmount.panel.error')}
+                      </p>
+                    )}
+                    {attestors.isLoading ? (
+                      <p role="status">{t('fixedAmount.panel.loading')}</p>
+                    ) : !attestors.data ? null : eligible.length === 0 ? (
+                      <p role="status" className="text-status-warn-fg">
+                        {t('fixedAmount.panel.empty')}
+                      </p>
+                    ) : (
+                      <>
+                        {eligible.length < 2 && (
+                          <p role="status" className="text-status-warn-fg">
+                            {t('fixedAmount.panel.insufficient')}
+                          </p>
+                        )}
+                        <ul className="flex flex-col gap-1">
+                          {eligible.map((a) => (
+                            <li key={a.actor_id}>
+                              <label className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={emgPanel.has(a.actor_id)}
+                                  disabled={emgBusy}
+                                  onChange={() => togglePanelMember(a.actor_id)}
+                                />
+                                {/* Display NAME is what a trustee recognises; the actor id is what is
+                                    submitted. Showing the raw UUID as the label was the old surface's
+                                    real defect — it made the roster unreviewable by the person signing it. */}
+                                <span>{a.display_name}</span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="opacity-70">
+                          {emgPanel.size} {t('fixedAmount.panel.selectedCount')} · {t('fixedAmount.panel.recordNote')}
+                        </p>
+                      </>
+                    )}
+                  </fieldset>
+                  <button
+                    type="button"
+                    className="w-fit rounded bg-status-fail-fg px-4 py-2 text-sm text-white disabled:opacity-50"
+                    disabled={emgBusy}
+                    onClick={runEmergency}
+                  >
+                    Apply emergency override
+                  </button>
+                </div>
+
+                {stepUpRequired && (
+                  <div className="mt-3 flex flex-col gap-2 rounded border border-dashed p-3">
+                    <p className="text-sm">This action requires step-up verification.</p>
                     <button
                       type="button"
-                      className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
-                      disabled={emgBusy || otp.trim() === ''}
-                      onClick={verify}
+                      className="w-fit rounded border px-3 py-1 text-sm disabled:opacity-50"
+                      disabled={requestStepUp.isPending}
+                      onClick={() => requestStepUp.mutate(EMERGENCY_STEP_UP_CONTEXT)}
                     >
-                      Verify &amp; apply
+                      Send verification code
                     </button>
+                    {requestStepUp.isSuccess && (
+                      <div className="flex items-end gap-2">
+                        <label className="flex flex-col text-xs">
+                          <span className="opacity-70">Enter code</span>
+                          <input
+                            className="rounded border px-2 py-1 text-sm"
+                            value={otp}
+                            onChange={(e) => setOtp(e.target.value)}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
+                          disabled={emgBusy || otp.trim() === ''}
+                          onClick={verify}
+                        >
+                          Verify &amp; apply
+                        </button>
+                      </div>
+                    )}
+                    {errorMessage(verifyStepUp.error) && (
+                      <p role="alert" className="text-xs text-status-fail-fg">
+                        {errorMessage(verifyStepUp.error)}
+                      </p>
+                    )}
                   </div>
                 )}
-                {errorMessage(verifyStepUp.error) && (
-                  <p role="alert" className="text-xs text-status-fail-fg">
-                    {errorMessage(verifyStepUp.error)}
+
+                {emgError && (
+                  <p role="alert" className="mt-2 text-sm text-status-fail-fg">
+                    {emgError}
                   </p>
                 )}
-              </div>
-            )}
-
-            {emgError && (
-              <p role="alert" className="mt-2 text-sm text-status-fail-fg">
-                {emgError}
-              </p>
-            )}
-            <div role="status">
-              {emergency.isSuccess && !emgChanged && (
-                <p className="mt-2 text-sm text-status-ok-fg">
-                  Emergency override applied — version {emergency.data?.entry.version}, ₹
-                  {emergency.data?.entry.fixed_amount}.
-                </p>
-              )}
-              {emgChanged && <p className="mt-2 text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
-            </div>
-          </section>
+                <div role="status">
+                  {emergency.isSuccess && !emgChanged && (
+                    <p className="mt-2 text-sm text-status-ok-fg">
+                      Emergency override applied — version {emergency.data?.entry.version}, ₹
+                      {emergency.data?.entry.fixed_amount}.
+                    </p>
+                  )}
+                  {emgChanged && <p className="mt-2 text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
+                </div>
+              </section>
+            </>
+          )}
 
           <section aria-label="Schedule history" className="rounded border p-4">
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">Schedule history</h2>

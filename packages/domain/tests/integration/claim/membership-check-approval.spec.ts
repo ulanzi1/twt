@@ -76,6 +76,7 @@ import {
   seedMembershipCheck,
   seedNomineeNameCheck,
   seedRoleGrant,
+  seedContributionAmount,
 } from '../_helpers.js';
 import { DA as CC_DA, SA as CC_SA, TRUSTEE as CC_PA, asSuperuser, decline, reachedClaim, request, returnedClaim, type Returned } from './_correction-closure-fixture.js';
 
@@ -825,8 +826,10 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
 
   // ── AC7 — the cycle-freeze commit re-checks (DL6) ─────────────────────────────────────────────────────────────
   describe('AC7 — the commit, the LAST step before the pools spawn, re-checks the membership check (DL6)', () => {
-    const commit = (client: Client, pid: PariwarId) =>
-      commitCycleFreeze(client, { pariwarId: pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+    const commit = async (client: Client, pid: PariwarId) => {
+      await seedContributionAmount(client, pid);
+      return commitCycleFreeze(client, { pariwarId: pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+    };
     const eventTypesOf = async (ctx: Pick<Ctx, 'client' | 'cid'>) =>
       (await ctx.client.query<{ t: string }>('SELECT event_type AS t FROM events_log WHERE stream_id = $1 ORDER BY event_version', [ctx.cid])).rows.map((r) => r.t);
 

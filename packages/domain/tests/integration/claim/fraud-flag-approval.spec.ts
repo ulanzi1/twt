@@ -46,7 +46,7 @@ import {
 } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, driveClaimTo, enterAppScope, seedClauseVersion, seedNomineeNameCheck, seedRoleGrant } from '../_helpers.js';
+import { PARIWAR_A, driveClaimTo, enterAppScope, seedClauseVersion, seedNomineeNameCheck, seedRoleGrant, seedContributionAmount } from '../_helpers.js';
 import { DA as CC_DA, SA as CC_SA, TRUSTEE as CC_PA, asSuperuser, decline, reachedClaim, request, returnedClaim, superAdmin, type Returned } from './_correction-closure-fixture.js';
 
 const OPERATOR = 'a3a3a3a3-0000-4000-8000-00000000f101';
@@ -306,8 +306,10 @@ describe.skipIf(!hasDatabase)('Story 6.22f — an open fraud flag holds every ap
   });
 
   describe('AC3 — the cycle commit', () => {
-    const commit = (ctx: Pick<Ctx, 'client' | 'pid'>) =>
-      commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+    const commit = async (ctx: Pick<Ctx, 'client' | 'pid'>) => {
+      await seedContributionAmount(ctx.client, ctx.pid);
+      return commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+    };
 
     it('⭐ a claim flagged AFTER its final vote is SKIPPED and KEPT while a sibling commits; closed ⇒ the next commit takes it', async () => {
       const ctx = await claimAt('verifier_approved', async () => undefined);

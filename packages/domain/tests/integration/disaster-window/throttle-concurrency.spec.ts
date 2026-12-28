@@ -26,6 +26,7 @@ import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import { confirmDisasterWindow, disasterCommitLockKey, proposeDisasterWindow, readClockNow } from '../../../src/disaster-window/index.js';
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
+import { seedContributionAmount } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
 import { privateActors, recordLiveDecision } from './_fixtures.js';
 
@@ -153,14 +154,16 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
     return w.windowId;
   }
 
-  const commitOn = (client: pg.PoolClient, pid: PariwarId, commitId: string) =>
-    commitCycleFreeze(client, {
+  const commitOn = async (client: pg.PoolClient, pid: PariwarId, commitId: string) => {
+    await seedContributionAmount(client, pid);
+    return commitCycleFreeze(client, {
       pariwarId: pid,
       commitId: commitId as unknown as CycleFreezeCommitId,
       actorId: TRUSTEE,
       actorDisplay: 'Trustee One',
       actor: 'trustee',
     });
+  };
 
   async function committedTotal(pid: string): Promise<number> {
     const c = await pool.connect();

@@ -14,6 +14,9 @@ import {
   PoolFixedAmountChangeType,
   PoolFixedAmountEligibleAttestor,
   PoolFixedAmountEligibleAttestorsResponse,
+  PoolFixedAmountFirstRequest,
+  PoolFixedAmountMissingListResponse,
+  PoolFixedAmountMissingQuery,
   PoolFixedAmountEmergencyRequest,
   PoolFixedAmountScheduleRequest,
   PoolFixedAmountUpcomingChange,
@@ -212,5 +215,30 @@ describe('PoolFixedAmountEligibleAttestor — Story 10.13 AC2', () => {
         attestors: [],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('Story 7.20 — PoolFixedAmountFirstRequest', () => {
+  const ok = { expected_version: null, fixed_amount: 310 };
+  it('takes an amount and the version seen, and nothing else', () => {
+    expect(PoolFixedAmountFirstRequest.parse(ok)).toEqual(ok);
+    expect(PoolFixedAmountFirstRequest.safeParse({ ...ok, expected_version: 2 }).success).toBe(true);
+    expect(PoolFixedAmountFirstRequest.safeParse({ fixed_amount: 310 }).success).toBe(false);
+    // ⛔ No date: it starts at once (`2026-12-28-696` DL1).
+    expect(PoolFixedAmountFirstRequest.safeParse({ ...ok, effective_from: '2027-01-01T00:00:00.000Z' }).success).toBe(false);
+  });
+  it('whole rupees, above 0, at most 1 crore', () => {
+    for (const fixed_amount of [0, -1, 1.5, POOL_FIXED_AMOUNT_MAX_INR + 1]) expect(PoolFixedAmountFirstRequest.safeParse({ ...ok, fixed_amount }).success).toBe(false);
+    expect(PoolFixedAmountFirstRequest.safeParse({ ...ok, fixed_amount: POOL_FIXED_AMOUNT_MAX_INR }).success).toBe(true);
+  });
+});
+
+describe('Story 7.20 — the Pariwars with no amount', () => {
+  it('the query is bounded 1 to 500 and strict; the answer is strict', () => {
+    expect(PoolFixedAmountMissingQuery.parse({ limit: '500' })).toEqual({ limit: 500 });
+    for (const q of [{ limit: '0' }, { limit: '501' }, { other: '1' }]) expect(PoolFixedAmountMissingQuery.safeParse(q).success).toBe(false);
+    const item = { pariwar_id: '11111111-1111-4111-8111-111111111111', display_name: 'Asha', can_open: false };
+    expect(PoolFixedAmountMissingListResponse.safeParse({ items: [item], limit: 500, truncated: false }).success).toBe(true);
+    expect(PoolFixedAmountMissingListResponse.safeParse({ items: [{ ...item, legal_name: 'x' }], limit: 500, truncated: false }).success).toBe(false);
   });
 });

@@ -18,7 +18,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AppDeps } from '../../src/context.js';
 import * as service from '../../src/modules/auth/admin/admin-auth.service.js';
@@ -81,13 +81,13 @@ describe.skipIf(!hasDatabase)('pariwar-provisioning endpoints (Story 1.15)', () 
   });
 
   /** Create an admin, enroll a passkey, log in fully — returns an authenticated client + userId. */
-  async function authenticate(): Promise<{ client: Client; userId: string }> {
+  async function authenticate(on = app): Promise<{ client: Client; userId: string }> {
     const email = `admin-${randomUUID()}@example.test`;
     const password = 'CorrectHorseBatteryStaple9';
     const userId = await service.createAdminAccount(deps, { email, password });
     createdUserIds.push(userId);
 
-    const client = makeClient(app);
+    const client = makeClient(on);
     fakeWebauthn.nextRegistration = {
       verified: true,
       credential: { id: `cred-${userId}`, publicKey: Buffer.from(userId).toString('base64url'), counter: 0 },
@@ -165,6 +165,43 @@ describe.skipIf(!hasDatabase)('pariwar-provisioning endpoints (Story 1.15)', () 
     // The provisioning audit event fired with the new id.
     const provisioned = td.auditSink.ofType('pariwar.provisioned');
     expect(provisioned.some((e) => e.pariwarId === body.passport.pariwarId)).toBe(true);
+  });
+
+  // Story 7.20 (AC 1; Decision `2026-12-26-670` item 1) — the variable that used to choose a hidden ₹500 is read nowhere.
+  /** Provision through `client`, then read what was stored and what the console line says. */
+  async function assertNoAmount(client: Client): Promise<void> {
+    const { passport } = await provision(client);
+    const rows = await td.pool.query('SELECT version, fixed_amount FROM pool_fixed_amount_schedule WHERE pariwar_id = $1', [passport.pariwarId]);
+    expect(rows.rows).toEqual([]);
+    // It is on the line of every console page from this moment; its creator has no role there, so cannot open the page.
+    const list = await client.inject({ method: 'GET', url: '/api/v1/admin/pool-fixed-amount/missing' });
+    const { items, truncated } = list.json<{ items: { pariwar_id: string; can_open: boolean }[]; truncated: boolean }>();
+    if (!truncated) expect(items.find((i) => i.pariwar_id === passport.pariwarId)).toMatchObject({ can_open: false });
+  }
+
+  it('⭐ a new Pariwar has NO contribution amount', async () => {
+    const { client, userId } = await authenticate();
+    await grantGlobalSuperAdmin(userId);
+    await assertNoAmount(client);
+  });
+
+  it('⭐ the same with POOL_GENESIS_FIXED_AMOUNT_INR = abc: the server starts, and the value changes nothing', { timeout: 60_000 }, async () => {
+    vi.stubEnv('POOL_GENESIS_FIXED_AMOUNT_INR', 'abc');
+    vi.resetModules(); // the old code read the variable, and refused a bad one, when the module loaded
+    try {
+      const { buildServer: freshBuildServer } = await import('../../src/server.js');
+      const fresh = await freshBuildServer(deps);
+      try {
+        const { client, userId } = await authenticate(fresh);
+        await grantGlobalSuperAdmin(userId);
+        await assertNoAmount(client);
+      } finally {
+        await fresh.close();
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 
   it('the status view reflects the newly provisioned Pariwar (membership, not count)', async () => {

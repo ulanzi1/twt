@@ -16,7 +16,7 @@ import type { ReactElement } from 'react';
 import { useState } from 'react';
 
 import * as api from '../api/client.js';
-import { activeDisasterWindowsKey, hasAuditVerify, hasBreachManage, hasPariwarProvision, sessionKey, useSession } from '../api/hooks.js';
+import { activeDisasterWindowsKey, hasAuditVerify, hasBreachManage, hasPariwarProvision, missingFixedAmountKey, sessionKey, useSession } from '../api/hooks.js';
 import { correctionChaseEn } from '../modules/correction-chase/i18n-en.js';
 import { correctionClosureEn } from '../modules/correction-closure/i18n-en.js';
 import { certificateRemindersEn } from '../modules/certificate-reminders/i18n-en.js';
@@ -31,6 +31,8 @@ import { resolveEn as modulesEn } from '../modules/marketplace/i18n-en.js';
 import { resolveEn as fieldWorkersEn } from '../modules/field-workers/i18n-en.js';
 import { DisasterWindowBanner } from '../modules/disaster-window/DisasterWindowBanner.js';
 import { disasterWindowEn } from '../modules/disaster-window/i18n-en.js';
+import { MissingAmountBanner } from '../modules/pool-fixed-amount/MissingAmountBanner.js';
+import { resolveEn as fixedAmountEn } from '../modules/pool-fixed-amount/i18n-en.js';
 
 function TopBar(): ReactElement {
   const session = useSession();
@@ -71,6 +73,7 @@ function TopBar(): ReactElement {
       // The banner's windows are the SIGNED-OUT admin's — drop them now (a failed session refetch keeps its old `data`, and the
       // layout stays mounted on /login), ⛔ show them to the next admin.
       queryClient.removeQueries({ queryKey: activeDisasterWindowsKey });
+      queryClient.removeQueries({ queryKey: missingFixedAmountKey }); // Story 7.20 — the same for the Pariwars with no contribution amount
       await queryClient.invalidateQueries({ queryKey: sessionKey });
       void navigate({ to: '/login' });
     } catch {
@@ -231,6 +234,12 @@ function TopBar(): ReactElement {
               {approvalWarningReasonsEn.nav}
             </Link>
           )}
+          {/* Story 7.20 (W9) — UNGATED inside a Pariwar context: the server's 403 is the boundary. Nothing led to this page before. */}
+          {pariwarId && (
+            <Link to="/p/$pariwarId/pool-fixed-amount" params={{ pariwarId }} className="text-sm underline" data-testid="nav-fixed-amount">
+              {fixedAmountEn('fixedAmount.nav')}
+            </Link>
+          )}
           {pariwarId && (
             <Link to="/p/$pariwarId/disaster-window" params={{ pariwarId }} className="text-sm underline" data-testid="nav-disaster-window">
               {disasterWindowEn.nav}
@@ -327,15 +336,14 @@ function TopBar(): ReactElement {
 export function RootLayout(): ReactElement {
   // Story 14.1 (AC9) — the chrome banner reads only while a session is live (`/login` is a child of this layout too).
   const session = useSession();
+  // A session read that FAILED to refresh keeps its old `data`: only a 401 (the session is over) hides the banners — a network
+  // blip or a 5xx on a tab-focus refetch must not make "a window is in force" disappear.
+  const sessionLive = session.isSuccess || (session.data !== undefined && !(session.error instanceof api.ApiError && session.error.status === 401));
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <TopBar />
-      <DisasterWindowBanner
-        // A session read that FAILED to refresh keeps its old `data`: only a 401 (the session is over) hides the banner — a network
-        // blip or a 5xx on a tab-focus refetch must not make "a window is in force" disappear.
-        sessionLive={session.isSuccess || (session.data !== undefined && !(session.error instanceof api.ApiError && session.error.status === 401))}
-        actorId={session.data?.userId}
-      />
+      <DisasterWindowBanner sessionLive={sessionLive} actorId={session.data?.userId} />
+      <MissingAmountBanner sessionLive={sessionLive} actorId={session.data?.userId} />
       <main className="mx-auto max-w-5xl px-6 py-8">
         <Outlet />
       </main>

@@ -29,7 +29,7 @@ import type { Db } from '../../../src/db.js';
 import { claimFraudInvestigationStepId as toStepId, claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { enterAppScope, seedDeathCertificate, seedPool } from '../_helpers.js';
+import { enterAppScope, seedContributionAmount, seedDeathCertificate, seedPool } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
 import { refusedClaim } from '../claim/_suspicion-refusal-fixtures.js';
 import { declareWindow } from './_fixtures.js';
@@ -79,6 +79,7 @@ async function liveDecision(client: Client, pid: string, cid: string, phase: str
 async function buildFixture(client: Client, tx: Db): Promise<Fixture> {
   const pid = toPariwarId(randomUUID());
   await enterAppScope(client, pid);
+  await seedContributionAmount(client, pid); // Story 7.20 — in the fixture, ⛔ beside the commit: the money fingerprint is taken in between
   const t0 = Date.parse('2026-01-01T00:00:00Z');
   const ids: ClaimId[] = [];
   for (let i = 0; i < 4; i++) ids.push(await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved'));

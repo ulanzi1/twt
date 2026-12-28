@@ -31,7 +31,7 @@ import {
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppRoleNoScope, enterAppScope } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppRoleNoScope, enterAppScope, seedContributionAmount } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
 import { ALICE, BOB, CAROL, TRUSTEE_3, declareWindow, displayOf, seedGrant } from './_fixtures.js';
 
@@ -93,6 +93,7 @@ describe.skipIf(!hasDatabase)('the two-account end — the domain (live DB)', ()
     for (let i = 0; i < 3; i++) await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
     const { window: w } = await declareWindow(tx, pid, { cap: 1 });
     await proposeEnd(tx, pid, w.windowId);
+    await seedContributionAmount(client, pid);
     const out = await commitCycleFreeze(client, {
       pariwarId: pid,
       commitId: randomUUID() as unknown as CycleFreezeCommitId,

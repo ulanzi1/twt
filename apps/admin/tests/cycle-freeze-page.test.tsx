@@ -359,6 +359,21 @@ describe('<CycleFreezePage> — the disaster window: the pacing preview, what a 
     await waitFor(() => expect(getCycleFreezePending.mock.calls.length).toBeGreaterThanOrEqual(2));
   });
 
+  it('⭐ Story 7.20 — no contribution amount: the server’s plain words, ⛔ the raw code; the next press sends the SAME commit id', async () => {
+    const words =
+      'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Set the amount first, then approve again.';
+    commitCycleFreeze.mockRejectedValue(new ApiError(409, 'cycle_freeze.contribution_amount_not_set', words));
+    wrap();
+    const button = await screen.findByRole('button', { name: 'Commit cycle freeze' });
+    fireEvent.click(button);
+    const alert = await screen.findByText(words);
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert.textContent).not.toContain('cycle_freeze.');
+    fireEvent.click(button);
+    await waitFor(() => expect(commitCycleFreeze).toHaveBeenCalledTimes(2));
+    expect(commitCycleFreeze.mock.calls[1]).toEqual(commitCycleFreeze.mock.calls[0]);
+  });
+
   it('the month is used up ⇒ the 409 shows the server’s plain words (⛔ the raw code)', async () => {
     commitCycleFreeze.mockRejectedValue(
       new ApiError(409, 'cycle_freeze.disaster_budget_used', 'A disaster window allows 2 claim(s) a month, and this month’s are already committed. The 3 approved claim(s) waiting stay approved and are left for a later commit.', {

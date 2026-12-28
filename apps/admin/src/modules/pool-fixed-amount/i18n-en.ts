@@ -51,6 +51,27 @@ const EN: Record<string, string> = {
   'fixedAmount.panel.recordNote':
     'The trustees you select are written permanently into the immutable Emergency Adjustment Record.',
 
+  // ── No amount yet, and the first one (Story 7.20) — BigDev's approved words (`2026-12-28-696` DL5, `-697`), W1 aside (the server's) ──
+  'fixedAmount.none': 'No contribution amount is set. No drive can be approved until one is.', // W4
+  'fixedAmount.first.heading': 'Set the first amount', // W5
+  'fixedAmount.first.field': 'Amount for each drive (₹, whole rupees)',
+  'fixedAmount.first.hint': "It starts at once, because it replaces nothing. Any later change needs 90 days' notice.",
+  'fixedAmount.first.button': 'Set the amount', // W6
+  'fixedAmount.first.confirm': "Set ₹{amount} as the contribution amount? It starts at once. Changing it later takes 90 days' notice.", // W7
+  'fixedAmount.first.yes': 'Yes, set ₹{amount}',
+  'fixedAmount.first.back': 'Go back',
+  'fixedAmount.first.saved': 'The contribution amount is now ₹{amount}.', // W8
+  'fixedAmount.nav': 'Contribution amount', // W9
+
+  // ── The line on every console page ──
+  'fixedAmount.missing.label': 'Contribution amount not set',
+  'fixedAmount.missing.line': '{name} has no contribution amount yet. No drive can be approved until one is set.', // W2
+  'fixedAmount.missing.link': 'Open the contribution amount page',
+  'fixedAmount.missing.noAccess': 'Someone with a role in this Pariwar who may set the amount must do it.', // W10
+  'fixedAmount.missing.error': 'We could not check whether a Pariwar has no contribution amount. Reload the page.', // W3
+  'fixedAmount.missing.more': '…and {n} more.', // W11
+  'fixedAmount.missing.moreAtLeast': '…and at least {n} more.',
+
   // ── Saving (Story 11b.24) — BigDev's approved words (`2026-12-26-668` item 2) ─────────────────
   // ⛔ "Somebody else" is avoided on purpose: the other change may be the person's own, in another tab or in this page's other form.
   'fixedAmount.save.versionConflict':
@@ -63,6 +84,7 @@ const EN: Record<string, string> = {
     'We could not reach the server, so we do not know whether your change was saved. Try again without changing anything: it will not be saved twice.',
 };
 
-export function resolveEn(key: string): string {
-  return EN[key] ?? key;
+export function resolveEn(key: string, values: Readonly<Record<string, string | number>> = {}): string {
+  // ⚠ A function as the replacement: a Pariwar's name is text people typed, and `$&` in a replacement STRING would be read as a pattern.
+  return (EN[key] ?? key).replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
 }

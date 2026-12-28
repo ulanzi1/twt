@@ -104,6 +104,8 @@ describe('authEventToAuditInput', () => {
       'admin_fraud_ban.imposition_declined', 'admin_fraud_ban.decline_rejected',
       'admin_fraud_ban.lifted', 'admin_fraud_ban.lift_rejected',
       'admin_fraud_ban.register_read',
+      // Story 7.20 — a Pariwar's first contribution amount.
+      'admin_pool_fixed_amount.first',
     ];
     for (const type of types) {
       expect(authEventToAuditInput(evt({ type })).action).toMatch(DOTTED_ACTION);

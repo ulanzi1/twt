@@ -34,7 +34,7 @@ import {
 } from '../../../src/claim/index.js';
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, MemberId, PariwarId } from '../../../src/ids/index.js';
-import { seedClauseVersion, seedRoleGrant } from '../_helpers.js';
+import { seedClauseVersion, seedRoleGrant, seedContributionAmount } from '../_helpers.js';
 import { claimAt, overriddenApart } from './_one-payment-fixtures.js';
 import { CIPHER, REVIEWER, openAppeal, refusedClaim } from './_suspicion-refusal-fixtures.js';
 
@@ -208,10 +208,12 @@ describe.skipIf(!hasDatabase)('Story 6.28 — one payment per death (two connect
 
   // ── AC9 — the allowed appeal × the cycle commit ─────────────────────────────────────────────────────────────────
   const TRUSTEE = 'f9f9f9f9-0000-4000-8000-000000000003';
-  const commit = (client: pg.PoolClient, pid: PariwarId) =>
-    commitCycleFreeze(client, {
+  const commit = async (client: pg.PoolClient, pid: PariwarId) => {
+    await seedContributionAmount(client, pid);
+    return commitCycleFreeze(client, {
       pariwarId: pid, commitId: randomUUID() as unknown as CycleFreezeCommitId, actorId: TRUSTEE, actorDisplay: 'Trustee One', actor: 'trustee',
     });
+  };
   const reverse = (client: pg.PoolClient, pid: PariwarId, s: ClaimId) =>
     reviewAppealStage1(client, {
       claimCaseId: s, pariwarId: pid, decision: 'reversed', dispositionCategory: 'reconsideration_on_merits',

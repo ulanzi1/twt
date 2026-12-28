@@ -49,6 +49,7 @@ import {
   seedMemberPosting,
   seedNomineeNameCheck,
   seedRejectedDeathCertificate,
+  seedContributionAmount,
 } from '../_helpers.js';
 
 const TRUSTEE = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1';
@@ -297,6 +298,7 @@ describe.skipIf(!hasDatabase)('Story 6.18 — the return loop (:5433)', () => {
     await driveTo(client, cid, mid, 'verifier_approved');
     await seedNomineeNameCheck(client, PARIWAR_A, cid);
     await voteOnFrozenClaim(client, voteInput(cid, 'approved'));
+    await seedContributionAmount(client, PARIWAR_A);
     await commitCycleFreeze(client, {
       pariwarId: PARIWAR_A,
       commitId: toCommitId(randomUUID()),
@@ -1084,6 +1086,7 @@ describe.skipIf(!hasDatabase)('Story 6.18 — the return loop (:5433)', () => {
     await voteOnFrozenClaim(client, voteInput(ordinary, 'approved'));
     expect(await claimState(tx, ordinary)).toBe('state_trustee_approved');
 
+    await seedContributionAmount(client, PARIWAR_A);
     const res = await commitCycleFreeze(client, {
       pariwarId: PARIWAR_A,
       commitId: toCommitId(randomUUID()),

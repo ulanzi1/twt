@@ -209,8 +209,9 @@ export const POOL_FIXED_AMOUNT_NOT_CONFIGURED_CODE = 'pool.fixed_amount_not_conf
 /**
  * No fixed-amount schedule entry is effective at the requested instant — a trustee CONFIG GAP
  * surfaced LOUDLY (the PoolNameListExhaustedError philosophy), never a silent fallback to a magic
- * number. Thrown by `getEffectiveFixedAmount` on the spawn path; a correctly-provisioned Pariwar
- * carries a genesis-seed row (D5) so this never fires in practice.
+ * number. A Pariwar is created with NO amount (Story 7.20; Decision `2026-12-26-670`), so this state is normal until somebody sets one.
+ * Thrown by `assertDriveAmountSet` when a drive is approved (`claim/drive-amount-set.ts`), which is where a person is told, and by
+ * `getEffectiveFixedAmount` on the spawn path as the last line of defence: an approval that passed has an amount at that instant.
  */
 export class PoolFixedAmountNotConfiguredError extends PoolFixedAmountError {
   public readonly name = 'PoolFixedAmountNotConfiguredError';

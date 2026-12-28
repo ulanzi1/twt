@@ -45,6 +45,7 @@ import {
   seedNomineeDeclaration,
   seedNomineeNameCheck,
   seedRoleGrant,
+  seedContributionAmount,
 } from '../_helpers.js';
 import { SA, tenAmIst } from './_correction-closure-fixture.js';
 
@@ -117,8 +118,10 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the last refusal, and R9 deciding
     });
     expect(res.claimState).toBe('reversed');
   }
-  const commit = async (c: Ctx) =>
-    (await commitCycleFreeze(c.client, { pariwarId: c.pid, commitId: randomUUID() as CycleFreezeCommitId, ...pa })).committedClaimIds;
+  const commit = async (c: Ctx) => {
+    await seedContributionAmount(c.client, c.pid);
+    return (await commitCycleFreeze(c.client, { pariwarId: c.pid, commitId: randomUUID() as CycleFreezeCommitId, ...pa })).committedClaimIds;
+  };
 
   const state = async (c: Ctx) => (await c.tx.select({ s: schema.claims.currentState }).from(schema.claims).where(eq(schema.claims.claimCaseId, c.cid)))[0]!.s;
   const events = async (c: Ctx, type: string) =>

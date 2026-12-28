@@ -9,7 +9,7 @@
 //     the active lifecycle, never lock-in / grace / suspension subfields the spawn path must not inspect.
 //   · A backdated per-Pariwar `pool_fixed_amount_schedule` head (effective BEFORE `committed_at`) so
 //     `planCycleSpawn`'s `getEffectiveFixedAmount(committed_at)` resolves — seeded directly (NOT via
-//     `seedGenesisFixedAmount`, whose `effective_from = now()` would post-date a past `committed_at`).
+//     `setFirstFixedAmount`, which starts at the database's clock and would post-date a past `committed_at`).
 //   · `cycleCount` distinct `cycle_freeze_commits` rows, each with N approved-claim ids, so every measured
 //     iteration drives a FRESH cycle (distinct `cycle_id` → distinct deterministic pool_ids → no
 //     cross-iteration spawn-idempotency collision).

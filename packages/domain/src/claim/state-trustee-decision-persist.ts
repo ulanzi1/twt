@@ -100,6 +100,7 @@ import {
 } from './membership-check-approval.js';
 import { assertLapseDecidedBeforeRefusal, assertMembershipCheckedBeforeGeneralRefusal, assertNoLapseRecheckPending } from './lapse-exception-read.js';
 import { COMMIT_BATCH_CAP, getLiveReturnRow, recheckCommitCandidate } from './commit-recheck.js';
+import { assertDriveAmountSet } from './drive-amount-set.js';
 import { getActiveDisasterWindow } from '../disaster-window/active.js';
 import { computeDisasterBudget, disasterPriorityOrderBy, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
 import { lockDisasterCommit, readClockNow } from '../disaster-window/persist.js';
@@ -1414,6 +1415,9 @@ export async function commitCycleFreeze(
   }
 
   const at = await readClockNow(db);
+  // Story 7.20 — no contribution amount in force ⇒ refused, before anything is recorded. ⚠ AFTER the replay return above: an approval
+  // already recorded is answered, never refused by this.
+  await assertDriveAmountSet(db, input.pariwarId, at);
   const disasterWindow = await getActiveDisasterWindow(db, input.pariwarId, at);
 
   // The committable set: state_trustee_approved claims, EXCLUDING any carrying a live routed_to_r9 row

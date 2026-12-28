@@ -26,6 +26,7 @@ import { createCycleFreezeHandlers } from '../../../src/modules/claims/claims.cy
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { buildServer } from '../../../src/server.js';
+import { deleteContributionAmounts, seedContributionAmount } from '../_contribution-amount-fixture.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps, type CapturingStepUpDelivery } from '../_setup.js';
 import { seedNomineeNameCheck } from '../_nominee-name-check-fixture.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
@@ -41,6 +42,8 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
   const createdUserIds: string[] = [];
   /** Story 14.1a — the Pariwars whose disaster window (and its recorded decision) this suite COMMITTED; the `afterAll` deletes them. */
   const disasterPariwars: string[] = [];
+  /** Story 7.20 — the Pariwars given a contribution amount; the `afterAll` deletes the rows. */
+  const amountPariwars: string[] = [];
 
   /** The atomicity test's fault-injection objects share this prefix (see the `beforeAll` sweep). */
   const FAIL_MARK_PREFIX = 'twt_test_fail_mark_';
@@ -96,6 +99,7 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
 
   afterAll(async () => {
     await app.close();
+    await deleteContributionAmounts(td.pool, amountPariwars);
     const c = await td.pool.connect();
     try {
       if (disasterPariwars.length > 0) {
@@ -193,8 +197,13 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
    */
   async function seedApprovedClaim(
     pariwarId: string,
-    opts: { nameCheck?: 'passing' | 'accountsOnly' | 'singleAccount' | 'doesNotMatch' | 'none' | 'noContact' } = {},
+    opts: { nameCheck?: 'passing' | 'accountsOnly' | 'singleAccount' | 'doesNotMatch' | 'none' | 'noContact'; amount?: 'none' } = {},
   ): Promise<{ claimCaseId: string; deceasedMemberId: string }> {
+    // Story 7.20 — a drive is approved only with a contribution amount in force.
+    if (opts.amount !== 'none' && !amountPariwars.includes(pariwarId)) {
+      amountPariwars.push(pariwarId);
+      await seedContributionAmount(td.pool, pariwarId);
+    }
     const claimCaseId = ids.claimId(randomUUID());
     const deceasedMemberId = ids.memberId(randomUUID());
     const scopeTx = await openScopeTx(deps, pariwarId);
@@ -530,8 +539,8 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
   }
 
   /** Drive a claim to state_trustee_approved (approved vote) so the commit has something to commit. */
-  async function seedFrozenApprovedClaim(pariwarId: string, actorId: string): Promise<string> {
-    const { claimCaseId, deceasedMemberId } = await seedApprovedClaim(pariwarId);
+  async function seedFrozenApprovedClaim(pariwarId: string, actorId: string, opts: { amount?: 'none' } = {}): Promise<string> {
+    const { claimCaseId, deceasedMemberId } = await seedApprovedClaim(pariwarId, opts);
     const scopeTx = await openScopeTx(deps, pariwarId);
     try {
       await claim.voteOnFrozenClaim(scopeTx.client, {
@@ -561,6 +570,51 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     // The trigger fired ONCE, post-commit, carrying the frozen {claim, deceased} set.
     expect(capturing.payloads).toHaveLength(1);
     expect(capturing.payloads[0]!.frozen_claims.map((f) => f.claim_case_id)).toContain(claimCaseId);
+    expect(await claimState(claimCaseId)).toBe('approved');
+  });
+
+  it('⭐⭐ Story 7.20 — no contribution amount: 409 in plain words, nothing recorded, no spawn, one audit event; once it is set the SAME press approves', async () => {
+    const pariwarId = randomUUID();
+    const admin = await pariwarAdmin(pariwarId);
+    const claimCaseId = await seedFrozenApprovedClaim(pariwarId, admin.userId, { amount: 'none' });
+    const commitId = randomUUID();
+    const commitRows = async () => (await td.pool.query('SELECT 1 FROM cycle_freeze_commits WHERE pariwar_id = $1', [pariwarId])).rows.length;
+    const events = await claimEventTypes(claimCaseId);
+    const decisions = await trusteeDecisionCount(claimCaseId);
+
+    // Over HTTP: the words the trustee reads.
+    const from = td.auditSink.events.length;
+    await elevateCommit(admin.client);
+    const refused = await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: commitId } });
+    expect(refused.statusCode).toBe(409);
+    expect((refused.json() as { error: { code: string; message: string } }).error).toMatchObject({
+      code: 'cycle_freeze.contribution_amount_not_set',
+      message:
+        'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Set the amount first, then approve again.',
+    });
+    const lines = td.auditSink.events.slice(from).filter((e) => e.type.startsWith('admin_cycle_freeze.'));
+    expect(lines.map((e) => [e.type, e.context])).toEqual([
+      ['admin_cycle_freeze.rejected', { commit_id: commitId, action: 'commit', reason: 'contribution_amount_not_set' }],
+    ]);
+
+    // At the handler, with a trigger that records: it is never called.
+    const capturing = createCapturingPoolSpawnTrigger();
+    const handlers = createCycleFreezeHandlers(deps, capturing.trigger);
+    const { req, reply } = fakeReq(pariwarId, admin.userId, commitId) as { req: never; reply: never };
+    await expect(handlers.postCommit(req, reply)).rejects.toMatchObject({ code: 'cycle_freeze.contribution_amount_not_set' });
+    expect(capturing.payloads).toEqual([]);
+    expect(await claimState(claimCaseId)).toBe('state_trustee_approved');
+    expect(await claimEventTypes(claimCaseId)).toEqual(events);
+    expect(await trusteeDecisionCount(claimCaseId)).toBe(decisions);
+    expect(await commitRows()).toBe(0);
+
+    amountPariwars.push(pariwarId);
+    const set = await admin.client.inject({ method: 'POST', url: `/api/v1/p/${pariwarId}/admin/pool-fixed-amount/first`, payload: { expected_version: null, fixed_amount: 310 } });
+    expect(set.statusCode, set.body).toBe(201);
+    await elevateCommit(admin.client);
+    const approved = await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: commitId } });
+    expect(approved.statusCode, approved.body).toBe(200);
+    expect(approved.json()).toMatchObject({ committed_claim_ids: [claimCaseId], idempotent_replay: false });
     expect(await claimState(claimCaseId)).toBe('approved');
   });
 

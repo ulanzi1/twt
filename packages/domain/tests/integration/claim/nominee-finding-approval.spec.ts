@@ -46,7 +46,7 @@ import {
   type PariwarId,
 } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, driveClaimTo, enterAppScope, seedClauseVersion, seedNomineeDeclaration, seedNomineeNameCheck, seedRoleGrant } from '../_helpers.js';
+import { PARIWAR_A, driveClaimTo, enterAppScope, seedClauseVersion, seedNomineeDeclaration, seedNomineeNameCheck, seedRoleGrant, seedContributionAmount } from '../_helpers.js';
 import { DA as CC_DA, SA as CC_SA, TRUSTEE as CC_PA, asSuperuser, decline, reachedClaim, request, returnedClaim, type Returned } from './_correction-closure-fixture.js';
 import { emitClaim } from './_one-payment-fixtures.js';
 import {
@@ -124,8 +124,10 @@ const castApprovals = async (ctx: Ctx) => {
   }
 };
 const finalize = (ctx: Ctx) => finalizeR9Outcome(ctx.client, { claimCaseId: ctx.cid, pariwarId: ctx.pid, actorId: PANEL[0]!, actorDisplay: 'Finalizer', actor: 'trustee' });
-const commit = async (ctx: Pick<Ctx, 'client' | 'pid'>) =>
-  (await commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+const commit = async (ctx: Pick<Ctx, 'client' | 'pid'>) => {
+  await seedContributionAmount(ctx.client, ctx.pid);
+  return (await commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+};
 const ready = async (ctx: Ctx) => (await getCycleFreezePending(bindScopedDb(ctx.client), ctx.pid)).readyToFreeze.some((r) => r.claimCaseId === ctx.cid);
 /** After a finding: the District Admin checks both accounts again, and the helpline records the claimant again (they were the person found). */
 const recheck = async (ctx: Ctx) => {

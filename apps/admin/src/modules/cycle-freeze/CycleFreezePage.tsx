@@ -26,6 +26,7 @@ import {
   trusteeGroundInspectionRequiredMessage,
 } from '../claim-verification/nominee-errors.js';
 import {
+  CONTRIBUTION_AMOUNT_NOT_SET,
   useCommitCycleFreeze,
   useCycleFreezePending,
   usePostCycleFreezeDecision,
@@ -118,6 +119,8 @@ function errorMessage(error: unknown): string | undefined {
   // ⭐ Story 14.1 (DL8, AC9) — a disaster window's monthly budget is used: the server's own plain words (they name the cap and
   // say the waiting claims stay approved and are left for a later commit) — ⛔ a raw code.
   if (error instanceof ApiError && error.code === 'cycle_freeze.disaster_budget_used') return error.message;
+  // ⭐ Story 7.20 (W1) — no contribution amount is set: the server's own plain words, ⛔ a raw code.
+  if (error instanceof ApiError && error.code === CONTRIBUTION_AMOUNT_NOT_SET) return error.message;
   if (error instanceof ApiError) return DECISION_REFUSAL_COPY[error.code] ?? `${error.code}: ${error.message}`;
   return error instanceof Error ? error.message : 'Something went wrong.';
 }

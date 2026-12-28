@@ -832,9 +832,12 @@ export type AuthAuditEventType =
   // pool_fixed_amount_schedule row + the immutable pool_fixed_amount_emergency_attestations record). Context
   // is NON-PII: change_type + version + fixed_amount + effective_from, and (emergency) the panel roster ids +
   // documented_reason (policy/operational ONLY — never member-specific, D3, so it is safe in the audit line).
+  //   first     — a Pariwar's FIRST amount written, in force at once (Story 7.20). Its own type, ⛔ a flag in `context`: only a hash of
+  //               `context` is stored, so a flag could never be read back.
   //   schedule  — a standard (90-day-notice) fixed-amount change written.
   //   emergency — an emergency override written (schedule row + attestation, step-up-gated).
-  //   rejected  — a schedule/emergency attempt rejected by a guard (fail-closed AND audited).
+  //   rejected  — a first/schedule/emergency attempt rejected by a guard (fail-closed AND audited).
+  | 'admin_pool_fixed_amount.first'
   | 'admin_pool_fixed_amount.schedule'
   | 'admin_pool_fixed_amount.emergency'
   | 'admin_pool_fixed_amount.rejected'

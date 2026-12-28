@@ -27,7 +27,7 @@ import {
   type CycleFreezeCommitId,
   type PariwarId,
 } from '../../../src/ids/index.js';
-import { driveClaimTo, enterAppScope, seedNomineeDeclaration, seedNomineeNameCheck, seedRoleGrant } from '../_helpers.js';
+import { driveClaimTo, enterAppScope, seedNomineeDeclaration, seedNomineeNameCheck, seedRoleGrant, seedContributionAmount } from '../_helpers.js';
 import { HELPLINE, found, raise, toldDaysAgo } from './_nominee-finding-fixtures.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -130,8 +130,10 @@ describe.skipIf(!DATABASE_URL)('Story 6.22c — races (two connections, own-comm
   const on = (client: pg.PoolClient, w: { cid: ClaimId; pid: PariwarId }) => ({ client, cid: w.cid, pid: w.pid });
   const vote = (c: pg.PoolClient, w: { cid: ClaimId; pid: PariwarId }) =>
     voteOnFrozenClaim(c, { claimCaseId: w.cid, pariwarId: w.pid, outcome: 'approved', reasonCode: null, rationaleCiphertext: null, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
-  const commit = async (c: pg.PoolClient, w: { pid: PariwarId }) =>
-    (await commitCycleFreeze(c, { pariwarId: w.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+  const commit = async (c: pg.PoolClient, w: { pid: PariwarId }) => {
+    await seedContributionAmount(c, w.pid);
+    return (await commitCycleFreeze(c, { pariwarId: w.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+  };
   const stateOf = (w: { cid: ClaimId; pid: PariwarId }) =>
     onOwnTx(w.pid, async (c) => (await c.query<{ s: string }>('SELECT current_state::text AS s FROM claims WHERE claim_case_id = $1', [w.cid])).rows[0]!.s);
   const act = (w: { cid: ClaimId; pid: PariwarId }, actorId: string) => ({ claimCaseId: w.cid, pariwarId: w.pid, actorId, actorDisplay: 'Staff', actor: 'operator' as const });

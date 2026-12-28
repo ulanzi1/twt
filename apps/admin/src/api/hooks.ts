@@ -114,7 +114,10 @@ export function useAddPariwar() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: AddPariwarRequest) => api.addPariwar(payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: provisionedPariwarsKey }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: missingFixedAmountKey }); // Story 7.20 — a new Pariwar has no contribution amount
+      return qc.invalidateQueries({ queryKey: provisionedPariwarsKey });
+    },
   });
 }
 
@@ -1466,11 +1469,18 @@ export function usePostCycleFreezeDecision(pariwarId: string) {
 }
 
 /** POST the step-up-gated bulk commit; refetches the pending list on success. */
+/** A drive cannot be approved: the Pariwar has no contribution amount in force (409, Story 7.20). */
+export const CONTRIBUTION_AMOUNT_NOT_SET = 'cycle_freeze.contribution_amount_not_set';
+
 export function useCommitCycleFreeze(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: Parameters<typeof api.commitCycleFreeze>[1]) => api.commitCycleFreeze(pariwarId, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: cycleFreezePendingKey(pariwarId) }),
+    // Story 7.20 — refused because no contribution amount is set: the line on every page must say so too, if it did not yet.
+    onError: (error: Error) => {
+      if (error instanceof ApiError && error.code === CONTRIBUTION_AMOUNT_NOT_SET) void qc.invalidateQueries({ queryKey: missingFixedAmountKey });
+    },
   });
 }
 
@@ -1752,24 +1762,54 @@ export function useFixedAmountEligibleAttestors(pariwarId: string) {
   });
 }
 
+/** Story 7.20 — the Pariwars with no contribution amount (the line on every page). A bare prefix: it reaches every admin's entry. */
+export const missingFixedAmountKey = ['pool-fixed-amount-missing'] as const;
+
+/** Read ONLY while a session is live. ⭐ The key carries the SIGNED-IN admin's id, for the reason at {@link useActiveDisasterWindows}. */
+export function useMissingFixedAmounts(enabled: boolean, actorId: string | undefined) {
+  return useQuery({
+    queryKey: [...missingFixedAmountKey, actorId ?? ''],
+    queryFn: api.getPariwarsWithoutFixedAmount,
+    enabled: enabled && actorId !== undefined,
+  });
+}
+
 /** The schedule's newest version is not the one the person was shown (409, Story 11b.24). */
 export const FIXED_AMOUNT_VERSION_CONFLICT = 'pool.fixed_amount_version_conflict';
 
 /**
- * What both amount writes share (Story 11b.24). ⚠ `onSuccess` RETURNS the refetch, so the save stays pending until the page holds the
+ * What every amount write shares (Story 11b.24). ⚠ `onSuccess` RETURNS the refetch, so the save stays pending until the page holds the
  * new schedule. After an error the schedule is fetched again ONLY for a version conflict, and that promise is ⛔ not returned: the
  * person must see the refusal even if the fetch hangs. `networkMode: 'always'` — a save made offline fails and says so, instead of
  * being held silently until the connection returns.
+ *
+ * Story 7.20 — the line on every page is read again too, after a save and after a conflict (somebody else may have set the amount).
+ * ⚠ `void`, ⛔ returned: a slow line must not keep the save pending.
  */
 function fixedAmountWriteOptions(qc: QueryClient, pariwarId: string) {
   const refetch = (): Promise<void> => qc.invalidateQueries({ queryKey: fixedAmountViewKey(pariwarId) });
   return {
     networkMode: 'always' as const,
-    onSuccess: () => refetch(),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: missingFixedAmountKey });
+      return refetch();
+    },
     onError: (error: Error) => {
-      if (error instanceof ApiError && error.code === FIXED_AMOUNT_VERSION_CONFLICT) void refetch();
+      if (!(error instanceof ApiError) || error.code !== FIXED_AMOUNT_VERSION_CONFLICT) return;
+      void qc.invalidateQueries({ queryKey: missingFixedAmountKey });
+      void refetch();
     },
   };
+}
+
+/** POST the FIRST amount, in force at once (Story 7.20); refetches the schedule on success. The PAGE supplies the key (`attemptKey`). */
+export function useSetFirstFixedAmount(pariwarId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    ...fixedAmountWriteOptions(qc, pariwarId),
+    mutationFn: (vars: { body: Parameters<typeof api.setFirstFixedAmount>[1]; idempotencyKey: string }) =>
+      api.setFirstFixedAmount(pariwarId, vars.body, vars.idempotencyKey),
+  });
 }
 
 /** POST a STANDARD (90-day-notice) change; refetches the schedule on success. The PAGE supplies the key (`attemptKey`). */

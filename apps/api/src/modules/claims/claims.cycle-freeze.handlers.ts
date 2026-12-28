@@ -35,7 +35,7 @@ import {
   type CycleFreezePendingResponse,
   type CycleFreezeDecisionAction,
 } from '@twt/contracts';
-import { claim, ids, rbac } from '@twt/domain';
+import { claim, ids, pool as poolDomain, rbac } from '@twt/domain';
 import { consolePoolSpawnTrigger, type PoolSpawnTrigger } from '@twt/jobs';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -266,6 +266,13 @@ function translateCycleFreezeError(err: unknown): never {
       `A disaster window allows ${err.monthlyClaimCap} claim(s) a month, and this month's are already committed. The ${err.waitingCount} approved claim(s) waiting stay approved and are left for a later commit.`,
       'cycle_freeze.disaster_budget_used',
       { monthly_claim_cap: err.monthlyClaimCap, waiting_count: err.waitingCount },
+    );
+  }
+  // Story 7.20 (W1, `2026-12-28-696`) — the Pariwar has no contribution amount in force. The tx rolled back: nothing was approved.
+  if (err instanceof poolDomain.PoolFixedAmountNotConfiguredError) {
+    throw new ConflictError(
+      'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Set the amount first, then approve again.',
+      'cycle_freeze.contribution_amount_not_set',
     );
   }
   if (err instanceof claim.CommitIdOwnershipConflictError) {
@@ -747,7 +754,12 @@ export function createCycleFreezeHandlers(
         frozenRefs = await claim.getFrozenClaimRefs(scopeTx.tx, ctx.pariwarId, result.committedClaimIds);
         ok = true;
       } catch (err) {
-        audit(request, 'admin_cycle_freeze.rejected', ctx, { commit_id: body.commit_id, action: 'commit' });
+        audit(request, 'admin_cycle_freeze.rejected', ctx, {
+          commit_id: body.commit_id,
+          action: 'commit',
+          // Story 7.20 — ⚠ only a hash of `context` is stored, as for every reason.
+          ...(err instanceof poolDomain.PoolFixedAmountNotConfiguredError ? { reason: 'contribution_amount_not_set' } : {}),
+        });
         return translateCycleFreezeError(err);
       } finally {
         await closeScopeTx(scopeTx, ok);

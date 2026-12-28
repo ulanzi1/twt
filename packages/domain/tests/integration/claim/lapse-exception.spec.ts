@@ -78,6 +78,7 @@ import {
   seedNomineeNameCheck,
   seedRejectedDeathCertificate,
   seedRoleGrant,
+  seedContributionAmount,
 } from '../_helpers.js';
 import { SA, returnedClaim, tenAmIst } from './_correction-closure-fixture.js';
 
@@ -163,8 +164,10 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
       claimCaseId: c.cid, pariwarId: c.pid, decision, dispositionCategory: decision === 'reversed' ? 'procedural_correction' : null,
       rationaleCiphertext: prepareAppealCiphertext('enc:v1:r'), reviewerActorId: REVIEWER, reviewerDisplay: 'A reviewer', actor: 'operator',
     });
-  const commit = async (c: Ctx) =>
-    (await commitCycleFreeze(c.client, { pariwarId: c.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+  const commit = async (c: Ctx) => {
+    await seedContributionAmount(c.client, c.pid);
+    return (await commitCycleFreeze(c.client, { pariwarId: c.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+  };
 
   const liveCheckId = async (c: Ctx): Promise<string> =>
     (await c.client.query<{ id: string }>('SELECT check_id AS id FROM claim_membership_checks WHERE claim_case_id = $1 AND superseded_at IS NULL', [c.cid])).rows[0]!.id;

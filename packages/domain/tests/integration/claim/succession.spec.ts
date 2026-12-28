@@ -37,7 +37,7 @@ import {
 } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { driveClaimTo, enterAppScope, seedNomineeDeclaration, seedNomineeNameCheck, seedRoleGrant } from '../_helpers.js';
+import { driveClaimTo, enterAppScope, seedNomineeDeclaration, seedNomineeNameCheck, seedRoleGrant, seedContributionAmount } from '../_helpers.js';
 import {
   FINDER,
   HELPLINE,
@@ -111,8 +111,10 @@ const check = (ctx: Ctx, over: Parameters<typeof seedNomineeNameCheck>[3] = {}) 
   seedNomineeNameCheck(ctx.client, ctx.pid, ctx.cid, { reuseAccounts: true, contact: 'skip', ...over });
 const vote = (ctx: Ctx) =>
   voteOnFrozenClaim(ctx.client, { claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'approved', reasonCode: null, rationaleCiphertext: null, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
-const commit = async (ctx: Ctx) =>
-  (await commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+const commit = async (ctx: Ctx) => {
+  await seedContributionAmount(ctx.client, ctx.pid);
+  return (await commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+};
 /** The helpline records the authorised person as the claimant — the block comes from their record, through the real writer. */
 const claimant = (ctx: Ctx, id: string, over: Record<string, unknown> = {}) => {
   const db = bindScopedDb(ctx.client);

@@ -1,10 +1,12 @@
 // Fixed-amount schedule admin routes — Story 7.5 (Task 4; AC1/AC3/AC4).
 //
-// FOUR scope-gated admin routes — the FR-15 fixed-amount schedule surface:
+// FIVE scope-gated admin routes, and one actor-scoped read — the FR-15 fixed-amount schedule surface:
 //   · GET  …/admin/pool-fixed-amount                     → the current + SCHEDULED amount (AC1; 10.13 AC4)
 //   · GET  …/admin/pool-fixed-amount/eligible-attestors  → the eligible-attestor directory (10.13 AC2)
+//   · POST …/admin/pool-fixed-amount/first               → the FIRST amount, in force at once (Story 7.20)
 //   · POST …/admin/pool-fixed-amount/schedule            → a STANDARD (90-day-notice) change (AC1)
 //   · POST …/admin/pool-fixed-amount/emergency           → an EMERGENCY adjustment override (AC3/AC4)
+//   · GET  /api/v1/admin/pool-fixed-amount/missing       → the Pariwars with no amount in force (Story 7.20; ⛔ under /p/)
 //
 // The route IS the security control: an authenticated HUMAN admin session + the fixed-amount WRITE
 // key at `dimension: 'pariwar'` (value = scopeTx.pariwarId — the cycle.freeze / claim.r9_vote
@@ -27,6 +29,9 @@ import {
   PoolFixedAmountEligibleAttestorsResponse,
   PoolFixedAmountEmergencyRequest,
   PoolFixedAmountEmergencyResponse,
+  PoolFixedAmountFirstRequest,
+  PoolFixedAmountMissingListResponse,
+  PoolFixedAmountMissingQuery,
   PoolFixedAmountScheduleRequest,
   PoolFixedAmountScheduleResponse,
   PoolFixedAmountView,
@@ -37,12 +42,10 @@ import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js'
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
-import { createPoolFixedAmountHandlers } from './handlers.js';
+import { createPoolFixedAmountHandlers, FIXED_AMOUNT_SET_KEY } from './handlers.js';
 
 const TAG = 'pool-fixed-amount';
 
-/** Story 7.5 — the pariwar-dimension standard-change key (catalog 19→21). */
-const FIXED_AMOUNT_SET_KEY = 'pool.fixed_amount_set';
 /** Story 7.5 — the pariwar-dimension emergency-override key. */
 const FIXED_AMOUNT_EMERGENCY_KEY = 'pool.fixed_amount_emergency';
 /** The step-up action context for the emergency override (free-form string — no registry to extend). */
@@ -95,6 +98,22 @@ export function registerPoolFixedAmountModule(app: FastifyInstance, deps: AppDep
     h.getEligibleAttestors,
   );
 
+  // Story 7.20 (AC 6, 7) — the FIRST amount, in force at once. The same key as a standard change. ⛔ No step-up: production cannot deliver the
+  // code yet (deferral R4), and a new Pariwar must be able to set its amount.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/pool-fixed-amount/first',
+    {
+      schema: {
+        params: PariwarParam,
+        body: PoolFixedAmountFirstRequest,
+        response: { 201: PoolFixedAmountScheduleResponse },
+        tags: [TAG],
+      },
+      preHandler: [adminSession, scope, requireSet],
+    },
+    h.postFirst,
+  );
+
   // AC1 — a STANDARD (90-day-notice) change. The server re-checks the +90d floor (DB-authoritative).
   r.post(
     '/api/v1/p/:pariwarId/admin/pool-fixed-amount/schedule',
@@ -124,5 +143,15 @@ export function registerPoolFixedAmountModule(app: FastifyInstance, deps: AppDep
       preHandler: [adminSession, scope, requireEmergency, requireStepUp(deps, EMERGENCY_STEP_UP_CONTEXT)],
     },
     h.postEmergency,
+  );
+
+  // Story 7.20 (AC 10) — the line on every console page. `[adminSession]` only, DELIBERATE: see `getMissing`.
+  r.get(
+    '/api/v1/admin/pool-fixed-amount/missing',
+    {
+      schema: { querystring: PoolFixedAmountMissingQuery, response: { 200: PoolFixedAmountMissingListResponse }, tags: [TAG] },
+      preHandler: [adminSession],
+    },
+    h.getMissing,
   );
 }

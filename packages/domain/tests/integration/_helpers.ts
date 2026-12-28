@@ -650,6 +650,22 @@ export async function seedMemberPosting(
   return id;
 }
 
+/**
+ * Give a Pariwar a contribution amount, so that a drive can be approved (Story 7.20: `commitCycleFreeze` refuses without one).
+ *
+ * ⚠ The row is shaped so that it can NEVER make another spec file wait: many files share `PARIWAR_A` and run in parallel inside
+ * transactions that are rolled back. A RANDOM HIGH `version` cannot meet the (pariwar, version) unique index, and a FAR-FUTURE
+ * `effective_until` (⛔ NULL) keeps it out of the one-open-row index, so no lock is needed. A waiting insert could become a deadlock:
+ * the approval takes its own lock first (40P01, seen in Story 11b.24).
+ * ⛔ Not for tests of the schedule itself: they seed their own rows.
+ */
+export async function seedContributionAmount(client: pg.PoolClient, pariwarId: string, fixedAmount = 500): Promise<void> {
+  await client.query(
+    `INSERT INTO pool_fixed_amount_schedule (pariwar_id, version, fixed_amount, effective_from, effective_until, change_type, created_by_actor)
+     VALUES ($1, 1000000 + floor(random() * 2000000000)::int, $2, '2020-01-01T00:00:00Z', '2999-01-01T00:00:00Z', 'standard', 'system:test-seed')`,
+    [pariwarId, fixedAmount],
+  );
+}
 /** Shed Docker superuser (SET ROLE twt_app) + set the pariwar scope, in-tx. */
 export async function enterAppScope(
   client: pg.PoolClient,

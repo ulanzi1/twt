@@ -27,7 +27,7 @@ import {
 } from '../../../src/claim/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClauseVersion, seedNomineeNameCheck } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClauseVersion, seedNomineeNameCheck, seedContributionAmount } from '../_helpers.js';
 
 const TRUSTEE = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1';
 const VERIFIER = 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2';
@@ -295,6 +295,7 @@ describe.skipIf(!hasDatabase)('state-trustee cycle-freeze (PARIWAR_A scope)', ()
         ),
       );
 
+    await seedContributionAmount(client, PARIWAR_A);
     const res = await commitCycleFreeze(client, {
       pariwarId: PARIWAR_A,
       commitId: randomUUID() as unknown as CycleFreezeCommitId,
@@ -331,6 +332,7 @@ describe.skipIf(!hasDatabase)('state-trustee cycle-freeze (PARIWAR_A scope)', ()
     }
 
     const commitId = randomUUID() as unknown as CycleFreezeCommitId;
+    await seedContributionAmount(client, PARIWAR_A);
     const first = await commitCycleFreeze(client, {
       pariwarId: PARIWAR_A,
       commitId,
@@ -364,6 +366,7 @@ describe.skipIf(!hasDatabase)('state-trustee cycle-freeze (PARIWAR_A scope)', ()
     await voteOnFrozenClaim(client, { ...base(c), outcome: 'approved' });
 
     const commitId = randomUUID() as unknown as CycleFreezeCommitId;
+    await seedContributionAmount(client, PARIWAR_A);
     await commitCycleFreeze(client, {
       pariwarId: PARIWAR_A,
       commitId,
@@ -400,6 +403,7 @@ describe.skipIf(!hasDatabase)('state-trustee cycle-freeze (PARIWAR_A scope)', ()
     // Route the second claim to R9 AFTER it voted (still state_trustee_approved) — a durable exclusion.
     await routeToR9(client, { ...base(routed), reasonCode: 'r9_special_case' });
 
+    await seedContributionAmount(client, PARIWAR_A);
     const result = await commitCycleFreeze(client, {
       pariwarId: PARIWAR_A,
       commitId: randomUUID() as unknown as CycleFreezeCommitId,

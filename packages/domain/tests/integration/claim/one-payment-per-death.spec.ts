@@ -32,7 +32,7 @@ import {
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope, seedAcceptedDeathCertificate, seedGroundInspection, seedNomineeNameCheck } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppScope, seedAcceptedDeathCertificate, seedGroundInspection, seedNomineeNameCheck, seedContributionAmount } from '../_helpers.js';
 import { claimAt, emitClaim, type FixtureState } from './_one-payment-fixtures.js';
 import { refusedClaim } from './_suspicion-refusal-fixtures.js';
 
@@ -161,10 +161,12 @@ describe.skipIf(!hasDatabase)('Story 6.28 — one payment per death: OP1 + OP3 (
 
   describe('AC3 — the commit re-check (OP3)', () => {
     const TRUSTEE = 'f8f8f8f8-0000-4000-8000-000000000003';
-    const commit = (client: ReturnType<typeof getTx>['client'], pid: PariwarId) =>
-      commitCycleFreeze(client, {
+    const commit = async (client: ReturnType<typeof getTx>['client'], pid: PariwarId) => {
+      await seedContributionAmount(client, pid);
+      return commitCycleFreeze(client, {
         pariwarId: pid, commitId: randomUUID() as unknown as CycleFreezeCommitId, actorId: TRUSTEE, actorDisplay: 'Trustee One', actor: 'trustee',
       });
+    };
     const stateOf = async (cid: ClaimId) =>
       (await getTx().client.query<{ s: string }>('SELECT current_state::text AS s FROM claims WHERE claim_case_id = $1', [cid])).rows[0]!.s;
     /** A FRESH Pariwar — the commit's candidate set is Pariwar-wide. */

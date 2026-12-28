@@ -154,8 +154,7 @@ export async function replaceHolidayCalendarYear(
 
 /**
  * Seed a curation year IDEMPOTENTLY — writes the supplied windows only when the Pariwar has NO rows for
- * that year yet, and otherwise leaves the curated set completely alone (the `seedGenesisFixedAmount`
- * posture). This is what makes a seed safe to re-run against a live tenant: a trustee's hand-curated
+ * that year yet, and otherwise leaves the curated set completely alone. This is what makes a seed safe to re-run against a live tenant: a trustee's hand-curated
  * corrections must never be silently reverted to the shipped defaults.
  *
  * @returns `true` when rows were written, `false` when an existing curation was left untouched.

@@ -333,12 +333,8 @@ describe('Story 11b.24 — the version the person saw', () => {
     onlineManager.setOnline(true);
   });
 
-  it.each(EACH)('%s: no schedule yet — null is sent', async (f) => {
-    const user = await open({ ...BASE_VIEW, effective_amount: null, effective_version: null });
-    await fill(user, f);
-    await save(user, f);
-    expect(versionsSent(f)).toEqual([null]);
-  });
+  // "No schedule yet — null is sent" is now the FIRST-AMOUNT form's (Story 7.20: these two are hidden when nothing is in force): see
+  // `first-amount-page.test.tsx`.
 
   it.each(EACH)('⭐⭐ %s: with a change scheduled ahead, the NEWEST version is sent, not the one in force', async (f) => {
     const user = await open(viewAt(2, 1));

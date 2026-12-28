@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { inScope } from '../_death-report-fixture.js';
+import { deleteContributionAmounts, seedContributionAmount } from '../_contribution-amount-fixture.js';
 import { appendLockInEntered } from '../_joining-wait-fixture.js';
 import { hasDatabase } from '../_setup.js';
 import { MOBILES, NAMES, createNomineeFindingHarness, errCode, errOf, type Harness, type Json, type Staff, type World } from './_nominee-finding-world.js';
@@ -20,10 +21,12 @@ const PROOF = 'ZZ-PROOF discharge papers';
 
 describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exception, over HTTP (live DB)', { timeout: 90000 }, () => {
   let h: Harness;
+  const amountPariwars: string[] = [];
   beforeAll(async () => {
     h = await createNomineeFindingHarness();
   });
   afterAll(async () => {
+    await deleteContributionAmounts(h.td.pool, amountPariwars);
     await h.close();
   });
 
@@ -114,6 +117,8 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
   });
   const decide = async (t: Staff, w: World, decision: 'allowed' | 'refused' | 'check_again', over: Json = {}) => h.post(t, caseUrl(w), await bodyOf(t, w, decision, over));
   const commit = async (pa: Staff, w: World) => {
+    amountPariwars.push(w.pariwarId);
+    await seedContributionAmount(h.td.pool, w.pariwarId); // Story 7.20
     await h.stepUp(pa, 'cycle_freeze_commit');
     const res = await h.post(pa, `/api/v1/p/${w.pariwarId}/admin/cycle-freeze/commit`, { commit_id: randomUUID() });
     expect(res.statusCode, res.body).toBe(200);

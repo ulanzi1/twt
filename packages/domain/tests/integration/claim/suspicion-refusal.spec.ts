@@ -63,6 +63,7 @@ import {
   seedNomineeDetermination,
   seedNomineeNameCheck,
   seedRoleGrant,
+  seedContributionAmount,
 } from '../_helpers.js';
 import {
   DA,
@@ -756,8 +757,10 @@ describe.skipIf(!hasDatabase)('Story 6.24a — the refile after a suspicion refu
 
   // ── AC4 — the cycle commit re-checks (RF7) ────────────────────────────────────────────────────────────────────────
   describe('AC4 — the commit re-checks (RF7)', () => {
-    const commit = (client: Client, pid: PariwarId) =>
-      commitCycleFreeze(client, { pariwarId: pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+    const commit = async (client: Client, pid: PariwarId) => {
+      await seedContributionAmount(client, pid);
+      return commitCycleFreeze(client, { pariwarId: pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+    };
 
     it('R voted; then a revision ONTO `-239` of another claim of the death (inside its new 90 days) ⇒ the commit SKIPS R and keeps it; once that appeal is upheld, a later commit approves it', async () => {
       const { client } = getTx();

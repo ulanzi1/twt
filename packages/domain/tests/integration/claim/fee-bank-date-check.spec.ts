@@ -34,7 +34,7 @@ import { istDateOf } from '../../../src/cycle-calendar/holiday-resolver.js';
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId, type ClaimId, type CycleFreezeCommitId, type PariwarId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { NOT_LAPSED, driveClaimTo, enterAppScope, joiningWaitFor, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedNomineeNameCheck } from '../_helpers.js';
+import { NOT_LAPSED, driveClaimTo, enterAppScope, joiningWaitFor, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedNomineeNameCheck, seedContributionAmount } from '../_helpers.js';
 import { asSuperuser } from './_correction-closure-fixture.js';
 
 const DA = 'd6d6d6d6-0000-4000-8000-00000039a001';
@@ -410,8 +410,10 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the bank date at the domain', { t
         })
         .returning({ recordId: schema.claimFeeBankDates.recordId });
       expect(await gateState(ctx)).toEqual({ passed: false, reason: 'bank_date_recorded' });
-      const commit = () =>
-        commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+      const commit = async () => {
+        await seedContributionAmount(ctx.client, ctx.pid);
+        return commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+      };
       expect((await commit()).committedClaimIds).toEqual([]);
       expect(await stateOf(ctx)).toBe('state_trustee_approved');
       // SKIP-AND-KEEP: a check naming the record (a re-check that considered it) lets a LATER commit approve it.

@@ -31,12 +31,13 @@
 // it carries NO hardcoded support-category string branches (it never inspects support_category at all;
 // the amount schedule is category-agnostic). v2 `_daan` activation stays a config change, not an edit here.
 
-import { and, asc, desc, eq, gt, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import { clampLimit } from '../pagination.js';
 import type { Db } from '../db.js';
 import type { PariwarId } from '../ids/index.js';
 import { cycleFreezeCommits } from '../schema/cycle_freeze_commits.js';
+import { pariwarPassport } from '../schema/pariwar_passport.js';
 import {
   type PoolFixedAmountEmergencyAttestationRow,
   type PoolFixedAmountPanelMember,
@@ -483,7 +484,7 @@ async function closeOpenHead(db: Db, pariwarId: PariwarId, newEffectiveFrom: Dat
 }
 
 /** Validate a `fixed_amount`: a strictly-positive integer within the guard-rail ceiling
- *  ({@link MAX_POOL_FIXED_AMOUNT_INR}). Applies to every write path (standard, emergency, genesis). */
+ *  ({@link MAX_POOL_FIXED_AMOUNT_INR}). Applies to every write path (standard, emergency, first). */
 function assertPositiveAmount(fixedAmount: number): void {
   if (!Number.isInteger(fixedAmount) || fixedAmount <= 0 || fixedAmount > MAX_POOL_FIXED_AMOUNT_INR) {
     throw new PoolFixedAmountInvalidError(fixedAmount);
@@ -786,49 +787,134 @@ async function insertNewHead(
   return row;
 }
 
-// ── genesis seed (D5) ─────────────────────────────────────────────────────────
+// ── setFirstFixedAmount (Story 7.20) ──────────────────────────────────────────
+
+export interface SetFirstFixedAmountInput {
+  readonly pariwarId: PariwarId;
+  /** As on the other two acts: the NEWEST version the caller was shown, `null` for *"there is no schedule yet"*. REQUIRED. */
+  readonly expectedVersion: number | null;
+  /** The amount (whole INR, strictly positive). */
+  readonly fixedAmount: number;
+  /** The person setting it (snapshotted in created_by_actor). */
+  readonly actorId: string;
+  /** ⚠ The route passes ⛔ NOTHING here, as on the other two acts. */
+  readonly auditId?: string | null;
+}
 
 /**
- * Seed the GENESIS schedule row for a Pariwar (version 1, `change_type='standard'`,
- * `effective_from = now()`, no notice floor) so a freshly-provisioned Pariwar always has an
- * effective amount and PoolFixedAmountNotConfiguredError never fires in practice (D5). Idempotent by
- * construction: skips the insert (returns the existing OLDEST row instead) whenever the Pariwar
- * already has ANY schedule row at all — not narrowly "already has version 1" (the (pariwar_id,
- * version) unique index is what actually enforces uniqueness of version 1 specifically; this guard is
- * the broader "don't seed a genesis row over an existing history" check, which is what the call sites
- * need). Used by Pariwar provisioning + test fixtures.
+ * Set a Pariwar's FIRST contribution amount (Story 7.20; Decision `2026-12-26-670` item 3: *"The first amount is not a change. It
+ * replaces nothing, so the 90 days' notice has nothing to run from, and it can start at once."*). It is in force from the DATABASE's
+ * clock, read after the lock. There is no date to give (`2026-12-28-696` DL1).
+ *
+ * ⛔ Its own act, ⛔ never a branch of `scheduleStandardChange` that skips the 90 days: the two have opposite rules about notice.
+ *
+ * The condition is "nothing IN FORCE", ⛔ not "no rows": an amount scheduled ahead on an empty Pariwar would otherwise lock it out until
+ * that date. ⚠ EVERY row that starts later is closed at its own start, not only the open one (`closeOpenHead` closes only that): with
+ * two scheduled ahead, the earlier one kept its window and later took over from the first amount.
+ *
+ * @throws PoolFixedAmountInvalidError on a non-positive / non-integer / over-ceiling amount.
+ * @throws PoolFixedAmountVersionConflictError when `expectedVersion` is not the newest version, or an amount is already in force.
  */
-export async function seedGenesisFixedAmount(
+export async function setFirstFixedAmount(
   db: Db,
-  input: { pariwarId: PariwarId; fixedAmount: number; actorId?: string },
+  input: SetFirstFixedAmountInput,
 ): Promise<PoolFixedAmountScheduleRow> {
   assertPositiveAmount(input.fixedAmount);
-  const existing = await db
-    .select()
-    .from(poolFixedAmountSchedule)
-    .where(eq(poolFixedAmountSchedule.pariwarId, input.pariwarId))
-    .orderBy(asc(poolFixedAmountSchedule.version))
-    .limit(1);
-  if (existing[0]) return existing[0];
+  const actualVersion = await lockAndAssertExpectedVersion(db, input.pariwarId, input.expectedVersion);
 
-  const rows = await db
-    .insert(poolFixedAmountSchedule)
-    .values({
-      pariwarId: input.pariwarId,
-      version: 1,
-      fixedAmount: input.fixedAmount,
-      effectiveFrom: sql`now()`,
-      effectiveUntil: null,
-      changeType: 'standard',
-      createdByActor: input.actorId ?? 'system:genesis-seed',
-      auditId: null,
-    })
-    .returning();
-  const row = rows[0];
-  if (!row) {
-    throw new Error('[seedGenesisFixedAmount] insert returned no row — check session scope');
+  const at = await readClockAfterLock(db);
+  if ((await resolveEffectiveFixedAmountRow(db, input.pariwarId, at)) !== null) {
+    throw new PoolFixedAmountVersionConflictError(input.pariwarId, input.expectedVersion, actualVersion);
   }
-  return row;
+
+  await db
+    .update(poolFixedAmountSchedule)
+    .set({ effectiveUntil: sql`${poolFixedAmountSchedule.effectiveFrom}` })
+    .where(
+      and(
+        eq(poolFixedAmountSchedule.pariwarId, input.pariwarId),
+        gt(poolFixedAmountSchedule.effectiveFrom, at),
+        or(
+          isNull(poolFixedAmountSchedule.effectiveUntil),
+          ne(poolFixedAmountSchedule.effectiveUntil, poolFixedAmountSchedule.effectiveFrom),
+        ),
+      ),
+    );
+
+  return insertNewHead(db, {
+    pariwarId: input.pariwarId,
+    expectedVersion: input.expectedVersion,
+    actualVersion,
+    fixedAmount: input.fixedAmount,
+    effectiveFrom: at,
+    changeType: 'standard',
+    actorId: input.actorId,
+    auditId: input.auditId ?? null,
+  });
+}
+
+/**
+ * The database's clock NOW (`clock_timestamp()`), ⛔ the transaction's start (`now()`), which predates a wait for the lock.
+ * ⚠ A small local read on purpose: `readClockNow` lives in `disaster-window/`, and importing it here fails the `disaster-mode-invariant` gate.
+ */
+async function readClockAfterLock(db: Db): Promise<Date> {
+  const res = await db.execute<{ now: unknown }>(sql`SELECT clock_timestamp() AS now`);
+  const row = res.rows[0] as { now: unknown } | undefined;
+  if (!row) throw new Error('[fixed-amount] SELECT clock_timestamp() returned no row — check session');
+  return row.now instanceof Date ? row.now : new Date(row.now as string);
+}
+
+// ── Pariwars with no amount in force (Story 7.20, DL3) ────────────────────────
+
+/** The bound of {@link listPariwarsWithoutFixedAmount} (the console line's read; the disaster-window line's bound). */
+export const PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP = 500;
+
+export interface PariwarWithoutFixedAmount {
+  readonly pariwarId: PariwarId;
+  readonly displayNameEn: string;
+}
+
+/**
+ * Every Pariwar of a SET, or of all (`'all'`), with NO amount in force at `at`, ordered by id. A Pariwar whose only amount is scheduled
+ * ahead is listed: nothing is in force there yet. The window is {@link resolveEffectiveFixedAmountRow}'s: start inclusive, end exclusive.
+ *
+ * ⭐ DELIBERATE (checklist family 9): `'all'` is a CROSS-TENANT read on the service connection, where RLS is bypassed, so the gate is the
+ * CALLER's convention: the API handler passes `'all'` only to a GLOBAL holder of `pool.fixed_amount_set` or `cycle.freeze`, and the
+ * Pariwar set otherwise. RE-EXAMINE when any other caller appears.
+ */
+export async function listPariwarsWithoutFixedAmount(
+  db: Db,
+  scope: { readonly pariwarIds: readonly string[] } | 'all',
+  at: Date,
+  limit?: number,
+): Promise<{ readonly rows: PariwarWithoutFixedAmount[]; readonly truncated: boolean }> {
+  if (scope !== 'all' && scope.pariwarIds.length === 0) return { rows: [], truncated: false };
+  const bound = clampLimit(limit, {
+    default: PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP,
+    cap: PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP,
+  });
+  const rows = await db
+    .select({ pariwarId: pariwarPassport.pariwarId, displayNameEn: pariwarPassport.displayNameEn })
+    .from(pariwarPassport)
+    // ⚠ A LEFT JOIN, ⛔ a correlated NOT EXISTS: in a one-table select Drizzle prints the outer `pariwar_id` without its table, the
+    // subquery then compares its own column with itself, and one Pariwar with an amount hides every other.
+    .leftJoin(
+      poolFixedAmountSchedule,
+      and(
+        eq(poolFixedAmountSchedule.pariwarId, pariwarPassport.pariwarId),
+        lte(poolFixedAmountSchedule.effectiveFrom, at),
+        or(isNull(poolFixedAmountSchedule.effectiveUntil), gt(poolFixedAmountSchedule.effectiveUntil, at)),
+      ),
+    )
+    .where(
+      and(
+        scope === 'all' ? undefined : inArray(pariwarPassport.pariwarId, scope.pariwarIds as PariwarId[]),
+        isNull(poolFixedAmountSchedule.id),
+      ),
+    )
+    .orderBy(pariwarPassport.pariwarId)
+    .limit(clampLimit(bound + 1, { default: bound + 1, cap: PARIWARS_WITHOUT_FIXED_AMOUNT_LIMIT_CAP + 1 }));
+  return { rows: rows.slice(0, bound), truncated: rows.length > bound };
 }
 
 // ── audit/admin reads ─────────────────────────────────────────────────────────

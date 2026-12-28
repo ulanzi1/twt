@@ -4,7 +4,7 @@ baseline_commit: 1637c7a11
 
 # Story 7.20: No contribution amount until the Trust sets one `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-28) - CREATED by bmad-create-story 7-20 at 1637c7a11 (= origin/main, fetched), worktree .claude/worktrees/7-20-no-contribution-amount,

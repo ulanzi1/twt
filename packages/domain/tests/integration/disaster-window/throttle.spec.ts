@@ -32,7 +32,7 @@ import { claimFraudInvestigationStepId as toStepId, memberId as toMemberId, pari
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { deriveFreezeMonth } from '../../../src/pool/spawn.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { enterAppScope } from '../_helpers.js';
+import { enterAppScope, seedContributionAmount } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
 import { ALICE, BOB, declareWindow } from './_fixtures.js';
 
@@ -74,14 +74,16 @@ async function endEarly(tx: Db, pid: PariwarId, windowId: string, reason: string
   await confirmDisasterWindowEnd(tx, { pariwarId: pid, proposalId: p.proposalId, actorId: BOB, actorDisplay: 'Bob' });
 }
 
-const commit = (client: Client, pid: PariwarId, commitId: string = randomUUID()) =>
-  commitCycleFreeze(client, {
+const commit = async (client: Client, pid: PariwarId, commitId: string = randomUUID()) => {
+  await seedContributionAmount(client, pid);
+  return commitCycleFreeze(client, {
     pariwarId: pid,
     commitId: commitId as unknown as CycleFreezeCommitId,
     actorId: TRUSTEE,
     actorDisplay: 'Trustee One',
     actor: 'trustee',
   });
+};
 
 async function stateOf(client: Client, cid: string): Promise<string> {
   return (await client.query<{ s: string }>('SELECT current_state::text AS s FROM claims WHERE claim_case_id = $1', [cid])).rows[0]!.s;

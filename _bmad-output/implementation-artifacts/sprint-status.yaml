@@ -1,3 +1,4 @@
+# last_updated: 2026-12-28t (STORY 11b.18 - PR #433 LANDED, 121023b2f..33bdfa9fc; its last fixes had no independent review before that. The review then found 15 items; fixed on story/11b-18-review-fixes (`2026-12-28-705`). Row STAYS review until the final code is reviewed and landed; AI-11b-10 stays open. main's own run is red, twice, on a 7.17 timing test this story does not touch (11b.18-CR-W5).)
 # last_updated: 2026-12-28s (STORY 11b.18 - code review findings FIXED via bmad-dev-story: in-progress -> review, story v1.5. All seven (two high, five medium). One key is now one write, also after the claim expires or the answer to the commit is lost; the page keeps a draft, says when an earlier save is still open, and says 'of record' only of what it has read. Five new sentences wait for BigDev; no screen reader was used. Two new items in deferred-work.md (11b.18-CR-W1, W2). Not landed; rebase before the PR; AI-11b-10 stays open until it lands.)
 # last_updated: 2026-12-28r (STORY 11b.18 code review of f2c87d4a7..f787e8669. Story v1.4. BigDev asked to record and commit seven open findings, two high and five medium. 345 focused tests passed, and four additional checks reproduced the UI findings. Row moved from review to in-progress. Records only.)
 # last_updated: 2026-12-28q (STORY 11b.18 - BUILT via bmad-dev-story: in-progress -> review, story v1.3. Nobody can set a drive's target by hand any more: the key, its setter, routes and form are gone (catalog 81, 119 keys); the table stays. The page that decides who may see the target says true words, also after a lost answer. Not landed; rebase before the PR; AI-11b-10 stays open until it lands. The line below was lettered o; main took o for 7.17's landing.)
@@ -24534,6 +24535,7 @@ development_status:
   # 2026-12-28: BUILT, story v1.3: in-progress -> review; next: code review. Task 7.4 (row and AI-11b-10 to done) waits for the landing.
   # 2026-12-28: Code review recorded seven open findings in story v1.4. Review returned to in-progress.
   # 2026-12-28: All seven fixed, story v1.5: in-progress -> review. Task 7.4 waits for the landing.
+  # 2026-12-28: PR #433 landed; independent review of the landed fixes: 15 items, fixed on a new branch (`2026-12-28-705`). Stays review until that lands.
   11b-18-drive-target-write-authority-retired: review
   # The nominee name is encrypted as claim_nominee_bank and read as member_kyc on /sahyog and the member drive list, so it
   # never shows. Recorded in deferred-work.md 2026-09-14 (11b.17 Group B); no row until now.

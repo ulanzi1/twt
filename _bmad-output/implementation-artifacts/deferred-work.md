@@ -9,9 +9,17 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **11b.18-CR-W1 — three other settings called every failed COMMIT undone.** ✅ **CLOSED 2026-12-28 in the same story** (`2026-12-28-704` item 2). The bank-masking schedule and the
   directory switch wrote a `_rolled_back` line for a change that may stand. The contribution amount did not: after a lost answer it recorded no event and sent no notification, although the
   amount had changed. All three now ask Postgres first (`apps/api/src/lib/settled-commit.ts`). Tests: `settings/failed-commit.spec.ts`, `pool-fixed-amount/fixed-amount.spec.ts`.
+- **11b.18-CR-W3 — a lost answer to the audit line's OWN commit leaves a "changed" line for a change that was never tried.** `packages/domain/src/audit/compensating.ts`: the line is written
+  before `mutate`, outside the `try`. If its COMMIT lands and the answer is lost, `mutate` does not run and no `_rolled_back` line follows. Reproduced in the review of the landed fixes. Older
+  than the story; every `withCompensatingAudit` caller has it. Fix: ask Postgres there too, as `settled-commit.ts` does. ⭐ Trigger: the next change to that file.
+- **11b.18-CR-W4 — a lost answer to the key claim's own commit blocks that key for up to five minutes.** The person gets a 500 and then "still being saved", although nothing is. Nothing is
+  lost or saved twice. Freeing the key blindly would be wrong: it may be another request's. Older than the story. ⭐ Trigger: a claim token in the keyed store (see the 11b.24 item).
+- **11b.18-CR-W5 — a Story 7.17 test fails on a busy CI machine.** `packages/bank-parsers/tests/work.test.ts`, "the right list, in the opposite order": the check of 5,000 lines has two
+  seconds by the clock (`OPEN_FILE_LIMITS.proofMs`), and the first, cold run went over. `main`'s run `52300276135` failed on it twice, on the commit whose PR run passed. Nothing of
+  11b.18 is in that package. ⚠ Not only a test: a real list checked on a busy server would be answered `limits` too. ⭐ Trigger: the next red run, or row `7-26`.
 - **Found in the second review round and FIXED: a connection that broke during a query ended the whole API process.** `createDb` listened for errors on idle clients only. Older than this
   story, and it applied to every query, not only to a COMMIT. `packages/domain/src/db.ts`; proved with a relay that cuts the real connection (`settings/lost-commit-answer.spec.ts`).
-- **11b.18-CR-W2 — when nobody can say whether one of these four settings was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for about a second. The
+- **11b.18-CR-W2 — when nobody can say whether one of these four settings was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for a few seconds (at most four). The
   API then says 503, writes no `_rolled_back` line, and logs the audit id. If the change was in fact undone, the log holds a line for a change that was never made; the settings row
   does not carry its id, which is how to tell. For the contribution amount it is the other way round: no event is written, and the change may stand. No job repairs either. ⭐ Trigger: the first such log line.
 

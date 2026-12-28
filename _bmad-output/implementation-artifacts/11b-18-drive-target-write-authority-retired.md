@@ -481,6 +481,16 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, 2026-12-28.
   - Bank masking and the contribution amount could say "your change was not saved" of a change that was. Their answer is now recorded in the write's own transaction too, and the
     older helper, `withOptionalIdempotency`, is gone.
   - "In progress" and an unknown transaction had no test. They have.
+- **⚠ PR #433 landed before its last fixes had an independent review** (BigDev: *"we didn't run independent review to the code fixes"*). The review of `9875fcdd4`, by two agents, then found 15
+  items; `2026-12-28-705`; fixed on the branch `story/11b-18-review-fixes`:
+  - A confirmed retry whose next read failed left the OLD switches in the form, and the next save undid the decision. The form now keeps the newest decision the page knows of, and the page
+    does not wait for that read, which could hang on "Saving…".
+  - A colleague who put the switches back after this person's lost save was not announced. The time of the record counts now, while a save is open.
+  - The page no longer guesses whose change it was. It names whoever the record names.
+  - The fields are closed while a save is on its way. "Saved" is said also when the next read answers 403.
+  - The contribution amount answered 500 for a saved change when every connection broke together: the request's own unused transaction was committed afterwards. It is ended first.
+  - Asking Postgres takes four seconds at most, and freeing a key two. In a bad outage they took 50 seconds, or for ever.
+  - Tests the review showed could not fail now can.
 - **The story does not wait for a screen reader** (`-704` item 3). It was not used; nothing here says it was.
 - **Left for later** (`deferred-work.md`): `11b.18-CR-W2`, nothing repairs an audit line whose outcome stayed unknown.
 
@@ -553,6 +563,8 @@ Against `f2c87d4a7`.
 - For `11b.18-CR-W1`: `apps/api/src/modules/nominee-bank-masking/handlers.ts`, `directory-publication/handlers.ts`, `pool-fixed-amount/handlers.ts`,
   `apps/api/tests/integration/pool-fixed-amount/fixed-amount.spec.ts`; `.decision-log.md` (`-704`)
 - Second review round: `packages/domain/src/db.ts`; new `apps/api/tests/integration/settings/lost-commit-answer.spec.ts`
+- After the review of the landed fixes (`33bdfa9fc..`): the same page, route, hook and server files again, with their tests; `packages/domain/src/idempotency/keyed-store.ts`;
+  `apps/api/src/middleware/error-mapping/index.ts` (a comment)
 
 ## Change Log
 
@@ -565,3 +577,4 @@ Against `f2c87d4a7`.
 | 2026-12-28 | 1.4 | Code review recorded seven open findings, two high and five medium. Story and sprint row moved from `review` to `in-progress`. |
 | 2026-12-28 | 1.5 | Addressed code review findings: 7 items resolved. `in-progress` → `review`. Five new sentences wait for BigDev; no screen reader was used. |
 | 2026-12-28 | 1.6 | `2026-12-28-704` (BigDev): the five sentences confirmed; three more settings settle a lost COMMIT answer; no screen-reader check. Second review round: 5 findings, all fixed. |
+| 2026-12-28 | 1.7 | PR #433 LANDED (`121023b2f..33bdfa9fc`; PR run `52297819677` 52/52; `main`'s run `52300276135` 51/52, twice, on a 7.17 timing test: `11b.18-CR-W5`). Independent review of the landed fixes: 15 items, fixed on a new branch (`-705`). The row stays `review`. |

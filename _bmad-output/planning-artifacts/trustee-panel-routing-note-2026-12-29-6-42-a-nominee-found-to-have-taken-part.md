@@ -1,5 +1,7 @@
 # Trustee Panel — a nominee found to have taken part, and the texts that go to whoever asked
 
+> **Status: RULED — relayed by BigDev 2026-12-29, Decision `2026-12-29-716` (Trustee-ratified, DR + KB): Q1 A, Q2 B, Q3 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, recorded 2026-12-29** (*"note sent"*; channel and time not recorded), as committed at `22bbef830`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here; a change now is a follow-up note. E4 run again when the sending was recorded: all as stated. The original status follows, unedited.
 >
 > **Status: WRITTEN 2026-12-29; ⛔ NOT sent, ⛔ NOT ruled.** Found in the code review of row `6-42-family-is-told-the-outcome-of-its-appeal`. It follows your answers of 25 and 28 December (Decisions `2026-12-25-649`, `2026-12-28-699`) and 7 October (`2026-10-07-293`). The words of no text change, so there is no new Hindi to read.
@@ -10,9 +12,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-29, Decision `2026-12-29-716` (Trustee-ratified, DR + KB)
 >
-> Nothing is recorded here yet.
+> Verbatim: *"by DR and KB / Q1 A, Q2 B, Q3 A"*
+>
+> All three are our suggestion, as put. ⚠ Not in the note and so not ruled: on a refused request with no appeal and no other request, staff cannot record whether someone is the person found, so Q2's wait does not end.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

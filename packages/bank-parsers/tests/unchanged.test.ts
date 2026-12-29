@@ -60,7 +60,7 @@ describe('readStatementFile answers as it did before Story 7.17', () => {
       const got = await readStatementFile({ bytes: file(), context: CONTEXT, passwords: async () => ['wrong', 'right'] });
       answers[name] =
         got.outcome === 'read'
-          ? `read ${got.entries.length}/${got.rejected.length} ${got.password ?? '-'} ${hashOf(got.entries.map(({ entry_id: _id, parser_version: _version, ...line }) => line))} ${hashOf(got.entries)}`
+          ? `read ${got.entries.length}/${got.rejected.length} ${got.password ?? '-'} ${hashOf(got.entries.map((e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== 'entry_id' && key !== 'parser_version'))))} ${hashOf(got.entries)}`
           : `${got.outcome} ${'reason' in got ? got.reason : ''}`.trim();
     }
     expect(READER_VERSION).toBe('table@2');

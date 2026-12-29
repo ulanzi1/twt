@@ -3612,3 +3612,10 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **The signup nominee, health and identity steps now scroll** (3.15a V5): the Save button could not be reached on a Pixel 9 before.
 4. **Field workers** (a volunteer or paid worker, ⛔ a member) gain four screens behind a switch that is off.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
+
+**Story 7.24 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-27-677`, `2026-12-29-713`; 2026-12-29, branch `story/7-24-accept-a-16-character-payment-number`):** friction goes down. No step, tap or question is added.
+1. **A member who paid by NEFT** can enter the 16-character number their bank gave them; it was refused before. Small letters, spaces at the ends and HDFC's four zeros are put right by the server.
+2. **Contribution page:** the box for the number is there as soon as an account is chosen. A family with no UPI ID had no box at all; with one, it came only after the UPI button was pressed. Entering the number is the same declared step as before (Story 8.4).
+3. **Both fee screens** say that a number looks wrong before anything is sent. Before, the member was told to try again and failed again. "Continue without paying" stays available.
+4. **A failed load** of the payment details shows "Try again" in place of a spinner that never ended.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

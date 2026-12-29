@@ -3,7 +3,7 @@ baseline_commit: 3dc7b5ffe
 ---
 # Story 6.42: A Family Is Told That There Is an Answer on Its Request
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.0 - 2026-12-29 by bmad-create-story; v1.1 - 2026-12-29 validated (bmad-create-story validate). Worktree `.claude/worktrees/6-42-answer-text`, branch
 `story/6-42-family-is-told-the-outcome-of-its-appeal` (its upstream is origin/main: push with an explicit refspec), on `main` = `3dc7b5ffe`.
@@ -159,10 +159,10 @@ benefit condition to check.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Before any code** (all ACs)
-  - [ ] 0.1 `git fetch origin`; check 13.9 is on `main` (or rebase onto it); re-check the NUMBERS in this file's header; check `ListAgents` and the other worktrees.
-  - [ ] 0.2 Put DL1–DL15 to BigDev with their costs, PQ1 and PQ2 (both the Panel's; BigDev says when they go, and the build does not wait). Put the go-live items at the end of Dev Notes to BigDev in the same message.
-  - [ ] 0.3 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code.
+- [x] **Task 0 — Before any code** (all ACs)
+  - [x] 0.1 `git fetch origin`; check 13.9 is on `main` (or rebase onto it); re-check the NUMBERS in this file's header; check `ListAgents` and the other worktrees.
+  - [x] 0.2 Put DL1–DL15 to BigDev with their costs, PQ1 and PQ2 (both the Panel's; BigDev says when they go, and the build does not wait). Put the go-live items at the end of Dev Notes to BigDev in the same message.
+  - [x] 0.3 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code.
 - [ ] **Task 1 — Words and templates** (AC7)
   - [ ] 1.1 `packages/i18n/locales/{en,hi}/claim.json`: `answer_sms.notice` with `{member1}{member2}` and `{helpline}`, plus `$comment.answer_sms` (the ruling; must match the DLT content byte for byte). Append only.
   - [ ] 1.2 A new sibling registry `apps/jobs/src/scheduler/claim-answer-sms-templates.ts` (copy `suspicion-notice-sms-templates.ts`'s shape): config keys `sms.dlt.template_id.claim_answer_notice.{hi,en}`, registered text with `{#var#}`, slots `[...MEMBER_BOX_SLOTS, HELPLINE]` (`HELPLINE` is local to the analog: declare it, `cbn`, ≤ 14), render through `t()`.
@@ -275,6 +275,7 @@ Claim texts live in `apps/jobs/src/scheduler/` with a sibling template registry 
 
 - 2026-12-29 (create-story): story written from the code and the rulings; no test run.
 - 2026-12-29 (validate): checked against the code, the rulings and the other branches; no test run.
+- 2026-12-29 (dev, Task 0): stacked on 13.9's tip `46cbe454b` (PR #437 open). BigDev's answers are `2026-12-29-711` (DL1–DL15 as proposed, DL7's gap to `deferred-work.md`, PQ2's A and PQ1's B as the interim, the text waits for Row 69 and row `6-41`). The Panel note is `trustee-panel-routing-note-2026-12-29-6-42-who-gets-the-answer-text.md`, SENT from `ec22c0ba1`, ⛔ ruled.
 
 ### File List
 

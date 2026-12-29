@@ -270,6 +270,8 @@ R1 and R2: both do what their finding asked; P1 and D1 are what is left of R1's 
 
 **Run on `f00033349`, PostgreSQL 16.16:** `ci:local` 44 of 45 green, the live-database job among them (domain 11,323, API 5,075, jobs 2,821, public 906). The unit job was red on three time limits in `bank-parsers`, which this story does not touch, and stopped at 25 of 34 tasks. Run again with `--continue`: 39 of 39 (admin 3,811). `bank-parsers` alone: 334 of 334. **No browser pass of these fixes**: the focus moves (P2, P4) are seen in jsdom only. A development database that applied `0269` before `f00033349` keeps the old guard: recreate it.
 
+**Browser pass of the fixes, later the same day** (it replaces "No browser pass of these fixes" above): the real page on the Vite dev server with every API answer stubbed, 12 legs, by mouse and by keyboard, in Chromium and WebKit: **48 of 48**. Control: the same script on the page before `f00033349` fails 44 of 48 (the four that pass are the "own approval" leg, which holds both ways). Not shown: the real API, a screen reader, a delivered code, a production build.
+
 ## Dev Notes
 
 ### The table
@@ -569,3 +571,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | 2026-12-29 | 2.2 | Addressed code review findings - 3 items resolved (R1 to R3). in-progress -> review. The fixes themselves are not reviewed. Not pushed. |
 | 2026-12-29 | 2.3 | Rebased onto main `d13a64aab`: migration `0269`, catalog 83. Checks run again, green. Status unchanged: review. Not pushed. |
 | 2026-12-29 | 2.4 | Second code review (`bmad-code-review`, three layers over three parts): D1 and P1 to P8 fixed (`f00033349`), X17 added (`-723`); fix diff reviewed twice. Full checks green but for the `bank-parsers` time limits (334 of 334 alone). Status unchanged: review. Not pushed. |
+| 2026-12-29 | 2.5 | Browser pass of the review fixes: 48 of 48 in Chromium and WebKit, stubbed server answers; the page before the fixes fails 44. No code changed. Status unchanged: review. Not pushed. |

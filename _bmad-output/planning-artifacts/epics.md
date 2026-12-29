@@ -5491,6 +5491,8 @@ So that no one person decides alone what every member is asked to pay.
 **Then** the story states what becomes of it, now that a real approval takes its place
 
 > *2026-12-29 (built, `2026-12-29-707`, `-708`):* a real approval takes the list's place; the picker, its route and its check are gone. A trustee enters a change (`POST …/admin/pool-fixed-amount/proposals/{first,standard,emergency}`), a different one approves it, any of them withdraws it; one waits at a time. Migration `0269` holds the same rules in the database. A newly approved amount cancels every one planned after it.
+>
+> ⭐ **2026-12-30 — LANDED on `main`** (PR #440; row `done`; story v2.7; `2026-12-27-673`, `2026-12-29-707`, `-708`, `-723`). Changed by the code review: a lost send throws nothing away, a change taken away under an open question is said, and the database closes no change as expired or overtaken unless it is true. Nothing is deployed.
 
 ### Story 7.22: Polls on the Trust's Choices, Approved by a Trustee, with Results Members Can See `[GOVERNANCE / SURFACE]`
 

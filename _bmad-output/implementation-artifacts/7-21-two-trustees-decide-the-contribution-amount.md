@@ -4,7 +4,7 @@ baseline_commit: 3dc7b5ffe
 
 # Story 7.21: Two trustees decide the contribution amount `[GOVERNANCE]`
 
-Status: review
+Status: done
 
 <!--
 v1.0 (2026-12-29) - CREATED by bmad-create-story 7.21 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-21-two-trustees,
@@ -575,3 +575,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | 2026-12-29 | 2.4 | Second code review (`bmad-code-review`, three layers over three parts): D1 and P1 to P8 fixed (`f00033349`), X17 added (`-723`); fix diff reviewed twice. Full checks green but for the `bank-parsers` time limits (334 of 334 alone). Status unchanged: review. Not pushed. |
 | 2026-12-29 | 2.5 | Browser pass of the review fixes: 48 of 48 in Chromium and WebKit, stubbed server answers; the page before the fixes fails 44. No code changed. Status unchanged: review. Not pushed. |
 | 2026-12-29 | 2.6 | Tests for the review's second-round changes, and PRD FR-15 relabelled (`b03d29786`). No product code changed. Status unchanged: review. |
+| 2026-12-30 | 2.7 | LANDED on `main`: PR #440, fast-forward `d13a64aab..5ecb5a17f`, 23 commits, `scripts/land.sh 440`. `ci.yml` on the PR tip run `52583275006`, 53/53 on attempt 1; `main`'s own run `52586430781`, 53/53 on attempt 1. review -> done. Nothing is deployed. |

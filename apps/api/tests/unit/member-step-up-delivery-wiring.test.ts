@@ -21,6 +21,11 @@ const IDS: Readonly<Record<string, string>> = {
   'sms.dlt.template_id.otp_login': '64b0c0ffee0123456789a015',
   'sms.dlt.template_id.otp_step_up': '64b0c0ffee0123456789a016',
 };
+/** Story 6.41 — the helpline's two ids: ⛔ in `IDS`, so every production boot in this file starts WITHOUT them. */
+const HELPLINE_IDS: Readonly<Record<string, string>> = {
+  'sms.dlt.template_id.otp_helpline.hi': '64b0c0ffee0123456789a031',
+  'sms.dlt.template_id.otp_helpline.en': '64b0c0ffee0123456789a032',
+};
 const ids = async (key: string): Promise<string> => IDS[key] ?? '';
 
 function cfg(over: Partial<ApiConfig['sms']> & { nodeEnv?: string } = {}): ApiConfig {
@@ -60,7 +65,9 @@ const respond = (status: number, body: unknown): SmsFetchResponse => ({
 
 /** A MSG91 template version whose text is the registry's gateway form (a PASS) — overridable. */
 function versionFor(templateId: string, over: Record<string, unknown> = {}) {
-  const template = templateId === IDS['sms.dlt.template_id.otp_login'] ? OTP_DLT_TEMPLATE_REGISTRY.login : OTP_DLT_TEMPLATE_REGISTRY.step_up;
+  // Looked up by the id's own config key, ⛔ a two-way guess (Story 6.41).
+  const configKey = Object.entries({ ...IDS, ...HELPLINE_IDS }).find(([, id]) => id === templateId)?.[0];
+  const template = Object.values(OTP_DLT_TEMPLATE_REGISTRY).find((t) => t.dltTemplateIdConfigKey === configKey) ?? OTP_DLT_TEMPLATE_REGISTRY.step_up;
   return {
     template_data: toGatewayTemplate(template.contentTemplate, template.slots),
     DLT_ID: '1107161234567890123',
@@ -283,6 +290,38 @@ describe('buildMemberStepUpDelivery (Story 5.9, Task 5; Story 6.37 AC8)', () => 
       expect(calls.read).toBe(reads);
       expect(l.error.filter((e) => e.includes('runtime re-check (content_mismatch)'))).toHaveLength(1);
       expect(calls.flow).toBe(5);
+    });
+  });
+
+  describe('⭐ Story 6.41 — the helpline\'s two templates never touch a login', () => {
+    it.each(['helpline_hi', 'helpline_en'] as const)('unset ⇒ production STARTS with ⛔ error line and ⛔ extra read; only a send with %s is refused (no_delivery_target)', async (template) => {
+      await withEnv({ SMS_GATEWAY_API_KEY: 'live-key' }, async () => {
+        const { fetchImpl, calls } = msg91();
+        const l = lines();
+        const port = await buildMemberStepUpDelivery(cfg(), enc, db, ids, { fetchImpl, log: l.log });
+        expect(l.error).toEqual([]);
+        expect(calls.read).toBe(2);
+        await expect(port.deliver({ ...login, template })).rejects.toMatchObject({ errorClass: 'no_delivery_target' });
+        expect(calls.flow).toBe(0);
+        expect(await port.deliver(login)).toMatchObject({ status: 'accepted' });
+      });
+    });
+
+    it('a fault on template 31 is logged under ITS OWN key, ⛔ the step-up one\'s; the code is still sent', async () => {
+      await withEnv({ SMS_GATEWAY_API_KEY: 'live-key' }, async () => {
+        const bad = HELPLINE_IDS['sms.dlt.template_id.otp_helpline.hi']!;
+        const { fetchImpl, calls } = msg91((id) =>
+          Promise.resolve(respond(200, { status: 'success', data: [versionFor(id, id === bad ? { template_data: 'another text ##otp##' } : {})] })),
+        );
+        const l = lines();
+        const port = await buildMemberStepUpDelivery(cfg(), enc, db, async (k) => IDS[k] ?? HELPLINE_IDS[k] ?? '', { fetchImpl, log: l.log });
+        expect(await port.deliver({ ...login, template: 'helpline_hi' })).toMatchObject({ status: 'accepted' });
+        await new Promise((r) => setTimeout(r, 0));
+        expect((calls.bodies[0] as { template_id: string }).template_id).toBe(bad);
+        expect(l.error).toHaveLength(1);
+        expect(l.error[0]).toContain('sms.dlt.template_id.otp_helpline.hi did not pass a runtime re-check (content_mismatch)');
+        expect(l.error[0]).not.toContain('otp_step_up');
+      });
     });
   });
 

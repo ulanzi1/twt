@@ -302,5 +302,15 @@
   "peer_request.date_unsaved": "You typed a date but did not save it. Press “Save the date”, or clear it.",
   "peer_request.date_clear": "Clear the date",
   "$comment.answer_sms": "Story 6.42 (`2026-12-28-699` Q1 A / Q2 A, Trustee-ratified; `2026-12-29-712`): answer_sms.notice is the one text a family gets each time its request for support is approved or refused, and when a review is answered. The same words for every answer: it says that there is one, not what it is. BOTH languages are the Trustee Panel's words, byte for byte; {member1}{member2} are the deceased member's name in two boxes, {helpline} the Pariwar's helpline number. It must equal the text registered on the DLT sheet (templates 29 and 30); other words go back to the Panel first (`2026-10-17-349`).",
-  "answer_sms.notice": "There is an answer on the request for support for {member1}{member2}. Please open the app or call the helpline {helpline}."
+  "answer_sms.notice": "There is an answer on the request for support for {member1}{member2}. Please open the app or call the helpline {helpline}.",
+  "$comment.helpline_refusal_words": "Story 6.41 (`2026-12-28-698` items 1 to 3, Trustee-ratified). appeal.reason_*: the first sentence, up to the full stop, of the approved appeal.refused_* line it is cut from; shown above the review line while a review is going on (both lapse lines start with the same sentence). If a parent line changes, change it here too. appeal_helpline.short_line: what the helpline reads to every caller before a code, whatever the refusal was for. prefile_helpline.*: read before filing, only when the Trust's records show a problem: general to any caller; one of joining_fee / joining_wait / lapse after a code to the nominee's mobile, and always after it. The six helpline lines are the Trustee Panel's, byte for byte, in BOTH languages; other words go back to the Panel first.",
+  "appeal.reason_not_member": "This claim was not approved: the person was not a member of the Trust when they died.",
+  "appeal.reason_within_wait": "This claim was not approved: the person had not yet completed the waiting period after joining when they died.",
+  "appeal.reason_lapsed": "This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid.",
+  "appeal_helpline.short_line": "This request for support was not approved. We can tell the reason only to the person who made the request. Please ask them to call us.",
+  "prefile_helpline.general": "We can file this request for support now. Our officers will need to check some details of the membership. Please do file the request.",
+  "prefile_helpline.joining_fee": "Our records do not show that {member}'s joining fee reached us before they died.",
+  "prefile_helpline.joining_wait": "Our records show that the waiting period after joining was not over when {member} died.",
+  "prefile_helpline.lapse": "Our records show that {member}'s membership had lapsed before they died, because the membership fee was not paid.",
+  "prefile_helpline.always": "Our records may be wrong, and our officers will check them. You can still file this request now, and we ask you to do so."
 }

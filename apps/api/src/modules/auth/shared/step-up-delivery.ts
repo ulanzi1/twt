@@ -24,6 +24,13 @@ import { getLogger } from '@twt/logger';
 /** The OTP delivery intent — selects the per-intent mobile-resolution path AND the OTP DLT template. */
 export type StepUpOtpIntent = 'login' | 'step_up';
 
+/**
+ * The texts a code sent to a caller-supplied number may carry instead of the login one: the step-up text (the claim handover's 3-minute code)
+ * and ⭐ Story 6.41 — the helpline's, one per language (a caller reads that code back to the operator, so its text ⛔ says "Do not share").
+ */
+export const LOGIN_TEMPLATE_OVERRIDES = ['step_up', 'helpline_hi', 'helpline_en'] as const;
+export type LoginTemplateOverride = (typeof LOGIN_TEMPLATE_OVERRIDES)[number];
+
 /** The fields every OTP delivery carries, regardless of intent. */
 interface StepUpOtpDeliveryCommon {
   /** The plaintext OTP — delivered to the actor, NEVER persisted (only its hash is) / logged / audited. */
@@ -53,9 +60,9 @@ export type StepUpOtpDelivery =
        * Story 6.34 TV9 (`2026-10-12-322` C4) — selects the step-up OTP TEXT for a code minted in the 3-minute
        * `step_up` pool but delivered to a caller-supplied number (the claim handover): the text then says
        * "Valid 3 min", as the code lives. It selects the TEMPLATE only — the recipient path still follows
-       * `intent`. One-way: only `'step_up'`, only on `login` ⇒ a 3-minute code can never carry the 5-minute text.
+       * `intent`. One-way: only on `login` ⇒ a 3-minute code can never carry the 5-minute text. ⭐ Story 6.41 adds the two helpline texts.
        */
-      readonly template?: Extract<StepUpOtpIntent, 'step_up'>;
+      readonly template?: LoginTemplateOverride;
     })
   | (StepUpOtpDeliveryCommon & {
       readonly intent: 'step_up';

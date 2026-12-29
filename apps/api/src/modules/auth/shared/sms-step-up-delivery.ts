@@ -61,6 +61,7 @@ import { ids, waOptIn, type Db } from '@twt/domain';
 import type { EncryptionDeps } from '../../../context.js';
 import { decryptMobile } from './mobile-index.js';
 import {
+  LOGIN_TEMPLATE_OVERRIDES,
   StepUpDeliveryError,
   type StepUpDeliveryResult,
   type StepUpOtpDelivery,
@@ -137,9 +138,9 @@ function assertPayloadShape(payload: StepUpOtpDelivery): void {
     if (bag.pariwarId != null) {
       throw new StepUpDeliveryError('invalid_payload', 'login intent must not carry pariwarId');
     }
-    // Story 6.34 TV9 (`-322` C4): the only template override is `'step_up'` — ⛔ any other value.
-    if (bag.template !== undefined && bag.template !== 'step_up') {
-      throw new StepUpDeliveryError('invalid_payload', "login intent's template may only be 'step_up'");
+    // Story 6.34 TV9 (`-322` C4), Story 6.41: exactly the listed overrides — ⛔ any other value.
+    if (bag.template !== undefined && !(LOGIN_TEMPLATE_OVERRIDES as readonly unknown[]).includes(bag.template)) {
+      throw new StepUpDeliveryError('invalid_payload', `login intent's template may only be one of ${LOGIN_TEMPLATE_OVERRIDES.join(', ')}`);
     }
     if (typeof bag.resolvedMobile !== 'string' || bag.resolvedMobile.trim() === '') {
       throw new StepUpDeliveryError('no_delivery_target', 'login intent requires a resolvedMobile');
@@ -191,8 +192,8 @@ export function createSmsDltStepUpDelivery(deps: SmsDltStepUpDeliveryDeps): Step
         const to = await resolveRecipient(payload);
 
         // Select the per-intent OTP DLT template + resolve its TRAI id from the global NAME pointer at send time.
-        // Story 6.34 TV9: a `login` payload may select the step-up TEXT (the claim handover's 3-minute code); the
-        // recipient above still followed `intent`.
+        // Story 6.34 TV9: a `login` payload may select the step-up TEXT (the claim handover's 3-minute code), or a helpline one (Story 6.41);
+        // the recipient above still followed `intent`.
         const template = resolveOtpTemplate(payload.template ?? payload.intent);
         const resolvedId = await deps.resolveConfig(template.dltTemplateIdConfigKey);
         if (!resolvedId || resolvedId.trim() === '') {

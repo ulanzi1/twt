@@ -302,5 +302,15 @@
   "peer_request.date_unsaved": "आपने तारीख लिखी पर सहेजी नहीं। “तारीख सहेजें” दबाएँ, या उसे मिटा दें।",
   "peer_request.date_clear": "तारीख मिटाएँ",
   "$comment.answer_sms": "Story 6.42 (`2026-12-28-699` Q1 A / Q2 A, Trustee-ratified; `2026-12-29-712`): answer_sms.notice is the one text a family gets each time its request for support is approved or refused, and when a review is answered. The same words for every answer: it says that there is one, not what it is. BOTH languages are the Trustee Panel's words, byte for byte; {member1}{member2} are the deceased member's name in two boxes, {helpline} the Pariwar's helpline number. It must equal the text registered on the DLT sheet (templates 29 and 30); other words go back to the Panel first (`2026-10-17-349`).",
-  "answer_sms.notice": "{member1}{member2} के लिए किए गए सहायता के अनुरोध पर हमारा उत्तर आ गया है। कृपया ऐप खोलें या हेल्पलाइन {helpline} पर कॉल करें।"
+  "answer_sms.notice": "{member1}{member2} के लिए किए गए सहायता के अनुरोध पर हमारा उत्तर आ गया है। कृपया ऐप खोलें या हेल्पलाइन {helpline} पर कॉल करें।",
+  "$comment.helpline_refusal_words": "Story 6.41 (`2026-12-28-698` items 1 to 3, Trustee-ratified). appeal.reason_*: the first sentence, up to the full stop, of the approved appeal.refused_* line it is cut from; shown above the review line while a review is going on (both lapse lines start with the same sentence). If a parent line changes, change it here too. appeal_helpline.short_line: what the helpline reads to every caller before a code, whatever the refusal was for. prefile_helpline.*: read before filing, only when the Trust's records show a problem: general to any caller; one of joining_fee / joining_wait / lapse after a code to the nominee's mobile, and always after it. The six helpline lines are the Trustee Panel's, byte for byte, in BOTH languages; other words go back to the Panel first.",
+  "appeal.reason_not_member": "यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय वे ट्रस्ट के सदस्य नहीं थे।",
+  "appeal.reason_within_wait": "यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय तक सदस्य बनने के बाद की उनकी प्रतीक्षा अवधि पूरी नहीं हुई थी।",
+  "appeal.reason_lapsed": "यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी।",
+  "appeal_helpline.short_line": "सहायता का यह अनुरोध स्वीकृत नहीं हुआ। इसका कारण हम केवल उसी व्यक्ति को बता सकते हैं जिसने यह अनुरोध किया है। कृपया उनसे कहें कि वे हमें कॉल करें।",
+  "prefile_helpline.general": "हम सहायता का यह अनुरोध अभी दर्ज कर सकते हैं। हमारे अधिकारियों को सदस्यता की कुछ जानकारी जाँचनी होगी। कृपया अनुरोध ज़रूर दर्ज करें।",
+  "prefile_helpline.joining_fee": "हमारे रिकॉर्ड में यह नहीं दिखता कि {member} का सदस्य बनने का शुल्क उनकी मृत्यु से पहले हमें मिला था।",
+  "prefile_helpline.joining_wait": "हमारे रिकॉर्ड के अनुसार, {member} की मृत्यु के समय सदस्य बनने के बाद की प्रतीक्षा अवधि पूरी नहीं हुई थी।",
+  "prefile_helpline.lapse": "हमारे रिकॉर्ड के अनुसार, सदस्यता शुल्क न देने के कारण {member} की सदस्यता उनकी मृत्यु से पहले समाप्त हो चुकी थी।",
+  "prefile_helpline.always": "हमारे रिकॉर्ड में भूल हो सकती है, और हमारे अधिकारी इसकी जाँच करेंगे। आप यह अनुरोध अभी भी दर्ज कर सकते हैं, और हमारा आग्रह है कि आप इसे दर्ज करें।"
 }

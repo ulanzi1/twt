@@ -1,6 +1,6 @@
 // The registration sheet's OTP rows — Story 6.34 (AC7; TV3 / TV8 / TV13). The claim texts' rows are proved by their own
 // lockstep tests (`claim-correction-sms-templates.test.ts`, `suspicion-notice-sms-templates.test.ts`); this file proves
-// templates 15 / 16 — the login and step-up OTP, whose registry lives in `@twt/channels` (⛔ `@twt/i18n` there, so ⛔
+// templates 15 / 16 — the login and step-up OTP — and 31 / 32, the helpline's code (Story 6.41), whose registry lives in `@twt/channels` (⛔ `@twt/i18n` there, so ⛔
 // lockstep test of its own reads the sheet): each row, found by its config key, lists the ONE numeric slot, its MSG91
 // form, and the sheet carries the registered text byte for byte.
 
@@ -15,9 +15,13 @@ import { expectRegisteredTextRow, msg91Form, sheetRowByConfigKey } from './_dlt-
 const OTP_ROWS: ReadonlyArray<{ intent: OtpIntent; number: number }> = [
   { intent: 'login', number: 15 },
   { intent: 'step_up', number: 16 },
+  { intent: 'helpline_hi', number: 31 },
+  { intent: 'helpline_en', number: 32 },
 ];
+/** The language of each OTP text: login and step-up are English only (`-322` C5); the helpline's code has one each (Story 6.41). */
+const OTP_LOCALE: Readonly<Record<OtpIntent, 'hi' | 'en'>> = { login: 'en', step_up: 'en', helpline_hi: 'hi', helpline_en: 'en' };
 
-describe('the registration sheet — the OTP templates 15 / 16 (Story 6.34 AC7)', () => {
+describe('the registration sheet — the OTP templates 15 / 16 (Story 6.34 AC7) and 31 / 32 (Story 6.41)', () => {
   it.each(OTP_ROWS)('⭐ $intent — row $number lists numeric, in order, and the MSG91 `##otp##` form', ({ intent, number }) => {
     const template = OTP_DLT_TEMPLATE_REGISTRY[intent];
     const row = sheetRowByConfigKey(template.dltTemplateIdConfigKey);
@@ -32,7 +36,7 @@ describe('the registration sheet — the OTP templates 15 / 16 (Story 6.34 AC7)'
   });
 });
 
-/** Every registered template 1–16, from its OWN registry (⛔ a transcribed list). */
+/** Every registered template 1–16, and 31 / 32, from its OWN registry (⛔ a transcribed list). */
 const EVERY_TEMPLATE: ReadonlyArray<{ configKey: string; locale: 'hi' | 'en'; text: string; slots: readonly DltSlot[] }> = [
   ...Object.values(CLAIM_CORRECTION_SMS_TEMPLATES).flatMap((byLocale) =>
     (['hi', 'en'] as const).map((locale) => ({
@@ -58,7 +62,7 @@ const EVERY_TEMPLATE: ReadonlyArray<{ configKey: string; locale: 'hi' | 'en'; te
   })),
   ...OTP_ROWS.map(({ intent }) => ({
     configKey: OTP_DLT_TEMPLATE_REGISTRY[intent].dltTemplateIdConfigKey,
-    locale: 'en' as const,
+    locale: OTP_LOCALE[intent],
     text: OTP_DLT_TEMPLATE_REGISTRY[intent].contentTemplate,
     slots: OTP_DLT_TEMPLATE_REGISTRY[intent].slots,
   })),
@@ -72,10 +76,11 @@ const EVERY_TEMPLATE: ReadonlyArray<{ configKey: string; locale: 'hi' | 'en'; te
  */
 const UNICODE_ENGLISH = new Set<string>();
 
-describe('the gateway form — every template 1–16 (Story 6.37 AC6)', () => {
-  it('covers sixteen distinct sheet rows', () => {
+describe('the gateway form — every template 1–16, 31 and 32 (Story 6.37 AC6; Story 6.41)', () => {
+  // ⛔ A bare count: 17–30 have lockstep tests of their own.
+  it('covers these eighteen distinct sheet rows: 1–16, 31 and 32', () => {
     const numbers = EVERY_TEMPLATE.map((t) => sheetRowByConfigKey(t.configKey).number).sort((a, b) => a - b);
-    expect(numbers).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    expect(numbers).toEqual([...Array.from({ length: 16 }, (_, i) => i + 1), 31, 32]);
   });
 
   it.each(EVERY_TEMPLATE)('⭐ $configKey — toGatewayTemplate equals the sheet\'s MSG91 column AND the sheet test\'s msg91Form', (t) => {

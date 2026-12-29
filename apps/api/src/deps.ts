@@ -20,6 +20,7 @@ import {
   MSG91_PREFLIGHT_FAULT_TTL_MS,
   MSG91_PREFLIGHT_TRANSIENT_TTL_MS,
   MSG91_PREFLIGHT_PASS_TTL_MS,
+  OTP_DLT_TEMPLATE_REGISTRY,
   resolveOtpTemplate,
   type Msg91PreflightObservation,
   type Msg91PreflightResult,
@@ -375,9 +376,9 @@ export async function buildMemberStepUpDelivery(
   const describe = (verdict: Exclude<Msg91PreflightResult, { ok: true }>): string =>
     verdict.transient && verdict.cause !== undefined ? `${verdict.reason}: ${verdict.cause}` : verdict.reason;
   // Named by the TEMPLATE the entry is (⛔ by the boot-time id — the adapter re-resolves the id at every send, so a rotated id
-  // would be mis-named).
+  // would be mis-named). ⭐ Story 6.41 — looked up in the registry: a two-way test would log a helpline text's fault as the step-up one's.
   const configKeyOf = (entry: { readonly text: string }): string =>
-    resolveOtpTemplate(entry.text === resolveOtpTemplate('login').contentTemplate ? 'login' : 'step_up').dltTemplateIdConfigKey;
+    Object.values(OTP_DLT_TEMPLATE_REGISTRY).find((t) => t.contentTemplate === entry.text)?.dltTemplateIdConfigKey ?? 'an unregistered OTP text';
   // MG5 — at RUNTIME a non-pass is reported where it is COMPUTED (round 2 P11): once per fresh read — ⛔ on every OTP served
   // from the cache — and a transient that falls back to a stale pass is reported too (the memo then answers that pass).
   let booted = false;
@@ -407,7 +408,8 @@ export async function buildMemberStepUpDelivery(
     transientTtlMs: MSG91_PREFLIGHT_TRANSIENT_TTL_MS,
   });
 
-  // The BOOT pre-flight (MG5) — both templates, awaited.
+  // The BOOT pre-flight (MG5) — both templates, awaited. ⛔ The helpline's two (Story 6.41, `2026-12-30-726` item 15): without them only the helpline's
+  // code is off, so they must never stop — or delay — the start of every login.
   for (const intent of ['login', 'step_up'] as const) {
     const template = resolveOtpTemplate(intent);
     const id = intent === 'login' ? loginTemplateId : stepUpTemplateId;

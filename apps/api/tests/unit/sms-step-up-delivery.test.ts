@@ -20,7 +20,7 @@ import type { SmsFetchLike, SmsGatewayMessage, SmsMessagingHandle } from '@twt/c
 
 // Dynamic value import — a STATIC `@twt/channels` value import pulls in `@twt/domain` before the mock var is
 // initialized (vi.mock is hoisted above it), so load it after the mock is registered.
-const { createSmsAppClient, SmsSendError } = await import('@twt/channels');
+const { createSmsAppClient, renderOtpBody, resolveOtpTemplate, SmsSendError } = await import('@twt/channels');
 const { createSmsDltStepUpDelivery } = await import('../../src/modules/auth/shared/sms-step-up-delivery.js');
 const { StepUpDeliveryError } = await import('../../src/modules/auth/shared/step-up-delivery.js');
 const { buildEncryptionDeps } = await import('../../src/deps.js');
@@ -36,6 +36,8 @@ const CODE = '048213';
 const TEMPLATE_IDS: Readonly<Record<string, string>> = {
   'sms.dlt.template_id.otp_login': '64b0c0ffee0123456789a015',
   'sms.dlt.template_id.otp_step_up': '64b0c0ffee0123456789a016',
+  'sms.dlt.template_id.otp_helpline.hi': '64b0c0ffee0123456789a031',
+  'sms.dlt.template_id.otp_helpline.en': '64b0c0ffee0123456789a032',
 };
 
 /** A fake gateway handle: records every send; can be primed to throw a specific error. */
@@ -145,7 +147,21 @@ describe('createSmsDltStepUpDelivery (Story 5.9)', () => {
       expect(getMemberMobileCiphertext).not.toHaveBeenCalled();
     });
 
-    it.each([['login'], ['otp_step_up'], [null]])("⛔ template %s on a login payload ⇒ invalid_payload (only 'step_up'), ⛔ send", async (template) => {
+    // Story 6.41 — the helpline's code: the same caller-supplied number, its own text per language.
+    it.each([
+      ['helpline_hi', '64b0c0ffee0123456789a031'],
+      ['helpline_en', '64b0c0ffee0123456789a032'],
+    ] as const)('⭐ Story 6.41 — template %s sends that language\'s helpline text to the SAME number, ⛔ decrypt', async (template, id) => {
+      const gw = fakeMessaging();
+      const result = await makeAdapter(gw.messaging).deliver(loginPayload({ template } as Partial<StepUpOtpDelivery>));
+      expect(result.status).toBe('accepted');
+      expect(gw.sent[0]?.templateId).toBe(id);
+      expect(gw.sent[0]?.to).toBe(LOGIN_MOBILE);
+      expect(gw.sent[0]?.body).toBe(renderOtpBody(resolveOtpTemplate(template), CODE));
+      expect(getMemberMobileCiphertext).not.toHaveBeenCalled();
+    });
+
+    it.each([['login'], ['otp_step_up'], ['helpline'], [null]])("⛔ template %s on a login payload ⇒ invalid_payload (only the listed ones), ⛔ send", async (template) => {
       const gw = fakeMessaging();
       await expect(
         makeAdapter(gw.messaging).deliver(loginPayload({ template } as unknown as Partial<StepUpOtpDelivery>)),
@@ -153,7 +169,7 @@ describe('createSmsDltStepUpDelivery (Story 5.9)', () => {
       expect(gw.sent).toHaveLength(0);
     });
 
-    it.each(['step_up', 'login'])("⛔ any template on a step_up payload (%s) ⇒ invalid_payload — one-way, ⛔ send", async (template) => {
+    it.each(['step_up', 'login', 'helpline_hi'])("⛔ any template on a step_up payload (%s) ⇒ invalid_payload — one-way, ⛔ send", async (template) => {
       getMemberMobileCiphertext.mockResolvedValue(await encryptMobile(STEP_UP_MOBILE, enc));
       const gw = fakeMessaging();
       await expect(

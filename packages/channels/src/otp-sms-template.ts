@@ -11,6 +11,11 @@
 // NAME pointer + TTL wording (login 5 min, step-up 3 min — the committed TTLs, R2). A category ABSENT here is
 // not OTP-eligible; the two intents are the whole v1 set.
 //
+// ── ⭐ Story 6.41 — the helpline's code, one template per language (`2026-12-30-726` items 4, 12, 15, 17) ─────────────────
+// `helpline_hi` / `helpline_en` (sheet templates 31 / 32) carry the code a caller reads back to the operator: "Do not share" would be wrong
+// there. The operator picks the language. ⚠ OPTIONAL in production, ⛔ like the two above: the API's boot check and the jobs pre-flight
+// (`sms-otp-preflight.ts`) name login and step_up ONLY, so a missing helpline id never stops a login; the send itself then answers 503.
+//
 // ── Credential NAMEs, never values (AI-4-3(c)) ────────────────────────────────────────────────────────
 // This registry stores the CONFIG-KEY NAME pointer (`dltTemplateIdConfigKey`), NEVER the TRAI-assigned
 // template id itself — the composition/deps layer resolves the NAME → the real id from global config /
@@ -30,8 +35,8 @@
 
 import { DLT_VAR, type DltSlot } from './dlt-variables.js';
 
-/** The OTP delivery intent — selects one of the two separately-registered OTP DLT templates. */
-export type OtpIntent = 'login' | 'step_up';
+/** The OTP text — selects one of the separately-registered OTP DLT templates. */
+export type OtpIntent = 'login' | 'step_up' | 'helpline_hi' | 'helpline_en';
 
 /** One registered OTP DLT-transactional template (per intent). */
 export interface OtpDltTemplate {
@@ -59,9 +64,9 @@ const OTP_VAR_SLOT = DLT_VAR;
 const OTP_SLOTS: readonly DltSlot[] = [{ name: 'otp', type: 'numeric', maxLength: 6, label: 'OTP code' }];
 
 /**
- * The v1 OTP DLT template registry — TWO separately-registered templates keyed by intent (BigDev
- * 2026-07-07). Each carries its own NAME pointer + committed TTL wording (login 5 min, step-up 3 min — R2).
- * Typed as a TOTAL map over `OtpIntent` so a missing intent is a compile error (both are always present).
+ * The OTP DLT template registry — separately-registered templates keyed by intent (BigDev 2026-07-07; the helpline's two, Story 6.41).
+ * Each carries its own NAME pointer + committed TTL wording (login 5 min, step-up 3 min — R2; the helpline's code 5 min).
+ * Typed as a TOTAL map over `OtpIntent` so a missing intent is a compile error (all are always present).
  */
 export const OTP_DLT_TEMPLATE_REGISTRY: Readonly<Record<OtpIntent, OtpDltTemplate>> = {
   login: {
@@ -73,6 +78,18 @@ export const OTP_DLT_TEMPLATE_REGISTRY: Readonly<Record<OtpIntent, OtpDltTemplat
   step_up: {
     dltTemplateIdConfigKey: 'sms.dlt.template_id.otp_step_up',
     contentTemplate: `${OTP_VAR_SLOT} is your TWT verification code. Valid 3 min. Do not share.`,
+    version: 1,
+    slots: OTP_SLOTS,
+  },
+  helpline_hi: {
+    dltTemplateIdConfigKey: 'sms.dlt.template_id.otp_helpline.hi',
+    contentTemplate: `TWT: हेल्पलाइन से आपकी बातचीत का कोड ${OTP_VAR_SLOT} है। इसे केवल उसी कॉल पर बताएँ। कॉल आपने नहीं की, तो किसी को न बताएँ। 5 मिनट तक मान्य।`,
+    version: 1,
+    slots: OTP_SLOTS,
+  },
+  helpline_en: {
+    dltTemplateIdConfigKey: 'sms.dlt.template_id.otp_helpline.en',
+    contentTemplate: `TWT: ${OTP_VAR_SLOT} is the code for your call with our helpline. Tell it to the helpline on that call. If you did not call us, tell nobody. Valid 5 min.`,
     version: 1,
     slots: OTP_SLOTS,
   },

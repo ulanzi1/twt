@@ -30,18 +30,20 @@ export async function requestOtp(
   deps: AppDeps,
   intent: MemberOtpIntent,
   mobileBlindIndex: string,
-  opts: { memberId?: string | null; actionContext?: string | null } = {},
+  // `ttlMs` (Story 6.41): a purpose whose text promises another lifetime than its pool's. Absent ⇒ the pool's own.
+  opts: { memberId?: string | null; actionContext?: string | null; ttlMs?: number } = {},
 ): Promise<RequestedOtp> {
   const now = deps.clock();
   await repo.invalidateLiveOtps(deps.pool, mobileBlindIndex, intent, now);
   const code = generateOtp();
   const otpHash = hashOtp(code);
   const ttlMs =
-    intent === 'login'
+    opts.ttlMs ??
+    (intent === 'login'
       ? deps.config.loginOtpTtlMs
       : intent === 'data_export_delivery'
         ? deps.config.dataExportDeliveryOtpTtlMs
-        : deps.config.stepUpOtpTtlMs;
+        : deps.config.stepUpOtpTtlMs);
   const expiresAt = new Date(now.getTime() + ttlMs);
   await repo.insertMemberOtp(deps.pool, {
     mobileBlindIndex,

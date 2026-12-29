@@ -20,6 +20,7 @@
 // is never a reason to narrow a ruled scope. This test is what makes that rule fire on a future copy
 // edit rather than on a bill.
 
+import { renderOtpBody, resolveOtpTemplate } from '@twt/channels';
 import { CONTRIBUTION_LOOP_I18N_NAMESPACE } from '@twt/contracts';
 import { DEFAULT_LOCALE, formatCurrency, t, type Locale } from '@twt/i18n';
 import { describe, expect, it } from 'vitest';
@@ -290,5 +291,15 @@ describe('the answer text (Story 6.42)', () => {
     expect(length('अ'.repeat(19))).toBe(typical);
     expect(length('अ'.repeat(60))).toBe(longest);
     expect([typical, longest].map((n) => Math.ceil(n / 67))).toEqual([2, 3]);
+  });
+});
+
+// Story 6.41 — templates 31 and 32: the helpline's code. The one variable is six digits, so the English stays GSM-7.
+describe('the helpline code (Story 6.41)', () => {
+  it.each([
+    ['helpline_hi', 'UCS-2', 129, 2],
+    ['helpline_en', 'GSM-7', 144, 1],
+  ] as const)('%s: %s, %i characters, %i part(s)', (intent, encoding, units, segments) => {
+    expect(measure(renderOtpBody(resolveOtpTemplate(intent), '048213'))).toEqual({ encoding, units, segments });
   });
 });

@@ -169,6 +169,10 @@ export * from './suspicion-notice.js';
 // Story 6.42 — the ANSWER NOTICE's domain half: the one definition of an answer, the due selector, the claim-row lock and its re-check, the
 // hold park, the give-up and the notice row's claim / finalise. A WRITE module; ⛔ nothing here decrypts.
 export * from './answer-notice.js';
+// Story 6.41 — who the claimant of a request is now (shared by the answer notice and the helpline's code), and what the records say before a family files. READ
+// modules; ⛔ nothing here decrypts.
+export * from './claimant-recipient.js';
+export * from './prefile-outlook.js';
 // Story 6.27c — the neighbours' text: the detail grammar, the locked begin, the replacement, the sweep's reads (`-311` PM1 / PM4 / PM5).
 export * from './peer-mesh-request.js';
 // Story 6.31 — the neighbours' WhatsApp reminder: the locked begin, the marker, the finalise / park, the sweep's reads (0171).

@@ -156,3 +156,19 @@ export function memberClaimHandoverVerifyThrottle(deps: AppDeps): preHandlerHook
     return memberId ? `claim-handover-verify:${memberId}` : request.ip;
   });
 }
+
+/** The claim or member id in the path, LOWER-CASED as the code's own key is: another spelling of the same id must ⛔ get a fresh budget. */
+function helplineSubjectOf(request: FastifyRequest): string {
+  const { claimCaseId, memberId } = request.params as { claimCaseId?: string; memberId?: string };
+  return claimCaseId !== undefined ? `claim:${claimCaseId.toLowerCase()}` : `member:${(memberId ?? request.ip).toLowerCase()}`;
+}
+
+/** Story 6.41 (DL14) — the helpline's code: `otpPerPhoneMax` texts per window for ONE claim (or, before filing, one member), whoever the operator is. */
+export function helplineCodeSendThrottle(deps: AppDeps): preHandlerHookHandler {
+  return makeOtpSendThrottle(deps, (request) => `helpline-code:${helplineSubjectOf(request)}`);
+}
+
+/** …and the same number of tries, in a bucket of their own (`memberClaimHandoverVerifyThrottle` says why a resend must ⛔ buy more guesses). */
+export function helplineCodeVerifyThrottle(deps: AppDeps): preHandlerHookHandler {
+  return makeOtpSendThrottle(deps, (request) => `helpline-code-verify:${helplineSubjectOf(request)}`);
+}

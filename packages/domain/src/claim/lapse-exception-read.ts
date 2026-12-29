@@ -107,7 +107,7 @@ export async function isLapseRecheckPending(db: Db, pariwarId: PariwarId, claimC
  *   · the live check says the membership had lapsed and no allowed exception excuses it (within 90 days or over; a stale check too) — so the family is
  *     ⛔ told "Good news" while a trustee decides, or after a "no" the final vote has yet to act on. An allowed exception (within 90 days only: over 90 none
  *     is possible) brings "Good news" back.
- * The words themselves are asked of the Panel (the `6-41` note, Q4).
+ * The words themselves are the Panel's: *"The review line, as built now."* (`2026-12-28-698` item 4, Q4 A).
  */
 export async function isWonAppealStillUnderReview(
   db: Db,

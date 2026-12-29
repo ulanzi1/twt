@@ -18,15 +18,24 @@ import {
   ClaimDocumentUploadResponse,
   HelplineClaimIntakeRequest,
   HelplineClaimIntakeResponse,
+  HelplineCodeSendResponse,
   HelplineOperatorEventRequest,
   HelplineOperatorEventResponse,
   IfscLookupResponse,
   NomineeBankStatusResponse,
   OcrDocumentType,
+  PrefileCheckRequest,
+  PrefileCheckResponse,
+  PrefileCodeRequest,
+  PrefileVerifyRequest,
+  PrefileVerifyResponse,
   RecordNomineeBankHelplineRequest,
   RecordNomineeBankResponse,
   RecordDpdpaConsentRequest,
   RecordDpdpaConsentResponse,
+  RefusalReasonCodeRequest,
+  RefusalReasonVerifyRequest,
+  RefusalReasonVerifyResponse,
   RevokeDpdpaConsentRequest,
   RevokeDpdpaConsentResponse,
 } from '@twt/contracts';
@@ -36,9 +45,11 @@ import { z } from 'zod';
 
 import type { AppDeps } from '../../context.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
+import { helplineCodeSendThrottle, helplineCodeVerifyThrottle } from '../auth/member/otp-rate-limit.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
+import { createHelplineCallerCodeHandlers } from './claims.helpline-caller-code.handlers.js';
 import { createHelplineClaimsHandlers } from './claims.helpline.handlers.js';
 import { createClaimDocumentHandlers } from './claims.documents.handlers.js';
 import { createNomineeBankHandlers } from './claims.nominee-bank.handlers.js';
@@ -76,12 +87,18 @@ const HelplineIfscLookupParam = z.object({ pariwarId: z.string().uuid(), ifsc: z
 const HelplineDpdpaConsentParam = z
   .object({ pariwarId: z.string().uuid(), claimCaseId: z.string().uuid() })
   .strict();
+/** Story 6.41 — the helpline's code: a claim (after a refusal) or a member (before filing). */
+const HelplineCallerCodeClaimParam = z
+  .object({ pariwarId: z.string().uuid(), claimCaseId: z.string().uuid() })
+  .strict();
+const HelplineCallerCodeMemberParam = z.object({ pariwarId: z.string().uuid(), memberId: z.string().uuid() }).strict();
 
 export function registerHelplineClaimsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const h = createHelplineClaimsHandlers(deps);
   const docs = createClaimDocumentHandlers(deps);
   const bank = createNomineeBankHandlers(deps);
   const consent = createDpdpaConsentHandlers(deps);
+  const callerCode = createHelplineCallerCodeHandlers(deps);
   const r = app.withTypeProvider<ZodTypeProvider>();
   const adminSession = requireAdminSession(deps);
   const scope = scopeResolutionHook(deps);
@@ -226,5 +243,52 @@ export function registerHelplineClaimsRoutes(app: FastifyInstance, deps: AppDeps
       preHandler: [adminSession, scope, canManageDpdpaConsent],
     },
     consent.revokeHelpline,
+  );
+
+  // ── Story 6.41 (`2026-12-28-698` items 1 and 3) — the helpline's code: the caller proves who they are, then the operator sees what to read out ──
+  // Permission-gated (claim.file), ⛔ no step-up: nothing is written to a claim. Throttled per claim / member, sends and tries apart (DL14). POST throughout:
+  // the date of death must ⛔ stand in a URL.
+  const sendThrottle = helplineCodeSendThrottle(deps);
+  const verifyThrottle = helplineCodeVerifyThrottle(deps);
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/refusal-reason/code',
+    {
+      schema: { params: HelplineCallerCodeClaimParam, body: RefusalReasonCodeRequest, response: { 200: HelplineCodeSendResponse }, tags: [HELPLINE_CLAIM_TAG] },
+      preHandler: [adminSession, scope, canFileClaim, sendThrottle],
+    },
+    callerCode.sendRefusalReasonCode,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/refusal-reason/verify',
+    {
+      schema: { params: HelplineCallerCodeClaimParam, body: RefusalReasonVerifyRequest, response: { 200: RefusalReasonVerifyResponse }, tags: [HELPLINE_CLAIM_TAG] },
+      preHandler: [adminSession, scope, canFileClaim, verifyThrottle],
+    },
+    callerCode.verifyRefusalReasonCode,
+  );
+  // ⛔ Throttled: it sends nothing and checks no code, and an operator corrects a mistyped date here.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/members/:memberId/prefile-check',
+    {
+      schema: { params: HelplineCallerCodeMemberParam, body: PrefileCheckRequest, response: { 200: PrefileCheckResponse }, tags: [HELPLINE_CLAIM_TAG] },
+      preHandler: [adminSession, scope, canFileClaim],
+    },
+    callerCode.checkBeforeFiling,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/admin/members/:memberId/prefile-check/code',
+    {
+      schema: { params: HelplineCallerCodeMemberParam, body: PrefileCodeRequest, response: { 200: HelplineCodeSendResponse }, tags: [HELPLINE_CLAIM_TAG] },
+      preHandler: [adminSession, scope, canFileClaim, sendThrottle],
+    },
+    callerCode.sendPrefileCode,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/admin/members/:memberId/prefile-check/verify',
+    {
+      schema: { params: HelplineCallerCodeMemberParam, body: PrefileVerifyRequest, response: { 200: PrefileVerifyResponse }, tags: [HELPLINE_CLAIM_TAG] },
+      preHandler: [adminSession, scope, canFileClaim, verifyThrottle],
+    },
+    callerCode.verifyPrefileCode,
   );
 }

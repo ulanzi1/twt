@@ -75,6 +75,7 @@ import { decodeListCursor, encodeListCursor } from './list-cursor.js';
 import { toReadable } from './nominee-finding-crypto.js';
 import { decryptR9VoteRationale } from './r9-vote-crypto.js';
 import { decryptTrusteeRationale } from './state-trustee-decision-crypto.js';
+import { readToldRefusalReason } from './told-refusal-reason.js';
 import { decryptVerifierRationale } from './verifier-decision-crypto.js';
 
 /** Story 6.16 — the three appeal keys: Stage 1 at the claim's district, Stages 2 and 3 at the Pariwar. */
@@ -493,17 +494,8 @@ export function createAppealHandlers(deps: AppDeps) {
         // item 4) — the reason a family is told, as a closed value (⛔ the reason code): the fee refusal ⇒ "not a member when
         // they died"; the joining-wait refusal ⇒ "not through the joining wait" (the Panel's words carry ⛔ number — `-536` Q1 B).
         // ⭐ Story 6.39c (AC9; `2026-12-26-656` W1 B) — a lapse ⇒ one of two lines: within 90 days of it, a reason outside the member's control can still matter.
-        const standing = await claim.readStandingMembershipRefusal(tx.tx, pariwarId, claimCaseId);
-        const refusalReason =
-          standing?.reason === 'fee_paid_after_death'
-            ? ('not_a_member_when_died' as const)
-            : standing?.reason === 'died_within_joining_wait'
-              ? ('not_through_joining_wait' as const)
-              : standing?.reason === 'lapsed_before_death'
-                ? standing.lapsedWithin90Days
-                  ? ('membership_had_lapsed_within_90' as const)
-                  : ('membership_had_lapsed' as const)
-                : null;
+        // ⭐ Story 6.41 (`2026-12-28-698` item 2, Q2 B) — and it STAYS while the review is going on.
+        const refusalReason = await readToldRefusalReason(tx.tx, pariwarId, claimCaseId);
         const beingReviewedAgain = await claim.isWonAppealStillUnderReview(tx.tx, pariwarId, claimRow);
         ok = true;
         void reply.status(200);

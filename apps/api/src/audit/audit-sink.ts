@@ -389,6 +389,17 @@ export type AuthAuditEventType =
   // `member:<lower-case uuid>` (the neighbour); context = member_id + how many requests / answers — ⛔ never a name, an
   // answer, a code or a date.
   | 'helpline_claim.peer_requests_read'
+  // ── The helpline's code (Story 6.41, AC10) ─────────────────────────────────────────────────────────────────────────────
+  // `resourceLocator` `claim:<lower-case uuid>` (after a refusal) or `member:<lower-case uuid>` (before filing). ⛔ Never the code, the number, the date of
+  // death, or WHICH reason or problem was told: the sink keeps only a hash of `context`, and the locator and type stand in the clear.
+  //   caller_code_sent     — a code went out; caller_code_not_sent — none did (nobody to send it to, ⛔ template, or the gateway failed);
+  //   caller_code_accepted — the caller read the right code back; caller_code_refused — a wrong, expired or superseded one;
+  //   prefile_records_checked — the records were checked against a date the caller gave.
+  | 'helpline_claim.caller_code_sent'
+  | 'helpline_claim.caller_code_not_sent'
+  | 'helpline_claim.caller_code_accepted'
+  | 'helpline_claim.caller_code_refused'
+  | 'helpline_claim.prefile_records_checked'
   // ── The correction-return CHASE (Story 6.19b, AC9b) ────────────────────────────────────────────────────
   // Every line carries `resourceLocator: 'claim:<lower-case uuid>'` (anything else is silently replaced). Context is
   // NON-PII: ids, dates, the person's ROLE KEY (`nominee:<version root>` / `claimant`), sizes and content types —

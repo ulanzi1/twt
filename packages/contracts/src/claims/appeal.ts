@@ -300,6 +300,13 @@ export type AppealDecisionsByReviewerResponse = z.output<typeof AppealDecisionsB
 // ── AC7 — the member-facing appeal-status view ──────────────────────────────────
 
 /**
+ * The reasons a family is TOLD for a refusal — a closed value, ⛔ the reason code. Shared by the app's appeal card and the helpline's answer after a code
+ * (Story 6.41); the field below says what each one means.
+ */
+export const ToldRefusalReason = z.enum(['not_a_member_when_died', 'not_through_joining_wait', 'membership_had_lapsed', 'membership_had_lapsed_within_90']);
+export type ToldRefusalReason = z.output<typeof ToldRefusalReason>;
+
+/**
  * The member-facing appeal-status response (AC7). Non-PII narrative: eligibility (no deadline, D-E), the
  * current stage/status, and whether the D-G external-remedy disclosure applies (always true — surfaced
  * prominently on a Stage-3-uphold). NO reviewer identity / rationale (those are Tier-1 / staff-only).
@@ -345,10 +352,10 @@ export const MemberAppealStatusResponse = z
      *   · ⭐ Story 6.39c (`2026-12-26-656` W1 B) — `membership_had_lapsed` / `membership_had_lapsed_within_90` — likewise for a membership that had lapsed before the
      *     death (`lapsed_before_death`), over or within 90 days before it: the second line says a reason outside the member's control can matter;
      *   · else `null`. ⛔ The reason CODE never leaves the server; every other refusal stays `null` (no reason shown).
+     * ⭐ Story 6.41 (`2026-12-28-698` item 2) — also while the claim is UNDER APPEAL (`appeal_status: 'open'`): the reason stays until the review is decided,
+     * and the card shows its first sentence above the review line. `null` again once the review reversed the refusal.
      */
-    refusal_reason: z
-      .enum(['not_a_member_when_died', 'not_through_joining_wait', 'membership_had_lapsed', 'membership_had_lapsed_within_90'])
-      .nullable(),
+    refusal_reason: ToldRefusalReason.nullable(),
     /**
      * ⭐ `2026-12-26-669`, `2026-12-27-672` — the appeal reads `reversed` but the claim is ⛔ good news yet (a lapse check was sent back, or a lapse still stands
      * against the claim): the card shows the review line, ⛔ the won-appeal line.

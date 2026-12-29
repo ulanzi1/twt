@@ -397,13 +397,15 @@ export async function readStandingRefusal(
  * number — `2026-12-01-536` Q1 B); ⭐ Story 6.39c — `lapsed_before_death` ⇒ one of the two lapse lines (`2026-12-26-656` W1 B). ⛔ The reason code itself never
  * leaves the server. `null` for every other refusal, the R9 panel's and the general reasons included: the family card keeps its plain line for those.
  * It is {@link readStandingRefusal}, narrowed — ⛔ a second read or walk.
+ * ⭐ Story 6.41 (`2026-12-28-698` item 2) — the reason stays while the family's review is going on: `whileUnderAppeal` answers in the appeal stages too.
  */
 export async function readStandingMembershipRefusal(
   db: Db,
   pariwarId: PariwarId,
   claimCaseId: ClaimId,
+  opts: { readonly whileUnderAppeal?: boolean } = {},
 ): Promise<StandingMembershipRefusal | null> {
-  const standing = await readStandingRefusal(db, pariwarId, claimCaseId);
+  const standing = await readStandingRefusal(db, pariwarId, claimCaseId, opts);
   if (standing?.kind !== 'membership') return null;
   return standing.reason === LAPSED_BEFORE_DEATH_REASON_CODE
     ? { reason: standing.reason, lapsedWithin90Days: standing.lapsedWithin90Days }

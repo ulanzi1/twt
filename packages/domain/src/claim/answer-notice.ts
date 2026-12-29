@@ -16,7 +16,7 @@
 // ⭐ Only an APPROVAL is judged again at send time (DL5): it can be taken back or closed before the text goes. A refusal or an answered review is
 // always sent, also when the claim has been closed since (`-712` Q1 B for a review won on a death already being paid).
 //
-// ⭐ WHO (DL6): the claimant now on the claim's contact record, at `-293` item 1 B's number (`readRefusedFilerRecipient`), under BOTH successor rules
+// ⭐ WHO (DL6; `claimant-recipient.ts`, shared with Story 6.41): the claimant now on the claim's contact record, at `-293` item 1 B's number (`readRefusedFilerRecipient`), under BOTH successor rules
 // of `readCorrectionRecipients`; ⛔ its `nobody` arm (a refused claim may have no determination, and its claimant still asked). Agreement (DL7): live
 // AND given by the claimant now on file.
 // ⭐ `2026-12-29-716` Q1 A / Q2 B (Trustee-ratified): while a live finding stands, a NOMINEE claimant whose entry it NAMES is ⛔ texted; one whose entry is
@@ -38,12 +38,11 @@ import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import { ANSWER_NOTICE_DETAIL_PATTERN } from '../schema/claim_answer_notices.js';
-import { correctionChainOf, readClaimContact, readClaimContactAgreementState, readVersionChainIndex } from './claim-contact-check.js';
+import { readClaimContactAgreementState } from './claim-contact-check.js';
+import { readClaimantOnFile } from './claimant-recipient.js';
 import { CORRECTION_SEND_LEASE_MS } from './correction-reminder-record.js';
-import { getEffectiveNomineeDeclaration, payeeOfDeclaration, withheldNomineeRoots } from './nominee-effective.js';
 import { FINALLY_APPROVED_CLAIM_STATES } from './one-payment-per-death.js';
 import {
-  readRefusedFilerRecipient,
   SUSPICION_NOTICE_LOCK_TIMEOUT,
   SUSPICION_NOTICE_PAGE_CAP,
   suspicionNoticeDetail,
@@ -379,7 +378,7 @@ type Recheck =
       readonly attempting: AnswerNoticeRecheckReason;
     };
 
-/** The whole re-check, in order: suspicion (DL14), still an answer, DL5, the contact record, DL7, DL6, `-716`. ⛔ No decrypt. */
+/** The whole re-check, in order: suspicion (DL14), still an answer, DL5, the contact record, DL7, DL6, `-716` (the last two from `readClaimantOnFile`). ⛔ No decrypt. */
 async function recheck(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId, claim: LockedClaim, answerEventVersion: number): Promise<Recheck> {
   const facts = await readAnswerFacts(db, pariwarId, claimCaseId, answerEventVersion);
   const skip = (reason: AnswerNoticeSkipReason, attempting: AnswerNoticeRecheckReason): Recheck => ({
@@ -403,33 +402,17 @@ async function recheck(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId, claim
     }
   }
 
-  const { contact } = await readClaimContact(db, pariwarId, claimCaseId);
-  if (contact === null) return noTarget('no_contact_record');
+  // DL6, `-716` — who the claimant is: ONE definition, shared with the helpline's code (Story 6.41).
+  const claimant = await readClaimantOnFile(db, pariwarId, claimCaseId, claim.deceasedMemberId);
+  if (claimant.kind === 'no_contact_record') return noTarget('no_contact_record');
   // DL7 — live, AND given by the claimant now on file (`2026-10-20-369` decision 1). Read by the record's OWN agreement id, ⛔ by subject.
+  // ⚠ BEFORE the claimant's own answers: an agreement not live AND a claimant not authorised ends `agreement_not_live`, as it always did.
+  const { contact } = claimant;
   const agreement = await readClaimContactAgreementState(db, pariwarId, contact.agreementConsentId);
   if (agreement !== 'live' || contact.agreementClaimantGeneration !== contact.claimantGeneration) return noTarget('agreement_not_live');
-  // DL6 — `readCorrectionRecipients`' two successor rules. ⚠ ALWAYS read: rule (a) is exactly the case of a record that names ⛔ successor yet.
-  const declaration = await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId);
-  const recordedSuccessor = contact.claimantSuccessionClaimId ?? null;
-  if (payeeOfDeclaration(declaration.status) === 'authorised_person' && recordedSuccessor !== declaration.successionClaimId) {
-    return noTarget('claimant_not_authorised');
-  }
-  if (contact.claimantNomineeVersionId === null && recordedSuccessor !== null && recordedSuccessor !== declaration.successionClaimId) {
-    return noTarget('claimant_not_authorised');
-  }
-  // `2026-12-29-716`. ⭐ CLEARED, ⛔ "not on the withheld list": `withheldNomineeRoots` computes "unanswered" only over the people standing on THIS claim,
-  // so an entry re-declared by the person found, or any entry on a claim with ⛔ determination, would pass that list untouched.
-  const claimantVersion = (contact.claimantNomineeVersionId as string | null) ?? null;
-  if (claimantVersion !== null && declaration.foundRootVersionIds.length > 0) {
-    const chain = correctionChainOf(claimantVersion, await readVersionChainIndex(db, pariwarId, claim.deceasedMemberId));
-    // Q1 A — the person found: never.
-    if (chain.some((v) => declaration.foundRootVersionIds.includes(v))) return noTarget('claimant_not_authorised');
-    // Q2 B — ⛔ yet said: wait.
-    const withheld = withheldNomineeRoots(declaration);
-    const cleared = new Set(declaration.standing.map((p) => p.rootVersionId as string).filter((root) => !withheld.has(root)));
-    if (!chain.some((v) => cleared.has(v))) return { ok: 'wait' };
-  }
-  const { recipient, locale } = await readRefusedFilerRecipient(db, pariwarId, claimCaseId);
+  if (claimant.kind === 'claimant_not_authorised') return noTarget('claimant_not_authorised');
+  if (claimant.kind === 'wait') return { ok: 'wait' };
+  const { recipient, locale } = claimant;
   return { ok: true, recipient, locale };
 }
 

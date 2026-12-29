@@ -123,3 +123,5 @@ export * from './lapse-exception.js';
 export * from './fee-bank-date.js';
 // Story 6.39d — staff enter the payment reference the family gives for a yearly fee, while a lapse holds the claim.
 export * from './renewal-reference.js';
+// Story 6.41 — the helpline's code: the refusal's reason after the claimant's code, and the check before a family files.
+export * from './helpline-caller-code.js';

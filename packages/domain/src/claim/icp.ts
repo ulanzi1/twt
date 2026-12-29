@@ -280,8 +280,9 @@ export interface TryConvergeResult {
  *     Q3 B / `-430` Q2 A); once restored, the overlay is `none` and the door admits by its own rules. ⛔ The release rule or its
  *     copies touched (N8); a guilty member with NO ban (declined, or never referred) still skips the door (6.22 DL9 (c), as recorded).
  * The ban read is the LEAF (TR13); the ban writers never take the intake lock (TR6).
+ * ⭐ Story 6.41 — exported for the helpline's check before filing (`prefile-outlook.ts`), which asks the same question ⛔ under the lock and writes nothing.
  */
-async function mustPassClaimDoor(db: Db, pariwarId: PariwarId, deceasedMemberId: MemberId): Promise<boolean> {
+export async function mustPassClaimDoor(db: Db, pariwarId: PariwarId, deceasedMemberId: MemberId): Promise<boolean> {
   if ((await readImposedBanForMember(db, deceasedMemberId)) !== null) return true;
   return !(await isDeathReportStanding(db, pariwarId, deceasedMemberId));
 }

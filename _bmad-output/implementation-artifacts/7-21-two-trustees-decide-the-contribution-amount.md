@@ -4,7 +4,7 @@ baseline_commit: 3dc7b5ffe
 
 # Story 7.21: Two trustees decide the contribution amount `[GOVERNANCE]`
 
-Status: review
+Status: in-progress
 
 <!--
 v1.0 (2026-12-29) - CREATED by bmad-create-story 7.21 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-21-two-trustees,
@@ -201,6 +201,38 @@ the draft Niyamavali §4.2, which gives the amount to the Board: it fits. The wa
   - [x] 10.2 `docs/runbooks/observability-log-sink.md`, the "outcome of the COMMIT is unknown" line: look at the proposal too.
   - [x] 10.3 PRD FR-15 and `architecture.md`, the "Hostile trustee" row: a dated line, two trustees for every amount.
   - [x] 10.4 `deferred-work.md`: close the **five** entries that name row `7-21`: 10.13's "an attestor is not an approver"; 10.13's "may list themselves"; 7.20's two changes ahead; what was left of `11b.24-B1` (suggested dates that go stale: 7.2); and, for the amount page, "A retry that gets the FIRST save back says nothing of its own" (7.7; it stays open for the masking page). `epics.md` 7.21, the sprint row, the ledger.
+
+### Review Findings
+
+Direct code review, 2026-12-29, of `3dc7b5ffe..548c5113f`. **0 decisions, 3 patches, 0 newly deferred items, 2 candidates dismissed.** All three independent review layers (Blind Hunter, Edge Case Hunter, Acceptance Auditor) failed to complete because of the service usage limit, including retries. The Edge Case Hunter returned the candidate behind R1 before stopping; the primary reviewer independently checked it and continued the code, acceptance and invariant review. This is **not** a completed three-layer review. No production code was patched. BigDev selected option 2 (leave as action items). R1–R3 remain unchecked and unresolved; status is `in-progress`, synchronized with sprint tracking. No fixes were applied.
+
+- [ ] [Review][Patch] **R1 — medium: do not discard a lost-send draft merely because another proposal set the same amount.** [apps/admin/src/modules/pool-fixed-amount/ChangeForm.tsx:101] The `schedule.some` branch treats the next version plus matching rupees as proof that this attempt landed, without correlating the proposal, entering actor, reason or requested date. Reproduced: a standard proposal for ₹350 with a 2031 start never reaches the server; two other trustees approve ₹350 with a 2027 start; a refetch empties the original amount, reason and date and clears its retry key. The approved amount is not evidence that this person's proposal was saved. Preserve the draft/attempt until its identity is established (for example by replaying its idempotency key), and add the same-amount/different-proposal regression. Violates Task 7.4's preservation of typed values and Task 7.7/AC13's attempt-specific recovery.
+- [ ] [Review][Patch] **R2 — medium: retain focus and announce why approval became unavailable for the same proposal.** [apps/admin/src/modules/pool-fixed-amount/WaitingChange.tsx:63] Reproduced: open the second-press confirmation, then refetch the same proposal with `approve_block: 'first_trustee_left'`. `asked` becomes false and removes the focused confirmation; `useFocusWhenGone(id)` sees no id change, so focus falls to `document.body`. The replacement explanation at line 161 is ordinary text outside a live region. Handle the confirmation/permission transition as well as proposal replacement, moving focus only if it was lost from the removed controls and announcing the explanation. Violates Task 7.4 and checklist family 13(d); AC10 specifically makes this blocked state reachable. The probe proves DOM focus loss; no screen-reader session was performed.
+- [ ] [Review][Patch] **R3 — medium: complete the migration-level policy regression coverage.** [packages/domain/tests/integration/pool/fixed-amount-proposals.spec.ts:632] The new tests directly exercise several guards and constraints, but the tenant-isolation test checks only SELECT under another/absent scope. There is no proposal-table policy regression spec, FORCE-RLS catalog assertion, cross-tenant/no-scope INSERT denial, direct composite approval/Pariwar FK assertion, or direct one-open-proposal index regression independent of the domain guard. Searches for the new table in `tests/integration/rls` and for those constraint names in domain tests returned no matches. The migration currently declares these protections; this finding is missing regression coverage, not a demonstrated tenant escape. Add direct SQL positive and negative controls that distinguish RLS/FK/index/CHECK failures from earlier application/trigger refusals. **REAL GAP** under checklist family 5, applied alongside AC2–4 and Task 1.
+
+#### Review validation and limits
+
+- **420 existing focused tests passed:** admin amount pages/banner 184; fixed-amount contracts 22; domain fixed-amount helpers and RBAC 214. `git diff --check 3dc7b5ffe..548c5113f` passed.
+- **Two additional regression probes failed as predicted**, reproducing R1 and R2 against the real page, hooks and query cache with mocked HTTP client functions. Probe source retained at `/tmp/twt-review-721-probes.test.tsx`; output at `/tmp/twt-review-721-probes.log`. Copy the source to `apps/admin/tests/review-721-lost-entry.test.tsx` and run from `apps/admin`: `env -u DATABASE_URL pnpm exec vitest run tests/review-721-lost-entry.test.tsx --maxWorkers=1 --minWorkers=1`. The temporary file was removed from the worktree after the review.
+- Live-database, browser and full CI suites were **not rerun** in this review. The build record above describes the developer's earlier runs; it is not new review evidence. No mutation-testing claim is made for the review probes.
+- Dismissed after tracing surrounding code: (1) the standard act's second clock read shortening/rejecting the 90-day floor — it uses transaction `now()`, while the proposal's floor comes from the later, post-lock clock; (2) normal logout/login reusing another actor's amount-page cache — the page unmounts and the shared query client has `gcTime: 0`. Neither is counted as a finding.
+
+#### Load-bearing-invariant lens
+
+Verdicts below distinguish tests inspected from tests rerun. Untouched families are omitted.
+
+| Family | Verdict and evidence |
+|---|---|
+| 1 — state guards | **covered-by-test (inspected):** `fixed-amount-proposals.spec.ts` exercises settled, expired and overtaken approval/withdrawal refusals; the status function covers all five outcomes. No event reducer is introduced. |
+| 2 — concurrency/idempotency | **covered-by-test (inspected):** `fixed-amount-proposals-concurrency.spec.ts` forces two connections to contend for the advisory lock for approve/approve, approve/withdraw, withdraw/approve and enter/enter; `fixed-amount.spec.ts` and `settings/lost-commit-answer.spec.ts` exercise replay and lost COMMIT answers. UI correlation is a **REAL GAP**, R1. |
+| 3 — tenant/actor boundaries | **covered-by-test (inspected):** the API and domain `only a trustee` cases cover Pariwar Admin, Super Admin, another Pariwar's trustee and self-approval; domain tests cover a proposal from another Pariwar. Session identity is resolved server-side by `requireAdminSession`. Additional DB-policy regression coverage is tracked in R3. |
+| 4 — consumer payloads | **covered-by-construction:** the existing notification payload retains Pariwar, version, amount, start and change type; only approval calls the hook. API tests inspect no notification on entry and one on approval. No new timeline-event consumer is introduced. |
+| 5 — DB backstops | **REAL GAP:** R3. Existing direct-SQL tests cover matching approvals, one amount per approval, immutable columns, actor guards and approval age, but do not complete the required policy/FK/index regression lens. |
+| 6 — projections/snapshots | **covered-by-construction:** handlers explicitly pick response fields; actor displays are resolved server-side and stored on the proposal, whose entered fields cannot be updated by `twt_app`. Approved/closed proposals are guarded against later mutation. |
+| 8 — audit/attribution | **covered-by-test (inspected) for attribution and action identity:** the API's missing-display-name cases and `the STORED audit rows say what each act was` check this. Proposal approval and amount commit together. **Atomic audit-sink delivery is not claimed:** this story explicitly retains the existing post-commit sink/hook design (Task 4.2), whose unknown-outcome limitation is documented in the runbook. |
+| 9 — deliberate bypasses | **covered-by-construction:** migration 0264 documents the owner exemption and re-examination trigger; the missing-amount handler documents its service-connection cross-tenant read, explicit grant-bound Pariwar set and re-examination triggers. |
+| 10 — closure honesty | **covered-by-construction:** the build record discloses the red full-run unit job, isolated reruns and unperformed device checks; this review separately records failed layers and its narrower executed checks. |
+| 13 — semantic accessibility | **REAL GAP:** R2. Existing live status elements and real button handlers remain, but the same-proposal loss of approval permission drops focus and does not announce the new explanation. |
 
 ## Dev Notes
 
@@ -461,3 +493,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | 2026-12-29 | 1.1 | DL1 to DL7 answered, all A (`2026-12-29-707`). Not validated. |
 | 2026-12-29 | 1.2 | Validated: 11 findings, 6 of them must-fix, all applied. Six more wordings (`2026-12-29-708`). |
 | 2026-12-29 | 2.0 | Built (`bmad-dev-story`): Tasks 0 to 10 done, in-progress -> review. Not pushed. Not code-reviewed. |
+| 2026-12-29 | 2.1 | Direct code review: 3 medium patch findings retained as action items by BigDev (option 2); 0 fixed, 0 newly deferred, 2 dismissed. Independent layers failed due to usage limits. 420 focused tests passed; 2 regression probes reproduced R1/R2. Status review -> in-progress; sprint tracking synchronized. |

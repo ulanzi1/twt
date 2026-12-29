@@ -1,3 +1,4 @@
+# last_updated: 2026-12-29 (STORY 7.21 - CODE REVIEW: BigDev chose option 2, leave the three medium patch findings as action items. Row review -> in-progress; story v2.1. No production fixes. 420 focused tests passed; two regression probes reproduced the draft-loss and focus-loss bugs; migration policy regression coverage remains owed. Independent review layers failed due to usage limits; direct review and limits recorded in the story. Records only.)
 # last_updated: 2026-12-29h (STORY 7.21 - BUILT via bmad-dev-story: in-progress -> review, story v2.0. Two trustees decide every contribution amount: one enters it, a different one approves it, held by the server and by migration 0264; a Pariwar Admin or Super Admin can do neither. 57 of 57 mutants caught; browser pass 41 of 41 in Chromium and WebKit. ci:local: 45 of 46 jobs green, the unit job red on three bank-parsers time limits; that package alone is green, and every other package was run to the end, green. Not pushed; next: code review. 29f and 29g are not on this branch; 29g is Story 13.9's.)
 # last_updated: 2026-12-29e (STORY 7.21 - dev-story STARTED on its own worktree, still on main 3dc7b5ffe (fetched, nothing newer): row ready-for-dev -> in-progress. The numbers were read again on every branch: migration 0264 and decision id -709 are free. Tests run on a throwaway PostgreSQL 16.16.)
 # last_updated: 2026-12-29d (STORY 7.21 - VALIDATED via bmad-create-story validate 7.21: 11 findings, 6 of them must-fix, all applied (BigDev: 'all'); story v1.2; Decision 2026-12-29-708 (six more staff wordings), committed alone. Nothing for the Panel. Status unchanged: ready-for-dev. No test run; no code. Records only.)
@@ -23792,7 +23793,7 @@ development_status:
   # 2026-12-29: CREATED by bmad-create-story 7.21 (v1.1, own worktree, at 3dc7b5ffe): backlog -> ready-for-dev. DL1-DL7 ANSWERED, all A (`2026-12-29-707`).
   # No Panel question: a real approval takes the place of the list of names (-123 cl.2-5). VALIDATED 2026-12-29 (v1.2; 11 findings, all applied; `2026-12-29-708`).
   # 2026-12-29: BUILT by bmad-dev-story 7.21 (story v2.0): in-progress -> review. Migration 0264; permission catalog 82. Not pushed.
-  7-21-two-trustees-decide-the-contribution-amount: review
+  7-21-two-trustees-decide-the-contribution-amount: in-progress
   # 2026-12-26 (-671): RULED -674 (S1 A to S5 A), S4 amended by -675: every member who has joined may vote. Not blocked. Extends 10-15.
   7-22-polls-approved-by-a-trustee-with-results-members-see: backlog
   # 2026-12-27: minted by `2026-12-27-676`, dated line. Today's scan passes every file; from 7-17 staff open them. Nine other uploads call no scan at all: its create-story

@@ -513,6 +513,12 @@ import {
   FieldWorkerNoticePage,
   FieldWorkerNoticePersonResponse,
   RegisterFieldWorkerResponse,
+  FieldWorkerReachCheckCloseResult,
+  FieldWorkerReachCheckMobile,
+  FieldWorkerReachChecksCount,
+  FieldWorkerReachChecksPage,
+  type FieldWorkerReachCheckListStatus,
+  type FieldWorkerReachCheckOutcome,
   FieldWorkerSignalReviewResult,
   FieldWorkerSignalsCount,
   FieldWorkerSignalsPage,
@@ -4353,6 +4359,36 @@ export function reviewFieldWorkerSignal(
     body: JSON.stringify({ ...body, expected_status: 'open' }),
     headers: { 'Idempotency-Key': idempotencyKey },
   });
+}
+
+// ── Story 13.6a — the people a worker cannot reach (a page read decrypts names behind one audit line; the count is not audited) ──
+
+/** One page — a NAMED district (the workers' current one), or the whole Pariwar (a District Admin who names none is refused 403). */
+export function listFieldWorkerReachChecks(pariwarId: string, opts: { district?: string; status?: FieldWorkerReachCheckListStatus; cursor?: string } = {}) {
+  const q = new URLSearchParams();
+  if (opts.district !== undefined) q.set('district', opts.district);
+  if (opts.status !== undefined) q.set('status', opts.status);
+  if (opts.cursor !== undefined) q.set('cursor', opts.cursor);
+  const qs = q.toString();
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/reach-checks${qs === '' ? '' : `?${qs}`}`, FieldWorkerReachChecksPage, { cache: 'no-store' });
+}
+/** The whole-Pariwar OPEN count (the nav). */
+export function countFieldWorkerReachChecks(pariwarId: string) {
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/reach-checks/count`, FieldWorkerReachChecksCount, { cache: 'no-store' });
+}
+const reachCheckPath = (pariwarId: string, fieldWorkerId: string, checkId: string) =>
+  `${fieldWorkersBase(pariwarId)}/${encodeURIComponent(fieldWorkerId)}/reach-checks/${encodeURIComponent(checkId)}`;
+/** Record one of the three answers — once. ⛔ It does anything else. */
+export function closeFieldWorkerReachCheck(pariwarId: string, fieldWorkerId: string, checkId: string, outcome: FieldWorkerReachCheckOutcome, idempotencyKey: string) {
+  return apiFetch(`${reachCheckPath(pariwarId, fieldWorkerId, checkId)}/close`, FieldWorkerReachCheckCloseResult, {
+    method: 'POST',
+    body: JSON.stringify({ outcome }),
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+}
+/** The person's full number — ONE audited showing a press; the caller keeps it in component state only. */
+export function showReachCheckMobile(pariwarId: string, fieldWorkerId: string, checkId: string) {
+  return apiFetch(`${reachCheckPath(pariwarId, fieldWorkerId, checkId)}/mobile`, FieldWorkerReachCheckMobile, { method: 'POST', body: '{}', cache: 'no-store' });
 }
 
 // ── Story 13.1d — the move requests (each write with an Idempotency-Key the PAGE mints per attempt) and the officer's notices ──

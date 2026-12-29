@@ -16,6 +16,8 @@ export { RegisterFieldWorkerPage } from './RegisterFieldWorkerPage.js';
 // Story 13.6 — "Patterns to check": the queue, and the panel on a worker's page.
 export { SignalsPage } from './SignalsPage.js';
 export { WorkerSignals } from './WorkerSignals.js';
+// Story 13.6a — "People who cannot be reached": the list, the answer, the number.
+export { ReachChecksPage } from './ReachChecksPage.js';
 export { WorkerActions } from './WorkerActions.js';
 export { WorkerDetail, type WorkerSummary } from './WorkerDetail.js';
 export { WorkerHistory } from './WorkerHistory.js';

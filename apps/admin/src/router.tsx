@@ -57,6 +57,7 @@ import { FieldWorkerBroughtInRoute } from './routes/FieldWorkerBroughtInRoute.js
 import { FieldWorkerBroughtInWorkerRoute } from './routes/FieldWorkerBroughtInWorkerRoute.js';
 import { FieldWorkerFindRoute } from './routes/FieldWorkerFindRoute.js';
 import { FieldWorkerAppealsRoute } from './routes/FieldWorkerAppealsRoute.js';
+import { FieldWorkerReachChecksRoute } from './routes/FieldWorkerReachChecksRoute.js';
 import { FieldWorkerSignalsRoute } from './routes/FieldWorkerSignalsRoute.js';
 import { FieldWorkerMoveRequestsRoute } from './routes/FieldWorkerMoveRequestsRoute.js';
 import { FieldWorkerRegisterRoute } from './routes/FieldWorkerRegisterRoute.js';
@@ -320,6 +321,13 @@ const fieldWorkersSignalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$pariwarId/field-workers/patterns',
   component: FieldWorkerSignalsRoute,
+});
+
+// Story 13.6a — "People who cannot be reached" (a static segment, beside the others).
+const fieldWorkersReachChecksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/field-workers/not-reached',
+  component: FieldWorkerReachChecksRoute,
 });
 
 // Story 10.15 — the tenant-scoped survey/poll console (list + authoring editor + the aggregate
@@ -642,6 +650,7 @@ const routeTree = rootRoute.addChildren([
   fieldWorkersAppealsRoute,
   fieldWorkersBroughtInRoute,
   fieldWorkersSignalsRoute,
+  fieldWorkersReachChecksRoute,
   fieldWorkersBroughtInWorkerRoute,
   surveysRoute,
   reportsRoute,

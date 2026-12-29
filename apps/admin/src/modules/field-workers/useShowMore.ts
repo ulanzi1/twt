@@ -36,8 +36,9 @@ export interface ShowMore {
  * @param viewKey changes when the officer asks about another list (district, status, worker) — a page that lands after that is not announced
  * @param itemCount the patterns loaded so far
  * @param headingRef where focus goes when the last page added nothing
+ * @param loadedLine what to say when a page added items (another list's own words — Story 13.6a)
  */
-export function useShowMore(query: PagedPatterns, viewKey: string, itemCount: number, headingRef: RefObject<HTMLElement | null>): ShowMore {
+export function useShowMore(query: PagedPatterns, viewKey: string, itemCount: number, headingRef: RefObject<HTMLElement | null>, loadedLine: string = t('fw.signals.moreLoaded')): ShowMore {
   const [moreLine, setMoreLine] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -65,7 +66,7 @@ export function useShowMore(query: PagedPatterns, viewKey: string, itemCount: nu
       if (inFlightFor.current === askedFor) inFlightFor.current = null;
       if (r.isError || viewKeyRef.current !== askedFor) return;
       const added = (r.data?.pages.reduce((n, p) => n + p.items.length, 0) ?? 0) - before;
-      if (added > 0) setMoreLine(t('fw.signals.moreLoaded'));
+      if (added > 0) setMoreLine(loadedLine);
       // The button stays (and keeps focus) while there is another page; on the last one it unmounts — focus must land somewhere.
       if (hadFocus && !r.hasNextPage) setFocusOwed(added > 0 ? before : 'heading');
     });

@@ -3791,6 +3791,8 @@ export const fieldWorkerNoticesKey = (pariwarId: string) => [...fieldWorkersRoot
 export const fieldWorkerEndingAppealsRoot = (pariwarId: string) => [...fieldWorkersRoot(pariwarId), 'ending-appeals'] as const;
 /** Story 13.6 — the patterns to check (the queue, the count, a worker's panel). */
 export const fieldWorkerSignalsRoot = (pariwarId: string) => [...fieldWorkersRoot(pariwarId), 'signals'] as const;
+/** Story 13.6a — the people a worker cannot reach (the list, the count). */
+export const fieldWorkerReachChecksRoot = (pariwarId: string) => [...fieldWorkersRoot(pariwarId), 'reach-checks'] as const;
 /** Story 13.1c — one worker's log (the history panel). */
 export const fieldWorkerLogKey = (pariwarId: string, fieldWorkerId: string) => [...fieldWorkersRoot(pariwarId), 'log', fieldWorkerId] as const;
 
@@ -4377,6 +4379,36 @@ export function useFieldWorkerSignalsOf(pariwarId: string, fieldWorkerId: string
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => api.listFieldWorkerSignalsOf(pariwarId, fieldWorkerId, pageParam !== undefined ? { cursor: pageParam } : {}),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+}
+
+// ── Story 13.6a — the people a worker cannot reach. A page read decrypts names behind an audit line: `gcTime: 0`, ⛔ refetch on focus or reconnect. ──
+
+/** The list — `district` null is the whole Pariwar (a District Admin is refused 403 there: the page says to choose a district). */
+export function useFieldWorkerReachChecks(pariwarId: string, district: string | null, status: import('@twt/contracts').FieldWorkerReachCheckListStatus) {
+  return useInfiniteQuery({
+    queryKey: [...fieldWorkerReachChecksRoot(pariwarId), 'list', district, status] as const,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.listFieldWorkerReachChecks(pariwarId, { ...(district !== null ? { district } : {}), status, ...(pageParam !== undefined ? { cursor: pageParam } : {}) }),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+}
+
+/** The whole-Pariwar OPEN count for the nav; `enabled` only for a reader the server has already answered at that level (⛔ a refusal a page). */
+export function useFieldWorkerReachChecksCount(pariwarId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...fieldWorkerReachChecksRoot(pariwarId), 'count'] as const,
+    queryFn: () => api.countFieldWorkerReachChecks(pariwarId),
     enabled,
     gcTime: 0,
     refetchOnWindowFocus: false,

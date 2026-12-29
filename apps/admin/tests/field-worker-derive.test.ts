@@ -34,7 +34,7 @@ describe('the copy (i18n-en.ts)', () => {
   it('every key resolves with its parameters and leaves no stray brace', () => {
     expect(FIELD_WORKER_EN_KEYS.length).toBeGreaterThan(40);
     // Story 13.1c's keys add `district`, `role`, `from` and `to`; Story 13.1d's `count` and `state`.
-    const params = { n: 3, name: 'Asha', id: 'x', date: '4 Nov 2026', code: 'c', spelled: '1 2 3', reason: 'because', seconds: 60, district: 'Gaya', role: 'District Admin', from: 'Patna', to: 'Gaya', count: 2, state: 'Active', via: 'By phone', act: 'Allow', observed: 25, checked: 2, percent: 25, outcome: 'Partly explained', by: 'Meera', context: 'A crowded area', mobile: '+919812345678' }; // Story 13.9 adds `mobile`; Story 13.1f adds `via`; round 2 chunk D (R2D-15) adds `act`; Story 13.6 the pattern numbers and the review line
+    const params = { n: 3, name: 'Asha', id: 'x', date: '4 Nov 2026', code: 'c', spelled: '1 2 3', reason: 'because', seconds: 60, district: 'Gaya', role: 'District Admin', from: 'Patna', to: 'Gaya', count: 2, state: 'Active', via: 'By phone', act: 'Allow', observed: 25, checked: 2, percent: 25, outcome: 'Partly explained', by: 'Meera', context: 'A crowded area', mobile: '+919812345678', worker: 'Ramesh' }; // Story 13.6a adds `worker`; Story 13.9 adds `mobile`; Story 13.1f adds `via`; round 2 chunk D (R2D-15) adds `act`; Story 13.6 the pattern numbers and the review line
     for (const key of FIELD_WORKER_EN_KEYS) {
       const text = t(key, params);
       expect(text, key).not.toMatch(/[{}]/);
@@ -209,15 +209,17 @@ describe('the 403 line depends on the screen (review CR11)', () => {
     signalReview: 'fw.signals.review.noAccess',
     signalPanel: 'fw.signals.panel.noAccess',
     notice: 'fw.notices.worker.noAccess', // Story 13.9 — the worker behind a notice has moved since
+    reachChecks: 'fw.reach.noAccess', // Story 13.6a — the list has a district picker; the answer and the number are one worker's
+    reachCheck: 'fw.reach.itemNoAccess',
   };
 
   it.each(Object.entries(KEYS))('%s ⇒ %s, and it is a no-access guidance', (surface, key) => {
     expect(fieldWorkerGuidance(forbidden, surface as Surface)).toMatchObject({ noAccess: true, text: t(key) });
   });
 
-  it('the thirteen lines are thirteen different sentences (Story 13.9 adds the worker behind a notice, Story 13.1f the appeals, 13.4 the two "Members brought in" pages, 13.6 the patterns, the review form and the worker panel), and none of the non-approval ones sends the admin to "approving"', () => {
+  it('the fifteen lines are fifteen different sentences (Story 13.6a adds the people a worker cannot reach and one of them, Story 13.9 adds the worker behind a notice, Story 13.1f the appeals, 13.4 the two "Members brought in" pages, 13.6 the patterns, the review form and the worker panel), and none of the non-approval ones sends the admin to "approving"', () => {
     const texts = Object.values(KEYS).map((k) => t(k));
-    expect(new Set(texts).size).toBe(13);
+    expect(new Set(texts).size).toBe(15);
     for (const key of ['fw.noAccessRegister', 'fw.noAccessFind', 'fw.noAccessCode', 'fw.history.noAccess', 'fw.requests.detail.noAccess']) expect(t(key)).not.toMatch(/approv/i);
   });
 

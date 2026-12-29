@@ -29,7 +29,7 @@ export interface Guidance {
 }
 
 /** Where the admin was when the server refused — the 403 line says what THAT action needs (review CR11). */
-export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker' | 'signals' | 'signalReview' | 'signalPanel' | 'notice';
+export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker' | 'signals' | 'signalReview' | 'signalPanel' | 'notice' | 'reachChecks' | 'reachCheck';
 
 const NO_ACCESS_KEY: Record<Surface, string> = {
   register: 'fw.noAccessRegister',
@@ -49,6 +49,9 @@ const NO_ACCESS_KEY: Record<Surface, string> = {
   signalPanel: 'fw.signals.panel.noAccess',
   // Story 13.9 — the worker behind a notice: the officer could open them when it was sent, so they have moved since.
   notice: 'fw.notices.worker.noAccess',
+  // Story 13.6a — the list has a district picker; the answer and the number are one worker's.
+  reachChecks: 'fw.reach.noAccess',
+  reachCheck: 'fw.reach.itemNoAccess',
 };
 
 const BY_CODE: Record<string, () => Guidance> = {
@@ -113,6 +116,11 @@ const BY_CODE: Record<string, () => Guidance> = {
   'field_worker.signal_context_invalid': () => ({ text: t('fw.err.signalContextInvalid') }),
   'field_worker.signal_already_reviewed': () => ({ text: t('fw.err.signalAlreadyReviewed'), stale: true }),
   'field_worker.signal_not_found': () => ({ text: t('fw.err.signalNotFound'), stale: true }),
+  // Story 13.6a (AC8, AC11) — already answered or taken back, or no longer on the list (⛔ why: the server does not say): the list is refreshed.
+  'field_worker.reach_check_already_closed': () => ({ text: t('fw.err.reachAlreadyClosed'), stale: true }),
+  'field_worker.reach_check_not_found': () => ({ text: t('fw.err.reachNotFound'), stale: true }),
+  'field_worker.reach_number_unavailable': () => ({ text: t('fw.err.reachNumberUnavailable') }),
+  'field_worker.audit_unavailable': () => ({ text: t('fw.err.auditUnavailable'), retryable: true }),
 };
 
 /** Story 13.1d — the acts on a move request (AD10). */
@@ -340,7 +348,10 @@ export function fieldWorkerGuidance(error: unknown, surface: Surface = 'approval
     if (error.code === 'field_worker.authorization_stale') {
       if (surface === 'signalReview') return { text: t('fw.signals.review.moved'), stale: true };
       if (surface === 'signalPanel') return { text: t('fw.signals.panel.moved'), stale: true, retryable: true };
+      if (surface === 'reachCheck') return { text: t('fw.reach.moved'), stale: true };
     }
+    // Story 13.6a — the shared row speaks of a worker's details; here it is one person's number.
+    if (surface === 'reachCheck' && error.code === 'field_worker.decrypt_unavailable') return { text: t('fw.err.reachNumberUnreadable'), retryable: true };
     const known = BY_CODE[error.code];
     if (known !== undefined) return known();
     return { text: t('fw.unknownError', { code: error.code }), retryable: error.status >= 500 };

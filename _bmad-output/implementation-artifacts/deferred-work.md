@@ -18112,6 +18112,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-21-two-trustees-decide-the-contribution-amount.md (2026-12-29)
 
 - **Landing order (medium): migrations 0267 (row 6.39d) and 0268 (row 13.6a) carry earlier journal times than 0269** [packages/domain/migrations/meta/_journal.json]. The migrator skips anything older than the newest applied, so if 7.21 lands first, an existing database never runs them; CI on a fresh database stays green — deferred, settled when the later row lands.
+  - 2026-12-30, row 6.39d: closed for its half — renumbered to `0270` with journal `when` 1798287180000, after `0269`'s. Row 13.6a's `0268` is still open here.
 - **An approval can differ from the start and cancellations on screen** [apps/api/src/modules/pool-fixed-amount/index.ts:99]. Only when a planned date falls between "read + 90 days" and "press + 90 days", or a requested date passes in between — deferred, narrow; closing it needs a request body.
 - **A suspended or disabled account still counts as a trustee** [packages/domain/src/rbac-grants/holds-pariwar-role.ts] — deferred, pre-existing.
 - **The amount page shows dates in two zones and formats** (India time in the new box, the browser's in "Scheduled" and the history) [apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx] — deferred, pre-existing.

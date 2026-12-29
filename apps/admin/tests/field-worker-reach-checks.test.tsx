@@ -8,7 +8,7 @@
 //   · the nav: the count is asked ONLY after the patterns count answered; a District Admin sees the plain link, and nothing is asked for them.
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -157,6 +157,25 @@ describe('Story 13.6a — the answer (AC8)', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });
 
+  // The browser pass (Chromium and WebKit) found focus on the page body here: the line goes with the button Cancel gave focus back to.
+  it('Cancel after a lost reply that WAS saved: the list is asked again, the line goes, and focus moves to the heading; a line that stays keeps it', async () => {
+    for (const gone of [true, false]) {
+      await openPage();
+      fireEvent.click(byId('fw-reach-open'));
+      choose('reached');
+      api.closeFieldWorkerReachCheck.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      fireEvent.click(byId('fw-reach-save'));
+      await screen.findByTestId('fw-reach-form-error');
+      const before = api.listFieldWorkerReachChecks.mock.calls.length;
+      if (gone) api.listFieldWorkerReachChecks.mockResolvedValue(page([]));
+      fireEvent.click(byId('fw-reach-cancel'));
+      await waitFor(() => expect(api.listFieldWorkerReachChecks.mock.calls.length).toBe(before + 1));
+      if (gone) await screen.findByTestId('fw-reach-empty');
+      await waitFor(() => expect(document.activeElement).toBe(gone ? screen.getByRole('heading', { level: 1 }) : byId('fw-reach-open')));
+      cleanup();
+    }
+  });
+
   it.each([
     [409, 'field_worker.reach_check_already_closed', 'This was already answered, or the worker has reached the person. The list has been refreshed.'],
     [404, 'field_worker.reach_check_not_found', 'This person is no longer on the list. The list has been refreshed.'],
@@ -245,6 +264,7 @@ describe('Story 13.6a — the number (AC11)', () => {
     fireEvent.click(button());
     await screen.findByTestId('fw-reach-empty');
     expect(byId('fw-reach-stale').textContent).toContain('already answered');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });
 });
 

@@ -7,7 +7,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { FieldWorkerReachCheckListStatus } from '@twt/contracts';
 import { fieldWorkerReachChecksRoot, useFieldWorkerReachChecks } from '../../api/hooks.js';
@@ -41,12 +41,18 @@ export function ReachChecksPage({ pariwarId }: { pariwarId: string }): ReactElem
     setStale(null);
     more.clearMoreLine();
   };
-  /** Ask the list again; a line that is gone takes its button's focus with it — to the heading, ⛔ the body. */
+  /** A refresh is owed a look at the focus once the list has been DRAWN again (the browser pass: a `.then` on the refetch runs before the line is gone). */
+  const lookAtFocus = useRef(false);
   const refresh = (): void => {
-    void qc.invalidateQueries({ queryKey: fieldWorkerReachChecksRoot(pariwarId) }).then(() => {
-      if (document.activeElement === null || document.activeElement === document.body) headingRef.current?.focus();
-    });
+    lookAtFocus.current = true;
+    void qc.invalidateQueries({ queryKey: fieldWorkerReachChecksRoot(pariwarId) });
   };
+  // A line that is gone takes its button's focus with it — to the heading, ⛔ the body.
+  useEffect(() => {
+    if (!lookAtFocus.current || checks.isFetching) return;
+    lookAtFocus.current = false;
+    if (document.activeElement === null || document.activeElement === document.body) headingRef.current?.focus();
+  }, [checks.isFetching, checks.dataUpdatedAt]);
 
   return (
     <section className="flex max-w-3xl flex-col gap-4 p-4" data-testid="fw-reach-page">
@@ -153,6 +159,7 @@ export function ReachChecksPage({ pariwarId }: { pariwarId: string }): ReactElem
               onStale={(line) => {
                 clear();
                 setStale(line);
+                headingRef.current?.focus(); // the words are up there, and the line is about to go
                 refresh();
               }}
               onMayHaveSaved={refresh}

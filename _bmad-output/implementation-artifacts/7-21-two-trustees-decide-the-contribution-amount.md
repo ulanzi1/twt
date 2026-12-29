@@ -403,6 +403,31 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
     policy changes that only the catalog test saw: `INSERT … RETURNING` also asks the SELECT policy, so the probe has no RETURNING now.
   - **Browsers:** the real page with stubbed server answers, 20 of 20 in Chromium and WebKit (focus after each loss, by mouse and by keyboard; the draft and its key). Not shown: a screen reader.
 
+- **Rebased 2026-12-29 onto main `d13a64aab`** (13.9, 6.42 and 7.24 had landed): 15 commits, each compared with its original: identical changes, but for the catalog note. The copy from before is `backup/7-21-pre-rebase-2026-12-29`.
+  - **Migration `0264` is now `0269`** (`when` 1798287120000). Main has `0265` and `0266`, and a database that had them would have skipped `0264` without a word. Rows `6-39d` and `13-6a` hold `0267` and `0268`: if this story lands first,
+    each of them must take a number and a `when` above `0269`. Where this file says `0264`, read `0269`. **Catalog 82 -> 83,** 120 keys (13.9 took 82); `6-39d` holds 83 too, and the later one to land changes it.
+  - **Checked again on a new PostgreSQL 16.16.** `ci:local` without a database: 41 checks green, only the unit job red, on three time limits in `bank-parsers` (alone 334 of 334). With a database: API 5,075, domain 11,318, jobs 2,821,
+    public 906. Two tests of `field-worker/log.spec.ts` ran out of time beside another run; alone 4 of 4. Every package the red unit job skipped is green (admin 3,796, mobile 4,246), and so is `a11y-axe`.
+  - Commit ids in the records above are the old ones:
+
+  | Before | Now | Commit |
+  |---|---|---|
+  | `eaffb1174` | `74659a9e7` | decision(2026-12-29-707): story 7.21 |
+  | `c4e73a7f3` | `75c85a149` | records(7.21): story created, v1.1 |
+  | `57999ca95` | `9b071f2cc` | decision(2026-12-29-708): story 7.21 validation |
+  | `b61172ab8` | `376dda54f` | records(7.21): validated, v1.2 |
+  | `594893a6e` | `01dc46ebb` | records(7.21): dev-story started, ready-for-dev -> in-progress; ledger 2026-12-2 |
+  | `849f1b6c0` | `8289f18d1` | feat(7.21): migration 0264 and domain |
+  | `a6f73bfa6` | `49eeeb52b` | feat(7.21): contracts and API |
+  | `19a67fbd4` | `068cbcab8` | feat(7.21): admin |
+  | `2d9b07f32` | `84bad8b0a` | docs(7.21): runbooks, PRD FR-15, architecture, epics and deferred work |
+  | `a8265390b` | `80baaa603` | fix(7.21): admin |
+  | `548c5113f` | `6f66be2aa` | records(7.21): built, in-progress -> review; story v2.0; ledger 2026-12-29h; rec |
+  | `c1cd10e7a` | `186afb9d2` | records(7.21): code review |
+  | `3e4b743ba` | `0eec75e08` | fix(7.21): code review R1, R2 |
+  | `beb688cae` | `b9718866d` | test(7.21): code review R3 |
+  | `c40ee6747` | `f4e100587` | records(7.21): R1 to R3 fixed |
+
 ### Completion Notes List
 
 - Story context created 2026-12-29 (`bmad-create-story 7.21`), validated the same day. No code.
@@ -509,3 +534,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | 2026-12-29 | 2.0 | Built (`bmad-dev-story`): Tasks 0 to 10 done, in-progress -> review. Not pushed. Not code-reviewed. |
 | 2026-12-29 | 2.1 | Direct code review: 3 medium patch findings retained as action items by BigDev (option 2); 0 fixed, 0 newly deferred, 2 dismissed. Independent layers failed due to usage limits. 420 focused tests passed; 2 regression probes reproduced R1/R2. Status review -> in-progress; sprint tracking synchronized. |
 | 2026-12-29 | 2.2 | Addressed code review findings - 3 items resolved (R1 to R3). in-progress -> review. The fixes themselves are not reviewed. Not pushed. |
+| 2026-12-29 | 2.3 | Rebased onto main `d13a64aab`: migration `0269`, catalog 83. Checks run again, green. Status unchanged: review. Not pushed. |

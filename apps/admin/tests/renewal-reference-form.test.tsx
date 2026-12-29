@@ -181,6 +181,7 @@ describe('Story 6.39d — the payment reference from the family', () => {
     expect(input()).toHaveValue('123456789012');
     press();
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(t.refused.not_held));
+    expect(input()).not.toHaveAttribute('aria-invalid'); // about the claim, ⛔ the number
     expect(read).toHaveBeenCalled();
     rerender(ui(false)); // what the reload brings
     expect(screen.queryByTestId('renewal-reference-input')).toBeNull();

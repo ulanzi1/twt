@@ -66,7 +66,7 @@ Every PQ default is the narrow side: it shows nobody anything new. The build can
 They are in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (SENT 2026-12-29, ⛔ ruled), with the options and their costs. The note is the text; ⛔ a second copy here. We suggest A to
 all five. PQ1–PQ5 are its Q1–Q5. PQ5 is a CONFIRM: `-578` Q1 A already says a worker's pay *"never depends on what the member does after joining"*, so B would supersede part of it.
 
-The Hindi of the note's one worker line (`people.reach_looked`) is approved: BigDev, 2026-12-29, *"Hindi is fine"*. The other Hindi below is still a draft: BigDev reads it before Task 4.
+The Hindi of the note's one worker line (`people.reach_looked`) is approved: BigDev, 2026-12-29, *"Hindi is fine"*. The other Hindi lines below were approved the same day, with BigDev's changes to four of them.
 After the answers: re-read every AC marked **(PQn)**, and every "as built" sentence here.
 
 ## Build decisions — ANSWERED by BigDev 2026-12-29, all A (`2026-12-29-721`)
@@ -230,19 +230,19 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
 - **F14 — two kinds of SQL.** `notRemovedSql` / `noStandingDeathReportSql` number their own parameters (Drizzle); `stepsFromSql`, `hasJoinedSql` and the rest are text with fixed `$n`. In one statement the numbers collide.
 - **F15 — the clock.** `now()` is when a transaction BEGAN. A take-back that began first and waited on the worker's lock would be stamped before the ask it takes back, and the guard trigger would refuse it (500).
 
-### Words (`people.reach_looked` approved 2026-12-29; BigDev reads the other Hindi before Task 4)
+### Words (Hindi APPROVED by BigDev, 2026-12-29: use it exactly; a new or changed line goes back to BigDev)
 
-| Key | English | Hindi (draft) |
+| Key | English | Hindi |
 |---|---|---|
-| `people.reach_ask` | Cannot reach this person | इस व्यक्ति से संपर्क नहीं हो रहा |
+| `people.reach_ask` | Cannot reach this person | इस व्यक्ति से संपर्क नहीं हो रहा है |
 | `people.reach_confirm` | Tell the Trust you cannot reach {name}? An officer will look into it. Nothing changes for {name}. | क्या ट्रस्ट को बताएँ कि {name} से संपर्क नहीं हो रहा? एक अधिकारी इसे देखेंगे। {name} के लिए कुछ नहीं बदलेगा। |
 | `people.reach_yes` / `_no` | Yes, tell the Trust / No, go back | हाँ, ट्रस्ट को बताएँ / नहीं, वापस जाएँ |
-| `people.reach_asked` | You told the Trust on {date} that you cannot reach them | आपने {date} को ट्रस्ट को बताया कि इनसे संपर्क नहीं हो रहा |
-| `people.reach_take_back` | I have reached them now | अब इनसे संपर्क हो गया |
+| `people.reach_asked` | You told the Trust on {date} that you cannot reach them | आपने {date} को ट्रस्ट को बताया कि इनसे संपर्क नहीं हो रहा है |
+| `people.reach_take_back` | I have reached them now | अब इनसे संपर्क हो गया है |
 | `people.reach_looked` | The Trust has looked into this. | ट्रस्ट ने इसे देख लिया है। |
 | `people.reach_unknown` | We could not tell if this was saved. Check your network and press Try again. | (reuse `visit.unknown`'s Hindi) |
 | `people.reach_changed` | This was not done, because something has changed. Please look at the list again. | यह नहीं हुआ, क्योंकि इस बीच कुछ बदल गया है। कृपया सूची फिर से देखें। |
-| `people.reach_limit` | You have told the Trust about 25 people who are still being looked into. Please wait. | आपने 25 लोगों के बारे में बताया है जिन्हें अभी देखा जा रहा है। कृपया प्रतीक्षा करें। |
+| `people.reach_limit` | You have told the Trust about 25 people who are still being looked into. Please wait. | आपने ट्रस्ट को 25 लोगों के बारे में बताया है, जिनके बारे में अभी पता किया जा रहा है। कृपया प्रतीक्षा करें। |
 
 `field-worker-app-money-scan.test.ts` fails on "payment", "credit", "earned", "qualified" in any key or English value. `scripts/microcopy` fails on "report" and "receipt" in admin copy, test ids AND comments:
 say "check" or "ask", never "report".
@@ -295,3 +295,4 @@ say "check" or "ask", never "report".
 | v1.1 | 2026-12-29 | Rebased onto `d13a64aab` (Story 13.9 landed) and validated by `bmad-create-story validate 13.6a`, by reading only; 7 must-fix and 5 smaller, all applied (BigDev: *"all"*). Pin and floors re-taken; PQ1 / PQ2 facts corrected for `-709` / `-710`; a disowned person is refused; "Ask the helpline to start a claim"; the limit of 25 counts only lines whose name shows; check-then-apply; the officers' list in two statements and `mayAsk` in code; `clock_timestamp()`; words after a refusal; the nav count; the worker's code; what PQ1 B would need. PQ1–PQ5 and QE1–QE8 still OPEN. ⛔ Panel note, ⛔ decision, ⛔ code. |
 | v1.2 | 2026-12-29 | Task 0: QE1–QE8 answered, all A, 25 kept (`2026-12-29-721`). The Panel note is written, ⛔ sent; the questions' text moved there; PQ5 is now a confirm of `-578` Q1 A. Roster Row 83, `13.6a-D1`–`D5`, epics and PRD lines. ⛔ Code. |
 | v1.3 | 2026-12-29 | The Panel note is SENT (BigDev: *"note sent"*), ⛔ ruled. Task 0 is done; the build can start on the defaults. |
+| v1.4 | 2026-12-29 | The Hindi of the worker's screens is approved by BigDev: "है" added to `reach_ask`, `reach_asked` and `reach_take_back`, new words for `reach_limit`, the rest as drafted. |

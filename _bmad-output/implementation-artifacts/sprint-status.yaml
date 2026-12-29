@@ -24933,8 +24933,8 @@ development_status:
   # 2026-12-26 (ledger `2026-12-26bm`): story CREATED (`bmad-create-story 13.6a`, v1.0) on `story/13-6a-field-worker-marks-a-person-unreachable` (own worktree, baseline
   # `7afcfc473`). OPEN: PQ1-PQ5 (the Panel's, note NOT written) and QE1-QE8 (BigDev's). No officer can see an ordinary member's number today (PQ2). NOT validated; no code.
   # 2026-12-29 (ledger `2026-12-29ah`): REBASED onto `d13a64aab` and VALIDATED (v1.1, BigDev: "all"). PQ1-PQ5 and QE1-QE8 still OPEN; Task 0 first. No code.
-  # 2026-12-29 (ledger `2026-12-29ai`): QE1-QE8 answered, all A (`2026-12-29-721`); Panel note WRITTEN, not sent; roster Row 83; story v1.2. BigDev read the note's one Hindi line ("Hindi is fine"). Next: BigDev sends the note; the build can start; the other Hindi is read before Task 4.
-  # 2026-12-29 (ledger `2026-12-29aj`): the Panel note SENT, not ruled; Task 0 done; story v1.3. The build can start on the defaults.
+  # 2026-12-29 (ledger `2026-12-29ai`): QE1-QE8 answered, all A (`2026-12-29-721`); Panel note WRITTEN, not sent; roster Row 83; story v1.2. BigDev read the note's one Hindi line ("Hindi is fine"). Next: BigDev sends the note; the build can start; the other Hindi was approved later the same day.
+  # 2026-12-29 (ledger `2026-12-29aj`): the Panel note SENT, not ruled; Task 0 done; story v1.4. The Hindi of the worker's screens is approved (BigDev). The build can start on the defaults.
   13-6a-field-worker-marks-a-person-unreachable: ready-for-dev
   13-7-invite-share-sheet-with-v1-caps-fr-87-v1-m-promotion: done
   # 13-7a — `2026-12-25-650` (Trustee-ratified, option A): a member the Trust has REMOVED (moderation `terminated`) cannot invite from the app — the Home entry, home

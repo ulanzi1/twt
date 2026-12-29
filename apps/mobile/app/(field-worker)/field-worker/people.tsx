@@ -303,15 +303,19 @@ export default function FieldWorkerPeopleScreen() {
     if (changedAbove) scroll.current?.scrollTo?.({ y: 0, animated: false })
   }, [changedAbove])
 
-  /** Story 13.6a — one act on one person (`PersonReach` holds its key). */
-  async function actOnReach(attributionId: string, act: ReachAct, key: string): Promise<ReachOutcome> {
-    if (flight.current || fieldWorkerId === null) return { failure: { line: 'busy', keepKey: true } }
+  /** Story 13.6a — one act on one person (`PersonReach` holds its key). `null` ⇒ not sent: another press is in flight, a second tap in the same frame included. */
+  function actOnReach(attributionId: string, act: ReachAct, key: string): Promise<ReachOutcome> | null {
+    if (flight.current || fieldWorkerId === null) return null
     flight.current = true
     setActing(true)
     setChanged(null)
+    return sendReach(fieldWorkerId, attributionId, act, key)
+  }
+
+  async function sendReach(workerId: string, attributionId: string, act: ReachAct, key: string): Promise<ReachOutcome> {
     try {
       const answer = await (act === 'ask' ? fieldWorkerApi.askReachCheck(attributionId, key) : fieldWorkerApi.withdrawReachCheck(attributionId, key))
-      queryClient.setQueryData<CachedPeople>(fieldWorkerPeopleQueryKey(fieldWorkerId), (old) => withReach(old, attributionId, answer.reach))
+      queryClient.setQueryData<CachedPeople>(fieldWorkerPeopleQueryKey(workerId), (old) => withReach(old, attributionId, answer.reach))
       return { reach: answer.reach }
     } catch (err) {
       const failure = reachFailure(err)

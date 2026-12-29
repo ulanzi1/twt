@@ -37,8 +37,8 @@ export interface PersonReachProps {
   readonly live: boolean
   /** A press or a page load is under way anywhere in the list. */
   readonly busy: boolean
-  /** Sends the act: the line's new `reach` (the cached line is already updated), else what went wrong. */
-  readonly onAct: (attributionId: string, act: ReachAct, key: string) => Promise<ReachOutcome>
+  /** Sends the act: the line's new `reach` (the cached line is already updated), else what went wrong; `null` ⇒ not sent (another press is in flight). */
+  readonly onAct: (attributionId: string, act: ReachAct, key: string) => Promise<ReachOutcome> | null
 }
 
 export function PersonReach({ line, index, t, locale, live, busy, onAct }: PersonReachProps) {
@@ -79,11 +79,12 @@ export function PersonReach({ line, index, t, locale, live, busy, onAct }: Perso
   if (said === null && !(live && reach.mayAsk)) return null
 
   async function press(act: ReachAct): Promise<void> {
-    const key = (keyRef.current ??= newIdempotencyKey())
+    const sent = onAct(line.attributionId, act, (keyRef.current ??= newIdempotencyKey()))
+    if (sent === null) return
     setFailure(null)
     setSending(true)
     try {
-      const out = await onAct(line.attributionId, act, key)
+      const out = await sent
       if ('reach' in out) {
         const day = out.reach.askedOn
         announce(act === 'ask' && day !== null ? t('people.reach_asked', { date: formatJoinedOn(day, locale) }) : t('visit.saved'))

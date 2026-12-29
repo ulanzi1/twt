@@ -819,10 +819,14 @@ describe('cannot reach this person (Story 13.6a)', () => {
     renderIn('en')
     await settle()
     press(0, 'ask')
-    const yes = at(0, 'yes')!
-    fireEvent.click(yes)
-    fireEvent.click(yes)
+    const [yes, other] = [at(0, 'yes')!, at(1, 'take-back')!]
+    // Three taps before the screen can redraw (⛔ `fireEvent`, which flushes between them): only the ref can refuse the second and third.
+    await act(async () => {
+      for (const b of [yes, yes, other]) b.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
     await tick()
+    expect(at(0, 'failure')).toBeNull() // a refused tap says nothing
+    expect(at(1, 'failure')).toBeNull()
     expect(at(0, 'sending')).toHaveTextContent('Saving…')
     press(1, 'take-back')
     fireEvent.click(screen.getByTestId('field-worker-people-more'))

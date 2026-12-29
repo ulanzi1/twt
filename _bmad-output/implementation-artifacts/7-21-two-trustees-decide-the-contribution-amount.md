@@ -4,7 +4,7 @@ baseline_commit: 3dc7b5ffe
 
 # Story 7.21: Two trustees decide the contribution amount `[GOVERNANCE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-29) - CREATED by bmad-create-story 7.21 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-21-two-trustees,
@@ -206,9 +206,12 @@ the draft Niyamavali §4.2, which gives the amount to the Board: it fits. The wa
 
 Direct code review, 2026-12-29, of `3dc7b5ffe..548c5113f`. **0 decisions, 3 patches, 0 newly deferred items, 2 candidates dismissed.** All three independent review layers (Blind Hunter, Edge Case Hunter, Acceptance Auditor) failed to complete because of the service usage limit, including retries. The Edge Case Hunter returned the candidate behind R1 before stopping; the primary reviewer independently checked it and continued the code, acceptance and invariant review. This is **not** a completed three-layer review. No production code was patched. BigDev selected option 2 (leave as action items). R1–R3 remain unchecked and unresolved; status is `in-progress`, synchronized with sprint tracking. No fixes were applied.
 
-- [ ] [Review][Patch] **R1 — medium: do not discard a lost-send draft merely because another proposal set the same amount.** [apps/admin/src/modules/pool-fixed-amount/ChangeForm.tsx:101] The `schedule.some` branch treats the next version plus matching rupees as proof that this attempt landed, without correlating the proposal, entering actor, reason or requested date. Reproduced: a standard proposal for ₹350 with a 2031 start never reaches the server; two other trustees approve ₹350 with a 2027 start; a refetch empties the original amount, reason and date and clears its retry key. The approved amount is not evidence that this person's proposal was saved. Preserve the draft/attempt until its identity is established (for example by replaying its idempotency key), and add the same-amount/different-proposal regression. Violates Task 7.4's preservation of typed values and Task 7.7/AC13's attempt-specific recovery.
-- [ ] [Review][Patch] **R2 — medium: retain focus and announce why approval became unavailable for the same proposal.** [apps/admin/src/modules/pool-fixed-amount/WaitingChange.tsx:63] Reproduced: open the second-press confirmation, then refetch the same proposal with `approve_block: 'first_trustee_left'`. `asked` becomes false and removes the focused confirmation; `useFocusWhenGone(id)` sees no id change, so focus falls to `document.body`. The replacement explanation at line 161 is ordinary text outside a live region. Handle the confirmation/permission transition as well as proposal replacement, moving focus only if it was lost from the removed controls and announcing the explanation. Violates Task 7.4 and checklist family 13(d); AC10 specifically makes this blocked state reachable. The probe proves DOM focus loss; no screen-reader session was performed.
-- [ ] [Review][Patch] **R3 — medium: complete the migration-level policy regression coverage.** [packages/domain/tests/integration/pool/fixed-amount-proposals.spec.ts:632] The new tests directly exercise several guards and constraints, but the tenant-isolation test checks only SELECT under another/absent scope. There is no proposal-table policy regression spec, FORCE-RLS catalog assertion, cross-tenant/no-scope INSERT denial, direct composite approval/Pariwar FK assertion, or direct one-open-proposal index regression independent of the domain guard. Searches for the new table in `tests/integration/rls` and for those constraint names in domain tests returned no matches. The migration currently declares these protections; this finding is missing regression coverage, not a demonstrated tenant escape. Add direct SQL positive and negative controls that distinguish RLS/FK/index/CHECK failures from earlier application/trigger refusals. **REAL GAP** under checklist family 5, applied alongside AC2–4 and Task 1.
+- [x] [Review][Patch] **R1 — medium: do not discard a lost-send draft merely because another proposal set the same amount.** [apps/admin/src/modules/pool-fixed-amount/ChangeForm.tsx:101] The `schedule.some` branch treats the next version plus matching rupees as proof that this attempt landed, without correlating the proposal, entering actor, reason or requested date. Reproduced: a standard proposal for ₹350 with a 2031 start never reaches the server; two other trustees approve ₹350 with a 2027 start; a refetch empties the original amount, reason and date and clears its retry key. The approved amount is not evidence that this person's proposal was saved. Preserve the draft/attempt until its identity is established (for example by replaying its idempotency key), and add the same-amount/different-proposal regression. Violates Task 7.4's preservation of typed values and Task 7.7/AC13's attempt-specific recovery.
+  - **Fixed 2026-12-29** (commit "code review R1, R2"): the amount alone no longer counts. Only the person's own waiting change with the same kind, amount, reason **and start** settles a lost send. Otherwise the draft and its key stay, and the next press asks the server, which looks for the key before the version. A refused retry is now said, also when the amount in force is the same.)
+- [x] [Review][Patch] **R2 — medium: retain focus and announce why approval became unavailable for the same proposal.** [apps/admin/src/modules/pool-fixed-amount/WaitingChange.tsx:63] Reproduced: open the second-press confirmation, then refetch the same proposal with `approve_block: 'first_trustee_left'`. `asked` becomes false and removes the focused confirmation; `useFocusWhenGone(id)` sees no id change, so focus falls to `document.body`. The replacement explanation at line 161 is ordinary text outside a live region. Handle the confirmation/permission transition as well as proposal replacement, moving focus only if it was lost from the removed controls and announcing the explanation. Violates Task 7.4 and checklist family 13(d); AC10 specifically makes this blocked state reachable. The probe proves DOM focus loss; no screen-reader session was performed.
+  - **Fixed 2026-12-29** (the same commit): the reason stands in a status element that is always in the box, and takes the focus when the control that had it is gone. Also when the second press is refused, and when the person is no longer a trustee. The question does not come back by itself.)
+- [x] [Review][Patch] **R3 — medium: complete the migration-level policy regression coverage.** [packages/domain/tests/integration/pool/fixed-amount-proposals.spec.ts:632] The new tests directly exercise several guards and constraints, but the tenant-isolation test checks only SELECT under another/absent scope. There is no proposal-table policy regression spec, FORCE-RLS catalog assertion, cross-tenant/no-scope INSERT denial, direct composite approval/Pariwar FK assertion, or direct one-open-proposal index regression independent of the domain guard. Searches for the new table in `tests/integration/rls` and for those constraint names in domain tests returned no matches. The migration currently declares these protections; this finding is missing regression coverage, not a demonstrated tenant escape. Add direct SQL positive and negative controls that distinguish RLS/FK/index/CHECK failures from earlier application/trigger refusals. **REAL GAP** under checklist family 5, applied alongside AC2–4 and Task 1.
+  - **Fixed 2026-12-29** (commit "code review R3"): `rls/pool-fixed-amount-proposals-policy-regression.spec.ts`, 39 tests. The guard trigger runs before the policy and refuses another Pariwar's row first, so the policy is asked with the triggers off, for that transaction only.)
 
 #### Review validation and limits
 
@@ -393,6 +396,13 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
   someone who moved on). Tests were added; all 57 are caught.
 - **Browser pass** (Task 9): a production build of the console, three signed-in people, Chromium and WebKit, 41 of 41 each. Not shown: a real passkey, a screen reader, a delivered code.
 
+- **After the code review (R1 to R3), 2026-12-29:**
+  - `ci:local` on a new PostgreSQL 16.16: 44 of 45 jobs green, the live-database job among them (domain 11,137, API 5,019, jobs 2,747 passed). **The unit job was RED** again on three time limits in `bank-parsers`, which this story
+    does not touch: alone it is green, 301 of 301. Every package the red job had skipped was then run to the end: green (admin 3,776, mobile 4,103, API 1,821, jobs 1,832).
+  - **Broken on purpose:** 33 database rules (in copies of the throwaway database) and 21 page guards, all caught. The first round found four unnoticed page guards (one was a line that did nothing: removed; three got tests), and two
+    policy changes that only the catalog test saw: `INSERT … RETURNING` also asks the SELECT policy, so the probe has no RETURNING now.
+  - **Browsers:** the real page with stubbed server answers, 20 of 20 in Chromium and WebKit (focus after each loss, by mouse and by keyboard; the draft and its key). Not shown: a screen reader.
+
 ### Completion Notes List
 
 - Story context created 2026-12-29 (`bmad-create-story 7.21`), validated the same day. No code.
@@ -406,6 +416,9 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
   - `authz.forbidden` is shown as X9 "Only a trustee…" and reads the page again: a trustee who lost that role but has another one there no longer holds the key, so the route refuses first.
   - An emergency sent to the plain approval route, and an unknown change, have plain server words of their own; the page cannot cause either.
 - **Found in the browser pass and fixed:** in Safari the focus fell to the page body after "Send for approval", because Safari gives a clicked button no focus.
+- ✅ Resolved review finding [medium]: R1, a lost draft was thrown away when somebody else's change set the same amount.
+- ✅ Resolved review finding [medium]: R2, the focus fell to the page body when a waiting change could no longer be approved.
+- ✅ Resolved review finding [medium]: R3, the policy regression tests for `pool_fixed_amount_proposals`.
 - **Before the first real Pariwar:** two trustees need an account with `trustee_panel` there (runbook §2.4a). The runbook's two-trustee re-sign is still owed.
 
 ### File List
@@ -478,6 +491,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 - `packages/domain/tests/integration/pool/pool-first-amount.spec.ts` (changed)
 - `packages/domain/tests/integration/pool/pool-fixed-amount-concurrency.spec.ts` (changed)
 - `packages/domain/tests/integration/pool/pool-fixed-amount.spec.ts` (changed)
+- `packages/domain/tests/integration/rls/pool-fixed-amount-proposals-policy-regression.spec.ts` (new)
 - `packages/domain/tests/pool/fixed-amount-panel.test.ts` (deleted)
 - `packages/domain/tests/pool/fixed-amount.test.ts` (changed)
 - `packages/domain/tests/rbac/permissions.test.ts` (changed)
@@ -494,3 +508,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | 2026-12-29 | 1.2 | Validated: 11 findings, 6 of them must-fix, all applied. Six more wordings (`2026-12-29-708`). |
 | 2026-12-29 | 2.0 | Built (`bmad-dev-story`): Tasks 0 to 10 done, in-progress -> review. Not pushed. Not code-reviewed. |
 | 2026-12-29 | 2.1 | Direct code review: 3 medium patch findings retained as action items by BigDev (option 2); 0 fixed, 0 newly deferred, 2 dismissed. Independent layers failed due to usage limits. 420 focused tests passed; 2 regression probes reproduced R1/R2. Status review -> in-progress; sprint tracking synchronized. |
+| 2026-12-29 | 2.2 | Addressed code review findings - 3 items resolved (R1 to R3). in-progress -> review. The fixes themselves are not reviewed. Not pushed. |

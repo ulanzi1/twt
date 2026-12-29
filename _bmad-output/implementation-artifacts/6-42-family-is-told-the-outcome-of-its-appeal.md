@@ -3,7 +3,7 @@ baseline_commit: 3dc7b5ffe
 ---
 # Story 6.42: A Family Is Told That There Is an Answer on Its Request
 
-Status: review
+Status: done
 
 <!-- v1.0 - 2026-12-29 by bmad-create-story; v1.1 - 2026-12-29 validated (bmad-create-story validate). Worktree `.claude/worktrees/6-42-answer-text`, branch
 `story/6-42-family-is-told-the-outcome-of-its-appeal` (its upstream is origin/main: push with an explicit refspec), on `main` = `3dc7b5ffe`.
@@ -257,7 +257,7 @@ through; the rule (a) leg no longer guarded rule (a); an unused variable; ⛔ a 
 (changed, BigDev *"yes"*); a roster line read too widely. Round 3 (the `-716` wait): *"`parked_at` is set once"* had ⛔ leg (added); two items recorded in `deferred-work.md`.
 
 - **RULED `2026-12-29-717` (DR + KB, B):** staff can record whether a person is the one found on a refused request too — ⛔ built here; owed by row `6-45`. Until it lands the text waits.
-- **Story status stays `review`** until it lands: Task 6.3 and the full `ci:local` run are owed.
+- **Story status stayed `review`** until it landed (Task 6.3 and the full `ci:local` run were then owed; both done). **`done` since the landing, 2026-12-29** (the Change Log).
 
 
 ## Tests
@@ -424,3 +424,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-29 | 2.0 | Built: `in-progress` → `review`. `-711` (DL1–DL15 as proposed), `-712` (the Panel: PQ1 B, PQ2 A). Task 6.3 owed at landing |
 | 2026-12-29 | 2.1 | `-714`: the helpline is told when the agreement is an earlier claimant's (6.42-D1 closed). Stays `review` |
 | 2026-12-29 | 2.2 | Code review (two chunks): `-715`, then the Panel's `-716` (found: no text; ⛔ yet cleared: waits) and `-717` (row `6-45`); the sweep's bound, the HELD alarm, the helpline page's words, missing legs. Stays `review` |
+| 2026-12-29 | 2.3 | LANDED on `main` by fast-forward (PR #438, `aac556bb4..f05139941`): `review` → `done`. PR run `52505196785` 53/53 on attempt 1; `main`'s run `52507740531` 53/53 on attempt 2 (attempt 1: one `@twt/bank-parsers` time-limit test, `open-file`, "an end after the lock was open says so"; a package this story does not touch, green on the same SHA in the PR run). Every *"not pushed"* line above is as written then. The text stays off until roster Row 82 closes |

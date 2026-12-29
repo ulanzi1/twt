@@ -11,7 +11,7 @@ Read from the code; no test suite was run. One small script was run (F4).
 v1.1 — VALIDATED 2026-12-29 against `origin/main` `f0a37611a` (rebased the same day onto `d13a64aab`, after row `7-24` landed: identical changes, one ledger conflict). 12 findings, all applied (BigDev, "yes"). ⛔ Test suite run.
 
 NUMBERS (re-read at v1.1, 2026-12-29, over every local and remote branch and worktree — RE-READ before every commit; the later lander renumbers):
-  · Decisions: this story's is `-718` (on this branch) => next >= `2026-12-29-719`.
+  · Decisions: this story's are `-718` and `-719` (on this branch) => next >= `2026-12-29-720`.
   · Migrations: `main` ends at `0266` (`0264` is held by the open branch of row `7-21`) => next >= `0267`. The journal `when` must be later than 0266's (1798286940000) and than 7-21's, if that lands first.
   · Permission catalog: 82 / 120 keys on `main`; 7-21's branch also says 82, so re-read after it lands. DL7 A adds ONE key and one bump.
   · `CLAIM_EVENT_TYPES`: 47, unchanged. Erasure pins: unchanged. Roster: no new row (it builds Row 59 leg (i)).
@@ -38,7 +38,8 @@ bank statement and records the date the money arrived. This story lets that same
 |---|---|---|
 | ⭐ `2026-12-26-656` item 12 (Q6 A) | *"**The same as for the joining fee:** the finance officer confirms the bank's date, and the member counts as paid."* Changes for a person: *"A family is helped when the bank shows the member paid in time."* | Trustee-ratified |
 | `-656` item 2 (Q1 (b) B) | A payment on the day of death *"counts as paid after the death."* | Trustee-ratified |
-| `-656` item 6 (Q3 (b) A) | A new claim after a trustee's no, same death and same lapse: *"**The first answer stands.**"* ⚠ Cost, accepted: *"New proof cannot change it."* | Trustee-ratified; **meets item 12 head-on: PQ1 below** |
+| `-656` item 6 (Q3 (b) A) | A new claim after a trustee's no, same death and same lapse: *"**The first answer stands.**"* ⚠ Cost, accepted: *"New proof cannot change it."* | Trustee-ratified; **NARROWED by `-719` item 1**: the bank's date counts even after a no, when it covers the day of death |
+| ⭐ `2026-12-29-719` | Q1 A *"The bank's date counts."* Q2 A *"Count from when the paid time ran out"*. Q3 A *"One late payment can count for a claim."* | Trustee-ratified; DL2, DL3, AC1, AC7 |
 | `2026-11-27-511` (the joining fee) | Q1 B: also once an appeal sends the claim back. Q2 A: *"Only a statement line carrying the same reference counts"*. Q3 A: the day of death counts as after. Q4 A: *"One finance officer's record is enough"* | Trustee-ratified for the joining fee. That they come with "the same as" is OUR reading (`-656`, "Not covered"); DL1 |
 | `2026-12-25-644` F1 A | *"paying before the death restores the member"*; *"a member who dies during the 90 days is still covered"* | Trustee-ratified |
 | `2026-12-13-588` Q2 A, Q3 A | What a payment buys: the next year not yet paid; after a lapse, the rest of the year it falls in | Trustee-ratified; one function, `foldPaidThrough` |
@@ -94,8 +95,8 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
   - *Last millisecond, not the first:* on an anniversary day the first instant would buy the year just ending. The later one never gives the member less.
   - ⭐ *When the payment does not reach the day of death* (BigDev, 2026-12-29: option A), the member is lapsed, but **the 90 days count from the LATER of the recorded lapse and the day after P + 91 days** (the day the app would have recorded, had the payment been entered in time). So `lapsedOn`, the days and
     `within90Days` move together; the KEY stays the recorded `member.grace_expired` (⛔ a second key: one trustee decision per lapse). *Why:* "the member counts as paid" (`-656` item 12); judged from the old lapse, a family whose member died 80 days after the paid time ran out would be told no exception is possible.
-    A `refused` made on a check that said "over 90 days" does not count (`countedLapseDecisionsSql`, as built), so a trustee can then look once. A bank date ON the day of death or later moves nothing. *Our reading of the Panel's limit 4 ("within 90 days of the lapse"): asked of the Panel, PQ2; built A.*
-  - *One payment per claim.* A member who paid TWO years ahead, neither entered, and needs both to reach the day of death stays lapsed. Rare, but it departs from `-588` Q2 A (*"paid up two years ahead; never a lost payment"*): asked of the Panel, PQ3; built A; deferred item `6.39d-D1` (Task 9).
+    A `refused` made on a check that said "over 90 days" does not count (`countedLapseDecisionsSql`, as built), so a trustee can then look once. A bank date ON the day of death or later moves nothing. *Our reading of the Panel's limit 4 ("within 90 days of the lapse"): RULED so, `-719` item 2.*
+  - *One payment per claim.* A member who paid TWO years ahead, neither entered, and needs both to reach the day of death stays lapsed. Rare, but it departs from `-588` Q2 A (*"paid up two years ahead; never a lost payment"*): RULED so, `-719` item 3; deferred item `6.39d-D1` (Task 9).
 - **DL3 — one table, two kinds.** `claim_fee_bank_dates` gains `payment_kind` (`joining` | `renewal`, existing rows `joining`) and `grace_expired_event_id` (set exactly for a renewal: the lapse it answers). One live record per claim stays: for one date of death a claim can need only one of the two (a joining
   fee entered after the death means they were never a member long enough to lapse). ⛔ A second table: the gate would need a second token and a fourth read.
 - **DL4 — the check always carries the live record's id.** Whether or not the record changes the answer, so the gate's token matches (F6). The joining half USES it only when it names the joining payment, as today; the lapse half only when its kind is `renewal`. A `joining` record naming another payment stays ignored (a raw write; fail closed, unchanged).
@@ -135,9 +136,10 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
 
 - **DL11 — ⛔ in this story:** family-facing words; the public page; any write to `members.state` of its own (the ordinary payment event returns the member to `active`, as the app's does, F9); the back-prove (`vyawastha-shulk-back-prove.ts` never reads a staff record, `-601`); correcting a wrong number already on record (`deferred-work.md`, the corrected-UTR item: a second entry now covers a renewal, not a joining fee); anything about 16-character numbers (built by row `7-24`).
 
-## The three Panel questions (Task 0.3)
+## The three Panel questions — RULED: A, A, A (`2026-12-29-719`)
 
-**The note:** `trustee-panel-routing-note-2026-12-29-6-39d-a-yearly-fee-entered-after-the-death.md` (`3aef00222`), SENT by BigDev 2026-12-29 (recorded `00215382a`), ⛔ ruled. The questions are frozen. **§0 gate:** each decides whose family is helped, so they are the Panel's. ⛔ Blocks the build; all three must be answered, and the code reflect them, before the first fee-required flip (Row 59 leg (i)).
+**RULED 2026-12-29 (`2026-12-29-719`, Trustee-ratified, DR + KB): PQ1 A, PQ2 A, PQ3 A**, all as suggested and as built; ⛔ Task changes. `-656` item 6 and `-588` item 2 are narrowed by name. The questions below are kept as they were put; the B sides are ⛔ built. ⚠ A trustee's "no" still counts where the bank's payment does not reach the day of death.
+**The note:** `trustee-panel-routing-note-2026-12-29-6-39d-a-yearly-fee-entered-after-the-death.md` (sent from `3aef00222`). Row 59 leg (i) still holds the first fee-required flip until this story lands with the code reflecting the three answers.
 
 **PQ1 — A trustee said no. Later the bank's statement shows the member had paid before the death.** (The family files again for the same death, or the same claim is still open.)
 
@@ -189,7 +191,7 @@ A number already on record for this member: entered AFTER the lapse (DL6's list)
 - [ ] **Task 0 — decisions first (before any code)**
   - [ ] 0.1 (Row `7-24` landed and the branch was rebased onto `d13a64aab`, 2026-12-29.) At dev start: `git fetch origin`; rebase; `pnpm install`; re-read every number in the header.
   - [x] 0.2 (DONE 2026-12-29: `2026-12-29-718`, committed alone.) BigDev answers DL1–DL11, approves T1–T12 and the five lettered lines (T5b, T6a, T8a, T9a new at v1.1, T5a shorter) word for word, and confirms the Policy sentence (longer at v1.1). One author-commit, committed ALONE.
-  - [x] 0.3 (WRITTEN `3aef00222` and SENT by BigDev, 2026-12-29, recorded `00215382a`; ⛔ ruled. When the Panel answers: a decision entry alone, the note's ruling block, then PQ1–PQ3 here. ⚠ PQ3 B changes Tasks 2 to 4.) Write the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1 and the told lines, the 90 days of DL2 among them; evidence last). Commit; BigDev sends. If DL7 is answered B, add it as a second question.
+  - [x] 0.3 (WRITTEN `3aef00222` and SENT by BigDev, 2026-12-29, recorded `00215382a`; RULED the same day, `-719`) Write the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1 and the told lines, the 90 days of DL2 among them; evidence last). Commit; BigDev sends. If DL7 is answered B, add it as a second question.
   - [x] 0.4 (DONE 2026-12-29.) Dated line on roster Row 59 leg (i): it also waits for PQ1, PQ2 and PQ3 ruled and reflected in code, ⛔ F11 (row `7-24` has landed).
 - [ ] **Task 1 — the rule (AC1; DL2)**
   - [ ] 1.1 `member/lapse-at-death.ts`: an optional last argument `bankPayment: { receiptId, bankCreditDate } | null`. Both kinds of `LapseAtDeath` gain an optional `bank: { recordedLapsedOn }`, set exactly when the bank's date lifted the lapse or moved its day. Use `readMembershipYearInputs(…, bound − 1 ms)` + `deriveMembershipYear`: ⛔ a second fold, ⛔ a second reader. Drop a row with the same id before adding (defence).
@@ -266,7 +268,7 @@ the allowed-exception exclusion dropped; `same_person` dropped; the event append
 
 ### References
 
-- `.decision-log.md`: `2026-12-29-718`; `2026-12-26-654`, `-656`, `-657`, `-665`, `-669`; `2026-12-27-672`; `2026-12-25-641` … `-647`; `2026-12-23-620`; `2026-12-13-588`; `2026-11-27-510`, `-511`, `-512`, `-513`
+- `.decision-log.md`: `2026-12-29-719`, `-718`; `2026-12-26-654`, `-656`, `-657`, `-665`, `-669`; `2026-12-27-672`; `2026-12-25-641` … `-647`; `2026-12-23-620`; `2026-12-13-588`; `2026-11-27-510`, `-511`, `-512`, `-513`
 - `trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md` Q3 (b), Q6 · `epics.md` Story 6.39d · architecture §1.14 · roster Rows 58, 59 (h), (i) · `deferred-work.md` `3.17a-D1`, the corrected-UTR item
 - Stories 6.39a, 6.39b, 6.39c, 3.17, 3.17a, 3.19, 3.19b, 14.6
 
@@ -284,6 +286,7 @@ the allowed-exception exclusion dropped; `same_person` dropped; the event append
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-29 | v1.3 | THE PANEL RULED: A, A, A (`-719`), as suggested and as built. No Panel question is open; Task 0 is done but for the rebase at dev start. |
 | 2026-12-29 | v1.2a | The Panel note SENT by BigDev (*"note sent"*), Q3 with its suggestion A; not ruled. Task 0.3 done. |
 | 2026-12-29 | v1.2 | Task 0.2 done: DL1–DL11, the words and the Policy sentence as proposed (`-718`). The Panel note is written, not sent, with THREE questions: the 90 days (PQ2) and one payment per claim (PQ3) were told lines and decide whose family is helped. PQ3's option A departs from `-588` Q2 A, found while checking the note. Task 0.4 done. |
 | 2026-12-29 | v1.1a | Rebased onto `d13a64aab` after row `7-24` landed; F11, Tasks 0.1 and 0.4 and the branch note say so. Nothing else changed. |

@@ -382,6 +382,25 @@ describe.skipIf(!hasDatabase)('claim contact record — routes (Story 6.19a)', {
       expect((await da.client.inject({ method: 'GET', url: `${adminUrl(pariwarId, claimCaseId)}/details` })).statusCode).toBe(403);
     });
 
+    it('⭐ Story 6.42 (`2026-12-29-714`) — the claimant changed WITHOUT a tick ⇒ the page is told the agreement is an earlier claimant’s; a tick alone ⇒ `live` again', async () => {
+      const { memberId, pariwarId, claimCaseId } = await fileClaim();
+      const v = await projectedVersionId(pariwarId, memberId);
+      const op = await operator(pariwarId);
+      const post = (payload: Json) => op.inject({ method: 'POST', url: adminUrl(pariwarId, claimCaseId), payload: { locale: 'hi', ...payload } });
+      const nominees = [{ nomineeVersionId: v, address: SENTINEL.nomineeAddress }];
+      expect((await post({ nominees, claimantNomineeVersionId: v, agreed: true })).statusCode).toBe(201);
+      const swap = await post({
+        nominees: [{ nomineeVersionId: v, address: SENTINEL.nomineeAddress, relationship: 'son' }],
+        claimant: { name: 'Another Claimant', mobile: '9812345678', address: 'Another address' },
+      });
+      expect(swap.statusCode, swap.body).toBe(201);
+      expect(swap.json<{ presence: Json }>().presence).toMatchObject({ claimantSide: 'claimant', agreement: 'other_claimant', missing: null });
+      expect((await op.inject({ method: 'GET', url: adminUrl(pariwarId, claimCaseId) })).json()).toMatchObject({ agreement: 'other_claimant' });
+      const tick = await post({ agreed: true });
+      expect(tick.statusCode, tick.body).toBe(201);
+      expect(tick.json<{ presence: Json }>().presence).toMatchObject({ agreement: 'live', missing: null });
+    });
+
     it('⛔ cross-Pariwar: an operator of ANOTHER Pariwar is refused on every route', async () => {
       const { pariwarId, claimCaseId } = await fileClaim();
       const otherPariwar = randomUUID();

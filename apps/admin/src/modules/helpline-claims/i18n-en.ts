@@ -271,6 +271,10 @@ const EN: Record<string, string> = {
   'helpline.contact.mode.not_writable': 'Contact details cannot be recorded for this claim in its current state.',
   'helpline.contact.complete': 'Everything the approval needs is on file.',
   'helpline.contact.agreement.live': 'The family’s agreement to be contacted is on file.',
+  // Story 6.42 (`2026-12-29-714`) — live, but an earlier claimant's: the one now on file is ⛔ texted.
+  'helpline.contact.agreement.other_claimant':
+    'The agreement on file was given by an earlier claimant. The claimant now on file has not agreed to be contacted, so no text will tell them when there is an answer.',
+  'helpline.contact.agreementAskAgain': 'Read the agreement aloud to them and tick the box.',
   'helpline.contact.agreement.revoked': 'The family’s agreement to be contacted was withdrawn — ask for it again.',
   'helpline.contact.agreement.none': 'The family has not yet agreed to be contacted.',
   'helpline.contact.nomineeLabel': 'Nominee {rank}',

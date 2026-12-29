@@ -201,7 +201,8 @@ export const ClaimContactPresenceResponse = z
     claimantBlockNeeded: z.boolean(),
     /** ⭐ Story 6.22c — the claim is paid on proof of succession: the claimant is the person a trustee agreed to pay, and nobody else. */
     claimantMustBeAuthorisedPerson: z.boolean(),
-    agreement: z.enum(['live', 'revoked', 'none']),
+    /** `other_claimant` (Story 6.42) — live, but given by an earlier claimant: the one now on file has ⛔ agreed, and is ⛔ texted. */
+    agreement: z.enum(['live', 'other_claimant', 'revoked', 'none']),
     contactLocale: ClaimContactLocale.nullable(),
     /** D14 evaluated now against the allowed versions — `null` when the record is complete. */
     missing: ClaimContactRequiredReason.nullable(),

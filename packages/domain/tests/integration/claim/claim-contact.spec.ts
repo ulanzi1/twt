@@ -16,6 +16,7 @@ import {
   CLAIM_CONTACT_AGREEMENT_COPY_VERSION,
   CLAIM_CONTACT_AGREEMENT_VERSIONS,
   readClaimContact,
+  readClaimContactPresence,
   readClaimantWhatsappBasis,
   readVersionChainIndex,
   resolveContactRow,
@@ -562,8 +563,21 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
       expect(swap).toMatchObject({ mode: 'full', claimantSideWritten: true, agreementRecorded: false });
       expect(await generations(tx, cid)).toEqual([2, 1]);
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual({ eligible: false, reason: 'claimant_changed' });
+      // ⭐ Story 6.42 (`2026-12-29-714`) — the helpline is TOLD, while what the approval asks for has ⛔ changed: only a live agreement.
+      const stale = (await readClaimContactPresence(tx, PARIWAR_A, cid))!;
+      expect(stale.agreement).toBe('other_claimant');
+      expect(stale.missing).not.toBe('agreement_missing');
+      expect(stale.missing).not.toBe('agreement_withdrawn');
       await writeClaimContact(tx, helpline(tx, cid, { agreed: true, recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
       expect(await generations(tx, cid)).toEqual([2, 2]);
+      const fresh = (await readClaimContactPresence(tx, PARIWAR_A, cid))!;
+      expect(fresh.agreement).toBe('live');
+      expect(fresh.missing).toEqual(stale.missing);
+      // Withdrawn wins over whose it was.
+      await writeClaimContact(tx, helpline(tx, cid, { claimantBlock: { ...BLOCK, mobile: '9999999999' } }));
+      await revokeConsent(tx, { pariwarId: PARIWAR_A, consentId: (await readClaimContact(tx, PARIWAR_A, cid)).contact!.agreementConsentId, reason: 'test' });
+      expect((await readClaimContactPresence(tx, PARIWAR_A, cid))!.agreement).toBe('revoked');
+      await writeClaimContact(tx, helpline(tx, cid, { agreed: true, recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual(ELIGIBLE);
     });
 

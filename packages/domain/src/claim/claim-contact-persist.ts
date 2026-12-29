@@ -571,7 +571,8 @@ export interface ClaimContactPresence {
   readonly claimantIsAnAllowedNominee: boolean;
   readonly claimantBlockNeeded: boolean;
   readonly claimantBlockCiphertext: { readonly name: string; readonly mobile: string; readonly address: string } | null;
-  readonly agreement: 'live' | 'revoked' | 'none';
+  /** `other_claimant` (Story 6.42, `2026-12-29-714`) — live, but given by an EARLIER claimant (`2026-10-20-369` decision 1). What staff are told; ⛔ `missing`. */
+  readonly agreement: 'live' | 'other_claimant' | 'revoked' | 'none';
   readonly contactLocale: ClaimContactLocale | null;
   /** D14 evaluated now against the ALLOWED versions (`null` ⇒ complete). */
   readonly missing: ReturnType<typeof evaluateClaimContact>;
@@ -602,7 +603,7 @@ export async function readClaimContactPresence(
       }));
   const snapshot = await readClaimContact(db, pariwarId, claimCaseId);
   const contact = snapshot.contact;
-  const agreement: ClaimContactPresence['agreement'] =
+  const onFile: 'live' | 'revoked' | 'none' =
     contact === null
       ? 'none'
       : ((s) => (s === 'live' ? 'live' : s === 'revoked' ? 'revoked' : 'none'))(
@@ -642,11 +643,12 @@ export async function readClaimContactPresence(
     claimantIsAnAllowedNominee,
     claimantBlockNeeded: contact !== null && !claimantIsAnAllowedNominee,
     claimantBlockCiphertext: block,
-    agreement,
+    agreement: onFile === 'live' && contact!.agreementClaimantGeneration !== contact!.claimantGeneration ? 'other_claimant' : onFile,
     contactLocale: contact?.contactLocale ?? null,
     missing: evaluateClaimContact({
       snapshot,
-      agreement: agreement === 'none' ? 'missing' : agreement,
+      // ⛔ `other_claimant` here: the approval asks for a live agreement, whoever gave it (unchanged).
+      agreement: onFile === 'none' ? 'missing' : onFile,
       effectiveVersionIds: allowed.map((a) => a.versionId),
       index,
       successionClaimId: effective.successionClaimId,

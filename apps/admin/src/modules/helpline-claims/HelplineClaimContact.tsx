@@ -295,7 +295,10 @@ export function HelplineClaimContact({
           ) : (
             <p data-testid="helpline-contact-complete">{resolveEn('helpline.contact.complete')}</p>
           )}
-          <p>{resolveEn(`helpline.contact.agreement.${presence.agreement}`)}</p>
+          <p data-testid="helpline-contact-agreement-state">
+            {resolveEn(`helpline.contact.agreement.${presence.agreement}`)}
+            {presence.agreement === 'other_claimant' && !notWritable ? ` ${resolveEn('helpline.contact.agreementAskAgain')}` : ''}
+          </p>
           <ul className="list-disc pl-5">
             {presence.nominees.map((n) => (
               <li key={n.nomineeVersionId} data-testid={`helpline-contact-nominee-${n.rank}`}>

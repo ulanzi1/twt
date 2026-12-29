@@ -140,6 +140,26 @@ describe('<HelplineClaimContact>', () => {
     expect(box).toHaveTextContent('व्हाट्सएप');
   });
 
+  it.each([
+    ['full', true],
+    ['add_only', true],
+    ['not_writable', false],
+  ] as const)('⭐ Story 6.42 (`-714`) — an agreement an EARLIER claimant gave is ⛔ called "on file"; asked again only where the page can record it (%s)', async (writeMode, canAsk) => {
+    mocked.getClaimContactPresence.mockResolvedValue(presence({ writeMode, recorded: true, agreement: 'other_claimant', missing: null, claimantSide: 'claimant' }));
+    renderCard();
+    const line = await screen.findByTestId('helpline-contact-agreement-state');
+    expect(line).toHaveTextContent('The agreement on file was given by an earlier claimant. The claimant now on file has not agreed to be contacted, so no text will tell them when there is an answer.');
+    if (canAsk) expect(line).toHaveTextContent('Read the agreement aloud to them and tick the box.');
+    else expect(line).not.toHaveTextContent('tick the box');
+    expect(line).not.toHaveTextContent('agreement to be contacted is on file');
+  });
+
+  it('Story 6.42 — the control: an agreement the claimant gave ⇒ the plain line, ⛔ asked again', async () => {
+    mocked.getClaimContactPresence.mockResolvedValue(presence({ recorded: true, agreement: 'live', missing: null, claimantSide: 'claimant' }));
+    renderCard();
+    expect(await screen.findByTestId('helpline-contact-agreement-state')).toHaveTextContent(/^The family’s agreement to be contacted is on file\.$/);
+  });
+
   it('⭐ Story 6.37d (§3.4 "never pre-ticked"): the agreement box starts UNTICKED', async () => {
     renderCard();
     expect(await screen.findByTestId('helpline-contact-agreed')).not.toBeChecked();

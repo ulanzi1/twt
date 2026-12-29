@@ -3,7 +3,7 @@ baseline_commit: f0a37611a
 ---
 # Story 6.41: The Helpline Can Tell a Family Why Its Request Was Refused, and Prepare One Whose Records Show a Problem
 
-Status: in-progress
+Status: review
 
 <!-- v1.1 - 2026-12-29, validated (reading only; the wording check was run on the new lines). v1.0 the same day by bmad-create-story. Worktree `.claude/worktrees/6-41-helpline-words`, branch `story/6-41-helpline-words-for-a-refused-claim`
 (no upstream set: push with an explicit refspec), on `main` = `f0a37611a`. Read from the code; NO tests were run. DL1-DL16 are PROPOSED, not committed.
@@ -197,22 +197,22 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
   - [x] 0.3 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code.
   - [x] 0.4 Write one Panel note for PQ1, PQ2 and PQ3 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads and sends it. The build does not wait.
   - [x] 0.5 Write the counsel question `-698` owes (`counsel-question-<date>-6-41-checking-a-caller.md`): may a full PAN, or four Aadhaar digits, be used to check a caller. Blocks nothing here.
-- [ ] **Task 1 — Words and templates** (AC12)
-  - [ ] 1.1 The nine keys in both locale files, with a `$comment.` naming `-698`. Append only.
-  - [ ] 1.2 `packages/channels/src/otp-sms-template.ts`: widen `OtpIntent` with `helpline_hi` and `helpline_en`; keys `sms.dlt.template_id.otp_helpline.{hi,en}`; `OTP_SLOTS`; `version: 1`. Extend its test's `REGISTERED` table and its list.
-  - [ ] 1.3 Leave the two fixed lists at login and step-up: `OTP_INTENTS` in `apps/jobs/src/sms-otp-preflight.ts` and the boot loop in `deps.ts`.
-  - [ ] 1.4 DLT sheet: rows 31 (hi) and 32 (en) in the main table, the registered-text table, the cost line, the fixed share, SMS type (31 Unicode, 32 Normal), a row in *"If DLT rejects a template"* (BigDev's words, ⛔ the Panel's) and except them from the *"every Hindi text"* row, a Record row. `apps/jobs/tests/dlt-template-sheet.test.ts`: add both to `OTP_ROWS`; `EVERY_TEMPLATE` hard-codes `locale: 'en'` for OTP rows, so give each row its own locale. ⚠ The leg *"covers sixteen distinct sheet rows"* expects exactly 1 to 16 and goes red: make it the sixteen plus 31 and 32, listed, ⛔ a bare count; correct the file's "1–16" titles.
-  - [ ] 1.5 `packages/channels/tests/otp-sms-template.test.ts` and `apps/api/tests/unit/member-step-up-delivery-wiring.test.ts` each choose between login and step-up only (`versionFor` in the second): extend both to the new two.
-- [ ] **Task 2 — Sending seam** (AC9, AC11)
-  - [ ] 2.1 `StepUpOtpDelivery` (`step-up-delivery.ts`): the `login` arm's `template` also takes the two new values; `assertPayloadShape` in `sms-step-up-delivery.ts` allows exactly the three.
-  - [ ] 2.2 `deps.ts` `configKeyOf`: look the entry up in the registry by its text, ⛔ the two-way test (F10), or a helpline template's fault is logged as the step-up template's.
-  - [ ] 2.3 `requestOtp`: optional `ttlMs`. Default unchanged for every caller.
-- [ ] **Task 3 — Domain and API** (AC2, AC3, AC6 to AC11)
-  - [ ] 3.1 DL1: `claimant-recipient.ts`, returning the recipient with `<who>`, or a reason, or "wait". Rewire `recheck` with the same ANSWERS in the same order. The function returns the contact record too, so `recheck` can: (1) call it; (2) `no_contact_record` ⇒ as now; (3) judge the agreement on that record ⇒ `agreement_not_live`; (4) only then use the function's other answers (`claimant_not_authorised`, wait, recipient). ⚠ An agreement not live AND a claimant not authorised must still end `agreement_not_live`: add that leg.
-  - [ ] 3.2 `readStandingMembershipRefusal`: pass `whileUnderAppeal` through. Move the inline mapping of `getMemberStatus` into one function (reason → the four wire values) that both routes call. `getMemberStatus` passes `whileUnderAppeal: true`; update the contract's comment on `refusal_reason`.
-  - [ ] 3.3 `packages/domain/src/claim/prefile-outlook.ts`: DL9 to DL11 for `(member, date of death)`. Reuse the readers and rules of F13 and F14; export `mustPassClaimDoor`; read `lapse-at-death.ts` directly, ⛔ through `renewal-scheduler.ts`. A caught `RefileRequiresConfirmationError` means "nothing to say". DL10's fifth case is a read of the death's claims in `REFUSED_OR_UNDER_APPEAL_STATES`. ⛔ Lock, ⛔ write, ⛔ bank-date record (there is no claim yet): call `readLapseAtDeath` WITHOUT 6.39d's `bankPayment`, and compare the joining fee's recorded day.
-  - [ ] 3.4 `apps/api/src/modules/claims/helpline-caller-code.ts`: one `send` and one `verify` for both purposes, after `deliverHandoverOtp` / `verifyHeldHandoverOtp`: resolve; decrypt with `claim.resolveCorrectionMobile`; inside `withHandoverHold` (on the request's scope client, `inTransaction: true`) resolve again and mint; then deliver OUTSIDE the hold. `latest`: read the newest rank-1 version once and use it for both the number and `<who>` (F15). Catch `StepUpDeliveryError` around `deliver`: call `onPrimaryDeliveryFailure`, audit, then `ServiceUnavailableError` with `not_available` for `no_delivery_target`, else `send_failed` (F16). The number is always given, so there `no_delivery_target` can only mean the template. Verify: inside the hold, resolve, `verifyOtp` with `expectedMemberId`, compare `action_context`.
-  - [ ] 3.5 Five POST routes in `claims.helpline.routes.ts`, chain `[adminSession, scope, canFileClaim, throttle]`, no operator step-up (nothing is written to the claim):
+- [x] **Task 1 — Words and templates** (AC12)
+  - [x] 1.1 The nine keys in both locale files, with a `$comment.` naming `-698`. Append only.
+  - [x] 1.2 `packages/channels/src/otp-sms-template.ts`: widen `OtpIntent` with `helpline_hi` and `helpline_en`; keys `sms.dlt.template_id.otp_helpline.{hi,en}`; `OTP_SLOTS`; `version: 1`. Extend its test's `REGISTERED` table and its list.
+  - [x] 1.3 Leave the two fixed lists at login and step-up: `OTP_INTENTS` in `apps/jobs/src/sms-otp-preflight.ts` and the boot loop in `deps.ts`.
+  - [x] 1.4 DLT sheet: rows 31 (hi) and 32 (en) in the main table, the registered-text table, the cost line, the fixed share, SMS type (31 Unicode, 32 Normal), a row in *"If DLT rejects a template"* (BigDev's words, ⛔ the Panel's) and except them from the *"every Hindi text"* row, a Record row. `apps/jobs/tests/dlt-template-sheet.test.ts`: add both to `OTP_ROWS`; `EVERY_TEMPLATE` hard-codes `locale: 'en'` for OTP rows, so give each row its own locale. ⚠ The leg *"covers sixteen distinct sheet rows"* expects exactly 1 to 16 and goes red: make it the sixteen plus 31 and 32, listed, ⛔ a bare count; correct the file's "1–16" titles.
+  - [x] 1.5 `packages/channels/tests/otp-sms-template.test.ts` and `apps/api/tests/unit/member-step-up-delivery-wiring.test.ts` each choose between login and step-up only (`versionFor` in the second): extend both to the new two.
+- [x] **Task 2 — Sending seam** (AC9, AC11)
+  - [x] 2.1 `StepUpOtpDelivery` (`step-up-delivery.ts`): the `login` arm's `template` also takes the two new values; `assertPayloadShape` in `sms-step-up-delivery.ts` allows exactly the three.
+  - [x] 2.2 `deps.ts` `configKeyOf`: look the entry up in the registry by its text, ⛔ the two-way test (F10), or a helpline template's fault is logged as the step-up template's.
+  - [x] 2.3 `requestOtp`: optional `ttlMs`. Default unchanged for every caller.
+- [x] **Task 3 — Domain and API** (AC2, AC3, AC6 to AC11)
+  - [x] 3.1 DL1: `claimant-recipient.ts`, returning the recipient with `<who>`, or a reason, or "wait". Rewire `recheck` with the same ANSWERS in the same order. The function returns the contact record too, so `recheck` can: (1) call it; (2) `no_contact_record` ⇒ as now; (3) judge the agreement on that record ⇒ `agreement_not_live`; (4) only then use the function's other answers (`claimant_not_authorised`, wait, recipient). ⚠ An agreement not live AND a claimant not authorised must still end `agreement_not_live`: add that leg.
+  - [x] 3.2 `readStandingMembershipRefusal`: pass `whileUnderAppeal` through. Move the inline mapping of `getMemberStatus` into one function (reason → the four wire values) that both routes call. `getMemberStatus` passes `whileUnderAppeal: true`; update the contract's comment on `refusal_reason`.
+  - [x] 3.3 `packages/domain/src/claim/prefile-outlook.ts`: DL9 to DL11 for `(member, date of death)`. Reuse the readers and rules of F13 and F14; export `mustPassClaimDoor`; read `lapse-at-death.ts` directly, ⛔ through `renewal-scheduler.ts`. A caught `RefileRequiresConfirmationError` means "nothing to say". DL10's fifth case is a read of the death's claims in `REFUSED_OR_UNDER_APPEAL_STATES`. ⛔ Lock, ⛔ write, ⛔ bank-date record (there is no claim yet): call `readLapseAtDeath` WITHOUT 6.39d's `bankPayment`, and compare the joining fee's recorded day.
+  - [x] 3.4 `apps/api/src/modules/claims/helpline-caller-code.ts`: one `send` and one `verify` for both purposes, after `deliverHandoverOtp` / `verifyHeldHandoverOtp`: resolve; decrypt with `claim.resolveCorrectionMobile`; inside `withHandoverHold` (on the request's scope client, `inTransaction: true`) resolve again and mint; then deliver OUTSIDE the hold. `latest`: read the newest rank-1 version once and use it for both the number and `<who>` (F15). Catch `StepUpDeliveryError` around `deliver`: call `onPrimaryDeliveryFailure`, audit, then `ServiceUnavailableError` with `not_available` for `no_delivery_target`, else `send_failed` (F16). The number is always given, so there `no_delivery_target` can only mean the template. Verify: inside the hold, resolve, `verifyOtp` with `expectedMemberId`, compare `action_context`.
+  - [x] 3.5 Five POST routes in `claims.helpline.routes.ts`, chain `[adminSession, scope, canFileClaim, throttle]`, no operator step-up (nothing is written to the claim):
     - `…/admin/claims/:claimCaseId/refusal-reason/code` `{ locale }` → `{ sent, mobile_masked }`
     - `…/admin/claims/:claimCaseId/refusal-reason/verify` `{ code }` → `{ verified: false }` or `{ verified: true, refusal_reason, claim_state }`
     - `…/admin/members/:memberId/prefile-check` `{ date_of_death }` → `{ needs_checking, code_useful }`
@@ -220,25 +220,25 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
     - `…/admin/members/:memberId/prefile-check/verify` `{ date_of_death, code }` → `{ verified: false }` or `{ verified: true, problem }`
 
     Both `refusal-reason` routes first check that the claim is one of the table's first two rows (`readMemberAppealEligibility`: `can_appeal` or `under_appeal`, and ⛔ on a suspicion chain), else 409 `helpline_code.nothing_to_tell`; the `prefile-check` code route does the same when nothing needs checking. A claim or member outside the Pariwar ⇒ 404. `date_of_death`: a real calendar date, ⛔ after today in IST.
-  - [ ] 3.6 Two throttles in `otp-rate-limit.ts` (send, verify), keyed on the claim or member id from the path, LOWER-CASED (as the code's own key is), or another spelling of the same id gets a fresh limit.
-  - [ ] 3.7 Four audit types in `audit-sink.ts` under `helpline_claim.`; the resource locator is `claim:<id>` or `member:<id>`.
-  - [ ] 3.8 Contracts in `packages/contracts/src/claims/helpline-caller-code.ts`, `.strict()`. The reason enum is shared with `MemberAppealStatusResponse`, ⛔ typed twice.
-- [ ] **Task 4 — The helpline page** (AC1, AC3, AC5 to AC8, AC11)
-  - [ ] 4.1 `<CallerCode>`, used by both cards: language, "Send a code", masked number and its warning, code field, "Check the code", "Send a new code", the refusals in words. ⛔ Raw codes on screen.
-  - [ ] 4.2 `HelplineAppeal.tsx`: the table above. A line built from `Record<reason, key>`, so a new reason fails to compile.
-  - [ ] 4.3 `<HelplinePrefileCheck>` in the console shell between the relationship field and the File button, only while nothing is filed: date, "Check our records", the date that was checked, the lines.
-  - [ ] 4.4 Everything told, typed or sent belongs to ONE claim or member and disappears on a change of member, a new search, an unconfirmed read-back or a changed date. A late answer for the previous member ⛔ appears (`memberRef` in `HelplineAppeal` shows how). A correct code moves focus to the line to read out.
-  - [ ] 4.5 Staff sentences, PROPOSED: *"Read to the caller"* · *"To tell the reason, send a code to the person who made the request."* · *"Sent to the number ending {last4}. Do not read this number out."* · *"No code can be sent for this request. Read the short line."* · *"That code is not right, or it is no longer valid."* · *"Codes cannot be sent just now. Read the short line."* (before filing, both say *"Read only the line above."* in place of *"Read the short line."*) · *"The code could not be sent. Try again."* · *"Checked for a death on {date}."* · *"No reason is given for this kind of refusal."* · *"Ask for the date of death, then check our records before you file."* · *"There is nothing to read out. You can file now."*
-- [ ] **Task 5 — The app** (AC4, AC5)
-  - [ ] 5.1 `deriveAppealView`: a new `reasonKey`, set only when `appeal_status === 'open'`, a stage line shows, and `refusal_reason` is not null.
-  - [ ] 5.2 `AppealStatusCard`: the reason above the stage line, its own `testID`.
-  - [ ] 5.3 `AppealStatusSection` announces only the stage line after a press, as now. The reason also shows at once, because the confirmed write keeps `refusal_reason` from the last read.
-  - [ ] 5.4 Correct the comment on `isWonAppealStillUnderReview` (*"asked of the Panel"*): ruled, `-698` Q4 A.
-- [ ] **Task 6 — Records**
-  - [ ] 6.1 `deferred-work.md`: `6.39b-DL13a`, `6.39c-D3` and the 6.39 Task 8 item (the reason during an appeal) closed AT LANDING; a new item on row `6-22e` for DL16, and a line on that row in `sprint-status.yaml` and `epics.md`.
-  - [ ] 6.2 Roster, dated lines only, ⛔ a new row: Row 59 (`6.39c-D3`) and Row 60 (`-535` item 9) at landing. Row 60 stays open until templates 31 and 32 are approved and set, because until then only the short line can be read. Row 82 (e): what PQ2 leaves open. PQ1's and PQ3's answers, if they differ from A, are one condition each.
-  - [ ] 6.3 `docs/runbooks/personal-data-breach-response.md`, the working list: MSG91 also receives a nominee's or claimant's number with this code. Changelog row as 6.42's.
-- [ ] **Task 7 — Proof** (all ACs): the list below. The full `ci:local` once, after the code review.
+  - [x] 3.6 Two throttles in `otp-rate-limit.ts` (send, verify), keyed on the claim or member id from the path, LOWER-CASED (as the code's own key is), or another spelling of the same id gets a fresh limit.
+  - [x] 3.7 Four audit types in `audit-sink.ts` under `helpline_claim.`; the resource locator is `claim:<id>` or `member:<id>`.
+  - [x] 3.8 Contracts in `packages/contracts/src/claims/helpline-caller-code.ts`, `.strict()`. The reason enum is shared with `MemberAppealStatusResponse`, ⛔ typed twice.
+- [x] **Task 4 — The helpline page** (AC1, AC3, AC5 to AC8, AC11)
+  - [x] 4.1 `<CallerCode>`, used by both cards: language, "Send a code", masked number and its warning, code field, "Check the code", "Send a new code", the refusals in words. ⛔ Raw codes on screen.
+  - [x] 4.2 `HelplineAppeal.tsx`: the table above. A line built from `Record<reason, key>`, so a new reason fails to compile.
+  - [x] 4.3 `<HelplinePrefileCheck>` in the console shell between the relationship field and the File button, only while nothing is filed: date, "Check our records", the date that was checked, the lines.
+  - [x] 4.4 Everything told, typed or sent belongs to ONE claim or member and disappears on a change of member, a new search, an unconfirmed read-back or a changed date. A late answer for the previous member ⛔ appears (`memberRef` in `HelplineAppeal` shows how). A correct code moves focus to the line to read out.
+  - [x] 4.5 Staff sentences, PROPOSED: *"Read to the caller"* · *"To tell the reason, send a code to the person who made the request."* · *"Sent to the number ending {last4}. Do not read this number out."* · *"No code can be sent for this request. Read the short line."* · *"That code is not right, or it is no longer valid."* · *"Codes cannot be sent just now. Read the short line."* (before filing, both say *"Read only the line above."* in place of *"Read the short line."*) · *"The code could not be sent. Try again."* · *"Checked for a death on {date}."* · *"No reason is given for this kind of refusal."* · *"Ask for the date of death, then check our records before you file."* · *"There is nothing to read out. You can file now."*
+- [x] **Task 5 — The app** (AC4, AC5)
+  - [x] 5.1 `deriveAppealView`: a new `reasonKey`, set only when `appeal_status === 'open'`, a stage line shows, and `refusal_reason` is not null.
+  - [x] 5.2 `AppealStatusCard`: the reason above the stage line, its own `testID`.
+  - [x] 5.3 `AppealStatusSection` announces only the stage line after a press, as now. The reason also shows at once, because the confirmed write keeps `refusal_reason` from the last read.
+  - [x] 5.4 Correct the comment on `isWonAppealStillUnderReview` (*"asked of the Panel"*): ruled, `-698` Q4 A.
+- [x] **Task 6 — Records**
+  - [x] 6.1 `deferred-work.md`: `6.39b-DL13a`, `6.39c-D3` and the 6.39 Task 8 item (the reason during an appeal) closed AT LANDING; a new item on row `6-22e` for DL16, and a line on that row in `sprint-status.yaml` and `epics.md`.
+  - [x] 6.2 Roster, dated lines only, ⛔ a new row: Row 59 (`6.39c-D3`) and Row 60 (`-535` item 9) at landing. Row 60 stays open until templates 31 and 32 are approved and set, because until then only the short line can be read. Row 82 (e): what PQ2 leaves open. PQ1's and PQ3's answers, if they differ from A, are one condition each.
+  - [x] 6.3 `docs/runbooks/personal-data-breach-response.md`, the working list: MSG91 also receives a nominee's or claimant's number with this code. Changelog row as 6.42's.
+- [x] **Task 7 — Proof** (all ACs): the list below. The full `ci:local` once, after the code review.
 
 ## Tests
 
@@ -329,7 +329,22 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and text
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-30
+
 ### Debug Log References
+
+**Seen working, 2026-12-30 (seeded API with the real routes and real encrypted numbers; the code read from the captured delivery)**
+- **Admin page, headless Chromium and WebKit:** 24 checks in each. The short line before any code; the Hindi and the English text; a wrong code; the reason in both languages with the focus on it; the appeal filed and the first sentence kept above the review line; a reload forgets it; a missing template and
+  a dead gateway in words; a refusal on suspicion, a final no; before filing: nothing, the general line, the nominee's code and the line with the name; the read-back taken back; no date and no code in any URL. Chromium 24 of 24, WebKit 23 of 24: the one miss is Safari's own rule (a button pressed with the
+  mouse takes ⛔ focus); pressed by keyboard the focus stays (checked). The API log held ⛔ date of death and ⛔ number.
+- **App, Android emulator `Pixel_9`, Hindi:** during a review the reason stands above the review line at font 1.0 and 2.0, whole; a refusal with ⛔ told reason shows the review line only. The clipped Hindi HEADINGS at 2.0 are the known `11b.5c-DEV-D1`, ⛔ this card. TalkBack ⛔ run (non-blocking, `-568`).
+- ⛔ Seen: a real SMS (templates 31 and 32 are ⛔ registered), a production build.
+
+**Regression, 2026-12-30 (Linux test server, at `d08d7d4d7`):** domain live `claim`, `member`, `nominee` 2,421 of 2,421; API live `claims`, `member-auth`, `memorial`, `withdrawal` 1,204 of 1,204; jobs live (claim texts and reminders) 434 of 434; unit suites 38 of 38 tasks; lint, types, build, every static gate and the OpenAPI determinism check green.
+After it only `apps/api/src/deps.ts` and its test changed (the `NOT_FOUND` fix): its two suites 60 of 60, types and lint green. ⛔ Run: the live suites of the other areas and the full `ci:local` (once, after the code review).
+
+**Guards turned off once each, in a copy on the test server: 46 tried, 45 made their own test fail** (domain 18 of 18, API 15 of 15, admin 12 of 13). The `NOT_FOUND` fix's test was seen red before the fix. The one that survived, the `key` that remounts the check before filing for each member, is a second lock: changing the
+member already takes the read-back away, and the box with it. ⚠ The first run of the last five API guards was void (every test red): repeated runs had used up the shared limit of 1,000 codes in 15 minutes. Run again with the counter cleared, each failed for its own reason only (⇒ `deferred-work.md` 6.41-D3).
 
 ### Completion Notes List
 
@@ -337,13 +352,84 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and text
 - 2026-12-29 (create-story, validate): one inline pass, reading only. 11 findings, 5 of them must-fix; BigDev: *"apply all"*. The six new lines equal `-698` in both languages and pass the wording check. No test suite was run.
 
 - 2026-12-30 (dev-story, Task 0): rebased twice, both commits unchanged. BigDev: *"yes to all, hindi is ok, separate row for PQ2"* ⇒ `2026-12-30-726`; PQ2 is row `6-46`. Panel note (PQ1 to PQ3) and counsel question written, ⛔ sent.
+- 2026-12-30 (dev-story, Tasks 1 to 7): BUILT. Story 6.42's `answer-notice.spec.ts` passes ⛔ edited (37 of 37). ⛔ Migration, ⛔ permission key, ⛔ flag, ⛔ library.
+- **Found while building, fixed:** in production a template id that was never created is a THROWN `NOT_FOUND`, ⛔ a blank, so until BigDev sets the ids the operator would have been told *"Try again"* for ever, ⛔ *"Codes cannot be sent just now"* (`deps.ts`). And a failed refresh of the refused-claims list took the reason
+  off the page while the operator was reading it out; the list now stays, with the error beside it.
+- **Where the build differs from the tasks, and why:** (1) FIVE audit types, ⛔ four (Task 3.7): the sink keeps only a hash of the context, so "sent" and "not sent" need a type each for AC11's line to be readable. (2) `POST …/prefile-check` has ⛔ throttle (Task 3.5's chain): it sends nothing and checks no code, and an operator corrects a mistyped
+  date there; its two sibling routes are throttled. (3) `prefile-check/verify` too answers 409 `helpline_code.nothing_to_tell` when there is nothing left to tell (a request filed or refused since). (4) The refusal lines are their own component, `RefusalLines.tsx`, ⛔ inside `HelplineAppeal`'s state. (5) The nominee before filing is
+  `readPrefileNominee`, beside the claimant's function: one read for the number and `who` (F15).
+- ⚠ **Seven staff wordings are ⛔ in `-726` item 18 and wait for BigDev:** *"To say what it is, send a code to the nominee."* · *"The code has six digits."* · *"Too many codes or tries for this request. Wait 15 minutes, then try again."* · *"That could not be checked just now. Try again."* · *"The date of death is after today. Check it with the caller."* · the labels *"Language of the text"*
+  and *"Code the caller reads out"*.
+- **Owed:** the code review, then ONE full `ci:local`; the landing; the Panel's answers (PQ1, PQ3); templates 31 and 32.
 
 ### File List
+
+**New**
+- `apps/admin/src/modules/helpline-claims/CallerCode.tsx`
+- `apps/admin/src/modules/helpline-claims/HelplinePrefileCheck.tsx`
+- `apps/admin/src/modules/helpline-claims/RefusalLines.tsx`
+- `apps/admin/tests/helpline-caller-code.test.tsx`
+- `apps/api/src/modules/claims/claims.helpline-caller-code.handlers.ts`
+- `apps/api/src/modules/claims/helpline-caller-code.ts`
+- `apps/api/src/modules/claims/told-refusal-reason.ts`
+- `apps/api/tests/integration/claims/helpline-caller-code.spec.ts`
+- `apps/api/tests/unit/helpline-caller-code.test.ts`
+- `packages/contracts/src/claims/helpline-caller-code.ts`
+- `packages/domain/src/claim/claimant-recipient.ts`
+- `packages/domain/src/claim/prefile-outlook.ts`
+- `packages/domain/tests/integration/claim/claimant-recipient.spec.ts`
+- `packages/domain/tests/integration/claim/prefile-outlook.spec.ts`
+- `packages/i18n/tests/helpline-refusal-copy.test.ts`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md`
+- `_bmad-output/planning-artifacts/counsel-question-2026-12-30-6-41-checking-a-caller.md`
+
+**Changed**
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/planning-artifacts/epics.md`
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/helpline-claims/HelplineAppeal.tsx`
+- `apps/admin/src/modules/helpline-claims/HelplineClaimPage.tsx`
+- `apps/admin/src/modules/helpline-claims/HelplineConsoleShell.tsx`
+- `apps/admin/src/modules/helpline-claims/i18n-en.ts`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/deps.ts`
+- `apps/api/src/modules/auth/member/member-otp.service.ts`
+- `apps/api/src/modules/auth/member/otp-rate-limit.ts`
+- `apps/api/src/modules/auth/shared/sms-step-up-delivery.ts`
+- `apps/api/src/modules/auth/shared/step-up-delivery.ts`
+- `apps/api/src/modules/claims/claims.appeal.handlers.ts`
+- `apps/api/src/modules/claims/claims.helpline.routes.ts`
+- `apps/api/tests/unit/member-step-up-delivery-wiring.test.ts`
+- `apps/api/tests/unit/sms-step-up-delivery.test.ts`
+- `apps/jobs/tests/dlt-template-sheet.test.ts`
+- `apps/jobs/tests/sms-segment-cost.test.ts`
+- `apps/mobile/components/claim/AppealStatusCard.tsx`
+- `apps/mobile/lib/appeal-status.ts`
+- `apps/mobile/tests/unit/appeal-status-section-render.test.ts`
+- `apps/mobile/tests/unit/appeal-status.test.ts`
+- `docs/launch-gate-inventory/dlt-template-requests-6-19.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/personal-data-breach-response.md`
+- `friction-budget.md`
+- `packages/channels/src/otp-sms-template.ts`
+- `packages/channels/tests/otp-sms-template.test.ts`
+- `packages/contracts/src/claims/appeal.ts`
+- `packages/contracts/src/claims/index.ts`
+- `packages/domain/src/claim/answer-notice.ts`
+- `packages/domain/src/claim/icp.ts`
+- `packages/domain/src/claim/index.ts`
+- `packages/domain/src/claim/lapse-exception-read.ts`
+- `packages/domain/src/claim/membership-check-read.ts`
+- `packages/i18n/locales/en/claim.json`
+- `packages/i18n/locales/hi/claim.json`
+- `.decision-log.md` · `_bmad-output/implementation-artifacts/sprint-status.yaml` · this file
 
 ## Change Log
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-30 | 2.0 | BUILT, Tasks 1 to 7; `in-progress` → `review`. Seen in two browsers and on the emulator. Differences from the tasks, and seven staff wordings that wait for BigDev, are in the completion notes. ⛔ Pushed; the full `ci:local` follows the code review |
 | 2026-12-30 | 1.2 | Dev-story started: `ready-for-dev` → `in-progress`. DL1–DL16, the text and the staff sentences approved (`-726`); PQ2 moved to row `6-46`; the Panel note and the counsel question written |
 | 2026-12-29 | 1.1 | Validated, 11 points applied. Nothing is read before filing when the death already has a refused request (DL10; PQ3 for the Panel); the code is tied to the newest nominee version; two 503 codes; the sixteen-row sheet test; DL9 says when the officer can answer otherwise; row `6-45` in PQ1; numbers; shared files; build after 6.39d. Status unchanged |
 | 2026-12-29 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL16 proposed; PQ1 and PQ2 are the Panel's and do not block |

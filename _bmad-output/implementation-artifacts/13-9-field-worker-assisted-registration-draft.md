@@ -829,6 +829,20 @@ and finds neither - run again after the "gone" write of Task 8.
 - [ ] **Task 15 - Records and landing.** Breach runbook appendix (tables, decrypt sites, MSG91 receives the worker's name and the person's
   number); dated roster lines (AC16's list; Row 26 names the new `field_workers` read and the drafts' jobs); `deferred-work.md`; `epics.md` line; ledger; land by fast-forward.
 
+### Review Findings
+
+Code review 2026-12-29, **chunk A of 3 (database and domain)**, `3dc7b5ffe..efd64bd92`: Blind Hunter, Edge Case Hunter, Acceptance Auditor.
+Chunks B (API, jobs, contracts) and C (apps, copy) are NOT reviewed yet.
+
+- [x] [Review][Patch] MEDIUM - a re-open racing the text's sweep leaves a live draft whose text is never sent. The sweep's `FOR UPDATE` filters on `stopped_at IS NULL`, so it neither waits for nor locks a stopped row that a re-open is changing; it settles `skipped_draft_gone`. Lock by id, then test the state on the locked row; add a two-connection leg where the re-open is still uncommitted [packages/domain/src/registration-draft/sms.ts:91]
+- [ ] [Review][Patch] MEDIUM - replacing the worker's own stopped draft (text certainly not sent) returns before the caps and before "is this number a member's or a worker's", so a NEW draft and text can be made for someone who has begun joining (`-709` Q10 A). Held number: re-open the bare row instead (no new text; AC1, the worker learns nothing). Otherwise apply the caps. Closes too the narrow race where a replace makes the person's refusal answer "nothing to delete" [packages/domain/src/registration-draft/commands.ts:170] - **OPEN:** the first fix (re-open when held) was withdrawn before commit: held and free numbers then answer differently (dates; and at a cap only the held one is answered), so the worker could learn the number is now held. Awaiting BigDev
+- [x] [Review][Patch] LOW - the officer's "Show name and number" does not require an active user (Task 9: the email sweep's eligibility rule) [packages/domain/src/registration-draft/read.ts:232]
+- [x] [Review][Patch] LOW - no test goes red if the outbox's guard trigger is dropped (I9; checklist 1, 2, 5): `jobs.spec.ts`'s "a finished row never moves again" passes on the `WHERE` clause alone [packages/domain/migrations/0265_registration-drafts.sql:130]
+- [x] [Review][Patch] LOW - no test races refusal or Continue against Submit, or the purge against Submit (TR8; Testing standards; checklist 2) [packages/domain/src/registration-draft/commands.ts:344] - fixed for refusal and Continue against Submit (red with the joining lock removed); the purge against Submit is left covered by construction (two plain DELETEs of one row cannot fail)
+- [x] [Review][Patch] LOW - the policy regression spec leaves out cross-Pariwar writes on drafts, refusals and the disowned mark, the foreign keys, the indexes and several outbox CHECKs (checklist 3, 5) [packages/domain/tests/integration/rls/registration-drafts-policy-regression.spec.ts]
+- [x] [Review][Patch] LOW - `purgeExpiredRefusals` deletes across every Pariwar with no DELIBERATE block (checklist 9) [packages/domain/src/registration-draft/erase.ts:71]
+- [x] [Review][Patch] LOW - a comment names `one-remover.test.ts`; the fence is in `fences.test.ts` [packages/domain/src/registration-draft/remove.ts:2]
+
 ## Dev Notes
 
 ### Current state, what changes, what must be preserved

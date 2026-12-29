@@ -217,6 +217,8 @@ export interface LapseLiveCheck {
   readonly checkId: ClaimMembershipCheckId;
   readonly lapseOutcome: MembershipCheckLapseOutcome | null;
   readonly graceExpiredEventId: string | null;
+  /** ⭐ Story 6.39d — the bank-date record this check considered: the page works out the lapse with THIS record, so it never shows another day than its check. */
+  readonly feeBankDateId: string | null;
   readonly decidedByActorId: string;
 }
 
@@ -233,10 +235,10 @@ export interface LapseCase {
   readonly recheckPending: boolean;
 }
 
-/** The claim's live check, the four columns a trustee decision needs. */
+/** The claim's live check, the columns a trustee decision needs. */
 async function readLapseLiveCheck(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<LapseLiveCheck | null> {
-  const result = await db.execute<{ check_id: string; lapse_outcome: MembershipCheckLapseOutcome | null; grace_expired_event_id: string | null; decided_by_actor_id: string }>(sql`
-    SELECT mc.check_id, mc.lapse_outcome, mc.grace_expired_event_id, mc.decided_by_actor_id
+  const result = await db.execute<{ check_id: string; lapse_outcome: MembershipCheckLapseOutcome | null; grace_expired_event_id: string | null; fee_bank_date_id: string | null; decided_by_actor_id: string }>(sql`
+    SELECT mc.check_id, mc.lapse_outcome, mc.grace_expired_event_id, mc.fee_bank_date_id, mc.decided_by_actor_id
       FROM claim_membership_checks mc
      WHERE mc.pariwar_id = ${pariwarId}::uuid
        AND mc.claim_case_id = ${claimCaseId}::uuid
@@ -248,6 +250,7 @@ async function readLapseLiveCheck(db: Db, pariwarId: PariwarId, claimCaseId: Cla
         checkId: row.check_id as ClaimMembershipCheckId,
         lapseOutcome: row.lapse_outcome,
         graceExpiredEventId: row.grace_expired_event_id,
+        feeBankDateId: row.fee_bank_date_id,
         decidedByActorId: row.decided_by_actor_id,
       }
     : null;

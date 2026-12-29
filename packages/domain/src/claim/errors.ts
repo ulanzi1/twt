@@ -1050,10 +1050,12 @@ export class FeePaidAfterDeathNotShownError extends Error {
  *   · `not_found`          — no such claim in this Pariwar;
  *   · `window_closed`      — the claim is outside the review window (a denied claim; or past `state_trustee_approved` —
  *                            corrections stop there, DL5);
- *   · `not_held`           — the claim is ⛔ held on its fee: ⛔ live check, or a live check whose fee half passes with ⛔
+ *   · `not_held`           — the claim is ⛔ held on a fee: ⛔ live check, or a live check whose fee and lapse halves pass with ⛔
  *                            live record (DL5 (b) — the District Admin records the check FIRST);
  *   · `no_fee_receipt`     — the joining payment cannot be identified, or is ⛔ the one the live check names (fail closed);
- *   · `reference_mismatch` — the typed statement reference is ⛔ the joining payment's stored one (N3 — PQ2 A);
+ *   · `reference_mismatch` — the typed statement reference is ⛔ the joining payment's stored one (N3 — PQ2 A), or, for a lapse, ⛔ that of any
+ *                            payment entered after it (Story 6.39d DL6);
+ *   · `same_person`        — ⭐ Story 6.39d (DL9): the actor is the staff member who entered this payment reference;
  *   · `in_future`          — the bank date is after IST today;
  *   · `before_joining`     — the bank date is before the member joined (IST) (G10);
  *   · `invalid_reason`     — the writer's DEFENCE for a malformed field the contract already refuses (an unknown
@@ -1068,6 +1070,7 @@ export const FEE_BANK_DATE_REFUSAL_REASONS = [
   'not_held',
   'no_fee_receipt',
   'reference_mismatch',
+  'same_person',
   'in_future',
   'before_joining',
   'invalid_reason',
@@ -1085,6 +1088,53 @@ export class FeeBankDateRefusedError extends Error {
     detail: string,
   ) {
     super(`[fee-bank-date] claim ${claimCaseId}: ${reason} — ${detail}`);
+  }
+}
+
+// ── Story 6.39d — staff enter the payment reference the family gives (DL7 A, DL9; AC5) ─────────────────────────────────
+
+/**
+ * Why a payment reference is refused — `renewal_reference.<reason>`. ⚠ LOCKSTEP with `@twt/contracts`' `RENEWAL_REFERENCE_REFUSAL_REASONS`:
+ *   · `not_held` — the claim is ⛔ held on a lapse now, is in a state where nobody may enter one, or the member's record takes no payment;
+ *   · `check_changed` — the live check is ⛔ the one the page showed;
+ *   · `not_trustee` / `had_a_part` / `appeal_not_live` — while the family's appeal waits, a trustee with no part in the refusal, on a live appeal flow;
+ *   · `id_conflict` — the same request id was used for another claim or another reference;
+ *   · `already_counted` — this member's own reference, entered BEFORE the lapse (`enteredOn` says when): the finance officer could never find it on the list;
+ *   · `used_by_another_member` — the reference is on record for somebody else;
+ *   · `concurrent` — the member's record kept moving.
+ */
+export const RENEWAL_REFERENCE_REFUSAL_REASONS = [
+  'not_found',
+  'not_held',
+  'check_changed',
+  'not_trustee',
+  'had_a_part',
+  'appeal_not_live',
+  'id_conflict',
+  'already_counted',
+  'used_by_another_member',
+  'concurrent',
+] as const;
+export type RenewalReferenceRefusalReason = (typeof RENEWAL_REFERENCE_REFUSAL_REASONS)[number];
+
+/** ⛔ The reference and ⛔ a date in the message; `enteredOn` is a field, for the one refusal that tells staff the day. */
+export class RenewalReferenceRefusedError extends Error {
+  public readonly name = 'RenewalReferenceRefusedError';
+  public constructor(
+    public readonly claimCaseId: string,
+    public readonly reason: RenewalReferenceRefusalReason,
+    detail: string,
+    public readonly enteredOn: string | null = null,
+  ) {
+    super(`[renewal-reference] claim ${claimCaseId}: ${reason} — ${detail}`);
+  }
+}
+
+/** A failed write, stripped of its PARAMETERS (Drizzle's message carries them, and the reference is one): the SQLSTATE and constraint only. */
+export class RenewalReferenceWriteError extends Error {
+  public readonly name = 'RenewalReferenceWriteError';
+  public constructor(claimCaseId: string, code: string | undefined, constraint: string | undefined) {
+    super(`[renewal-reference] claim ${claimCaseId}: the write failed (sqlstate ${code ?? 'unknown'}${constraint ? `, ${constraint}` : ''})`);
   }
 }
 

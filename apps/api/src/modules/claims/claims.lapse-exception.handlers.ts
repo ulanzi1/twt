@@ -20,7 +20,7 @@ import {
   type LapseExceptionResponse,
   type ReadableErasable,
 } from '@twt/contracts';
-import { claim, ids, kyc, member as memberDomain } from '@twt/domain';
+import { claim, cycleCalendar, ids, kyc, member as memberDomain } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -33,6 +33,7 @@ import { encryptAppealDecisionRationale } from './appeal-crypto.js';
 import { assertAppealFlowLive, isAppealFlowLive } from './appeal-flow-live.js';
 import { decryptClaimContactField } from './claim-contact-crypto.js';
 import { readDeathDate } from './claim-death-date.js';
+import { consideredBankDateView } from './considered-bank-date-view.js';
 import { heldClaimsAuditContext } from './claims.appeal.handlers.js';
 import { actorDisplayOf, adminScope } from './claims.nominee-investigation.handlers.js';
 import { decryptLapseExceptionText, encryptLapseExceptionText } from './lapse-exception-crypto.js';
@@ -155,8 +156,24 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
       const check = lapseCase.liveCheck;
 
       const deathDate = await readDeathDate(db, pariwarId, claimCaseId, enc, request.log);
+      // ⭐ Story 6.39d — the yearly fee's bank date the live check CONSIDERED, and no other: one recorded since then belongs to the next check, and the page would
+      // show another day than the check the trustee decides on.
+      const liveRecord = check?.feeBankDateId == null ? null : await claim.getLiveFeeBankDate(db, pariwarId, claimCaseId);
+      const renewal =
+        liveRecord?.paymentKind === 'renewal' && liveRecord.recordId.toLowerCase() === check?.feeBankDateId?.toLowerCase() ? liveRecord : null;
       const lapse =
-        deathDate.state === 'readable' ? await memberDomain.readLapseAtDeath(scopeTx.client, pariwarId, lapseCase.deceasedMemberId, deathDate.date) : null;
+        deathDate.state === 'readable'
+          ? await memberDomain.readLapseAtDeath(
+              scopeTx.client,
+              pariwarId,
+              lapseCase.deceasedMemberId,
+              deathDate.date,
+              renewal === null ? null : { receiptId: renewal.feeReceiptId, bankCreditDate: renewal.bankCreditDate },
+            )
+          : null;
+      const holding = await claim.readCheckHoldingAClaim(db, pariwarId, claimCaseId);
+      const [enteredAfterLapse] =
+        check?.graceExpiredEventId == null ? [] : await claim.readPaymentsEnteredAfterLapse(db, pariwarId, lapseCase.deceasedMemberId, check.graceExpiredEventId);
       // The dates are shown only while they are the live check's own lapse; after a changed record they would describe another one.
       const lapsed = lapse?.kind === 'lapsed' && lapse.graceExpiredEventId === check?.graceExpiredEventId ? lapse : null;
 
@@ -190,6 +207,10 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
         date_of_death: deathDate.state === 'readable' ? deathDate.date : null,
         lapsed_on: lapsed?.lapsedOn ?? null,
         days_from_lapse_to_death: lapsed?.daysFromLapseToDeath ?? null,
+        renewal_bank_date: consideredBankDateView(renewal),
+        renewal_entered_on: enteredAfterLapse === undefined ? null : cycleCalendar.istDateOf(enteredAfterLapse.paidAt),
+        // The writer's own conditions (`renewal-reference-persist.ts`), and only on a case this trustee may decide (DL9).
+        can_enter_renewal_reference: lapseCase.way !== null && !hadAPart && live && holding !== null && !holding.feeBlocks && holding.lapseHolds,
         claimant_name:
           claimantName === null
             ? null

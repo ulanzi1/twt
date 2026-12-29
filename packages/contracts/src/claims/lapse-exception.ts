@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 
-import { MembershipCheckLapseOutcome } from './membership-check.js';
+import { ConsideredBankDateRecord, MembershipCheckLapseOutcome } from './membership-check.js';
 import { ReadableErasable } from './nominee-name-check.js';
 
 /** The fresh step-up a decision needs (the admin's `client.ts` sends the same string). */
@@ -120,6 +120,15 @@ export const LapseExceptionCaseResponse = z
     date_of_death: CalendarDate.nullable(),
     lapsed_on: CalendarDate.nullable(),
     days_from_lapse_to_death: z.number().int().positive().nullable(),
+    /**
+     * ⭐ Story 6.39d — the bank's date for a yearly fee, when the live check considered one: `lapsed_on` and the days are then worked out with it, as the check's
+     * were. `null` otherwise.
+     */
+    renewal_bank_date: ConsideredBankDateRecord.nullable(),
+    /** ⭐ Story 6.39d — the day the newest yearly fee was ENTERED after this lapse; `null` when none was. */
+    renewal_entered_on: CalendarDate.nullable(),
+    /** ⭐ Story 6.39d (DL9) — may THIS viewer enter the payment reference the family gives? Judged by the server. */
+    can_enter_renewal_reference: z.boolean(),
     claimant_name: ReadableErasable.nullable(),
     claimant_number: LapseClaimantNumber,
     /** The decision that already counts for this lapse — on this claim or on an earlier claim for the same death. */

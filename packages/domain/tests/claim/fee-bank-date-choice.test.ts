@@ -1,14 +1,16 @@
-// Story 6.39a, Task 2.2 (DL6) — which fee date the membership check compares, and which bank-date record it considers.
+// Story 6.39a, Task 2.2 (DL6), and Story 6.39d, Task 4.1 (DL4) — which fee date the membership check compares, and which bank-date record it considers.
 // Pure; the live legs are in the API and domain integration specs (AC5).
 
 import { describe, expect, it } from 'vitest';
 
-import { chooseFeeDate, considerableFeeBankDate, type LiveFeeBankDate } from '../../src/claim/fee-bank-date-read.js';
+import { chooseFeeDate, considerBankDate, type LiveFeeBankDate } from '../../src/claim/fee-bank-date-read.js';
 
 const RECEIPT = '11111111-1111-4111-8111-111111111111';
 const live = (over: Partial<LiveFeeBankDate> = {}): LiveFeeBankDate => ({
   recordId: '22222222-2222-4222-8222-222222222222' as never,
   feeReceiptId: RECEIPT as never,
+  paymentKind: 'joining',
+  graceExpiredEventId: null,
   bankCreditDate: '2026-03-05',
   reasonCode: 'recorded_late_by_member',
   decidedByActorId: 'actor-1',
@@ -42,17 +44,30 @@ describe('chooseFeeDate (DL6 — the EARLIER of the two dates; TL4)', () => {
   });
 });
 
-describe('considerableFeeBankDate (DL6 — only a record naming the JOINING payment is considered)', () => {
-  it('⛔ live record ⇒ null', () => {
-    expect(considerableFeeBankDate(null, RECEIPT)).toBeNull();
+describe('considerBankDate — which half uses the live record, and which id the check names (6.39a DL6, 6.39d DL4)', () => {
+  const NOTHING = { token: null, joining: null, renewal: null };
+  const OTHER = '33333333-3333-4333-8333-333333333333';
+
+  it('⛔ live record ⇒ nothing', () => {
+    expect(considerBankDate(null, RECEIPT)).toEqual(NOTHING);
+    expect(considerBankDate(null, null)).toEqual(NOTHING);
   });
 
-  it('a record naming the joining payment is considered — ids compared lower-cased', () => {
+  it('a record naming the joining payment is considered by the fee half — ids compared lower-cased', () => {
     const r = live();
-    expect(considerableFeeBankDate(r, RECEIPT.toUpperCase())).toBe(r);
+    expect(considerBankDate(r, RECEIPT.toUpperCase())).toEqual({ token: r, joining: r, renewal: null });
   });
 
-  it('⛔ a record naming ANOTHER payment is ignored (fail closed — the gate then waits)', () => {
-    expect(considerableFeeBankDate(live({ feeReceiptId: '33333333-3333-4333-8333-333333333333' as never }), RECEIPT)).toBeNull();
+  it('⛔ a JOINING record naming ANOTHER payment, or beside a member who joined by Submit, is ignored (fail closed — the gate then waits)', () => {
+    expect(considerBankDate(live({ feeReceiptId: OTHER as never }), RECEIPT)).toEqual(NOTHING);
+    expect(considerBankDate(live(), null)).toEqual(NOTHING);
+  });
+
+  it('⭐ a RENEWAL record is ALWAYS named, for a payer and a Submit-joiner, whatever payment it names — and only the lapse half uses it (F6)', () => {
+    const r = live({ paymentKind: 'renewal', graceExpiredEventId: '44444444-4444-4444-8444-444444444444', feeReceiptId: OTHER as never });
+    expect(considerBankDate(r, RECEIPT)).toEqual({ token: r, joining: null, renewal: r });
+    expect(considerBankDate(r, null)).toEqual({ token: r, joining: null, renewal: r });
+    // Even one naming the joining payment (it cannot be written so) never reaches the fee half.
+    expect(considerBankDate({ ...r, feeReceiptId: RECEIPT as never }, RECEIPT).joining).toBeNull();
   });
 });

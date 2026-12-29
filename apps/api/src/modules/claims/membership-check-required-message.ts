@@ -16,8 +16,8 @@ import { ConflictError } from '../../http-errors.js';
 const MEMBERSHIP_CHECK_REQUIRED_MESSAGES: Record<claim.MembershipCheckWaitReason, string> = {
   not_checked: 'Membership check needed before approval.',
   stale: 'The certificate changed since the membership check — check again.',
-  // Story 6.39a (DL7 — `2026-11-27-510`, approved word for word). ⛔ `stale`: the certificate did NOT change.
-  bank_date_recorded: "The finance officer recorded the bank's date for the joining fee — check again.",
+  // ⭐ Story 6.39d (T4 — `2026-12-29-718` item 4, approved word for word): true for the joining fee and a yearly fee. ⛔ `stale`: the certificate did NOT change.
+  bank_date_recorded: "The finance officer recorded the bank's date for a fee — check again.",
   // ⭐ Story 3.17 (DL11 item 5; Decision `2026-11-28-524` item 9, amending `-474` item 3) — true for a payer and a Submit-joiner.
   fee_after_death:
     'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim.',

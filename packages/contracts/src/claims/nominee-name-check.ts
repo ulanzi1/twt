@@ -446,6 +446,11 @@ export const ClaimUnderCorrectionItem = z
     /** ⭐ Story 6.39c (DL8a) — a trustee asked for a new membership check: the dates may be wrong. */
     lapse_recheck: z.boolean(),
     /**
+     * ⭐ Story 6.39d — with `lapse_recheck`: a yearly fee was entered after the lapse and nobody has recorded its bank date yet, so the finance officer should look
+     * before the check is recorded again.
+     */
+    lapse_recheck_fee_entered: z.boolean(),
+    /**
      * How many current keys no District Admin reason covers. ⭐ `null` = COULD ⛔ NOT BE COUNTED: the late arm failed
      * (`late_warnings_unavailable`) and only the cheap candidate test kept the row — it MAY wait (code review round 2,
      * BigDev *"1"*). ⛔ Never `0` for an unknown (invariant 7).

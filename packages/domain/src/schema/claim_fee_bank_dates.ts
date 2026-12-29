@@ -41,6 +41,14 @@ export type FeeBankDateReasonCode = (typeof FEE_BANK_DATE_REASON_CODES)[number];
 export const FEE_BANK_DATE_SUPERSESSION_REASONS = ['re_recorded'] as const;
 export type FeeBankDateSupersessionReason = (typeof FEE_BANK_DATE_SUPERSESSION_REASONS)[number];
 
+/**
+ * ⭐ Story 6.39d (0270; `2026-12-29-718` DL3) — WHICH fee the record is about: the `joining` fee (6.39a), or a yearly fee (`renewal`) entered in the app after
+ * the membership had lapsed. ONE table and ONE live record per claim: for one date of death a claim needs only one of the two.
+ * ⚠ LOCKSTEP with 0270's `claim_fee_bank_dates_payment_kind_check`.
+ */
+export const FEE_BANK_DATE_PAYMENT_KINDS = ['joining', 'renewal'] as const;
+export type FeeBankDatePaymentKind = (typeof FEE_BANK_DATE_PAYMENT_KINDS)[number];
+
 export const claimFeeBankDates = pgTable(
   'claim_fee_bank_dates',
   {
@@ -56,11 +64,15 @@ export const claimFeeBankDates = pgTable(
     // The deceased member (the `claims.deceased_member_id` cache — ⛔ no FK). The RTBF scrub keys on it.
     deceasedMemberId: uuid('deceased_member_id').notNull().$type<MemberId>(),
 
-    // The JOINING payment the typed reference was matched to (N3).
+    // The payment the typed reference was matched to (N3): the JOINING one, or (`renewal`) one entered after the lapse.
     feeReceiptId: uuid('fee_receipt_id')
       .notNull()
       .$type<VyawasthaShulkReceiptId>()
       .references(() => vyawasthaShulkReceipts.receiptId, { onDelete: 'cascade' }),
+
+    // ⭐ Story 6.39d (0270) — which fee this is, and, exactly for a `renewal`, the `member.grace_expired` event of the lapse it answers (⛔ FK to `events_log`).
+    paymentKind: text('payment_kind').notNull().default('joining').$type<FeeBankDatePaymentKind>(),
+    graceExpiredEventId: uuid('grace_expired_event_id'),
 
     // The date the money arrived, as the Trust's statement shows it — a calendar date (TR6).
     bankCreditDate: date('bank_credit_date', { mode: 'string' }).notNull(),

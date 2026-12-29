@@ -13,6 +13,7 @@ import {
   MEMBERSHIP_CHECK_IDENTITY_REASONS,
   MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES,
   MEMBERSHIP_CHECK_KYC_ROUTES,
+  MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES,
   MEMBERSHIP_CHECK_LAPSE_OUTCOMES,
   LAPSED_BEFORE_DEATH_NOT_SHOWN_CODE_SUFFIX,
   MEMBERSHIP_CHECK_REQUIRED_CODE_SUFFIX,
@@ -33,6 +34,7 @@ describe('Story 6.39 — the membership check vocabulary', () => {
     expect([...MEMBERSHIP_CHECK_FEE_DATE_SOURCES]).toEqual([...schema.MEMBERSHIP_CHECK_FEE_DATE_SOURCES]); // Story 6.39a
     expect([...MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES]).toEqual([...schema.MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES]); // Story 6.39b
     expect([...MEMBERSHIP_CHECK_LAPSE_OUTCOMES]).toEqual([...schema.MEMBERSHIP_CHECK_LAPSE_OUTCOMES]); // Story 6.39c
+    expect([...MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES]).toEqual([...schema.MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES]); // Story 6.39d
     expect([...MEMBERSHIP_CHECK_IDENTITY_OUTCOMES]).toEqual([...schema.MEMBERSHIP_CHECK_IDENTITY_OUTCOMES]);
     expect([...MEMBERSHIP_CHECK_IDENTITY_REASONS]).toEqual([...schema.MEMBERSHIP_CHECK_IDENTITY_REASONS]);
     expect([...MEMBERSHIP_CHECK_WAIT_REASONS]).toEqual([...claim.MEMBERSHIP_CHECK_WAIT_REASONS]);
@@ -150,9 +152,14 @@ describe('Story 6.39 — the preview and the console section', () => {
     days_from_lapse_to_death: null,
     lapse_blocks_approval: false,
     lapse_exception_allowed_on: null,
+    // Story 6.39d — the app's own records answered; no bank date of a yearly fee, none entered after a lapse.
+    lapse_date_source: 'recorded',
+    renewal_bank_date: null,
+    renewal_entered_on: null,
+    lapse_recorded_on: null,
   };
   // ⛔ readable date of death ⇒ ⛔ lapse asked about.
-  const noLapse = { lapse_found: null, lapse_outcome: null, lapse_blocks_approval: null };
+  const noLapse = { lapse_found: null, lapse_outcome: null, lapse_blocks_approval: null, lapse_date_source: null };
 
   it('parses a full preview, and one with no accepted certificate and no receipt', () => {
     expect(MembershipCheckPreviewResponse.safeParse(preview).success).toBe(true);
@@ -230,9 +237,52 @@ describe('Story 6.39 — the preview and the console section', () => {
       { ...lapsed, lapse_outcome: 'lapsed_over_90_days', days_from_lapse_to_death: 91 },
       { ...lapsed, lapse_exception_allowed_on: '2026-04-01', lapse_blocks_approval: false },
       { ...lapsed, fee_outcome: 'after_death', fee_blocks_approval: true, joining_wait_outcome: 'within_wait', lapse_blocks_approval: false },
-      { ...passing, lapse_found: false, lapse_outcome: null, lapse_blocks_approval: null },
+      { ...passing, lapse_found: false, lapse_outcome: null, lapse_blocks_approval: null, lapse_date_source: null },
     ];
     for (const shape of ok) expect(MembershipCheckPreviewResponse.safeParse(shape).success, JSON.stringify(shape)).toBe(true);
+  });
+
+  // ── ⭐ Story 6.39d (Task 4.4) — the bank's date for a yearly fee ─────────────────────────────────────────────────────
+  const renewalRecord = {
+    record_id: REVIEW,
+    bank_credit_date: '2025-12-01',
+    reason_code: 'recorded_by_family_after_death',
+    recorded_by_display: 'Meera (Finance Officer)',
+    recorded_at: '2026-04-05T06:00:00.000Z',
+  };
+  /** The paths a parse refuses at — so each leg proves ITS rule. */
+  const refusedAt = (input: unknown): string[] => {
+    const r = MembershipCheckPreviewResponse.safeParse(input);
+    return r.success ? [] : r.error.issues.map((i) => i.path.join('.'));
+  };
+
+  it('⭐ Story 6.39d — each new field is REQUIRED (nullable, ⛔ optional)', () => {
+    for (const key of ['lapse_date_source', 'renewal_bank_date', 'renewal_entered_on', 'lapse_recorded_on']) {
+      const without: Record<string, unknown> = { ...passing };
+      delete without[key];
+      expect(MembershipCheckPreviewResponse.safeParse(without).success, key).toBe(false);
+    }
+  });
+
+  it("⭐ Story 6.39d — the shapes: a fee entered after the lapse; the bank's date lifted it, moved its day, or changed nothing", () => {
+    for (const ok of [
+      { ...lapsed, renewal_entered_on: '2026-04-01' },
+      { ...passing, lapse_date_source: 'bank', renewal_bank_date: renewalRecord, lapse_recorded_on: '2025-06-01' },
+      { ...lapsed, lapse_date_source: 'bank', renewal_bank_date: renewalRecord, lapse_recorded_on: '2025-06-01', renewal_entered_on: '2026-04-01' },
+      { ...lapsed, renewal_bank_date: renewalRecord, renewal_entered_on: '2026-04-01' },
+    ]) {
+      expect(refusedAt(ok), JSON.stringify(ok)).toEqual([]);
+    }
+  });
+
+  it('⛔ Story 6.39d — each incoherent shape is refused at its own field', () => {
+    const lifted = { ...passing, lapse_date_source: 'bank', renewal_bank_date: renewalRecord, lapse_recorded_on: '2025-06-01' };
+    expect(refusedAt({ ...passing, lapse_date_source: null })).toEqual(['lapse_date_source']);
+    expect(refusedAt({ ...lifted, lapse_recorded_on: null })).toEqual(['lapse_recorded_on']);
+    expect(refusedAt({ ...passing, lapse_recorded_on: '2025-06-01' })).toEqual(['lapse_recorded_on']);
+    expect(refusedAt({ ...lifted, renewal_bank_date: null })).toEqual(['renewal_bank_date']);
+    expect(refusedAt({ ...lifted, fee_bank_date: renewalRecord })).toEqual(['renewal_bank_date']);
+    expect(refusedAt({ ...passing, renewal_entered_on: '2026-04-01' })).toEqual(['renewal_entered_on']);
   });
 
   it('⛔ Story 6.39c — incoherent lapse shapes', () => {
@@ -385,6 +435,11 @@ describe('Story 3.17 (R37) — the preview of a check judged by Submit', () => {
     days_from_lapse_to_death: null,
     lapse_blocks_approval: false,
     lapse_exception_allowed_on: null,
+    // Story 6.39d — the app's own records answered; no bank date of a yearly fee, none entered after a lapse.
+    lapse_date_source: 'recorded',
+    renewal_bank_date: null,
+    renewal_entered_on: null,
+    lapse_recorded_on: null,
   };
   const bankDate = {
     record_id: REVIEW,
@@ -417,6 +472,7 @@ describe('Story 3.17 (R37) — the preview of a check judged by Submit', () => {
         lapse_found: null, // Story 6.39c
         lapse_outcome: null,
         lapse_blocks_approval: null,
+        lapse_date_source: null, // Story 6.39d
       }).success,
     ).toBe(true);
   });

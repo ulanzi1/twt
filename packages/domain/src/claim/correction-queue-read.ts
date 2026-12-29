@@ -42,6 +42,7 @@ import { memberPostings } from '../schema/member_postings.js';
 import { readClaimApprovalWarningsBulk, uncoveredKeys, withoutPeerWarnings } from './approval-warnings.js';
 import { readOwnVisitPendingClaimIds } from './approver-own-visit.js';
 import { readNomineeNameCheckFlagsBulk } from './nominee-name-check-read.js';
+import { renewalAwaitsBankDateSql } from './fee-bank-date-read.js';
 import { lapseRecheckPendingSql } from './lapse-exception-read.js';
 import { inheritedGroundInspectionSourceSql } from './nominee-refusal-read.js';
 import { liveRoutedToR9Exists } from './r9-routing.js';
@@ -110,6 +111,11 @@ export interface ClaimUnderCorrectionRow {
    * ⭐ Story 6.39c (DL8a; S16) — a trustee sent the claim's live membership check back: the District Admin must record it again. ⛔ A correction, ⛔ a refusal.
    */
   readonly lapseRecheck: boolean;
+  /**
+   * ⭐ Story 6.39d (T12) — with `lapseRecheck`: a yearly fee was entered after the lapse and its bank date is not recorded yet, so the finance officer should
+   * look BEFORE the check is recorded (a check recorded first says lapsed again, and cannot be sent back a second time — F10).
+   */
+  readonly lapseRecheckFeeEntered: boolean;
   /**
    * How many current keys no District Admin row covers. ⭐ `null` = COULD ⛔ NOT BE COUNTED — set ONLY on the fault
    * path above (code review round 2, BigDev *"1"*): ⛔ never `0` for an unknown (invariant 7).
@@ -266,6 +272,7 @@ async function candidateBatch(
         lateWarningCandidate: sql<boolean>`${lateArm}`,
         // Exact, ⛔ a candidate: the fragment IS the condition.
         lapseRecheck: sql<boolean>`${lapseRecheckArm}`,
+        lapseRecheckFeeEntered: sql<boolean>`(${lapseRecheckArm} AND ${renewalAwaitsBankDateSql({ pariwarId: sql`"claims"."pariwar_id"`, claimCaseId: sql`"claims"."claim_case_id"` })})`,
       })
       .from(claims)
       .where(
@@ -477,6 +484,7 @@ async function qualifyingRows(
       lateWarningUncoveredCount,
       recheckAfterFinding,
       lapseRecheck: c.lapseRecheck,
+      lapseRecheckFeeEntered: c.lapseRecheckFeeEntered,
     });
   }
   return out;

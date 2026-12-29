@@ -7,7 +7,7 @@ import { type LapseCase, lapseCaseOutcomes } from '../../src/claim/lapse-excepti
 const c = (way: LapseCase['way'], lapseOutcome: 'lapsed_within_90_days' | 'lapsed_over_90_days', counted: 'allowed' | 'refused' | null = null) =>
   lapseCaseOutcomes({
     way,
-    liveCheck: { checkId: 'c' as never, lapseOutcome, graceExpiredEventId: 'g', decidedByActorId: 'a' },
+    liveCheck: { checkId: 'c' as never, lapseOutcome, graceExpiredEventId: 'g', feeBankDateId: null, decidedByActorId: 'a' },
     counted: counted === null ? null : ({ decision: counted } as LapseCase['counted']),
   });
 

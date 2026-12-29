@@ -733,6 +733,12 @@ export type AuthAuditEventType =
   //     raised, with its code (a 400 / 401 / 403 / step-up refusal is answered before the handler runs and is ⛔ audited here).
   | 'admin_claim.fee_bank_date_recorded'
   | 'admin_claim.fee_bank_date_rejected'
+  // ── Story 6.39d (DL9) — staff entered the payment reference the family gave for a yearly fee, while a lapse held the claim. ids, refusal codes and the
+  // reference's LAST FOUR only (⛔ the reference, ⛔ a date), with a `claim:<uuid>` resourceLocator.
+  //   renewal_reference_entered / renewal_reference_rejected — the entry (`claim.enter_renewal_reference`; `new_entry: false` — it was on record already), or
+  //     its refusal with the code.
+  | 'admin_claim.renewal_reference_entered'
+  | 'admin_claim.renewal_reference_rejected'
   // ── Story 3.13 (DL8, DL6a, DL13) — staff check a typed-in identity in life. ids, outcome / reason codes ONLY (⛔ a name, ⛔ a
   // date of birth, ⛔ the note, ⛔ the MOBILE NUMBER — `-328`'s rule), with a `member:<uuid>` resourceLocator.
   //   identity_check_read — the detail was opened (while a check is awaited it decrypts the typed-in name, date of birth and photo; always the live note).

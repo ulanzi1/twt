@@ -26,15 +26,16 @@
 //       OUTCOME is the handler's, stored as passed — ⛔ recomputed here (G3: ⛔ date reaches this file);
 //   (4c) ⭐ Story 6.39c (Task 2.3) — the LAPSE: the outcome is the handler's (it opens the certificate's date; `member/lapse-at-death.ts` answers). For a
 //       lapse, the `member.grace_expired` event it names must be on THIS member's stream ⇒ else `stale`. Nothing else can have moved: for one
-//       date of death the answer never changes, and (3) re-asserts the review the date came from;
+//       date of death and one bank record the answer never changes; (3) re-asserts the review the date came from, (5c) the bank record;
 //   (5) the IDENTITY — re-read under the lock (DL4): an unchecked identity must be judged, a checked one must not;
 //   (5b) the LIVE CHECK — still the one the staff member saw (`expectedLiveCheckId`; `null` = none): ⛔ a re-check
 //       supersedes a check its writer never saw ⇒ `check_changed` (code review 2026-11-21); a 23505 on the
 //       one-live-row index at (6) maps to the same refusal — defence in depth only: every inserter of a check row
 //       takes a KEY SHARE lock on the claim row through the FK, so it serialises with (1) and (5b) answers first;
 //   (5c) ⭐ Story 6.39a (DL6, TR7) — the BANK DATE: the claim's live bank-date record naming the joining payment (the one
-//       the check CONSIDERS — `considerableFeeBankDate`) must still be the one the handler computed against
-//       (`computedAgainstFeeBankDateId`; `null` = none) ⇒ else `bank_date_changed`;
+//       the check CONSIDERS — `considerBankDate`; ⭐ Story 6.39d: or a renewal's, for a payer and a Submit-joiner alike) must still be the one the
+//       handler computed against (`computedAgainstFeeBankDateId`; `null` = none) ⇒ else `bank_date_changed`; a lapse half that rests on the bank's date
+//       (`dateSource: 'bank'`) needs a renewal's record there ⇒ else `invalid_outcome`;
 //   (5d) ⭐ Story 6.39a (DL6, N7) — the SAME PERSON: the actor must ⛔ be the one who recorded that live bank date ⇒ else
 //       `same_person` (whatever roles they hold — roles alone do ⛔ separate people);
 //   (6) supersede the live check (`re_checked`), insert the new one — with `fee_date_source` and `fee_bank_date_id` from
@@ -62,11 +63,13 @@ import {
   type MembershipCheckIdentityOutcome,
   type MembershipCheckIdentityReason,
   type MembershipCheckJoiningWaitOutcome,
+  type MembershipCheckLapseDateSource,
   type MembershipCheckLapseOutcome,
   MEMBERSHIP_CHECK_FEE_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_REASONS,
   MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES,
+  MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES,
   MEMBERSHIP_CHECK_LAPSE_OUTCOMES,
   claimMembershipChecks,
 } from '../schema/claim_membership_checks.js';
@@ -76,7 +79,7 @@ import { deathCertificateStatus, readDeathCertificateSnapshot } from './death-ce
 import { MembershipCheckRefusedError } from './errors.js';
 import type { ClaimEventActor } from './events.js';
 import { isSameActorId } from './approver-own-visit.js';
-import { chooseFeeDate, considerableFeeBankDate, getLiveFeeBankDate } from './fee-bank-date-read.js';
+import { chooseFeeDate, considerBankDate, getLiveFeeBankDate } from './fee-bank-date-read.js';
 import {
   MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES,
   isIdentityCheckRequired,
@@ -113,6 +116,8 @@ export function isOneLiveCheckViolation(err: unknown): boolean {
 export interface MembershipCheckLapse {
   readonly outcome: MembershipCheckLapseOutcome;
   readonly graceExpiredEventId: string | null;
+  /** ⭐ Story 6.39d (DL5) — `bank` exactly when the bank's date lifted the lapse or moved its day. */
+  readonly dateSource: MembershipCheckLapseDateSource;
 }
 
 /** The fields of a check that do not depend on HOW the deceased joined. */
@@ -127,7 +132,7 @@ interface RecordMembershipCheckCommon {
    */
   readonly expectedLiveCheckId: string | null;
   /**
-   * ⭐ Story 6.39a (DL6) — the live bank-date record the handler CONSIDERED (naming the joining payment), whichever date
+   * ⭐ Story 6.39a (DL6) — the live bank-date record the handler CONSIDERED (`considerBankDate`'s `token`), whichever date
    * won; `null` only when ⛔ such record was considered. Re-asserted under the lock (`bank_date_changed`).
    */
   readonly computedAgainstFeeBankDateId: string | null;
@@ -196,6 +201,8 @@ export interface RecordMembershipCheckResult {
   /** ⭐ Story 6.39c — the lapse half as stored (a code and an id; ⛔ a date). */
   readonly lapseOutcome: MembershipCheckLapseOutcome;
   readonly graceExpiredEventId: string | null;
+  /** ⭐ Story 6.39d — what the lapse half rests on. */
+  readonly lapseDateSource: MembershipCheckLapseDateSource;
   /** Story 6.39a (DL6) — which fee date the outcome came from, and the bank-date record considered (or `null`). */
   readonly feeDateSource: MembershipCheckFeeDateSource;
   readonly feeBankDateId: ClaimFeeBankDateId | null;
@@ -261,6 +268,7 @@ export function assertMembershipCheckShape(input: MembershipCheckShape): void {
   if (input.lapse !== undefined) {
     const l = input.lapse;
     if (!(MEMBERSHIP_CHECK_LAPSE_OUTCOMES as readonly string[]).includes(l.outcome)) throw refuse('invalid_outcome', 'an unknown lapse outcome');
+    if (!(MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES as readonly string[]).includes(l.dateSource)) throw refuse('invalid_outcome', 'an unknown source of the lapse');
     if ((l.outcome !== 'not_lapsed') !== (l.graceExpiredEventId !== null)) {
       throw refuse('invalid_outcome', 'a lapse names the event it was read from, and nothing else does');
     }
@@ -402,24 +410,25 @@ export async function recordMembershipCheck(
     throw refuse('check_changed', 'the live membership check is not the one this check was opened against — open it again');
   }
 
-  // (5c) The bank date — still the record the handler computed against (DL6, TR7). ⛔ Story 3.17: a member who joined
-  // without a payment has no payment a bank date could name — ⛔ record is ever considered (DL10).
-  const considered =
-    receipt === null
-      ? null
-      : considerableFeeBankDate(await getLiveFeeBankDate(db, input.pariwarId, input.claimCaseId), receipt.receiptId);
+  // (5c) The bank date — still the record the handler computed against (DL6, TR7). Story 3.17: a member who joined without a payment has no joining
+  // payment a bank date could name (DL10); ⭐ Story 6.39d: they may have a renewal's.
+  const bank = considerBankDate(await getLiveFeeBankDate(db, input.pariwarId, input.claimCaseId), receipt?.receiptId ?? null);
+  const considered = bank.token;
   const consideredId = considered ? (considered.recordId as string).toLowerCase() : null;
   const computedAgainstBank =
     input.computedAgainstFeeBankDateId === null ? null : input.computedAgainstFeeBankDateId.toLowerCase();
   if (consideredId !== computedAgainstBank) {
     throw refuse('bank_date_changed', 'the bank date on this claim is not the one this check was computed against — open it again');
   }
+  if (input.lapse.dateSource === 'bank' && bank.renewal === null) {
+    throw refuse('invalid_outcome', "a lapse half that rests on the bank's date needs the record of that date");
+  }
   // (5d) The same person (N7) — the one who typed the bank date never records the check that considers it.
   if (considered !== null && isSameActorId(considered.decidedByActorId, input.actorId)) {
     throw refuse('same_person', 'the actor recorded the bank date this check considers — another person records the check');
   }
   const feeDateSource: MembershipCheckFeeDateSource =
-    receipt === null ? 'submitted' : chooseFeeDate(receipt.paidAt, considered).source;
+    receipt === null ? 'submitted' : chooseFeeDate(receipt.paidAt, bank.joining).source;
   const feeBankDateId = considered?.recordId ?? null;
 
   // (6) Supersede the live check, insert the new one, emit the identity annotation.
@@ -457,6 +466,7 @@ export async function recordMembershipCheck(
       lockInEnteredEventId: wait.lockInEnteredEventId,
       lapseOutcome: input.lapse.outcome,
       graceExpiredEventId: lapseEventId,
+      lapseDateSource: input.lapse.dateSource,
       identityRequired,
       identityOutcome: input.identityOutcome,
       identityReason,
@@ -511,6 +521,7 @@ export async function recordMembershipCheck(
     lockInEnteredEventId: wait.lockInEnteredEventId,
     lapseOutcome: input.lapse.outcome,
     graceExpiredEventId: lapseEventId,
+    lapseDateSource: input.lapse.dateSource,
     feeDateSource,
     feeBankDateId,
     identityRequired,

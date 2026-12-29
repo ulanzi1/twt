@@ -154,6 +154,8 @@ const CLAIM_DECIDE_NOMINEE_REVIEW = permissionKey('claim.decide_nominee_review')
 const CLAIM_AUTHORISE_SUCCESSION_PAYMENT = permissionKey('claim.authorise_succession_payment');
 // Story 6.39c (`2026-12-25-644` F3 A) — ONE trustee decides about a lapsed membership.
 const CLAIM_DECIDE_LAPSE_EXCEPTION = permissionKey('claim.decide_lapse_exception');
+// Story 6.39d (`2026-12-29-718` DL9) — `district_admin` and `trustee_panel`: write down the reference the family gives. ⛔ `finance_officer`.
+const CLAIM_ENTER_RENEWAL_REFERENCE = permissionKey('claim.enter_renewal_reference');
 // Story 6.39 (`2026-11-21-472` DL7) — the District Admin's membership check before any drive (district).
 const CLAIM_CHECK_MEMBERSHIP = permissionKey('claim.check_membership');
 // Story 6.39a (`2026-11-27-510` DL8) — the finance officer's bank date for a joining fee recorded after the death (the list
@@ -687,6 +689,7 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // Story 6.39 (DL7) — the MEMBERSHIP CHECK before any drive (`-424` Q1 (a) C, `-430` Q1 B); district-dimension
       // against the deceased's server-derived posting district — the same person who accepts the certificate.
       CLAIM_CHECK_MEMBERSHIP,
+      CLAIM_ENTER_RENEWAL_REFERENCE,
       // Story 3.13 (DL6, DL6a) — check a typed-in identity in life, and reveal the member's number to arrange it; both
       // district-dimension against the member's server-derived CURRENT posting district (an unposted member fails closed here).
       MEMBER_VALIDATE_IDENTITY,
@@ -1058,6 +1061,7 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       CLAIM_AUTHORISE_SUCCESSION_PAYMENT,
       // Story 6.39c (`-644` F3 A) — an exception for a lapsed membership. The ONLY holder (+ derived super_admin, refused by the domain).
       CLAIM_DECIDE_LAPSE_EXCEPTION,
+      CLAIM_ENTER_RENEWAL_REFERENCE,
       MEMBER_VIEW_FRAUD_BANS,
     ],
     scopeCeiling: 'pariwar',

@@ -1863,6 +1863,13 @@
       "when": 1798287120000,
       "tag": "0269_two-trustees-fixed-amount",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1798287180000,
+      "tag": "0270_claim-renewal-bank-date",
+      "breakpoints": true
     }
   ]
 }

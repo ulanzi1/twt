@@ -27,6 +27,7 @@ import { registerNomineeInvestigationRoutes } from './claims.nominee-investigati
 import { registerMembershipCheckRoutes } from './claims.membership-check.routes.js';
 import { registerLapseExceptionRoutes } from './claims.lapse-exception.routes.js';
 import { registerFeeBankDateRoutes } from './claims.fee-bank-date.routes.js';
+import { registerRenewalReferenceRoutes } from './claims.renewal-reference.routes.js';
 import { registerClaimContactRoutes } from './claims.contact.routes.js';
 import { registerCorrectionChaseRoutes } from './claims.correction-chase.routes.js';
 import { registerCorrectionClosureRoutes } from './claims.correction-closure.routes.js';
@@ -72,6 +73,8 @@ export function registerClaimsModule(app: FastifyInstance, deps: AppDeps): void 
   // Story 6.39a — the finance officer's bank date for a joining fee recorded after the death (`-473` Q2 B): the list of
   // claims held on their fee and the recorded date (step-up). The membership check then compares it (DL6).
   registerFeeBankDateRoutes(app, deps);
+  // Story 6.39d — staff enter the payment reference the family gives for a yearly fee, while a lapse holds the claim.
+  registerRenewalReferenceRoutes(app, deps);
   // Story 6.19a — the claim CONTACT RECORD's admin routes: the helpline's write (claim.file + step-up), the
   // presence-only read (claim.view_nominee_name_check, district) and the operator's plaintext read-back.
   registerClaimContactRoutes(app, deps);

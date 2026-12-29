@@ -30,6 +30,8 @@
 // ⭐ Story 6.39c (AC2, DL1) — the LAPSE: had the membership lapsed on the day of death, read from the member's recorded events and receipts
 // (`member.readLapseAtDeath`, asked with the accepted date this handler opens). The preview SHOWS the day of the lapse and the days between; the POST works
 // it out again and refuses `lapse_unreadable` when the record cannot answer. ⛔ A request field; ⛔ a date in the row, an event, a log or an audit line.
+// ⭐ Story 6.39d (DL4, DL5) — the claim's live bank-date record may be a YEARLY fee's instead: `considerBankDate` says which half uses it. The lapse is then
+// worked out WITH it, so the record is read before the lapse; the check names it whether or not it changed the answer.
 // ⭐ EVERY refusal is audited `_rejected` with its reason code; the success and the read with ids and outcome codes
 // ONLY — ⛔ never either date, ⛔ never the note, ⛔ never a name (N7). Mutations audit AFTER the transaction closes.
 
@@ -53,6 +55,7 @@ import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { readDeathDate } from './claim-death-date.js';
+import { consideredBankDateView } from './considered-bank-date-view.js';
 import { encryptMembershipCheckNote } from './membership-check-crypto.js';
 
 /** DL7 — the District Admin's membership-check key (minted in `2026-11-21-472`). Gates BOTH routes. */
@@ -144,6 +147,15 @@ function lapseOutcomeOf(lapse: memberDomain.LapseAtDeath): 'not_lapsed' | 'lapse
   return lapse.within90Days ? 'lapsed_within_90_days' : 'lapsed_over_90_days';
 }
 
+/** ⭐ Story 6.39d — the payment the lapse half reads, as plain data. */
+function bankPaymentOf(renewal: claimDomain.LiveFeeBankDate | null): memberDomain.BankDatedPayment | null {
+  return renewal === null ? null : { receiptId: renewal.feeReceiptId, bankCreditDate: renewal.bankCreditDate };
+}
+/** ⭐ Story 6.39d (DL5) — `bank` exactly when the bank's date lifted the lapse or moved its day. */
+function lapseDateSourceOf(lapse: memberDomain.LapseAtDeath): 'recorded' | 'bank' {
+  return lapse.kind !== 'unreadable' && lapse.bank !== undefined ? 'bank' : 'recorded';
+}
+
 export function createMembershipCheckHandlers(deps: AppDeps) {
   const enc = deps.encryption;
 
@@ -190,11 +202,8 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
       const live = await claimDomain.getLiveMembershipCheck(scopeTx.tx, pariwarId, cid);
       const gate = await claimDomain.membershipCheckApprovalState(scopeTx.tx, pariwarId, cid, claimRow.deceasedMemberId);
       // Story 6.39a (DL6) — the bank-date record the check would CONSIDER, and the date it would compare.
-      const bankDate =
-        receipt !== null
-          ? claimDomain.considerableFeeBankDate(await claimDomain.getLiveFeeBankDate(scopeTx.tx, pariwarId, cid), receipt.receiptId)
-          : null;
-      const chosen = receipt !== null ? claimDomain.chooseFeeDate(receipt.paidAt, bankDate) : null;
+      const bank = claimDomain.considerBankDate(await claimDomain.getLiveFeeBankDate(scopeTx.tx, pariwarId, cid), receipt?.receiptId ?? null);
+      const chosen = receipt !== null ? claimDomain.chooseFeeDate(receipt.paidAt, bank.joining) : null;
       const comparedDate = chosen !== null ? chosen.feeDate : submittedOn;
       const feeOutcome =
         deathDate.state === 'readable' && comparedDate !== null
@@ -213,13 +222,20 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           : null;
 
       // ⭐ Story 6.39c (AC2) — the lapse, asked only with a readable date of death. ⛔ A 409 on the GET for an unreadable record (the POST's).
-      const lapse = deathDate.state === 'readable' ? await memberDomain.readLapseAtDeath(scopeTx.client, pariwarId, claimRow.deceasedMemberId, deathDate.date) : null;
+      const lapse =
+        deathDate.state === 'readable'
+          ? await memberDomain.readLapseAtDeath(scopeTx.client, pariwarId, claimRow.deceasedMemberId, deathDate.date, bankPaymentOf(bank.renewal))
+          : null;
       const lapseOutcome = lapse === null ? null : lapseOutcomeOf(lapse);
       const lapsed = lapse?.kind === 'lapsed' ? lapse : null;
       const counted =
         lapsed?.within90Days === true
           ? await claimDomain.readCountedLapseDecision(scopeTx.tx, pariwarId, claimRow.deceasedMemberId, lapsed.graceExpiredEventId)
           : null;
+      // ⭐ Story 6.39d — was a yearly fee entered after THIS lapse (T6)? The newest one's day.
+      const enteredAfterLapse =
+        lapsed === null ? [] : await claimDomain.readPaymentsEnteredAfterLapse(scopeTx.tx, pariwarId, claimRow.deceasedMemberId, lapsed.graceExpiredEventId);
+      const lapseDateSource = lapse === null || lapseOutcome === null ? null : lapseDateSourceOf(lapse);
       const exceptionAllowedOn = counted?.decision === 'allowed' ? cycleCalendar.istDateOf(counted.decidedAt) : null;
 
       // ⭐ Records WHO opened the certificate's date on WHICH claim — ⛔ never the date, ⛔ never the fee's date.
@@ -237,7 +253,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           fee_date_source: feeDateSource,
           // Story 3.17 — the joining event compared for a member who joined without a payment (an id; ⛔ the date).
           joining_submitted_event_id: act?.kind === 'submitted' ? act.eventId : null,
-          fee_bank_date_id: bankDate?.recordId ?? null,
+          fee_bank_date_id: bank.token?.recordId ?? null,
           // Story 6.39b (DL7, N8) — the wait's outcome, its length (a clause value, ⛔ personal) and the lock-in event; ⛔ a date.
           joining_wait_outcome: waitOutcome,
           joining_wait_days: wait?.lengthDays ?? null,
@@ -245,6 +261,8 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           // Story 6.39c (Task 2.4) — the lapse's outcome and its event; ⛔ a date, ⛔ the days.
           lapse_outcome: lapseOutcome,
           grace_expired_event_id: lapsed?.graceExpiredEventId ?? null,
+          // Story 6.39d (DL5) — what the lapse half rests on (a code).
+          lapse_date_source: lapseDateSource,
           live_check_id: live?.checkId ?? null,
         },
       });
@@ -256,15 +274,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         date_of_death: deathDate.state === 'readable' ? deathDate.date : null,
         fee_paid_on: receipt !== null ? claimDomain.feeDateOf(receipt.paidAt) : null,
         fee_date_source: feeDateSource,
-        fee_bank_date: bankDate
-          ? {
-              record_id: bankDate.recordId,
-              bank_credit_date: bankDate.bankCreditDate,
-              reason_code: bankDate.reasonCode,
-              recorded_by_display: bankDate.decidedByDisplay,
-              recorded_at: bankDate.decidedAt.toISOString(),
-            }
-          : null,
+        fee_bank_date: consideredBankDateView(bank.joining),
         submitted_on: submittedOn,
         // ⚠ "The receipt is what the check judges by" — not "the member holds a receipt" (R34; the contract's field doc says so).
         fee_receipt_found: receipt !== null,
@@ -283,6 +293,10 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         // The gate's order again: only what neither the fee nor the wait already blocks, and no trustee's exception lets through.
         lapse_blocks_approval: lapseOutcome === null ? null : lapsed !== null && !feeBlocks && waitOutcome !== 'within_wait' && exceptionAllowedOn === null,
         lapse_exception_allowed_on: exceptionAllowedOn,
+        lapse_date_source: lapseDateSource,
+        renewal_bank_date: consideredBankDateView(bank.renewal),
+        renewal_entered_on: enteredAfterLapse[0] ? cycleCalendar.istDateOf(enteredAfterLapse[0].paidAt) : null,
+        lapse_recorded_on: lapse !== null && lapse.kind !== 'unreadable' ? (lapse.bank?.recordedLapsedOn ?? null) : null,
         identity_required: claimDomain.isIdentityCheckRequired(kyc),
         kyc_route: claimDomain.membershipCheckKycRoute(kyc),
         // The district the route's permission check resolved — the deceased's latest posting (may be absent).
@@ -368,19 +382,18 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           const wait = await claimDomain.readJoiningWaitLength(scopeTx.tx, pariwarId, claimRow.deceasedMemberId, act.eventVersion);
           if (wait === null) throw refuse('joining_wait_unreadable', "the member's joining wait cannot be read (no readable lock-in record after the joining record)");
 
+          // ⭐ Story 6.39a (DL6), 6.39d (DL4) — the bank-date record considered, read BEFORE the lapse, which is worked out with it.
+          const bank = claimDomain.considerBankDate(await claimDomain.getLiveFeeBankDate(scopeTx.tx, pariwarId, cid), receipt?.receiptId ?? null);
+
           // ⭐ Story 6.39c (AC2) — had the membership lapsed on the day of death? ⛔ Readable record ⇒ the check cannot be recorded.
-          const lapse = await memberDomain.readLapseAtDeath(scopeTx.client, pariwarId, claimRow.deceasedMemberId, deathDate.date);
+          const lapse = await memberDomain.readLapseAtDeath(scopeTx.client, pariwarId, claimRow.deceasedMemberId, deathDate.date, bankPaymentOf(bank.renewal));
           const lapseOutcome = lapseOutcomeOf(lapse);
           if (lapseOutcome === null) throw refuse('lapse_unreadable', "the member's record cannot say whether the membership had lapsed on the day of death");
 
-          // ⭐ Story 6.39a (DL6) — the bank-date record considered: still the one the staff member saw (a currency token).
-          // ⛔ Story 3.17 — never for a member who joined without a payment (there is no payment to name, DL10).
-          const bankDate =
-            receipt === null
-              ? null
-              : claimDomain.considerableFeeBankDate(await claimDomain.getLiveFeeBankDate(scopeTx.tx, pariwarId, cid), receipt.receiptId);
+          // ⭐ Story 6.39a (DL6) — still the record the staff member saw (a currency token). ⭐ Story 6.39d — asked of a member who joined without a payment
+          // too: they may have a yearly fee's.
           const seenBank = body.expected_fee_bank_date_id === null ? null : body.expected_fee_bank_date_id.toLowerCase();
-          if ((bankDate === null ? null : (bankDate.recordId as string).toLowerCase()) !== seenBank) {
+          if ((bank.token === null ? null : (bank.token.recordId as string).toLowerCase()) !== seenBank) {
             throw refuse('bank_date_changed', 'the bank date on this claim changed after the check was opened');
           }
 
@@ -388,7 +401,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           // (DL6), by the ONE rule (DL2). ⛔ Nothing from the request.
           // ⭐ Story 3.17 — or the IST day of Submit, for a member who joined without a payment (`-515` Q2 A, `-522` F4 A).
           const feeDate =
-            act.kind === 'paid' ? claimDomain.chooseFeeDate(act.receipt.paidAt, bankDate).feeDate : claimDomain.feeDateOf(act.occurredAt);
+            act.kind === 'paid' ? claimDomain.chooseFeeDate(act.receipt.paidAt, bank.joining).feeDate : claimDomain.feeDateOf(act.occurredAt);
           const feeOutcome = claimDomain.compareFeeCalendarDateWithDeathDate(feeDate, deathDate.date);
           // ⭐ Story 6.39b (DL5) — the wait, counted from the SAME day (N1), for the member's own length.
           const waitOutcome = claimDomain.compareDeathWithJoiningWait(feeDate, wait.lengthDays, deathDate.date);
@@ -402,10 +415,14 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
               ? { feeReceiptId: act.receipt.receiptId }
               : { feeReceiptId: null, joiningSubmittedEventId: act.eventId }),
             expectedLiveCheckId: body.expected_live_check_id,
-            computedAgainstFeeBankDateId: bankDate?.recordId ?? null,
+            computedAgainstFeeBankDateId: bank.token?.recordId ?? null,
             feeOutcome,
             joiningWait: { outcome: waitOutcome, lengthDays: wait.lengthDays, lockInEnteredEventId: wait.lockInEnteredEventId },
-            lapse: { outcome: lapseOutcome, graceExpiredEventId: lapse.kind === 'lapsed' ? lapse.graceExpiredEventId : null },
+            lapse: {
+              outcome: lapseOutcome,
+              graceExpiredEventId: lapse.kind === 'lapsed' ? lapse.graceExpiredEventId : null,
+              dateSource: lapseDateSourceOf(lapse),
+            },
             identityOutcome: body.identity_outcome,
             identityReason,
             noteCiphertext: noteCt,
@@ -468,6 +485,8 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           // Story 6.39c (Task 2.4) — the lapse's outcome and its event; ⛔ a date.
           lapse_outcome: result.lapseOutcome,
           grace_expired_event_id: result.graceExpiredEventId,
+          // Story 6.39d (DL5) — what the lapse half rests on (a code).
+          lapse_date_source: result.lapseDateSource,
           // Story 6.39a (DL12) — which date the outcome came from (a code).
           fee_date_source: result.feeDateSource,
           fee_bank_date_id: result.feeBankDateId,

@@ -119,5 +119,7 @@ export * from './membership-check.js';
 // Story 6.39c — one trustee's decision about a lapsed membership: the lists, the case, the claimant's number and the decision (each behind its own step-up).
 export * from './lapse-exception.js';
 // Story 6.39a — the finance officer's bank date for a joining fee recorded after the death: the POST (behind
-// FEE_BANK_DATE_STEP_UP_CONTEXT), the two-section list and the domain-mirrored vocabularies (pinned by `claims-fee-bank-date.test.ts`).
+// FEE_BANK_DATE_STEP_UP_CONTEXT), the three-section list and the domain-mirrored vocabularies (pinned by `claims-fee-bank-date.test.ts`).
 export * from './fee-bank-date.js';
+// Story 6.39d — staff enter the payment reference the family gives for a yearly fee, while a lapse holds the claim.
+export * from './renewal-reference.js';

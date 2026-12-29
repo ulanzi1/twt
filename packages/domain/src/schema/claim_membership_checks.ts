@@ -91,6 +91,15 @@ export const MEMBERSHIP_CHECK_LAPSE_OUTCOMES = ['not_lapsed', 'lapsed_within_90_
 export type MembershipCheckLapseOutcome = (typeof MEMBERSHIP_CHECK_LAPSE_OUTCOMES)[number];
 
 /**
+ * ⭐ Story 6.39d (0270; `2026-12-29-718` DL5) — what the lapse half RESTS ON: the app's own records (`recorded`), or the date the Trust's bank shows a yearly
+ * fee arrived (`bank` — it lifted the lapse, or moved its day). A record that changed nothing leaves `recorded`. NULL on a check from before 6.39d, which
+ * needs ⛔ re-check.
+ * ⚠ LOCKSTEP with migration 0270's `claim_membership_checks_lapse_date_source_check` and `@twt/contracts`' `MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES`.
+ */
+export const MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES = ['recorded', 'bank'] as const;
+export type MembershipCheckLapseDateSource = (typeof MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES)[number];
+
+/**
  * The identity half's result (DL8). `not_required` iff the deceased's identity was already checked (DL4);
  * otherwise the staff member's judgment. `not_confirmed` makes the claim WAIT — ⛔ it never denies (N5).
  * ⚠ LOCKSTEP with 0212's `…_identity_outcome_check` and the contracts mirror.
@@ -162,6 +171,8 @@ export const claimMembershipChecks = pgTable(
     // exactly when the outcome is a lapse (the coherence CHECK). ⛔ FK to `events_log`. ⛔ A date.
     lapseOutcome: text('lapse_outcome').$type<MembershipCheckLapseOutcome>(),
     graceExpiredEventId: uuid('grace_expired_event_id'),
+    // ⭐ Story 6.39d (0270, DL5) — `bank` ⇒ an outcome and a bank record (the coherence CHECK).
+    lapseDateSource: text('lapse_date_source').$type<MembershipCheckLapseDateSource>(),
 
     // N2 at the time of the check. The GATE re-reads the KYC record each time — this column is the record of
     // what the staff member was asked, ⛔ the gate's source.

@@ -14,13 +14,16 @@
 //       date, a check and an approval of one claim are serialized;
 //   (2) the WINDOW — the membership check's own (`CLAIM_REVIEW_WINDOW_STATES`): a `denied` claim is refused; an appeal's
 //       reversal puts it back (`reversed` — PQ1 B as ruled); corrections stop at `state_trustee_approved` (DL5);
-//   (3) HELD — the live check's fee outcome blocks, OR a live record exists (so a wrong date can be corrected either way)
-//       — else `not_held`; ⛔ live check ⇒ `not_held` (DL5's only path: the District Admin records the check FIRST);
-//   (4) the JOINING payment — re-read under the lock (DL4), and it must be the one the live check names — else `stale`;
+//   (3) HELD, and by WHICH fee (⭐ Story 6.39d DL3) — the live check's fee outcome blocks ⇒ the JOINING fee; else its lapse holds the claim ⇒ a RENEWAL,
+//       for that lapse; else a live record exists (so a wrong date can be corrected either way) ⇒ the record's own kind and, for a renewal, ITS lapse (a
+//       check that passes names none) — else `not_held`; ⛔ live check ⇒ `not_held` (DL5's only path: the District Admin records the check FIRST);
+//   (4) the payments the reference may match, re-read under the lock (DL4): the JOINING payment, which must be the one the live check names — else
+//       `stale`; or, for a renewal, every payment entered after the lapse (DL6), so a family's second try with the right number works;
 //   (5) the REFERENCE (N3, PQ2 A) — the typed statement reference must BE the joining payment's stored `utr`: both
 //       trimmed, digits exactly, letters without regard to case (DL3). ⭐ Compared HERE, in TypeScript, on the `utr` read
 //       under the lock — the typed value is ⛔ a query parameter anywhere (TR5: a failed query's message carries its
 //       parameters into the 500 log);
+//   (5b) ⭐ Story 6.39d (DL9) — the SAME PERSON: whoever ENTERED the matched yearly fee for the family does ⛔ record its bank date — else `same_person`;
 //   (6) the BOUNDS (G10) — ⛔ after IST today (`in_future`), ⛔ before the member's IST joining date (`before_joining`);
 //   (7) the TOKENS — the live check and the live record are still the ones the finance officer saw — else `stale`;
 //   (8) supersede the live record (`re_recorded`), insert the new one, emit `claim.fee_bank_date_recorded` — ONE
@@ -34,16 +37,16 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type pg from 'pg';
 
 import { type CalendarDateString, isRealCalendarDate, istDateOf } from '../cycle-calendar/holiday-resolver.js';
-import { bindScopedDb } from '../db.js';
-import type { ClaimFeeBankDateId, ClaimId, PariwarId, VyawasthaShulkReceiptId } from '../ids/index.js';
-import { type FeeBankDateReasonCode, FEE_BANK_DATE_REASON_CODES, claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
-import { claimMembershipChecks } from '../schema/claim_membership_checks.js';
+import { type Db, bindScopedDb } from '../db.js';
+import type { ClaimFeeBankDateId, ClaimId, MemberId, PariwarId, VyawasthaShulkReceiptId } from '../ids/index.js';
+import { type FeeBankDatePaymentKind, type FeeBankDateReasonCode, FEE_BANK_DATE_REASON_CODES, claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
 import { claims } from '../schema/claims.js';
+import { eventsLog } from '../schema/events_log.js';
 import { members } from '../schema/members.js';
+import { isSameActorId } from './approver-own-visit.js';
 import { FeeBankDateRefusedError, type FeeBankDateRefusalReason } from './errors.js';
 import type { ClaimEventActor } from './events.js';
-import { getLiveFeeBankDate } from './fee-bank-date-read.js';
-import { MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES } from './membership-check-approval.js';
+import { type LiveFeeBankDate, getLiveFeeBankDate, readCheckHoldingAClaim, readPaymentsEnteredAfterLapse } from './fee-bank-date-read.js';
 import { isInMembershipCheckWindow } from './membership-check-persist.js';
 import { readJoiningFeeReceipt } from './membership-check-read.js';
 import { projectClaimState } from './project.js';
@@ -87,13 +90,16 @@ export interface RecordFeeBankDateInput {
 export interface RecordFeeBankDateResult {
   readonly recordId: ClaimFeeBankDateId;
   readonly feeReceiptId: VyawasthaShulkReceiptId;
+  /** ⭐ Story 6.39d — which fee, and the lapse a renewal's record answers. */
+  readonly paymentKind: FeeBankDatePaymentKind;
+  readonly graceExpiredEventId: string | null;
   readonly reasonCode: FeeBankDateReasonCode;
   readonly supersededRecordId: ClaimFeeBankDateId | null;
   readonly eventVersion: number;
 }
 
 /** A DB error's SQLSTATE and constraint (drizzle wraps the driver error; either may be on `.cause`). */
-function pgFacts(err: unknown): { code: string | undefined; constraint: string | undefined } {
+export function pgFacts(err: unknown): { code: string | undefined; constraint: string | undefined } {
   const e = (err ?? {}) as { code?: unknown; constraint?: unknown; cause?: { code?: unknown; constraint?: unknown } | null };
   const code = e.code ?? e.cause?.code;
   const constraint = e.constraint ?? e.cause?.constraint;
@@ -125,8 +131,36 @@ export class FeeBankDateWriteError extends Error {
   }
 }
 
+/** Step (3) — which fee the record is about: what holds the claim now, or, for a correction, what the live record is about. `null` ⇒ `not_held`. */
+type BankDateSubject = { readonly kind: 'joining' } | { readonly kind: 'renewal'; readonly graceExpiredEventId: string };
+function subjectOf(
+  check: { readonly feeBlocks: boolean; readonly lapseHolds: boolean; readonly graceExpiredEventId: string | null },
+  liveRecord: Pick<LiveFeeBankDate, 'paymentKind' | 'graceExpiredEventId'> | null,
+): BankDateSubject | null {
+  if (check.feeBlocks) return { kind: 'joining' };
+  if (check.lapseHolds && check.graceExpiredEventId !== null) return { kind: 'renewal', graceExpiredEventId: check.graceExpiredEventId };
+  if (liveRecord === null) return null;
+  // 0270's CHECK: a renewal's record names its lapse.
+  return liveRecord.paymentKind === 'renewal' ? { kind: 'renewal', graceExpiredEventId: liveRecord.graceExpiredEventId! } : { kind: 'joining' };
+}
+
 /**
- * Record the finance officer's bank date for a claim's joining fee. See the header for the order of every guard.
+ * ⭐ Story 6.39d (DL9) — did this actor write the member event that carries the payment? The reference is compared in TypeScript, ⛔ in the query (TR5).
+ */
+async function enteredPayment(db: Db, pariwarId: PariwarId, memberId: MemberId, reference: string, actorId: string): Promise<boolean> {
+  const events = await db
+    .select({ actorId: eventsLog.actorId, payload: eventsLog.payload })
+    .from(eventsLog)
+    .where(and(eq(eventsLog.pariwarId, pariwarId), eq(eventsLog.streamId, memberId), eq(eventsLog.eventType, 'member.vyawastha_shulk_paid')));
+  return events.some(
+    (e) => e.actorId !== null && isSameActorId(e.actorId, actorId) && isSameReferenceText((e.payload as { utr?: unknown } | null)?.utr, reference),
+  );
+}
+const isSameReferenceText = (a: unknown, b: string): boolean => typeof a === 'string' && isSameStatementReference(a, b);
+
+/**
+ * Record the finance officer's bank date for the fee that holds a claim: the joining fee, or (⭐ Story 6.39d) a yearly fee entered after the lapse. See the
+ * header for the order of every guard.
  *
  * @throws FeeBankDateRefusedError (→ 409; `not_found` → 404; `invalid_reason` → 400), FeeBankDateWriteError (→ 500)
  */
@@ -163,40 +197,46 @@ export async function recordFeeBankDate(client: pg.PoolClient, input: RecordFeeB
     throw refuse('window_closed', `a bank date cannot be recorded while the claim is '${state}'`);
   }
 
-  // (3) Held on its fee — the live check blocks, or a live record exists (a correction).
-  const [liveCheck] = await db
-    .select({ checkId: claimMembershipChecks.checkId, feeOutcome: claimMembershipChecks.feeOutcome, feeReceiptId: claimMembershipChecks.feeReceiptId })
-    .from(claimMembershipChecks)
-    .where(
-      and(
-        eq(claimMembershipChecks.pariwarId, input.pariwarId),
-        eq(claimMembershipChecks.claimCaseId, input.claimCaseId),
-        isNull(claimMembershipChecks.supersededAt),
-      ),
-    );
+  // (3) Held on a fee — the live check blocks on the joining fee or on the lapse, or a live record exists (a correction).
+  const liveCheck = await readCheckHoldingAClaim(db, input.pariwarId, input.claimCaseId);
   if (!liveCheck) throw refuse('not_held', 'nobody has recorded a membership check on this claim yet');
   const liveRecord = await getLiveFeeBankDate(db, input.pariwarId, input.claimCaseId);
-  if (!MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES.includes(liveCheck.feeOutcome) && liveRecord === null) {
-    throw refuse('not_held', 'the membership check does not hold this claim on its joining fee');
-  }
+  const subject = subjectOf(liveCheck, liveRecord);
+  if (subject === null) throw refuse('not_held', 'the membership check does not hold this claim on a fee');
 
-  // (4) The joining payment — re-read under the lock, and the one the live check names.
+  // The joining payment, and the one the live check names.
   // ⭐ Story 3.17 (DL10) — a check that judges by the day of SUBMIT (`fee_date_source = 'submitted'` — the member joined by Submit;
   // a payer who confirmed while the fee was optional is one too, and may hold a receipt the check ignores) names ⛔
   // receipt: refused with the EXISTING `no_fee_receipt` (its approved line is about the joining fee — true: there is none
-  // to look up), BEFORE the `feeReceiptId` cast below. ⛔ A new reason (DL10's alternative, not taken).
-  if (liveCheck.feeReceiptId === null) {
-    throw refuse('no_fee_receipt', 'the check judges by the day of Submit, not by a receipt — there is no joining receipt to name a bank date against');
-  }
-  const receipt = await readJoiningFeeReceipt(db, input.pariwarId, claimRow.deceasedMemberId);
-  if (receipt === null) throw refuse('no_fee_receipt', "the member's joining payment cannot be identified");
-  if ((receipt.receiptId as string).toLowerCase() !== (liveCheck.feeReceiptId as string).toLowerCase()) {
-    throw refuse('stale', 'the joining payment is not the one the membership check names — reload');
-  }
+  // to look up), BEFORE the `feeReceiptId` cast below. ⛔ A new reason (DL10's alternative, not taken). ⭐ Story 6.39d: the JOINING fee only — their yearly
+  // fee has its own candidates.
+  const joiningPayment = async () => {
+    if (liveCheck.feeReceiptId === null) {
+      throw refuse('no_fee_receipt', 'the check judges by the day of Submit, not by a receipt — there is no joining receipt to name a bank date against');
+    }
+    const joining = await readJoiningFeeReceipt(db, input.pariwarId, claimRow.deceasedMemberId);
+    if (joining === null) throw refuse('no_fee_receipt', "the member's joining payment cannot be identified");
+    if ((joining.receiptId as string).toLowerCase() !== (liveCheck.feeReceiptId as string).toLowerCase()) {
+      throw refuse('stale', 'the joining payment is not the one the membership check names — reload');
+    }
+    return joining;
+  };
+
+  // (4) The payments the reference may match — re-read under the lock.
+  const candidates =
+    subject.kind === 'renewal'
+      ? await readPaymentsEnteredAfterLapse(db, input.pariwarId, claimRow.deceasedMemberId, subject.graceExpiredEventId)
+      : [await joiningPayment()];
 
   // (5) The reference (N3) — in TypeScript, ⛔ in a query (TR5).
-  if (!isSameStatementReference(input.statementReference, receipt.utr)) {
-    throw refuse('reference_mismatch', "the statement's reference is not the joining payment's recorded one");
+  const receipt = candidates.find((receipt) => isSameStatementReference(input.statementReference, receipt.utr));
+  if (receipt === undefined) {
+    throw refuse('reference_mismatch', "the statement's reference is not one recorded for the fee that holds this claim");
+  }
+
+  // (5b) The same person — whoever wrote the number down for the family does not say when the bank received it.
+  if (subject.kind === 'renewal' && (await enteredPayment(db, input.pariwarId, claimRow.deceasedMemberId, receipt.utr, input.actorId))) {
+    throw refuse('same_person', 'the actor entered this payment reference — another person records its bank date');
   }
 
   // (6) The bounds (G10).
@@ -249,6 +289,8 @@ export async function recordFeeBankDate(client: pg.PoolClient, input: RecordFeeB
       claimCaseId: input.claimCaseId,
       deceasedMemberId: claimRow.deceasedMemberId,
       feeReceiptId: receipt.receiptId,
+      paymentKind: subject.kind,
+      graceExpiredEventId: subject.kind === 'renewal' ? subject.graceExpiredEventId : null,
       bankCreditDate: input.bankCreditDate,
       reasonCode: input.reasonCode,
       noteCiphertext: input.noteCiphertext,
@@ -289,6 +331,8 @@ export async function recordFeeBankDate(client: pg.PoolClient, input: RecordFeeB
   return {
     recordId,
     feeReceiptId: receipt.receiptId,
+    paymentKind: subject.kind,
+    graceExpiredEventId: subject.kind === 'renewal' ? subject.graceExpiredEventId : null,
     reasonCode: input.reasonCode,
     supersededRecordId,
     eventVersion: projected.eventVersion,

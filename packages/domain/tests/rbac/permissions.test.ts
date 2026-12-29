@@ -310,9 +310,11 @@ describe('PERMISSION_CATALOG', () => {
     // Reuse-check: not self_plan (their own visits), not self_read_members (a read of members). 81 / 119 READ LIVE at 3dc7b5ffe).
     // 83 at Story 7.21 +0 — pariwar_admin LOSES pool.fixed_amount_set and pool.fixed_amount_emergency (`2026-12-27-673` Q2 A); trustee_panel keeps
     // both. No key is added or removed: 120 stays. 82 / 120 READ LIVE at d13a64aab.
-    expect(PERMISSION_CATALOG_VERSION).toBe(83);
+    // 84 at Story 6.39d +1 (claim.enter_renewal_reference — district_admin + trustee_panel, `district` dimension; `2026-12-29-718` DL7 A, DL9; 120 -> 121
+    // keys. Reuse-check: not claim.check_membership, not claim.decide_lapse_exception, not claim.record_fee_bank_date. 83 / 120 READ LIVE at a3fd2406a).
+    expect(PERMISSION_CATALOG_VERSION).toBe(84);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(120);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(121);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

@@ -646,6 +646,7 @@ export function createNomineeNameCheckHandlers(deps: AppDeps) {
           recheck_after_finding: row.recheckAfterFinding,
           // ⭐ Story 6.39c (DL8a) — a trustee sent the membership check back.
           lapse_recheck: row.lapseRecheck,
+          lapse_recheck_fee_entered: row.lapseRecheckFeeEntered,
           late_warning_uncovered_count: row.lateWarningUncoveredCount,
         })),
       );

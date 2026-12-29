@@ -214,6 +214,10 @@ describe.skipIf(!hasDatabase)('migration 0219 — claim_fee_bank_dates: RLS + DB
         'claim_fee_bank_dates_supersession_coherence_check',
         { supersededAt: new Date(), supersededReason: 'because' as never },
       ],
+      // Story 6.39d (0270, DL3) — the kind, and the lapse named exactly for a renewal.
+      ['an unknown kind of fee', 'claim_fee_bank_dates_payment_kind_check', { paymentKind: 'monthly' as never }],
+      ['a renewal with NO lapse', 'claim_fee_bank_dates_renewal_coherence_check', { paymentKind: 'renewal' }],
+      ['a joining fee WITH a lapse', 'claim_fee_bank_dates_renewal_coherence_check', { paymentKind: 'joining', graceExpiredEventId: randomUUID() }],
     ];
     for (const [label, constraint, over] of legs) {
       const err = await refusal(s, () => s.tx.insert(schema.claimFeeBankDates).values(record(s, over)));
@@ -513,6 +517,9 @@ describe.skipIf(!hasDatabase)('migration 0219 — claim_membership_checks gains 
     const quoted = (d: string) => [...d.matchAll(/'([a-z_]+)'::text/g)].map((m) => m[1]!).sort();
     expect(quoted(await def('claim_fee_bank_dates_reason_code_check'))).toEqual([...schema.FEE_BANK_DATE_REASON_CODES].sort());
     expect(quoted(await def('claim_membership_checks_fee_date_source_check'))).toEqual([...schema.MEMBERSHIP_CHECK_FEE_DATE_SOURCES].sort());
+    // Story 6.39d (0270).
+    expect(quoted(await def('claim_fee_bank_dates_payment_kind_check'))).toEqual([...schema.FEE_BANK_DATE_PAYMENT_KINDS].sort());
+    expect(quoted(await def('claim_membership_checks_lapse_date_source_check'))).toEqual([...schema.MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES].sort());
     expect(quoted(await def('claim_fee_bank_dates_supersession_coherence_check'))).toEqual([...schema.FEE_BANK_DATE_SUPERSESSION_REASONS].sort());
   });
 
@@ -576,7 +583,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — migration 0220: the `submitted` fe
       ['a submitted row WITHOUT an event id', submitted(s, { joiningSubmittedEventId: null })],
       ['a recorded row WITHOUT a receipt (TR3 — the DEFAULT would lie)', check(s, { feeReceiptId: null })],
       ['a bank row WITHOUT a receipt', check(s, { feeReceiptId: null, feeDateSource: 'bank', feeBankDateId: r!.recordId })],
-      ['a submitted row WITH a bank-date id', submitted(s, { feeBankDateId: r!.recordId })],
+      ['a submitted row WITH a bank-date id, and nothing said about its lapse half (6.39d F5)', submitted(s, { feeBankDateId: r!.recordId })],
       ['a recorded row naming a joining event', check(s, { joiningSubmittedEventId: randomUUID() })],
     ];
     for (const [label, row] of legs) {
@@ -678,5 +685,72 @@ describe.skipIf(!hasDatabase)('Story 3.17 — migration 0220: the `submitted` fe
     const frozen = cols.rows.map((r) => r.attname).filter((c) => !['superseded_at', 'superseded_reason', 'note_ciphertext'].includes(c));
     expect(compared.length, 'the guard text lists its comparisons').toBeGreaterThan(8);
     expect([...compared].sort()).toEqual([...frozen].sort());
+  });
+});
+
+// Story 6.39d (Task 2.1; DL3, DL5; F5) — migration 0270: the kind of fee a record is about, and what a check's lapse half rests on.
+describe.skipIf(!hasDatabase)('0270 — a bank date for a yearly fee, and what the lapse half rests on', { timeout: 20000 }, () => {
+  setupLiveDb();
+  const renewal = (s: Seeded) => record(s, { paymentKind: 'renewal', graceExpiredEventId: randomUUID() });
+  const submitted = (s: Seeded, over: Partial<schema.ClaimMembershipCheckInsert> = {}): schema.ClaimMembershipCheckInsert =>
+    check(s, { feeReceiptId: null, feeDateSource: 'submitted', joiningSubmittedEventId: randomUUID(), ...over });
+  const superseded = { supersededAt: new Date(), supersededReason: 're_checked' as const };
+
+  it('a record written WITHOUT the new columns is a JOINING fee (every row before 0270); a renewal names its lapse', async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const [joining] = await s.tx.insert(schema.claimFeeBankDates).values({ ...record(s), supersededAt: new Date(), supersededReason: 're_recorded' }).returning();
+    expect(joining).toMatchObject({ paymentKind: 'joining', graceExpiredEventId: null });
+    const [r] = await s.tx.insert(schema.claimFeeBankDates).values(renewal(s)).returning();
+    expect(r!.paymentKind).toBe('renewal');
+  });
+
+  it('⭐ a check of a member who joined by Submit may carry a bank record once it says what its lapse half rests on', async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const [r] = await s.tx.insert(schema.claimFeeBankDates).values(renewal(s)).returning();
+    for (const over of [
+      { lapseOutcome: 'not_lapsed' as const, lapseDateSource: 'bank' as const },
+      { lapseOutcome: 'lapsed_over_90_days' as const, graceExpiredEventId: randomUUID(), lapseDateSource: 'recorded' as const },
+    ]) {
+      const [c] = await s.tx.insert(schema.claimMembershipChecks).values(submitted(s, { feeBankDateId: r!.recordId, ...over, ...superseded })).returning();
+      expect(c).toMatchObject({ feeBankDateId: r!.recordId, lapseDateSource: over.lapseDateSource });
+    }
+  });
+
+  it("⛔ `bank` needs an outcome AND a record — a NULL in either never passes the CHECK; an unknown source is refused by its own", async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const [r] = await s.tx.insert(schema.claimFeeBankDates).values(renewal(s)).returning();
+    const COHERENCE = 'claim_membership_checks_lapse_bank_coherence_check';
+    const legs: [string, string, Partial<schema.ClaimMembershipCheckInsert>][] = [
+      ['bank with neither', COHERENCE, { lapseDateSource: 'bank' }],
+      ['bank with NO outcome', COHERENCE, { lapseDateSource: 'bank', feeBankDateId: r!.recordId }],
+      ['bank with NO record', COHERENCE, { lapseDateSource: 'bank', lapseOutcome: 'not_lapsed' }],
+      ['an unknown source', 'claim_membership_checks_lapse_date_source_check', { lapseDateSource: 'typed' as never }],
+    ];
+    for (const [label, constraint, over] of legs) {
+      const err = await refusal(s, () => s.tx.insert(schema.claimMembershipChecks).values(check(s, over)));
+      expect(pgCode(err), label).toBe('23514');
+      expect(pgConstraint(err), label).toBe(constraint);
+    }
+    // The control: with both, and a check from before 0270 (NULL), each is accepted.
+    await s.tx.insert(schema.claimMembershipChecks).values(check(s, { lapseDateSource: 'bank', lapseOutcome: 'not_lapsed', feeBankDateId: r!.recordId, ...superseded }));
+    await s.tx.insert(schema.claimMembershipChecks).values(check(s));
+  });
+
+  it('⛔ twt_app (42501) and the OWNER (23000) cannot change any new column, one at a time', async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const [r] = await s.tx.insert(schema.claimFeeBankDates).values(renewal(s)).returning();
+    const [c] = await s.tx
+      .insert(schema.claimMembershipChecks)
+      .values(check(s, { lapseDateSource: 'recorded', lapseOutcome: 'not_lapsed', feeBankDateId: r!.recordId }))
+      .returning();
+    // `payment_kind` cannot move alone (the coherence CHECK), but the trigger runs BEFORE any CHECK, so each refusal below is the guard's.
+    const legs: [string, string, unknown[]][] = [
+      ['payment_kind', `UPDATE ${TABLE} SET payment_kind = 'joining' WHERE record_id = $1`, [r!.recordId]],
+      ['grace_expired_event_id', `UPDATE ${TABLE} SET grace_expired_event_id = gen_random_uuid() WHERE record_id = $1`, [r!.recordId]],
+      ['lapse_date_source', `UPDATE ${CHECKS} SET lapse_date_source = 'bank' WHERE check_id = $1`, [c!.checkId]],
+    ];
+    for (const [label, text, params] of legs) expect(pgCode(await refusal(s, () => s.client.query(text, params))), label).toBe('42501');
+    await s.client.query('RESET ROLE');
+    for (const [label, text, params] of legs) expect(pgCode(await refusal(s, () => s.client.query(text, params))), label).toBe('23000');
   });
 });

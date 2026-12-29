@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   FEE_BANK_DATE_LIST_FEE_DATE_SOURCES,
+  FEE_BANK_DATE_PAYMENT_KINDS,
   FEE_BANK_DATE_REASON_CODES,
   MEMBERSHIP_CHECK_FEE_DATE_SOURCES,
   FEE_BANK_DATE_REFUSAL_REASONS,
@@ -31,6 +32,7 @@ const body = (over: Record<string, unknown> = {}) => ({
 describe('Story 6.39a — the bank-date vocabulary', () => {
   it('each contracts tuple equals the domain tuple, in order', () => {
     expect([...FEE_BANK_DATE_REASON_CODES]).toEqual([...schema.FEE_BANK_DATE_REASON_CODES]);
+    expect([...FEE_BANK_DATE_PAYMENT_KINDS]).toEqual([...schema.FEE_BANK_DATE_PAYMENT_KINDS]); // Story 6.39d
     expect([...FEE_BANK_DATE_REFUSAL_REASONS]).toEqual([...claim.FEE_BANK_DATE_REFUSAL_REASONS]);
     expect([...FEE_BANK_DATE_LIST_FEE_DATE_SOURCES]).toEqual([...schema.MEMBERSHIP_CHECK_FEE_DATE_SOURCES]);
     expect([...FEE_BANK_DATE_LIST_FEE_DATE_SOURCES]).toEqual([...MEMBERSHIP_CHECK_FEE_DATE_SOURCES]);
@@ -80,17 +82,23 @@ describe('Story 6.39a — FeeBankDateRequest', () => {
     const row = {
       claim_case_id: ID,
       latest_posting_district: 'Jaipur',
+      payment_kind: 'renewal',
       recorded_fee_date: '2026-03-10',
       amount_inr: 110,
       reference_last4: '9012',
+      earlier_reference_last4: ['3456'],
       fee_date_source: 'recorded',
       expected_live_check_id: ID,
       expected_live_record_id: null,
       live_record: null,
     };
-    expect(FeeBankDateListResponse.safeParse({ held: [row], recorded: [], held_truncated: false, recorded_truncated: false }).success).toBe(true);
-    for (const extra of [{ fee_outcome: 'after_death' }, { date_of_death: '2026-03-09' }, { name: 'X' }]) {
-      expect(FeeBankDateListResponse.safeParse({ held: [{ ...row, ...extra }], recorded: [], held_truncated: false, recorded_truncated: false }).success).toBe(false);
+    const empty = { held: [], held_renewals: [], recorded: [], held_truncated: false, held_renewals_truncated: false, recorded_truncated: false };
+    for (const section of ['held', 'held_renewals', 'recorded']) {
+      expect(FeeBankDateListResponse.safeParse({ ...empty, [section]: [row] }).success, section).toBe(true);
+    }
+    // Story 6.39d (AC2) — ⛔ the lapse either: its day beside a bank date would say when the member stopped being covered.
+    for (const extra of [{ fee_outcome: 'after_death' }, { date_of_death: '2026-03-09' }, { name: 'X' }, { lapsed_on: '2026-01-31' }, { lapse_outcome: 'lapsed_over_90_days' }]) {
+      expect(FeeBankDateListResponse.safeParse({ ...empty, held_renewals: [{ ...row, ...extra }] }).success).toBe(false);
     }
   });
 });

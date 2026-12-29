@@ -1,5 +1,5 @@
-// The bank-date READS — the claim's live record, and the finance officer's two-section list (Story 6.39a, Task 2.2;
-// DL4, DL6, DL10; AC3). Transport-free.
+// The bank-date READS — the claim's live record, and the finance officer's list (Story 6.39a, Task 2.2; DL4, DL6, DL10; AC3; ⭐ Story 6.39d, Tasks
+// 3.1, 3.2, 4.1: a yearly fee entered after the lapse). Transport-free.
 //
 // ⛔ No ciphertext is opened here (the no-comparison fence, 6.39a's `it` block — TR3): this module reads ids, plaintext
 // codes, the bank date (payment metadata) and the joining payment's plaintext recorded instant, amount and reference.
@@ -7,16 +7,18 @@
 // of death); the list FILTERS on `fee_outcome` but never hands it out.
 //
 // ── The list (DL10) ────────────────────────────────────────────────────────────────────────────────────────────────
-// TWO sections, each read and capped ON ITS OWN, so a claim already helped never pushes a held one past the cap:
+// THREE sections, each read and capped ON ITS OWN, so a claim already helped never pushes a held one past the cap:
 //   · held     — in the review window, the LIVE check's `fee_outcome` blocks (`MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES`).
 //                This includes a claim whose bank date is recorded and whose re-check is still owed (its live check
 //                still blocks). ⛔ A claim nobody has CHECKED (DL5's only path: the District Admin records the check first);
-//   · recorded — in the window, a LIVE bank-date record exists and the live check's fee half passes (listed only so a
-//                wrong date can be corrected — DL5 (b)).
-// The payment on a row is the one the LIVE CHECK names (`fee_receipt_id` — one join; ⛔ a second definition of "the
-// joining receipt", ⛔ a per-row call of the reader). Longest-held first (the live check's `decided_at`).
+//   · held_renewals — ⭐ Story 6.39d (DL6): in the window, the fee half does ⛔ block, the live check's LAPSE does (`lapseHoldsCheckSql`), and at least
+//                one payment was entered after that lapse (`paymentsEnteredAfterLapseSql`). The row shows the newest of them;
+//   · recorded — in the window, a LIVE bank-date record exists and NEITHER half blocks (listed only so a wrong date can be corrected — DL5 (b)).
+// The payment on a `held` row is the one the LIVE CHECK names (`fee_receipt_id` — one join; ⛔ a second definition of "the
+// joining receipt", ⛔ a per-row call of the reader); on a `recorded` row the one the RECORD names, so a member who joined by Submit is listed too.
+// Longest-held first (the live check's `decided_at`).
 
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray } from 'drizzle-orm';
+import { type SQL, and, asc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 
 import { istDateOf, type CalendarDateString } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
@@ -29,11 +31,11 @@ import type {
   VyawasthaShulkReceiptId,
 } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
-import { type FeeBankDateReasonCode, claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
+import { type FeeBankDatePaymentKind, type FeeBankDateReasonCode, claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
 import { type MembershipCheckFeeDateSource, claimMembershipChecks } from '../schema/claim_membership_checks.js';
 import { claims } from '../schema/claims.js';
 import { vyawasthaShulkReceipts } from '../schema/vyawastha_shulk_receipts.js';
-import { MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES } from './membership-check-approval.js';
+import { MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES, lapseDecisionExistsSql } from './membership-check-approval.js';
 import { CLAIM_REVIEW_WINDOW_STATES } from './review-window.js';
 
 export const FEE_BANK_DATE_LIST_DEFAULT_LIMIT = 50;
@@ -42,8 +44,11 @@ export const FEE_BANK_DATE_LIST_MAX_LIMIT = 200;
 /** The claim's LIVE bank-date record (⛔ the note). */
 export interface LiveFeeBankDate {
   readonly recordId: ClaimFeeBankDateId;
-  /** The joining payment it was matched to — the membership check considers it only while that is the joining one. */
+  /** The payment it was matched to: the joining one, or (`renewal`) one entered after the lapse. */
   readonly feeReceiptId: VyawasthaShulkReceiptId;
+  /** ⭐ Story 6.39d (DL3) — which fee it is about, and, exactly for a renewal, the `member.grace_expired` event it answers. */
+  readonly paymentKind: FeeBankDatePaymentKind;
+  readonly graceExpiredEventId: string | null;
   readonly bankCreditDate: CalendarDateString;
   readonly reasonCode: FeeBankDateReasonCode;
   readonly decidedByActorId: string;
@@ -57,6 +62,8 @@ export async function getLiveFeeBankDate(db: Db, pariwarId: PariwarId, claimCase
     .select({
       recordId: claimFeeBankDates.recordId,
       feeReceiptId: claimFeeBankDates.feeReceiptId,
+      paymentKind: claimFeeBankDates.paymentKind,
+      graceExpiredEventId: claimFeeBankDates.graceExpiredEventId,
       bankCreditDate: claimFeeBankDates.bankCreditDate,
       reasonCode: claimFeeBankDates.reasonCode,
       decidedByActorId: claimFeeBankDates.decidedByActorId,
@@ -78,17 +85,171 @@ export async function getLiveFeeBankDate(db: Db, pariwarId: PariwarId, claimCase
   return rows[0] ?? null;
 }
 
+/** ⭐ Story 6.39d (DL4) — what a membership check does with the claim's live bank-date record. At most one of the two halves uses it. */
+export interface ConsideredBankDate {
+  /** The record the check NAMES — whether or not it changes an answer. The gate compares it with the live one (`bank_date_recorded`). */
+  readonly token: LiveFeeBankDate | null;
+  /** For the fee half (`chooseFeeDate`). */
+  readonly joining: LiveFeeBankDate | null;
+  /** For the lapse half (`member.readLapseAtDeath`). */
+  readonly renewal: LiveFeeBankDate | null;
+}
+
 /**
- * ⭐ DL6 — the record the membership check CONSIDERS: the live record iff it names the JOINING payment (a record naming
- * any other payment — a raw fixture, a defence — is ignored, and the gate then answers `bank_date_recorded` until a new
- * record supersedes it: fail closed). Pure.
+ * ⭐ DL6, and Story 6.39d (DL4) — how the membership check considers the live record:
+ *   · a RENEWAL's is always named, also when it changes nothing or the lapse no longer applies: a check that left it out would never match the gate's
+ *     token, and the claim would wait for good (F6);
+ *   · a JOINING fee's is considered iff it names the member's joining payment (`joiningReceiptId`; `null` — a member who joined by Submit has none). One
+ *     naming any other payment (a raw fixture, a defence) is ignored, and the gate then answers `bank_date_recorded` until a new record supersedes it:
+ *     fail closed. Pure.
  */
-export function considerableFeeBankDate(
-  live: LiveFeeBankDate | null,
-  joiningReceiptId: VyawasthaShulkReceiptId | string,
-): LiveFeeBankDate | null {
-  if (live === null) return null;
-  return (live.feeReceiptId as string).toLowerCase() === (joiningReceiptId as string).toLowerCase() ? live : null;
+export function considerBankDate(live: LiveFeeBankDate | null, joiningReceiptId: VyawasthaShulkReceiptId | string | null): ConsideredBankDate {
+  if (live === null) return { token: null, joining: null, renewal: null };
+  if (live.paymentKind === 'renewal') return { token: live, joining: null, renewal: live };
+  const joining =
+    joiningReceiptId !== null && (live.feeReceiptId as string).toLowerCase() === (joiningReceiptId as string).toLowerCase() ? live : null;
+  return { token: joining, joining, renewal: null };
+}
+
+// ── A yearly fee entered after the lapse (Story 6.39d, DL6) ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * ⭐ THE ONE DEFINITION of "the payments a finance officer may match for this lapse", as a `FROM … WHERE …` under the alias `pal_r`: this member's payments
+ * ENTERED after the `member.grace_expired` event the membership check names. ⛔ The date of death is needed: if the check says lapsed, no payment lies between
+ * the lapse and the death (one would have restored the member), so each of these was entered on that day or later (F3). The event is looked up on THIS
+ * member's stream. The arguments are SQL expressions; every column is qualified (the correlated-subquery trap).
+ */
+export function paymentsEnteredAfterLapseSql(key: { readonly pariwarId: SQL; readonly memberId: SQL; readonly graceExpiredEventId: SQL }): SQL {
+  return sql`FROM vyawastha_shulk_receipts pal_r
+      JOIN events_log pal_e
+        ON pal_e.pariwar_id = pal_r.pariwar_id
+       AND pal_e.stream_id = pal_r.member_id
+       AND pal_e.event_type = 'member.grace_expired'
+       AND pal_e.event_id = ${key.graceExpiredEventId}
+     WHERE pal_r.pariwar_id = ${key.pariwarId}
+       AND pal_r.member_id = ${key.memberId}
+       AND pal_r.paid_at > pal_e.occurred_at`;
+}
+
+/**
+ * ⭐ Story 6.39d (T12; F10) — a yearly fee was entered after the lapse a claim's LIVE check names, and nobody has recorded its bank date yet: the finance
+ * officer should look before the check is recorded again. For a caller's own claim columns.
+ */
+export function renewalAwaitsBankDateSql(claim: { readonly pariwarId: SQL; readonly claimCaseId: SQL }): SQL<boolean> {
+  return sql<boolean>`(EXISTS (
+      SELECT 1 FROM claim_membership_checks rab_c
+       WHERE rab_c.pariwar_id = ${claim.pariwarId}
+         AND rab_c.claim_case_id = ${claim.claimCaseId}
+         AND rab_c.superseded_at IS NULL
+         AND EXISTS (SELECT 1 ${paymentsEnteredAfterLapseSql({
+           pariwarId: sql`rab_c.pariwar_id`,
+           memberId: sql`rab_c.deceased_member_id`,
+           graceExpiredEventId: sql`rab_c.grace_expired_event_id`,
+         })})
+    ) AND NOT EXISTS (
+      SELECT 1 FROM claim_fee_bank_dates rab_b
+       WHERE rab_b.pariwar_id = ${claim.pariwarId}
+         AND rab_b.claim_case_id = ${claim.claimCaseId}
+         AND rab_b.superseded_at IS NULL
+         AND rab_b.payment_kind = 'renewal'
+    ))`;
+}
+
+/** One payment entered after a lapse. ⛔ `utr` in a log, an event or a response: its last four only. */
+export interface PaymentEnteredAfterLapse {
+  readonly receiptId: VyawasthaShulkReceiptId;
+  readonly paidAt: Date;
+  readonly utr: string;
+  readonly amountInr: number;
+}
+
+/** A family may try several times; more than this many is not a real case, and the read stays bounded. */
+const PAYMENTS_AFTER_LAPSE_CAP = 50;
+
+/** ⭐ DL6 — the payments entered after a lapse, newest first ({@link paymentsEnteredAfterLapseSql}). */
+export async function readPaymentsEnteredAfterLapse(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+  graceExpiredEventId: string,
+): Promise<readonly PaymentEnteredAfterLapse[]> {
+  const result = await db.execute<{ receipt_id: string; paid_at: Date | string; utr: string; amount_inr: number }>(sql`
+    SELECT pal_r.receipt_id, pal_r.paid_at, pal_r.utr, pal_r.amount_inr
+      ${paymentsEnteredAfterLapseSql({
+        pariwarId: sql`${pariwarId}::uuid`,
+        memberId: sql`${memberId}::uuid`,
+        graceExpiredEventId: sql`${graceExpiredEventId}::uuid`,
+      })}
+     ORDER BY pal_r.paid_at DESC, pal_r.receipt_id DESC
+     LIMIT ${clampLimit(undefined, { default: PAYMENTS_AFTER_LAPSE_CAP, cap: PAYMENTS_AFTER_LAPSE_CAP })}
+  `);
+  return (result.rows ?? []).map((r) => ({
+    receiptId: r.receipt_id as VyawasthaShulkReceiptId,
+    paidAt: new Date(r.paid_at),
+    utr: r.utr,
+    amountInr: r.amount_inr,
+  }));
+}
+
+/**
+ * ⭐ Story 6.39d — does the LAPSE on a membership check hold the claim? The gate's own rule (`resolveMembershipCheckApprovalState`) for a caller's columns: over
+ * 90 days always; within 90 days unless a trustee's allowed exception stands (`lapseDecisionExistsSql`, ⛔ a second definition). Never NULL: a check recorded
+ * before 6.39c says nothing about a lapse, so its lapse holds nothing here.
+ */
+export function lapseHoldsCheckSql(check: {
+  readonly pariwarId: SQL;
+  readonly deceasedMemberId: SQL;
+  readonly lapseOutcome: SQL;
+  readonly graceExpiredEventId: SQL;
+}): SQL<boolean> {
+  return sql<boolean>`COALESCE(${check.lapseOutcome} = 'lapsed_over_90_days'
+      OR (${check.lapseOutcome} = 'lapsed_within_90_days' AND NOT ${lapseDecisionExistsSql(check, 'allowed')}), false)`;
+}
+
+/** The live check's columns, written out: Drizzle leaves a column unqualified in a one-table select, and the subqueries above must name the OUTER row. */
+const CHECK_COLUMNS = {
+  pariwarId: sql`"claim_membership_checks"."pariwar_id"`,
+  deceasedMemberId: sql`"claim_membership_checks"."deceased_member_id"`,
+  lapseOutcome: sql`"claim_membership_checks"."lapse_outcome"`,
+  graceExpiredEventId: sql`"claim_membership_checks"."grace_expired_event_id"`,
+} as const;
+
+/** The claim's live membership check, as a writer needs it to say WHAT holds the claim. */
+export interface CheckHoldingAClaim {
+  readonly checkId: ClaimMembershipCheckId;
+  readonly feeReceiptId: VyawasthaShulkReceiptId | null;
+  readonly graceExpiredEventId: string | null;
+  readonly feeBlocks: boolean;
+  /** {@link lapseHoldsCheckSql}. ⛔ Says nothing about the fee half: the caller asks `feeBlocks` first (the gate's order). */
+  readonly lapseHolds: boolean;
+}
+
+/** Read it; `null` — nobody has recorded a membership check. The bank-date writer and the payment-reference route both ask here. */
+export async function readCheckHoldingAClaim(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<CheckHoldingAClaim | null> {
+  const [row] = await db
+    .select({
+      checkId: claimMembershipChecks.checkId,
+      feeOutcome: claimMembershipChecks.feeOutcome,
+      feeReceiptId: claimMembershipChecks.feeReceiptId,
+      graceExpiredEventId: claimMembershipChecks.graceExpiredEventId,
+      lapseHolds: lapseHoldsCheckSql(CHECK_COLUMNS),
+    })
+    .from(claimMembershipChecks)
+    .where(
+      and(
+        eq(claimMembershipChecks.pariwarId, pariwarId),
+        eq(claimMembershipChecks.claimCaseId, claimCaseId),
+        isNull(claimMembershipChecks.supersededAt),
+      ),
+    );
+  if (!row) return null;
+  return {
+    checkId: row.checkId,
+    feeReceiptId: row.feeReceiptId,
+    graceExpiredEventId: row.graceExpiredEventId,
+    feeBlocks: MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES.includes(row.feeOutcome),
+    lapseHolds: row.lapseHolds === true,
+  };
 }
 
 /**
@@ -112,11 +273,15 @@ export interface FeeBankDateListRow {
   readonly claimCaseId: ClaimId;
   /** The deceased (the caller resolves the posting district through the ONE geo reader; ⛔ on the wire). */
   readonly deceasedMemberId: MemberId;
-  /** The joining payment's RECORDED date, Indian calendar. */
+  /** ⭐ Story 6.39d — which fee the row is about. */
+  readonly paymentKind: FeeBankDatePaymentKind;
+  /** The payment's RECORDED date (the day it was entered), Indian calendar. */
   readonly recordedFeeDate: CalendarDateString;
   readonly amountInr: number;
   /** The stored reference's LAST FOUR — the page shows only these, so the typed reference is a real check (DL3). */
   readonly referenceLast4: string;
+  /** ⭐ Story 6.39d — the last four of any earlier entry after the lapse, newest first: any of them may be the one on the statement. */
+  readonly earlierReferenceLast4: readonly string[];
   readonly feeDateSource: MembershipCheckFeeDateSource;
   readonly liveCheckId: ClaimMembershipCheckId;
   readonly liveCheckDecidedAt: Date;
@@ -131,80 +296,136 @@ export interface FeeBankDateListRow {
 
 export interface FeeBankDateList {
   readonly held: readonly FeeBankDateListRow[];
+  /** ⭐ Story 6.39d — held by a lapse, with a yearly fee entered after it. */
+  readonly heldRenewals: readonly FeeBankDateListRow[];
   readonly recorded: readonly FeeBankDateListRow[];
   readonly heldTruncated: boolean;
+  readonly heldRenewalsTruncated: boolean;
   readonly recordedTruncated: boolean;
 }
 
-type Section = 'held' | 'recorded';
+/** The columns every section reads of the live check and the live record. */
+const LIST_COLUMNS = {
+  claimCaseId: claims.claimCaseId,
+  deceasedMemberId: claims.deceasedMemberId,
+  feeDateSource: claimMembershipChecks.feeDateSource,
+  graceExpiredEventId: claimMembershipChecks.graceExpiredEventId,
+  liveCheckId: claimMembershipChecks.checkId,
+  liveCheckDecidedAt: claimMembershipChecks.decidedAt,
+  recordId: claimFeeBankDates.recordId,
+  recordKind: claimFeeBankDates.paymentKind,
+  bankCreditDate: claimFeeBankDates.bankCreditDate,
+  reasonCode: claimFeeBankDates.reasonCode,
+  recordDisplay: claimFeeBankDates.decidedByDisplay,
+  recordDecidedAt: claimFeeBankDates.decidedAt,
+} as const;
+const PAYMENT_COLUMNS = {
+  paidAt: vyawasthaShulkReceipts.paidAt,
+  amountInr: vyawasthaShulkReceipts.amountInr,
+  utr: vyawasthaShulkReceipts.utr,
+} as const;
 
-async function readSection(db: Db, pariwarId: PariwarId, section: Section, limit: number) {
-  const blocking = MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES as readonly string[] as string[];
+const BLOCKING_FEE = [...MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES];
+const liveCheckJoin = () =>
+  and(
+    eq(claimMembershipChecks.pariwarId, claims.pariwarId),
+    eq(claimMembershipChecks.claimCaseId, claims.claimCaseId),
+    isNull(claimMembershipChecks.supersededAt),
+  );
+const liveRecordJoin = () =>
+  and(
+    eq(claimFeeBankDates.pariwarId, claims.pariwarId),
+    eq(claimFeeBankDates.claimCaseId, claims.claimCaseId),
+    isNull(claimFeeBankDates.supersededAt),
+  );
+const inWindow = (pariwarId: PariwarId) =>
+  and(eq(claims.pariwarId, pariwarId), inArray(claims.currentState, CLAIM_REVIEW_WINDOW_STATES as readonly string[] as never[]));
+
+// In each section: ONE PAST the limit — `*_truncated` only when a claim was REALLY left out. ⚠ The `clampLimit(...)` call stays
+// INLINE in `.limit(...)` — the domain-accessor-invariants gate accepts nothing else.
+
+/** Held on the JOINING fee. */
+async function readHeld(db: Db, pariwarId: PariwarId, limit: number) {
+  return (
+    db
+      .select({ ...LIST_COLUMNS, ...PAYMENT_COLUMNS })
+      .from(claims)
+      .innerJoin(claimMembershipChecks, liveCheckJoin())
+      // ⚠ LOAD-BEARING (Story 3.17 DL10) — an INNER join on the check's receipt: a check of a member who joined WITHOUT a
+      // payment (`fee_date_source = 'submitted'`, `fee_receipt_id` NULL) drops out of THIS section here —
+      // there is no joining payment a bank date could be recorded against. ⛔ Make this a left join without a filter for it.
+      .innerJoin(
+        vyawasthaShulkReceipts,
+        and(
+          eq(vyawasthaShulkReceipts.pariwarId, claims.pariwarId),
+          eq(vyawasthaShulkReceipts.receiptId, claimMembershipChecks.feeReceiptId),
+        ),
+      )
+      .leftJoin(claimFeeBankDates, liveRecordJoin())
+      .where(and(inWindow(pariwarId), inArray(claimMembershipChecks.feeOutcome, BLOCKING_FEE)))
+      .orderBy(asc(claimMembershipChecks.decidedAt), asc(claimMembershipChecks.checkId))
+      .limit(clampLimit(limit + 1, { default: FEE_BANK_DATE_LIST_DEFAULT_LIMIT + 1, cap: FEE_BANK_DATE_LIST_MAX_LIMIT + 1 }))
+  );
+}
+
+/** ⭐ Story 6.39d — held by a LAPSE, with a payment entered after it. ⛔ The check's receipt is joined (F7: a Submit-joiner has none). */
+async function readHeldRenewals(db: Db, pariwarId: PariwarId, limit: number) {
   return db
-    .select({
-      claimCaseId: claims.claimCaseId,
-      deceasedMemberId: claims.deceasedMemberId,
-      paidAt: vyawasthaShulkReceipts.paidAt,
-      amountInr: vyawasthaShulkReceipts.amountInr,
-      utr: vyawasthaShulkReceipts.utr,
-      feeDateSource: claimMembershipChecks.feeDateSource,
-      liveCheckId: claimMembershipChecks.checkId,
-      liveCheckDecidedAt: claimMembershipChecks.decidedAt,
-      recordId: claimFeeBankDates.recordId,
-      bankCreditDate: claimFeeBankDates.bankCreditDate,
-      reasonCode: claimFeeBankDates.reasonCode,
-      recordDisplay: claimFeeBankDates.decidedByDisplay,
-      recordDecidedAt: claimFeeBankDates.decidedAt,
-    })
+    .select(LIST_COLUMNS)
     .from(claims)
-    .innerJoin(
-      claimMembershipChecks,
-      and(
-        eq(claimMembershipChecks.pariwarId, claims.pariwarId),
-        eq(claimMembershipChecks.claimCaseId, claims.claimCaseId),
-        isNull(claimMembershipChecks.supersededAt),
-      ),
-    )
-    // ⚠ LOAD-BEARING (Story 3.17 DL10) — an INNER join on the check's receipt: a check of a member who joined WITHOUT a
-    // payment (`fee_date_source = 'submitted'`, `fee_receipt_id` NULL) drops out of the finance officer's list HERE —
-    // there is no payment a bank date could be recorded against. ⛔ Make this a left join without a filter for it.
-    .innerJoin(
-      vyawasthaShulkReceipts,
-      and(
-        eq(vyawasthaShulkReceipts.pariwarId, claims.pariwarId),
-        eq(vyawasthaShulkReceipts.receiptId, claimMembershipChecks.feeReceiptId),
-      ),
-    )
-    .leftJoin(
-      claimFeeBankDates,
-      and(
-        eq(claimFeeBankDates.pariwarId, claims.pariwarId),
-        eq(claimFeeBankDates.claimCaseId, claims.claimCaseId),
-        isNull(claimFeeBankDates.supersededAt),
-      ),
-    )
+    .innerJoin(claimMembershipChecks, liveCheckJoin())
+    .leftJoin(claimFeeBankDates, liveRecordJoin())
     .where(
       and(
-        eq(claims.pariwarId, pariwarId),
-        inArray(claims.currentState, CLAIM_REVIEW_WINDOW_STATES as readonly string[] as never[]),
-        section === 'held'
-          ? inArray(claimMembershipChecks.feeOutcome, blocking as never[])
-          : and(notInArray(claimMembershipChecks.feeOutcome, blocking as never[]), isNotNull(claimFeeBankDates.recordId)),
+        inWindow(pariwarId),
+        notInArray(claimMembershipChecks.feeOutcome, BLOCKING_FEE),
+        lapseHoldsCheckSql(CHECK_COLUMNS),
+        sql`EXISTS (SELECT 1 ${paymentsEnteredAfterLapseSql({
+          pariwarId: CHECK_COLUMNS.pariwarId,
+          memberId: CHECK_COLUMNS.deceasedMemberId,
+          graceExpiredEventId: CHECK_COLUMNS.graceExpiredEventId,
+        })})`,
       ),
     )
     .orderBy(asc(claimMembershipChecks.decidedAt), asc(claimMembershipChecks.checkId))
-    // ONE PAST the limit — `*_truncated` only when a claim was REALLY left out. ⚠ The `clampLimit(...)` call stays
-    // INLINE in `.limit(...)` — the domain-accessor-invariants gate accepts nothing else.
     .limit(clampLimit(limit + 1, { default: FEE_BANK_DATE_LIST_DEFAULT_LIMIT + 1, cap: FEE_BANK_DATE_LIST_MAX_LIMIT + 1 }));
 }
 
-function toRow(r: Awaited<ReturnType<typeof readSection>>[number]): FeeBankDateListRow {
+/** A live record, and neither the fee nor the lapse blocks: listed so a wrong date can be corrected. */
+async function readRecorded(db: Db, pariwarId: PariwarId, limit: number) {
+  return (
+    db
+      .select({ ...LIST_COLUMNS, ...PAYMENT_COLUMNS })
+      .from(claims)
+      .innerJoin(claimMembershipChecks, liveCheckJoin())
+      .innerJoin(claimFeeBankDates, liveRecordJoin())
+      // ⭐ Story 6.39d — the RECORD's own payment, ⛔ the check's: a renewal's record names a later one, and a Submit-joiner's check names none.
+      .innerJoin(
+        vyawasthaShulkReceipts,
+        and(eq(vyawasthaShulkReceipts.pariwarId, claims.pariwarId), eq(vyawasthaShulkReceipts.receiptId, claimFeeBankDates.feeReceiptId)),
+      )
+      .where(and(inWindow(pariwarId), notInArray(claimMembershipChecks.feeOutcome, BLOCKING_FEE), sql`NOT ${lapseHoldsCheckSql(CHECK_COLUMNS)}`))
+      .orderBy(asc(claimMembershipChecks.decidedAt), asc(claimMembershipChecks.checkId))
+      .limit(clampLimit(limit + 1, { default: FEE_BANK_DATE_LIST_DEFAULT_LIMIT + 1, cap: FEE_BANK_DATE_LIST_MAX_LIMIT + 1 }))
+  );
+}
+
+type ListColumns = Awaited<ReturnType<typeof readHeldRenewals>>[number];
+
+function toRow(
+  r: ListColumns,
+  paymentKind: FeeBankDatePaymentKind,
+  payment: { readonly paidAt: Date; readonly amountInr: number; readonly utr: string },
+  earlier: readonly { readonly utr: string }[] = [],
+): FeeBankDateListRow {
   return {
     claimCaseId: r.claimCaseId,
     deceasedMemberId: r.deceasedMemberId,
-    recordedFeeDate: istDateOf(r.paidAt),
-    amountInr: r.amountInr,
-    referenceLast4: r.utr.slice(-4),
+    paymentKind,
+    recordedFeeDate: istDateOf(payment.paidAt),
+    amountInr: payment.amountInr,
+    referenceLast4: payment.utr.slice(-4),
+    earlierReferenceLast4: earlier.map((e) => e.utr.slice(-4)),
     feeDateSource: r.feeDateSource,
     liveCheckId: r.liveCheckId,
     liveCheckDecidedAt: r.liveCheckDecidedAt,
@@ -222,7 +443,7 @@ function toRow(r: Awaited<ReturnType<typeof readSection>>[number]): FeeBankDateL
 }
 
 /**
- * ⭐ DL10 — the finance officer's list, in its TWO sections, each capped on its own (`limit` per section — default 50,
+ * ⭐ DL10 — the finance officer's list, in its THREE sections, each capped on its own (`limit` per section — default 50,
  * max 200). Reads only; ⛔ nothing decrypted.
  */
 export async function listClaimsHeldOnFee(
@@ -235,18 +456,32 @@ export async function listClaimsHeldOnFee(
     default: FEE_BANK_DATE_LIST_DEFAULT_LIMIT,
     cap: FEE_BANK_DATE_LIST_MAX_LIMIT,
   });
-  const held = await readSection(db, pariwarId, 'held', heldLimit);
-  const recorded = await readSection(db, pariwarId, 'recorded', recordedLimit);
-  // ⚠ The two sections are two statements: a District Admin's re-check committed BETWEEN them could put one claim in BOTH
-  // (code review 2026-11-27). A claim is listed ONCE — held wins (its row's tokens are the older read, and a POST from it is
+  const held = await readHeld(db, pariwarId, heldLimit);
+  const renewals = await readHeldRenewals(db, pariwarId, heldLimit);
+  const recorded = await readRecorded(db, pariwarId, recordedLimit);
+  // ⚠ The sections are separate statements: a District Admin's re-check committed BETWEEN them could put one claim in TWO
+  // (code review 2026-11-27). A claim is listed ONCE — the earlier section wins (its row's tokens are the older read, and a POST from it is
   // refused `stale` and reloads, never a silent double).
-  // Only the DISPLAYED held rows (an overflow row past the cap would otherwise vanish from both sections — fix-diff review).
-  const heldIds = new Set(held.slice(0, heldLimit).map((r) => (r.claimCaseId as string).toLowerCase()));
-  const recordedOnce = recorded.filter((r) => !heldIds.has((r.claimCaseId as string).toLowerCase()));
+  // Only the DISPLAYED rows count (an overflow row past the cap would otherwise vanish from every section — fix-diff review).
+  const seen = new Set<string>();
+  const once = <R extends { readonly claimCaseId: ClaimId }>(rows: readonly R[], limit: number): readonly R[] => {
+    const shown = rows.filter((r) => !seen.has((r.claimCaseId as string).toLowerCase())).slice(0, limit);
+    for (const r of shown) seen.add((r.claimCaseId as string).toLowerCase());
+    return shown;
+  };
+  const heldRows = once(held, heldLimit).map((r) => toRow(r, 'joining', r));
+  const renewalRows: FeeBankDateListRow[] = [];
+  for (const r of once(renewals, heldLimit)) {
+    // The section's own predicate found one; receipts are never deleted, so none here is a defence.
+    const [newest, ...earlier] = await readPaymentsEnteredAfterLapse(db, pariwarId, r.deceasedMemberId, r.graceExpiredEventId!);
+    if (newest) renewalRows.push(toRow(r, 'renewal', newest, earlier));
+  }
   return {
-    held: held.slice(0, heldLimit).map(toRow),
-    recorded: recordedOnce.slice(0, recordedLimit).map(toRow),
+    held: heldRows,
+    heldRenewals: renewalRows,
+    recorded: once(recorded, recordedLimit).map((r) => toRow(r, r.recordKind, r)),
     heldTruncated: held.length > heldLimit,
+    heldRenewalsTruncated: renewals.length > heldLimit,
     recordedTruncated: recorded.length > recordedLimit,
   };
 }

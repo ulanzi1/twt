@@ -1161,7 +1161,7 @@ export async function joiningWaitFor(
 }
 
 /** ⭐ Story 6.39c — the `lapse` a DIRECT call of `recordMembershipCheck` passes for a member who had not lapsed. */
-export const NOT_LAPSED = { outcome: 'not_lapsed', graceExpiredEventId: null } as const;
+export const NOT_LAPSED = { outcome: 'not_lapsed', graceExpiredEventId: null, dateSource: 'recorded' } as const;
 
 // ── Story 6.39 — the membership check before any drive (DL13) ───────────────────────────────────────────────────
 // ⭐ TEST-ONLY RAW INSERTS. The approval gate reads ONLY the live check row, the claim's current accepted review id and

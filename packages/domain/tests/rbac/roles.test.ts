@@ -428,6 +428,21 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     expect(both).toEqual([]);
   });
 
+  it('⭐ Story 6.39d (DL9) — claim.enter_renewal_reference: district_admin + trustee_panel (+ derived super_admin); ⛔ no ordinary role holds it AND the bank-date key', () => {
+    const holders = defaultRoleBundles
+      .filter((b) => (b.permissions as readonly string[]).includes('claim.enter_renewal_reference'))
+      .map((b) => b.role)
+      .sort();
+    expect(holders).toEqual(['district_admin', 'super_admin', 'trustee_panel']);
+    const both = defaultRoleBundles.filter(
+      (b) =>
+        b.role !== 'super_admin' &&
+        (b.permissions as readonly string[]).includes('claim.enter_renewal_reference') &&
+        (b.permissions as readonly string[]).includes('claim.record_fee_bank_date'),
+    );
+    expect(both).toEqual([]);
+  });
+
   it('Story 3.13 (DL6) — member.validate_identity: district_admin + pariwar_admin (+ derived super_admin); ⛔ any other role', () => {
     const holders = defaultRoleBundles
       .filter((b) => (b.permissions as readonly string[]).includes('member.validate_identity'))

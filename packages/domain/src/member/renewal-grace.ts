@@ -16,11 +16,16 @@
 // check (`lapse-at-death.ts`, as of the day of death). ⛔ The scheduler cannot be their home: it imports `claim/death-report-lock.ts`, so the
 // claim side importing it would close a runtime cycle the typecheck cannot see.
 //
+// ⭐ Story 6.39d (`2026-12-29-718` DL2; `2026-12-29-719` Q1 A, Q2 A) — it also answers what a payment the BANK shows arrived before a death, but
+// which was entered only after it, would have bought: `bankPaymentCoversDeath` and `lapseDayAfterPaidThrough`. ⛔ `paymentOutranksLapse` for that: it
+// is right for a job that runs every night, and wrong when asked once about a past date (it says lapsed in the next grace, and covered 17 months on).
+//
 // ⛔ The fee switch is not read here: the validity service composes this module (through `renewal-read.ts`) and may not read a flag
 // (`governance_boundary.yaml`) — which is why the end lives on the event.
 
 import { and, desc, eq, lte } from 'drizzle-orm';
 
+import { type CalendarDateString, addCalendarDays, istDateOf } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
 import { eventsLog } from '../schema/events_log.js';
@@ -127,4 +132,32 @@ export function paymentOutranksLapse(input: {
   readonly paidSinceGrace: boolean;
 }): boolean {
   return input.paidSinceGrace || (input.paidThrough !== null && input.at.getTime() < input.paidThrough.getTime());
+}
+
+/**
+ * ⭐ Story 6.39d (DL2) — the IST day on which the nightly job would have written the lapse, had every payment been entered in time: the day after the
+ * grace of the last paid year ends (P + 91 d, `effectiveGraceEnd` with no recorded end). The job runs at 3 in the morning, so it writes the lapse the day
+ * AFTER the end; for a year that ends between midnight and 3 this gives one day more than the job would. Pure.
+ */
+export function lapseDayAfterPaidThrough(paidThrough: Date): CalendarDateString {
+  return addCalendarDays(istDateOf(addUtcDays(paidThrough, GRACE_END_OFFSET_DAYS)), 1);
+}
+
+/**
+ * ⭐ Story 6.39d (DL2) — does a payment the bank shows arrived before the day of death cover that day? "The payment buys what it would have bought":
+ *   · with a membership year, the year `paidThrough` ends (the fold of ALL the member's payments, this one included) and the three months after it. A death
+ *     ON the day of the lapse is covered (`2026-12-26-656` item 1);
+ *   · with no membership year yet (the identity was never confirmed), only a payment that arrived after the member's latest grace began.
+ * Pure. The caller has established that the member had lapsed and that `paidAt` is before the day of death.
+ */
+export function bankPaymentCoversDeath(input: {
+  readonly paidThrough: Date | null;
+  readonly paidAt: Date;
+  readonly latestGraceEnteredAt: Date | null;
+  readonly deathDate: CalendarDateString;
+}): boolean {
+  if (input.paidThrough === null) {
+    return input.latestGraceEnteredAt !== null && input.paidAt.getTime() > input.latestGraceEnteredAt.getTime();
+  }
+  return input.deathDate <= lapseDayAfterPaidThrough(input.paidThrough);
 }

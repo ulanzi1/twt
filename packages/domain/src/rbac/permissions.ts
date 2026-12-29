@@ -1092,7 +1092,13 @@ export function permissionKey(value: string): PermissionKey {
 // (120 stays): `pariwar_admin` LOSES `pool.fixed_amount_set` and `pool.fixed_amount_emergency`; `trustee_panel` keeps both (+ derived `super_admin`, whom the domain
 // and migration 0269 refuse by GRANT). Supersedes `2026-08-16-123` cl.1 in part: the two keys are no longer held concurrently. A role that loses a key is a
 // capability-model change, so the version moves. 82 / 120 READ LIVE at `d13a64aab`. `defaultRoleBundles` stays 13.
-export const PERMISSION_CATALOG_VERSION = 83 as const;
+// ⭐ Story 6.39d (a yearly fee paid before the death but entered after it — `2026-12-26-656` item 12; AUTHOR-COMMIT `2026-12-29-718` DL7 A, DL9) — 83 → 84, ONE
+// key (120 → 121): `claim.enter_renewal_reference` — write down the payment reference the family gives, while a lapse holds the claim. DISTRICT dimension;
+// `district_admin` and `trustee_panel` (+ derived super_admin); ⛔ `finance_officer`, who must find the reference on the bank statement. It changes no claim and
+// proves nothing by itself; while the family's appeal waits the domain also asks for the trustee's office. REUSE CHECK — ⛔ `claim.check_membership` (a trustee
+// never records the check), ⛔ `claim.decide_lapse_exception` (a District Admin decides no exception), ⛔ `claim.record_fee_bank_date` (the other half of the two
+// people). 83 / 120 READ LIVE at `a3fd2406a` (rebased over row 7-21). `defaultRoleBundles` stays 13.
+export const PERMISSION_CATALOG_VERSION = 84 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1800,6 +1806,8 @@ export const SEED_PERMISSION_KEYS = [
   'claim.decide_lapse_exception',
   // Story 13.9 (`2026-12-29-709` Q3 A) — see the catalog note above. Appended at the END — ⛔ a reorder.
   'field_worker.self_register',
+  // Story 6.39d (`2026-12-29-718` DL7 A, DL9) — see the catalog note above. Appended at the END — ⛔ a reorder.
+  'claim.enter_renewal_reference',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

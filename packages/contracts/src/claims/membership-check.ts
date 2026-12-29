@@ -47,6 +47,14 @@ export const MEMBERSHIP_CHECK_LAPSE_OUTCOMES = ['not_lapsed', 'lapsed_within_90_
 export const MembershipCheckLapseOutcome = z.enum(MEMBERSHIP_CHECK_LAPSE_OUTCOMES);
 export type MembershipCheckLapseOutcome = z.output<typeof MembershipCheckLapseOutcome>;
 
+/**
+ * ⭐ Story 6.39d (DL5) — what the lapse half rests on: the app's own records, or the date the Trust's bank shows a yearly fee arrived (it lifted the lapse, or
+ * moved its day). Computed by the server; ⛔ a request field.
+ */
+export const MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES = ['recorded', 'bank'] as const;
+export const MembershipCheckLapseDateSource = z.enum(MEMBERSHIP_CHECK_LAPSE_DATE_SOURCES);
+export type MembershipCheckLapseDateSource = z.output<typeof MembershipCheckLapseDateSource>;
+
 /** The identity half's result — `not_required` iff the identity was already checked. */
 export const MEMBERSHIP_CHECK_IDENTITY_OUTCOMES = ['not_required', 'confirmed', 'not_confirmed'] as const;
 export const MembershipCheckIdentityOutcome = z.enum(MEMBERSHIP_CHECK_IDENTITY_OUTCOMES);
@@ -113,6 +121,18 @@ export type MembershipCheckKycRoute = z.output<typeof MembershipCheckKycRoute>;
 /** A `YYYY-MM-DD` calendar date. */
 const DateShape = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a YYYY-MM-DD calendar date');
 
+/** The claim's live bank-date record, as staff see it. ⛔ The note. */
+export const ConsideredBankDateRecord = z
+  .object({
+    record_id: z.string().uuid(),
+    bank_credit_date: DateShape,
+    reason_code: FeeBankDateReasonCode,
+    recorded_by_display: z.string(),
+    recorded_at: z.string().datetime(),
+  })
+  .strict();
+export type ConsideredBankDateRecord = z.output<typeof ConsideredBankDateRecord>;
+
 /** `POST …/admin/claims/:claimCaseId/membership-check`. ⛔ No date field — the server computes the comparison. */
 export const MembershipCheckRequest = z
   .object({
@@ -125,8 +145,8 @@ export const MembershipCheckRequest = z
      */
     expected_live_check_id: z.string().uuid().nullable(),
     /**
-     * ⭐ Story 6.39a (DL6, TR7) — the bank-date record the staff member saw (the preview's `fee_bank_date.record_id`; `null` =
-     * none). REQUIRED: a check is never recorded against a bank date its writer never saw (409
+     * ⭐ Story 6.39a (DL6, TR7) — the bank-date record the staff member saw (the preview's `fee_bank_date.record_id`, or — ⭐ Story 6.39d — its
+     * `renewal_bank_date.record_id`; `null` = none). REQUIRED: a check is never recorded against a bank date its writer never saw (409
      * `membership_check.bank_date_changed`).
      */
     expected_fee_bank_date_id: z.string().uuid().nullable(),
@@ -208,16 +228,7 @@ export const MembershipCheckPreviewResponse = z
      * Story 6.39a (DL6) — the claim's live bank-date record naming the joining payment (the one the check CONSIDERS), or
      * `null`. Its `record_id` is the POST's `expected_fee_bank_date_id`. ⛔ The note.
      */
-    fee_bank_date: z
-      .object({
-        record_id: z.string().uuid(),
-        bank_credit_date: DateShape,
-        reason_code: FeeBankDateReasonCode,
-        recorded_by_display: z.string(),
-        recorded_at: z.string().datetime(),
-      })
-      .strict()
-      .nullable(),
+    fee_bank_date: ConsideredBankDateRecord.nullable(),
     /**
      * Story 3.17 (DL8) — the IST day the member pressed Submit, when they joined WITHOUT a payment (`fee_date_source:
      * 'submitted'`); `null` otherwise. ⛔ A second "judged by" field — `fee_date_source` says which.
@@ -266,7 +277,10 @@ export const MembershipCheckPreviewResponse = z
      */
     lapse_found: z.boolean().nullable(),
     lapse_outcome: MembershipCheckLapseOutcome.nullable(),
-    /** The day of the lapse, Indian calendar — set iff the membership had lapsed. Staff-only. */
+    /**
+     * The day of the lapse, Indian calendar — set iff the membership had lapsed. Staff-only. ⭐ Story 6.39d: with `lapse_date_source: 'bank'`, the later day
+     * the paid time ran out — the days below count from THIS day.
+     */
     lapsed_on: DateShape.nullable(),
     /** Whole days from the lapse to the death (≥ 1) — set iff the membership had lapsed. */
     days_from_lapse_to_death: z.number().int().positive().nullable(),
@@ -277,6 +291,17 @@ export const MembershipCheckPreviewResponse = z
     lapse_blocks_approval: z.boolean().nullable(),
     /** The day a trustee allowed an exception for THIS lapse — `null` unless one stands and the death was within 90 days. */
     lapse_exception_allowed_on: DateShape.nullable(),
+    /** ⭐ Story 6.39d (DL5) — what the lapse half rests on; `null` iff `lapse_outcome` is. */
+    lapse_date_source: MembershipCheckLapseDateSource.nullable(),
+    /**
+     * ⭐ Story 6.39d — the claim's live bank-date record of a YEARLY fee, or `null` (then `fee_bank_date` may hold the joining fee's: one live record per claim).
+     * Its `record_id` is the POST's `expected_fee_bank_date_id`.
+     */
+    renewal_bank_date: ConsideredBankDateRecord.nullable(),
+    /** ⭐ Story 6.39d — the day the newest yearly fee was ENTERED after this lapse, Indian calendar; `null` when none was, or the membership had not lapsed. */
+    renewal_entered_on: DateShape.nullable(),
+    /** ⭐ Story 6.39d — the day of the lapse the APP recorded, when the bank's date lifted that lapse or moved its day; `null` otherwise. */
+    lapse_recorded_on: DateShape.nullable(),
     /** Must the staff member judge the identity? */
     identity_required: z.boolean(),
     kyc_route: MembershipCheckKycRoute,
@@ -339,6 +364,14 @@ export const MembershipCheckPreviewResponse = z
     if (v.lapse_blocks_approval !== lapseBlocks) {
       issue('lapse_blocks_approval', 'the lapse blocks exactly when it is one, nothing before it blocks, and no exception stands');
     }
+    // ⭐ Story 6.39d — the bank's date for a yearly fee, as `getPreview` builds it.
+    if ((v.lapse_date_source === null) !== (v.lapse_outcome === null)) issue('lapse_date_source', 'what the lapse half rests on is known exactly when its outcome is');
+    if ((v.lapse_recorded_on !== null) !== (v.lapse_date_source === 'bank')) {
+      issue('lapse_recorded_on', "the app's own day of the lapse is named exactly when the bank's date changed the answer");
+    }
+    if (v.lapse_date_source === 'bank' && v.renewal_bank_date === null) issue('renewal_bank_date', "an answer from the bank's date names its record");
+    if (v.renewal_bank_date !== null && v.fee_bank_date !== null) issue('renewal_bank_date', 'a claim has one live bank-date record');
+    if (v.renewal_entered_on !== null && !lapsed) issue('renewal_entered_on', 'only a lapse has a fee entered after it');
   });
 export type MembershipCheckPreviewResponse = z.output<typeof MembershipCheckPreviewResponse>;
 

@@ -1,4 +1,5 @@
-// Story 6.39a — the finance officer's BANK DATE for a joining fee recorded after the death (Task 3.1; DL3, DL5, DL9, DL10).
+// Story 6.39a — the finance officer's BANK DATE for a joining fee recorded after the death (Task 3.1; DL3, DL5, DL9, DL10). ⭐ Story 6.39d — and for a
+// yearly fee entered in the app after the membership had lapsed (`2026-12-26-656` item 12: *"The same as for the joining fee"*).
 //
 // `2026-11-21-473` Q2 B: *"Staff may use the bank's date when the Trust's own bank statement shows the money arrived
 // before the death; they record that they did, with a reason, and it is audited."* Built `2026-11-27-510`; the edges
@@ -36,6 +37,8 @@ export const FEE_BANK_DATE_REFUSAL_REASONS = [
   'not_held',
   'no_fee_receipt',
   'reference_mismatch',
+  // ⭐ Story 6.39d (DL9) — the actor entered this payment reference for the family: another person records its bank date.
+  'same_person',
   'in_future',
   'before_joining',
   'invalid_reason',
@@ -145,17 +148,24 @@ export const FeeBankDateLiveRecord = z
   .strict();
 export type FeeBankDateLiveRecord = z.output<typeof FeeBankDateLiveRecord>;
 
-/** One row of the list. ⛔ Name, ⛔ date of death, ⛔ the check's fee outcome (N2). */
+/** ⭐ Story 6.39d — ⚠ LOCKSTEP with the domain's `FEE_BANK_DATE_PAYMENT_KINDS` (`claims-fee-bank-date.test.ts`). */
+export const FEE_BANK_DATE_PAYMENT_KINDS = ['joining', 'renewal'] as const;
+
+/** One row of the list. ⛔ Name, ⛔ the day of the lapse, ⛔ date of death, ⛔ the check's fee outcome (N2). */
 export const FeeBankDateListRow = z
   .object({
     claim_case_id: z.string().uuid(),
     /** The deceased's latest posting district (plaintext) — may be absent. */
     latest_posting_district: z.string().nullable(),
-    /** The joining payment's RECORDED date, Indian calendar. */
+    /** ⭐ Story 6.39d — which fee the row is about: the joining fee, or a yearly fee entered after the lapse. */
+    payment_kind: z.enum(FEE_BANK_DATE_PAYMENT_KINDS),
+    /** The payment's RECORDED date (the day it was entered), Indian calendar. */
     recorded_fee_date: DateShape,
     amount_inr: z.number().int(),
     /** The stored reference's last four — ⛔ the whole reference (DL3: the typed one is a real check, ⛔ a copy). */
     reference_last4: z.string(),
+    /** ⭐ Story 6.39d (AC2) — the last four of any earlier entry after the lapse, newest first: any of them may be the one on the statement. */
+    earlier_reference_last4: z.array(z.string()),
     fee_date_source: z.enum(FEE_BANK_DATE_LIST_FEE_DATE_SOURCES),
     expected_live_check_id: z.string().uuid(),
     expected_live_record_id: z.string().uuid().nullable(),
@@ -164,14 +174,17 @@ export const FeeBankDateListRow = z
   .strict();
 export type FeeBankDateListRow = z.output<typeof FeeBankDateListRow>;
 
-/** `GET …/admin/fee-bank-dates` — the two sections (DL10), each capped on its own. */
+/** `GET …/admin/fee-bank-dates` — the three sections (DL10; Story 6.39d), each capped on its own. A claim is in at most one. */
 export const FeeBankDateListResponse = z
   .object({
     /** In the window, the live check holds the claim on its fee. */
     held: z.array(FeeBankDateListRow),
-    /** In the window, a live record exists and the check's fee half now passes (listed so a wrong date can be corrected). */
+    /** ⭐ Story 6.39d — in the window, the live check holds the claim on a lapse, and a yearly fee was entered after it. */
+    held_renewals: z.array(FeeBankDateListRow),
+    /** In the window, a live record exists and neither the fee nor the lapse now blocks (listed so a wrong date can be corrected). */
     recorded: z.array(FeeBankDateListRow),
     held_truncated: z.boolean(),
+    held_renewals_truncated: z.boolean(),
     recorded_truncated: z.boolean(),
   })
   .strict();

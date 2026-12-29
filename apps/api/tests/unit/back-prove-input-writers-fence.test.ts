@@ -7,7 +7,8 @@
 //   (1) STAMPS — ⛔ production file supplies `paidAt` (receipts), `occurredAt` (events_log) or `identityVerifiedAt` (KYC profiles) on an
 //       insert / update / upsert: a Drizzle `.insert(T).values({…})`, `.update(T).set({…})` or `onConflictDoUpdate({ set: {…} })` on one of
 //       the three tables, or a SQL string that INSERTs into / UPDATEs one of them naming `paid_at` / `occurred_at` / `identity_verified_at`.
-//   (2) RECEIPT WRITERS — exactly `insertVyawasthaShulkReceipt`, called from exactly the two confirm handlers; ⛔ an UPDATE or DELETE.
+//   (2) RECEIPT WRITERS — exactly `insertVyawasthaShulkReceipt`, called from exactly the two confirm handlers and ⭐ Story 6.39d's
+//       staff entry (`enterRenewalReference`); ⛔ an UPDATE or DELETE.
 //   (3) PROFILE WRITERS — the callers of `upsertMemberKycProfile` (it can LOWER a profile — and clear V — before lock-in; F4 (iii)) and of
 //       `markKycTrusteeVerified`; ⛔ a production DELETE of `member_kyc_profiles` (a delete + re-insert would reset V).
 //   (4) EVENTS — ⛔ an UPDATE or DELETE of `events_log` (the 0001 guard triggers refuse one anyway; this sees the attempt in source).
@@ -279,6 +280,8 @@ const PINNED_CALLS = [
   'apps/api/src/modules/kyc/kyc.handlers.ts#manual#upsertMemberKycProfile',
   'apps/api/src/modules/vyawastha-shulk/handlers.ts#confirm#insertVyawasthaShulkReceipt',
   'apps/api/src/modules/vyawastha-shulk/handlers.ts#renewConfirm#insertVyawasthaShulkReceipt',
+  // Story 6.39d (DL7 A) — staff enter the reference a family gives for a yearly fee. ⛔ A stamp: the database dates it the moment it is entered.
+  'packages/domain/src/claim/renewal-reference-persist.ts#enterRenewalReference#insertVyawasthaShulkReceipt',
   'packages/domain/src/member/identity-validation.ts#recordIdentityValidation#markKycTrusteeVerified',
 ];
 

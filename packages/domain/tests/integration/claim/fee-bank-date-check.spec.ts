@@ -258,11 +258,14 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the bank date at the domain', { t
       const own = await graceExpired(ctx.mid, 10);
       const another = await graceExpired(randomUUID(), 1);
       const joiningEvent = (await ctx.client.query<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'member.vyawastha_shulk_paid'`, [ctx.mid])).rows[0]!.id;
-      const lapsed = (graceExpiredEventId: string | null) => ({ lapse: { outcome: 'lapsed_within_90_days' as const, graceExpiredEventId } });
+      const lapsed = (graceExpiredEventId: string | null) => ({ lapse: { outcome: 'lapsed_within_90_days' as const, graceExpiredEventId, dateSource: 'recorded' as const } });
       await refusedWritesNothing(ctx, 'l1', 'stale', () => check(ctx, lapsed(another)));
       await refusedWritesNothing(ctx, 'l2', 'stale', () => check(ctx, lapsed(joiningEvent)));
       await refusedWritesNothing(ctx, 'l3', 'invalid_outcome', () => check(ctx, lapsed(null)));
-      const before = await refusedWritesNothing(ctx, 'l4', 'invalid_outcome', () => check(ctx, { lapse: { outcome: 'not_lapsed', graceExpiredEventId: own } }));
+      const before = await refusedWritesNothing(ctx, 'l4', 'invalid_outcome', () => check(ctx, { lapse: { outcome: 'not_lapsed', graceExpiredEventId: own, dateSource: 'recorded' } }));
+      // ⭐ Story 6.39d (DL5) — an answer that rests on the bank's date needs a RENEWAL's record: none is live here; an unknown source is refused too.
+      await refusedWritesNothing(ctx, 'l5', 'invalid_outcome', () => check(ctx, { lapse: { ...lapsed(own).lapse, dateSource: 'bank' } }));
+      await refusedWritesNothing(ctx, 'l6', 'invalid_outcome', () => check(ctx, { lapse: { ...lapsed(own).lapse, dateSource: 'typed' as never } }));
       await check(ctx, lapsed(own));
       await expectCheckRecorded(ctx, before);
     });

@@ -1,0 +1,277 @@
+---
+baseline_commit: 3dc7b5ffe
+---
+
+# Story 7.24: Accept a 16-character payment number `[CORRECTIVE]`
+
+Status: ready-for-dev
+
+<!--
+v1.0 (2026-12-29) - CREATED by bmad-create-story 7.24 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-24-16-character-number,
+branch story/7-24-accept-a-16-character-payment-number. The branch tracks origin/main: push the first time with an explicit refspec. `pnpm install` is done there.
+NOT validated. DL1 to DL6 PROPOSED, not answered.
+
+NUMBERS, seen 2026-12-29 over main and the local branches. Re-take each one immediately before writing it:
+  decision id: next free 2026-12-29-711 (13.9 and 6.42 hold up to -710) | migration: NONE | permission key: NONE | feature flag: NONE | ADR: none new (0033 gets
+  an addendum) | roster row: none new (Row 81 (j) gets a dated line at landing)
+
+"Measured" = the repo's own reader run on BigDev's real samples by a scratch script, counts and masked shapes only. "Tried" = a scratch script. No repo code was
+written and no test suite was run. Line numbers drift: re-read the FUNCTION they name.
+-->
+
+## Story
+
+As a **member who paid by NEFT**,
+I want to enter the 16-character number my bank gave me,
+so that my payment can be matched like anyone else's.
+
+## What is wrong today
+
+1. **The number is refused.** FR-28 allows 12 digits or 22 characters. Three patterns copy it: the contribution's, the membership fee's (also used for the fee's
+   bank date), and the one on the events.
+2. **The statement reader sees the number and drops it.** The line is saved with no number, so the matcher can never use it.
+3. **A trustee's confirmation loses it too.** `postConfirm` tests the line's number against the old pattern. A list from Story 7.17 can already hold a 16-character
+   number; it is thrown away there, and the member's own typing is recorded instead.
+4. ⚠ *Found while writing this story:* **a member whose family gave no UPI ID never sees a box for the number.** The code calls that the
+   ordinary case, and it is the one in which people pay by bank transfer. There `pay.tsx` says *"You can still transfer using the account details above"* and then shows no box and no amount. The server sends neither the
+   amount nor the reference (`tr`) that the box needs. Fixing 1 to 3 alone would change nothing for them.
+
+## What was found (facts to build on)
+
+| # | Fact | How known |
+|---|---|---|
+| F1 | Five files could be read line by line (Axis, HDFC, ICICI, SBI, Canara; not the PDFs, the locked files or Indian Bank's). **32 deposits carry a 16-character number (Canara 20, ICICI 6, SBI 6): exactly one each, and every one of those lines says NEFT**; 4 of ICICI's say RTGS as well. No deposit without the word NEFT has one | Measured |
+| F2 | **They come in three shapes, not the two of `-677`:** nine digits, two letters, five digits (18); five letters, eleven digits (13); four letters, twelve digits (1). ⛔ So the shape cannot be a list of known ones | Measured |
+| F3 | **A masked card number fits today's `NEFT_NUMBER`:** `123456XXXXXX1234` has ten digits and a letter. HDFC prints 27 of them and Axis 1, all on money out, none on a NEFT line. Money out also carries other 16-character bank ids in the reference column (12 in HDFC's file) | Measured; tried |
+| F4 | HDFC prints a 12-digit number as **16 digits, `0000` first**. A member at HDFC who copies it from their own statement is refused today | `payment-number.ts`; 7.19 F6 |
+| F5 | The matcher, "one deposit, one member", the duplicate signal and the fee's UNIQUE `(pariwar_id, utr)` all compare **letter for letter**. Only the fee's bank date ignores case. Banks print capitals; a phone keyboard may not | `matcher.ts`; `matcher-reads.ts`; `write.ts`; migration 0029; `isSameStatementReference` |
+| F6 | `isSame()` calls two DIFFERENT 16-character numbers the same, because neither was ever saved. Once they are saved that is a fault | `payment-number.ts` |
+| F7 | `hasNeftAround()` lets a file pass when a NEFT number stands NEXT TO its payment, "because it is never saved". Once numbers are used, such a member would look unpaid and nobody would be told | `payment-number.ts`; `prove.ts` |
+| F8 | A line's saved id contains `READER_VERSION`. The matcher reads a stored file **once**: saved or finished statements are skipped. So a new version saves no line twice, and files saved before this story keep their empty numbers. No real drive exists | `matcher-worker.ts`, Phase 2 |
+| F9 | The API hands a handler the PARSED body (`fastify-type-provider-zod` 4.0.2 returns `result.data`), so a change made by the schema reaches the database | Read |
+| F10 | `z.string().trim().regex(…).transform(…)` works inside a `.strict()` object and still prints its pattern in `openapi/v1.yaml` (zod 3.25.76, zod-to-openapi 7.3.4) | Tried |
+| F11 | On the two fee screens a wrong number goes to the server and comes back as *"We couldn't complete your payment just now. Please try again."* | `FeePaymentBody.tsx`; `(renewal)/payment.tsx` |
+
+RBI's FAQ gives the 22 characters of RTGS. No RBI text for NEFT's 16 was found, only bank and payment sites, so F1 and F2 are the evidence.
+
+## Rulings this story relies on (quoted; do not re-open)
+
+- **`2026-12-27-677`** (author-commit, BigDev): *"add a new row to accept 16 characters everywhere: the donation screen, the joining fee, the CSV reader and staff
+  typing."* It amends FR-28. It asked this story for the reader's rule, for capitals, and for the member's line in both languages.
+- **`2026-12-27-686`**: a reference column does not overrule a DIFFERENT number right after the channel word. **`2026-12-27-689`**: wrapped PDF text is never guessed.
+- **`2026-12-27-682`** (7.19's DL10): money in with a payment number is a `credit`, whatever words stand beside it.
+- **`2026-09-10-212`** cl.2 (Trustee-ratified): the family's UPI ID stands on the payment screen. `pay.tsx` gives the reason: so that a member can pay from another app or
+  phone. ⚠ That reason is the code's comment, not the Panel's words. Such a member also finds no box until they press the UPI button here (DL4).
+
+**The Panel gate, applied:** no question. Which numbers are accepted, and a line that describes a number, change nothing about what the Trust owes, discloses or may
+do with data. `-677` item 1 left this check to this story. The Hindi is shown to BigDev before it is built (DL5).
+
+## Decisions for BigDev - PROPOSED, not answered
+
+| # | Question | A (recommended) | B |
+|---|---|---|---|
+| DL1 | What counts as a 16-character number? | Letters and digits, **at least eight digits and at least one letter**, and not a masked card number (`XXXX` inside). The same rule for members, staff and the reader. *Cost:* a bank that prints 16 digits and no letter would be refused. None was seen. | Any 16 letters or digits. *Cost:* a member can paste a full card number, and we would store it. |
+| DL2 | Small letters, and HDFC's four zeros? | The server saves every number in **one form**: capitals, spaces at the ends removed, `0000` + 12 digits saved as the 12. *Cost:* a member may later see their number in capitals, not as typed. | Saved as typed. *Cost:* a payment typed in small letters is never matched. |
+| DL3 | When does the reader take a 16-character word for a payment number? | **Only on a line that says NEFT.** A deposit that names UPI, IMPS or RTGS and shows only such a word counts as having no number, and the file goes to staff; today it passes. So does a NEFT deposit whose number stands off its own line (F7). *Cost:* a few more files may go to staff. None of the unlocked samples that read today does; the locked ones are Task 9. | On any line. *Cost:* a bank's own id could be saved as somebody's payment number. |
+| DL4 | The missing box (point 4 above): in this story? | **Yes.** Once an account is chosen, the amount and the number box are always on the page, with or without a UPI ID, and without pressing the UPI button first. *Cost:* the story grows by one server field pair and one screen change; a member sees the box before they have paid. | A new row. *Cost:* until it is built, a member who can only pay by bank transfer has nowhere to put the number, so criterion (j) of Row 81 is not truly met. |
+| DL5 | The words W1 to W4 below | As written | BigDev's changes |
+| DL6 | A wrong number on the fee screens (F11) | The app says so **before** sending, with W2. *Cost:* one more line in two languages. | Leave the general line. *Cost:* the member is told to try again and fails again. |
+
+### Words (DL5)
+
+| # | Where | English | Hindi |
+|---|---|---|---|
+| W1 | `contribution` `upi_intent.utr_invalid` (changed) | *"That doesn't look like a UTR. It is usually 12 numbers, or 16 or 22 letters and numbers."* | *"यह UTR जैसा नहीं लगता। यह आमतौर पर 12 अंक, या 16 या 22 अक्षर और अंक होता है।"* |
+| W2 | `common` `payment.utr_invalid` (new; both fee screens) | the same as W1 | the same as W1 |
+| W3 | `contribution` `upi_intent.utr_prompt_transfer` (new; above the box when there is no UPI ID) | *"After you transfer the money, enter the payment number (UTR) from your bank here."* | *"पैसे भेजने के बाद, अपने बैंक से मिला भुगतान नंबर (UTR) यहाँ लिखें।"* |
+| W4 | Admin, `feeBankDatesEn.prompts.referenceShape` (changed; staff copy fixed by `-510`, so it needs this decision) | *"A payment reference is 12 digits, or 16 or 22 letters and digits."* | English only |
+
+## Policy meaning (AI-10-1)
+
+Two conditions change. Neither decides who may have a benefit; both decide whether a payment can be recognised.
+
+- **Wider:** *"I can enter the number my bank gave me, whichever way I paid, and see where to enter it."*
+- **Narrower, for a file and not a person (DL3):** *"If the bank's file does not show my payment's number clearly, a person looks at the file; I am not called unpaid."*
+
+Checked against the Niyamavali on 2026-12-29 (search for UTR, NEFT, RTGS, reference and transaction number, संदर्भ): it says nothing about a payment number's form. No conflict.
+
+## Acceptance Criteria
+
+**AC1 - One rule, one saved form (DL1, DL2).**
+**Given** a payment number from a member or from staff
+**When** the server takes it
+**Then** spaces at the ends are removed, letters become capitals, and `0000` + 12 digits become the last 12
+**And** it is accepted when it is 12 digits, 16 characters under DL1, or 22 letters and digits
+**And** refused otherwise: any other length, only zeros, 16 digits without a letter (but for `0000…`), a masked card number.
+
+**AC2 - The contribution (`POST …/contribution/attest`).** A 16-character number is accepted, whatever its case, and the event holds the saved form. Every other wrong
+length still shows W1 on the screen and keeps Confirm off.
+
+**AC3 - The fee: joining, later payment and renewal.** The same numbers are accepted on both fee screens, and the receipt holds the saved form. The same number in other
+letters is the SAME number: the one-number-per-Pariwar rule catches it. A wrong one shows W2 before anything is sent. ⛔ After that line, *Continue without paying* works
+again, as it does today after a failed Confirm.
+
+**AC4 - The fee's bank date (finance officer).** The same numbers are accepted, `0000…` included, and compared with the receipt as today. A wrong one shows W4.
+
+**AC5 - The number box is there for everyone who can pay (DL4).**
+**Given** a member has chosen an account of a family with no UPI ID
+**When** the page opens
+**Then** it shows the amount, the account details, W3, the box and Confirm, and Confirm records the number exactly as the UPI way does
+**And** where the family has a UPI ID, the box is on the page before the UPI button is pressed
+**And** with no drive, no account or a failed load there is no box, as today.
+
+**AC6 - The reader (DL3).**
+**Given** a deposit whose line says NEFT and carries one 16-character number
+**When** the statement is read
+**Then** the line is saved with that number, as a `credit`
+**And** a 16-character word on a line that does not say NEFT is never saved as a payment number
+**And** two different numbers of one rank, or a reference column that differs from the number right after the channel word, still give none (`-686`), **16-character numbers
+now included** (F6)
+**And** inside the drive's days, a deposit that names UPI, IMPS, NEFT or RTGS and gives no usable number sends the file to staff (F7 included).
+
+**AC7 - The PDF's side.** A 16-character number counts wherever the reader asks "is there a number in this text" (`holdsPaymentNumber`, `numbersIn`), as the comment there
+already asks. ⛔ The rule of `-689` does not change.
+
+**AC8 - From the member to Verified.** A member types their NEFT number in small letters, the family's CSV shows it in capitals, and the matcher confirms them. A trustee who
+confirms a case on a line with a 16-character number records the LINE's number, without `utrFromMember`, so nobody else can be confirmed on that deposit.
+
+**AC9 - What was saved before stays valid.** Events and receipts with 12 digits, or 22 characters in either case, still pass their schemas. No migration.
+
+**AC10 - `READER_VERSION` is `table@2`.** Files that hold no 16-character word give the same dates, amounts and numbers as before.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Before code**
+  - [ ] 0.1 `git fetch origin`; rebase if `main` moved. Branches 13.9 and 6.42 also change `openapi/v1.yaml`, `common.json` and `(signup)/payment.tsx`.
+  - [ ] 0.2 DL1 to DL6 answered by BigDev. Record them as ONE author-commit entry in `.decision-log.md`, committed alone, before any code. If DL4 is B: drop Task 4,
+        AC5 and W3, mint the row, and say in Row 81 (j) what is still missing.
+- [ ] **Task 1 - The rule (AC1, AC9)**
+  - [ ] 1.1 `packages/domain/src/contribution/payment-number.ts` (new, pure, exported from `contribution/index.ts`): `NEFT_NUMBER` with the card-mask exclusion, moved here
+        from `@twt/bank-parsers`; `savedPaymentNumber`, moved too. ⚠ `bank-parsers/src/payment-number.ts` still exports it: the API and an admin test (by path) take it from there. Tried: `/^(?=(?:.*\d){8})(?=.*[A-Z])(?!.*X{4})[A-Z0-9]{16}$/`.
+  - [ ] 1.2 `savedPaymentNumber` returns capitals for 22 characters. A 16-character word must be in capitals already, because this function also reads a FILE's words. A
+        PERSON's text goes through `.trim().toUpperCase()` first: `statement-lists.handlers.ts` `postList`.
+  - [ ] 1.3 `CONTRIBUTION_UTR_REGEX` gets the 16-character arm; the 22 arm keeps `[A-Za-z0-9]` (AC9). Correct the three messages and the comment above it.
+  - [ ] 1.4 `packages/contracts/src/payments/payment-number.ts` (new): ONE schema, `trim`, then a pattern that takes both cases and `0000…`, then the transform to the saved form
+        (F10). `ContributionUtr`, `VyawasthaShulkConfirmRequest.utr` and `FeeBankDateRequest.statement_reference` all use it. ⛔ No `@twt/domain` import: this file is in the
+        mobile bundle. ⚠ `FeeBankDateRequest`'s message must stay static (it never quotes the value).
+  - [ ] 1.5 The admin list reader's `paymentNumberOf` calls the contracts function instead of its own copy. Its LOCKSTEP test expects small letters to be refused; that changes.
+  - [ ] 1.6 Lockstep: a table of texts gives the same answer from contracts and from domain. The two tests that compare regex objects today (`contributions.test.ts`,
+        `claims-fee-bank-date.test.ts`) must be rewritten to compare ANSWERS; they cannot look inside a transform.
+- [ ] **Task 2 - The reader (AC6, AC7, AC10)** in `packages/bank-parsers/src/payment-number.ts`
+  - [ ] 2.1 A 16-character candidate carries its number. `findPaymentNumber` turns it into `found` when the line says NEFT, whatever else it says (F1: a line may name RTGS too). Otherwise the line keeps a kind of its own
+        (rename `neft`; it no longer means that): no number, still `credit`, but **no number** for `readTable`'s channel rule.
+  - [ ] 2.2 "The line says NEFT" is asked of ALL its cells, as `readTable` does with `own`: a bank may print the channel in a column of its own. Give the text to the function.
+  - [ ] 2.3 `isSame` compares the numbers themselves. Keep the existing rules for a 12-digit number beside a 16-character word on a UPI or IMPS line (`two`).
+  - [ ] 2.4 Remove `hasNeftAround` and its use in `prove.ts`.
+  - [ ] 2.5 `numbersIn` and `holdsPaymentNumber` count 16-character numbers. In `pdf-rows.ts` a 16-character reference that stands whole on the payment's line is `whole` too.
+  - [ ] 2.6 A 22-character number is saved in capitals. `READER_VERSION = 'table@2'`. Pins of `table@1`: `read-file.test.ts`, `unchanged.test.ts`, `upload-core.spec.ts`,
+        `reconciliation-match.test.ts`, `statement-wrong-drive-live.test.ts`, `bank-statement-upload-view.test.ts`.
+  - [ ] 2.7 `unchanged.test.ts`: the hashes contain the version, so all move. ⛔ Do not simply accept the new ones: first show that with the version and id left out nothing moved.
+  - [ ] 2.8 `packages/bank-parsers/README.md`: the rules above.
+- [ ] **Task 3 - The trustee's confirmation (AC8).** `postConfirm` needs no new code once 1.3 is in; prove it, and that the 409 for a second member holds.
+- [ ] **Task 4 - The box (AC5)**
+  - [ ] 4.1 `ContributionIntentUnavailable` gets optional `tr` and `amountInr`; the handler sends both for `vpa_not_collected` (also after a failed decrypt) and for no other reason.
+        ⛔ No `superRefine`: it breaks the discriminated union. Hold the rule with a test.
+  - [ ] 4.2 `pay.tsx`: the amount, the box, the error lines and Confirm become ONE block used by both branches. `onConfirm` takes `tr` from either answer. ⚠ It has two more
+        `available` tests: the guard at its top, and the one retry after a stale `tr`; both must accept the second kind.
+  - [ ] 4.3 The UPI branch loses the condition `launched || noApp || launchError` around the box. The failure coach and its own conditions stay as they are.
+  - [ ] 4.4 Correct the stale flow comment at the top of `pay.tsx` (`deferred-work.md` lists it) and close that item.
+- [ ] **Task 5 - The fee screens and staff words (AC3, AC4)**
+  - [ ] 5.1 `FeePaymentBody.tsx` and `(renewal)/payment.tsx`: check the shape before sending; W2. ⚠ In `FeePaymentBody` also `setConfirmFailed(true)`: otherwise *Continue without
+        paying* stays off and the member is stuck.
+  - [ ] 5.2 W1 and W2 in both languages; W4 in the admin file and its test. `FeeBankDatesPage` checks with the shared schema.
+- [ ] **Task 6 - Tests** (see Testing). **Task 7 - Regenerate** `openapi/v1.yaml`; compare it with anchors resolved.
+- [ ] **Task 8 - Walk it.** Emulator, by yourself, in Hindi and English: a family without a UPI ID, one with, both fee screens. Admin bank-date page in Chromium and WebKit.
+      TalkBack does not block.
+- [ ] **Task 9 - The real samples again.** Counts only, before and after, all 16 files. Expected: SBI 6 and Canara 20 deposits gain a number, and ICICI's 6 once its one odd line
+      is out of the window; no file that reads today stops reading. The four locked originals need BigDev to type the passwords into hidden boxes. ⚠ The locked SBI PDF
+      read with deposits that name a channel and had no usable number: it is the one most likely to change.
+- [ ] **Task 10 - Records.** FR-28 in `prd.md`, `epics.md` (its line and Story 7.24) and `ux-design-specification.md`; ADR-0033 addendum; `staff-bank-statement-list.md` if a word
+      changes; `deferred-work.md`; the ledger. Row 81 (j) gets its MET line only at landing.
+- [ ] **Task 11 - Full checks**, then a PR: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on :5433.
+
+## Dev Notes
+
+### Traps
+
+1. ⛔ **Widening the patterns is not the story.** Without Task 2 nothing matches; without Task 4 most NEFT payers have no box.
+2. ⛔ **Two saved forms.** If one door skips the transform (the fee, the bank date, a list, the reader's 22 characters), a payment is lost without an error. AC1 is one schema for
+   that reason.
+3. ⛔ **"A number is there" and "the number is saved" were the same question for NEFT; now they are not.** `hasNeftAround`, `isSame` and `kind !== 'none'` each rested on it.
+4. **`typeOf` treats any kind but `none` as `credit`.** Keep that for the 16-character word that is not a number, or a note with "fee" in it becomes a `charge`.
+5. **The check of a list** (`check-list.ts`) already accepts 16 characters and only confirms what a person says. ⛔ Do not tighten it with DL3.
+6. **An attestation is written once.** A second number from the same member changes nothing (`attestContributionUtr` is idempotent on `tr`). Not this story's.
+7. **Admin code may not contain some words**, comments included (`microcopy.yaml`): run the gate early.
+8. **`apps/mobile` cannot mount a component in tests:** they read the source without its comments. `pay-screen-disclosure-render.test.ts` holds an ORDER that Task 4 must keep: the
+   suspension notice before the account details, and before anything the member can act on.
+9. The jobs worker and the API must be deployed together: both read the same file, and a different reader version gives a different answer.
+
+### Files
+
+| File | Change |
+|---|---|
+| `packages/domain/src/contribution/payment-number.ts` | NEW: the rule |
+| `packages/domain/src/contribution/events.ts`, `index.ts` | the third arm; the export |
+| `packages/contracts/src/payments/payment-number.ts` | NEW: the one schema |
+| `packages/contracts/src/contributions/upi-intent.ts`, `payments/vyawastha-shulk.ts`, `claims/fee-bank-date.ts` | use it; `tr` and `amountInr` when there is no UPI ID |
+| `packages/bank-parsers/src/payment-number.ts`, `prove.ts`, `pdf-rows.ts`, `index.ts`, `README.md` | Task 2 |
+| `apps/api/src/modules/payment/handlers.ts`, `reconciliation/statement-lists.handlers.ts` | 4.1; 1.2 |
+| `apps/mobile/app/(contribution)/pay.tsx`, `app/(renewal)/payment.tsx`, `components/fee/FeePaymentBody.tsx` | Tasks 4 and 5 |
+| `apps/admin/src/modules/bank-statements/list-reader.ts`, `fee-bank-dates/*` | 1.5; 5.2 |
+| `packages/i18n/locales/{en,hi}/{common,contribution}.json`, `openapi/v1.yaml` | words; generated |
+
+**Read, not changed:** `matcher.ts`, `matcher-reads.ts`, `matcher-write.ts` (exact comparison is right once both sides are in one form), `matcher-worker.ts`,
+`reconciliation-review/handlers.ts`, `vyawastha-shulk/handlers.ts` (it uses the parsed body).
+
+### Must keep working
+
+12-digit and 22-character numbers on every door · HDFC's `0000…` in a file · every refusal in `payment-number.test.ts` except the ones this story names · the coach,
+the stale-`tr` retry, and the change to the other account, which clears the box · a fee payment typed twice is still a re-confirm for its owner.
+
+### Testing
+
+Made-up data only; ⛔ no line of a real statement. New file shapes go into `packages/bank-parsers/tests/support/files.ts`.
+
+- **Rule:** the three shapes of F2; small letters; `0000…`; 16 digits; zeros; both card masks of F3; 15 and 17 characters; 22 in both cases; an old event with 22 small letters.
+- **Reader:** NEFT with one number, in the narration, in the reference column, and with the channel in a column of its own; two different ones (`two`); a UPI line with only a
+  16-character word (file to staff); a line with no channel (no number, `credit`); a NEFT number off its line in a PDF (to staff: `pdf.test.ts` says the opposite today and changes).
+- **End to end, live database** (`statement-end-to-end.spec.ts`): AC8, small letters against capitals, up to Verified. The trustee's confirm and its 409 beside
+  `review-decision-guards.spec.ts`. The fee's duplicate in another case.
+- **Handler** (`payment-contribution.test.ts`): `tr` and amount for `vpa_not_collected` only; a number confirmed with that `tr`.
+- **Mobile:** the box in both branches, no launch condition; W2 before the request; *Continue without paying* free again after it.
+- **Mutations, each run and each RED:** the mask exclusion removed; capitals removed from the contract; `0000` not stripped; the NEFT condition removed; `isSame` back to kinds;
+  `hasNeftAround` back; the 16 arm removed from `CONTRIBUTION_UTR_REGEX`; `tr` not sent; `setConfirmFailed` removed.
+- Check the machine's load first; one heavy run at a time. `@twt/bank-parsers` has time limits that fail under load: run it alone before calling a red one real.
+  Type `env -u DATABASE_URL` for unit runs.
+
+### From the stories before
+
+- **7.19:** a running balance cannot show a wrong payment NUMBER; only the same days in two formats did (SBI's Excel beside its PDF). Compare that pair again in Task 9.
+- **7.17:** its list already saves 16-character numbers, so point 3 of "What is wrong today" is live on `main`.
+- **7.20:** the review found that the first fix of a finding was itself wrong. Have the fixes read by someone who did not write them.
+
+### Not in this story
+
+A member who paid on the last day and has no number yet (row `7-13`) · a second look at a number already entered · RTGS numbers of other lengths · a family's statement page (`7-25`) ·
+the program that makes lists (`7-26`), which must follow DL1.
+
+### References
+
+[Source: `.decision-log.md` `-677`, `-682`, `-686`, `-689`, `-212`] · [Source: `epics.md` Story 7.24, FR-28] · [Source: `prd.md` FR-28] · [Source: `7-19-read-a-statement-from-any-bank.md`
+AC6, F6, Dev Agent Record] · [Source: `7-17-…md` F11, AC3] · [Source: `inventory-roster.md` Row 81 (j)] · RBI, RTGS FAQ: https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=65
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+| Date | Version | What |
+|---|---|---|
+| 2026-12-29 | 1.0 | Created. DL1 to DL6 proposed, not answered. Not validated. |

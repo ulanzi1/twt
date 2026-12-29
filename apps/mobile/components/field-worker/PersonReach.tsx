@@ -20,12 +20,16 @@ import type { ReachAct, ReachFailure, ReachOutcome } from '../../lib/field-worke
 import { newIdempotencyKey } from '../../lib/idempotency-key'
 import { FIELD_TOUCH_TARGET } from '../../lib/touch-targets'
 
-/** The row's own lines. `changed` and `unavailable` are the page's, `session` leaves the screen. */
+/**
+ * The row's own lines. `changed` is the page's, `session` leaves the screen. `unavailable` also says here that the press failed: the server answers it
+ * when the switch merely could not be read, and then the re-read succeeds and the list stays.
+ */
 const FAILURE_KEY: Partial<Record<ReachFailure['line'], string>> = {
   unknown: 'people.reach_unknown',
   busy: 'visit.busy',
   limit: 'people.reach_limit',
   error: 'error_generic',
+  unavailable: 'error_generic',
 }
 
 export interface PersonReachProps {

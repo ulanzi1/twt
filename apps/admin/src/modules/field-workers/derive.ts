@@ -350,6 +350,8 @@ export function fieldWorkerGuidance(error: unknown, surface: Surface = 'approval
       if (surface === 'signalPanel') return { text: t('fw.signals.panel.moved'), stale: true, retryable: true };
       if (surface === 'reachCheck') return { text: t('fw.reach.moved'), stale: true };
     }
+    // Story 13.6a (`2026-12-29-725`) — the shared row speaks of approving a worker; here a member's or a worker's name cannot be read.
+    if (surface === 'reachChecks' && error.code === 'field_worker.identity_unreadable') return { text: t('fw.err.reachNameUnreadable') };
     // Story 13.6a — the shared row speaks of a worker's details; here it is one person's number.
     if (surface === 'reachCheck' && error.code === 'field_worker.decrypt_unavailable') return { text: t('fw.err.reachNumberUnreadable'), retryable: true };
     const known = BY_CODE[error.code];

@@ -209,6 +209,67 @@ describe('Story 13.6a — the answer (AC8)', () => {
   });
 });
 
+describe('Story 13.6a — code review', () => {
+  const save = (item: HTMLElement) => {
+    fireEvent.click(within(item).getByTestId('fw-reach-open'));
+    choose('reached');
+    fireEvent.click(byId('fw-reach-save'));
+  };
+
+  it('"Show more" pressed while the list is being read again after an answer does ⛔ cancel that read: the answered line goes', async () => {
+    api.listFieldWorkerReachChecks.mockResolvedValueOnce(page([check()], 'next'));
+    renderUi(<ReachChecksPage pariwarId={P} />);
+    const item = await screen.findByTestId('fw-reach-item');
+    let reread!: (v: unknown) => void;
+    api.listFieldWorkerReachChecks.mockReturnValueOnce(new Promise((r) => (reread = r)));
+    api.closeFieldWorkerReachCheck.mockResolvedValueOnce({});
+    save(item);
+    await waitFor(() => expect(api.listFieldWorkerReachChecks).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(byId('fw-reach-more').getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.click(byId('fw-reach-more'));
+    await act(async () => reread(page([check({ check_id: C2 })])));
+    await waitFor(() => expect(screen.getByTestId('fw-reach-item').getAttribute('data-check-id')).toBe(C2));
+    expect(api.listFieldWorkerReachChecks).toHaveBeenCalledTimes(2);
+  });
+
+  it('a saved line offers ⛔ number and ⛔ form, even when the list cannot be read again', async () => {
+    await openPage();
+    api.listFieldWorkerReachChecks.mockRejectedValue(refusal(503, 'field_worker.decrypt_unavailable'));
+    api.closeFieldWorkerReachCheck.mockResolvedValueOnce({});
+    save(byId('fw-reach-item'));
+    await screen.findByTestId('fw-reach-error');
+    expect(byId('fw-reach-item')).toBeTruthy(); // the line is still there
+    for (const id of ['fw-reach-form', 'fw-reach-open', 'fw-reach-mobile']) expect(screen.queryByTestId(id), id).toBeNull();
+  });
+
+  it('the same "Saved" line a second time is a new node, so it is read again', async () => {
+    const two = [check(), check({ check_id: C2 })];
+    await openPage(two);
+    api.closeFieldWorkerReachCheck.mockResolvedValue({});
+    save(screen.getAllByTestId('fw-reach-item')[0]!);
+    await waitFor(() => expect(byId('fw-reach-done').textContent).toBe('Saved. We reached the person.'));
+    const first = byId('fw-reach-done').firstElementChild;
+    await waitFor(() => expect(within(screen.getAllByTestId('fw-reach-item')[1]!).queryByTestId('fw-reach-open')).not.toBeNull());
+    save(screen.getAllByTestId('fw-reach-item')[1]!);
+    await waitFor(() => expect(byId('fw-reach-done').firstElementChild).not.toBe(first));
+    expect(byId('fw-reach-done').textContent).toBe('Saved. We reached the person.');
+  });
+
+  it('a name that cannot be read says so in this page’s own words, ⛔ "do not approve"', async () => {
+    api.listFieldWorkerReachChecks.mockRejectedValueOnce(refusal(500, 'field_worker.identity_unreadable'));
+    renderUi(<ReachChecksPage pariwarId={P} />);
+    expect((await screen.findByTestId('fw-reach-error')).textContent).toBe('A stored name cannot be read. Tell the maintainer.');
+  });
+
+  it('a second press on "Show mobile number" before the first answer asks for ⛔ second showing', async () => {
+    await openPage();
+    api.showReachCheckMobile.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(byId('fw-reach-mobile'));
+    fireEvent.click(byId('fw-reach-mobile'));
+    expect(api.showReachCheckMobile).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Story 13.6a — the number (AC11)', () => {
   const MOBILE = '+919876543210';
   const button = () => byId('fw-reach-mobile');

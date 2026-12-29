@@ -6,7 +6,8 @@
 //     ⛔ A query: no cache ever holds it.
 //   · "Record what happened" — one of THREE closed answers, ⛔ one pre-selected, ⛔ anything typed. Once only. ONE Idempotency-Key per attempt: after a
 //     retryable failure the choice is held as it was sent (`aria-disabled`, ⛔ `disabled`: a browser blurs a control that turns disabled).
-// Once answered: the answer, who and when. ⛔ Any act on the person or the worker.
+// Once answered: the answer, who and when. ⛔ Any act on the person or the worker. A line this officer has just saved offers nothing more, even before (or without)
+// the list's refresh — a second save would only be told "already answered".
 
 import { FIELD_WORKER_REACH_CHECK_OUTCOMES, type FieldWorkerReachCheck, type FieldWorkerReachCheckOutcome } from '@twt/contracts';
 import type { FormEvent, ReactElement } from 'react';
@@ -193,6 +194,8 @@ function AnswerForm({ pariwarId, check: c, onAnswered, onCancel }: Pick<ReachChe
 
 export function ReachCheckItem({ pariwarId, check: c, onAnswered, onStale, onMayHaveSaved }: ReachCheckItemProps): ReactElement {
   const [answering, setAnswering] = useState(false);
+  /** Saved from THIS line: no number and no form while the list is re-read, and none if that read fails. */
+  const [saved, setSaved] = useState(false);
   const openRef = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
   // Cancel closes the form: focus goes back to the button that opened it, never to the body.
@@ -215,14 +218,17 @@ export function ReachCheckItem({ pariwarId, check: c, onAnswered, onStale, onMay
           {t('fw.reach.answered', { outcome: t(`fw.reach.outcome.${c.answer.outcome}`), by: c.answer.checked_by_display, date: formatIstDate(c.answer.checked_at) })}
         </p>
       )}
-      {c.status === 'open' && (
+      {c.status === 'open' && !saved && (
         <>
           <Mobile pariwarId={pariwarId} check={c} person={person} onStale={onStale} />
           {answering ? (
             <AnswerForm
               pariwarId={pariwarId}
               check={c}
-              onAnswered={onAnswered}
+              onAnswered={(a, formOpen) => {
+                onAnswered(a, formOpen);
+                if (a.kind === 'saved') setSaved(true);
+              }}
               onCancel={(mayHaveSaved) => {
                 refocus.current = true;
                 setAnswering(false);

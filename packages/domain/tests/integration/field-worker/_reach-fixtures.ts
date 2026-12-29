@@ -60,6 +60,13 @@ export async function erasePerson(client: pg.PoolClient, memberId: string): Prom
   await client.query(`UPDATE member_kyc_profiles SET name_ciphertext = 'enc:v1:sentinel' WHERE member_id = $1`, [memberId]);
 }
 
+/** The person has left the Trust, as the projector leaves it. */
+export async function withdrawPerson(client: pg.PoolClient, memberId: string): Promise<void> {
+  await client.query(`SET LOCAL app.member_state_writer = 'on'`);
+  await client.query(`UPDATE members SET state = 'withdrawn', state_event_version = state_event_version + 1 WHERE member_id = $1`, [memberId]);
+  await client.query(`SET LOCAL app.member_state_writer = 'off'`);
+}
+
 /** A death reported and standing: a claim naming the person. */
 export async function reportDeath(client: pg.PoolClient, p: string, memberId: string): Promise<string> {
   const claimId = randomUUID();

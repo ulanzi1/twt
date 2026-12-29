@@ -8,10 +8,10 @@
 //   `FOR UPDATE` FIRST and the caller holds it to COMMIT: two phones of one worker, a move and an officer's answer all wait, so the cap and
 //   "one open" hold. It returns an OPAQUE token only this module mints, used once, on the same client.
 // THE OFFICER:
-//   · `listReachChecks`, `countOpenReachChecks` — the list and its open count; `getReachCheckStatus` — the pre-read of the answer;
-//   · `closeReachCheck` — `open → checked`, once; `readReachCheckMemberForNumber` — whose number may be shown, and only now.
+//   · `listReachChecks`, `countOpenReachChecks` — the list and its open count; `getReachCheckStatus` — one check's status, if listed;
+//   · `lockOpenReachCheck` — re-judges ONE check under the person's death lock, for the answer and the number; `closeReachCheck` — `open → checked`, once.
 //   ⭐ AC7 — ONE predicate (`listedSql`) decides what is on the list, in the count, answerable and callable: a person who is erased, removed by the
-//   Trust, or whose death is reported and stands is in NONE of them. It CALLS the two rules that exist (`notRemovedSql`,
+//   Trust, who has withdrawn (`2026-12-29-725`, while the Panel is asked), or whose death is reported and stands is in NONE of them. It CALLS the two rules that exist (`notRemovedSql`,
 //   `noStandingDeathReportSql`) — ⛔ a second copy (two source fences look for one).
 //   ⭐ F14 — TWO kinds of SQL: those two number their own parameters (Drizzle); `stepsFromSql` is text with fixed `$n`. So the page is Drizzle
 //   (A) and the joining days of its ≤ 25 lines are a second, raw statement (B).
@@ -233,11 +233,12 @@ const LIST_FROM = sql`field_worker_reach_checks rc
 
 /**
  * ⭐ AC7 — THE one predicate of the list, the count, the answer and the number. In the officer's terms: a person who asked to be erased, whom the
- * Trust removed, or whose death has been reported is never on it — an officer must not ring a bereaved family to ask why a phone is not answered.
+ * Trust removed, who has left the Trust, or whose death has been reported is never on it — an officer must not ring a bereaved family to ask why a
+ * phone is not answered. ⭐ `withdrawn` is the cautious side while the Panel is asked (`2026-12-29-725`); the worker's screen does ⛔ change.
  * Over the caller's rows aliased as in {@link LIST_FROM}.
  */
 function listedSql(): SQL {
-  return sql`(m.state <> 'anonymized' AND ${notRemovedSql(sql`m.pariwar_id`, sql`m.member_id`)} AND ${noStandingDeathReportSql(sql`m.pariwar_id`, sql`m.member_id`)})`;
+  return sql`(m.state NOT IN ('anonymized', 'withdrawn') AND ${notRemovedSql(sql`m.pariwar_id`, sql`m.member_id`)} AND ${noStandingDeathReportSql(sql`m.pariwar_id`, sql`m.member_id`)})`;
 }
 
 /** The keyset position of a line — the exact `asked_at::text` and the check id (the field-worker list cursor's codec, re-keyed — F10). */
@@ -343,8 +344,8 @@ interface ReachCheckKey {
 }
 
 /**
- * The check's status when it is THIS worker's in THIS Pariwar and its person is on the list (AC7), else `null` — the answer's PRE-READ, so a pure
- * refusal writes ⛔ audit line. ⚠ A check the worker took back still answers `withdrawn`: "already closed", ⛔ "not found".
+ * The check's status when it is THIS worker's in THIS Pariwar and its person is on the list (AC7), else `null` — read by {@link lockOpenReachCheck}
+ * BEFORE any audit line, so a pure refusal writes none. ⚠ A check the worker took back still answers `withdrawn`: "already closed", ⛔ "not found".
  */
 export async function getReachCheckStatus(
   client: pg.PoolClient,
@@ -391,12 +392,13 @@ export async function closeReachCheck(client: pg.PoolClient, input: CloseReachCh
 }
 
 /**
- * AC11 (`2026-12-29-722` Q2 A) — whose number the officer may see for this check, NOW. In order, in the caller's transaction, which must stay open until the
- * number has been answered for: (1) the member the check is about; (2) that member's claim-intake lock, so a death cannot be reported between this
- * judgement and the showing; (3) the worker's row `FOR SHARE`, still in the gate's `district`; (4) the check itself, locked: open and listed (AC7).
+ * AC8, AC11 — ONE check re-judged for the officer's act: is it still open and listed NOW, and whom is it about. In order, in the caller's transaction,
+ * which must stay open until the act is done: (1) the member the check is about; (2) that member's claim-intake lock, so a death cannot be reported, and
+ * the person cannot be erased or withdraw, between this judgement and the answer or the showing (⚠ a removal by the Trust takes no lock); (3) the worker's row `FOR SHARE`, still in the gate's `district`;
+ * (4) the check itself, locked: open and listed (AC7). ⭐ The answer and the number take their locks in this ONE order.
  * @throws FieldWorkerReachCheckNotFoundError | FieldWorkerAuthorizationStaleError | FieldWorkerReachCheckAlreadyClosedError
  */
-export async function readReachCheckMemberForNumber(client: pg.PoolClient, input: ReachCheckKey & { readonly district: string }): Promise<MemberId> {
+export async function lockOpenReachCheck(client: pg.PoolClient, input: ReachCheckKey & { readonly district: string }): Promise<MemberId> {
   await assertScope(client, input.pariwarId);
   const about = await client.query<{ member_id: string }>(
     `SELECT ma.member_id FROM field_worker_reach_checks rc

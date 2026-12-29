@@ -86,6 +86,7 @@ vi.mock('tamagui', async () => {
 
 const { ApiError } = await import('@twt/api-client')
 const { CallTimeoutError } = await import('../../lib/with-timeout')
+const { withReach } = await import('../../lib/field-worker-reach')
 const { PEER_REQUEST_DEHYDRATE_OPTIONS } = await import('../../components/peer-request/peer-request-cache')
 const { default: PeopleScreen } = await import('../../app/(field-worker)/field-worker/people')
 
@@ -945,5 +946,81 @@ describe('cannot reach this person (Story 13.6a)', () => {
     expect(screen.getByTestId('field-worker-person-0')).toBeInTheDocument() // the line stays
     expect(screen.queryByTestId('field-worker-person-0-reach')).toBeNull()
     expect(document.body.textContent).not.toContain('20 December')
+  })
+  // ── code review ──
+  it('a press after a success takes a NEW key — ask, take back, ask again', async () => {
+    const me = joined(1)
+    mock.people.mockResolvedValueOnce(page([me]))
+    mock.askReachCheck.mockResolvedValueOnce(answer(me, asked)).mockResolvedValueOnce(answer(me, asked))
+    mock.withdrawReachCheck.mockResolvedValueOnce(answer(me, mayAsk))
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    press(0, 'take-back')
+    await settle()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    const keys = [...mock.askReachCheck.mock.calls, ...mock.withdrawReachCheck.mock.calls].map((c) => c[1] as string)
+    expect(keys).toHaveLength(3)
+    expect(new Set(keys).size).toBe(3)
+  })
+
+  it('I3, the phone’s cache: an answer is ⛔ put on a line shown without a name', () => {
+    const [named, nameless] = [joined(1), joined(2, { name: null, reach: { state: 'none', askedOn: null, mayAsk: false } })]
+    const cached = { pages: [{ items: [named, nameless], nextCursor: null, fetchedAt: '2026-12-21T00:00:00.000Z' }], pageParams: [null] }
+    expect(withReach(cached, nameless.attributionId, asked)!.pages[0]!.items).toEqual([named, nameless])
+    expect(withReach(cached, named.attributionId, asked)!.pages[0]!.items[0]!.reach).toEqual(asked) // CONTROL
+  })
+
+  it('while a page is being read, ⛔ a press is sent — even one in the same frame as "Show more"', async () => {
+    const me = joined(1)
+    mock.people.mockResolvedValueOnce(page([me], 'next')).mockReturnValueOnce(new Promise(() => {}))
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    const yes = at(0, 'yes')!
+    await act(async () => {
+      for (const b of [screen.getByTestId('field-worker-people-more'), yes]) b.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await tick()
+    expect(mock.people).toHaveBeenCalledTimes(2)
+    expect(mock.askReachCheck).not.toHaveBeenCalled()
+    expect(at(0, 'yes')).toBeDisabled()
+  })
+
+  it('"off" answered to a press, and the list then reads fine ⇒ the row still says it failed', async () => {
+    const me = joined(1)
+    mock.people.mockResolvedValue(page([me]))
+    mock.askReachCheck.mockRejectedValueOnce(refusal(404, 'field_worker.people_unavailable'))
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    expect(mock.people).toHaveBeenCalledTimes(2)
+    expect(at(0, 'failure')!.textContent).toBe(fw('error_generic', 'en'))
+    expect(at(0, 'ask')).not.toBeNull()
+  })
+
+  it('"Show more" during the reload after "something has changed" is held: ⛔ "More people are shown", and the words stay', async () => {
+    const me = joined(1)
+    mock.people.mockResolvedValueOnce(page([me], 'next')).mockReturnValueOnce(new Promise(() => {}))
+    mock.askReachCheck.mockRejectedValueOnce(refusal(409, 'field_worker.reach_check_already_open'))
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    const more = screen.getByTestId('field-worker-people-more')
+    expect(more).toBeDisabled()
+    await act(async () => {
+      more.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await settle()
+    expect(said()).not.toContain(fw('people.more_loaded', 'en'))
+    expect(screen.getByTestId('field-worker-people-reach-changed')).toBeInTheDocument()
   })
 })

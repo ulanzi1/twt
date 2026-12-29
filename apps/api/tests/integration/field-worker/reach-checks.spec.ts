@@ -4,7 +4,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { encryption, ids } from '@twt/domain';
+import { claim, encryption, ids } from '@twt/domain';
 import type { PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -14,7 +14,7 @@ import { moveTestFieldWorker } from '../_field-worker-fixture.js';
 import { hasDatabase, makeClient } from '../_setup.js';
 import { createHarness, errOf, json, releaseHolder, waitForBlockedBy, type Client, type Harness, type Json } from './_registration-harness.js';
 
-const hooks = vi.hoisted(() => ({ auditDown: false }));
+const hooks = vi.hoisted(() => ({ auditDown: false, whileRecording: null as null | (() => Promise<void>) }));
 vi.mock('@twt/domain', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@twt/domain')>();
   type Run = typeof actual.audit.withCompensatingAudit;
@@ -24,7 +24,14 @@ vi.mock('@twt/domain', async (importOriginal) => {
       ...actual.audit,
       // The REAL wrapper, on a pool that cannot connect (code-read.spec.ts, CR24): what the leg proves is its own order — the line first, the number never.
       withCompensatingAudit: ((pool: Parameters<Run>[0], args: Parameters<Run>[1]) =>
-        actual.audit.withCompensatingAudit(hooks.auditDown ? ({ connect: async () => Promise.reject(new Error('forced: the audit pool is down')) } as unknown as typeof pool) : pool, args)) as Run,
+        actual.audit.withCompensatingAudit(hooks.auditDown ? ({ connect: async () => Promise.reject(new Error('forced: the audit pool is down')) } as unknown as typeof pool) : pool, {
+          ...args,
+          // After the line is written, before the answer is given.
+          mutate: async (a) => {
+            await hooks.whileRecording?.();
+            return args.mutate(a);
+          },
+        })) as Run,
     },
   };
 });
@@ -300,6 +307,59 @@ describe.skipIf(!hasDatabase)('Story 13.6a — the people a worker cannot reach 
     expect((await lines(w.p)).length).toBe(before);
     expect(await statusOf(a.checkId)).toBe('open');
     expect((await number(w.pa.client, w.p, id, control.checkId)).statusCode).toBe(200);
+  });
+
+  it.each([
+    ['the answer', (c: Client, p: string, w: string, check: string) => close(c, p, w, check)],
+    ['the number', (c: Client, p: string, w: string, check: string) => number(c, p, w, check)],
+  ])('AC7 — %s: a death being reported holds the person’s intake lock ⇒ it WAITS, then 404: ⛔ row, ⛔ number, ⛔ line', async (_name, act) => {
+    const w = await world();
+    const id = await worker(w);
+    const a = await asked(w, id);
+    const holder: PoolClient = await h.td.pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock($1)', [claim.intakeAdvisoryLockKey(ids.pariwarId(w.p), ids.memberId(a.memberId)).toString()]);
+      const pending = act(w.pa.client, w.p, id, a.checkId);
+      await waitForBlockedBy(h.td.pool, (await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid);
+      await holder.query("SET LOCAL app.claim_state_writer = 'on'");
+      await holder.query(
+        `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version) VALUES ($1, $2, $3, '{member_app}', 'intake_pending', 1)`,
+        [randomUUID(), w.p, a.memberId],
+      );
+      await holder.query('COMMIT');
+      const r = await pending;
+      expect([r.statusCode, errOf(r).code]).toEqual([404, 'field_worker.reach_check_not_found']);
+      expect(r.body).not.toContain(a.mobile.slice(-10));
+    } finally {
+      await releaseHolder(holder);
+    }
+    expect(await statusOf(a.checkId)).toBe('open');
+    expect(await lines(w.p)).toEqual([]);
+  });
+
+  it('AC11 — the person’s intake lock is STILL held while the showing is being recorded', async () => {
+    const w = await world();
+    const id = await worker(w);
+    const a = await asked(w, id);
+    const free: boolean[] = [];
+    hooks.whileRecording = async () => {
+      const other = await h.td.pool.connect();
+      try {
+        await other.query('BEGIN');
+        const r = await other.query<{ got: boolean }>('SELECT pg_try_advisory_xact_lock($1) AS got', [claim.intakeAdvisoryLockKey(ids.pariwarId(w.p), ids.memberId(a.memberId)).toString()]);
+        free.push(r.rows[0]!.got);
+        await other.query('ROLLBACK');
+      } finally {
+        other.release();
+      }
+    };
+    try {
+      expect((await number(w.pa.client, w.p, id, a.checkId)).statusCode).toBe(200);
+    } finally {
+      hooks.whileRecording = null;
+    }
+    expect(free).toEqual([false]);
   });
 
   it.each([

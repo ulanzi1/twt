@@ -29,7 +29,7 @@ import {
   FieldWorkerReachTokenInvalidError,
   getReachCheckStatus,
   listReachChecks,
-  readReachCheckMemberForNumber,
+  lockOpenReachCheck,
   withdrawReachCheck,
   type ReachActScope,
 } from '../../../src/field-worker/reach-check.js';
@@ -39,7 +39,7 @@ import { pageAttributedForCode } from '../../../src/member-attribution/index.js'
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { moveWorkerTo, workerWithCode } from '../attribution-code/_signal-fixtures.js';
 import { enterAppScope } from '../_helpers.js';
-import { digestOf, erasePerson, openCheck, reachPerson, removeByTrust, reportDeath, type ReachPerson } from './_reach-fixtures.js';
+import { digestOf, erasePerson, openCheck, reachPerson, removeByTrust, reportDeath, type ReachPerson, withdrawPerson } from './_reach-fixtures.js';
 
 const CODE = '710001';
 const OTHER_CODE = '710002';
@@ -340,10 +340,11 @@ describe.skipIf(!hasDatabase)('Story 13.6a — the officers’ list, answer and 
     await expect(listReachChecks(w.client, { pariwarId: w.P, status: 'open', limit: 1.5 })).rejects.toBeInstanceOf(RangeError);
   });
 
-  it('AC7 — erased, removed, a death reported: each is off the list, out of the count, ⛔ answerable (as if unknown) and ⛔ callable, beside a control in the same Pariwar', async () => {
+  it('AC7 — erased, removed, withdrawn (`-725`), a death reported: each is off the list, out of the count, ⛔ answerable (as if unknown) and ⛔ callable, beside a control in the same Pariwar', async () => {
     for (const [name, hide] of [
       ['erased', (w: World, x: ReachPerson) => erasePerson(w.client, x.memberId)],
       ['removed', (w: World, x: ReachPerson) => removeByTrust(w.client, w.p, x.memberId)],
+      ['withdrawn', (w: World, x: ReachPerson) => withdrawPerson(w.client, x.memberId)],
       ['death reported', (w: World, x: ReachPerson) => reportDeath(w.client, w.p, x.memberId)],
     ] as const) {
       const { client } = getTx();
@@ -355,14 +356,14 @@ describe.skipIf(!hasDatabase)('Story 13.6a — the officers’ list, answer and 
       const key = (checkId: string) => ({ pariwarId: w.P, fieldWorkerId: w.worker, checkId });
       const listed = async () => (await listReachChecks(w.client, { pariwarId: w.P, status: 'open' })).items.map((i) => i.checkId).sort();
       expect(await listed(), name).toEqual([h.checkId, c.checkId].sort()); // CONTROL — before the fact, both
-      expect(await readReachCheckMemberForNumber(w.client, { ...key(h.checkId), district: 'Patna' }), name).toBe(hidden!.memberId);
+      expect(await lockOpenReachCheck(w.client, { ...key(h.checkId), district: 'Patna' }), name).toBe(hidden!.memberId);
       await w.asOwner(() => hide(w, hidden!) as Promise<unknown>);
       expect(await listed(), name).toEqual([c.checkId]);
       expect(await countOpenReachChecks(w.client, { pariwarId: w.P }), name).toBe(1);
       expect(await getReachCheckStatus(w.client, key(h.checkId)), name).toBeNull();
-      await expect(readReachCheckMemberForNumber(w.client, { ...key(h.checkId), district: 'Patna' }), name).rejects.toBeInstanceOf(FieldWorkerReachCheckNotFoundError);
+      await expect(lockOpenReachCheck(w.client, { ...key(h.checkId), district: 'Patna' }), name).rejects.toBeInstanceOf(FieldWorkerReachCheckNotFoundError);
       expect(await getReachCheckStatus(w.client, key(c.checkId)), name).toBe('open');
-      expect(await readReachCheckMemberForNumber(w.client, { ...key(c.checkId), district: 'Patna' }), name).toBe(control!.memberId);
+      expect(await lockOpenReachCheck(w.client, { ...key(c.checkId), district: 'Patna' }), name).toBe(control!.memberId);
     }
   });
 
@@ -390,12 +391,12 @@ describe.skipIf(!hasDatabase)('Story 13.6a — the officers’ list, answer and 
     const other = await w.asOwner(() => workerWithCode(w.client, w.p, OTHER_CODE));
     const { checkId } = await ask(w, who);
     const key = { pariwarId: w.P, fieldWorkerId: w.worker, checkId };
-    expect(await readReachCheckMemberForNumber(w.client, { ...key, district: 'Patna' })).toBe(who.memberId);
-    await expect(readReachCheckMemberForNumber(w.client, { ...key, district: 'Gaya' })).rejects.toBeInstanceOf(FieldWorkerAuthorizationStaleError);
-    await expect(readReachCheckMemberForNumber(w.client, { ...key, fieldWorkerId: other, district: 'Patna' })).rejects.toBeInstanceOf(FieldWorkerReachCheckNotFoundError);
-    await expect(readReachCheckMemberForNumber(w.client, { ...key, checkId: randomUUID(), district: 'Patna' })).rejects.toBeInstanceOf(FieldWorkerReachCheckNotFoundError);
+    expect(await lockOpenReachCheck(w.client, { ...key, district: 'Patna' })).toBe(who.memberId);
+    await expect(lockOpenReachCheck(w.client, { ...key, district: 'Gaya' })).rejects.toBeInstanceOf(FieldWorkerAuthorizationStaleError);
+    await expect(lockOpenReachCheck(w.client, { ...key, fieldWorkerId: other, district: 'Patna' })).rejects.toBeInstanceOf(FieldWorkerReachCheckNotFoundError);
+    await expect(lockOpenReachCheck(w.client, { ...key, checkId: randomUUID(), district: 'Patna' })).rejects.toBeInstanceOf(FieldWorkerReachCheckNotFoundError);
     await close(w, checkId);
-    await expect(readReachCheckMemberForNumber(w.client, { ...key, district: 'Patna' })).rejects.toBeInstanceOf(FieldWorkerReachCheckAlreadyClosedError);
+    await expect(lockOpenReachCheck(w.client, { ...key, district: 'Patna' })).rejects.toBeInstanceOf(FieldWorkerReachCheckAlreadyClosedError);
   });
 
   it('AC9 (a), I1 — ask, take-back and each of the three answers change nothing else: people, workers, codes and every event are byte-identical', async () => {

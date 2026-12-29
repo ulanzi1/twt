@@ -9,7 +9,7 @@
 //                                                                            (`perWorker(member.reveal_mobile_for_reach_check)`)
 //
 // ⭐ I1 — an answer NEVER ACTS: one row of one table is written — ⛔ the member, ⛔ the worker, ⛔ the code, ⛔ anyone's credit.
-// ⭐ AC7 — a person who is erased, removed, or whose death is reported and stands is on no list, in no count, ⛔ answerable and ⛔ callable: the domain's
+// ⭐ AC7 — a person who is erased, removed, has withdrawn (`2026-12-29-725`), or whose death is reported and stands is on no list, in no count, ⛔ answerable and ⛔ callable: the domain's
 //   ONE predicate decides, and "not on the list" is the same 404 as unknown. ⛔ This file asks why.
 // ⭐ The reads: the hook's transaction ends BEFORE any key-service call; ONE chained line naming the page's check ids is written BEFORE any decrypt; a decrypt
 //   failure fails the WHOLE page (503 / 500 — the 13.4 rule, its own reader of a member's name).
@@ -158,8 +158,8 @@ export function createFieldWorkerReachCheckHandlers(deps: AppDeps) {
 
   /**
    * `POST …/:fieldWorkerId/reach-checks/:checkId/close` (AC8; I6) — `open → checked`, once. The officer's display name first (409), with no transaction
-   * open; then, on the write's own transaction: the worker re-qualified by the gate's district under `FOR SHARE` (a move, and the worker's own take-back,
-   * wait), the PRE-READ (404 unknown or not on the list / 409 already closed, ⛔ line), then ONE line whose `mutate` records the answer and COMMITS.
+   * open; then, on the write's own transaction: the check re-judged under the person's claim-intake lock (`lockOpenReachCheck`: a death report, a move and
+   * the worker's own take-back wait; 404 unknown or not on the list / 409 already closed, ⛔ line), then ONE line whose `mutate` records the answer and COMMITS.
    */
   async function close(request: FastifyRequest, reply: FastifyReply) {
     const authorization = storedAuthorization(request, FIELD_WORKER_CLOSE_REACH_CHECK_KEY);
@@ -176,11 +176,7 @@ export function createFieldWorkerReachCheckHandlers(deps: AppDeps) {
       },
       async (ctx, pre): Promise<FieldWorkerReachCheckCloseResult> => {
         const pariwarId = ids.pariwarId(ctx.pariwarId);
-        const worker = await fieldWorker.lockFieldWorkerForCodeRead(ctx.scopeTx.tx, pariwarId, fieldWorkerId);
-        if (worker === null || worker.district !== district) throw new fieldWorker.FieldWorkerAuthorizationStaleError(fieldWorkerId, district);
-        const status = await fieldWorker.getReachCheckStatus(ctx.scopeTx.client, { pariwarId, fieldWorkerId, checkId });
-        if (status === null) throw new fieldWorker.FieldWorkerReachCheckNotFoundError(checkId);
-        if (status !== 'open') throw new fieldWorker.FieldWorkerReachCheckAlreadyClosedError();
+        await fieldWorker.lockOpenReachCheck(ctx.scopeTx.client, { pariwarId, fieldWorkerId, checkId, district });
         return audit.withCompensatingAudit(deps.servicePool, {
           auditIntent: {
             pariwarId: ctx.pariwarId,
@@ -222,7 +218,7 @@ export function createFieldWorkerReachCheckHandlers(deps: AppDeps) {
       let shown: string;
       try {
         const pariwarId = ids.pariwarId(p);
-        const memberId = await fieldWorker.readReachCheckMemberForNumber(scopeTx.client, { pariwarId, fieldWorkerId, checkId, district });
+        const memberId = await fieldWorker.lockOpenReachCheck(scopeTx.client, { pariwarId, fieldWorkerId, checkId, district });
         const ciphertext = await waOptIn.getMemberMobileCiphertext(scopeTx.tx, { pariwarId, memberId });
         const unavailable = (): ApiError => new ApiError(409, 'field_worker.reach_number_unavailable', "This person's number can no longer be shown here");
         if (ciphertext === null) throw unavailable();

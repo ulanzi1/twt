@@ -28,6 +28,8 @@ export function ReachChecksPage({ pariwarId }: { pariwarId: string }): ReactElem
   const checks = useFieldWorkerReachChecks(pariwarId, district, status);
   /** Said HERE, in regions mounted with the page: the answered line leaves the list on the refresh. */
   const [done, setDone] = useState<string | null>(null);
+  /** Bumped with each line said: the same words a second time are a NEW node, so they are read again. */
+  const [spoken, setSpoken] = useState(0);
   const [stale, setStale] = useState<string | null>(null);
   const [signInNeeded, setSignInNeeded] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -68,10 +70,18 @@ export function ReachChecksPage({ pariwarId }: { pariwarId: string }): ReactElem
         {t('fw.reach.died')}
       </p>
       <div role="status" data-testid="fw-reach-done">
-        {done !== null && <p className="text-sm text-status-ok-fg">{done}</p>}
+        {done !== null && (
+          <p key={spoken} className="text-sm text-status-ok-fg">
+            {done}
+          </p>
+        )}
       </div>
       <div role="alert" data-testid="fw-reach-stale">
-        {stale !== null && <p className="text-sm text-status-fail-fg">{stale}</p>}
+        {stale !== null && (
+          <p key={spoken} className="text-sm text-status-fail-fg">
+            {stale}
+          </p>
+        )}
       </div>
       <div role="status" data-testid="fw-reach-more-status">
         {more.moreLine !== null && <p className="sr-only">{more.moreLine}</p>}
@@ -150,6 +160,7 @@ export function ReachChecksPage({ pariwarId }: { pariwarId: string }): ReactElem
               check={c}
               onAnswered={(a, formOpen) => {
                 clear();
+                setSpoken((n) => n + 1);
                 if (a.kind === 'saved') setDone(a.line);
                 else setStale(a.guidance.text);
                 if (a.kind === 'failed' && a.guidance.signIn === true) setSignInNeeded(true);
@@ -158,6 +169,7 @@ export function ReachChecksPage({ pariwarId }: { pariwarId: string }): ReactElem
               }}
               onStale={(line) => {
                 clear();
+                setSpoken((n) => n + 1);
                 setStale(line);
                 headingRef.current?.focus(); // the words are up there, and the line is about to go
                 refresh();
@@ -167,8 +179,9 @@ export function ReachChecksPage({ pariwarId }: { pariwarId: string }): ReactElem
           ))}
         </ul>
       )}
+      {/* Held during ANY read, a refresh included: `fetchNextPage` would CANCEL it and keep the line the refresh was about to drop. */}
       {checks.hasNextPage && (
-        <button ref={more.buttonRef} type="button" className="self-start text-sm underline" onClick={more.showMore} aria-disabled={checks.isFetchingNextPage} data-testid="fw-reach-more">
+        <button ref={more.buttonRef} type="button" className="self-start text-sm underline" onClick={checks.isFetching ? undefined : more.showMore} aria-disabled={checks.isFetching} data-testid="fw-reach-more">
           {t('fw.reach.more')}
         </button>
       )}

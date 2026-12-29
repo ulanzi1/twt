@@ -667,6 +667,7 @@ const EN: Record<string, string> = {
   'fw.err.reachAlreadyClosed': 'This was already answered, or the worker has reached the person. The list has been refreshed.',
   'fw.err.reachNotFound': 'This person is no longer on the list. The list has been refreshed.',
   'fw.err.reachNumberUnavailable': 'This person’s number can no longer be shown here.',
+  'fw.err.reachNameUnreadable': 'A stored name cannot be read. Tell the maintainer.',
   'fw.err.reachNumberUnreadable': 'The number cannot be read just now. Please try again shortly.',
   'fw.err.auditUnavailable': 'This could not be recorded, so it was not shown. Please try again shortly.',
 };

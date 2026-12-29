@@ -305,7 +305,8 @@ export default function FieldWorkerPeopleScreen() {
 
   /** Story 13.6a — one act on one person (`PersonReach` holds its key). `null` ⇒ not sent: another press is in flight, a second tap in the same frame included. */
   function actOnReach(attributionId: string, act: ReachAct, key: string): Promise<ReachOutcome> | null {
-    if (flight.current || fieldWorkerId === null) return null
+    // A read in flight would land over the answer this press writes into the cache.
+    if (flight.current || fieldWorkerId === null || reading(fieldWorkerId)) return null
     flight.current = true
     setActing(true)
     setChanged(null)
@@ -341,6 +342,10 @@ export default function FieldWorkerPeopleScreen() {
     setRetryingOffline(true)
     void people.refetch().finally(() => setRetryingOffline(false))
   }
+
+  /** A read of this list is under way — asked of the cache NOW, ⛔ of the last render: two taps can land in one frame. ("Show more" is DISABLED during
+   *  any read, the reload after a refusal included: `fetchNextPage` would answer with that reload and say "more" with nothing more.) */
+  const reading = (workerId: string) => queryClient.isFetching({ queryKey: fieldWorkerPeopleQueryKey(workerId) }) > 0
 
   function showMore(): void {
     if (flight.current) return
@@ -423,9 +428,9 @@ export default function FieldWorkerPeopleScreen() {
             minH={FIELD_TOUCH_TARGET}
             py="$2"
             noTextWrap
-            disabled={people.isFetchingNextPage || acting}
+            disabled={people.isFetching || acting}
             accessibilityRole="button"
-            accessibilityState={{ disabled: people.isFetchingNextPage || acting }}
+            accessibilityState={{ disabled: people.isFetching || acting }}
             onPress={showMore}
             testID="field-worker-people-more"
           >

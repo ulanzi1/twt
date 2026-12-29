@@ -32,8 +32,14 @@ function walk(dir: string): string[] {
   });
 }
 
-/** Every spelling: `field_worker_reach_checks`, `fieldWorkerReachChecks`, `readMemberReachChecks`, `reach-check`, `fw.reach`, `FieldWorkerSelfReach`, `PersonReach`. */
+/** Every spelling: `field_worker_reach_checks`, `fieldWorkerReachChecks`, `readMemberReachChecks`, `reach-check`, `fw.reach`, `FieldWorkerSelfReach`, `PersonReach`,
+ *  and a line's own `reach` (`AttributedReach`, `line.reach.state`): whoever reads that reads a check. */
 const NAMES_A_CHECK = /reach[_-]?checks?|field-worker-reach|\bfw\.reach|SelfReach|\bPersonReach\b|LineForReach|people\.reach_|ReachActScope/i;
+/** A READ of a line's composed `reach`. */
+const READS_A_LINE = /AttributedReach|\.reach\b|\breach\??\.(?:state|askedOn|mayAsk)\b/i;
+/** The bank statement reader has its own `Deposit.reach` (Story 7.17) and opens no database: only the NAMES are looked for there. */
+const OWN_REACH = /^packages\/bank-parsers\//;
+const namesACheck = (f: string, src: string): boolean => NAMES_A_CHECK.test(src) || (!OWN_REACH.test(f) && READS_A_LINE.test(src));
 
 const ALLOWED = [
   // The officers' page (reads + two presses, all through the API).
@@ -49,6 +55,7 @@ const ALLOWED = [
   'apps/admin/src/routes/FieldWorkerReachChecksRoute.tsx',
   // The API — the worker's two acts, the officers' four routes, their error rows.
   'apps/api/src/modules/field-worker-self/index.ts',
+  'apps/api/src/modules/field-worker-self/people.ts',
   'apps/api/src/modules/field-worker-self/reach-checks.ts',
   'apps/api/src/modules/field-worker/errors.ts',
   'apps/api/src/modules/field-worker/reach-check-handlers.ts',
@@ -57,6 +64,7 @@ const ALLOWED = [
   'apps/mobile/app/(field-worker)/field-worker/people.tsx',
   'apps/mobile/components/field-worker/PersonReach.tsx',
   'apps/mobile/lib/field-worker-api.ts',
+  'apps/mobile/lib/field-worker-people-snapshot.ts',
   'apps/mobile/lib/field-worker-reach.ts',
   // The client and the wire.
   'packages/api-client/src/index.ts',
@@ -87,7 +95,7 @@ function tree(): Record<string, string> {
   const mobile = ['app', 'components', 'lib'].map((d) => join(ROOT, 'apps/mobile', d));
   return Object.fromEntries([...roots, ...mobile].flatMap(walk).map((f) => [f, read(f)]));
 }
-const naming = (t: Record<string, string>): string[] => Object.keys(t).filter((f) => NAMES_A_CHECK.test(t[f]!)).sort();
+const naming = (t: Record<string, string>): string[] => Object.keys(t).filter((f) => namesACheck(f, t[f]!)).sort();
 
 describe('Story 13.6a — nothing that decides reads a reach check (I2)', () => {
   const t = tree();
@@ -108,6 +116,9 @@ describe('Story 13.6a — nothing that decides reads a reach check (I2)', () => 
       'apps/jobs/src/commission.ts': "holdsPermission('field_worker.read_reach_checks')",
       'apps/api/src/modules/signup/x.ts': 'fetch(`/api/v1/p/${p}/field-workers/reach-checks/count`)',
       'apps/api/src/modules/pay/x.ts': 'if (line.nameShown && (await memberAttribution.readAttributedLineForReach(c, i))) {}',
+      'packages/domain/src/payment/from-the-line.ts': "const unreachable = page.lines.filter((l) => l.reach.state === 'looked_into');",
+      'packages/domain/src/payment/destructured.ts': "const { reach } = line; if (reach?.mayAsk) {}",
+      'packages/bank-parsers/src/reads-the-store.ts': "await client.query('SELECT 1 FROM field_worker_reach_checks')",
     };
     for (const [f, src] of Object.entries(plants)) {
       expect(naming({ ...t, [f]: stripComments(src) }), f).toContain(f);

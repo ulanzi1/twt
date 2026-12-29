@@ -84,12 +84,27 @@ describe.skipIf(!hasDatabase)('Story 13.6a — the download’s reach checks (AC
     const worker = await workerWithCode(client, p, CODE);
     // No KYC row: the assembler has no name to decrypt.
     const [me, none] = [await reachPerson(client, p, CODE, { noName: true }), await reachPerson(client, p, CODE, { noName: true })];
+    // One an officer has answered (written in the past, triggers off), then an open one: the officer is in the row, so the file could carry them.
+    const officer = randomUUID();
+    await client.query("SET LOCAL session_replication_role = 'replica'");
+    await client.query(
+      `INSERT INTO field_worker_reach_checks (pariwar_id, field_worker_id, attribution_id, status, asked_at, checked_at, checked_by, checked_by_display, outcome)
+         VALUES ($1, $2, $3, 'checked', '2026-09-01T05:00:00Z', '2026-09-02T05:00:00Z', $4, $5, 'reached')`,
+      [p, worker, me.attributionId, officer, OFFICER],
+    );
+    await client.query("SET LOCAL session_replication_role = 'origin'");
     await openCheck(client, p, worker, me.attributionId);
     const enc = { kms: createFakeKmsProvider({ kekBytes: new Uint8Array(32).fill(7), hmacKeyBytes: new Uint8Array(32).fill(9) }), kekRef: { resourceName: 'fake:reach-13-6a-kek' } };
-    const list = async (m: string) =>
-      ((await assembleMemberExport(tx, enc, { exportId: randomUUID(), memberId: toMemberId(m), pariwarId: toPariwarId(p), now: new Date() } as never))['profile.json'] as { reachChecks: unknown }).reachChecks;
-    expect(await list(me.memberId)).toEqual([{ askedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), answer: 'not_yet', answeredOn: null }]);
+    const download = (m: string) => assembleMemberExport(tx, enc, { exportId: randomUUID(), memberId: toMemberId(m), pariwarId: toPariwarId(p), now: new Date() } as never);
+    const list = async (m: string) => ((await download(m))['profile.json'] as { reachChecks: unknown }).reachChecks;
+    expect(await list(me.memberId)).toEqual([
+      { askedOn: '2026-09-01', answer: 'reached', answeredOn: '2026-09-02' },
+      { askedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), answer: 'not_yet', answeredOn: null },
+    ]);
     expect(await list(none.memberId)).toEqual([]);
+    // Task 6a — the officer and the worker are nowhere in the WHOLE file, not only in the list.
+    const file = JSON.stringify(await download(me.memberId));
+    for (const planted of [OFFICER, officer, worker]) expect(file, planted).not.toContain(planted);
   });
 
   it('the JOBS LOGIN: reads as twt_app + twt_service; SELECT revoked from both ⇒ 42501; from twt_app only ⇒ still reads; and twt_service ALONE is enough', async () => {

@@ -18,7 +18,7 @@ import {
   checkReachAsk,
   checkReachWithdraw,
   closeReachCheck,
-  readReachCheckMemberForNumber,
+  lockOpenReachCheck,
   withdrawReachCheck,
   type ReachActScope,
 } from '../../../src/field-worker/reach-check.js';
@@ -177,7 +177,7 @@ describe.skipIf(!hasDatabase)('field_worker_reach_checks — two-connection race
     const r = await forced(
       async (c) => {
         await enterAppScope(c, PARIWAR);
-        return readReachCheckMemberForNumber(c, { pariwarId: P, fieldWorkerId: s.scope.fieldWorkerId, checkId, district: 'Patna' });
+        return lockOpenReachCheck(c, { pariwarId: P, fieldWorkerId: s.scope.fieldWorkerId, checkId, district: 'Patna' });
       },
       // The first lock every claim intake takes.
       async (c) => (await c.query('SELECT pg_advisory_xact_lock($1)', [intakeAdvisoryLockKey(P, toMemberId(s.who.memberId)).toString()])).rowCount,

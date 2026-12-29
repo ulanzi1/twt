@@ -1,5 +1,5 @@
 ---
-baseline_commit: 3dc7b5ffe
+baseline_commit: d13a64aab
 ---
 # Story 6.39d: A Renewal Paid Before the Death but Entered After It Is Judged by the Bank's Date
 
@@ -8,7 +8,7 @@ Status: ready-for-dev
 <!-- v1.0 — 2026-12-29 by bmad-create-story, in worktree `.claude/worktrees/6-39d-bank-date-for-a-renewal`, branch
 `story/6-39d-bank-date-for-a-renewal-entered-after-the-death` (it tracks origin/main: push with an explicit refspec), on `origin/main` `3dc7b5ffe`.
 Read from the code; no test suite was run. One small script was run (F4).
-v1.1 — VALIDATED 2026-12-29 against `origin/main` `f0a37611a` (the branch is ⛔ rebased: Task 0.1). 12 findings, all applied (BigDev, "yes"). ⛔ Test suite run.
+v1.1 — VALIDATED 2026-12-29 against `origin/main` `f0a37611a` (rebased the same day onto `d13a64aab`, after row `7-24` landed: identical changes, one ledger conflict). 12 findings, all applied (BigDev, "yes"). ⛔ Test suite run.
 
 NUMBERS (re-read at v1.1, 2026-12-29, over every local and remote branch and worktree — RE-READ before every commit; the later lander renumbers):
   · Decisions: the newest is `-717` => next >= `2026-12-29-718`.
@@ -81,8 +81,8 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
 - **F9 — a member who paid is not always `lapsed-unpaid` today:** entering the payment returned them to `active`. The check does not care (it reads the state on the day of death), but the staff validity panel shows them as valid.
 - **F10 — the trustee's `check_again` already reaches this case, over 90 days too** (DL8 of 6.39c: "either lapsed value"). The claim goes to `reversed`, inside the review window, so the finance officer can act. ⚠ But the District Admin's queue line says only *"the dates may be wrong"*, and any new
   check ends the wait: recorded before the finance officer has looked, it says lapsed again, and in that second round a trustee can no longer send it back.
-- **F11 — payment numbers are 12 digits, or 22 letters and digits.** A 16-character NEFT number is refused everywhere until row `7-24`. A family that paid by NEFT cannot be helped before it lands. ⚠ That row is in `review` (seen 2026-12-29) and changes this story's own files: `contracts/src/claims/fee-bank-date.ts`, `FeeBankDatesPage.tsx`, its `i18n-en.ts` and tests. It replaces `VYAWASTHA_SHULK_UTR_RE` by ONE schema,
-  `PaymentNumber` (`contracts/src/payments/payment-number.ts`), which gives back the saved form (capitals). **Build this story after it lands** (Task 0.1).
+- **F11 — a payment number is 12 digits, or 16 (NEFT) or 22 letters and digits.** Row `7-24` LANDED (PR #439, `d13a64aab`): ONE schema, `PaymentNumber` (`contracts/src/payments/payment-number.ts`), gives back the saved form (capitals; `0000` + 12 digits becomes the 12). The finance officer's bank date already uses it
+  (`contracts/src/claims/fee-bank-date.ts`). This story uses it too, ⛔ a pattern of its own. Rows saved before 7-24 may hold small letters.
 - **F12 — admin step-up codes are not delivered in production** (deferral R4). The finance officer's act needs one. Row 59 leg (h) already holds the flip on it.
 
 ## Build decisions — PROPOSED (BigDev answers at Task 0.2)
@@ -133,7 +133,7 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
   *When each line shows.* T5a or T5b is chosen by the bank date against the day of death (on it or later ⇒ T5a; before it ⇒ T5b), ⛔ by `lapse_date_source`: a payment that ran out before the recorded lapse is `recorded` and still T5b. T6 / T6a only while the server's `lapse_blocks_approval` is true and no renewal bank date is recorded; they REPLACE today's note `lapseNote` ("… can refuse it with the reason …"), which comes back once a bank date was considered (6.39a's rule for the joining fee). T6a and T12 say the same thing on purpose:
   in the second round a check recorded too early cannot be sent back again (F10).
 
-- **DL11 — ⛔ in this story:** family-facing words; the public page; any write to `members.state` of its own (the ordinary payment event returns the member to `active`, as the app's does, F9); the back-prove (`vyawastha-shulk-back-prove.ts` never reads a staff record, `-601`); correcting a wrong number already on record (`deferred-work.md`, the corrected-UTR item: a second entry now covers a renewal, not a joining fee); 16-character numbers (row `7-24`).
+- **DL11 — ⛔ in this story:** family-facing words; the public page; any write to `members.state` of its own (the ordinary payment event returns the member to `active`, as the app's does, F9); the back-prove (`vyawastha-shulk-back-prove.ts` never reads a staff record, `-601`); correcting a wrong number already on record (`deferred-work.md`, the corrected-UTR item: a second entry now covers a renewal, not a joining fee); anything about 16-character numbers (built by row `7-24`).
 
 ## The one Panel question (Task 0.3)
 
@@ -183,10 +183,10 @@ A number already on record for this member: entered AFTER the lapse (DL6's list)
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — decisions first (before any code)**
-  - [ ] 0.1 ⚠ Row `7-24` must be on `main` first (F11): if it is not, stop and ask BigDev. `git fetch origin`; rebase; `pnpm install`; re-read every number in the header.
+  - [ ] 0.1 (Row `7-24` landed and the branch was rebased onto `d13a64aab`, 2026-12-29.) At dev start: `git fetch origin`; rebase; `pnpm install`; re-read every number in the header.
   - [ ] 0.2 BigDev answers DL1–DL11, approves T1–T12 and the five lettered lines (T5b, T6a, T8a, T9a new at v1.1, T5a shorter) word for word, and confirms the Policy sentence (longer at v1.1). One author-commit, committed ALONE.
   - [ ] 0.3 Write the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1 and the told lines, the 90 days of DL2 among them; evidence last). Commit; BigDev sends. If DL7 is answered B, add it as a second question.
-  - [ ] 0.4 Dated line on roster Row 59 leg (i): it also waits for PQ1 ruled and reflected in code, and names F11 (row `7-24`).
+  - [ ] 0.4 Dated line on roster Row 59 leg (i): it also waits for PQ1 ruled and reflected in code, ⛔ F11 (row `7-24` has landed).
 - [ ] **Task 1 — the rule (AC1; DL2)**
   - [ ] 1.1 `member/lapse-at-death.ts`: an optional last argument `bankPayment: { receiptId, bankCreditDate } | null`. Both kinds of `LapseAtDeath` gain an optional `bank: { recordedLapsedOn }`, set exactly when the bank's date lifted the lapse or moved its day. Use `readMembershipYearInputs(…, bound − 1 ms)` + `deriveMembershipYear`: ⛔ a second fold, ⛔ a second reader. Drop a row with the same id before adding (defence).
         The latest grace start comes from the events already read. Amend the header's *"⛔ A lapse date worked out from the paid-through date"*: still true without a bank record; with one, DL2's later day. Rewrite the header's *"the answer for one date of death never changes"*: it now holds for one date of death AND one bank record; the check carries both tokens.
@@ -252,7 +252,7 @@ the allowed-exception exclusion dropped; `same_person` dropped; the event append
 - **Admin copy:** the words "receipt", "report" and "invoice" fail the microcopy gate in `apps/admin/src/**`, comments and test ids too. Hence "payment reference" and "fee was entered".
 - **After writing tests, run the package `tsc`:** vitest does not typecheck.
 - **An assertion after a savepoint rollback proves nothing:** assert the refusal's reason and keep a control that succeeds.
-- **Other open branches (2026-12-29):** row `7-24` changes this story's files (F11). 7-21 holds migration `0264` and touches the catalog. 13.9 and 6.42 have landed: they changed the catalog, `audit-sink.ts` and the admin `client.ts`, none of this story's rules. 13.6a: none of these files. Row `6-41` will read the same check; no conflict yet.
+- **Other open branches (2026-12-29):** 7-21 holds migration `0264` and touches the catalog. 13.9, 6.42 and 7-24 have landed; 13.9 and 6.42: they changed the catalog, `audit-sink.ts` and the admin `client.ts`, none of this story's rules. 13.6a: none of these files. Row `6-41` will read the same check; no conflict yet.
 - **No library is added or upgraded**, so no version research was done.
 
 ### Files
@@ -280,5 +280,6 @@ the allowed-exception exclusion dropped; `same_person` dropped; the event append
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-29 | v1.1a | Rebased onto `d13a64aab` after row `7-24` landed; F11, Tasks 0.1 and 0.4 and the branch note say so. Nothing else changed. |
 | 2026-12-29 | v1.1 | **Validated** by `bmad-create-story validate 6.39d`: 12 findings, all applied (BigDev, "yes"; option A for the 90 days). T8, T9 and T6 were untrue or at odds in some states (T5b, T6a, T8a, T9a added); a number entered before the lapse, or a reused request, no longer answers "saved"; DL2's 90 days count from the later lapse; AC8 allows the number in the member event; build after row `7-24`; who may enter a number, by state; the fence and the floor named; one payment per claim said; T11 in two places; numbers re-read. DL1–DL11 and the words still wait for Task 0.2. |
 | 2026-12-29 | v1.0 | Created by `bmad-create-story 6.39d`. DL1–DL11 and T1–T12 proposed; one Panel question (PQ1). Ultimate context engine analysis completed - comprehensive developer guide created. ⛔ Validated yet. |

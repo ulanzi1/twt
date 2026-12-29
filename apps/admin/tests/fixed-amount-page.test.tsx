@@ -483,15 +483,59 @@ describe('one attempt is one change', () => {
     expect(calls()[1]![3]).not.toBe(calls()[0]![3]);
   });
 
-  it('⭐ …the same when it was even approved meanwhile', async () => {
+  // Code review R1 — the next amount being the SAME number does not say whose change it was: two other trustees can decide ₹350 too.
+  it('⭐⭐ a lost answer, then the same amount is approved from ANOTHER trustee`s change: nothing typed is thrown away, and the retry is the same attempt', async () => {
     const user = await open(viewAt(1));
     mocks.enterFixedAmountChange.mockRejectedValue(lostAnswer());
     await fill(user, 'standard');
+    await user.type(dateOf('standard'), '2031-01-01T10:00');
     await send(user, 'standard');
     await screen.findByText(WORDS.noConnection);
-    await reload({ ...viewAt(2, 1), schedule: [entry(2, 350), entry(1)] });
+    const others = { ...viewAt(2, 1), schedule: [entry(2, 350, { created_by_actor: 'b', decided_by: { entered_by: 'Bharat', approved_by: 'Chitra' } }), entry(1)] };
+    await reload(others);
+    const typed = () => [amountOf('standard'), reasonOf('standard'), dateOf('standard')].map((f) => (f as HTMLInputElement).value);
+    expect(typed()).toEqual(['350', 'Reserve adequacy', '2031-01-01T10:00']);
+    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.noConnection);
+    // The server knows: this change was never entered. The person is told so, and still has what they typed.
+    mocks.enterFixedAmountChange.mockRejectedValue(new ApiError(409, CONFLICT, 'server words'));
+    await send(user, 'standard');
+    expect(await screen.findByText(WORDS.conflict)).toBeInTheDocument();
+    expect(calls()[1]).toEqual(calls()[0]);
+    expect(typed()).toEqual(['350', 'Reserve adequacy', '2031-01-01T10:00']);
+  });
+
+  it('⭐⭐ …and when it WAS theirs, entered and approved meanwhile: the retry gets the first answer, the form is empty, and nothing is called refused or "Sent"', async () => {
+    const user = await open(viewAt(1));
+    mocks.enterFixedAmountChange.mockRejectedValueOnce(lostAnswer()).mockResolvedValueOnce({ proposal_id: ID, fixed_amount: 350 });
+    await fill(user, 'standard');
+    await send(user, 'standard');
+    await screen.findByText(WORDS.noConnection);
+    await reload({ ...viewAt(2, 1), schedule: [entry(2, 350, { decided_by: { entered_by: 'Asha', approved_by: 'Bharat' } }), entry(1)] });
+    await send(user, 'standard');
+    await waitFor(() => expect(amountOf('standard')).toHaveValue(''));
+    expect(calls()[1]).toEqual(calls()[0]);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(amountOf('standard')).toHaveValue('');
+    expect(screen.queryByText(WORDS.sent)).toBeNull();
+  });
+
+  // The same person, the same amount and reason, from another tab, but another date: not what was typed here.
+  it.each([
+    ['on another date', '2031-01-01T10:00', { start_rule: 'on_date', starts_at: '2030-06-01T00:00:00.000Z' }, true],
+    ['with no date, while one was asked for here', '2031-01-01T10:00', { start_rule: 'notice' }, true],
+    ['on a date, while none was asked for here', null, { start_rule: 'on_date', starts_at: '2030-06-01T00:00:00.000Z' }, true],
+    ['on the date asked for here', '2031-01-01T10:00', { start_rule: 'on_date', starts_at: new Date('2031-01-01T10:00').toISOString() }, false],
+    ['at the 90 days, because the date asked for here is too early', '2027-01-15T10:00', { start_rule: 'notice' }, false],
+  ] as const)('⭐ a lost answer, and the person`s own change waits %s', async (_label, asked, over, kept) => {
+    const user = await open(viewAt(3));
+    mocks.enterFixedAmountChange.mockRejectedValue(lostAnswer());
+    await fill(user, 'standard');
+    // `fireEvent`: the picker's minimum is advice, and the server moves a date that is too early.
+    if (asked !== null) fireEvent.change(dateOf('standard'), { target: { value: asked } });
+    await send(user, 'standard');
+    await screen.findByText(WORDS.noConnection);
+    await reload({ ...viewAt(3), waiting: waiting({ approve_block: 'entered_by_you', ...over }) });
+    await reload(viewAt(3));
+    expect(amountOf('standard')).toHaveValue(kept ? '350' : '');
   });
 
   it('⭐⭐ a lost answer, then ANOTHER trustee`s change waits: the person is told so, not that nobody knows', async () => {

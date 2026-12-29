@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../src/api/client.js';
 import { FixedAmountPage } from '../src/modules/pool-fixed-amount/FixedAmountPage.js';
-import { amountPage, CONFLICT, EMPTY, entry, ID, viewAt, waiting, WORDS } from './_amount-page.js';
+import { amountPage, CONFLICT, EMPTY, entry, ID, OTHER_ID, viewAt, waiting, WORDS } from './_amount-page.js';
 
 const W4 = 'No contribution amount is set. No drive can be approved until one is.';
 const mocks = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('../src/api/client.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/api/client.js')>()), ...mocks }));
 
-const { region, inForm, amountOf, calls, open, fill, send, reload, expectFocusOn } = amountPage(mocks, FixedAmountPage);
+const { region, inForm, amountOf, messagesOf, calls, open, fill, send, reload, expectFocusOn } = amountPage(mocks, FixedAmountPage);
 const planned = { version: 2, fixed_amount: 700, effective_from: '2027-04-01T00:00:00.000Z', change_type: 'standard' as const };
 const effective = () => screen.getByRole('region', { name: 'Current effective amount' });
 
@@ -113,7 +113,22 @@ describe('the amount page with no amount in force', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('⭐ a lost answer, then a retry refused as stale, and the first try HAD landed: it is not called refused', async () => {
+  it.each([
+    ['another change waits', { waiting: waiting({ proposal_id: OTHER_ID, fixed_amount: 900 }) }, WORDS.waiting],
+    ['the person is no longer a trustee', { can_act: false }, WORDS.notTrustee],
+  ])('⭐ …and what IS known is still said: %s', async (_label, over, words) => {
+    const user = await open(EMPTY);
+    mocks.enterFixedAmountChange.mockRejectedValue(new TypeError('Failed to fetch'));
+    await fill(user, 'first');
+    await send(user, 'first');
+    await screen.findByText(WORDS.noConnection);
+    await reload({ ...viewAt(1), schedule: [entry(1, 350)], ...over });
+    expect(messagesOf('first').getByRole('alert')).toHaveTextContent(words);
+  });
+
+  // Code review R1. The server looks for the attempt's key BEFORE it compares versions: a first try that had landed gets its answer back. So a
+  // refusal is true, also when the amount now in force is the same number: it is somebody else's.
+  it('⭐⭐ a lost answer, then a retry REFUSED as stale: the refusal is said, although the amount now in force is the same', async () => {
     const user = await open(EMPTY);
     mocks.enterFixedAmountChange.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementationOnce(async () => {
       mocks.getFixedAmountView.mockResolvedValue({ ...viewAt(1), schedule: [entry(1, 350)] });
@@ -124,7 +139,7 @@ describe('the amount page with no amount in force', () => {
     await screen.findByText(WORDS.noConnection);
     await send(user, 'first');
     await waitFor(() => expect(region('first')).toBeNull());
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.conflict);
   });
 
   it('⭐ a normal change made after approving the first amount sends version 1, even when the read after the approval failed', async () => {

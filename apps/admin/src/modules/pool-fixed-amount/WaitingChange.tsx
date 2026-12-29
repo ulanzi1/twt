@@ -60,11 +60,16 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
   useEffect(() => {
     onScreen.current = waiting;
   });
-  const { messages, track } = useFocusWhenGone(id);
   const question = useRef<HTMLDivElement>(null);
   const approveButton = useRef<HTMLButtonElement>(null);
   const canApprove = waiting !== null && canAct && waiting.approve_block === null;
   const asked = canApprove && askedFor === id;
+  // ⛔ A question that went away does not come back by itself (set during render: see `useSeenVersion`).
+  if (askedFor !== null && !asked) setAskedFor(null);
+  /** This person had the buttons on this page. ⛔ Somebody who only looks is not told that they lost something. */
+  const [couldAct, setCouldAct] = useState(canAct);
+  if (canAct && !couldAct) setCouldAct(true);
+  const { messages, reason, track } = useFocusWhenGone(id, canApprove ? 'approve' : canAct ? 'withdraw' : 'none');
   useEffect(() => {
     if (asked) question.current?.focus();
   }, [asked]);
@@ -127,6 +132,17 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
   // ⚠ A refusal stays after the change has gone from the page. "We do not know" does not: the page then shows what became of it.
   const alert = fixedAmountStalePageCode(error) !== null || last.variables?.proposalId === id ? saveErrorMessage(error) : undefined;
 
+  // Why this person cannot approve it, or can no longer do anything with it (then said once: a refusal has the same words).
+  const blocked = !canAct
+    ? couldAct && alert === undefined
+      ? 'fixedAmount.refused.notTrustee'
+      : null
+    : waiting?.approve_block === 'entered_by_you'
+      ? 'fixedAmount.waiting.enteredByYou'
+      : waiting?.approve_block === 'first_trustee_left'
+        ? 'fixedAmount.refused.firstTrusteeLeft'
+        : null;
+
   const unread = settled !== null && settled.sure && readAt === settled.readBefore;
   // ⚠ "Approved" is said only while that amount is the newest one: a retry can get an old answer back (Story 7.21, AC 13).
   const approved = latest && settled?.entry != null && (unread || newestRead === settled.entry.version) ? settled.entry : null;
@@ -154,11 +170,12 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
               {t('fixedAmount.waiting.entered', { name: waiting.entered_by_display, date: indiaDate(waiting.entered_at), until: indiaDateTime(waiting.expires_at) })}
             </p>
           </div>
+          {/* ⚠ Always in the box, and only its text comes and goes, so that a change of it is spoken (see `ChangeForm`). */}
+          <div ref={reason} tabIndex={-1} role="status">
+            {blocked !== null && <p className="mt-3 text-sm">{t(blocked)}</p>}
+          </div>
           {canAct && (
             <div className="mt-3 flex flex-col gap-3">
-              {waiting.approve_block !== null && (
-                <p className="text-sm">{t(waiting.approve_block === 'entered_by_you' ? 'fixedAmount.waiting.enteredByYou' : 'fixedAmount.refused.firstTrusteeLeft')}</p>
-              )}
               {asked && (
                 <div
                   ref={question}

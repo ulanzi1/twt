@@ -102,6 +102,7 @@ describe('what the second trustee sees before pressing anything', () => {
     await openPage({ ...withWaiting(), can_act: false });
     expect(box()).toHaveTextContent('New amount: ₹350');
     expect(document.body).toHaveTextContent('You can see the amount here but not change it.');
+    expect(document.body).not.toHaveTextContent(WORDS.notTrustee);
     expect(screen.queryAllByRole('button')).toEqual([]);
   });
 });
@@ -213,11 +214,84 @@ describe('approving', () => {
     expect(approvals().map((c) => c[1])).toEqual([OTHER_ID]);
   });
 
-  it('⭐ the question goes when this person can no longer approve it', async () => {
+  // Code review R2 — the SAME change stays on the page, and only what this person may do with it goes.
+  const reason = () => within(box()!).getByRole('status');
+
+  it.each([
+    ['the question is open', true],
+    ['the focus is on "Approve"', false],
+  ])('⭐⭐ this person can no longer approve it while %s: the reason is said in an element that was there, with the focus on it', async (_label, asked) => {
     const user = await openPage(withWaiting());
-    await ask(user);
+    const status = reason();
+    expect(status).toBeEmptyDOMElement();
+    if (asked) await ask(user);
+    else act(() => button('Approve ₹350')!.focus());
     await reload(withWaiting({ approve_block: 'first_trustee_left' }));
     expect(screen.queryByRole('group')).toBeNull();
+    expect(button('Approve ₹350')).toBeNull();
+    expect(reason()).toBe(status);
+    expect(status).toHaveTextContent(WORDS.left);
+    expect(status).toHaveFocus();
+    // The first trustee is back: the button is there, ⛔ not the question nobody asked again.
+    await reload(withWaiting());
+    expect(status).toBeEmptyDOMElement();
+    expect(button('Approve ₹350')).toBeInTheDocument();
+    expect(screen.queryByRole('group')).toBeNull();
+  });
+
+  it('⭐⭐ …learned from the refusal of the second press: the focus does not fall to the page', async () => {
+    const user = await openPage(withWaiting());
+    mocks.approveFixedAmountChange.mockImplementation(async () => {
+      mocks.getFixedAmountView.mockResolvedValue(withWaiting({ approve_block: 'first_trustee_left' }));
+      throw new ApiError(409, 'pool.fixed_amount_first_trustee_left', 'server words');
+    });
+    await approve(user);
+    await waitFor(() => expect(reason()).toHaveTextContent(WORDS.left));
+    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.left);
+    expect(reason()).toHaveFocus();
+  });
+
+  it('⭐ …while the focus is on a control that stays, or the person has moved on: it is left there', async () => {
+    const user = await openPage(withWaiting());
+    act(() => button('Withdraw this change')!.focus());
+    await reload(withWaiting({ approve_block: 'first_trustee_left' }));
+    expect(button('Withdraw this change')).toHaveFocus();
+    await reload(withWaiting());
+    await ask(user);
+    await user.click(screen.getByRole('heading', { name: 'Effective now' }));
+    await reload(withWaiting({ approve_block: 'first_trustee_left' }));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('⭐⭐ this person is no longer a trustee while the question is open: every button goes, the reason is said, with the focus on it', async () => {
+    const user = await openPage(withWaiting());
+    await ask(user);
+    await reload({ ...withWaiting(), can_act: false });
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(reason()).toHaveTextContent(WORDS.notTrustee);
+    expect(reason()).toHaveFocus();
+  });
+
+  it('⭐ …the same for the one who entered it, on "Withdraw", and for somebody who became a trustee while the page was open', async () => {
+    await openPage({ ...withWaiting(), can_act: false });
+    expect(reason()).toBeEmptyDOMElement();
+    await reload(withWaiting({ approve_block: 'entered_by_you' }));
+    act(() => button('Withdraw this change')!.focus());
+    await reload({ ...withWaiting({ approve_block: 'entered_by_you' }), can_act: false });
+    expect(reason()).toHaveTextContent(WORDS.notTrustee);
+    expect(reason()).toHaveFocus();
+  });
+
+  it('⭐ …learned from a refusal: it is said once, with the focus on it', async () => {
+    const user = await openPage(withWaiting());
+    mocks.withdrawFixedAmountChange.mockImplementation(async () => {
+      mocks.getFixedAmountView.mockResolvedValue({ ...withWaiting(), can_act: false });
+      throw new ApiError(403, 'pool.fixed_amount_not_trustee', 'server words');
+    });
+    await user.click(button('Withdraw this change')!);
+    await waitFor(() => expect(screen.queryAllByRole('button')).toEqual([]));
+    expect(screen.getAllByText(WORDS.notTrustee)).toHaveLength(1);
+    expectFocusOn(screen.getByRole('alert'));
   });
 
   it('⭐ every button is closed while an answer is awaited, and nothing is said', async () => {

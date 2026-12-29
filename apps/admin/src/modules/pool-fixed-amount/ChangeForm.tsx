@@ -43,6 +43,13 @@ const KIND: Readonly<Record<FixedAmountKind, { region: string; heading: string; 
   },
 };
 
+/** The start of the change that waits fits the date that was sent: that date, or no date, or one too early, which the server moves. */
+function sameStart(sent: FixedAmountChangePayload, waiting: PoolFixedAmountWaitingChange): boolean {
+  const asked = 'requested_from' in sent ? sent.requested_from : null; // a first amount has no date
+  if (waiting.start_rule === 'on_date') return asked !== null && Date.parse(asked) === Date.parse(waiting.starts_at);
+  return asked === null || Date.parse(asked) <= Date.parse(waiting.starts_at);
+}
+
 export interface ChangeFormProps {
   readonly pariwarId: string;
   readonly kind: FixedAmountKind;
@@ -96,16 +103,19 @@ export function ChangeForm({ pariwarId, kind, open, canAct, waiting, schedule, r
     stepUp.done();
   };
 
-  // ⚠ A send that got no answer, and is there: the change that waits is this person's own and holds what they sent, or the amount was
-  // approved meanwhile. The page shows it, so "we do not know" would be untrue, and "not saved" more so.
+  // ⚠ A send that got no answer, and is there: the change that waits is this person's own and holds what they sent. The page shows it, so
+  // "we do not know" would be untrue, and "not saved" more so.
   const landed =
     lost !== null &&
-    ((waiting !== null &&
-      waiting.approve_block === 'entered_by_you' &&
-      waiting.kind === kind &&
-      waiting.fixed_amount === lost.fixed_amount &&
-      waiting.reason === lost.reason) ||
-      schedule.some((e) => e.version === (lost.expected_version ?? 0) + 1 && e.fixed_amount === lost.fixed_amount));
+    waiting !== null &&
+    waiting.approve_block === 'entered_by_you' &&
+    waiting.kind === kind &&
+    waiting.fixed_amount === lost.fixed_amount &&
+    waiting.reason === lost.reason &&
+    sameStart(lost, waiting);
+  // ⚠ The next AMOUNT is the one they sent. ⛔ That does not say it was theirs: other trustees can decide the same number (code review R1). So
+  // nothing is claimed, and what was typed stays with its attempt: pressed again, the server answers for that attempt.
+  const mayHaveLanded = lost !== null && schedule.some((e) => e.version === (lost.expected_version ?? 0) + 1 && e.fixed_amount === lost.fixed_amount);
   useEffect(() => {
     if (!landed || enter.isPending) return;
     clear();
@@ -153,7 +163,7 @@ export function ChangeForm({ pariwarId, kind, open, canAct, waiting, schedule, r
   const refusal = show || fixedAmountStalePageCode(error) !== null ? saveErrorMessage(error) : undefined;
   // The form went while the person was typing. ⛔ Not when the change that waits is their own: they know.
   const takenAway =
-    show || !editing || landed || waiting?.approve_block === 'entered_by_you'
+    show || !editing || landed || waiting?.approve_block === 'entered_by_you' || (canAct && waiting === null && mayHaveLanded)
       ? undefined
       : t(!canAct ? 'fixedAmount.refused.notTrustee' : waiting ? 'fixedAmount.refused.alreadyWaiting' : 'fixedAmount.save.versionConflict');
   const alert = landed ? undefined : (refusal ?? takenAway);

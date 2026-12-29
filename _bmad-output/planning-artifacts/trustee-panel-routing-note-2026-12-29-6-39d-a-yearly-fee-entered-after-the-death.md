@@ -1,5 +1,7 @@
 # Trustee Panel — a yearly fee the member paid in time, but which was entered in the app only after the death
 
+> **Status: RULED — relayed by BigDev 2026-12-29, Decision `2026-12-29-719` (Trustee-ratified, DR + KB): Q1 A, Q2 A, Q3 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, recorded 2026-12-29** (*"note sent"*; channel and time not recorded), as committed at `3aef00222`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here; a change now is a follow-up note. E4 run again when the sending was recorded: all as stated. The original status follows, unedited.
 >
 > **Status: WRITTEN 2026-12-29; ⛔ NOT sent, ⛔ NOT ruled.** For row `6-39d-bank-date-for-a-renewal-entered-after-the-death`. It follows your answers of 25 and 26 December (Decisions `2026-12-25-642`, `2026-12-25-644`, `2026-12-26-656`). No family reads new words, so there is no Hindi to read.
@@ -10,9 +12,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-29, Decision `2026-12-29-719` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, the answer is written into this block **and** into `.decision-log.md` as a new decision. Everything below is then kept **unedited** as the question **as it was put**.
+> Verbatim: *"by DR and KB / Q1 A, Q2 A, Q3 A"*
+>
+> All three are our suggestion, as put. The relay carries no answer to the three told lines, and no objection.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

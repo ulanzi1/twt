@@ -1,5 +1,7 @@
 # Trustee Panel — two cases where the new text meets something else you decided
 
+> **Status: SENT by BigDev, recorded 2026-12-29** (*"note sent"*; channel and time not recorded), as committed at `ec22c0ba1`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here; a change now is a follow-up note. E4 run again when the sending was recorded: all as stated. The original status follows, unedited.
+>
 > **Status: WRITTEN 2026-12-29; ⛔ NOT sent, ⛔ NOT ruled.** Written for row `6-42-family-is-told-the-outcome-of-its-appeal` (its PQ1 and PQ2). It follows your answers of 28 December (Decision `2026-12-28-699`) and changes none of their words, so there is no new Hindi to read.
 > ⭐ **Nothing is live.** The system is not in production, reviews are switched off everywhere, and the text cannot go out until the telephone companies' register accepts it.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing.

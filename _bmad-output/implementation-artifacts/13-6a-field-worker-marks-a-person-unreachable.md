@@ -12,10 +12,10 @@ ADDRESSING: ⛔ line numbers into `.decision-log.md`, `deferred-work.md`, `sprin
 the ledger by row key; the roster by row + leg; code by function.
 
 NUMBER FLOORS (read live over every branch AND worktree, 2026-12-29 — perishable, re-read at Task 0.1):
-  decision: 717 main · 719 6.39d                                   ⇒ next ≥ -720
+  decision: 717 main · 720 6.39d · 721 this story                  ⇒ next ≥ -722
   migration: 0266 main (0264 is 7.21's) · 0267 6.39d               ⇒ next ≥ 0268; the journal `when` must be later than every one already on main
   PERMISSION_CATALOG_VERSION: 82 main · 83 6.39d                   ⇒ one bump over whatever main holds
-  roster row: 82 is the highest                                    ⇒ next ≥ 83
+  roster row: 83 is this story's                                   ⇒ next ≥ 84
 -->
 
 # Story 13.6a: A Field Worker Marks a Person as No Longer Reachable, and an Officer Looks
@@ -56,42 +56,21 @@ Without it the feature still works, but the officer can only ask the worker, or 
 | PQ2 | May that officer see the person's full number, one recorded press at a time, only while the question is open | **Panel** | ⛔ number shown |
 | PQ3 | What the worker is told after the officer looked | **Panel** | *"The Trust has looked into this."* — ⛔ what was found |
 | PQ4 | Is the person told; is it in their data download | **Panel** | ⛔ told, ⛔ in the download |
-| PQ5 | Does an unreachable person ever stop counting for the worker (FR-53's second half) | **Panel** | ⛔ never; ⛔ built |
-| QE1–QE8 | How it is built | **BigDev** | the recommended option |
+| PQ5 | Does an unreachable person ever stop counting for the worker (FR-53's second half) | **Panel** | The person keeps counting; no way to stop it is built |
+| QE1–QE8 | How it is built | **BigDev** | answered, all A (`-721`) |
 
 Every PQ default is the narrow side: it shows nobody anything new. The build can start on the defaults. **Go-live waits on the answers** (AC10).
 
-### The Panel questions, ready for the note (Task 0.4 — copy the template's order)
+### The Panel questions
 
-1. **PQ1 — who looks?** *One fact:* on 27 November you allowed only the Pariwar Admins and the Super Admin to see the names of the people a worker
-   brought in. On 29 December you also let the worker's District Admins see the name and number of a person who says *"This wasn't me"*.
-   **A (suggested)** the Pariwar Admin and the Super Admin. Cost: a Pariwar Admin does every one of these, including far districts.
-   **B** also the District Admins of the worker's current district. Cost: District Admins see the names of members who refused nothing, which you have
-   not allowed them.
-2. **PQ2 — how does the officer reach the person?** *One fact:* today staff see a person's full number only to arrange an identity check, to call a
-   neighbour who agreed to it, or when a person says *"This wasn't me"*. An officer told "this person cannot be reached" has no way to call them.
-   **A (suggested)** show the full number, one press at a time, each showing recorded, only while the worker's question is open — as you allowed for
-   the identity check. Cost: a new purpose for seeing a member's number; the member is not asked first.
-   **B** ⛔ number: the officer asks the worker or people who know the person. Cost: most of these will end as "could not reach".
-   **C** the Trust sends the person a text asking them to call the helpline. Cost: a new approved SMS text, and a person who changed number gets nothing.
-3. **PQ3 — what does the worker see afterwards?** *One fact:* whether the Trust reached someone is a fact about that person, told to a paid recruiter.
-   **A (suggested)** *"The Trust has looked into this."* Cost: the worker does not learn whether to try again.
-   **B** also whether the person was reached. Cost: the Trust tells a recruiter something about a member.
-   **C** nothing; the line goes back to how it was. Cost: the worker thinks nobody looked, and asks again.
-4. **PQ4 — is the person told?** *One fact:* the record says a named worker could not reach them on a date; it changes nothing they have.
-   **A (suggested)** no message, but it is in their data download: the date, and whether the Trust reached them (⛔ the worker's name).
-   Cost: a small later build; they learn of it only if they ask for their data. **B** neither. Cost: the Trust holds a note about a person that their
-   download does not show. **C** a message in the app. Cost: it may worry someone over nothing.
-5. **PQ5 — should an unreachable person ever stop counting for the worker?** *One fact:* a person counts once the Trust has confirmed their identity and
-   they paid the joining fee within 30 days (`-578` Q1 A). Whether they answer the phone later changes neither.
-   **A (suggested)** never. Cost: a worker goes on being credited for someone nobody can find; catching a made-up person rests on the identity check alone. **B** the Pariwar Admin may stop it.
-   Cost: a worker who is honest about losing touch loses money, so workers will stop telling you.
+They are in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (WRITTEN, ⛔ sent), with the options and their costs. The note is the text; ⛔ a second copy here. We suggest A to
+all five. PQ1–PQ5 are its Q1–Q5. PQ5 is a CONFIRM: `-578` Q1 A already says a worker's pay *"never depends on what the member does after joining"*, so B would supersede part of it.
 
-⚠ Before sending: BigDev reads the Hindi lines below. After the answers: re-read every AC marked **(PQn)**, and every "as built" sentence here.
+⚠ Before sending: BigDev reads the Hindi below. After the answers: re-read every AC marked **(PQn)**, and every "as built" sentence here.
 
-## Build decisions for BigDev (Task 0.2 — ⛔ code before the answers are committed)
+## Build decisions — ANSWERED by BigDev 2026-12-29, all A (`2026-12-29-721`)
 
-| # | Question | A (recommended) | Other options |
+| # | Question | A (chosen) | Not chosen |
 |---|---|---|---|
 | QE1 | Which people can be marked | Joined, name still showing, not removed. After four months the name leaves the worker's list, so they cannot know who the line is | B: also people who have not pressed Submit. Cost: the officer sees names `-522` F3 A's list never carries (it lists joined people only) |
 | QE2 | A slip | Asks first ("Yes, tell the Trust"), and the worker can take it back while no officer has answered ("I have reached them now") | B: asks first only. Cost: an officer spends time on a person the worker has already reached |
@@ -146,7 +125,7 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
 9. **AC9 — it never acts (I1, I2), made mechanical.** (a) After ask, take-back and each of the three answers, `members`, `member_attribution`, `field_workers` and every
    `events_log` stream are byte-identical (live test). (b) A source fence pins the EXACT files under `apps/*/src` and `packages/*/src` that name the store, and fails any under
    `payment/`, `attribution-code/`, `pool/`, `validity-cache/`, `member/`, commission or signup code — so Story 13.5 cannot read it.
-10. **AC10 — governance.** The author-commit is committed ALONE before code; the Panel note ALONE; a roster row `field-worker-reach-checks-live`: **(a)** PQ1–PQ5 answered and every
+10. **AC10 — governance.** The author-commit is committed ALONE before code; the Panel note ALONE; roster Row 83 `field-worker-reach-checks-live`: **(a)** PQ1–PQ5 answered and every
     build they need has a row; **(b)** the keys confirmed; **(c)** Row 64's legs for `13-3b` met (the same switch shows the list). No jobs login, no Row 26 line: this story has ⛔ sweep.
 11. **AC11 (PQ2 — only if the Panel answers A) — the number, one press at a time.** `POST …/reach-checks/:checkId/mobile` with its own key `member.reveal_mobile_for_reach_check` returns the
     full number only while the check is `open` AND listed (AC7, re-judged under `lockAndReadDeathReport`). The audit line is PERSISTED before the number is returned
@@ -166,12 +145,12 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — governance first (AC10)**
-  - [ ] 0.1 `git fetch origin`; re-read the FLOORS over every branch and worktree; re-check F1–F15; grep the decision log for anything newer that names this row, FR-53 or `-522` F3.
+  - [x] 0.1 (2026-12-29: `origin/main` = the pin, so F1–F15 hold; re-read before Task 1 if it has moved) `git fetch origin`; re-read the FLOORS over every branch and worktree; re-check F1–F15; grep the decision log for anything newer that names this row, FR-53 or `-522` F3.
         Story 13.9 has LANDED (F13). 6.39d (unlanded) holds a migration and a catalog version: check whether it has landed.
-  - [ ] 0.2 Ask BigDev QE1–QE8. If any answer is not A, re-read the whole story for sentences describing A.
-  - [ ] 0.3 Author-commit, ALONE. It names the FR-53 variance (the "disable attribution" arm ⛔ built).
-  - [ ] 0.4 The Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1–PQ5), ALONE. BigDev sends it. ⛔ record it as sent before they say so.
-  - [ ] 0.5 Records: the roster row; a dated line on Row 64 and Row 48 (i); epics 13.6a and PRD FR-53 annotations (⛔ rewrite); a `deferred-work.md` item per thing left (below).
+  - [x] 0.2 (all A) Ask BigDev QE1–QE8. If any answer is not A, re-read the whole story for sentences describing A.
+  - [x] 0.3 (`2026-12-29-721`) Author-commit, ALONE. It names the FR-53 variance (the "disable attribution" arm ⛔ built).
+  - [ ] 0.4 (WRITTEN 2026-12-29, ⛔ sent) The Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1–PQ5), ALONE. BigDev sends it. ⛔ record it as sent before they say so.
+  - [x] 0.5 (Row 83; `13.6a-D1`–`D5`) Records: the roster row; a dated line on Row 64 and Row 48 (i); epics 13.6a and PRD FR-53 annotations (⛔ rewrite); a `deferred-work.md` item per thing left (below).
 - [ ] **Task 1 — the store (AC1, AC3, AC8; I6)**
   - [ ] 1.1 Migration (hand-written, ⛔ `db:generate`): `UNIQUE (pariwar_id, attribution_id)` on `member_attribution`, then `field_worker_reach_checks` — `check_id` uuid PK, `pariwar_id`,
         `field_worker_id`, `attribution_id`, `status` text (`open|withdrawn|checked`), `asked_at` default `now()`, `withdrawn_at`, `checked_at`, `checked_by`, `checked_by_display`, `outcome` text.
@@ -313,3 +292,4 @@ say "check" or "ask", never "report".
 |---|---|---|
 | v1.0 | 2026-12-26 | Created by `bmad-create-story 13.6a` on its own worktree at `7afcfc473`. Found: an officer sees a member's full number only to arrange an identity check, so "an officer looks" has no means today (PQ2). Five Panel questions and eight build decisions, all OPEN. ⛔ Panel note written, ⛔ decision, ⛔ code. Not validated by a second pass. |
 | v1.1 | 2026-12-29 | Rebased onto `d13a64aab` (Story 13.9 landed) and validated by `bmad-create-story validate 13.6a`, by reading only; 7 must-fix and 5 smaller, all applied (BigDev: *"all"*). Pin and floors re-taken; PQ1 / PQ2 facts corrected for `-709` / `-710`; a disowned person is refused; "Ask the helpline to start a claim"; the limit of 25 counts only lines whose name shows; check-then-apply; the officers' list in two statements and `mayAsk` in code; `clock_timestamp()`; words after a refusal; the nav count; the worker's code; what PQ1 B would need. PQ1–PQ5 and QE1–QE8 still OPEN. ⛔ Panel note, ⛔ decision, ⛔ code. |
+| v1.2 | 2026-12-29 | Task 0: QE1–QE8 answered, all A, 25 kept (`2026-12-29-721`). The Panel note is written, ⛔ sent; the questions' text moved there; PQ5 is now a confirm of `-578` Q1 A. Roster Row 83, `13.6a-D1`–`D5`, epics and PRD lines. ⛔ Code. |

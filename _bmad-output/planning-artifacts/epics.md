@@ -9695,6 +9695,9 @@ under the field-worker module's rules (worker-scoped, one Pariwar, ⛔ member na
 whether it is ever built is the Panel's (`-554` item 9), carried with this row to its create-story. A flag never changes anyone's credit by
 itself (Story 13.6's assistive-not-auto-punitive invariant).
 
+> **2026-12-29** (Story 13.6a, [`2026-12-29-721`](../../.decision-log.md#decision-2026-12-29-721), author-commit): the story is written (v1.2) and its build decisions are answered. ⛔ Built.
+> The Panel's five questions, the credit arm among them, are in `trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (⛔ sent). Go-live: roster Row 83.
+
 ### Story 13.7: `<InviteShareSheet>` with v1 Caps + FR-87 v1-M Promotion + No-Dark-Pattern-Virality Invariant `[SURFACE]`
 
 As Sushil after my first confirmed contribution,

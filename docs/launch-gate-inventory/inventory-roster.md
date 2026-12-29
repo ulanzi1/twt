@@ -1088,6 +1088,7 @@ observes these.
   - **2026-12-24 — Story 13.6's keys confirm RULED, [Decision 2026-12-24-630](../../.decision-log.md#decision-2026-12-24-630) Q4 A** (Trustee-ratified, DR + KB). Leg **(i)**: 13.6's CONTRIBUTION is DISCHARGED — `field_worker.read_signals` and `field_worker.review_signal` confirmed as built (`district_admin` of the worker's current district, `pariwar_admin`). The leg's other rows are unchanged.
   - **2026-12-24 — clarification, Story 13.6's code review round 1 (the 2026-12-24 lines above stay as written).** Story 6.22d has LANDED (Row 75's dated line): the catalog bump for Story 13.6's two keys is 76 → 77 and 111 → 113 keys (`PERMISSION_CATALOG_VERSION = 77` on this branch, pinned to 113 keys by `permissions.test.ts`), not 72 → 73 / 107 → 109 — the "76 → 77 if 6.22d lands first" branch of the 2026-12-24 line on Story 13.6's keys is the one that happened. The confirm of these two keys is the line just above (`-630` Q4 A).
   - **2026-12-29 — Story 13.9, leg (i): ONE more key, `field_worker.self_register`** (a worker starts a registration), ruled with the story's questions ([Decision 2026-12-29-709](../../.decision-log.md#decision-2026-12-29-709) Q3 A, Trustee-ratified). In the code's catalog and the worker's own bundle (⛔ given to anybody else); its go-live is Row 78.
+  - **2026-12-29 — Story 13.6a (Task 0.5), leg (i), under [Decision 2026-12-29-721](../../.decision-log.md#decision-2026-12-29-721) item 5.** The leg stays ⏳ OPEN: three more keys are planned, ⛔ minted yet: `field_worker.self_ask_reach_check` (`field_worker`, at `self`), `field_worker.read_reach_checks` and `field_worker.close_reach_check` (`pariwar_admin`; `super_admin` by the catalog). Their confirm is Q1 of `trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (⛔ sent). Go-live is Row 83.
 
 ## Row 49 — Story 13.1b: a newly approved field worker's code by text can go live (decision-authored, `-450`)
 
@@ -2221,6 +2222,7 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-11 — the BUILD of [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581)'s removed-person line: Story 13.3f REOPENED (v1.13, Task 6), on `story/13-3f-field-worker-joining-checklist` (⛔ landed; an observation of what is built).** A person the Trust has removed carries "Membership: no longer a member" (⛔ the reason, who, when) and no days-left; the erased line is never marked. It stays behind the same switch `field_worker_people_list`. Device pass run afterwards on Pixel_9 (story v1.14; TalkBack not run, `-568`). Whether leg (a)'s counsel answer needs to cover this disclosure remains BigDev's call.
   - **2026-12-11 — Story 13.3f LANDED on `main` (PR #390, `34f18d46..eeecc568`, `scripts/land.sh 390`; `main`'s own `ci.yml` run 48826316331: success, 42/42): the checklist, the five identity words, the fee's days left, three home counts and the removed-person line (`-581`) are on `main`, ⛔ live.** The people list stays behind `field_worker_people_list`, default OFF, every degraded path closed. This is a merge, not a go-live: leg (a)'s counsel answer, (b), (d) and (e) are unchanged and OPEN; whether (a) must cover the removed-person disclosure remains BigDev's call. Not a go-live fact: an observation.
   - **2026-12-29 — Story 13.9 BUILT on its branch (⛔ landed): the worker's app gains "Registrations you started"** (a pointer, ⛔ a new leg). Hidden while Row 78's switch is off. The worker reads back names and which parts are filled, never what they hold; a person who disowns the worker leaves their people list and counts.
+  - **2026-12-29 — Story 13.6a (Task 0.5), under [Decision 2026-12-29-721](../../.decision-log.md#decision-2026-12-29-721) (a pointer, ⛔ a new leg; ⛔ built).** The worker's people list will gain a button, *"Cannot reach this person"*, behind the same switch `field_worker_people_list`; its go-live is Row 83.
 
 ---
 
@@ -2928,3 +2930,27 @@ a production build, the browser console (⛔ captured), the member app.
   ⭐ *Dated 2026-12-29* ([`-716`](../../.decision-log.md#decision-2026-12-29-716), Trustee-ratified): while a finding that a nominee took part stands, a nominee claimant it names gets no answer text; one not yet cleared gets it only after staff have said they are not that person. ⚠ On a refused request with no appeal and no other request, staff cannot record that, so the text waits, perhaps for ever. The note did not tell the Panel this.
   ⭐ *Dated 2026-12-29* ([`-717`](../../.decision-log.md#decision-2026-12-29-717), Trustee-ratified): staff will be able to record it on a refused request too, built by row `6-45-staff-say-who-a-person-is-on-a-refused-request` (backlog). ⛔ A closure criterion of this row.
   - **2026-12-29 — (a) MET:** Story 6.42 LANDED on `main` (PR #438, `aac556bb4..f05139941`; `main` run `52507740531`, 53/53 on attempt 2). (b)–(e) ⏳ OPEN; ⛔ no text goes out while the template ids are unset.
+
+---
+
+## Row 83 — Story 13.6a: a field worker can mark a real person as not reachable (decision-authored, `-721`)
+
+> **Appended 2026-12-29 by Story 13.6a (Task 0.5)** under [Decision 2026-12-29-721](../../.decision-log.md#decision-2026-12-29-721) (author-commit, BigDev) — the next free row after 82, re-read on every
+> worktree 2026-12-29; the later lander renumbers. It blocks no build and no merge: nothing is in production.
+
+### Row 83 — `field-worker-reach-checks-live`
+
+- **gate_name:** ⛔ a field worker marks a real person as not reachable, and ⛔ an officer is shown that person's line (*"People who cannot be reached"*), in production, until (a), (b) and (c) are met.
+- **architecture_source_line:** N/A — **decision-authored**: [`-721`](../../.decision-log.md#decision-2026-12-29-721), under [`-628`](../../.decision-log.md#decision-2026-12-24-628) item 9 and [`-059`](../../.decision-log.md#decision-2026-06-21-059) amendment B (3).
+- **owner:** Trustee Panel (gate — (a), (b)); BigDev — (c).
+- **support:** row `13-6a-field-worker-marks-a-person-unreachable`; the Panel note `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (WRITTEN, ⛔ sent).
+- **closure_criteria:** ALL THREE, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the Panel's answers to the note's Q1 to Q5 recorded, AND every answer that needs a build has a ROW.
+  **(b)** ⏳ OPEN — the Panel's confirm of the three keys (the note's Q1; Row 48 (i)).
+  **(c)** ⏳ OPEN — Row 64's legs for row `13-3b` met: the same switch, `field_worker_people_list`, shows the list and the button.
+- **target_date:** before the switch `field_worker_people_list` is turned on for a real Pariwar once Story 13.6a is on `main` (relative-to-fact).
+- **current_status:** `open` — (a)–(c) ⏳ OPEN at creation.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a), (b) the Panel's ruling on the note, then a row per build it needs; (c) Row 64.
+- **notes:** ⚠ the button has ⛔ switch of its own: turning the people list on turns it on too. A line changes nothing about the member, the worker or anyone's credit.

@@ -1839,6 +1839,8 @@ Seen working (attested by screenshot, UI hierarchy, the TalkBack log and the `me
     bank date is matched against the receipt's STORED UTR (Story 6.39a N3), so a member whose stored UTR is the wrong one cannot be
     matched — the Panel's PQ2 (the note's Q2). The item above is kept as written; its trigger stands for whichever row first needs the
     true UTR.
+  - **2026-12-29 — Story 6.39d covers a YEARLY fee, ⛔ the joining fee.** A family's wrong number for a yearly fee is met by a second entry (staff may enter the right one, and any entry made after the lapse can be
+    matched). A wrong number on the JOINING payment still cannot be corrected. The item stays open for that.
 
 ---
 
@@ -17723,6 +17725,7 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   approval needs a passing membership check, and the last appeal step is a Pariwar Admin's today. Owner: BigDev. **Trigger:** before the first fee-required flip in any Pariwar (roster Row 59 leg (h)).
   - 2026-12-26 — IN PROGRESS in Story 6.39c (story file v1.6; the Panel ruled its open edges, `2026-12-26-656`). A renewal entered after the death is row `6-39d` (`2026-12-26-657`). ⛔ Closed until they land.
   - 2026-12-27 — Story 6.39c LANDED on `main` (PR #427): a claim is now checked for a lapse at the day of death. **Stays OPEN**, as the line above says, until row `6-39d` lands too.
+  - 2026-12-29 — row `6-39d` is BUILT on its branch (⛔ landed). ⛔ Closed until it lands.
 - **3.17a-D2 — an old grace end can survive a fee-optional period.** The nightly run ends a grace when the fee is made optional again (3.17a AC10). If that failed on EVERY night of the
   period — or the member is reported dead or removed, whom the Panel left as they are (`-643`, cost accepted) — the old end still stands at the next flip and they can lapse on the
   first night. Nothing detects it (the "required since" reader was withdrawn, `-641` item 2). Owner: BigDev. **Trigger:** a Pariwar that went required → optional is about to be made required again.
@@ -18117,3 +18120,11 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **An old refusal or "Approved" line can stand beside a later question** [apps/admin/src/modules/pool-fixed-amount/WaitingChange.tsx]. A refusal of an earlier press is not dropped when the next question is opened; an earlier "Approved" comes back at the second press — deferred: low, and `f00033349`'s parent did the same in both.
 - **A lost approval, then another trustee approves the same change: the question goes with no words** [apps/admin/src/modules/pool-fixed-amount/WaitingChange.tsx] — deferred: the page cannot tell it from their own approval having landed; the history names who approved.
 - **After a lost first-amount send, "another change is waiting" or "not a trustee" is said instead of "we do not know"**, and a second, different send that fails says nothing of the first [apps/admin/src/modules/pool-fixed-amount/ChangeForm.tsx] — deferred: needs two events before the page is read again.
+
+## Story 6.39d — left open at the end of the build (2026-12-29, on `story/6-39d-bank-date-for-a-renewal-entered-after-the-death`)
+
+- **6.39d-D1 — two late payments, only one can be confirmed for a claim.** A member who paid two years ahead, neither payment entered before the death, and who needs both to reach the day of death, stays lapsed. RULED so (`2026-12-29-719` item 3, narrowing `-588` item 2). Building the other
+  way needs more than one live bank record per claim, and the approval gate compares one. Owner: BigDev. Trigger: such a family.
+- **6.39d-D2 — in the second round two staff lines pull apart.** The console's gate line still says to deny the claim with the reason "Membership lapsed before the death" while the new note under the lapse says to ask the finance officer first. Both are approved words, and nobody is made to look first (`-718`,
+  DL8). Seen in the browser pass. Owner: BigDev. Trigger: a claim refused before the bank statement was looked at, or the next change to these words.
+- **6.39d-D3 — the same request id sent for a second claim of the SAME deceased member, with the same number, is answered "saved" rather than refused.** The stored payment names the member, not the claim, and the answer is true: the number is on record for them. Forms make a new id each time. Owner: NONE. Trigger: none expected.

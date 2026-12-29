@@ -4810,6 +4810,9 @@ member is dead, and by whom; which year the payment covers; what happens to a tr
 > ⭐ **2026-12-29 — story file written** (`bmad-create-story 6.39d`, ledger `2026-12-29b`): `_bmad-output/implementation-artifacts/6-39d-bank-date-for-a-renewal-entered-after-the-death.md` (v1.0, `ready-for-dev`; AC1–AC8 are there). In brief, as PROPOSED for BigDev at its Task 0.2: the finance officer's existing act also works for a
 > payment entered after the lapse; the lapse check counts it for the year it buys and the three months after; staff may enter the payment number a family gives once a claim is filed, because the app hides the fee cards from then on. One Panel question (a trustee said no, then the bank shows the member had paid), which holds the first fee-required flip, ⛔ the build. ⛔ Validated yet. ⛔ Built yet.
 
+> ⭐ **2026-12-29 — BUILT** on `story/6-39d-bank-date-for-a-renewal-entered-after-the-death` (row `review`; ⛔ landed yet), to [`-718`](../../.decision-log.md#decision-2026-12-29-718) (the build decisions and the staff words) and [`-719`](../../.decision-log.md#decision-2026-12-29-719) (Trustee-ratified: the bank's date
+> counts even after a trustee's no; the 90 days run from when the paid time ran out; one late payment can count for a claim). Migration `0267`; one permission key, `claim.enter_renewal_reference`. Left open: `6.39d-D1`.
+
 ### Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused `[SURFACE]`
 
 > ⚠ **Added 2026-12-01** — row `6-40-family-appeal-card-and-claimant-identity` (`backlog`) minted by author-commit

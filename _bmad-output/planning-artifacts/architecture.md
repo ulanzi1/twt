@@ -1340,6 +1340,10 @@ transition does not retroactively invalidate a filed claim.
 > replays the member's events up to the START of the day of death (Indian calendar), payments included; whatever happened on that day counts as after the death. A lapse, a payment or a restore written later changes nothing. The claim door is unchanged: a lapsed member's claim can be filed, so
 > that it can be refused and appealed. The other uses of "at filing time" (grace, pool, validity) stand.
 
+> **2026-12-29 (Story 6.39d, [`-656`](../../.decision-log.md#decision-2026-12-26-656) item 12 and [`-719`](../../.decision-log.md#decision-2026-12-29-719), Trustee-ratified; built on its branch, ⛔ landed yet):** one exception to "written later changes nothing". A yearly fee ENTERED on the
+> day of death or later is judged by the date the Trust's bank statement shows it arrived, when a finance officer has recorded that date and it is before the day of death. It buys the year it would have bought: if that year and the three months after it reach the
+> death, the membership had not lapsed; if they do not, the 90 days for an exception count from the later of the recorded lapse and the day the paid time ran out. One payment per claim. No member event and no payment is rewritten: the check names the bank record it used.
+
 **Audit-log emission (Cross-Cutting #2).** Every member-state transition
 emits a structured event with `from_state`, `to_state`, `trigger`, `actor`
 (`member`, `system`, `trustee`), `timestamp`, and `pariwar_id`.

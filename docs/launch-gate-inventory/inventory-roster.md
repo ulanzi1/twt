@@ -1565,6 +1565,7 @@ observes these.
   - **2026-12-29 — Story 6.39d, Task 0.4 ([`-718`](../../.decision-log.md#decision-2026-12-29-718)):** leg **(i)** stays ⏳ OPEN and also waits for the Panel's answers to the three questions of `trustee-panel-routing-note-2026-12-29-6-39d-a-yearly-fee-entered-after-the-death.md` (SENT by BigDev the same day, ⛔ ruled), and for the code to reflect them: whether the bank's date
     counts after a trustee's no; from which day the 90 days for an exception run; whether two late payments may count. Row `7-24` (16-character numbers) has landed, so a fee paid by NEFT can be entered and matched.
     **Later the same day ([`-719`](../../.decision-log.md#decision-2026-12-29-719), Trustee-ratified):** the three questions are ANSWERED, A, A, A. Leg **(i)** stays ⏳ OPEN for the landing of row `6-39d`, with the code reflecting them.
+    **Later still the same day:** row `6-39d` is BUILT on its branch to those answers (`review`, ⛔ landed). Leg **(i)** stays ⏳ OPEN until it lands.
 
 ### Row 60 — `joining-wait-claim-check`
 

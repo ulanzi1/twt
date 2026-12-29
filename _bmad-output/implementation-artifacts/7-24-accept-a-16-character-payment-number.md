@@ -140,6 +140,9 @@ now included** (F6)
 **AC7 - The PDF's side, and the check of a list.** Where the reader asks "is there a number in this text" (`holdsPaymentNumber`, `numbersIn`), a 16-character number counts
 **when the text, or the line of the payment it stands beside, says NEFT**, and not otherwise (F12). A file or a staff list that is accepted today, with a bank's own 16-character
 id beside UPI payments, is still accepted, with the same numbers and no new doubt. ⛔ The rule of `-689` does not change.
+**Exception (code review 2026-12-29; BigDev chose to accept it):** a PDF whose UPI numbers stand on their own lines with such an id wrapped below each, and a NEFT
+payment beside one of those ids, is not read (`not_proved ambiguous`) and goes to staff, who type its list. Before, it was read, with no number for the NEFT
+payment. Nothing shows whose a wrapped word is, and `-689` does not let the reader guess. Inside the cost of DL3 (`-713`). No unlocked sample stops reading.
 
 **AC8 - From the member to Verified.** A member types their NEFT number in small letters, the family's CSV shows it in capitals, and the matcher confirms them. A trustee who
 confirms a case on a line with a 16-character number records the LINE's number, without `utrFromMember`, so nobody else can be confirmed on that deposit.
@@ -209,6 +212,24 @@ confirms a case on a line with a 16-character number records the LINE's number, 
       the box is the only thing on the screen after the UPI app: DL4 changes that); ADR-0033 addendum; `staff-bank-statement-list.md` if a word
       changes; `deferred-work.md`; the ledger. Row 81 (j) gets its MET line only at landing.
 - [x] **Task 11 - Full checks** (green 2026-12-29), then a PR (⏳ not opened: BigDev, "do not open PR"; nothing is pushed): `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on :5433.
+
+### Review Findings
+
+Code review 2026-12-29 of `642003de7` against `aac556bb4` (Blind Hunter, Edge Case Hunter, Acceptance Auditor). Triaged: 0 decision-needed, 5 patch, 2 defer, 10 dismissed.
+The first three were reproduced on made-up lines and files, old reader beside new. All five patches were applied, then the fix diff was reviewed by the same three
+layers before any commit: the two PDF fixes were wrong and were taken out again, so one finding is now a decision and one stays as it is.
+
+- [x] [Review][Decision] HIGH (AC7), ACCEPTED (BigDev, 2026-12-29: the file goes to staff; AC7 carries the exception): one NEFT payment makes a UPI PDF with a bank's own 16-character ids unreadable. UPI numbers on their own lines, such an id wrapped below each, plus one NEFT payment: `table@1` reads it, `table@2` answers `not_proved ambiguous`; without the NEFT payment it reads. It fails safe (a person looks). The fix tried (skip such an id beside a payment that shows its own number) also skipped the member's number when the bank's id stood on the NEFT line and the number wrapped below, and the BANK'S id was saved: nothing says whose a wrapped word is (`-689`). [packages/bank-parsers/src/pdf-rows.ts:393]
+- [x] [Review][Patch] MEDIUM: a bank's own 16-character id in the reference column was saved as the payment number. FIXED: a column number that nothing right after the channel word confirms, beside a DIFFERENT 16-character word in the text of a NEFT line (each line by itself, and joined), is `two` (the 12-digit column of the completion note too); on a UPI or IMPS line (the first of UPI, IMPS and NEFT, in the narration or on the whole line) a 16-character word never hides a 12-digit number. [packages/bank-parsers/src/payment-number.ts]
+- [x] [Review][Patch] LOW, NOT FIXED: a PDF whose number stands whole on its line, with "NEFT" only on a wrapped line, is refused (`table@1` read it with no number). The fix (count the word from the wrapped line) let a bank's id in the reference column "prove" the side and be saved. It fails safe. [packages/bank-parsers/src/pdf-rows.ts:410]
+- [x] [Review][Patch] LOW: two doors had no test for the new forms. ADDED: small letters in a staff list (red without `.toUpperCase()`); the admin page sends a 16-character, a small-letter and a `0000…` reference. [apps/api/tests/integration/reconciliation/statement-lists.spec.ts] [apps/admin/tests/fee-bank-dates.test.tsx]
+- [x] [Review][Patch] LOW (Task 10, DL4): the UX specification's "Return — the UTR paste" still said the screen after the UPI app is a single text field. FIXED. [_bmad-output/planning-artifacts/ux-design-specification.md:981]
+- [x] [Review][Defer] The pay screen says "use the account details above" and shows no box when the intent answers `account_not_found` or `accounts_not_collected` [apps/mobile/app/(contribution)/pay.tsx:561] — deferred, pre-existing
+- [x] [Review][Defer] The one retry after a stale reference does not load the account details again, so a number can be recorded against a new drive while the old family's account is on screen [apps/mobile/app/(contribution)/pay.tsx:311] — deferred, pre-existing on the UPI path; a family with no UPI ID now reaches it too
+
+Left as they are after the fix review (each goes to a person, never a wrong number): a NEFT line with a bank's own id in its text now goes to staff even when the
+reference column is right; so does one whose narration holds a 22-character number broken after its sixteenth character, or a name starting "Upi" BEFORE the word
+NEFT beside a 12-digit account number.
 
 ## Dev Notes
 
@@ -343,6 +364,7 @@ Claude Opus 5.6 (claude-opus-5-6)
 - `apps/api/tests/integration/claims/fee-bank-date.spec.ts`
 - `apps/api/tests/integration/reconciliation/review-decision-guards.spec.ts`
 - `apps/api/tests/integration/reconciliation/statement-end-to-end.spec.ts`
+- `apps/api/tests/integration/reconciliation/statement-lists.spec.ts`
 - `apps/api/tests/integration/reconciliation/upload-core.spec.ts`
 - `apps/api/tests/integration/vyawastha-shulk/confirm-restores.spec.ts`
 - `apps/api/tests/unit/payment-contribution.test.ts`
@@ -395,3 +417,4 @@ Claude Opus 5.6 (claude-opus-5-6)
 | 2026-12-29 | 1.1 | Validated; ten points applied. A 16-character word counts only beside NEFT (AC7, F12). DL3 stricter: no channel word also goes to staff (F13). The endless spinner on the pay screen (F14). Mobile tests are mounted. The old patterns are deleted. DL1 to DL6 still proposed, not answered. |
 | 2026-12-29 | 1.2 | DL1 to DL6 answered, all A, W1 to W5 as written (`2026-12-29-713`). |
 | 2026-12-29 | 2.0 | Built: Tasks 0 to 11. One rule and one saved form; the reader `table@2`; the number box for everyone who can pay; the fee screens say what is wrong. Emulator, browsers, all 16 real samples and the full checks done. Status review; no PR opened. |
+| 2026-12-29 | 2.1 | Code review: a bank's id is no longer saved on a NEFT or UPI line; two doors got tests; one UX paragraph. AC7 has one accepted exception (a PDF goes to staff). Two PDF fixes tried and taken out. Status stays review until landed. |

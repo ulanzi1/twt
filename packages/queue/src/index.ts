@@ -495,6 +495,19 @@ export const QUEUE_NAMES = {
    */
   CLAIM_SUSPICION_NOTICE_SMS: 'claim.suspicion.notice.sms',
   /**
+   * The ANSWER TEXT sweep (Story 6.42; `2026-12-28-699`) — daily 10:00 IST. It finds every answer on a request for support (approved, refused, its
+   * review answered) with ⛔ FINISHED notice row, records a refusal on suspicion as skipped (it has its own texts), checks the DLT / helpline /
+   * gateway config (a gap HOLDS: ⛔ enqueued, an in-flight row parked) and enqueues one CLAIM_ANSWER_NOTICE_SMS child per answer. ⛔ It decides
+   * nothing. Job class C.
+   */
+  CLAIM_ANSWER_NOTICE_SWEEP: 'claim.answer.notice.sweep',
+  /**
+   * ONE answer text (Story 6.42). It re-checks the config, then under the CLAIM-ROW lock re-checks the answer, resolves the claimant and claims the
+   * notice row; after the COMMIT it decrypts and sends the DLT SMS. It throws ONLY on a transient failure. The table's UNIQUE is the dedup. The
+   * payload carries a claim id and an event's position, ⛔ never a number or a name. Job class B.
+   */
+  CLAIM_ANSWER_NOTICE_SMS: 'claim.answer.notice.sms',
+  /**
    * The NEIGHBOURS' TEXT sweep (Story 6.27c, AC2–AC5b; `2026-10-10-311` PM1–PM5, PM16) — daily 10:30 IST, its OWN queue. It checks
    * the config per Pariwar FIRST (the gateway, the app-link base, the LIVE questionnaire with ⛔ question awaiting counsel, the
    * template id of the Pariwar's language, the helpline — a gap enqueues and begins ⛔ nothing: one end-of-run alarm), parks a

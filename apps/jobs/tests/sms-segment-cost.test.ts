@@ -24,6 +24,7 @@ import { CONTRIBUTION_LOOP_I18N_NAMESPACE } from '@twt/contracts';
 import { DEFAULT_LOCALE, formatCurrency, t, type Locale } from '@twt/i18n';
 import { describe, expect, it } from 'vitest';
 
+import { renderClaimAnswerSms } from '../src/scheduler/claim-answer-sms-templates.js';
 import { renderContributionSms, smsPoolLabel } from '../src/scheduler/contribution-sms-templates.js';
 import { renderFieldWorkerCodeSms } from '../src/scheduler/field-worker-code-sms-templates.js';
 import { renderRegistrationDraftSms } from '../src/scheduler/registration-draft-sms-templates.js';
@@ -275,5 +276,19 @@ describe('the text of a started registration (Story 13.9)', () => {
     expect([...renderRegistrationDraftSms(locale, ['', ''])].length).toBe(fixed);
     expect(parts('अ'.repeat(30))).toBe(3);
     expect(parts('अ'.repeat(60))).toBe(4);
+  });
+});
+
+// Story 6.42 — templates 29 and 30. Both Unicode: a member's name may be in Devanagari.
+describe('the answer text (Story 6.42)', () => {
+  it.each([
+    ['hi', 127, 168],
+    ['en', 123, 164],
+  ] as const)('%s: %i characters with a 19-letter name (2 parts), %i with one of 60 (3 parts)', (locale, typical, longest) => {
+    const length = (name: string): number =>
+      [...renderClaimAnswerSms(locale, { member1: name.slice(0, 30), member2: name.slice(30), helpline: '1800123456' })].length;
+    expect(length('अ'.repeat(19))).toBe(typical);
+    expect(length('अ'.repeat(60))).toBe(longest);
+    expect([typical, longest].map((n) => Math.ceil(n / 67))).toEqual([2, 3]);
   });
 });

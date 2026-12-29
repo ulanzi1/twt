@@ -34,6 +34,10 @@ BigDev, 2026-11-06, verbatim: *"Trust will be registered. It's not yet registere
 **real** sends of Story 13.9, and are gated on **`inventory-roster.md` Row 78** (`field-worker-registration-drafts-live`), ALL of it. ⛔ **Do not provision the ids of 27–28 until Row 78 says so.**
 Unset, a due row ends `error` and alarms; it never sends later. The API refuses to start a registration until `REGISTRATION_DRAFT_SMS_READY` is on — set it together with the ids. ⛔ Built yet.
 
+⭐ *Dated note, 2026-12-29 (Story 6.42, [`-699`](../../.decision-log.md#decision-2026-12-28-699), [`-711`](../../.decision-log.md#decision-2026-12-29-711)):* **templates 29–30** (one text to a family when there is an answer on its request) gate the
+**real** sends of Story 6.42, and are gated on **`inventory-roster.md` Row 82** (`claim-answer-text-live`), ALL of it. ⛔ **Do not provision the ids of 29–30 until Row 82 says so.**
+Unset, the daily sweep HOLDS: nothing is sent, no new row is written, and every answer still due is sent once both ids are set.
+
 **Why it is started early:** DLT content-template registration has an external lead time, per template, per locale. Hindi is Unicode — a
 shorter per-segment length.
 
@@ -60,7 +64,7 @@ shorter per-segment length.
   R1; the pre-flight passes a GSM-7 text on a UNICODE template with the logged note `sms_type_unicode_for_gsm7`). Templates 8, 10 and 12
   carry the same name variables and stay Normal as before — an OPEN question (roster Row 32 (d); `deferred-work.md`). ⚠ *Dated note,
   2026-10-28 (Story 5.8b, [`-415`](../../.decision-log.md#decision-2026-10-28-415) FS15 (a)):* **template 24 (en) is Unicode too**, like 14 — its family-name values may be
-  Devanagari — so 23 AND 24 are both Unicode. *Dated note, 2026-11-06 (Story 13.1b):* template 25 (hi) is Unicode and template 26 (en) is Normal: its only variable is digits. *Dated note, 2026-12-26 (Story 13.9):* templates 27 AND 28 are both Unicode, like 23–24: the worker's name may be Devanagari; (4) mark the version
+  Devanagari — so 23 AND 24 are both Unicode. *Dated note, 2026-11-06 (Story 13.1b):* template 25 (hi) is Unicode and template 26 (en) is Normal: its only variable is digits. *Dated note, 2026-12-26 (Story 13.9):* templates 27 AND 28 are both Unicode, like 23–24: the worker's name may be Devanagari (*dated note, 2026-12-29, Story 6.42:* templates 29 AND 30 are both Unicode too, like 14 and 23–24: the member's name may be Devanagari); (4) mark the version
   **default**; (5) leave MSG91's URL shortener OFF and put the app-link domain on its *"Skip URL"* list (the adapter also sends
   `short_url` "0"); (6) put MSG91's OWN template id (24 characters, ⛔ the DLT TE id) into the template's config key — ⚠ for the
   two OTP templates (15, 16) only, until row 6-37b (delivery reports) is `done`: ⛔ a claim-text id (1–14) is set before then, even
@@ -99,6 +103,8 @@ shorter per-segment length.
   helpline number left 11–14 to make room for the second box (`-379` Q2 A). **Templates 23–24** (Story 5.8b, dated 2026-10-28):
   *"`-180` Q1: the family's full name on the cycle-open SMS; the name needs two boxes (`-379` Q1 A's shape, extended to this text by
   `2026-10-28-414` Q2 A)"* — the pool name is the first variable, the two name boxes the second and third.
+  **Templates 29–30** (Story 6.42, dated 2026-12-29): *"the text says that there is an answer and ⛔ what it is, so calling the helpline is the only thing a family that asked by phone can do —
+  `2026-12-28-699` Q1 A; the name needs two boxes (`-379` Q1 A's shape)"*.
 - **⛔ Two variables side by side** — separated only by a space, a comma or other punctuation — unless both are alphanumeric. Templates
   7–14 put the two name boxes side by side with NOTHING between them — both alphanumeric, so allowed (`checkDltTemplateShape` agrees); whether
   the operator's scrubber and MSG91 accept it (and a value that begins or ends with a space) is roster Row 30 (d) — ⛔ insert a separator:
@@ -108,6 +114,7 @@ shorter per-segment length.
   re-derived 2026-10-22 with the checker's own arithmetic for Story 6.37e's two 30-letter boxes). Templates 23–24: 24 (en) at 48.3 %,
   23 (hi) at 48.9 % (the real `checkDltTemplateShape` on Story 5.8b's words, 2026-10-27; re-run on the registry at Story 5.8b Task 7). Templates 25–26 (Story 13.1b, dated 2026-11-06): 94–95 %, one variable of six digits.
   Templates 27–28 (Story 13.9, dated 2026-12-26): 27 (hi) 71.7 %, 28 (en) 70.6 %; two name boxes side by side, both alphanumeric (the real `checkDltTemplateShape`, no problem found).
+  Templates 29–30 (Story 6.42, dated 2026-12-29): 29 (hi) 56.9 %, 30 (en) 55.9 % (the real `checkDltTemplateShape`, no problem found). 30 ends `… helpline <variable>.`, as 8 and 10 do (Row 30 (d)'s question below).
 - **⛔ Another type for `{member}` / `{date}`** — the claim texts' words are ratified; a type that needs a different text (a date type, a
   shorter name) is a text change and goes back through the §0 gate.
   ⚠ *Dated note, 2026-10-22 (row 6-37e, [`2026-10-22-377`](../../.decision-log.md#decision-2026-10-22-377)):* the shorter name form for an over-long name (`-359` / `-362` B —
@@ -163,6 +170,8 @@ by the alert SMS rung; provisioning `sms.dlt.template_id.<category>` still does 
 | 26 | A newly approved field worker's code (`-442`, `-450`) | en | 13.1b | `sms.dlt.template_id.field_worker.code.en` | 1 numeric (attribution code, ≤ 6) | TWT: you are approved as a field worker. Your code is ##code##. Give this code to the teachers you introduce. |
 | 27 | A field worker started a registration for you (`-522` D2 A, `-661`) | hi | 13.9 | `sms.dlt.template_id.field_worker.registration_started.hi` | 1 alphanumeric (worker name — first part, ≤ 30) · 2 alphanumeric (worker name — second part, ≤ 30) | TWT: फील्ड वर्कर ##worker1####worker2## ने आपका रजिस्ट्रेशन शुरू किया है। इसे पूरा करने या मना करने के लिए इसी नंबर से TWT ऐप खोलें। 30 दिन में पूरा न होने पर हटा दिया जाएगा। |
 | 28 | A field worker started a registration for you (`-522` D2 A, `-661`) | en | 13.9 | `sms.dlt.template_id.field_worker.registration_started.en` | 1 alphanumeric (worker name — first part, ≤ 30) · 2 alphanumeric (worker name — second part, ≤ 30) | TWT: field worker ##worker1####worker2## started a registration for you. Open the TWT app with this number to finish or refuse it. Deleted in 30 days if not finished. |
+| 29 | There is an answer on a request for support: approved, refused, or its review answered (`-699` Q1 A, Q2 A) | hi | 6.42 | `sms.dlt.template_id.claim_answer_notice.hi` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | ##member1####member2## के लिए किए गए सहायता के अनुरोध पर हमारा उत्तर आ गया है। कृपया ऐप खोलें या हेल्पलाइन ##helpline## पर कॉल करें। |
+| 30 | There is an answer on a request for support: approved, refused, or its review answered (`-699` Q1 A, Q2 A) | en | 6.42 | `sms.dlt.template_id.claim_answer_notice.en` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | There is an answer on the request for support for ##member1####member2##. Please open the app or call the helpline ##helpline##. |
 
 ⚠ A template registered before the wording is final must be re-registered if a word changes: the send must match the registered text
 exactly. ⭐ **Templates 1–4's wording is now written (Story 6.19b, 2026-09-30)** — below; ⭐ **5–6's too (Story 6.19d, 2026-10-03)** — below them;
@@ -174,6 +183,7 @@ their wording is the section after 17–22's.
 
 ⭐ *Dated note, 2026-11-06 (Story 13.1b):* templates **25–26** (a newly approved field worker's code, `-450`) were added after 24, Hindi first, as every pair since 13–14.
 ⭐ *Dated note, 2026-12-26 (Story 13.9):* templates **27–28** (a field worker started a registration for you, `-661`) were added after 26, Hindi first.
+⭐ *Dated note, 2026-12-29 (Story 6.42):* templates **29–30** (there is an answer on a request for support, `-699`) were added after 28, Hindi first.
 
 ## The wording of templates 1–4 (Story 6.19b — the text to register)
 
@@ -391,13 +401,28 @@ Pariwar's default; it is ⛔ texted in the other. ⛔ Built yet: the copy keys a
 | 27 | TWT: फील्ड वर्कर {#var#}{#var#} ने आपका रजिस्ट्रेशन शुरू किया है। इसे पूरा करने या मना करने के लिए इसी नंबर से TWT ऐप खोलें। 30 दिन में पूरा न होने पर हटा दिया जाएगा। |
 | 28 | TWT: field worker {#var#}{#var#} started a registration for you. Open the TWT app with this number to finish or refuse it. Deleted in 30 days if not finished. |
 
+## The wording of templates 29–30 (Story 6.42 — the text to register)
+
+⛔ **Do not provision the ids of 29–30 until roster Row 82 (`claim-answer-text-live`) says so** — set BOTH ids together, each only after the operator confirms that template's
+approval (`-349` decision 1): one missing id holds both languages.
+
+ONE text each time a request for support is approved or refused, and when a review is answered. ⭐ The same words for every answer, and ⭐ **BOTH languages are the Trustee Panel's**
+([`-699`](../../.decision-log.md#decision-2026-12-28-699) Q1 A, Q2 A; who gets it in two rare cases, [`-712`](../../.decision-log.md#decision-2026-12-29-712)). It says that there is an answer, ⛔ what it is:
+⛔ an outcome, a reason, an amount, a date or a claim number. The member's name in the two 30-letter boxes of 7–14, by `smsMemberName`'s rule. The language is the claim contact record's own.
+In MSG91 (setup step (3)): **29 and 30 both Unicode**. Its test (`claim-answer-sms-templates.test.ts`) proves the real `t()` renders EXACTLY the text below.
+
+| # | Registered text |
+|---|---|
+| 29 | {#var#}{#var#} के लिए किए गए सहायता के अनुरोध पर हमारा उत्तर आ गया है। कृपया ऐप खोलें या हेल्पलाइन {#var#} पर कॉल करें। |
+| 30 | There is an answer on the request for support for {#var#}{#var#}. Please open the app or call the helpline {#var#}. |
+
 ## The per-Pariwar helpline number (D33(b), `-269` §5)
 
 | Config key | Holds | Unset ⇒ |
 |---|---|---|
 | `sms.claim_correction.helpline_number.<pariwarId>` (the Pariwar's id, lower-case) | that Pariwar's helpline number, as printed in the SMS | **that Pariwar's** sends fail closed (`error` + alarm) — ⛔ never another Pariwar's number, ⛔ never a default |
 
-⚠ *Dated note, 2026-10-22 (Story 6.37e code review round 2, P4; [`-379`](../../.decision-log.md#decision-2026-10-22-379) Q2 A, `-380` decision 6):* "as printed in the SMS" is true of templates 1–10 ONLY — templates 11–14 no longer print the number (the appeal-date text says *"Please call the helpline."*; the neighbours' text *"…, or call us."*). The key is STILL required for their sends (`-380` decision 6): a missing key fails CLOSED in the shared send core — the sweep and the child check the config first, so no once-ever slot is spent — although no number would be printed. Provision it for every Pariwar, as for 1–10.
+⚠ *Dated note, 2026-10-22 (Story 6.37e code review round 2, P4; [`-379`](../../.decision-log.md#decision-2026-10-22-379) Q2 A, `-380` decision 6):* "as printed in the SMS" is true of templates 1–10 ONLY — templates 11–14 no longer print the number (the appeal-date text says *"Please call the helpline."*; the neighbours' text *"…, or call us."*). The key is STILL required for their sends (`-380` decision 6): a missing key fails CLOSED in the shared send core — the sweep and the child check the config first, so no once-ever slot is spent — although no number would be printed. Provision it for every Pariwar, as for 1–10. *Dated note, 2026-12-29 (Story 6.42):* templates 29–30 print it too.
 
 ⭐ **The helpline is a callback-number variable (cbn) — write it DIGITS ONLY** (Story 6.34, `2026-10-12-322` C1): toll-free `1800` /
 `1860` + digits (8–13 in all); a landline `0` + STD code + number; a mobile `91` + 10 digits — ⛔ `+`, ⛔ spaces, ⛔ dashes (a country code
@@ -482,6 +507,10 @@ real registry by its own `it` in `sms-segment-cost.test.ts`. ⚠ The per-segment
 characters (hi) and 144 (en): **3 segments** with a name of up to 30 letters, **4** with one of 60 (212 / 204 characters; 67 per part). COMPUTED from the words, ⛔ pinned: Story 13.9 Task 6 adds the
 `it` to `sms-segment-cost.test.ts`. The Trust bears it. Its category (Transactional or Service) is ⛔ assumed: the person has no relationship with the Trust yet (roster Rows 49 (a) and 78 (d)).
 
+⭐ **There is an answer (templates 29–30, Story 6.42 — dated 2026-12-29):** ONE DLT SMS per answer on a request: most requests get one; a refusal that is reviewed and then approved gets three.
+Both Unicode. With a 19-character name and a 10-digit helpline number: 29 (hi) is 127 characters, 30 (en) is 123 — **2 segments** each; with a 60-character name 168 and 164 — **3** each
+(67 per part). PINNED in `sms-segment-cost.test.ts`. ⚠ Delivery is at-least-once (a crash after a gateway accept may send a second; recorded). The Trust bears it.
+
 ## URL whitelisting (Story 6.30, -312 AL3)
 
 ⭐ Since 1 Oct 2024 (TRAI) an SMS carrying a URL that is ⛔ not whitelisted against the sender's header is REJECTED. Only the FIXED part of
@@ -514,11 +543,12 @@ When STPL / SmartPing rejects a template or asks for different words:
 |---|---|---|
 | 7–14, English | the Trustee Panel's, verbatim | The proposed new words go back to the Panel through a routing note BEFORE the template's id is set. Nothing is sent with words the Panel has not seen. (A standing delegation — registering the nearest accepted wording and reporting afterwards — is not in place; it is raised with the first such case, `-349` decision 4.) |
 | 1–6, 15–16, English | the author's | The author re-words it to DLT's requirement and re-registers it. |
-| every Hindi text | the author's, under a review row | The author re-words it; the new Hindi goes back through its review row (Rows 20, 21, 23, 28) before it is re-registered. |
+| every Hindi text (⛔ 29: the Panel's, see its row) | the author's, under a review row | The author re-words it; the new Hindi goes back through its review row (Rows 20, 21, 23, 28) before it is re-registered. |
 | 17–22, English and Hindi | the author's; en + hi reviewed by BigDev 2026-10-23 | A rejection goes back to the author, who re-words it to DLT's requirement; the new words go back through roster Row 40 (b) (a changed word re-opens the review) before it is re-registered. |
 | 23–24, English and Hindi | BigDev's words (the pool-open words reviewed 2026-10-23), ⛔ the Panel's — the Panel ruled that the text is sent (`-414`), ⛔ its words | A rejection goes back to BigDev, who re-words it to DLT's requirement; the new Hindi goes back through Row 43 (b) before it is re-registered. A change that drops or splits the family's name goes back through the §0 gate (`-180` Q1). |
 | 25–26, English and Hindi | BigDev's (`-450` Q-2), ⛔ the Panel's | A rejection goes back to BigDev, who re-words it to DLT's requirement; the new Hindi goes back through roster Row 49 (b) before it is re-registered. No claim flow depends on it: until an approved id is set the by-hand read stands. |
 | 27–28, English and Hindi | BigDev's (`-661`), ⛔ the Panel's — the Panel ruled that the text is sent, that it names the worker and that it says 30 days (`-522` D2 A), ⛔ its words | A rejection goes back to BigDev, who re-words it to DLT's requirement and reads the new Hindi (Row 78 (e)) before it is re-registered. A change that drops the worker's name or the 30 days goes back through the §0 gate. Until an approved id is set no registration can be started for someone. |
+| **29–30, English AND Hindi** | the Trustee Panel's, verbatim, in BOTH languages (`2026-12-28-699`) | The proposed new words, in either language, go back to the Panel through a routing note BEFORE the template's id is set. Nothing is sent with words the Panel has not seen. ⛔ The author re-words neither. |
 
 In every case: record the rejection, the new words and the approval in the Record below, update the wording section above and the
 copy in `packages/i18n/locales/{en,hi}/` to the approved words, and set the id only after the operator confirms the approval.
@@ -542,3 +572,4 @@ copy in `packages/i18n/locales/{en,hi}/` to the approved words, and set the id o
 | 2026-10-28 | 23–24 | Segment figures PINNED from the real registry (Story 5.8b Task 7): 24 (en) 174 with a Latin or a Devanagari family name, 23 (hi) 176 — 3 Unicode parts each at the longest values; 114–126 (2 parts) at typical values. The cost paragraph above says so. ⛔ Not submitted — Row 43 | Story 5.8b | `apps/jobs/tests/sms-segment-cost.test.ts` |
 | 2026-11-06 | 25–26 | ⭐ Wording, the typed slot (numeric `code` ≤ 6), config keys `sms.dlt.template_id.field_worker.code.<locale>`, the MSG91 form, the cost line (26: 107 characters, 1 part; 25: 118 characters, 2 parts) and a rejection row written (Story 13.1b; BigDev's words, `-450` Q-2). ⛔ Not submitted: BigDev, 2026-11-06, *"Trust will be registered. It's not yet registered."* | Story 13.1b | `field-worker-code-sms-templates.ts`; roster Row 49 |
 | 2026-12-26 | 27–28 | ⭐ Wording, the two typed slots (alphanumeric `worker1` / `worker2` ≤ 30 each), config keys `sms.dlt.template_id.field_worker.registration_started.<locale>`, the MSG91 form, the fixed shares, the cost line (3 parts, 4 at the longest name) and a rejection row written (Story 13.9 Task 0.5; BigDev's words, `-661`). ⛔ Submitted: the Trust is ⛔ registered yet | Story 13.9 | registry file with Task 6; roster Row 78 |
+| 2026-12-29 | 29–30 | ⭐ Wording (the Panel's, both languages, `-699`), the typed slots (alphanumeric `member1` / `member2` ≤ 30 each · cbn `helpline` ≤ 14), config keys `sms.dlt.template_id.claim_answer_notice.<locale>`, the MSG91 form, the fixed shares, the three-variable justification, the cost line (2 parts, 3 at the longest name) and a rejection row written (Story 6.42). ⛔ Submitted: the Trust is ⛔ registered yet | Story 6.42 | `claim-answer-sms-templates.ts`; roster Row 82 |

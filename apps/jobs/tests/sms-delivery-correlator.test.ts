@@ -141,8 +141,8 @@ describe('DR6 — the matching rule, row by row (AC6)', () => {
     }
   });
 
-  it('row 4 — `sn` / `pm` / (Story 5.11b) `as` / (Story 13.1b) `fw` / (Story 13.9) `rd` rows have ⛔ purpose and are SMS; a `ce` row is an SMS only as `family_sms` or (Story 6.37c) `ladder_sms`', async () => {
-    for (const kind of ['sn', 'pm', 'as', 'fw', 'rd']) {
+  it('row 4 — `sn` / `pm` / (Story 5.11b) `as` / (Story 13.1b) `fw` / (Story 13.9) `rd` / (Story 6.42) `an` rows have ⛔ purpose and are SMS; a `ce` row is an SMS only as `family_sms` or (Story 6.37c) `ladder_sms`', async () => {
+    for (const kind of ['sn', 'pm', 'as', 'fw', 'rd', 'an']) {
       expect(await decideSmsReport(claimed({ crqid: `${kind}${HEX}` }), T0, lookupOf(send({ purpose: null })))).toMatchObject({ matchState: 'matched' });
     }
     expect(await decideSmsReport(claimed({ crqid: `ce${HEX}` }), T0, lookupOf(send()))).toMatchObject({ matchState: 'matched' });

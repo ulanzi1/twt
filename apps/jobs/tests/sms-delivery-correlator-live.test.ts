@@ -30,7 +30,7 @@ const H72 = 72 * 60;
 const rid = () => randomUUID().replace(/-/g, '').slice(0, 24);
 const hex = (uuid: string) => uuid.replace(/-/g, '');
 
-type Kind = 'cr' | 'ce' | 'sn' | 'pm' | 'as' | 'fw' | 'rd';
+type Kind = 'cr' | 'ce' | 'sn' | 'pm' | 'as' | 'fw' | 'rd' | 'an';
 const TABLE: Record<Kind, { table: string; id: string }> = {
   cr: { table: 'claim_correction_reminders', id: 'reminder_id' },
   ce: { table: 'claim_certificate_reminders', id: 'reminder_id' },
@@ -42,6 +42,8 @@ const TABLE: Record<Kind, { table: string; id: string }> = {
   fw: { table: 'field_worker_code_sms_sends', id: 'send_id' },
   // Story 13.9 — the registration draft's SMS send record (0265).
   rd: { table: 'registration_draft_sms_sends', id: 'send_id' },
+  // Story 6.42 — the answer notice record (0266).
+  an: { table: 'claim_answer_notices', id: 'notice_id' },
 };
 
 describe.skipIf(!hasDatabase)('Story 6.37b — the SMS delivery-report correlator (live DB, own-committing)', { timeout: 60_000 }, () => {
@@ -154,6 +156,14 @@ describe.skipIf(!hasDatabase)('Story 6.37b — the SMS delivery-report correlato
           `INSERT INTO claim_suspicion_notices (pariwar_id, claim_case_id, purpose, outcome, provider_message_id, claimed_at, claimed_by_job, updated_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING notice_id`,
           [pariwarId, ctx.claimCaseId, purpose, outcome, pmid, attempting ? T0 : null, attempting ? 'job' : null, updatedAt],
+        )
+      ).rows[0]!.notice_id;
+    } else if (kind === 'an') {
+      id = (
+        await pool.query<{ notice_id: string }>(
+          `INSERT INTO claim_answer_notices (pariwar_id, claim_case_id, answer_event_version, outcome, provider_message_id, claimed_at, claimed_by_job, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING notice_id`,
+          [pariwarId, ctx.claimCaseId, slot, outcome, pmid, attempting ? T0 : null, attempting ? 'job' : null, updatedAt],
         )
       ).rows[0]!.notice_id;
     } else {
@@ -569,17 +579,18 @@ describe.skipIf(!hasDatabase)('Story 6.37b — the SMS delivery-report correlato
       expect(await scopedDeliveries('rd', id, OTHER_PARIWAR)).toEqual([]);
     });
 
-    it('(8) ⭐ each kind MATCHED — the cr reminder, the cr closure notice, ce, sn, pm — readable under its OWN Pariwar only', async () => {
+    it('(8) ⭐ each kind MATCHED — the cr reminder, the cr closure notice, ce, sn, pm, (Story 6.42) an — readable under its OWN Pariwar only', async () => {
       const rows = [
         { kind: 'cr' as const, id: await sendRow('cr') },
         { kind: 'cr' as const, id: await sendRow('cr', { purpose: 'closure_notice' }) },
         { kind: 'ce' as const, id: await sendRow('ce') },
         { kind: 'sn' as const, id: await sendRow('sn') },
         { kind: 'pm' as const, id: await sendRow('pm', { pariwarId: OTHER_PARIWAR }) },
+        { kind: 'an' as const, id: await sendRow('an') },
       ];
       for (const r of rows) await inbox({ crqid: `${r.kind}${hex(r.id)}`, requestId: (await pmidOf(r.kind, r.id))!, status: '1' });
       const { summary } = await tick(at(1));
-      expect(summary.settled['matched:delivered']).toBe(5);
+      expect(summary.settled['matched:delivered']).toBe(6);
       for (const r of rows) {
         const pid = r.kind === 'pm' ? OTHER_PARIWAR : PARIWAR;
         const other = r.kind === 'pm' ? PARIWAR : OTHER_PARIWAR;
@@ -849,6 +860,8 @@ describe.skipIf(!hasDatabase)('Story 6.37b — the SMS delivery-report correlato
         { kind: 'fw' as const, id: await sendRow('fw', { outcome: 'attempting' }) },
         { kind: 'rd' as const, id: await sendRow('rd') },
         { kind: 'rd' as const, id: await sendRow('rd', { outcome: 'attempting' }) },
+        { kind: 'an' as const, id: await sendRow('an') },
+        { kind: 'an' as const, id: await sendRow('an', { outcome: 'attempting' }) },
       ];
       const snapshot = async () => {
         const out: string[] = [];
@@ -872,7 +885,7 @@ describe.skipIf(!hasDatabase)('Story 6.37b — the SMS delivery-report correlato
         if ('delivered_at' in row) expect(row.delivered_at).toBeNull();
       }
       const writes = rec.statements.filter((s) =>
-        /\b(UPDATE|INSERT\s+INTO|DELETE\s+FROM)\s+(claim_(correction_reminders|certificate_reminders|suspicion_notices|peer_mesh_pings)|alert_sms_sends|field_worker_code_sms_sends|registration_draft_sms_sends)\b/i.test(s),
+        /\b(UPDATE|INSERT\s+INTO|DELETE\s+FROM)\s+(claim_(correction_reminders|certificate_reminders|suspicion_notices|answer_notices|peer_mesh_pings)|alert_sms_sends|field_worker_code_sms_sends|registration_draft_sms_sends)\b/i.test(s),
       );
       expect(writes).toEqual([]);
       expect(rec.statements.some((s) => /FROM claim_correction_reminders WHERE reminder_id/.test(s))).toBe(true); // it DID read
@@ -894,6 +907,7 @@ describe.skipIf(!hasDatabase)('Story 6.37b — the SMS delivery-report correlato
       silent.push({ kind: 'as', id: await sendRow('as', { updatedAt: hoursAgo(49) }) }); // Story 5.11b (FS22)
       silent.push({ kind: 'fw', id: await sendRow('fw', { updatedAt: hoursAgo(49) }) }); // Story 13.1b (AC9)
       silent.push({ kind: 'rd', id: await sendRow('rd', { updatedAt: hoursAgo(49) }) }); // Story 13.9
+      silent.push({ kind: 'an', id: await sendRow('an', { updatedAt: hoursAgo(49) }) }); // Story 6.42
       // ⛔ counted:
       const reported = await sendRow('cr', { updatedAt: hoursAgo(50) });
       await inbox({ crqid: `cr${hex(reported)}`, status: '0' }); // ANY report carrying its CRQID (even an unmatched one)
@@ -919,6 +933,12 @@ describe.skipIf(!hasDatabase)('Story 6.37b — the SMS delivery-report correlato
       await sendRow('rd', { outcome: 'error', updatedAt: hoursAgo(49) });
       const rdReported = await sendRow('rd', { updatedAt: hoursAgo(50) });
       await inbox({ crqid: `rd${hex(rdReported)}`, status: '0' });
+      // Story 6.42 — the `an` subquery's OWN exclusions.
+      await sendRow('an', { updatedAt: hoursAgo(47) });
+      await sendRow('an', { updatedAt: hoursAgo(24 * 8) });
+      await sendRow('an', { outcome: 'error', updatedAt: hoursAgo(49) });
+      const anReported = await sendRow('an', { updatedAt: hoursAgo(50) });
+      await inbox({ crqid: `an${hex(anReported)}`, status: '0' });
       const asDelivered = await sendRow('as', { updatedAt: hoursAgo(60) });
       await smsDelivery.upsertSmsSendDelivery(pool, {
         pariwarId: PARIWAR,
@@ -945,10 +965,10 @@ describe.skipIf(!hasDatabase)('Story 6.37b — the SMS delivery-report correlato
       const alarms: string[] = [];
       const lines: string[] = [];
       const out = await runSmsDeliverySilenceCheck({ pool, now: () => NOW, onAlarm: (m) => alarms.push(m), log: (m) => lines.push(m) });
-      expect(out.silent).toEqual({ cr: 2, ce: 1, sn: 1, pm: 1, as: 1, fw: 1, rd: 1 });
+      expect(out.silent).toEqual({ cr: 2, ce: 1, sn: 1, pm: 1, as: 1, fw: 1, rd: 1, an: 1 });
       expect(alarms).toHaveLength(1); // EXACTLY the silence alarm — the `afterEach` leaves no stale `attempting` row to add another
-      expect(alarms[0]).toContain('sms_report.silence:8');
-      expect(alarms[0]).toContain('cr 2, ce 1, sn 1, pm 1, as 1, fw 1, rd 1');
+      expect(alarms[0]).toContain('sms_report.silence:9');
+      expect(alarms[0]).toContain('cr 2, ce 1, sn 1, pm 1, as 1, fw 1, rd 1, an 1');
       for (const s of silent) expect(alarms[0]).not.toContain(hex(s.id));
       expect(lines).toHaveLength(1);
     });

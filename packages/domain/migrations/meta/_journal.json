@@ -1849,6 +1849,13 @@
       "when": 1798286880000,
       "tag": "0265_registration-drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1798286940000,
+      "tag": "0266_claim-answer-notices",
+      "breakpoints": true
     }
   ]
 }

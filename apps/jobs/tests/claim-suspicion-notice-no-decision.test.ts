@@ -32,6 +32,11 @@ const NOTICE_MODULES = [
   'packages/domain/src/claim/suspicion-notice.ts',
   // Story 6.37e (Task 1.2) — a module of the notice path that 6.37e owns, ⛔ a called helper (`peer-mesh-sms-templates.ts` stays off).
   'apps/jobs/src/scheduler/sms-member-name.ts',
+  // Story 6.42 (DL12) — the name steps moved out of the suspicion child; and the answer text's own modules, under the SAME fence.
+  'apps/jobs/src/scheduler/claim-sms-deceased-name.ts',
+  'apps/jobs/src/scheduler/claim-answer-notices.ts',
+  'apps/jobs/src/scheduler/claim-answer-sms-templates.ts',
+  'packages/domain/src/claim/answer-notice.ts',
 ] as const;
 
 /** Every writer that DECIDES (or asks for a decision on) a claim, every claim-event emitter, and 6.24a's writers. */
@@ -169,6 +174,8 @@ describe('⛔ invariant 7 — the suspicion notices call ⛔ decision writer and
   it('⭐ POSITIVE CONTROL — the fence is ⛔ vacuous: the child references its claiming transaction, and a writer planted into each REAL module IS caught', () => {
     expect(stripComments(read('apps/jobs/src/scheduler/claim-suspicion-notices.ts'))).toContain('beginSuspicionNotice(');
     expect(stripComments(read('packages/domain/src/claim/suspicion-notice.ts'))).toContain('export async function beginSuspicionNotice(');
+    expect(stripComments(read('apps/jobs/src/scheduler/claim-answer-notices.ts'))).toContain('beginAnswerNotice(');
+    expect(stripComments(read('packages/domain/src/claim/answer-notice.ts'))).toContain('export async function beginAnswerNotice(');
     // ONE plant per form — and each must be caught BY ITS OWN pattern (⛔ incidentally by another).
     const plants: readonly (readonly [string, string])[] = [
       ['closeClaimsHeldBySuspicionAppeal', 'await claim.closeClaimsHeldBySuspicionAppeal(client, input);'],

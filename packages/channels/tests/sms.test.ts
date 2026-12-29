@@ -602,8 +602,8 @@ describe('createSmsAppClient — local refusals, ⛔ request (6.37 AC4; MG4, MG8
     },
   );
 
-  it('6.37b DR3 / DR11 — every kind in the grammar is sent, an OTP `ot…`, (Story 5.11b) an alert SMS `as…`, (Story 13.1b) a worker’s code SMS `fw…` and (Story 13.9) a registration draft’s `rd…` included', async () => {
-    for (const kind of ['cr', 'ce', 'sn', 'pm', 'as', 'fw', 'rd', 'ot']) {
+  it('6.37b DR3 / DR11 — every kind in the grammar is sent, an OTP `ot…`, (Story 5.11b) an alert SMS `as…`, (Story 13.1b) a worker’s code SMS `fw…` (Story 13.9) a registration draft’s `rd…` and (Story 6.42) an answer text’s `an…` included', async () => {
+    for (const kind of ['cr', 'ce', 'sn', 'pm', 'as', 'fw', 'rd', 'an', 'ot']) {
       const fetchImpl = answering(200, { type: 'success', message: 'abc' });
       const correlationId = `${kind}${CRQID.slice(2)}`;
       await createSmsAppClient(config, fetchImpl).messaging().send({ ...message, correlationId });

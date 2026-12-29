@@ -184,6 +184,8 @@ describe.skipIf(!hasDatabase)('sms_send_deliveries — migration 0167 + RLS poli
     ['sms_send_deliveries_send_kind_check', { send_kind: 'fx' }, { send_kind: 'fw' }],
     // Story 13.9 (0265) — a registration draft's SMS send's record.
     ['sms_send_deliveries_send_kind_check', { send_kind: 'dr' }, { send_kind: 'rd' }],
+    // Story 6.42 (0266) — an answer text's record.
+    ['sms_send_deliveries_send_kind_check', { send_kind: 'na' }, { send_kind: 'an' }],
     ['sms_send_deliveries_delivery_state_check', { delivery_state: 'intermediate' }, { delivery_state: 'undelivered' }],
     ['sms_send_deliveries_request_id_check', { request_id: 'a-b' }, { request_id: 'A'.repeat(64) }],
     ['sms_send_deliveries_status_code_check', { status_code: '1000' }, { status_code: '25' }],

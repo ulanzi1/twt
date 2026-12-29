@@ -31,23 +31,13 @@
 //   shortened form, else the over-long name goes on and the core refuses it, as before) → the recipient's number → its keyed
 //   hash → the send → compare-and-set.
 //   It throws ONLY on a transient failure (pg-boss retries the SAME job, which re-claims its own row at once) — plus, Story 6.37e,
-//   `smsMemberName`'s fixed-message throw for an empty or whitespace-only name: a caller bug, unreachable today (the guard just
+//   `smsMemberName`'s (called by `claim-sms-deceased-name.ts`, Story 6.42) fixed-message throw for an empty or whitespace-only name: a caller bug, unreachable today (the guard just
 //   above turns `''` into `no_target`), and NOT transient — a retry would throw again until pg-boss gives up (`2026-10-22-380` d2).
 // ⚠ AT-LEAST-ONCE (6.19b's): a timeout or crash after a gateway accept may produce a second text — `attempt_count` /
 // `first_detail` record it. ⛔ NOTHING here writes a claim decision, event or state (invariant 7, AC9b).
 // ⛔ No number, name or address in a payload, a log line or an alarm — ids only.
 
-import {
-  claim as claimDomain,
-  encryption,
-  ids,
-  kyc as kycDomain,
-  member as memberDomain,
-  notifications,
-  schema,
-  withPariwarScope,
-  type Db,
-} from '@twt/domain';
+import { claim as claimDomain, ids, schema, withPariwarScope, type Db } from '@twt/domain';
 import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
@@ -65,8 +55,8 @@ import {
   type ClaimCorrectionReminderDeps,
 } from './claim-correction-reminders.js';
 import { claimCorrectionHelplineConfigKey } from './claim-correction-sms-templates.js';
+import { deceasedNameForSms, readDeceasedNameMode, type DeceasedNameMode } from './claim-sms-deceased-name.js';
 import { helplineNotCallbackNumberWarning, sendClaimDltSms, smsPreflightGap } from './claim-dlt-sms-send.js';
-import { smsMemberName } from './sms-member-name.js';
 import {
   SUSPICION_NOTICE_SMS_TEMPLATES,
   formatAppealUntil,
@@ -116,7 +106,7 @@ function alarmOf(deps: ClaimSuspicionNoticeDeps): (m: string) => void {
 }
 
 const ALARM_SAMPLE_IDS = 5;
-function sampleIds(list: readonly string[]): string {
+export function sampleIds(list: readonly string[]): string {
   const shown = list.slice(0, ALARM_SAMPLE_IDS).join(', ');
   return list.length > ALARM_SAMPLE_IDS ? `${shown} (+${String(list.length - ALARM_SAMPLE_IDS)} more)` : shown;
 }
@@ -124,7 +114,7 @@ function sampleIds(list: readonly string[]): string {
 // ── RB12 — the config check (the sweep's, and the child's race guard) ────────────────────────────────────────────
 
 /** A config value that is SET (⛔ null, ⛔ blank) — with the value (6.37: the pre-flight reads the id). ANY Secret Manager fault — known or transient — is a gap. */
-async function configSet(
+export async function configSet(
   deps: ClaimSuspicionNoticeDeps,
   key: string,
 ): Promise<{ readonly state: 'set'; readonly value: string } | { readonly state: 'missing' } | { readonly state: 'fault' }> {
@@ -154,7 +144,7 @@ async function purposeConfigGap(deps: ClaimSuspicionNoticeDeps, purpose: Purpose
 }
 
 /** The Pariwar's helpline number (6.19's per-Pariwar key, RF11) — `null` when set, else the gap. */
-async function helplineGap(deps: ClaimSuspicionNoticeDeps, pariwarId: string): Promise<string | null> {
+export async function helplineGap(deps: ClaimSuspicionNoticeDeps, pariwarId: string): Promise<string | null> {
   const { state } = await configSet(deps, claimCorrectionHelplineConfigKey(pariwarId));
   if (state === 'fault') return 'config:secret_manager';
   if (state === 'missing') return 'config:helpline_number_missing';
@@ -378,9 +368,9 @@ export async function runSuspicionNoticeChild(
   }
 
   // RB5 — the name mode, read ONCE in its OWN scope tx, BEFORE the claiming transaction (⛔ a catch inside that one).
-  let mode: Awaited<ReturnType<typeof kycDomain.resolvePublicNamePresentationMode>>;
+  let mode: DeceasedNameMode;
   try {
-    mode = await withPariwarScope(deps.pool, pariwarId, (db: Db) => kycDomain.resolvePublicNamePresentationMode(db, pariwarId));
+    mode = await readDeceasedNameMode(deps, pariwarId);
   } catch {
     alarm(`[jobs] claim-suspicion-notice: the name-mode read failed for the ${tag} — retrying`);
     throw new ClaimCorrectionTransientError(`[jobs] claim-suspicion-notice: transient mode_read_failed for claim ${p.claimCaseId}`);
@@ -438,22 +428,11 @@ export async function runSuspicionNoticeChild(
   // rework (`2026-10-22-379` Q1 A): the name WHOLE when it fits 60, else the Panel's shortened form, across the two boxes; a name
   // that STILL does not fit goes on UNCHANGED as `member1` (`member2` empty) and the send core refuses it before any send
   // (`value_too_long` + alarm — "no text, as today — the family's text raises an alarm"; `2026-10-22-380` decision 5).
-  const profile = (await db((d) => kycDomain.getMemberKycProfile(d, pariwarId, begun.deceasedMemberId))) as
-    | Awaited<ReturnType<typeof kycDomain.getMemberKycProfile>>
-    | undefined;
-  if (!profile || profile.nameCiphertext === null) return noTarget(claimDomain.suspicionNoticeDetail({ kind: 'name', reason: 'none' }));
-  let storedName: string;
-  try {
-    storedName = await encryption.decryptKycField(profile.nameCiphertext, pariwarId, deps.encryption);
-  } catch {
-    return transient(claimDomain.suspicionNoticeDetail({ kind: 'pre_send', fault: 'decrypt_failed:kyc' }));
-  }
-  if (storedName === memberDomain.ANONYMIZED_SENTINEL) return noTarget(claimDomain.suspicionNoticeDetail({ kind: 'name', reason: 'erased' }));
-  const member = notifications.resolveMemberFacingDeceasedName(mode, storedName);
-  if (member === '') return noTarget(claimDomain.suspicionNoticeDetail({ kind: 'name', reason: 'unresolvable' }));
-  const chosen = smsMemberName(member);
+  const name = await deceasedNameForSms(deps, { pariwarId, deceasedMemberId: begun.deceasedMemberId, mode });
+  if (name.kind === 'no_name') return noTarget(claimDomain.suspicionNoticeDetail({ kind: 'name', reason: name.reason }));
+  if (name.kind === 'decrypt_failed') return transient(claimDomain.suspicionNoticeDetail({ kind: 'pre_send', fault: 'decrypt_failed:kyc' }));
   // ⭐ ONE pair feeds BOTH `render` and `values` (MG3 refuses a values / body mismatch).
-  const [member1, member2] = chosen.kind === 'too_long' ? [member, ''] : chosen.boxes;
+  const { member1, member2 } = name;
 
   // The recipient's number (null / the erasure sentinel / ⛔ a valid Indian mobile ⇒ `no_target`).
   let e164: string | null;

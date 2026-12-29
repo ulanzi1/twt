@@ -75,12 +75,13 @@ describe('parseSmsCorrelationId', () => {
     expect(isSmsCorrelationId(value)).toBe(false);
   });
 
-  it('accepts exactly the grammar ^(cr|ce|sn|pm|as|fw|rd|ot)[0-9a-f]{32}$ (Story 5.11b — `as`, the alert SMS; Story 13.1b — `fw`, a worker’s code SMS; Story 13.9 — `rd`, a registration draft’s SMS)', () => {
-    expect(SMS_CORRELATION_ID_PATTERN.source).toBe('^(cr|ce|sn|pm|as|fw|rd|ot)[0-9a-f]{32}$');
+  it('accepts exactly the grammar ^(cr|ce|sn|pm|as|fw|rd|an|ot)[0-9a-f]{32}$ (Story 5.11b — `as`, the alert SMS; Story 13.1b — `fw`, a worker’s code SMS; Story 13.9 — `rd`, a registration draft’s SMS; Story 6.42 — `an`, an answer text)', () => {
+    expect(SMS_CORRELATION_ID_PATTERN.source).toBe('^(cr|ce|sn|pm|as|fw|rd|an|ot)[0-9a-f]{32}$');
     expect(isSmsCorrelationId(`ot${HEX}`)).toBe(true);
     expect(parseSmsCorrelationId(`as${HEX}`)).toEqual({ kind: 'as', rowId: ROW.toLowerCase() });
     expect(parseSmsCorrelationId(`fw${HEX}`)).toEqual({ kind: 'fw', rowId: ROW.toLowerCase() });
     expect(parseSmsCorrelationId(`rd${HEX}`)).toEqual({ kind: 'rd', rowId: ROW.toLowerCase() });
+    expect(parseSmsCorrelationId(`an${HEX}`)).toEqual({ kind: 'an', rowId: ROW.toLowerCase() });
   });
 });
 

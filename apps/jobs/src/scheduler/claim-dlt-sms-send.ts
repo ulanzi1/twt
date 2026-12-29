@@ -147,10 +147,10 @@ export interface ClaimDltSmsInput {
 }
 
 /**
- * The send-row kinds a CLAIM text may carry (6.37b DR3) — the four claim tables'. ⛔ The OTP's `ot`, ⛔ (Story 5.11b) the alert
+ * The send-row kinds a CLAIM text may carry (6.37b DR3; `an` Story 6.42) — the five claim tables'. ⛔ The OTP's `ot`, ⛔ (Story 5.11b) the alert
  * SMS's `as`: the claim wrapper keeps this list; the generic {@link sendPreparedDltSms} admits every send-row kind.
  */
-const CLAIM_SEND_ROW_KINDS = ['cr', 'ce', 'sn', 'pm'] as const satisfies readonly smsDelivery.SmsSendRowKind[];
+const CLAIM_SEND_ROW_KINDS = ['cr', 'ce', 'sn', 'pm', 'an'] as const satisfies readonly smsDelivery.SmsSendRowKind[];
 
 /** Every send-row kind (Story 5.11b FS17 — the generic path): the grammar's kinds but the OTP's `ot`. */
 const SEND_ROW_KINDS: readonly string[] = smsDelivery.SMS_CORRELATION_KINDS.filter((k) => k !== 'ot');

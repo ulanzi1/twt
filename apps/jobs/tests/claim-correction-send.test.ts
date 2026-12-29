@@ -703,7 +703,7 @@ describe('⭐ Story 6.37b — DR3 / T22: the CRQID is the send row\'s own id, va
   const HEX = ROW.replace(/-/g, '');
 
   it('the core puts `<kind><row hex>` on the message the provider sends — every row kind', async () => {
-    for (const kind of ['cr', 'ce', 'sn', 'pm'] as const) {
+    for (const kind of ['cr', 'ce', 'sn', 'pm', 'an'] as const) {
       const c = client(() => Promise.resolve('gw'));
       expect(await sendClaimDltSms({ smsAppClient: c, resolveConfig: config() }, coreInput({ correlation: { kind, rowId: ROW } }))).toMatchObject({
         outcome: 'accepted',

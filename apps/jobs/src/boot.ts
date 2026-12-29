@@ -175,6 +175,7 @@ import {
 import { registerContactLadderWhatsappWorkers } from './scheduler/claim-contact-ladder-whatsapp.js';
 import { enqueuePeerMeshRequestChild, registerClaimPeerMeshRequestWorkers } from './scheduler/claim-peer-mesh-requests.js';
 import { registerClaimPeerMeshWaReminderWorkers } from './scheduler/claim-peer-mesh-wa-reminders.js';
+import { registerClaimAnswerNoticeWorkers } from './scheduler/claim-answer-notices.js';
 import { registerClaimSuspicionNoticeWorkers } from './scheduler/claim-suspicion-notices.js';
 import { registerClaimSuspicionStaffEmailWorkers } from './scheduler/claim-suspicion-staff-emails.js';
 import { registerMemorialTakedownApproverEmailWorkers } from './scheduler/memorial-takedown-approver-emails.js';
@@ -1010,6 +1011,10 @@ async function main(): Promise<void> {
     // the separate Hindi human-review gate) — the sweep HOLDS every notice and alarms (RB12). ⛔ Neither ever refuses,
     // closes or approves a claim.
     await registerClaimSuspicionNoticeWorkers(boss, claimCorrectionDeps);
+    // Story 6.42 (`2026-12-28-699`, `2026-12-29-712`) — the ANSWER TEXT: one fixed text to the claimant each time a request is approved, refused or
+    // its review answered. The SAME deps. Its two DLT template ids stay UNSET until roster Row 82 says so: the sweep HOLDS and alarms. ⛔ It decides
+    // nothing.
+    await registerClaimAnswerNoticeWorkers(boss, claimCorrectionDeps);
     // Story 6.27c (AC2–AC5b) — the NEIGHBOURS' TEXT: each of the five chosen for a reported death is texted ONCE, through the SAME
     // shared DLT core (its sibling registry `peer-mesh-sms-templates.ts`), ⛔ never at night, while the claim can still take an answer.
     // The SAME deps + the app-link base, read here and validated every run (`resolveAppLinksOrigin` — R12). Its DLT template ids

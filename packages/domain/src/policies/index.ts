@@ -288,6 +288,8 @@ export * from './claim-warning-approvals-rls.js';
 // Story 6.24b (0151) — the suspicion notice record. Per command; ⛔ no DELETE leg and ⛔ no `FOR ALL`; the UPDATE leg is
 // narrowed by its migration's column grant.
 export * from './claim-suspicion-notice-rls.js';
+// Story 6.42 — the ANSWER NOTICE record (0266).
+export * from './claim-answer-notice-rls.js';
 // Story 6.25 (0152) — the staff email record. Per command; ⛔ no DELETE leg and ⛔ no `FOR ALL`; INSERT and UPDATE narrowed by
 // its migration's column grants.
 export * from './claim-suspicion-staff-email-rls.js';

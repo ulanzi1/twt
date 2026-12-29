@@ -323,7 +323,7 @@ const BOXES = 'apps/jobs/src/scheduler/sms-member-boxes.ts';
  */
 const CALLERS = [
   'apps/jobs/src/scheduler/claim-peer-mesh-requests.ts',
-  'apps/jobs/src/scheduler/claim-suspicion-notices.ts',
+  'apps/jobs/src/scheduler/claim-sms-deceased-name.ts', // Story 6.42 (DL12) — the suspicion notices' name steps, shared with the answer text
   'apps/jobs/src/scheduler/contribution-notify-triggers.ts',
   'apps/jobs/src/scheduler/registration-draft-sms.ts', // Story 13.9 — a field worker's OWN name, by the same rule (TR12)
 ];

@@ -300,5 +300,7 @@
   "peer_request.keep_saved": "Keep my earlier answer",
   "peer_request.leave_anyway": "Leave without saving",
   "peer_request.date_unsaved": "You typed a date but did not save it. Press “Save the date”, or clear it.",
-  "peer_request.date_clear": "Clear the date"
+  "peer_request.date_clear": "Clear the date",
+  "$comment.answer_sms": "Story 6.42 (`2026-12-28-699` Q1 A / Q2 A, Trustee-ratified; `2026-12-29-712`): answer_sms.notice is the one text a family gets each time its request for support is approved or refused, and when a review is answered. The same words for every answer: it says that there is one, not what it is. BOTH languages are the Trustee Panel's words, byte for byte; {member1}{member2} are the deceased member's name in two boxes, {helpline} the Pariwar's helpline number. It must equal the text registered on the DLT sheet (templates 29 and 30); other words go back to the Panel first (`2026-10-17-349`).",
+  "answer_sms.notice": "There is an answer on the request for support for {member1}{member2}. Please open the app or call the helpline {helpline}."
 }

@@ -272,6 +272,8 @@ export * from './claim_warning_approvals.js';
 // Story 6.24b — the SUSPICION NOTICE record (0151): ONE row per (claim, purpose), EVER — the once-ever texts of a `-239`
 // suspicion refusal (RF11 / RF12, `-293` item 1 B). Tenant-isolated; ⛔ no DELETE; ⛔ no number, ⛔ no name.
 export * from './claim_suspicion_notices.js';
+// Story 6.42 — the ANSWER NOTICE record: one row per answer on a request for support (0266).
+export * from './claim_answer_notices.js';
 // Story 6.25 — the STAFF EMAIL record (0152): ONE row per (claim, recipient), EVER — `-262` FQ3 A's email to every Pariwar
 // Admin of a `-239` refusal's Pariwar (`-299` RE5). Tenant-isolated; ⛔ no DELETE; ⛔ no address, ⛔ no name.
 export * from './claim_suspicion_staff_emails.js';

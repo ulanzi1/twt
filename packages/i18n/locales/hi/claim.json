@@ -300,5 +300,7 @@
   "peer_request.keep_saved": "मेरा पिछला उत्तर रखें",
   "peer_request.leave_anyway": "बिना सहेजे बाहर जाएँ",
   "peer_request.date_unsaved": "आपने तारीख लिखी पर सहेजी नहीं। “तारीख सहेजें” दबाएँ, या उसे मिटा दें।",
-  "peer_request.date_clear": "तारीख मिटाएँ"
+  "peer_request.date_clear": "तारीख मिटाएँ",
+  "$comment.answer_sms": "Story 6.42 (`2026-12-28-699` Q1 A / Q2 A, Trustee-ratified; `2026-12-29-712`): answer_sms.notice is the one text a family gets each time its request for support is approved or refused, and when a review is answered. The same words for every answer: it says that there is one, not what it is. BOTH languages are the Trustee Panel's words, byte for byte; {member1}{member2} are the deceased member's name in two boxes, {helpline} the Pariwar's helpline number. It must equal the text registered on the DLT sheet (templates 29 and 30); other words go back to the Panel first (`2026-10-17-349`).",
+  "answer_sms.notice": "{member1}{member2} के लिए किए गए सहायता के अनुरोध पर हमारा उत्तर आ गया है। कृपया ऐप खोलें या हेल्पलाइन {helpline} पर कॉल करें।"
 }

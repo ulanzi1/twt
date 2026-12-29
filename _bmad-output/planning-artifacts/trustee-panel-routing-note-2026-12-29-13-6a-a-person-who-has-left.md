@@ -30,7 +30,7 @@ On 29 December you allowed the officer to see a person's full number, *"only whi
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **They leave the officers' list.** No officer sees them there or sees their number. This is what we have built for now. | A person who left is not called because a worker lost touch. | The worker's question is never answered. The worker is not told why, and their screen does not change. |
+| **A** | **They leave the officers' list.** No officer sees them there or sees their number. This is what we have built for now. | A person who left is not called because a worker lost touch. | The worker's question is never answered. The worker is not told why, and their screen does not change. It still counts toward the worker's 25 open ones, until the person's name leaves the worker's list or the worker takes it back. |
 | **B** | **Nothing changes when they leave.** The officer may see the number and record an answer, as for a member. | A person who left may get a call from the Trust. | The Trust uses a former member's number for a purpose they were never told of. |
 | **C** | **They stay on the list, without the number.** The officer can close the line. | Their number is not shown. | An officer still sees the name of a person who left, and has no way to reach them. A little more to build. |
 
@@ -49,7 +49,7 @@ On 29 December you allowed the officer to see a person's full number, *"only whi
 # How much to trust this note
 
 - **Earlier versions of this question:** none. Our note of 29 December (five questions) did not raise it; a code review found it afterwards.
-- **Corrected in this note:** nothing yet.
+- **Corrected in this note:** option A's cost left out that the line still counts toward the worker's 25; added the same day, before sending.
 - **Still uncertain:** how often this will happen: nothing is live. This question is only about the *"cannot be reached"* list. The worker's own list and the officers' *"Members brought in"* page also show the name of a person who has left, for the same time as before (read from the code, not tried); we have changed neither and ask nothing about them here.
 
 ---

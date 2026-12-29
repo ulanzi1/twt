@@ -310,7 +310,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 - **Beyond the letter of the Tasks, each small:** (1) `people.ts` also empties `reach` when a name comes back `null` after the decrypt: an erasure that races the read is known only there, so I3 in the domain alone would leak the day. (2) `readMemberName` / `mapMemberNameError` are extracted from `brought-in-handlers.ts` for their second reader, unchanged.
   (3) `useShowMore` takes the line to say; its default is 13.6's. (4) Two error codes the ACs do not name: 409 `field_worker.reach_number_unavailable` (no stored number) and 503 `field_worker.audit_unavailable`. (5) The page's address is `/field-workers/not-reached`.
 - **For the reviewer to weigh:** a REFUSED press for the number writes no audit line (AC11 asks for a line per showing; the identity check also records refusals). A withdrawn or suspended member who joined and whose name shows can be marked (QE1 A names only "not removed").
-- The console's English lines are new and BigDev has not read them, except the ones this story quotes. ⛔ New Hindi: the screen readers' labels join an approved line and the name.
+- The console's English lines (`fw.reach.*`, `fw.err.reach*`, `fw.err.auditUnavailable`) were shown to BigDev in full and approved, 2026-12-29: *"All fine"*. A new or changed line goes back to BigDev. ⛔ New Hindi: the screen readers' labels join an approved line and the name.
 - ⛔ Pushed, ⛔ PR. Task 8 is for landing. Migration 0268 or catalog 83 moves if 6.39d lands second or first: re-read at the rebase.
 
 ### File List
@@ -333,3 +333,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | v1.5 | 2026-12-29 | The Panel RULED (`2026-12-29-722`: Q1 B, Q2 A, Q3 A, Q4 A, Q5 A). District Admins of the worker's district also look: AC6, AC8, AC11 and Tasks 2.4, 3.3, 5, 6 amended, Task 3.5 folded in, 7.1b added. The number is built here. FR-53's credit arm is ruled out. OPEN: Task 0.6 (where PQ4 A is built). |
 | v1.6 | 2026-12-29 | PQ4 A is built in this story (BigDev, *"A"*): AC12 and Task 6a added, the jobs login's read grant, AC10's "no jobs login" corrected. Task 0 has nothing open. |
 | v2.0 | 2026-12-29 | BUILT by `bmad-dev-story`: Tasks 1 to 7 done, in-progress -> review. 27 mutants red; browser pass (two engines) and emulator pass (Hindi, 1.0 and 2.0) done, one focus bug found and fixed; the full run green. Task 8 waits for landing. ⛔ Pushed. |
+| v2.1 | 2026-12-29 | The English of the officers' page approved by BigDev (*"All fine"*), no line changed. ⛔ Code. |

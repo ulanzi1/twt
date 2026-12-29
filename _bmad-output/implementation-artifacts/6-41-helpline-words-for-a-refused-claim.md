@@ -3,10 +3,13 @@ baseline_commit: f0a37611a
 ---
 # Story 6.41: The Helpline Can Tell a Family Why Its Request Was Refused, and Prepare One Whose Records Show a Problem
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.1 - 2026-12-29, validated (reading only; the wording check was run on the new lines). v1.0 the same day by bmad-create-story. Worktree `.claude/worktrees/6-41-helpline-words`, branch `story/6-41-helpline-words-for-a-refused-claim`
 (no upstream set: push with an explicit refspec), on `main` = `f0a37611a`. Read from the code; NO tests were run. DL1-DL16 are PROPOSED, not committed.
+
+v1.2 - 2026-12-30: DL1-DL16 APPROVED (`2026-12-30-726`); rebased onto `main` = `a609caeb2` (6.39d, 7.21, 7.24 and 13.6a landed). Decision `-726` is this story's; its ledger goes on at `2026-12-30g`.
+The numbers below are those of v1.1.
 
 NUMBERS (read 2026-12-29 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: highest on any branch `-725` (13.6a) => next free `-726`. `main` itself ends at `-717`.
@@ -188,12 +191,12 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Before any code** (all ACs)
-  - [ ] 0.1 `git fetch origin`; rebase (`main` has moved); re-check the NUMBERS above; `ListAgents` and the other worktrees. Has 6.39d landed? If not, tell BigDev before starting. Files shared with open branches: Dev Notes, *Shared files*.
-  - [ ] 0.2 Put to BigDev in one message: DL1–DL16 with their costs; the Hindi and English of the code's text; the staff sentences (Task 4.5); PQ1, PQ2, PQ3 and where PQ2 is built.
-  - [ ] 0.3 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code.
-  - [ ] 0.4 Write one Panel note for PQ1, PQ2 and PQ3 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads and sends it. The build does not wait.
-  - [ ] 0.5 Write the counsel question `-698` owes (`counsel-question-<date>-6-41-checking-a-caller.md`): may a full PAN, or four Aadhaar digits, be used to check a caller. Blocks nothing here.
+- [x] **Task 0 — Before any code** (all ACs)
+  - [x] 0.1 `git fetch origin`; rebase (`main` has moved); re-check the NUMBERS above; `ListAgents` and the other worktrees. Has 6.39d landed? If not, tell BigDev before starting. Files shared with open branches: Dev Notes, *Shared files*.
+  - [x] 0.2 Put to BigDev in one message: DL1–DL16 with their costs; the Hindi and English of the code's text; the staff sentences (Task 4.5); PQ1, PQ2, PQ3 and where PQ2 is built.
+  - [x] 0.3 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code.
+  - [x] 0.4 Write one Panel note for PQ1, PQ2 and PQ3 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads and sends it. The build does not wait.
+  - [x] 0.5 Write the counsel question `-698` owes (`counsel-question-<date>-6-41-checking-a-caller.md`): may a full PAN, or four Aadhaar digits, be used to check a caller. Blocks nothing here.
 - [ ] **Task 1 — Words and templates** (AC12)
   - [ ] 1.1 The nine keys in both locale files, with a `$comment.` naming `-698`. Append only.
   - [ ] 1.2 `packages/channels/src/otp-sms-template.ts`: widen `OtpIntent` with `helpline_hi` and `helpline_en`; keys `sms.dlt.template_id.otp_helpline.{hi,en}`; `OTP_SLOTS`; `version: 1`. Extend its test's `REGISTERED` table and its list.
@@ -333,11 +336,14 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and text
 - 2026-12-29 (create-story): Ultimate context engine analysis completed - comprehensive developer guide created. Written from the code and the rulings; no test run.
 - 2026-12-29 (create-story, validate): one inline pass, reading only. 11 findings, 5 of them must-fix; BigDev: *"apply all"*. The six new lines equal `-698` in both languages and pass the wording check. No test suite was run.
 
+- 2026-12-30 (dev-story, Task 0): rebased twice, both commits unchanged. BigDev: *"yes to all, hindi is ok, separate row for PQ2"* ⇒ `2026-12-30-726`; PQ2 is row `6-46`. Panel note (PQ1 to PQ3) and counsel question written, ⛔ sent.
+
 ### File List
 
 ## Change Log
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-30 | 1.2 | Dev-story started: `ready-for-dev` → `in-progress`. DL1–DL16, the text and the staff sentences approved (`-726`); PQ2 moved to row `6-46`; the Panel note and the counsel question written |
 | 2026-12-29 | 1.1 | Validated, 11 points applied. Nothing is read before filing when the death already has a refused request (DL10; PQ3 for the Panel); the code is tied to the newest nominee version; two 503 codes; the sixteen-row sheet test; DL9 says when the officer can answer otherwise; row `6-45` in PQ1; numbers; shared files; build after 6.39d. Status unchanged |
 | 2026-12-29 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL16 proposed; PQ1 and PQ2 are the Panel's and do not block |

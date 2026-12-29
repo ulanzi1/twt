@@ -4878,6 +4878,14 @@ As a family that asked for support, I want to see in the app which step my reque
 
 **Ruled:** five steps for every family, from filing to completed, plus *Document needed* (Q2 C); *request for support* / *सहायता का अनुरोध* instead of *claim* (Q3 B); a refused request keeps the screen it has. **Before it is shown to a family:** counsel has reviewed the lines in both languages, and BigDev has read the Hindi. **To settle at create-story:** what a family sees after a won review and a final approval (today still "taken forward again"), and whether the word swap ships with the line or on its own.
 
+### Story 6.46: The Helpline Can Tell a Family That Its Request Was Approved or Closed `[SURFACE]`
+
+> ⚠ **Added 2026-12-30** — row `6-46-helpline-words-for-an-approved-or-closed-request` (`backlog`) minted by author-commit [`-726`](../../.decision-log.md#decision-2026-12-30-726) item 19, found writing Story 6.41. A stub: `bmad-create-story` writes it AFTER the Panel answers Q2 of `trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md`. The text of Story 6.42 is ⛔ switched on before it is `done` (roster Row 82 (e)).
+
+As a family that asked for support by phone, I want the helpline to tell me that my request was approved, or why it was closed, so that the text that told me to call leads to an answer.
+
+**The Panel's:** who may hear it, and the words for a closed request. **To settle at create-story:** the code of Story 6.41 is reused.
+
 ## Epic 7: Pool Engine & Cycle Spawn
 
 At trustee bulk-approval (cycle freeze), the engine atomically spawns N pools per cycle, names them from a culture-rooted curated list (Mahabharata seed + extensions), assigns every active member deterministically (`hash(member_id + cycle_id) % N`), snapshots the `fixed_amount`, and emits all events. **Replay-verifiable, idempotent, partitioned for capacity.** Saga decomposition targets the < 60s p95 envelope at N=50 / M=4L. Pre-launch measured-validation gate (Sprint Change Proposal Item 15) must close before Phase 1.

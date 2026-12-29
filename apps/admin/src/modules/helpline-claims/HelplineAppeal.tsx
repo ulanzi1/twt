@@ -59,6 +59,14 @@ export function HelplineAppeal({
     setFilingOutcomes({});
   }, [memberId]);
 
+  const readError = (
+    <div role="alert" className="text-sm" data-testid="helpline-appeal-error">
+      <p>{resolveEn('helpline.appeal.error')}</p>
+      <button type="button" className="underline" disabled={listQ.isFetching} onClick={() => void listQ.refetch()}>
+        {resolveEn('helpline.appeal.retry')}
+      </button>
+    </div>
+  );
   let body: ReactElement;
   if (!ready) {
     body = (
@@ -72,15 +80,8 @@ export function HelplineAppeal({
         {resolveEn('helpline.appeal.loading')}
       </p>
     );
-  } else if (listQ.isError) {
-    body = (
-      <div role="alert" className="text-sm" data-testid="helpline-appeal-error">
-        <p>{resolveEn('helpline.appeal.error')}</p>
-        <button type="button" className="underline" disabled={listQ.isFetching} onClick={() => void listQ.refetch()}>
-          {resolveEn('helpline.appeal.retry')}
-        </button>
-      </div>
-    );
+  } else if (listQ.data === undefined) {
+    body = readError;
   } else if (claims.length === 0) {
     body = (
       <p className="text-sm" data-testid="helpline-appeal-none">
@@ -121,7 +122,7 @@ export function HelplineAppeal({
                 </div>
               ) : null}
               {/* ⭐ Story 6.41 — keyed by the claim: what was told for one claim ⛔ outlives it on screen. */}
-              <RefusalLines key={c.claim_case_id} pariwarId={pariwarId} memberId={listQ.data!.member_id} claim={c} />
+              <RefusalLines key={c.claim_case_id} pariwarId={pariwarId} memberId={listQ.data.member_id} claim={c} />
               {c.eligibility === 'can_appeal' ? (
                 <button
                   type="button"
@@ -167,6 +168,8 @@ export function HelplineAppeal({
   return (
     <section aria-label={resolveEn('helpline.appeal.heading')} className="flex flex-col gap-2 rounded border p-4" data-testid="helpline-appeal">
       <h2 className="text-sm font-semibold">{resolveEn('helpline.appeal.heading')}</h2>
+      {/* Story 6.41 — a failed REFRESH keeps the list: the operator may be reading a reason out, and it would need another code. */}
+      {ready && listQ.isError && listQ.data !== undefined ? readError : null}
       {body}
     </section>
   );

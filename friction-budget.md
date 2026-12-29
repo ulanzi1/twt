@@ -36,6 +36,7 @@ deliberately accepted.
 | field worker (mobile + the same one-time code at sign-in, on the member login — Story 13.3a disposition below) | Session security for the worker's own app (the code goes only to the number the officer registered; one factor, cost accepted at `2026-12-06-554` item 3 and `-555` consequence 2) | forced |
 | member (a question before signing out on Home — *"Sign out? Anything you have not sent on this phone will be lost."* — Story 13.3a disposition below) | The member's unsent work on the phone (drafts, a half-filled form): signing out clears it, so the member is told BEFORE it goes (`2026-12-07-561` (2)) | optional |
 | field worker (a question before cancelling one of their own visits — *"Cancel this visit? This cannot be undone."* — Story 13.3c disposition below) | The worker's own visit plan: a cancelled visit is final (`2026-12-08-565` QC2 (a)), so the worker confirms before it goes | optional |
+| claimant or nominee calling the helpline (reads back a six-digit code sent to their own phone before hearing why the request was refused, or what the records show before filing — Story 6.41 disposition below) | the family's privacy: a stranger who rings ⛔ learns why a request was refused (`2026-12-28-698` Q1 D, Q3 D, Trustee-ratified, the cost accepted) | forced |
 | member (opting in to WhatsApp notifications; sends a pre-filled "Send Hello" WhatsApp message to confirm) | Explicit, member-initiated consent provenance (AC4 — no inferred/passive consent for a new communication channel) | optional |
 | member (opting in to Telegram notifications; taps a t.me deep-link to /start the bot) | Explicit member-initiated consent for a new channel | optional |
 | member/nominee (claim-time dual bank-account entry — a SECOND full account, not just one) | Multi-channel payment resilience (a second bank channel if one fails or the donor prefers it — Story 9.9 reframed this row's rationale from an RBI per-payee-cap failover to donor CHOICE; the friction itself is unchanged) | forced |
@@ -3625,3 +3626,9 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 2. **While the list is being read**, the worker's buttons are held for that moment.
 3. **The member** presses nothing and is sent no message.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story 6.41 disposition (one row added; ⛔ row retired, ⛔ row amended; `2026-12-28-698`, `2026-12-30-726`; 2026-12-30, branch `story/6-41-helpline-words-for-a-refused-claim`):** one friction comes, on the phone only.
+
+- **Added:** a person who rings to hear why a request was refused reads back a code from their own phone. The Panel chose it and accepted its cost: *"A family whose number has changed hears only the short line, and so does one whose request has no claimant on record."*
+- **⛔ Asked of anyone to file, to ask for a review, or to hear where a review stands:** none of these needs a code (DL7, AC8). Before filing the operator asks for the date of death; it can be skipped, and it never holds up the filing.
+- **The app:** one more line is READ during a review (why the request was refused); ⛔ step, tap or question is added. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.

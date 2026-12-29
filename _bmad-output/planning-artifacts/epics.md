@@ -4561,6 +4561,7 @@ WHY with a read-back prompt, the app ONE calm message with ⛔ reason on screen 
 >
 > ⭐ 2026-11-02 — `6-22b` writes the questions and the certificate guard; the build moved to `6-22e` (6.22b DL0,
 > [`-440`](../../.decision-log.md#decision-2026-11-02-440) item 1).
+> ⭐ 2026-12-30 — `6-22e` also owes the helpline's SECOND check of a caller, the full PAN or the last 4 digits of Aadhaar, once it stores a number ([`-698`](../../.decision-log.md#decision-2026-12-28-698) item 1; [`-726`](../../.decision-log.md#decision-2026-12-30-726) item 16; `deferred-work.md` 6.41-D1).
 > ⭐ 2026-11-21 — both fraud-register notes RULED (`2026-11-21-477`, `2026-11-21-478`); row `6-22f` minted (`2026-11-21-479`) for the
 > flag's wait, the found-alive text and the hold at filing; eight follow-ups (F1–F8) WRITTEN, ⛔ sent.
 
@@ -4847,6 +4848,8 @@ built (6.39's `appeal.refused_not_member`, 6.39b's `appeal.refused_within_wait`)
 > ⚠ **Added 2026-12-26** — row `6-41-helpline-words-for-a-refused-claim` (`backlog`) minted by author-commit [`-664`](../../.decision-log.md#decision-2026-12-26-664), for work already owed before go-live (`2026-12-01-535` item 9; `6.39b-DL13a`; `6.39c-D3`). A stub — `bmad-create-story` writes it AFTER the Panel answers `trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (version 2). **RULED 2026-12-28 ([`-698`](../../.decision-log.md#decision-2026-12-28-698), Trustee-ratified): Q1 D amended (a code to the claimant's phone, and the full PAN or the last 4 digits of Aadhaar once we hold them), Q2 B, Q3 D, Q4 A. create-story may start;** it ⛔ waits for row `6-22e`.
 
 As a family that filed by phone, I want the helpline to tell me why the claim was refused and what will be checked before I file, so that I hear the same truth as a family that used the app.
+
+> ⭐ *Dated note, 2026-12-30:* **built** on its story branch ([`-726`](../../.decision-log.md#decision-2026-12-30-726); story file `6-41-helpline-words-for-a-refused-claim.md`). A code to the claimant's own phone, then the reason; the reason stays during a review, in the app and on the phone; before filing, words only when our records show a problem. ⛔ PAN or Aadhaar check yet (row `6-22e`). What the operator says about an approved or closed request is Story 6.46.
 
 **The Panel's:** who may hear the reason on the phone (Q1); the reason while a review is going on (Q2); the words before filing (Q3). **To settle at create-story:** how the operator checks the claimant without seeing more than needed, a claim with no claimant on record, and the audit of each reason told.
 

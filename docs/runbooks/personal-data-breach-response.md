@@ -214,7 +214,7 @@ memorial photos, helpdesk attachments, bank statements, self-verify payment scre
 **Outside parties that RECEIVE personal data (processors)** — method: outbound hosts and provider adapters in `apps/*/src` and
 `packages/*/src`.
 
-- **MSG91** (SMS): a mobile number and the text — one-time passwords, alert fallbacks, a field worker's mobile and code, and (Story 13.9; ⛔ live — roster Row 78) the mobile of a person a field worker started a registration for, with that worker's name in the text; and (Story 6.42; ⛔ live — roster Row 82) a claimant's mobile, with the deceased member's name in the text.
+- **MSG91** (SMS): a mobile number and the text — one-time passwords, alert fallbacks, a field worker's mobile and code, and (Story 13.9; ⛔ live — roster Row 78) the mobile of a person a field worker started a registration for, with that worker's name in the text; and (Story 6.42; ⛔ live — roster Row 82) a claimant's mobile, with the deceased member's name in the text; and (Story 6.41; ⛔ live — roster Row 60) a claimant's or a nominee's mobile, with the code they read back to the helpline.
 - **Meta — WhatsApp Business** (`graph.facebook.com`): a mobile number and the template's variables.
 - **Telegram** (`api.telegram.org`): chat ids and the post or message text.
 - **Apple and Google push** (APNs, FCM): a device token and the notification text.
@@ -240,3 +240,4 @@ A breach at any of these is the Trust's breach to report for the Trust's data: a
 | 2026-11-22 | (this commit) | Solo Builder (Story 12.5 code review) | no — the appendix's working list only: the partner-lead table, its decrypt site and partners as recipients; no step changed | no — confirmed by BigDev 2026-12-29 (Decision `2026-12-29-714`) | none yet |
 | 2026-12-29 | (this commit) | Solo Builder (Story 13.9) | no — the appendix's working list only: the drafts a field worker starts, their decrypt sites, and what the SMS provider receives; no step changed | no — confirmed by BigDev 2026-12-29 (Decision `2026-12-29-714`) | none yet |
 | 2026-12-29 | (this commit) | Solo Builder (Story 6.42) | no — the appendix's working list only: the job that texts a family there is an answer, and the shared name helper; no step changed | no — confirmed by BigDev 2026-12-29 (Decision `2026-12-29-714`) | none yet |
+| 2026-12-30 | (this commit) | Solo Builder (Story 6.41) | no — the appendix's working list only: MSG91 also receives a claimant's or nominee's mobile with the helpline's code; no step changed | no — the working list only, as BigDev decided for three earlier such lines (Decision `2026-12-29-714`); BigDev has ⛔ yet confirmed THIS one | none yet |

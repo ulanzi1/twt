@@ -161,6 +161,18 @@ describe('after a refusal', () => {
     await waitFor(() => expectLines(LINES, words('appeal.reason_lapsed'), words('appeal.status_stage1')));
   });
 
+  it('the list cannot be read again ⇒ it says so, and the reason being read out STAYS (it would need another code)', async () => {
+    told('membership_had_lapsed');
+    await show(row(C1));
+    await readBack();
+    await waitFor(() => expectLines(LINES, words('appeal.refused_lapsed')));
+    mocked.getHelplineAppealClaims.mockRejectedValue(new Error('network down'));
+    mocked.initiateAppealOnBehalf.mockRejectedValue(new Error('network down'));
+    fireEvent.click(screen.getByTestId(`helpline-appeal-file-${C1}`));
+    expect(await screen.findByTestId('helpline-appeal-error')).toBeInTheDocument();
+    expectLines(LINES, words('appeal.refused_lapsed'));
+  });
+
   it('somebody else filed the appeal meanwhile: the code’s own answer says so, and the list is read again', async () => {
     told('membership_had_lapsed', 'appeal_stage_1');
     await show(row(C1));

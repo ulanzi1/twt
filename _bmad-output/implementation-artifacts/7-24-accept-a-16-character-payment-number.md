@@ -215,6 +215,7 @@ confirms a case on a line with a 16-character number records the LINE's number, 
 
 ### Review Findings
 
+Rebased onto `main` `f0a37611a` afterwards, all 16 commits with identical changes: the reviewed `642003de7` is now `43d77567a`, the review's fix `04cd2c1ae` is `03257d206`, its records `86d7e6ee2` are `54b5c805b`.
 Code review 2026-12-29 of `642003de7` against `aac556bb4` (Blind Hunter, Edge Case Hunter, Acceptance Auditor). Triaged: 0 decision-needed, 5 patch, 2 defer, 10 dismissed.
 The first three were reproduced on made-up lines and files, old reader beside new. All five patches were applied, then the fix diff was reviewed by the same three
 layers before any commit: the two PDF fixes were wrong and were taken out again, so one finding is now a decision and one stays as it is.

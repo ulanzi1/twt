@@ -10,14 +10,13 @@
 // failure the donor can choose the OTHER account or retry the SAME — a purely donor-driven action, never a
 // server re-route. The amount + tr stay server-authoritative (R4); the choice changes only the destination.
 //
-// Flow, once an account is chosen:
-//   · { available: true }  → the ≥56pt <UPIIntentButton> opens the OS UPI app → on return the member pastes
-//                            the UTR → "Confirm" posts /attest → the yellow pill (a member CLAIM, never green).
-//   · { available: false, reason: vpa_not_collected | accounts_not_collected } → the calm "UPI isn't available
-//                            for this account yet — you can still transfer using the details above / Get help"
-//                            state (the D1 shipped v1 path; the nominee-VPA substrate is still deferred).
-// No-UPI-app / returned-without-UTR / invalid-UTR → the Story 8.5 failure-coach seam; an out-of-band payer
-// can still attest.
+// Flow, once an account is chosen (Story 7.24, `2026-12-29-713` DL4): the amount, the box for the payment number (UTR) and "Confirm" are on the
+// page at once, whichever way the member pays; Confirm posts /attest → the yellow pill (a member CLAIM, never green).
+//   · { available: true }  → also the ≥56pt <UPIIntentButton>, which opens the OS UPI app.
+//   · { available: false, reason: vpa_not_collected } → the family gave no UPI ID (an OPTIONAL field at the claim, so the ordinary case):
+//                            the member transfers from the account details and enters the number their bank gave them.
+//   · { available: false } for any other reason → no box: "Get help".
+// No-UPI-app / returned-without-UTR / invalid-UTR → the Story 8.5 failure-coach seam.
 //
 // ── Story 10.16: the contribution-during-suspension disclosure ──────────────────────────────────────
 // A member under a suspension that still permits contribution is told, ON THIS SURFACE and before they
@@ -70,6 +69,12 @@ function isStalePoolError(e: unknown): boolean {
 /** Format a whole-INR amount as ₹X,XX,XXX — Latin numerals, Indian grouping (amendment-A2). */
 function formatInr(amountInr: number): string {
   return `₹${amountInr.toLocaleString('en-IN')}`
+}
+
+/** What the number box needs, from either answer: the reference that `/attest` asks for, and the amount. `null`: there is nothing to pay here. */
+function payableOf(intent: Intent | null): { tr: string; amountInr: number } | null {
+  if (intent === null || intent.tr === undefined || intent.amountInr === undefined) return null
+  return { tr: intent.tr, amountInr: intent.amountInr }
 }
 
 /** A labeled banking-info row (Story 9.9, AC3). The account number + IFSC use the tabular face (Latin
@@ -253,7 +258,9 @@ export default function ContributionPayScreen() {
     }
   }, [attested])
 
-  const utrValid = ContributionUtr.safeParse(utr.trim()).success
+  const utrValid = ContributionUtr.safeParse(utr).success
+  const payable = payableOf(intent)
+  const hasUpi = intent !== null && intent.available
   const accountList: NomineeBankAccountView[] = accounts?.available ? accounts.accounts : []
   const selectedAccount = accountList.find((a) => a.rank === selectedRank) ?? null
   const hasOtherAccount = accountList.length > 1
@@ -293,11 +300,11 @@ export default function ContributionPayScreen() {
   }
 
   async function onConfirm(): Promise<void> {
-    if (!intent || !intent.available || !utrValid) return
+    if (payable === null || !utrValid) return
     setBusy(true)
     setError(null)
     try {
-      await memberAuth.memberContributionAttest({ tr: intent.tr, utr: utr.trim() })
+      await memberAuth.memberContributionAttest({ tr: payable.tr, utr: utr.trim() })
       await markAttestedAndRefresh()
     } catch (e) {
       console.error('[pay] attest failed', e)
@@ -308,9 +315,10 @@ export default function ContributionPayScreen() {
           const fresh = (await memberAuth.memberContributionIntent(
             selectedRank !== null ? { account: selectedRank } : undefined,
           )) as Intent
-          if (fresh.available) {
+          const freshPayable = payableOf(fresh)
+          if (freshPayable !== null) {
             setIntent(fresh)
-            await memberAuth.memberContributionAttest({ tr: fresh.tr, utr: utr.trim() })
+            await memberAuth.memberContributionAttest({ tr: freshPayable.tr, utr: utr.trim() })
             await markAttestedAndRefresh()
             return
           }
@@ -500,12 +508,8 @@ export default function ContributionPayScreen() {
           </YStack>
         ) : null}
 
-        {/* The intent for the chosen account. */}
-        {intentLoading || intent === null ? (
-          <YStack items="center" justify="center" p="$3">
-            <Spinner accessibilityLabel={t('upi_intent.loading', undefined, NS)} />
-          </YStack>
-        ) : intentLoadFailed ? (
+        {/* The intent for the chosen account. ⛔ The failed load is asked FIRST: `intent` is null then too, and the spinner would never end. */}
+        {intentLoadFailed ? (
           <YStack gap="$2">
             <Paragraph accessibilityRole="alert">{t('upi_intent.load_failed', undefined, NS)}</Paragraph>
             <Button
@@ -523,48 +527,44 @@ export default function ContributionPayScreen() {
               /> : null}
             <CallHelplineCTA label={t('upi_intent.get_help', undefined, NS)} />
           </YStack>
-        ) : !intent.available ? (
-          // UPI isn't available for THIS account yet — but the banking details above still enable a manual/NEFT
-          // transfer, and the donor can choose the other account or retry (AC4).
-          <YStack gap="$3">
-            <Paragraph accessibilityRole="text" accessibilityLiveRegion="polite">
-              {t('upi_intent.manual_transfer_hint', undefined, NS)}
-            </Paragraph>
-            {hasOtherAccount ? <ChooseOtherAccountButton
-                label={t('upi_intent.choose_other_account', undefined, NS)}
-                a11yLabel={t('upi_intent.choose_other_account_a11y', undefined, NS)}
-                onPress={onChooseOtherAccount}
-              /> : null}
-            <CallHelplineCTA
-              label={t('upi_intent.get_help', undefined, NS)}
-              chromeless={false}
-              theme="red"
-              height={56}
-            />
+        ) : intentLoading || intent === null ? (
+          <YStack items="center" justify="center" p="$3">
+            <Spinner accessibilityLabel={t('upi_intent.loading', undefined, NS)} />
           </YStack>
         ) : (
-          // ── The available intent — pay + attest ──────────────────────────────────────────────────────
           <YStack gap="$3">
-            <Text fontFamily="$body" fontSize="$2" color="$colorPress">
-              {t('upi_intent.amount_label', undefined, NS)}
-            </Text>
-            <Text
-              fontFamily="$tabular"
-              fontSize="$8"
-              color="$color"
-              accessibilityLabel={formatInr(intent.amountInr)}
-            >
-              {formatInr(intent.amountInr)}
-            </Text>
-
-            {!coachGuidanceShowing ? (
-              <UPIIntentButton
-                upiUrl={intent.upiUrl}
-                onLaunched={() => setLaunched(true)}
-                onNoUpiApp={() => setNoApp(true)}
-                onLaunchError={() => setLaunchError(true)}
-              />
+            {payable !== null ? (
+              <>
+                <Text fontFamily="$body" fontSize="$2" color="$colorPress">
+                  {t('upi_intent.amount_label', undefined, NS)}
+                </Text>
+                <Text
+                  fontFamily="$tabular"
+                  fontSize="$8"
+                  color="$color"
+                  accessibilityLabel={formatInr(payable.amountInr)}
+                >
+                  {formatInr(payable.amountInr)}
+                </Text>
+              </>
             ) : null}
+
+            {intent.available ? (
+              !coachGuidanceShowing ? (
+                <UPIIntentButton
+                  upiUrl={intent.upiUrl}
+                  onLaunched={() => setLaunched(true)}
+                  onNoUpiApp={() => setNoApp(true)}
+                  onLaunchError={() => setLaunchError(true)}
+                />
+              ) : null
+            ) : selectedAccountAllFieldsUnavailable ? null : (
+              // No UPI for THIS account — the banking details above still enable a manual/NEFT transfer (AC4). ⛔ Not when those details could
+              // not be shown: the warning above says so.
+              <Paragraph accessibilityRole="text" accessibilityLiveRegion="polite">
+                {t('upi_intent.manual_transfer_hint', undefined, NS)}
+              </Paragraph>
+            )}
 
             {/* Story 9.9 (AC4) — choose the OTHER nominee account (both equal). Replaces the Story 8.13
                 "Switch account" affordance; shown whenever a second account exists, hidden while the coach
@@ -577,7 +577,7 @@ export default function ContributionPayScreen() {
 
             {/* Story 8.5 — the failure coach. Diagnostic ONLY — it never attests / emits an event / creates a
                 yellow pill (AC4). */}
-            {noApp || launchError ? (
+            {intent.available && (noApp || launchError) ? (
               <UpiFailureCoach
                 upiUrl={intent.upiUrl}
                 onRetryLaunched={onCoachRetryLaunched}
@@ -586,18 +586,18 @@ export default function ContributionPayScreen() {
               />
             ) : null}
 
-            {/* The UTR-paste step — shown after a launch (or a no-app / launch-error, so an out-of-band payer
-                can still attest). The server recomputes tr; the client just supplies the UTR it was given. */}
-            {launched || noApp || launchError ? (
+            {/* The payment-number step — ONE block, whichever way the member pays (Story 7.24, DL4), and there before anything is pressed: a member
+                may pay from another app, another phone or at the bank. The server recomputes tr; the client just supplies the UTR it was given. */}
+            {payable !== null ? (
               <YStack gap="$2">
                 <Text fontFamily="$body" fontSize="$3" color="$color">
-                  {t('upi_intent.utr_prompt', undefined, NS)}
+                  {t(hasUpi ? 'upi_intent.utr_prompt' : 'upi_intent.utr_prompt_transfer', undefined, NS)}
                 </Text>
                 <Input
                   value={utr}
                   onChangeText={setUtr}
                   autoCapitalize="characters"
-                  accessibilityLabel={t('upi_intent.utr_aria', undefined, NS)}
+                  accessibilityLabel={t(hasUpi ? 'upi_intent.utr_aria' : 'upi_intent.utr_aria_transfer', undefined, NS)}
                   placeholder={t('upi_intent.utr_placeholder', undefined, NS)}
                 />
                 {utr.length > 0 && !utrValid ? (
@@ -616,7 +616,7 @@ export default function ContributionPayScreen() {
                   disabled={!utrValid || busy}
                   onPress={onConfirm}
                   accessibilityRole="button"
-                  accessibilityLabel={t('upi_intent.confirm_cta_a11y', undefined, NS)}
+                  accessibilityLabel={t(hasUpi ? 'upi_intent.confirm_cta_a11y' : 'upi_intent.confirm_cta', undefined, NS)}
                 >
                   {busy ? <Spinner /> : t('upi_intent.confirm_cta', undefined, NS)}
                 </Button>
@@ -627,7 +627,7 @@ export default function ContributionPayScreen() {
                 {/* A member who launched but RETURNED WITHOUT A UTR or pasted an INVALID one is not stranded —
                     the coach lets them say what happened (AC1). Not rendered for the no-app / launch-error
                     paths, which already show the coach above. */}
-                {launched && !noApp && !launchError ? (
+                {intent.available && launched && !noApp && !launchError ? (
                   <UpiFailureCoach
                     upiUrl={intent.upiUrl}
                     onRetryLaunched={onCoachRetryLaunched}
@@ -635,7 +635,14 @@ export default function ContributionPayScreen() {
                   />
                 ) : null}
               </YStack>
-            ) : null}
+            ) : (
+              <CallHelplineCTA
+                label={t('upi_intent.get_help', undefined, NS)}
+                chromeless={false}
+                theme="red"
+                height={56}
+              />
+            )}
           </YStack>
         )}
       </YStack>

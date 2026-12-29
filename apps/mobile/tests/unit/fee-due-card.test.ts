@@ -592,6 +592,23 @@ describe('the joining-fee screen', () => {
     })
   }
 
+  it.each(LOCALES)('Story 7.24 (DL6) — the renewal payment screen: a number that cannot be one has its own line and is ⛔ not sent; a 16-character one is (%s)', async (locale) => {
+    mock.locale = locale
+    mock.renewIntent.mockResolvedValue(INTENT)
+    mock.renewConfirm.mockResolvedValue({ renewed: true })
+    app(createElement(RenewalPaymentScreen))
+    const box = await ready()
+    fireEvent.change(box, { target: { value: '1234567890123456' } })
+    fireEvent.click(screen.getByLabelText(tr('payment.confirm_cta')))
+    expect(await screen.findByText(tr('payment.utr_invalid'))).toBeInTheDocument()
+    expect(mock.renewConfirm).not.toHaveBeenCalled()
+    fireEvent.change(box, { target: { value: 'sbin526010123456' } })
+    expect(screen.queryByText(tr('payment.utr_invalid'))).toBeNull()
+    fireEvent.click(screen.getByLabelText(tr('payment.confirm_cta')))
+    await waitFor(() => expect(mock.replace).toHaveBeenCalledWith('/(tabs)'))
+    expect(mock.renewConfirm).toHaveBeenCalledTimes(1)
+  })
+
   it('the renewal payment screen: the same line for the same 409; a success also refreshes the status screen’s read (`3.19a-CR2-W1`)', async () => {
     mock.renewIntent.mockResolvedValue(INTENT)
     mock.renewConfirm.mockRejectedValueOnce(new ApiError(409, 'vyawastha_shulk.utr_already_used', 'x')).mockResolvedValueOnce({ renewed: true })

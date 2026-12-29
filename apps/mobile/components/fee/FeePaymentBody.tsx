@@ -4,7 +4,7 @@
 //
 // Flow (Story 3.6b, unchanged): fetch the server-built UPI Intent on mount (the amount + VPA are server-authoritative —
 // the client never names them; R4) → "Pay via UPI" opens the OS UPI app via Linking.openURL → on return the member pastes
-// the UTR (long-press paste; permissive — the server validates) → "Confirm payment" posts /confirm. (Story 3.15 DL6
+// the UTR (long-press paste; its shape is checked before it is sent — Story 7.24) → "Confirm payment" posts /confirm. (Story 3.15 DL6
 // removed the optional Reference Code box: a helper's code is asked in its own `assisted` step after the terms.) On
 // lockInEntered → the caller's `onLockInEntered`; on outstanding steps → surface which is incomplete; on 503
 // lock_in.policy_unavailable → graceful retry (the receipt is already saved; re-confirm completes once provisioned).
@@ -34,7 +34,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Linking, ScrollView } from 'react-native'
 
-import type { LockInGateStep } from '@twt/contracts'
+import { typedPaymentNumber, type LockInGateStep } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
@@ -224,8 +224,16 @@ export function FeePaymentBody({
       setError(t('payment.utr_required'))
       return
     }
-    confirmInFlight.current = true
     const attempted = utr.trim()
+    // Story 7.24 (DL6) — what the server would refuse is said here, before anything is sent. ⭐ It counts as a failed Confirm: otherwise the caller's
+    // "Continue without paying" stays off behind a number that can never be confirmed (R45 / R50).
+    if (typedPaymentNumber(attempted) === null) {
+      setConfirmFailed(true)
+      setOutstanding([])
+      setError(t('payment.utr_invalid'))
+      return
+    }
+    confirmInFlight.current = true
     setBusy(true)
     setConfirmFailed(false)
     setError(null)
@@ -348,7 +356,7 @@ export function FeePaymentBody({
                   {t('payment.pay_cta')}
                 </Button>
 
-                {/* UTR self-attest — permissive client hint; the server validates (12-digit or 22-char). */}
+                {/* UTR self-attest — its shape is checked when Confirm is pressed (Story 7.24); the server decides. */}
                 <Text accessibilityRole="text">{t('payment.utr_label')}</Text>
                 <Input
                   value={utr}

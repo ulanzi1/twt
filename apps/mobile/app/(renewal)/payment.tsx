@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Linking, ScrollView } from 'react-native'
 
+import { typedPaymentNumber } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Stack, useRouter } from 'expo-router'
@@ -71,6 +72,11 @@ export default function RenewalPaymentScreen() {
     const trimmedUtr = utr.trim()
     if (!trimmedUtr) {
       setError(t('payment.utr_required'))
+      return
+    }
+    // Story 7.24 (DL6) — what the server would refuse is said here, before anything is sent.
+    if (typedPaymentNumber(trimmedUtr) === null) {
+      setError(t('payment.utr_invalid'))
       return
     }
     setBusy(true)

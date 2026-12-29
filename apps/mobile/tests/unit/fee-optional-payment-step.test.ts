@@ -18,6 +18,7 @@ import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Linking } from 'react-native'
+import { VyawasthaShulkConfirmRequest } from '@twt/contracts'
 import { t as realT } from '@twt/i18n'
 
 type Status = { paid: boolean; lockInEntered: boolean; outstanding: string[]; feeOptional: boolean }
@@ -487,6 +488,35 @@ describe('Story 3.17 code review R1 — Skip, Pay and Confirm exclude each other
     fireEvent.click(cta) // the retry works
     await waitFor(() => expect(mock.replace).toHaveBeenCalledWith('/(tabs)'))
     expect(mock.submit).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['en', 'hi'] as const)('Story 7.24 (DL6) — a number that cannot be one: its own line, ⛔ no request, and "Continue without paying" works again; a 16-character one is sent (%s)', async (locale) => {
+    mock.locale = locale
+    mock.status.mockResolvedValue(status(true))
+    mock.submit.mockResolvedValue({ lockInEntered: true, lockInDaysAtJoin: 365, outstanding: [] })
+    mock.confirm.mockResolvedValue({ receipt: {}, lockInEntered: false, outstanding: [] })
+    renderStep()
+    const cta = await screen.findByTestId('payment-skip-cta')
+    for (const wrong of ['SBIN52601012345', '1234567890123456', '123456XXXXXX1234']) {
+      await typeUtr(wrong)
+      expect(cta).toBeDisabled()
+      expect(screen.queryByText(tr('payment.utr_invalid'))).toBeNull() // said when Confirm is pressed, ⛔ while they type
+      fireEvent.click(confirmBtn())
+      expect(await screen.findByText(tr('payment.utr_invalid'))).toHaveAttribute('data-role', 'alert')
+      await waitFor(() => expect(cta).not.toBeDisabled())
+    }
+    expect(mock.confirm).not.toHaveBeenCalled()
+    await typeUtr(' sbin526010123456 ')
+    expect(screen.queryByText(tr('payment.utr_invalid'))).toBeNull()
+    fireEvent.click(confirmBtn())
+    await waitFor(() => expect(mock.confirm).toHaveBeenCalledTimes(1))
+    expect(VyawasthaShulkConfirmRequest.parse(mock.confirm.mock.calls[0]![0]).utr).toBe('SBIN526010123456')
+    await typeUtr('123')
+    await waitFor(() => expect(confirmBtn()).not.toBeDisabled())
+    fireEvent.click(confirmBtn())
+    await waitFor(() => expect(cta).not.toBeDisabled())
+    fireEvent.click(cta) // the way on without paying still works
+    await waitFor(() => expect(mock.replace).toHaveBeenCalledWith('/(tabs)'))
   })
 
   it('R50 — a Pay FAILURE (no UPI app) with a UTR typed does NOT enable Skip: no Confirm was attempted, so the member has not been shown Confirm failing', async () => {

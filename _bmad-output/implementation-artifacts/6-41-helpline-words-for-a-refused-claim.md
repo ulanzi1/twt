@@ -5,14 +5,18 @@ baseline_commit: f0a37611a
 
 Status: ready-for-dev
 
-<!-- v1.0 - 2026-12-29 by bmad-create-story. Worktree `.claude/worktrees/6-41-helpline-words`, branch `story/6-41-helpline-words-for-a-refused-claim`
-(no upstream set: push with an explicit refspec), on `main` = `f0a37611a`. Read from the code; NO tests were run. DL1-DL16 are PROPOSED, not committed. ⛔ Validated yet.
+<!-- v1.1 - 2026-12-29, validated (reading only; the wording check was run on the new lines). v1.0 the same day by bmad-create-story. Worktree `.claude/worktrees/6-41-helpline-words`, branch `story/6-41-helpline-words-for-a-refused-claim`
+(no upstream set: push with an explicit refspec), on `main` = `f0a37611a`. Read from the code; NO tests were run. DL1-DL16 are PROPOSED, not committed.
 
 NUMBERS (read 2026-12-29 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
-  - Decisions: highest on any branch `-717` => next free `-718`.
-  - Migrations: NONE needed. (`0266` is the highest.)
+  - Decisions: highest on any branch `-725` (13.6a) => next free `-726`. `main` itself ends at `-717`.
+  - `main` is 18 commits ahead of this baseline (7.24 landed): rebase first.
+  - Migrations: NONE needed. (`0266` is the highest on `main`; `0267` to `0269` are taken by 6.39d, 13.6a and 7.21.)
   - DLT template sheet: `main` ends at 30. This story adds `31` (hi) and `32` (en).
-  - Ledger: this file's creation is `2026-12-29z`.
+  - Ledger: this file's creation is `2026-12-29z`, its validation `2026-12-29au`.
+
+BUILD ORDER: best AFTER 6.39d lands (it changes `readLapseAtDeath` and the membership-check handler this story reads). 7.21 and 13.6a need not land first.
+No Panel decision of those three changes a word or a rule here (read 2026-12-29).
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item /
 row key, never by line number. Line numbers into code rot too: re-locate by function name. -->
@@ -95,8 +99,10 @@ needs checking, and I am asked to file all the same."* ⛔ Checked against the N
 
 **Before filing**
 - **F12** The helpline asks for no date of death. After the read-back the operator picks the relationship and files.
-- **F13** The three questions exist as pure rules and readers: `readJoiningAct`, `compareFeeCalendarDateWithDeathDate`, `readJoiningWaitLength`, `compareDeathWithJoiningWait`, `readLapseAtDeath`, `readCountedLapseDecision`. `getPreview` in `claims.membership-check.handlers.ts` puts them together for one claim, with the certificate's date.
-- **F14** Filing can fail or join another claim: the claim door (`mustPassClaimDoor` + `resolveClaimIntakeDoor`), the re-file guard (`assertRefileAllowed`), an open claim of the same death (`getConvergenceCandidate`), a death whose payment is committed (`readPaymentCommittedClaimOfDeath`). All four are reads and take no lock of their own.
+- **F13** The three questions exist as pure rules and readers: `readJoiningAct`, `compareFeeCalendarDateWithDeathDate`, `readJoiningWaitLength`, `compareDeathWithJoiningWait`, `readLapseAtDeath`, `readCountedLapseDecision`. `getPreview` in `claims.membership-check.handlers.ts` puts them together for one claim, with the certificate's date **and the claim's bank-date record**, if the finance officer made one (6.39a: the joining fee; 6.39d: a yearly fee too).
+- **F14** Filing can fail or join another claim: the claim door (`mustPassClaimDoor` + `resolveClaimIntakeDoor`), the re-file guard (`assertRefileAllowed`), an open claim of the same death (`getConvergenceCandidate`), a death whose payment is committed (`readPaymentCommittedClaimOfDeath`). All four are reads and take no lock of their own. ⚠ An ordinary refusal stops none of them: `denied` is a terminal state, so the family can file again and a new claim is made.
+- **F15** `resolveClaimNomineeRecipient` answers `latest` in the ordinary case, and `latest` carries ⛔ version id; nor does a `member_nominees` row. The id is on the newest rank-1 row of `member_nominee_versions` (`currentRecipientRoot` in `nominee-handover.ts` reads it so).
+- **F16** A failed send is a thrown `StepUpDeliveryError`, which ⛔ nothing maps to HTTP: left alone it is a 500. A template with no id throws `errorClass` `no_delivery_target`; a gateway fault throws another class.
 
 ## What the operator sees and reads (the one definition; AC1 to AC5)
 
@@ -116,22 +122,22 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
 |---|---|---|
 | DL1 | **The claimant's number comes from one shared function,** moved out of 6.42's `recheck` (from the contact record to the recipient, WITHOUT the agreement check): `packages/domain/src/claim/claimant-recipient.ts`. 6.42 calls it too, with no change in behaviour | A second copy of who the claimant is would drift. Cost: touches tested 6.42 code; its tests must pass unedited |
 | DL2 | **The agreement to be contacted is ⛔ asked for** before sending the code | The caller is on the line and asks for it, as the app's code is sent today. Cost: a person who withdrew the agreement can still get this one text |
-| DL3 | **Its own code, useless anywhere else.** Pool `step_up`, key `helpline-reason:<claimCaseId>` or `helpline-prefile:<memberId>`; `action_context` = `helpline_reason:<who>` / `helpline_prefile:<who>`, where `<who>` is the nominee version id, or `claimant:<contactId>:<claimantGeneration>`. Verifying works out `<who>` again and accepts only a match. ⛔ Never `claim_handover`, ⛔ no step-up recorded | A code told to an operator must not open bank details in the app (F8). Binding it to the person means a finding, a correction or a new claimant kills it. No table, no migration |
+| DL3 | **Its own code, useless anywhere else.** Pool `step_up`, key `helpline-reason:<claimCaseId>` or `helpline-prefile:<memberId>`; `action_context` = `helpline_reason:<who>` / `helpline_prefile:<who>`, where `<who>` is the nominee version id, or `claimant:<contactId>:<claimantGeneration>`. For `latest` (F15) it is the id of the newest rank-1 version; if the member has ⛔ version at all, the word `latest`. Verifying works out `<who>` again and accepts only a match. ⛔ Never `claim_handover`, ⛔ no step-up recorded | A code told to an operator must not open bank details in the app (F8). Binding it to the person means a finding, a correction or a new claimant kills it. No table, no migration |
 | DL4 | **Valid 5 minutes**, not 3 (`requestOtp` gets an optional `ttlMs`) | A grieving person must find the text during a call, on the same phone. Cost: two more minutes in which it can be guessed; five wrong tries still end it |
 | DL5 | **One code, one telling.** The answer to a correct code carries the reason. The page keeps it only while that member is on screen; nothing is stored | Nothing to expire or leak. Cost: a page reload needs a new code |
 | DL6 | **Every ordinary refusal looks the same before the code,** whether or not we have a reason to tell. After the code, a refusal without a told reason gives `appeal.eligible`, and the operator reads a staff hint: *"No reason is given for this kind of refusal."* | If only membership refusals offered a code, the offer itself would tell a stranger the reason. Cost: some claimants go through a code and hear no reason |
 | DL7 | **The review line, the final words and the appeal button need no code** | Told line 5: *"Only the reason is held back"* |
 | DL8 | **Before filing, the operator asks for the date of death** and presses "Check our records". The date is used for that one answer and ⛔ stored, logged or audited. It ⛔ blocks filing; a line on the page reminds the operator | The certificate does not exist yet, and the note told the Panel we would rely on the caller's date. Cost: one more hard question; an operator can skip it, and then the family is not prepared |
-| DL9 | **"Our records show a problem"** = the first that applies, in the approval check's order: joining fee on or after the day of death; death within the joining wait; membership lapsed, with no exception a trustee allowed for that lapse. **A record that cannot be read is ⛔ a problem** (nothing is said) | The same rules and order as the officer's check, so the two cannot disagree. Cost: a family with an unreadable record is not prepared |
-| DL10 | **Nothing is said when filing now would ⛔ start a new request** (F14: door, guard, open claim, payment committed) | *"We can file this request for support now"* would be untrue. The operator then sees today's messages on filing |
+| DL9 | **"Our records show a problem"** = the first that applies, in the approval check's order: joining fee on or after the day of death; death within the joining wait; membership lapsed, with no exception a trustee allowed for that lapse. **A record that cannot be read is ⛔ a problem** (nothing is said) | The same rules and order as the officer's check, from the app's own records. Cost: a family with an unreadable record is not prepared. ⚠ **The officer can still answer otherwise:** they may have the bank's date for a payment, and before filing there is none. So a family can hear *"had lapsed"* or *"did not reach us"* and be cleared later. The approved "always" line (*"Our records may be wrong"*) is what covers it |
+| DL10 | **Nothing is said when filing now would ⛔ start a new request** (F14: door, guard, open claim, payment committed), **⭐ or when this death already has a refused request** (any claim in `REFUSED_OR_UNDER_APPEAL_STATES`). The page's words are the same in every case | The first four: *"We can file this request for support now"* would be untrue. The fifth: the general line, read to any caller, would tell a stranger that the refusal was about the membership, which `-698` Q1 and DL6 hold back. Cost: a nominee who files again is not prepared. It narrows Q3 D, so it is asked: PQ3 |
 | DL11 | A person who joined without paying (Submit) on or after the day of death: the general line, ⛔ code | No approved line is true for them. They paid nothing, and the fee line would suggest they should have |
 | DL12 | The operator picks the text's language, Hindi first | They are speaking with the person. One rule for both codes |
 | DL13 | The operator sees the number masked to its last four digits, with *"Do not read this number out."* | So they can answer *"I got nothing"*. They can already open the full number on the contact card. Cost: four digits on a screen |
 | DL14 | Limits: 5 codes in 15 minutes per claim (or per member before filing), and the same for tries, with the existing throttle | Stops texts being used to trouble a family. Its shared overall limit also counts these |
-| DL15 | **Template ids unset ⇒ 503 `helpline_code.not_available`,** and the page says to read the short (or general) line. ⛔ The API still starts. Hindi and English are independent | A missing helpline template must not stop every login (F10) |
+| DL15 | **Template ids unset ⇒ 503 `helpline_code.not_available`,** and the page says to read the short (or general) line. **Any other failed send ⇒ 503 `helpline_code.send_failed`,** and the operator can send again. ⛔ The API still starts. Hindi and English are independent | A missing helpline template must not stop every login (F10). Two codes, because only one of them is worth trying again (F16) |
 | DL16 | **PAN and Aadhaar: ⛔ built, ⛔ empty field on the page.** The duty is written on row `6-22e`: once it stores a number, the helpline must also ask for it | Nothing is held to compare, and an empty box invites staff to collect one. Cost: a note must be read later |
 
-## Questions for the Panel (neither blocks the build)
+## Questions for the Panel (none blocks the build)
 
 **PQ1 — a claimant found to have taken part in a fraud, or not yet cleared, calls and asks why.**
 **§0:** `-698` says *"only the claimant"* hears the reason, and they are the claimant; telling them less than that is a narrowing, so it is the Panel's.
@@ -139,7 +145,7 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** (built meanwhile) | No code; they hear the short line | A person found is not texted by us | They are asked to have *"the person who made the request"* call, and that is them. An honest one not yet cleared hears no reason until staff have said |
+| **A** (built meanwhile) | No code; they hear the short line | A person found is not texted by us | They are asked to have *"the person who made the request"* call, and that is them. An honest one not yet cleared hears no reason until staff have said. ⚠ On a refused request with no appeal and no other request, staff cannot say it until row `6-45` lands (`-717`), so until then that person may never hear it |
 | **B** | The code and the reason, as for any claimant | They hear what the app may show them anyway | We text a person found to have taken part |
 
 **Our suggestion: A.** It follows both earlier answers. B is one condition.
@@ -154,6 +160,17 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
 
 **Our suggestion: A.** ⛔ Built here. **BigDev decides at Task 0** whether it is added to this story once ruled, or gets its own row. Until it is settled, Row 82 (e) is ⛔ met by this story's landing.
 
+**PQ3 — a family whose request was refused files again. Does the operator say, before filing, that something needs checking?** Found at validation.
+**§0:** `-698` Q3 D gives the general line when our records show a problem and makes no exception; saying less is a narrowing, so it is the Panel's.
+**The one fact:** after a refusal, *"anyone else hears the short line"* (`-698` Q1). The general line, read to any caller, tells them the refusal was probably about the membership.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** (built meanwhile) | Nothing is said before filing. The reason is heard after the claimant's code, as after any refusal | A stranger learns nothing about the refusal | A nominee who is not the claimant files again without being prepared, and may be refused for the same reason |
+| **B** | The general line, and the problem after the nominee's code, as for any family | That nominee is prepared | A stranger can learn that the refusal was about the membership; the nominee can hear the reason for a request someone else made |
+
+**Our suggestion: A.** B is one condition removed.
+
 ## Acceptance Criteria
 
 1. **The short line.** For every claim in the table's first two rows the page shows `appeal_helpline.short_line` in both languages before any code, whatever the refusal's reason. The list response does ⛔ carry a reason, or anything that differs by reason.
@@ -161,36 +178,37 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
 3. **The reason after a correct code.** The page shows the lines of the table's last column, equal to the app's approved lines byte for byte. A wrong, expired, used or superseded code, five wrong tries, or a claimant who changed since the sending ⇒ `{ verified: false }` and ⛔ no reason in the response.
 4. **During a review.** The app shows the reason's first sentence above the stage line for the four told reasons, at all three stages, in both languages. It is gone once the review is decided. A refusal with no told reason, or on suspicion, shows the stage line only.
 5. **Unchanged lines.** A refusal on suspicion shows its date line and ⛔ the short line and ⛔ a code. After a final no, or a second refusal after a won appeal, the helpline reads `appeal.upheld_final` and `appeal.external_remedy`. A claim sent back to staff still shows the review line in the app (Q4 A).
-6. **Before filing, no problem.** No problem, an unreadable record, or a case of DL10 ⇒ the page says there is nothing to read out, and nothing else.
-7. **Before filing, a problem.** The page shows the general line. The response says that something needs checking and whether a code is worth sending, ⛔ which problem. After the nominee's code (`resolveClaimNomineeRecipient`): the one matching line with the member's name, then the "always" line. With no name on record, the general line only and ⛔ no code.
+6. **Before filing, no problem.** No problem, an unreadable record, or any of DL10's five cases ⇒ `{ needs_checking: false, code_useful: false }` and one staff sentence, the same for all: the page does ⛔ show which.
+7. **Before filing, a problem.** The page shows the general line. The page shows the date that was checked beside the result, so a mistyped year is seen. The response says that something needs checking and whether a code is worth sending, ⛔ which problem: `code_useful` is `true` when one of the three approved problem lines applies, `false` for DL11. ⛔ It says whether the nominee can be reached; that is the send's `{ sent: false }`. After the nominee's code (`resolveClaimNomineeRecipient`): the one matching line with the member's name, then the "always" line. With no name on record, the general line only and ⛔ no code: **the page** decides this from the selected member (the server ⛔ opens the name).
 8. **Nobody is stopped.** Filing and "File an appeal for the family" work with no code, a wrong code, no date and no check.
 9. **The code opens nothing else.** It creates no row in `member_step_up_elevations`; it is refused by the app's `handover-otp/verify`; an app code is refused here; a claim's code is refused for another claim of the same death.
-10. **Nothing private escapes.** ⛔ The code, the full number, the date of death or the reason in any log, audit context in the clear, URL or error. Audit lines: code sent (or not), code accepted, code refused, records checked — with claim or member id, the operator, the keyed code tag, and for an accepted code which line was told.
-11. **Holds.** A template id unset ⇒ 503 and the staff sentence, and the API starts. A gateway failure ⇒ 503, and the operator can send again.
+10. **Nothing private escapes.** ⛔ The code, the full number, the date of death or the reason in any log, audit context in the clear, URL or error. Audit lines: code sent (or not), code accepted, code refused, records checked — with claim or member id, the operator and the keyed code tag. ⚠ The sink stores only a HASH of `context`, so the audit cannot say later WHICH line was told; that is accepted, because the reason must ⛔ stand in the clear there. ⛔ Put it in the type or the locator.
+11. **Holds.** A template id unset ⇒ 503 `helpline_code.not_available` and the staff sentence, and the API starts. A gateway failure ⇒ 503 `helpline_code.send_failed`, and the operator can send again. Each writes the "code not sent" audit line. ⛔ A 500.
 12. **Words.** The six new keys equal `-698` byte for byte in both languages; the three `appeal.reason_*` keys are the exact start of their parents; the two templates equal the DLT sheet.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Before any code** (all ACs)
-  - [ ] 0.1 `git fetch origin`; rebase if `main` moved; re-check the NUMBERS above; `ListAgents` and the other worktrees.
-  - [ ] 0.2 Put to BigDev in one message: DL1–DL16 with their costs; the Hindi and English of the code's text; the staff sentences (Task 4.5); PQ1, PQ2 and where PQ2 is built.
+  - [ ] 0.1 `git fetch origin`; rebase (`main` has moved); re-check the NUMBERS above; `ListAgents` and the other worktrees. Has 6.39d landed? If not, tell BigDev before starting. Files shared with open branches: Dev Notes, *Shared files*.
+  - [ ] 0.2 Put to BigDev in one message: DL1–DL16 with their costs; the Hindi and English of the code's text; the staff sentences (Task 4.5); PQ1, PQ2, PQ3 and where PQ2 is built.
   - [ ] 0.3 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code.
-  - [ ] 0.4 Write one Panel note for PQ1 and PQ2 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads and sends it. The build does not wait.
+  - [ ] 0.4 Write one Panel note for PQ1, PQ2 and PQ3 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads and sends it. The build does not wait.
   - [ ] 0.5 Write the counsel question `-698` owes (`counsel-question-<date>-6-41-checking-a-caller.md`): may a full PAN, or four Aadhaar digits, be used to check a caller. Blocks nothing here.
 - [ ] **Task 1 — Words and templates** (AC12)
   - [ ] 1.1 The nine keys in both locale files, with a `$comment.` naming `-698`. Append only.
   - [ ] 1.2 `packages/channels/src/otp-sms-template.ts`: widen `OtpIntent` with `helpline_hi` and `helpline_en`; keys `sms.dlt.template_id.otp_helpline.{hi,en}`; `OTP_SLOTS`; `version: 1`. Extend its test's `REGISTERED` table and its list.
   - [ ] 1.3 Leave the two fixed lists at login and step-up: `OTP_INTENTS` in `apps/jobs/src/sms-otp-preflight.ts` and the boot loop in `deps.ts`.
-  - [ ] 1.4 DLT sheet: rows 31 (hi) and 32 (en) in the main table, the registered-text table, the cost line, the fixed share, SMS type (31 Unicode, 32 Normal), a row in *"If DLT rejects a template"* (BigDev's words, ⛔ the Panel's) and except them from the *"every Hindi text"* row, a Record row. `apps/jobs/tests/dlt-template-sheet.test.ts`: add both to `OTP_ROWS`; `EVERY_TEMPLATE` hard-codes `locale: 'en'` for OTP rows, so give each row its own locale.
+  - [ ] 1.4 DLT sheet: rows 31 (hi) and 32 (en) in the main table, the registered-text table, the cost line, the fixed share, SMS type (31 Unicode, 32 Normal), a row in *"If DLT rejects a template"* (BigDev's words, ⛔ the Panel's) and except them from the *"every Hindi text"* row, a Record row. `apps/jobs/tests/dlt-template-sheet.test.ts`: add both to `OTP_ROWS`; `EVERY_TEMPLATE` hard-codes `locale: 'en'` for OTP rows, so give each row its own locale. ⚠ The leg *"covers sixteen distinct sheet rows"* expects exactly 1 to 16 and goes red: make it the sixteen plus 31 and 32, listed, ⛔ a bare count; correct the file's "1–16" titles.
+  - [ ] 1.5 `packages/channels/tests/otp-sms-template.test.ts` and `apps/api/tests/unit/member-step-up-delivery-wiring.test.ts` each choose between login and step-up only (`versionFor` in the second): extend both to the new two.
 - [ ] **Task 2 — Sending seam** (AC9, AC11)
   - [ ] 2.1 `StepUpOtpDelivery` (`step-up-delivery.ts`): the `login` arm's `template` also takes the two new values; `assertPayloadShape` in `sms-step-up-delivery.ts` allows exactly the three.
   - [ ] 2.2 `deps.ts` `configKeyOf`: look the entry up in the registry by its text, ⛔ the two-way test (F10), or a helpline template's fault is logged as the step-up template's.
   - [ ] 2.3 `requestOtp`: optional `ttlMs`. Default unchanged for every caller.
 - [ ] **Task 3 — Domain and API** (AC2, AC3, AC6 to AC11)
-  - [ ] 3.1 DL1: `claimant-recipient.ts`, returning the recipient with `<who>`, or a reason, or "wait". Rewire `recheck` in the same order as now: the agreement check stays in `answer-notice.ts`, between the contact record and the successor rules.
+  - [ ] 3.1 DL1: `claimant-recipient.ts`, returning the recipient with `<who>`, or a reason, or "wait". Rewire `recheck` with the same ANSWERS in the same order. The function returns the contact record too, so `recheck` can: (1) call it; (2) `no_contact_record` ⇒ as now; (3) judge the agreement on that record ⇒ `agreement_not_live`; (4) only then use the function's other answers (`claimant_not_authorised`, wait, recipient). ⚠ An agreement not live AND a claimant not authorised must still end `agreement_not_live`: add that leg.
   - [ ] 3.2 `readStandingMembershipRefusal`: pass `whileUnderAppeal` through. Move the inline mapping of `getMemberStatus` into one function (reason → the four wire values) that both routes call. `getMemberStatus` passes `whileUnderAppeal: true`; update the contract's comment on `refusal_reason`.
-  - [ ] 3.3 `packages/domain/src/claim/prefile-outlook.ts`: DL9 to DL11 for `(member, date of death)`. Reuse the readers and rules of F13 and F14; export `mustPassClaimDoor`; read `lapse-at-death.ts` directly, ⛔ through `renewal-scheduler.ts`. A caught `RefileRequiresConfirmationError` means "nothing to say". ⛔ Lock, ⛔ write, ⛔ bank-date record (there is no claim yet).
-  - [ ] 3.4 `apps/api/src/modules/claims/helpline-caller-code.ts`: one `send` and one `verify` for both purposes, after `deliverHandoverOtp` / `verifyHeldHandoverOtp`: resolve; decrypt with `claim.resolveCorrectionMobile`; inside `withHandoverHold` (on the request's scope client, `inTransaction: true`) resolve again and mint; then deliver OUTSIDE the hold. Verify: inside the hold, resolve, `verifyOtp` with `expectedMemberId`, compare `action_context`.
+  - [ ] 3.3 `packages/domain/src/claim/prefile-outlook.ts`: DL9 to DL11 for `(member, date of death)`. Reuse the readers and rules of F13 and F14; export `mustPassClaimDoor`; read `lapse-at-death.ts` directly, ⛔ through `renewal-scheduler.ts`. A caught `RefileRequiresConfirmationError` means "nothing to say". DL10's fifth case is a read of the death's claims in `REFUSED_OR_UNDER_APPEAL_STATES`. ⛔ Lock, ⛔ write, ⛔ bank-date record (there is no claim yet): call `readLapseAtDeath` WITHOUT 6.39d's `bankPayment`, and compare the joining fee's recorded day.
+  - [ ] 3.4 `apps/api/src/modules/claims/helpline-caller-code.ts`: one `send` and one `verify` for both purposes, after `deliverHandoverOtp` / `verifyHeldHandoverOtp`: resolve; decrypt with `claim.resolveCorrectionMobile`; inside `withHandoverHold` (on the request's scope client, `inTransaction: true`) resolve again and mint; then deliver OUTSIDE the hold. `latest`: read the newest rank-1 version once and use it for both the number and `<who>` (F15). Catch `StepUpDeliveryError` around `deliver`: call `onPrimaryDeliveryFailure`, audit, then `ServiceUnavailableError` with `not_available` for `no_delivery_target`, else `send_failed` (F16). The number is always given, so there `no_delivery_target` can only mean the template. Verify: inside the hold, resolve, `verifyOtp` with `expectedMemberId`, compare `action_context`.
   - [ ] 3.5 Five POST routes in `claims.helpline.routes.ts`, chain `[adminSession, scope, canFileClaim, throttle]`, no operator step-up (nothing is written to the claim):
     - `…/admin/claims/:claimCaseId/refusal-reason/code` `{ locale }` → `{ sent, mobile_masked }`
     - `…/admin/claims/:claimCaseId/refusal-reason/verify` `{ code }` → `{ verified: false }` or `{ verified: true, refusal_reason, claim_state }`
@@ -205,9 +223,9 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
 - [ ] **Task 4 — The helpline page** (AC1, AC3, AC5 to AC8, AC11)
   - [ ] 4.1 `<CallerCode>`, used by both cards: language, "Send a code", masked number and its warning, code field, "Check the code", "Send a new code", the refusals in words. ⛔ Raw codes on screen.
   - [ ] 4.2 `HelplineAppeal.tsx`: the table above. A line built from `Record<reason, key>`, so a new reason fails to compile.
-  - [ ] 4.3 `<HelplinePrefileCheck>` in the console shell between the relationship field and the File button, only while nothing is filed: date, "Check our records", the lines.
+  - [ ] 4.3 `<HelplinePrefileCheck>` in the console shell between the relationship field and the File button, only while nothing is filed: date, "Check our records", the date that was checked, the lines.
   - [ ] 4.4 Everything told, typed or sent belongs to ONE claim or member and disappears on a change of member, a new search, an unconfirmed read-back or a changed date. A late answer for the previous member ⛔ appears (`memberRef` in `HelplineAppeal` shows how). A correct code moves focus to the line to read out.
-  - [ ] 4.5 Staff sentences, PROPOSED: *"Read to the caller"* · *"To tell the reason, send a code to the person who made the request."* · *"Sent to the number ending {last4}. Do not read this number out."* · *"No code can be sent for this request. Read the short line."* · *"That code is not right, or it is no longer valid."* · *"Codes cannot be sent just now. Read the short line."* · *"No reason is given for this kind of refusal."* · *"Ask for the date of death, then check our records before you file."* · *"There is nothing to read out. You can file now."*
+  - [ ] 4.5 Staff sentences, PROPOSED: *"Read to the caller"* · *"To tell the reason, send a code to the person who made the request."* · *"Sent to the number ending {last4}. Do not read this number out."* · *"No code can be sent for this request. Read the short line."* · *"That code is not right, or it is no longer valid."* · *"Codes cannot be sent just now. Read the short line."* (before filing, both say *"Read only the line above."* in place of *"Read the short line."*) · *"The code could not be sent. Try again."* · *"Checked for a death on {date}."* · *"No reason is given for this kind of refusal."* · *"Ask for the date of death, then check our records before you file."* · *"There is nothing to read out. You can file now."*
 - [ ] **Task 5 — The app** (AC4, AC5)
   - [ ] 5.1 `deriveAppealView`: a new `reasonKey`, set only when `appeal_status === 'open'`, a stage line shows, and `refusal_reason` is not null.
   - [ ] 5.2 `AppealStatusCard`: the reason above the stage line, its own `testID`.
@@ -215,18 +233,18 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
   - [ ] 5.4 Correct the comment on `isWonAppealStillUnderReview` (*"asked of the Panel"*): ruled, `-698` Q4 A.
 - [ ] **Task 6 — Records**
   - [ ] 6.1 `deferred-work.md`: `6.39b-DL13a`, `6.39c-D3` and the 6.39 Task 8 item (the reason during an appeal) closed AT LANDING; a new item on row `6-22e` for DL16, and a line on that row in `sprint-status.yaml` and `epics.md`.
-  - [ ] 6.2 Roster, dated lines only, ⛔ a new row: Row 59 (`6.39c-D3`) and Row 60 (`-535` item 9) at landing. Row 60 stays open until templates 31 and 32 are approved and set, because until then only the short line can be read. Row 82 (e): what PQ2 leaves open.
+  - [ ] 6.2 Roster, dated lines only, ⛔ a new row: Row 59 (`6.39c-D3`) and Row 60 (`-535` item 9) at landing. Row 60 stays open until templates 31 and 32 are approved and set, because until then only the short line can be read. Row 82 (e): what PQ2 leaves open. PQ1's and PQ3's answers, if they differ from A, are one condition each.
   - [ ] 6.3 `docs/runbooks/personal-data-breach-response.md`, the working list: MSG91 also receives a nominee's or claimant's number with this code. Changelog row as 6.42's.
 - [ ] **Task 7 — Proof** (all ACs): the list below. The full `ci:local` once, after the code review.
 
 ## Tests
 
 - **Domain, live database.** `claimant-recipient`: nominee, corrected nominee (head of the chain), non-nominee, no record, both successor rules, found, not cleared, cleared. 6.42's `answer-notice.spec.ts` passes ⛔ edited.
-- `prefile-outlook`: each problem alone; two at once (order); the day before, on and after each edge; a lapse with an allowed exception, and with a refused one; Submit-joiner; unreadable wait and lapse; each DL10 case, with a control that differs only in that fact.
+- `prefile-outlook`: each problem alone; two at once (order); the day before, on and after each edge; a lapse with an allowed exception, and with a refused one; Submit-joiner; unreadable wait and lapse; each of DL10's five cases, with a control that differs only in that fact (the fifth: an ordinary refusal of a member whose record shows a lapse ⇒ nothing; the same member with no claim ⇒ the general line).
 - `readStandingMembershipRefusal` at each appeal stage, for each reason; ⛔ after a reversal.
-- **API, live database, over HTTP.** Real refusals through the real writers, one per told reason, plus `other`, R9 and suspicion. Send → verify → the line. Wrong code five times; expired (move the clock); a second send kills the first; claimant changed, corrected and found between send and verify; another claim of the same death; the app's code here and this code in the app (AC9); no row in `member_step_up_elevations`; another Pariwar ⇒ 404; an operator without `claim.file` ⇒ 403; both throttles; template unset ⇒ 503. ⛔ Date, code or number in captured logs and audit lines.
+- **API, live database, over HTTP.** Real refusals through the real writers, one per told reason, plus `other`, R9 and suspicion. Send → verify → the line. Wrong code five times; expired (move the clock); a second send kills the first; claimant changed, corrected and found between send and verify; another claim of the same death; the app's code here and this code in the app (AC9); no row in `member_step_up_elevations`; another Pariwar ⇒ 404; an operator without `claim.file` ⇒ 403; both throttles; template unset ⇒ 503 `not_available` and a gateway fault ⇒ 503 `send_failed` (inject a delivery that throws each class: off production the stub never fails). A nominee re-declared between send and verify (`latest`, a new version) ⇒ `{ verified: false }`. ⛔ Date, code or number in captured logs and audit lines.
 - **Uniform before the code:** the list response and the `code` response for a membership refusal and an `other` refusal are equal but for ids and dates.
-- **Admin page:** every row of the table, with the real `t()` in both languages; switch member while a send and a verify are in flight; no name on record; filing works after a wrong code. Keep the assertions of `suspicion-refusal-helpline-appeal.test.tsx`.
+- **Admin page:** every row of the table, with the real `t()` in both languages; switch member while a send and a verify are in flight; no name on record; the checked date shown, and gone when the date is changed; filing works after a wrong code. Keep the assertions of `suspicion-refusal-helpline-appeal.test.tsx`.
 - **App:** `appeal-status-section-render.test.ts` has *"an open appeal shows the stage line and ⛔ refusal line"*: this story reverses it. Change that leg to the ruled behaviour, and keep a `refusal_reason: null` leg for the old one. The three `reason_*` keys against their parents, both languages.
 - **Sending seam:** `member-step-up-delivery-wiring.test.ts`: production starts with templates 31 and 32 unset; a fault on 31 is logged under its own key.
 - **Turn each guard off once and see its test fail,** at least: the `<who>` comparison, the separate key, the suspicion check, the found / not-cleared arm, the hold's second read, each DL10 case, the lapse exception, the page's reset on a member change. Say "proven red" only for those actually broken.
@@ -253,6 +271,7 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
 8. The wording gate reads the admin code too: "receipt", "report" and "invoice" fail in copy, test ids and comments.
 9. A comment holding two asterisks followed by a slash closes a block comment.
 10. A POST body is used for the date, ⛔ a query string: URLs are logged.
+11. ⛔ Tell the operator, in any words, WHY nothing is to be read before filing: *"this death has a refused request"* is already on the appeal card, but *"our records show a problem, and it is held back"* would undo DL10.
 
 ### Files
 
@@ -272,6 +291,11 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
 - `answer-notice.ts` `recheck`: the ORDER of its answers decides what an `attempting` row ends as (6.42 AC4 to AC6). Keep it.
 - `sms-step-up-delivery.ts` and `deps.ts`: every login depends on them. A login or step-up payload behaves exactly as before.
 
+**Shared files (other open branches, read 2026-12-29)**
+- **6.39d:** `member/lapse-at-death.ts` (a new optional last argument), `claim/{lapse-exception-read,fee-bank-date-read,index}.ts`, `claims.membership-check.handlers.ts`, `audit-sink.ts`, `contracts/src/claims/index.ts`, admin `api/{client,hooks}.ts`.
+- **7.21:** `audit-sink.ts`, admin `api/{client,hooks}.ts`. **13.6a:** admin `api/{client,hooks}.ts`, `emit-openapi.ts`, `openapi/v1.yaml`.
+- All three also change `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml`, `epics.md` and the roster.
+
 **Not built, on purpose:** a claimant with no contact record or a changed number still hears only the short line (`-698`'s accepted cost).
 
 No library is added or upgraded, so no version research was needed.
@@ -282,7 +306,8 @@ No library is added or upgraded, so no version research was needed.
 |---|---|---|
 | 1 | Until templates 31 and 32 are approved and their ids set, no code goes out: every caller hears only the short line, and before filing only the general line | A dated line on Row 60, ⛔ a new row |
 | 2 | Counsel's answer on the PAN / Aadhaar digits (Task 0.5) | ⛔ A condition for this story; one for the second check on row `6-22e` |
-| 3 | PQ2: approved and closed requests have no helpline words | Settle before the 6.42 text is switched on (Row 82 (e)) |
+| 3 | PQ1 and PQ3 are answered, and the code follows the answers | A dated line on Row 60 |
+| 4 | PQ2: approved and closed requests have no helpline words | Settle before the 6.42 text is switched on (Row 82 (e)) |
 
 ### Previous work to read first
 `6-42-family-is-told-the-outcome-of-its-appeal.md` (who the claimant is; its code review: a found person slipped through the first build); `6-24a` / `6-40` (the appeal card on both sides); `6-22c` (the hold on the code, and why);
@@ -292,10 +317,10 @@ No library is added or upgraded, so no version research was needed.
 Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and texts in `apps/api`; staff copy in the module's `i18n-en.ts`; what is read to a family in `claim.json`. No conflict with the unified structure.
 
 ### References
-- `.decision-log.md`: `-698`, `-664`, `-592` items 7 and 8, `-593`, `-596`, `-649`, `-669`, `-672`, `-699`, `-712`, `-716`, `-535` item 9, `-260` G3
+- `.decision-log.md`: `-698`, `-664`, `-592` items 7 and 8, `-593`, `-596`, `-649`, `-669`, `-672`, `-699`, `-712`, `-716`, `-717`, `-719` (6.39d's branch), `-535` item 9, `-260` G3
 - `_bmad-output/planning-artifacts/epics.md` § Story 6.41; the routing note named above
 - Roster Rows 30, 59, 60, 82; `docs/launch-gate-inventory/dlt-template-requests-6-19.md`
-- Code: named in F1 to F14
+- Code: named in F1 to F16
 
 ## Dev Agent Record
 
@@ -306,6 +331,7 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and text
 ### Completion Notes List
 
 - 2026-12-29 (create-story): Ultimate context engine analysis completed - comprehensive developer guide created. Written from the code and the rulings; no test run.
+- 2026-12-29 (create-story, validate): one inline pass, reading only. 11 findings, 5 of them must-fix; BigDev: *"apply all"*. The six new lines equal `-698` in both languages and pass the wording check. No test suite was run.
 
 ### File List
 
@@ -313,4 +339,5 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and text
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-29 | 1.1 | Validated, 11 points applied. Nothing is read before filing when the death already has a refused request (DL10; PQ3 for the Panel); the code is tied to the newest nominee version; two 503 codes; the sixteen-row sheet test; DL9 says when the officer can answer otherwise; row `6-45` in PQ1; numbers; shared files; build after 6.39d. Status unchanged |
 | 2026-12-29 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL16 proposed; PQ1 and PQ2 are the Panel's and do not block |

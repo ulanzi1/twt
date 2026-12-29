@@ -126,7 +126,7 @@ No ruling says whether the answer text of `-699`, or the appeal text of `-293`, 
 
 At `0c511f99c`, before the interim build of `2026-12-29-715`:
 
-- The wait a finding causes (`assertNoNomineeFindingWaitForApproval`) is asked only on the approval side: the name check, the approval gate and a trustee's approval of an escalation. The District Admin's refusal and the three appeal stages do not ask about a finding.
+- The wait a finding causes (`assertNoNomineeFindingWaitForApproval`) is asked only on the approval side: the approval gate (which lives in `nominee-name-check.ts`) and a trustee's approval of an escalation. The District Admin's refusal and the three appeal stages do not ask about a finding.
 - The answer text takes its recipient from `readRefusedFilerRecipient` (`answer-notice.ts`) and does not ask `withheldNomineeRoots`. The same function serves the appeal text (`suspicion-notice.ts`, `refusal_appeal_notice`).
 - The certificate reminder and the text on a closed suspicion claim do ask it.
 

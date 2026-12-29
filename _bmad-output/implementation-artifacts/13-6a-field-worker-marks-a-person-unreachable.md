@@ -326,6 +326,9 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 - **Emulator pass** (Pixel_9, Hindi, font 1.0 and 2.0, the real API): ask, take back, a frozen server (the ask HAD been saved; "Try again" made no second row), an officer answering meanwhile, the offline copy with no button, a removed person, one who has not joined, and a nameless line with an open check behind it (no trace). The phone's store holds no answer and no queued ask. ⛔ Run: TalkBack (non-blocking, `-568`); the offline copy across a midnight (unit legs only).
 - **Full run, once, on the last code commit:** `turbo lint typecheck test` 81 of 81 tasks; live suites on two fresh databases: API 3,282, domain 6,207, jobs 2,818 (one file refuses any database not named `twt_dev`; run there, 3 of 3), the other packages green; every root gate green.
 
+- **After the code review and the rebase (2026-12-30, on `d338c5529`), passes re-run.** Admin, Chromium and WebKit, the real API on a seeded Pariwar: the build's pass again (all legs), and for the review's changes a withdrawn person with an open ask is ⛔ listed, a saved line offers nothing when the list cannot be read again (focus on the heading), and the new words for an unreadable name. Emulator (Pixel_9, Hindi, font 1.0, the real API, 31 people): ask, take back, then "Show more" and an ask on page two, so no button stayed held. ⛔ Run: font 2.0 (no layout changed), TalkBack (`-568`), and on the phone the "off" answer with a good re-read (unit legs only).
+- **Full `ci:local` after the rebase** (test server, fresh database, `d338c5529`): 44 of 45 jobs green; `friction-budget` red for want of a disposition, added (`friction-budget.md`) and the gate re-run green.
+
 ### Completion Notes List
 
 - A field worker can tell the Trust they cannot reach one of their people, and take it back; an officer of the worker's district, or the Pariwar's, looks, may show the number, and records one of three answers. Nothing else changes (AC9 (a) live, (b) by fence).
@@ -343,6 +346,38 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 
 **Records:** this story, `sprint-status.yaml`, `docs/launch-gate-inventory/inventory-roster.md` (Rows 26, 83)
 
+### Rebase over rows 7-21 and 6.39d (2026-12-30)
+
+Onto `731c4e896`, 25 commits, the same subjects in order; only the store commit differs (the catalog note and version). Then `d338c5529` renumbers the migration. Migration `0268` → **`0271`** (journal `when` 1798287240000); permission catalog 83 → **85** (125 keys). Commit ids quoted in records written before the rebase:
+
+| before | after | commit |
+|---|---|---|
+| `2bcb2b6ae` | `5e1073466` | records(13.6a) |
+| `77a6edffd` | `a2789c199` | decision(-721) |
+| `ef6803155` | `c0e613de7` | note(13.6a) |
+| `016b7b59a` | `fc038f7ac` | records(13.6a) |
+| `7ef0e23ec` | `72b1129d3` | records(13.6a) |
+| `2ca4d4bdd` | `97f3c2bf8` | records(13.6a) |
+| `7a65f0a1c` | `0b3f771a6` | records(13.6a) |
+| `21e2fd838` | `2bee677c6` | decision(-722) |
+| `53f08e354` | `09c97486d` | records(13.6a) |
+| `3db582d60` | `6e7b189de` | decision(-721) |
+| `31d68501a` | `48585fac6` | records(13.6a) |
+| `dae70e370` | `75164f53d` | records(13.6a) |
+| `9f73aa274` | `8f999a0e2` | feat(13.6a) |
+| `2055e8982` | `b7335f7c4` | feat(13.6a) |
+| `f0c1580cb` | `fb572f5a7` | feat(13.6a) |
+| `ed6340eff` | `50c95b09e` | feat(13.6a) |
+| `5c4408f47` | `7ae2bf4da` | fix(13.6a) |
+| `7fa9458c3` | `e201e1a70` | fix(13.6a) |
+| `f95282462` | `df59fc39b` | records(13.6a) |
+| `c36be622e` | `6dda4a295` | records(13.6a) |
+| `6357d52c5` | `aab56276d` | decision(-725) |
+| `d95f7a370` | `bb6b2ae54` | note(13.6a) |
+| `7ae099e72` | `39fc6f6c2` | note(13.6a) |
+| `bce77d9dd` | `33e306796` | fix(13.6a) |
+| `00b2c63d4` | `90f31da99` | records(13.6a) |
+
 ## Change Log
 
 | Version | Date | Change |
@@ -357,3 +392,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | v2.0 | 2026-12-29 | BUILT by `bmad-dev-story`: Tasks 1 to 7 done, in-progress -> review. 27 mutants red; browser pass (two engines) and emulator pass (Hindi, 1.0 and 2.0) done, one focus bug found and fixed; the full run green. Task 8 waits for landing. ⛔ Pushed. |
 | v2.1 | 2026-12-29 | The English of the officers' page approved by BigDev (*"All fine"*), no line changed. ⛔ Code. |
 | v2.2 | 2026-12-30 | Code review done (`bmad-code-review`): 2 decisions (`2026-12-29-725`; a second Panel note written, ⛔ sent) and 10 fixes, `bce77d9dd`; an adversarial pass over the fixes found the fence and the shared hook wrong, both fixed before commit. Row stays review until it lands. |
+| v2.3 | 2026-12-30 | Rebased over rows 7-21 and 6.39d (`731c4e896`): migration `0271`, catalog 85; admin and emulator passes re-run. |

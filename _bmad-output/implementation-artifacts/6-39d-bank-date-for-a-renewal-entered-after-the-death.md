@@ -3,7 +3,7 @@ baseline_commit: d13a64aab
 ---
 # Story 6.39d: A Renewal Paid Before the Death but Entered After It Is Judged by the Bank's Date
 
-Status: review
+Status: done
 
 <!-- v1.0 — 2026-12-29 by bmad-create-story, in worktree `.claude/worktrees/6-39d-bank-date-for-a-renewal`, branch
 `story/6-39d-bank-date-for-a-renewal-entered-after-the-death` (it tracks origin/main: push with an explicit refspec), on `origin/main` `3dc7b5ffe`.
@@ -420,6 +420,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-29.
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-30 | v2.3 | LANDED on `main` (PR #441, `a3fd2406a..08611f378`, fast-forward, 26 commits, `scripts/land.sh 441`): `review` -> `done`. `ci.yml` on the PR tip run `52593085317`, 53/53 on attempt 2; `main`'s own run `52597816992`, 53/53 on attempt 3; every failed job was a flaky test in code this story does not touch. Row 59 (i) met; `3.17a-D1` closed. Commit ids cited above are from before the rebase: `56e4b658a` → `dd78678f7`, `fe3fa532e` → `cbd021b30`, `eef58c2ee` → `b0c2d3555`, `a3d03b303` → `b4f538ea6`, `434101823` → `68d4da62e`. Every "not pushed" line above is as written then. |
 | 2026-12-30 | v2.2 | **Rebased onto `a3fd2406a`** after row `7-21` landed. Migration `0267` → **`0270`** (journal `when` 1798287180000); permission catalog → **84 / 121**. Read every `0267` and `83 / 121` above as these. No other change to the 25 commits. |
 | 2026-12-29 | v2.1 | **Code review done** (`bmad-code-review`, three chunks, fixes reviewed before commit). 16 fixes applied; `-720` (the "a fee was entered" lines) and `-724` (two form sentences), both BigDev; new deferred items `6.39d-D4`, `-D5`. Full `pnpm ci:local` on a Linux test server at `a3d03b303`: 45 of 45 jobs green (51 min 48 s). The new test legs were not mutation-checked. Stays `review` until landed. Not pushed. |
 | 2026-12-29 | v2.0 | **BUILT** by `bmad-dev-story`: `in-progress` → `review`. Every task done; migration `0267`; catalog 83 / 121. 29 mutants caught; browser pass 44 of 44 in two engines; unit, gates and live suites green, five domain time-limit failures under load passed alone. ⛔ Pushed. |

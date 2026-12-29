@@ -4812,6 +4812,8 @@ member is dead, and by whom; which year the payment covers; what happens to a tr
 
 > ⭐ **2026-12-29 — BUILT** on `story/6-39d-bank-date-for-a-renewal-entered-after-the-death` (row `review`; ⛔ landed yet), to [`-718`](../../.decision-log.md#decision-2026-12-29-718) (the build decisions and the staff words) and [`-719`](../../.decision-log.md#decision-2026-12-29-719) (Trustee-ratified: the bank's date
 > counts even after a trustee's no; the 90 days run from when the paid time ran out; one late payment can count for a claim). Migration `0270` (built as `0267`, renumbered at the landing rebase over row `7-21`); one permission key, `claim.enter_renewal_reference` (catalog 84 / 121). Left open: `6.39d-D1`.
+>
+> ⭐ *Dated note, 2026-12-30:* **LANDED** (PR #441). The code review changed two things: the "a yearly fee was entered" lines show again for a fee no recorded bank date has looked at (`-720`), and the payment-reference form has two sentences of its own (`-724`). Row 59 leg (i) is met.
 
 ### Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused `[SURFACE]`
 

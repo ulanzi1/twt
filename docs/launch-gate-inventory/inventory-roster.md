@@ -1566,6 +1566,7 @@ observes these.
     counts after a trustee's no; from which day the 90 days for an exception run; whether two late payments may count. Row `7-24` (16-character numbers) has landed, so a fee paid by NEFT can be entered and matched.
     **Later the same day ([`-719`](../../.decision-log.md#decision-2026-12-29-719), Trustee-ratified):** the three questions are ANSWERED, A, A, A. Leg **(i)** stays ⏳ OPEN for the landing of row `6-39d`, with the code reflecting them.
     **Later still the same day:** row `6-39d` is BUILT on its branch to those answers (`review`, ⛔ landed). Leg **(i)** stays ⏳ OPEN until it lands.
+  - **2026-12-30 — leg (i) IS MET (Story 6.39d LANDED on `main`: PR #441, `a3fd2406a..08611f378`, fast-forward, 26 commits, `scripts/land.sh 441`; `ci.yml` on the PR tip run `52593085317`, 53/53 on attempt 2; `main`'s own run `52597816992`, 53/53 on attempt 3).** A yearly fee paid before the death but entered after it is judged by the date the money reached the Trust's bank, confirmed by the finance officer. **What this does not say:** nothing is deployed; the first fee-required flip still waits on this row's other open legs.
 
 ### Row 60 — `joining-wait-claim-check`
 

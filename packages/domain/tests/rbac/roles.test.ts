@@ -983,7 +983,7 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
   it('⭐ Story 7.21 — the two contribution-amount keys are held by trustee_panel ALONE (and by super_admin, by derivation)', () => {
     // Trustee-ratified `2026-12-27-673` Q2 A: "Two trustees. One enters it, another approves it. A Pariwar Admin or Super Admin can do
     // neither." It supersedes `2026-08-16-123` cl.1 in part (Story 10.13 held these keys on both roles).
-    // ⚠ `super_admin` holds every key by derivation; the domain and migration 0264 refuse it by GRANT (fixed-amount-proposals.spec.ts).
+    // ⚠ `super_admin` holds every key by derivation; the domain and migration 0269 refuse it by GRANT (fixed-amount-proposals.spec.ts).
     for (const KEY of ['pool.fixed_amount_set', 'pool.fixed_amount_emergency'] as const) {
       expect(isCatalogKey(KEY)).toBe(true);
       const holders = defaultRoleBundles

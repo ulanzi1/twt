@@ -1,4 +1,4 @@
-// Two trustees decide the contribution amount — Story 7.21 (AC 1 to 12, 15; `2026-12-27-673`, `2026-12-29-707`, migration 0264).
+// Two trustees decide the contribution amount — Story 7.21 (AC 1 to 12, 15; `2026-12-27-673`, `2026-12-29-707`, migration 0269).
 //
 // Every act runs as `twt_app`, the way a request does. Each leg has a FRESH Pariwar inside the per-test BEGIN / ROLLBACK. Races need real
 // commits: `fixed-amount-proposals-concurrency.spec.ts`.

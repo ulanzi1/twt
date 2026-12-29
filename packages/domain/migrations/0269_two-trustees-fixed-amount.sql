@@ -1,4 +1,4 @@
--- Migration 0264 — Story 7.21 (Trustee-ratified `2026-12-27-673` Q1 A, Q2 A: "One person enters it, a different person approves it.
+-- Migration 0269 — Story 7.21 (Trustee-ratified `2026-12-27-673` Q1 A, Q2 A: "One person enters it, a different person approves it.
 -- Until then the old amount stays." — "Two trustees. ... A Pariwar Admin or Super Admin can do neither."; build decisions DL1–DL7,
 -- `2026-12-29-707`).
 --

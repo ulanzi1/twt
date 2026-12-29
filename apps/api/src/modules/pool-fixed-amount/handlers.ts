@@ -3,7 +3,7 @@
 // ⭐ TWO TRUSTEES DECIDE EVERY AMOUNT (Trustee-ratified `2026-12-27-673`; `2026-12-29-707`). One ENTERS a change, which sets nothing; a
 // DIFFERENT one APPROVES it, and only then is the amount written; any trustee WITHDRAWS one that waits. The keys on the routes only ADMIT:
 // who may act is a `trustee_panel` grant at the Pariwar, asked by the domain (`pool/fixed-amount-proposals.ts`) and again by migration
-// 0264's triggers. An emergency change needs a fresh step-up for BOTH acts (DL4 A).
+// 0269's triggers. An emergency change needs a fresh step-up for BOTH acts (DL4 A).
 //
 // ── NOT the R9 voting lifecycle (D3) ──
 // Two recorded acts, no session/vote/quorum. Do NOT pull the R9 subsystem in here.
@@ -63,7 +63,7 @@ type AttestationRow = typeof schema.poolFixedAmountEmergencyAttestations.$inferS
 type ProposalKind = schema.FixedAmountProposalKind;
 
 /**
- * Migration 0264's FIXED messages (SQLSTATE 23000), mapped to the domain refusal they back up: a grant removed between the domain's check and
+ * Migration 0269's FIXED messages (SQLSTATE 23000), mapped to the domain refusal they back up: a grant removed between the domain's check and
  * the write. ⛔ A race must never be a 500. (The shape of `disaster-window/handlers.ts`; ⛔ nothing is imported from there.)
  */
 const TRIGGER_REFUSALS: readonly [RegExp, () => Error][] = [

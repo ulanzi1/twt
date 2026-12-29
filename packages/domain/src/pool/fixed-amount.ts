@@ -16,7 +16,7 @@
 // ── Two trustees decide every amount (Story 7.21; Trustee-ratified `2026-12-27-673` Q1 A, Q2 A) ──
 // ⛔ No request calls the three writes above directly. One trustee ENTERS a change, a DIFFERENT one approves it, and only
 // `approveFixedAmountProposal` (pool/fixed-amount-proposals.ts) calls the act of that kind, with the `proposalId`. Who may act is decided
-// THERE, and again by migration 0264's triggers; these acts keep only their own checks (amount, version, dates, record).
+// THERE, and again by migration 0269's triggers; these acts keep only their own checks (amount, version, dates, record).
 //
 // ── Governance posture (D3) — WITHOUT the R9 voting lifecycle ──
 // It is deliberately NOT the R9 voting lifecycle (no session, no quorum, no per-vote encrypted
@@ -464,7 +464,7 @@ export function assertPositiveAmount(fixedAmount: number): void {
 export interface ScheduleStandardChangeInput {
   readonly pariwarId: PariwarId;
   /** The approval this amount rests on (Story 7.21). REQUIRED, ⛔ never defaulted. `null` only for a write as the table's OWNER (a
-   *  repair, a fixture): the app role is refused without one (0264). */
+   *  repair, a fixture): the app role is refused without one (0269). */
   readonly proposalId: FixedAmountProposalId | null;
   /**
    * The NEWEST version in the schedule the caller was shown, or `null` for *"I believe there is no schedule yet"* (Story 11b.24;
@@ -476,7 +476,7 @@ export interface ScheduleStandardChangeInput {
   readonly fixedAmount: number;
   /** When the change comes into force — MUST be >= DB now() + 90 days (the 90-day notice). */
   readonly effectiveFrom: Date;
-  /** The trustee who ENTERED the change (snapshotted in created_by_actor), ⛔ not the one who approved it: 0264 checks this. */
+  /** The trustee who ENTERED the change (snapshotted in created_by_actor), ⛔ not the one who approved it: 0269 checks this. */
   readonly actorId: string;
   /** ⚠ The route passes ⛔ NOTHING here and the column stays NULL: its audit line is written AFTER the commit
    *  (`schema/pool_fixed_amount_schedule.ts` records it). ⛔ Never pass a made-up id: NULL claims nothing. */
@@ -527,7 +527,7 @@ export async function scheduleStandardChange(
 export interface ApplyEmergencyOverrideInput {
   readonly pariwarId: PariwarId;
   /** The approval this amount rests on (Story 7.21). REQUIRED, ⛔ never defaulted. `null` only for a write as the table's OWNER (a
-   *  repair, a fixture): the app role is refused without one (0264). */
+   *  repair, a fixture): the app role is refused without one (0269). */
   readonly proposalId: FixedAmountProposalId | null;
   /**
    * The NEWEST version in the schedule the caller was shown, or `null` for *"I believe there is no schedule yet"* (Story 11b.24;
@@ -546,7 +546,7 @@ export interface ApplyEmergencyOverrideInput {
   /** Policy/operational justification ONLY — never member-specific (D3). Non-empty. */
   readonly documentedReason: string;
   /** The two trustees who acted, in the order entered, approved (`2026-12-27-673` item 3). The guards below stay arithmetic: that both
-   *  are trustees of the Pariwar is checked at the approval, and by 0264. */
+   *  are trustees of the Pariwar is checked at the approval, and by 0269. */
   readonly panel: readonly PoolFixedAmountPanelMember[];
   /** The trustee who ENTERED the change + the R5 display snapshot taken then. */
   readonly attestedByActor: string;
@@ -767,13 +767,13 @@ async function insertNewHead(
 export interface SetFirstFixedAmountInput {
   readonly pariwarId: PariwarId;
   /** The approval this amount rests on (Story 7.21). REQUIRED, ⛔ never defaulted. `null` only for a write as the table's OWNER (a
-   *  repair, a fixture): the app role is refused without one (0264). */
+   *  repair, a fixture): the app role is refused without one (0269). */
   readonly proposalId: FixedAmountProposalId | null;
   /** As on the other two acts: the NEWEST version the caller was shown, `null` for *"there is no schedule yet"*. REQUIRED. */
   readonly expectedVersion: number | null;
   /** The amount (whole INR, strictly positive). */
   readonly fixedAmount: number;
-  /** The trustee who ENTERED it (snapshotted in created_by_actor), ⛔ not the one who approved it: 0264 checks this. */
+  /** The trustee who ENTERED it (snapshotted in created_by_actor), ⛔ not the one who approved it: 0269 checks this. */
   readonly actorId: string;
   /** ⚠ The route passes ⛔ NOTHING here, as on the other two acts. */
   readonly auditId?: string | null;

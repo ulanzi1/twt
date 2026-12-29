@@ -1858,10 +1858,10 @@
       "breakpoints": true
     },
     {
-      "idx": 264,
+      "idx": 269,
       "version": "7",
-      "when": 1798286820000,
-      "tag": "0264_two-trustees-fixed-amount",
+      "when": 1798287120000,
+      "tag": "0269_two-trustees-fixed-amount",
       "breakpoints": true
     }
   ]

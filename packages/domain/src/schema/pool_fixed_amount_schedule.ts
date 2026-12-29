@@ -19,7 +19,7 @@
 //
 // ── Two trustees decide every amount (Story 7.21, `2026-12-27-673`) ──────────
 // The app role can insert a row only for a change one trustee entered and ANOTHER approved (`pool_fixed_amount_proposals`), and can change
-// nothing on a stored row but `effective_until`, which only moves earlier and never into the past. Migration 0264's triggers and grant.
+// nothing on a stored row but `effective_until`, which only moves earlier and never into the past. Migration 0269's triggers and grant.
 //
 // ── NOT fully immutable ──────────────────────────────────────────────────────
 // A schedule row's `effective_until` is UPDATEd when a LATER change supersedes it
@@ -102,7 +102,7 @@ export const poolFixedAmountSchedule = pgTable(
     // pattern used elsewhere. NULLABLE accordingly. unFK'd (pool-substrate pre-Epic-3 posture).
     auditId: uuid('audit_id'),
 
-    // Story 7.21 (0264) — the approval this amount rests on (composite FK with pariwar_id, declared in 0264). NULL on every row written
+    // Story 7.21 (0269) — the approval this amount rests on (composite FK with pariwar_id, declared in 0269). NULL on every row written
     // before it, and on one the owner wrote: the guard trigger binds the app role only.
     proposalId: uuid('proposal_id').$type<FixedAmountProposalId>(),
   },
@@ -118,7 +118,7 @@ export const poolFixedAmountSchedule = pgTable(
 
     // Structural guard: a (pariwar_id, version) pair is allocated exactly once.
     uniqueIndex('pool_fixed_amount_schedule_pariwar_version_uq').on(t.pariwarId, t.version),
-    // One approval, one amount (0264).
+    // One approval, one amount (0269).
     uniqueIndex('pool_fixed_amount_schedule_one_per_proposal_uq')
       .on(t.proposalId)
       .where(sql`proposal_id IS NOT NULL`),

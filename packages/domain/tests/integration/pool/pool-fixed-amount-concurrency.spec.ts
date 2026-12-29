@@ -93,7 +93,7 @@ describe.skipIf(!hasDatabase)('contribution amount — two-connection write race
   async function beginScoped(pariwar: string): Promise<pg.PoolClient> {
     const client = await pool.connect();
     await client.query('BEGIN');
-    // ⚠ As the owner, ⛔ twt_app: 0264 refuses the app role an amount with no approval. These legs are about the acts' lock and version check;
+    // ⚠ As the owner, ⛔ twt_app: 0269 refuses the app role an amount with no approval. These legs are about the acts' lock and version check;
     // the same races between two people entering and approving are in `fixed-amount-proposals-concurrency.spec.ts`.
     await setPariwarScope(client, toPariwarId(pariwar));
     return client;

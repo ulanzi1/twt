@@ -13176,7 +13176,7 @@ this whole correct-course exists to abolish, in story clothing.
   *Appended 2026-12-27:* THAT DECISION IS MADE: `2026-12-27-673` (Trustee-ratified) — a second trustee approves every change, emergencies included.
   Owned by row `7-21`. Still open until that row lands.
   *Dated 2026-12-29 (Story 7.21):* **CLOSED.** Nobody is named by somebody else any more: the record's two people are the trustee who entered the change and the one who approved it,
-  each signed in and each with a confirming code. The database refuses the app role an amount without that approval (migration `0264`). FR-15's "multi-trustee approval" is built.
+  each signed in and each with a confirming code. The database refuses the app role an amount without that approval (migration `0269`). FR-15's "multi-trustee approval" is built.
 
 - **⚠ Story 10.13 — a submitting trustee may list THEMSELVES among the attestors, and it counts toward
   the ≥ 2 floor. A RULED ABSENCE, not an oversight.** Q2.1 option (c) — *attestors must be distinct

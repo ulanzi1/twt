@@ -1016,7 +1016,7 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
     // to fix the per-Pool amount in the BOARD — Clause 10(b) ("a fixed per-Pool amount determined by the Board") and Clause 20(c) — and
     // Niyamavali §4.2 repeats it. Decision `2026-08-16-123` clause 1 gave this role both keys beside `pariwar_admin`; Trustee-ratified
     // `2026-12-27-673` Q2 A took them from `pariwar_admin`: TWO TRUSTEES decide every amount, one enters it, another approves it.
-    // ⚠ Holding a key only ADMITS a route. `super_admin` holds both by derivation and is refused by the domain and by migration 0264's
+    // ⚠ Holding a key only ADMITS a route. `super_admin` holds both by derivation and is refused by the domain and by migration 0269's
     // triggers, which ask for a `trustee_panel` grant AT the Pariwar (`holdsPariwarRole`), and for two different accounts.
     // ⛔ Do NOT grant either key to `state_trustee` or `district_admin`: by the rank ordering documented above, a `state`/`district`-ceiling
     // grant can never satisfy the `pariwar`-dimension check, so the grant would be INERT ON ARRIVAL rather than merely unwise.

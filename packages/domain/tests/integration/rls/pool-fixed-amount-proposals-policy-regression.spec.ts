@@ -1,5 +1,5 @@
-// pool_fixed_amount_proposals — migration 0264 + RLS policy regression (Story 7.21, code review R3; checklist family 5). FORCE RLS, the two
-// policies, positive / negative reads, the fail-closed probes, cross-tenant writes, the grants — PLUS what 0264 adds around the table: one open
+// pool_fixed_amount_proposals — migration 0269 + RLS policy regression (Story 7.21, code review R3; checklist family 5). FORCE RLS, the two
+// policies, positive / negative reads, the fail-closed probes, cross-tenant writes, the grants — PLUS what 0269 adds around the table: one open
 // change per Pariwar, an amount that can only name an approval of ITS Pariwar (composite FK), one amount per approval, and every CHECK.
 //
 // ⚠ EACH LAYER ALONE. The guard trigger runs BEFORE the policy's WITH CHECK, and it refuses another Pariwar's row first: a plain cross-tenant
@@ -49,7 +49,7 @@ const RLS = { code: '42501', message: expect.stringMatching(/new row violates ro
 const DENIED = { code: '42501', message: expect.stringMatching(/permission denied/) };
 const GUARD = { code: '23000', message: expect.stringMatching(/pool_fixed_amount_proposals_guard: only a trustee_panel account at this Pariwar/) };
 
-describe.skipIf(!hasDatabase)(`${TABLE} — migration 0264 + RLS policy regression`, { timeout: 20_000 }, () => {
+describe.skipIf(!hasDatabase)(`${TABLE} — migration 0269 + RLS policy regression`, { timeout: 20_000 }, () => {
   setupLiveDb();
 
   // ── row security ──
@@ -144,7 +144,7 @@ describe.skipIf(!hasDatabase)(`${TABLE} — migration 0264 + RLS policy regressi
     expect(await table(TABLE, 'twt_app')).toEqual(['INSERT', 'SELECT']);
     expect(await updatable(TABLE)).toEqual(['approved_at', 'approved_by_actor_id', 'approved_by_display', 'close_reason', 'closed_at', 'closed_by_actor_id', 'closed_by_display']);
     expect(await table(TABLE, 'twt_service')).toEqual(['SELECT']);
-    // 0264 (e): of a stored amount, only its end.
+    // 0269 (e): of a stored amount, only its end.
     expect(await table('pool_fixed_amount_schedule', 'twt_app')).toEqual(['INSERT', 'SELECT']);
     expect(await updatable('pool_fixed_amount_schedule')).toEqual(['effective_until']);
   });

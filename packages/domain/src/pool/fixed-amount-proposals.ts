@@ -1,4 +1,4 @@
-// Two trustees decide the contribution amount — Story 7.21 (Trustee-ratified `2026-12-27-673`; `2026-12-29-707` DL1–DL7; migration 0264).
+// Two trustees decide the contribution amount — Story 7.21 (Trustee-ratified `2026-12-27-673`; `2026-12-29-707` DL1–DL7; migration 0269).
 //
 // "One person enters it, a different person approves it. Until then the old amount stays." (Q1 A) "Two trustees. ... A Pariwar Admin or
 // Super Admin can do neither." (Q2 A)
@@ -7,7 +7,7 @@
 //   · approveFixedAmountProposal  — a DIFFERENT trustee approves it, and the amount is written in the same transaction.
 //   · withdrawFixedAmountProposal — any trustee of the Pariwar, while it still waits.
 //
-// ⭐ WHO MAY ACT is a `trustee_panel` grant AT that Pariwar, ⛔ never a permission key: a Super Admin holds every key. 0264's triggers check
+// ⭐ WHO MAY ACT is a `trustee_panel` grant AT that Pariwar, ⛔ never a permission key: a Super Admin holds every key. 0269's triggers check
 // the same for the app role, so a grant removed in between is refused there.
 //
 // ⭐ "STILL WAITING" HAS ONE DEFINITION, `fixedAmountProposalStatus`. A change that is too old or was overtaken keeps an OPEN row until the
@@ -59,9 +59,9 @@ import {
   setFirstFixedAmount,
 } from './fixed-amount.js';
 
-/** How long a change can be approved: LESS than this after it was entered (`-673` item 3). The CHECK in 0264 says the same. */
+/** How long a change can be approved: LESS than this after it was entered (`-673` item 3). The CHECK in 0269 says the same. */
 export const FIXED_AMOUNT_PROPOSAL_TTL_MS = 168 * 60 * 60 * 1000;
-/** The longest reason (0264's CHECK; the contract's `POOL_FIXED_AMOUNT_REASON_MAX_CHARS`). */
+/** The longest reason (0269's CHECK; the contract's `POOL_FIXED_AMOUNT_REASON_MAX_CHARS`). */
 export const FIXED_AMOUNT_REASON_MAX_CHARS = 1000;
 
 /** The instant from which a change can no longer be approved. */
@@ -229,7 +229,7 @@ export interface ApproveFixedAmountProposalResult {
 /**
  * Approve a waiting change, and set the amount, in the caller's ONE transaction.
  *
- * ⚠ The approval is written BEFORE the amount: 0264's trigger looks for it. ⚠ ONE JS `Date` for `approved_at` and the start: Postgres keeps
+ * ⚠ The approval is written BEFORE the amount: 0269's trigger looks for it. ⚠ ONE JS `Date` for `approved_at` and the start: Postgres keeps
  * microseconds and `Date` milliseconds, so two reads can put the start before the approval, and the trigger refuses that.
  */
 export async function approveFixedAmountProposal(db: Db, input: ApproveFixedAmountProposalInput): Promise<ApproveFixedAmountProposalResult> {

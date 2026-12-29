@@ -1090,7 +1090,7 @@ export function permissionKey(value: string): PermissionKey {
 //
 // ⭐ Story 7.21 (two trustees decide the contribution amount — Trustee-ratified `2026-12-27-673` Q1 A, Q2 A; AUTHOR-COMMIT `2026-12-29-707`) — 82 → 83, ZERO keys
 // (120 stays): `pariwar_admin` LOSES `pool.fixed_amount_set` and `pool.fixed_amount_emergency`; `trustee_panel` keeps both (+ derived `super_admin`, whom the domain
-// and migration 0264 refuse by GRANT). Supersedes `2026-08-16-123` cl.1 in part: the two keys are no longer held concurrently. A role that loses a key is a
+// and migration 0269 refuse by GRANT). Supersedes `2026-08-16-123` cl.1 in part: the two keys are no longer held concurrently. A role that loses a key is a
 // capability-model change, so the version moves. 82 / 120 READ LIVE at `d13a64aab`. `defaultRoleBundles` stays 13.
 export const PERMISSION_CATALOG_VERSION = 83 as const;
 

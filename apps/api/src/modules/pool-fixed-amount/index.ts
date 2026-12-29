@@ -10,7 +10,7 @@
 // ⛔ There is NO route that sets an amount in one request: `/first`, `/schedule`, `/emergency` and `/eligible-attestors` were removed by 7.21.
 //
 // ⚠ The key on a route only ADMITS (session + tenant match + key at `dimension: 'pariwar'`, fail-closed, audited). WHO may act is a
-// `trustee_panel` grant at the Pariwar, asked by the domain and by migration 0264: a Super Admin holds both keys and is refused.
+// `trustee_panel` grant at the Pariwar, asked by the domain and by migration 0269: a Super Admin holds both keys and is refused.
 //
 // ── Step-up (D3; `2026-12-29-707` DL4 A) ─────────────────────
 // Entering AND approving an EMERGENCY change each need a FRESH ~5-min elevation bound to `pool_fixed_amount_emergency`, AFTER the permission

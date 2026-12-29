@@ -1,4 +1,4 @@
-// RLS policy declarations for `pool_fixed_amount_proposals` — Story 7.21 (migration 0264). TENANT-ISOLATED read + write, the shape of
+// RLS policy declarations for `pool_fixed_amount_proposals` — Story 7.21 (migration 0269). TENANT-ISOLATED read + write, the shape of
 // pool-fixed-amount-schedule-rls.ts: with no scope set, the app role sees 0 rows and writes none.
 
 import { sql } from 'drizzle-orm';

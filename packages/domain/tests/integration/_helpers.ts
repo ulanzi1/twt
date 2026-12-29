@@ -658,7 +658,7 @@ export async function seedMemberPosting(
  * `effective_until` (⛔ NULL) keeps it out of the one-open-row index, so no lock is needed. A waiting insert could become a deadlock:
  * the approval takes its own lock first (40P01, seen in Story 11b.24).
  * ⛔ Not for tests of the schedule itself: they seed their own rows.
- * ⚠ Written as the table's OWNER, whatever role the caller is in: the app role may not write an amount without an approval (0264).
+ * ⚠ Written as the table's OWNER, whatever role the caller is in: the app role may not write an amount without an approval (0269).
  */
 export async function seedContributionAmount(client: pg.PoolClient, pariwarId: string, fixedAmount = 500): Promise<void> {
   await asTableOwner(client, () =>

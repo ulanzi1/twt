@@ -4848,6 +4848,8 @@ As a family that filed by phone, I want the helpline to tell me why the claim wa
 
 As a family that asked for a refused claim to be looked at again, I want to be told when there is an answer, so that I do not have to keep opening the app, and hear it even if I asked by phone.
 
+> ⭐ *Dated note, 2026-12-29:* **built** on its story branch (story file `6-42-family-is-told-the-outcome-of-its-appeal.md`). One fixed text, the Panel's words in both languages, each time a request is approved, refused or its review answered; ⛔ it says what the answer is. The Panel also ruled two rare cases ([`-712`](../../.decision-log.md#decision-2026-12-29-712)): a review won on a death already being paid still gets the text, and a relative a trustee agreed to pay gets it. The questions "to settle at create-story" below are settled in the story. The text is ⛔ switched on before roster Row 82 closes.
+
 **The Panel's:** what the family is told at each outcome. **To settle at create-story:** which channel and which number (roster Row 34 bars calls to a nominee), a family that asked through the helpline, whether the steps in between are told, and an appeal a trustee decided.
 
 ### Story 6.43: A Family Can Say Why It Appeals, and Send a Paper `[SURFACE]`

@@ -18069,3 +18069,12 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **13.9-D2 — a number with a registration on it can then be registered as a field worker.** The text still goes; sign-up refuses that number, so the person can neither see nor refuse the registration, and it stays until day 30. BigDev, 2026-12-29: leave it (very rare). Owner: NONE YET. Trigger: a case seen, or work on field-worker registration's number check.
 - **13.9-D3 — a whole API suite on ONE database runs close to the shared OTP cap.** The limiter's `__global__` counter is one row for every spec file, 1000 requests a window; 954 in the green run of 2026-12-29 (the draft specs now give theirs back). CI splits the suite over two databases. Over the cap, unrelated specs answer 429. Owner: NONE YET. Trigger: a story whose API specs sign people in, or a local run red on `rate_limit.exceeded`.
+
+## Story 6.42 — left open at the end of the build (2026-12-29, on `story/6-42-family-is-told-the-outcome-of-its-appeal`)
+
+- **6.42-D1 — staff cannot see that a claim's family will not be texted because the agreement does not cover the claimant now on file** (DL7; BigDev, 2026-12-29: *"All, but show DL7 to staff"*, `2026-12-29-711`
+  item 2). The helpline changes or re-picks the claimant without ticking the agreement: the claim goes on, is decided, and its answer text ends `no_target:agreement_not_live`. Today only an operator reading the
+  jobs log sees it. Wanted: a line on the claim for the helpline ("this family has not agreed to be contacted: ask, and tick"), BEFORE the decision, while the helpline can still record it. The fact is
+  `claim_contacts.agreement_claimant_generation <> claimant_generation`, or a revoked agreement. Owner: BigDev. Trigger: before roster Row 82 closes, or the next change to the helpline's contact form.
+- **6.42-D2 — a contact record or an agreement added AFTER an answer's text ended `no_target` does not send that answer.** Accepted (`2026-12-29-711`, the go-live items). Owner: NONE. Trigger: a family that says it was never told.
+

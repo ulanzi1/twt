@@ -2892,3 +2892,30 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-28 — (f): THE PANEL HAS RULED (DR + KB, relayed; [`-692`](../../.decision-log.md#decision-2026-12-28-692)): Q1 A, Q2 A.** The helpline prepares the list; the finance officer or the Pariwar Admin checks it when the system has a doubt or cannot prove the file; no second person when every check passes. No answer stands before row `7-17` any more. (f) stays ⏳ OPEN until it is built.
   - **2026-12-28 — (f): BUILT, NOT LANDED (Story 7.17, on its branch, in review).** Staff open a waiting file, add a list, and the system checks it against the bank's own file; a second person looks when it is not sure. The staff page is [`staff-bank-statement-list.md`](../runbooks/staff-bank-statement-list.md). (f) stays ⏳ OPEN until the story lands. ⚠ It works in practice only with the program that makes the list: (l), row `7-26`.
   - **2026-12-28 — (f) IS MET (Story 7.17 LANDED on `main`: PR #432, `9cf423bae..f2c87d4a7`, fast-forward, 29 commits, `scripts/land.sh 432`; `ci.yml` on the PR tip run `52259061644`, 52/52; `main`'s own run for the landed tip `52262124910`, 52/52 on attempt 1).** Staff can open a stored bank statement the system could not read, add a list of its deposits, and the system checks it against the bank's own file; a second person looks when it is not sure or the file proves nothing. The staff page is [`staff-bank-statement-list.md`](../runbooks/staff-bank-statement-list.md). **What this does not say:** nothing is deployed ((a) stays open); the program that makes the list is not built, so it works in practice only with a list made by hand ((l), row `7-26`); the file's link was never tried against a real storage bucket, and the pages were walked in one browser only; the safety scan still passes every file ((i)); counsel's Claim Terms still need the sentence on a locked file (the line above, `-691`).
+
+---
+
+## Row 82 — Story 6.42: a family is texted that there is an answer on its request (decision-authored, `-711`)
+
+> **Appended 2026-12-29 by Story 6.42 (Task 6.1)** under [Decision 2026-12-29-711](../../.decision-log.md#decision-2026-12-29-711) item 4 (author-commit, BigDev) — the next free row after 81, re-read on
+> `main` and on every worktree 2026-12-29; the later lander renumbers. It blocks no build and no merge: nothing is in production.
+
+### Row 82 — `claim-answer-text-live`
+
+- **gate_name:** ⛔ the text *"There is an answer on the request for support for …"* goes to a family in production (row `6-42-family-is-told-the-outcome-of-its-appeal`) until its words are registered, its number is set, and what the family then sees and hears tells it the answer.
+- **architecture_source_line:** N/A — **decision-authored**: [`-711`](../../.decision-log.md#decision-2026-12-29-711) item 4 (author-commit) under [`-699`](../../.decision-log.md#decision-2026-12-28-699) and [`-712`](../../.decision-log.md#decision-2026-12-29-712) (Trustee-ratified).
+- **owner:** BigDev (gate).
+- **support:** Story 6.42; row `6-41`; whoever builds the status line of Row 69.
+- **closure_criteria:** ALL FIVE, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — Story 6.42 landed on `main`.
+  **(b)** ⏳ OPEN — both DLT templates (29 Hindi, 30 English) approved and BOTH ids set (`sms.dlt.template_id.claim_answer_notice.{hi,en}`); one missing id holds both languages. The words are the Trustee Panel's in both languages: if DLT refuses either, they go back to the Panel first ([`-349`](../../.decision-log.md#decision-2026-10-17-349); Row 30).
+  **(c)** ⏳ OPEN — the helpline number is set for the Pariwar (`sms.claim_correction.helpline_number.<pariwarId>`). Until then that Pariwar's texts wait.
+  **(d)** ⏳ OPEN — Row 69's status line has landed: today an APPROVED family that opens the app, as the text asks, sees nothing that says so.
+  **(e)** ⏳ OPEN — row `6-41` has landed: what the operator says when the family calls (`-698`).
+- **target_date:** before the first `accepted` row in `claim_answer_notices` in a production environment (relative-to-fact).
+- **current_status:** `open` — (a)–(e) ⏳ OPEN at creation.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) Story 6.42; (b), (c) BigDev; (d) Row 69's row; (e) row `6-41`.
+- **notes:** the control is the template ids: while either is unset the daily sweep holds everything, and every answer still due is sent once both are set. ⚠ So the first run after they are set texts EVERY earlier answer (`-711` item 1, DL10): set them before a Pariwar has real claims, or expect that. Appeals wait as long in practice ([`-680`](../../.decision-log.md#decision-2026-12-27-680) item 3).
+  Accepted by BigDev, 2026-12-29 (`-711`), and ⛔ criteria: a family that filed by phone can only call (`-593`); a claim with no contact record, or a claimant who never agreed, is never texted; a claimant re-picked without a fresh tick is not texted, and staff see no sign of it (`deferred-work.md`, 6.42-D1: tell helpline staff to tick again when they re-pick). Counsel's view of the agreement to be contacted stays with counsel's existing items.

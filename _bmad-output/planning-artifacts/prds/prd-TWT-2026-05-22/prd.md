@@ -500,7 +500,7 @@ Trustee sets the per-pool fixed amount; changes announced at least 90 days in ad
 - A change action requires a future `effective_from` ≥ now + 90 days, except for explicitly-flagged emergency adjustments which require multi-trustee approval and are audit-logged with the override reason. An emergency adjustment's `effective_from` may not precede the amount currently in force.
 - Each pool's `fixed_amount` is snapshotted at spawn time.
 
-> *Dated 2026-12-29 (Story 7.21; Trustee-ratified `2026-12-27-673`):* two trustees decide EVERY amount: a first amount, a change on notice and an emergency change. One enters it, a different one approves it, and until then the old amount stays. A Pariwar Admin or Super Admin can do neither. The 90 days run from the approval; a change nobody approves within 7 days is dropped. This is the "multi-trustee approval" above; an emergency amount never starts before it is approved.
+> *Dated 2026-12-29 (Story 7.21).* **Trustee-ratified (`2026-12-27-673`, Q1 and Q2):** two trustees decide every change of the amount. One enters it, a different one approves it, and until then the old amount stays. A Pariwar Admin or Super Admin can do neither. **Told to the Panel, no objection relayed, NOT ratified (`-673` item 3):** the 90 days run from the approval; a change nobody approves within 7 days is dropped; the same two people set a first amount. **Author-commit (`2026-12-29-707`, its first reading of `-673`), NOT ratified:** an emergency amount never starts before it is approved. In this document, the "multi-trustee approval" above is that second trustee.
 
 #### FR-16: Pool-bound payment enforcement (Pool-Sys #2)
 

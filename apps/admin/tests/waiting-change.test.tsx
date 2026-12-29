@@ -130,6 +130,7 @@ describe('approving', () => {
     await approve(user);
     const said = await screen.findByText('Approved. The contribution amount is now ₹350.');
     expect(approvals()).toEqual([[PARIWAR, ID, false, expect.any(String)]]);
+    expect(screen.queryByRole('alert')).toBeNull(); // their OWN approval took the change away: ⛔ not "no longer waiting"
     expect(statuses).toContain(said.closest('[role="status"]'));
     expect(box()).toBeNull();
     expectFocusOn(said);
@@ -207,11 +208,70 @@ describe('approving', () => {
     await ask(user);
     await reload(withWaiting({ proposal_id: OTHER_ID, fixed_amount: 900 }));
     expect(screen.queryByRole('group')).toBeNull();
-    expect(document.body).not.toHaveFocus();
+    // Code review P2 — the question went by somebody else's act: it is SAID, with the focus on it.
+    const gone = messagesOf('waiting').getByRole('alert');
+    expect(gone).toHaveTextContent(WORDS.settled);
+    expectFocusOn(gone);
     mocks.approveFixedAmountChange.mockReturnValue(new Promise(() => undefined));
     await user.click(button('Approve ₹900')!);
     await user.click(button('Yes, approve ₹900')!);
     expect(approvals().map((c) => c[1])).toEqual([OTHER_ID]);
+    expect(screen.queryByText(WORDS.settled)).toBeNull(); // they have gone on to the next one
+  });
+
+  it('⭐⭐ another trustee approves it while the question is open: said, with the focus on it', async () => {
+    const user = await openPage(withWaiting());
+    await ask(user);
+    await reload({ ...viewAt(4, 3), schedule: [entry(4, 350), entry(3)] });
+    expect(box()).toBeNull();
+    const gone = messagesOf('waiting').getByRole('alert');
+    expect(gone).toHaveTextContent(WORDS.settled);
+    expectFocusOn(gone);
+  });
+
+  it('⭐ a lost approval, and ANOTHER change is there now: the one they pressed on is said to be gone', async () => {
+    const user = await openPage(withWaiting());
+    mocks.approveFixedAmountChange.mockRejectedValue(lostAnswer());
+    await approve(user);
+    await messagesOf('waiting').findByRole('alert');
+    await reload(withWaiting({ proposal_id: OTHER_ID, fixed_amount: 900 }));
+    expect(messagesOf('waiting').getByRole('alert')).toHaveTextContent(WORDS.settled);
+  });
+
+  it('⭐⭐ the change is replaced while the approval is still on its way, and no answer comes: it is said', async () => {
+    const user = await openPage(withWaiting());
+    let fail!: (e: unknown) => void;
+    mocks.approveFixedAmountChange.mockReturnValue(new Promise((_r, rej) => (fail = rej)));
+    await approve(user);
+    await reload(withWaiting({ proposal_id: OTHER_ID, fixed_amount: 900 }));
+    expect(screen.queryByText(WORDS.settled)).toBeNull(); // not while it may still be their own
+    await act(async () => fail(lostAnswer()));
+    expect(await messagesOf('waiting').findByRole('alert')).toHaveTextContent(WORDS.settled);
+  });
+
+  it('⭐⭐ opening the question takes nothing back that was said, and brings nothing old back', async () => {
+    const user = await openPage(withWaiting());
+    mocks.withdrawFixedAmountChange.mockRejectedValue(lostAnswer());
+    await user.click(button('Withdraw this change')!);
+    await messagesOf('waiting').findByRole('alert');
+    await ask(user);
+    expect(messagesOf('waiting').getByRole('alert')).toHaveTextContent(WORDS.noConnection);
+    await user.click(button('Go back')!);
+    expect(messagesOf('waiting').getByRole('alert')).toHaveTextContent(WORDS.noConnection);
+  });
+
+  it('⭐ …nothing is said of a change that is replaced when no question was open', async () => {
+    await openPage(withWaiting());
+    await reload(withWaiting({ proposal_id: OTHER_ID, fixed_amount: 900 }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('⭐ …and nothing is said of a change that goes after "Go back"', async () => {
+    const user = await openPage(withWaiting());
+    await ask(user);
+    await user.click(button('Go back')!);
+    await reload(viewAt(3));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   // Code review R2 — the SAME change stays on the page, and only what this person may do with it goes.
@@ -246,9 +306,10 @@ describe('approving', () => {
       throw new ApiError(409, 'pool.fixed_amount_first_trustee_left', 'server words');
     });
     await approve(user);
-    await waitFor(() => expect(reason()).toHaveTextContent(WORDS.left));
-    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.left);
-    expect(reason()).toHaveFocus();
+    await waitFor(() => expect(button('Approve ₹350')).toBeNull());
+    // Code review P5 — once: the alert says it, so the reason line stays empty.
+    expect(screen.getAllByText(WORDS.left)).toHaveLength(1);
+    expectFocusOn(screen.getByRole('alert'));
   });
 
   it('⭐ …while the focus is on a control that stays, or the person has moved on: it is left there', async () => {
@@ -411,6 +472,65 @@ describe('the code for an emergency', () => {
     expect(mocks.requestStepUp).toHaveBeenCalledWith('pool_fixed_amount_emergency');
   });
 
+  const PROMPT = 'This action requires step-up verification.';
+
+  // Code review P4 — the prompt is where the person is now.
+  it('⭐⭐ the prompt takes the focus, and after a right code the focus does not fall to the page', async () => {
+    const user = await openPage(withWaiting({ kind: 'emergency' }));
+    mocks.approveFixedAmountChange.mockRejectedValueOnce(needsCode()).mockReturnValueOnce(new Promise(() => undefined));
+    await approve(user);
+    const prompt = await screen.findByRole('group', { name: PROMPT });
+    expect(prompt).toHaveFocus();
+    await giveCode(user);
+    await waitFor(() => expect(approvals()).toHaveLength(2));
+    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('⭐ a code that could not be sent is said', async () => {
+    const user = await openPage(withWaiting({ kind: 'emergency' }));
+    mocks.approveFixedAmountChange.mockRejectedValueOnce(needsCode());
+    mocks.requestStepUp.mockRejectedValue(new ApiError(429, 'auth.rate_limited', 'Too many requests'));
+    await approve(user);
+    await user.click(await screen.findByRole('button', { name: 'Send verification code' }));
+    expect(await screen.findByText('auth.rate_limited: Too many requests')).toHaveAttribute('role', 'alert');
+  });
+
+  it('⭐ "Go back" drops the prompt and what it said', async () => {
+    const user = await openPage(withWaiting({ kind: 'emergency' }));
+    mocks.approveFixedAmountChange.mockRejectedValueOnce(needsCode());
+    mocks.verifyStepUp.mockRejectedValue(new ApiError(400, 'auth.otp_invalid', 'Wrong code'));
+    await approve(user);
+    await giveCode(user);
+    await screen.findByText('auth.otp_invalid: Wrong code');
+    await user.click(button('Go back')!);
+    await ask(user);
+    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(screen.queryByText('auth.otp_invalid: Wrong code')).toBeNull();
+  });
+
+  it('⭐ a second refusal for want of a code brings the focus back to the prompt', async () => {
+    const user = await openPage(withWaiting({ kind: 'emergency' }));
+    mocks.approveFixedAmountChange.mockRejectedValue(needsCode());
+    await approve(user);
+    const prompt = await screen.findByRole('group', { name: PROMPT });
+    expect(prompt).toHaveFocus();
+    await approve(user);
+    await waitFor(() => expect(prompt).toHaveFocus());
+  });
+
+  it('⭐ a new question after "Withdraw" got no answer opens with no old prompt', async () => {
+    const user = await openPage(withWaiting({ kind: 'emergency' }));
+    mocks.approveFixedAmountChange.mockRejectedValueOnce(needsCode());
+    mocks.withdrawFixedAmountChange.mockRejectedValue(lostAnswer());
+    await approve(user);
+    await screen.findByRole('group', { name: PROMPT });
+    await user.click(button('Withdraw this change')!);
+    await messagesOf('waiting').findByRole('alert');
+    await ask(user);
+    expect(screen.queryByText(PROMPT)).toBeNull();
+  });
+
   it('⭐⭐ another change takes its place while the code is being checked: NOTHING is approved', async () => {
     const user = await openPage(withWaiting({ kind: 'emergency' }));
     mocks.approveFixedAmountChange.mockRejectedValueOnce(needsCode());
@@ -425,5 +545,7 @@ describe('the code for an emergency', () => {
     });
     expect(approvals()).toHaveLength(1);
     expect(screen.queryByText('This action requires step-up verification.')).toBeNull();
+    // Code review P2 — the person typed a code to approve: they are told that the change they meant is gone.
+    expect(messagesOf('waiting').getByRole('alert')).toHaveTextContent(WORDS.settled);
   });
 });

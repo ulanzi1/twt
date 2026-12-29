@@ -627,6 +627,62 @@ describe('one attempt is one change', () => {
   });
 });
 
+// Code review P1 — what was sent with no answer is one thing; what the person has typed SINCE is another, and is theirs.
+describe('a lost send, and then something else typed', () => {
+  async function lostThenEdited(): Promise<Awaited<ReturnType<typeof open>>> {
+    const user = await open(viewAt(3));
+    mocks.enterFixedAmountChange.mockRejectedValue(lostAnswer());
+    await fill(user, 'standard');
+    await send(user, 'standard');
+    await screen.findByText(WORDS.noConnection);
+    await user.clear(amountOf('standard'));
+    await user.type(amountOf('standard'), '400');
+    return user;
+  }
+  const own = { ...viewAt(3), waiting: waiting({ approve_block: 'entered_by_you' }) };
+
+  it('⭐⭐ sent: "another is waiting" is SAID, and the new draft is kept', async () => {
+    const user = await lostThenEdited();
+    mocks.enterFixedAmountChange.mockImplementation(async () => {
+      mocks.getFixedAmountView.mockResolvedValue(own);
+      throw new ApiError(409, 'pool.fixed_amount_already_waiting', 'server words');
+    });
+    await send(user, 'standard');
+    await waitFor(() => expect(region('standard')).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.waiting);
+    await reload(viewAt(3));
+    expect(amountOf('standard')).toHaveValue('400');
+  });
+
+  it('⭐⭐ not sent: the first one turns up as waiting, and the new draft is kept', async () => {
+    await lostThenEdited();
+    await reload(own);
+    expect(region('standard')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await reload(viewAt(3));
+    expect(amountOf('standard')).toHaveValue('400');
+    expect(screen.queryByText(WORDS.noConnection)).toBeNull();
+  });
+});
+
+describe('a lost send that turns up while a code was being asked for', () => {
+  it('⭐ the draft typed since is kept, and no prompt is left waiting for it', async () => {
+    const user = await open(viewAt(3));
+    mocks.enterFixedAmountChange.mockRejectedValueOnce(lostAnswer()).mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'Step-up required'));
+    await fill(user, 'emergency');
+    await send(user, 'emergency');
+    await screen.findByText(WORDS.noConnection);
+    await send(user, 'emergency');
+    await screen.findByText('This action requires step-up verification.');
+    await user.clear(amountOf('emergency'));
+    await user.type(amountOf('emergency'), '400');
+    await reload({ ...viewAt(3), waiting: waiting({ kind: 'emergency', approve_block: 'entered_by_you' }) });
+    await reload(viewAt(3));
+    expect(amountOf('emergency')).toHaveValue('400');
+    expect(screen.queryByText('This action requires step-up verification.')).toBeNull();
+  });
+});
+
 describe('the code for an emergency', () => {
   const needsCode = () => new ApiError(403, 'auth.step_up_required', 'Step-up required');
   async function giveCode(user: Awaited<ReturnType<typeof open>>) {

@@ -4,7 +4,7 @@
 // `pool_fixed_amount_schedule`, written when a DIFFERENT trustee approves this one, and naming it (`proposal_id`).
 //
 // ⚠ "Neither approved nor closed" does ⛔ not mean "still waiting": a change that is too old, or was overtaken by another amount, keeps an
-// open row until the next one is entered. The one definition is `stillWaiting` in pool/fixed-amount-proposals.ts.
+// open row until the next one is entered. The one definition is `fixedAmountProposalStatus` in pool/fixed-amount-proposals.ts.
 //
 // The CHECKs and the guard trigger are declared in SQL only (0269); this file mirrors the columns and the unique indexes. The app role may
 // UPDATE only the approval and the closing columns.

@@ -6,6 +6,8 @@ import { ApiError, isOutcomeUnknown } from '../../api/client.js';
 import { FIXED_AMOUNT_VERSION_CONFLICT, fixedAmountStalePageCode, noteAttemptOutcome, useRequestStepUp, useVerifyStepUp, type AttemptKey } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
 
+const STEP_UP_PROMPT = 'This action requires step-up verification.';
+
 /** The step-up action context of both emergency acts (must match the server's requireStepUp arg). */
 const EMERGENCY_STEP_UP_CONTEXT = 'pool_fixed_amount_emergency';
 
@@ -128,18 +130,31 @@ export function useStepUpPrompt(onVerified: (id: string) => void): {
 } {
   const request = useRequestStepUp();
   const verify = useVerifyStepUp();
-  const [asked, setAsked] = useState<string | null>(null);
+  // ⚠ A new object each time it is asked for, so that a second refusal of the same act brings the focus back.
+  const [asked, setAsked] = useState<{ readonly id: string } | null>(null);
   const [otp, setOtp] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  // The act was refused for want of a code, and nothing else says so: the focus goes to the prompt (code review P4).
+  // ⚠ A person who has moved to something else on the page is left there.
+  useEffect(() => {
+    if (asked === null) return;
+    const now = document.activeElement;
+    if (now === null || now === document.body || box.current?.parentElement?.contains(now)) box.current?.focus();
+  }, [asked]);
   const done = (): void => {
     setAsked(null);
     setOtp('');
     request.reset();
+    verify.reset();
   };
   const submit = (id: string): void => {
     const code = otp.trim();
     if (code === '') return;
     verify.mutate(code, {
       onSuccess: () => {
+        // ⚠ The button with the focus goes with the prompt: the focus stays in the part that held it, ⛔ not the page body.
+        const prompt = box.current;
+        if (prompt && (prompt.contains(document.activeElement) || document.activeElement === document.body)) prompt.parentElement?.focus();
         done();
         onVerified(id);
       },
@@ -147,12 +162,12 @@ export function useStepUpPrompt(onVerified: (id: string) => void): {
   };
   return {
     busy: verify.isPending,
-    ask: setAsked,
+    ask: (id) => setAsked({ id }),
     done,
     prompt: (id, busy) =>
-      asked !== id ? null : (
-        <div className="mt-3 flex flex-col gap-2 rounded border border-dashed p-3">
-          <p className="text-sm">This action requires step-up verification.</p>
+      asked?.id !== id ? null : (
+        <div ref={box} tabIndex={-1} role="group" aria-label={STEP_UP_PROMPT} className="mt-3 flex flex-col gap-2 rounded border border-dashed p-3">
+          <p className="text-sm">{STEP_UP_PROMPT}</p>
           <button
             type="button"
             className="w-fit rounded border px-3 py-1 text-sm disabled:opacity-50"
@@ -161,6 +176,11 @@ export function useStepUpPrompt(onVerified: (id: string) => void): {
           >
             Send verification code
           </button>
+          {errorMessage(request.error) && (
+            <p role="alert" className="text-xs text-status-fail-fg">
+              {errorMessage(request.error)}
+            </p>
+          )}
           {request.isSuccess && (
             <div className="flex items-end gap-2">
               <label className="flex flex-col text-xs">

@@ -19,7 +19,8 @@ export interface FixedAmountPageProps {
   pariwarId: string;
 }
 
-type Part = 'waiting' | 'first' | 'standard' | 'emergency';
+/** `takenAway`: not a part, but what the waiting change's box says was the last thing to happen. */
+type Part = 'waiting' | 'first' | 'standard' | 'emergency' | 'takenAway';
 
 export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactElement {
   const view = useFixedAmountView(pariwarId);
@@ -98,6 +99,9 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
               settled={settled}
               onSettled={setSettled}
               {...part('waiting')}
+              takenAway={latest === 'takenAway'}
+              onTakenAway={() => setLatest('takenAway')}
+              onTakenAwaySeen={() => setLatest((l) => (l === 'takenAway' ? null : l))}
             />
           </div>
 

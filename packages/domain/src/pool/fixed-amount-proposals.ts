@@ -382,6 +382,7 @@ export interface FixedAmountProposalWaiting {
  *
  * ⭐ DELIBERATE (checklist family 9): a CROSS-TENANT read on the service connection, where RLS is bypassed. The gate is the CALLER's: it binds
  * `pariwarIds` to the Pariwars where the person holds a `trustee_panel` grant. There is ⛔ no "all": a Super Admin approves nothing.
+ * RE-EXAMINE when any caller other than `getMissing` appears, or when that grant stops being what lets a person approve.
  */
 export async function listFixedAmountProposalsWaitingFor(
   db: Db,

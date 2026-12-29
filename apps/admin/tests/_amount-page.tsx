@@ -31,6 +31,7 @@ export const WORDS = {
   overtaken: 'The contribution amount has changed since this was entered, so it can no longer be approved. Enter it again.',
   settled: 'This change is no longer waiting. Reload the page to see what happened.',
   left: 'The person who entered this is no longer a trustee of this Pariwar. Withdraw it and enter it again.',
+  unsureFirst: 'We do not know whether your entry was saved. An amount is now in force: the history below shows who entered and approved it.',
 } as const;
 
 /** Every refusal that means "the page is out of date", with the words for it (Task 7.6). */

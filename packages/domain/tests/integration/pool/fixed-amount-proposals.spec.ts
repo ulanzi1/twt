@@ -122,6 +122,9 @@ const NOT_TRUSTEE = /pool_fixed_amount_proposals_guard: only a trustee_panel acc
 const FIRST_LEFT = /pool_fixed_amount_proposals_guard: the person who entered this change is no longer a trustee/;
 const NEVER_CHANGES = /pool_fixed_amount_proposals_guard: an approved or closed change never changes again/;
 const DB_CLOCK = /pool_fixed_amount_proposals_guard: entered_at and approved_at are the database clock/;
+const CLOSE_CLOCK = /pool_fixed_amount_proposals_guard: closed_at is the database clock/;
+const NOT_EXPIRED = /pool_fixed_amount_proposals_guard: a change is expired only 168 hours after it was entered/;
+const NOT_OVERTAKEN = /pool_fixed_amount_proposals_guard: a change is overtaken only when another amount is in force/;
 const NEEDS_APPROVAL = /pool_fixed_amount_schedule_guard: an amount needs the approval of a second trustee/;
 const NEVER_BEFORE = /pool_fixed_amount_schedule_guard: an amount never starts before its approval/;
 const END_EARLIER = /pool_fixed_amount_schedule_guard: the end of an amount only moves earlier/;
@@ -429,7 +432,43 @@ describe.skipIf(!hasDatabase)('Story 7.21 — two trustees decide the contributi
     await expect(owner(sqlText, at(-1))).resolves.toEqual([]);
   });
 
+  // Code review P6 — closing without a name is the system's act, so it must be true: else it is a withdrawal by nobody.
+  it('⭐⭐ the database closes no change on a say-so: "expired" needs 168 hours, "overtaken" another amount in force, both at its clock', async () => {
+    const w = await world();
+    await decide(w, 'first', { amount: 500 });
+    await decide(w, 'standard', { amount: 600 });
+    const p = await enter(w, 'emergency', { amount: 700 });
+    const close = (reason: 'expired' | 'overtaken', at = 'clock_timestamp()') =>
+      refusal(`UPDATE pool_fixed_amount_proposals SET closed_at = ${at}, close_reason = '${reason}' WHERE proposal_id = $1`, [p.proposalId]);
+    expect((await close('expired'))?.message).toMatch(NOT_EXPIRED);
+    expect((await close('overtaken'))?.message).toMatch(NOT_OVERTAKEN);
+    expect((await close('expired', `clock_timestamp() - interval '1 day'`))?.message).toMatch(CLOSE_CLOCK);
+    expect((await close('expired', `clock_timestamp() + interval '8 days'`))?.message).toMatch(CLOSE_CLOCK);
+    // The controls: each passes once it is true.
+    await q('SAVEPOINT expired');
+    await age(p, 168 * HOUR_MS);
+    expect(await close('expired')).toBeNull();
+    await q('ROLLBACK TO SAVEPOINT expired');
+    await plannedOneStarts(w.pid);
+    expect(await close('overtaken')).toBeNull();
+  });
+
   // ── AC 7: overtaken ──
+  // Code review P7 — a change still reads as waiting (the amount in force is the same), and the ACT finds the newest version moved.
+  it('⭐ the newest version moves while the amount in force does not: the act`s version conflict is said as "overtaken"', async () => {
+    const w = await world();
+    await decide(w, 'first', { amount: 500 });
+    const p = await enter(w, 'emergency', { amount: 700 });
+    await owner(`UPDATE pool_fixed_amount_schedule SET effective_until = clock_timestamp() + interval '10 days' WHERE pariwar_id = $1 AND version = 1`, [w.pid]);
+    await owner(
+      `INSERT INTO pool_fixed_amount_schedule (pariwar_id, version, fixed_amount, effective_from, change_type, created_by_actor)
+       SELECT pariwar_id, 2, 640, effective_until, 'standard', 'seed' FROM pool_fixed_amount_schedule WHERE pariwar_id = $1 AND version = 1`,
+      [w.pid],
+    );
+    expect((await standing(w, w.second)).waiting?.proposal.proposalId).toBe(p.proposalId);
+    await expect(approve(w, p)).rejects.toBeInstanceOf(pool.PoolFixedAmountProposalOvertakenError);
+  });
+
   it('⭐⭐ a change planned earlier STARTS BY ITSELF while this one waits: refused as overtaken although the newest version did not move', async () => {
     const w = await world();
     await decide(w, 'first', { amount: 500 });

@@ -149,6 +149,12 @@ describe.skipIf(!hasDatabase)(`${TABLE} — migration 0269 + RLS policy regressi
     expect(await updatable('pool_fixed_amount_schedule')).toEqual(['effective_until']);
   });
 
+  it('⭐ the tenant index is there, on the Pariwar and when the change was entered', async () => {
+    const { client } = getTx();
+    const found = await client.query<{ d: string }>(`SELECT indexdef AS d FROM pg_indexes WHERE tablename = $1 AND indexname = 'pool_fixed_amount_proposals_pariwar_entered_idx'`, [TABLE]);
+    expect(found.rows.map((r) => r.d.slice(r.d.indexOf('USING')))).toEqual(['USING btree (pariwar_id, entered_at)']);
+  });
+
   // ── what holds whoever writes ──
   it('⭐⭐ one open change per Pariwar: the index refuses a second one, without the domain`s own check', async () => {
     const { client, tx } = getTx();

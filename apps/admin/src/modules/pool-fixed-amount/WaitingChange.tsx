@@ -12,7 +12,7 @@ import type { PoolFixedAmountLastClosedChange, PoolFixedAmountScheduleEntry, Poo
 import { attemptKey, fixedAmountStalePageCode, useApproveFixedAmountChange, useWithdrawFixedAmountChange, type AttemptKey } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
 import { indiaDate, indiaDateTime } from './local-datetime.js';
-import { isStepUpSignal, noteOutcome, saveErrorMessage, useFocusWhenGone, useStepUpPrompt } from './shared.js';
+import { isOutcomeOpen, isStepUpSignal, noteOutcome, saveErrorMessage, useFocusWhenGone, useStepUpPrompt } from './shared.js';
 
 /** What this person last did to a change here, once it was answered. `sure`: an answer to a first send, ⛔ not to a retry (it may be old). */
 export interface SettledHere {
@@ -43,6 +43,11 @@ export interface WaitingChangeProps {
   /** See `ChangeForm`. */
   readonly latest: boolean;
   readonly onAct: () => void;
+  /** Somebody else's act took away the change a question was open about, and nothing was done on the page since. */
+  readonly takenAway: boolean;
+  readonly onTakenAway: () => void;
+  /** A new question: the words about the earlier one are old. */
+  readonly onTakenAwaySeen: () => void;
 }
 
 export function WaitingChange(props: WaitingChangeProps): ReactElement {
@@ -64,8 +69,20 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
   const approveButton = useRef<HTMLButtonElement>(null);
   const canApprove = waiting !== null && canAct && waiting.approve_block === null;
   const asked = canApprove && askedFor === id;
+  /** How many times somebody else's act has taken away the change a question (or the code for it) was about. */
+  const [taken, setTaken] = useState(0);
+  // ⚠ While their approval of it is on its way, nobody knows yet what took it: judged when the answer is here.
+  const inFlight = approve.isPending && approve.variables?.proposalId === askedFor;
   // ⛔ A question that went away does not come back by itself (set during render: see `useSeenVersion`).
-  if (askedFor !== null && !asked) setAskedFor(null);
+  if (askedFor !== null && !asked && !inFlight) {
+    // ⚠ Their own approval also takes the change away: done, or refused with words of its own. ⚠ One that got no answer may be what took
+    // it, when nothing waits now: then the page's own state speaks.
+    const own =
+      approve.variables?.proposalId === askedFor &&
+      (approve.isSuccess || fixedAmountStalePageCode(approve.error) !== null || (waiting === null && isOutcomeOpen(approve.error)));
+    if (askedFor !== id && !own) setTaken(taken + 1);
+    setAskedFor(null);
+  }
   /** This person had the buttons on this page. ⛔ Somebody who only looks is not told that they lost something. */
   const [couldAct, setCouldAct] = useState(canAct);
   if (canAct && !couldAct) setCouldAct(true);
@@ -80,7 +97,19 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
   });
   const busy = approve.isPending || withdraw.isPending || stepUp.busy;
 
+  useEffect(() => {
+    if (taken > 0) props.onTakenAway();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each time
+  }, [taken]);
+
+  // ⚠ Opening the question sends nothing, so it takes back nothing that was said.
+  const firstPress = (w: PoolFixedAmountWaitingChange): void => {
+    props.onTakenAwaySeen();
+    stepUp.done();
+    setAskedFor(w.proposal_id);
+  };
   const goBack = (): void => {
+    stepUp.done();
     setAskedFor(null);
     // The button is on the page again only after the next render.
     setTimeout(() => approveButton.current?.focus(), 0);
@@ -130,7 +159,8 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
   const last = act === 'approve' ? approve : withdraw;
   const error = latest && !busy && !isStepUpSignal(last.error) ? last.error : null;
   // ⚠ A refusal stays after the change has gone from the page. "We do not know" does not: the page then shows what became of it.
-  const alert = fixedAmountStalePageCode(error) !== null || last.variables?.proposalId === id ? saveErrorMessage(error) : undefined;
+  const refusal = fixedAmountStalePageCode(error) !== null || last.variables?.proposalId === id ? saveErrorMessage(error) : undefined;
+  const alert = refusal ?? (props.takenAway ? t('fixedAmount.refused.settled') : undefined);
 
   // Why this person cannot approve it, or can no longer do anything with it (then said once: a refusal has the same words).
   const blocked = !canAct
@@ -139,7 +169,8 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
       : null
     : waiting?.approve_block === 'entered_by_you'
       ? 'fixedAmount.waiting.enteredByYou'
-      : waiting?.approve_block === 'first_trustee_left'
+      : // Said once: the refusal of a press has the same words.
+        waiting?.approve_block === 'first_trustee_left' && alert !== t('fixedAmount.refused.firstTrusteeLeft')
         ? 'fixedAmount.refused.firstTrusteeLeft'
         : null;
 
@@ -203,7 +234,7 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
                     type="button"
                     className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
                     disabled={busy}
-                    onClick={() => setAskedFor(waiting.proposal_id)}
+                    onClick={() => firstPress(waiting)}
                   >
                     {t('fixedAmount.approve.button', { new: waiting.fixed_amount })}
                   </button>

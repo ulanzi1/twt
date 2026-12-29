@@ -116,9 +116,20 @@ export function ChangeForm({ pariwarId, kind, open, canAct, waiting, schedule, r
   // ⚠ The next AMOUNT is the one they sent. ⛔ That does not say it was theirs: other trustees can decide the same number (code review R1). So
   // nothing is claimed, and what was typed stays with its attempt: pressed again, the server answers for that attempt.
   const mayHaveLanded = lost !== null && schedule.some((e) => e.version === (lost.expected_version ?? 0) + 1 && e.fixed_amount === lost.fixed_amount);
+  // ⚠ What was sent is one thing; what is in the fields NOW may have been typed since, and then it is kept (code review P1).
+  const asSent =
+    lost !== null &&
+    Number(amount) === lost.fixed_amount &&
+    reason.trim() === lost.reason &&
+    (!('requested_from' in lost) || lost.requested_from === (date === '' ? null : new Date(date).toISOString()));
   useEffect(() => {
     if (!landed || enter.isPending) return;
-    clear();
+    if (asSent) clear();
+    else {
+      attempt.current = null; // that attempt is settled
+      setLost(null);
+      stepUp.done(); // and a code asked for it is not wanted
+    }
     enter.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page shows that it landed
   }, [landed, enter.isPending]);
@@ -140,6 +151,8 @@ export function ChangeForm({ pariwarId, kind, open, canAct, waiting, schedule, r
     );
     const idempotencyKey = attemptKey(attempt, body);
     const sure = attempt.current?.outcomeUnknown !== true;
+    // ⚠ Something ELSE goes out now. Its answer is about this send, so the page's earlier change must not speak over it (code review P1).
+    if (lost !== null && JSON.stringify(body) !== JSON.stringify(lost)) setLost(null);
     onAct();
     setSent(null);
     enter.mutate(
@@ -166,7 +179,10 @@ export function ChangeForm({ pariwarId, kind, open, canAct, waiting, schedule, r
     show || !editing || landed || waiting?.approve_block === 'entered_by_you' || (canAct && waiting === null && mayHaveLanded)
       ? undefined
       : t(!canAct ? 'fixedAmount.refused.notTrustee' : waiting ? 'fixedAmount.refused.alreadyWaiting' : 'fixedAmount.save.versionConflict');
-  const alert = landed ? undefined : (refusal ?? takenAway);
+  // A FIRST amount has no form once an amount is in force, so nothing can be sent again. "We do not know" must not go without a word, and
+  // the number in force does not say it was this person's (code review D1; `2026-12-29-723`).
+  const unsure = latest && kind === 'first' && !show && mayHaveLanded ? t('fixedAmount.first.unsure') : undefined;
+  const alert = landed ? undefined : (refusal ?? takenAway ?? unsure);
   const changed = show && !alert && editing && !enter.isPending && !isOutcomeOpen(enter.error) && version !== newestVersion;
   // ⚠ A retry after a lost answer gets the FIRST answer back, though the change may since have been withdrawn or approved. So "Sent" is said
   // only while that change is the one waiting on this page, or before the page was read again.

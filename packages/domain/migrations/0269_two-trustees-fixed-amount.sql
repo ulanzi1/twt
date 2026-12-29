@@ -9,7 +9,8 @@
 --       DIFFERENT trustee approves it, less than 168 hours after it was entered; or it is closed (`withdrawn` by a person; `expired` or
 --       `overtaken` by the next one entered, naming nobody). The app role may UPDATE only the approval and the closing columns, once.
 --   (b) its guard trigger — the person entering, approving or withdrawing holds a `trustee_panel` grant at THAT Pariwar; at the approval
---       BOTH still do. A `super_admin` or `pariwar_admin` grant does not count.
+--       BOTH still do. A `super_admin` or `pariwar_admin` grant does not count. A closing is at the database clock, and one that names
+--       nobody is true: `expired` 168 hours after the entry, `overtaken` with another amount in force.
 --   (c) `pool_fixed_amount_schedule.proposal_id` — NULL on every row written before this migration. One approval, one amount.
 --   (d) its guard trigger — the app role writes an amount only from an APPROVED proposal that matches it, and may only move an end date
 --       EARLIER, never into the past (an end in the past would rewrite what past drives were based on).
@@ -128,6 +129,25 @@ BEGIN
     END IF;
     IF NOT pariwar_disaster_holds_role(NEW.entered_by_actor_id, NEW.pariwar_id, 'trustee_panel') THEN
       RAISE EXCEPTION 'pool_fixed_amount_proposals_guard: the person who entered this change is no longer a trustee of this Pariwar (Story 7.21)'
+        USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+  END IF;
+  IF NEW.closed_at IS NOT NULL THEN
+    IF NEW.closed_at < date_trunc('milliseconds', now()) OR NEW.closed_at > clock_timestamp() THEN
+      RAISE EXCEPTION 'pool_fixed_amount_proposals_guard: closed_at is the database clock (Story 7.21)'
+        USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    -- ⚠ A closing that names nobody needs no grant, so it has to be true: else it is a withdrawal by nobody.
+    IF NEW.close_reason = 'expired' AND NEW.closed_at < date_trunc('milliseconds', NEW.entered_at) + interval '168 hours' THEN
+      RAISE EXCEPTION 'pool_fixed_amount_proposals_guard: a change is expired only 168 hours after it was entered (Story 7.21)'
+        USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    -- The version in force: `resolveEffectiveFixedAmountRow`'s window and order.
+    IF NEW.close_reason = 'overtaken' AND NEW.in_force_version IS NOT DISTINCT FROM (
+         SELECT s.version FROM pool_fixed_amount_schedule s
+          WHERE s.pariwar_id = NEW.pariwar_id AND s.effective_from <= NEW.closed_at AND (s.effective_until IS NULL OR s.effective_until > NEW.closed_at)
+          ORDER BY s.effective_from DESC, s.version DESC LIMIT 1) THEN
+      RAISE EXCEPTION 'pool_fixed_amount_proposals_guard: a change is overtaken only when another amount is in force (Story 7.21)'
         USING ERRCODE = 'integrity_constraint_violation';
     END IF;
   END IF;

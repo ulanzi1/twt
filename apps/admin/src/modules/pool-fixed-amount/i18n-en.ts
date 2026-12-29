@@ -44,6 +44,7 @@ const EN: Record<string, string> = {
   'fixedAmount.enter.emergencyDate': 'Start date (optional; empty means as soon as it is approved)', // X13
   'fixedAmount.enter.sent': 'Sent. The amount changes only when another trustee approves it.', // X7
   'fixedAmount.stepUp.verify': 'Verify and continue', // X16
+  'fixedAmount.first.unsure': 'We do not know whether your entry was saved. An amount is now in force: the history below shows who entered and approved it.', // X17 (`-723`)
 
   // ── The change that waits ───────────────────────────────────────────────────
   'fixedAmount.waiting.heading': 'Waiting for a second trustee', // X2

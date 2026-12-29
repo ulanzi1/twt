@@ -110,7 +110,22 @@ describe('the amount page with no amount in force', () => {
     await screen.findByText(WORDS.noConnection);
     await reload({ ...viewAt(2), schedule: [entry(2, 400), entry(1, 350)] });
     expect(region('first')).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(WORDS.conflict)).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.unsureFirst); // the number in force is the one they sent
+  });
+
+  // Code review D1 (`2026-12-29-723`, X17) — the form is gone, so nothing can be sent again; "we do not know" must not go without a word.
+  it('⭐⭐ a lost answer, then an amount of the same number is in force: said that nobody knows, with the focus on it', async () => {
+    const user = await open(EMPTY);
+    mocks.enterFixedAmountChange.mockRejectedValue(new TypeError('Failed to fetch'));
+    await fill(user, 'first');
+    await send(user, 'first');
+    await screen.findByText(WORDS.noConnection);
+    await reload({ ...viewAt(1), effective_amount: 350, schedule: [entry(1, 350)] });
+    expect(region('first')).toBeNull();
+    const words = messagesOf('first').getByRole('alert');
+    expect(words).toHaveTextContent(WORDS.unsureFirst);
+    expectFocusOn(words);
   });
 
   it.each([

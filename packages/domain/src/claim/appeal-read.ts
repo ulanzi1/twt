@@ -472,8 +472,8 @@ export interface EligibleAppealPanelist {
 }
 
 /**
- * Who may sit on this claim's panel: active, with a display name, holding `claim.appeal_vote` at the Pariwar (the shape of `resolveEligibleFixedAmountAttestors`, which
- * says why each filter is there). The roles are a pre-filter; the VERDICT is `hasPermission`, what `assertPanelAuthorized` asks at the open. By name.
+ * Who may sit on this claim's panel: active, with a display name, holding `claim.appeal_vote` at the Pariwar. An account with no name is not
+ * offered, because a panel member's decision is saved under it. The roles are a pre-filter; the VERDICT is `hasPermission`, what `assertPanelAuthorized` asks at the open. By name.
  * ⚠ Read under the Pariwar's scope transaction: `role_grants` is RLS-scoped, so a Super Admin counts only with a grant row in this Pariwar.
  */
 export async function resolveEligibleAppealPanel(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<EligibleAppealPanelist[]> {

@@ -155,11 +155,25 @@ describe.skipIf(!hasDatabase)('Story 13.9 — the person reviews a registration 
     expect(await workplace()).toEqual({ request: { choice: 'workplace', workplaceId: id, startedOn: '2015-06-01' }, summary: null });
   });
 
+  /** The person's own acts on a draft, as handed to the audit sink: each names the person, the draft and the worker, by id. */
+  function expectActs(draftId: string, w: Worker, p: Person, types: string[]): void {
+    // By the person, ⛔ by the draft: a line written for a press that found nothing would name no draft.
+    const about = d.h.td.auditSink.events.filter((e) => e.actorId === p.memberId && e.type.startsWith('registration_draft.'));
+    expect(about.map((e) => e.type)).toEqual(types);
+    for (const e of about) {
+      expect(e).toMatchObject({ actorId: p.memberId, pariwarId: d.pariwarId, resourceLocator: `registration_draft:${draftId}:field_worker:${w.id}` });
+      // The stored row keeps a locator only of this shape; any other is silently replaced.
+      expect(e.resourceLocator).toMatch(/^[a-z0-9][a-z0-9:_.-]{0,127}$/);
+    }
+  }
+
   it('"This wasn’t me" after Continue: the draft goes, the code is disowned, the worker sees neither the draft nor the person, the officer is told', async () => {
     const { w, name, mobile, draftId, p } = await filled();
     await act(p, 'accept');
     expect((await act(p, 'not-me')).body).toEqual({ result: 'deleted' });
     expect((await act(p, 'not-me')).body).toEqual({ result: 'nothing_to_delete' });
+    // One line for each act that did something: the second press, which found nothing, writes none.
+    expectActs(draftId, w, p, ['registration_draft.accepted', 'registration_draft.refused']);
     expect((await mine(p)).body).toEqual({ status: 'none' });
     expect(await recorded(p)).toEqual([{ code: w.code, disowned: true }]);
     expect((await d.call('GET', START, w.token)).body.items).toEqual([]);
@@ -217,6 +231,7 @@ describe.skipIf(!hasDatabase)('Story 13.9 — the person reviews a registration 
     expect((await mine(p)).body).toEqual({ status: 'stopped', workerName: w.name, startedAt: expect.any(String) as string, expiresAt: expect.any(String) as string, told: 'district_admin' });
     expect((await act(p, 'accept')).body).toEqual({ result: 'stopped' });
     expect((await act(p, 'dismiss')).body).toEqual({ result: 'deleted' });
+    expectActs(draftId, w, p, ['registration_draft.dismissed']);
     expect((await mine(p)).body).toEqual({ status: 'none' });
     expect((await d.pool.query('SELECT 1 FROM field_worker_notices WHERE draft_id = $1', [draftId])).rowCount).toBe(0);
   });

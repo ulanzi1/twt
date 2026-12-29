@@ -1371,7 +1371,6 @@ export type FieldWorkerHome = z.output<typeof FieldWorkerSelfHome>;
 /** Story 13.3b — one page of the worker's people, and one line of it. */
 export type FieldWorkerPeoplePage = z.output<typeof FieldWorkerSelfPeoplePage>;
 export type FieldWorkerPersonLine = FieldWorkerPeoplePage['items'][number];
-/** Story 13.3c — the worker's own visit plan. */
 /** Story 13.9 — each section of a draft and its body. */
 export interface RegistrationSectionBodies {
   readonly details: RegistrationDraftDetailsBody;
@@ -1380,6 +1379,7 @@ export interface RegistrationSectionBodies {
   readonly nominees: RegistrationDraftNomineesBody;
 }
 
+/** Story 13.3c — the worker's own visit plan. */
 export type FieldWorkerVisitsPageResult = z.output<typeof FieldWorkerVisitsPage>;
 export type FieldWorkerVisitItem = FieldWorkerVisitsPageResult['items'][number];
 export type FieldWorkerNextVisitItem = NonNullable<FieldWorkerHome['nextVisits']>[number];

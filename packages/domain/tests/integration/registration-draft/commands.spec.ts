@@ -232,6 +232,36 @@ describe.skipIf(!hasDatabase)('registration drafts (per-test ROLLBACK)', { timeo
       expect(again.draft.draftId).not.toBe(first.draft.draftId);
       expect(await draftRow(c(), first.draft.draftId)).toBeNull();
     });
+
+    // `-661`, fourth dated line: the replacement is a NEW start in every respect.
+    /** Stopped while the text was being sent, and it never went. */
+    async function stoppedUnsent() {
+      const first = await start(c(), P, worker);
+      await textIs(c(), first.draft.draftId, 'attempting');
+      await stop(c(), own(first.draft.draftId));
+      await textIs(c(), first.draft.draftId, 'skipped_draft_gone');
+      return first;
+    }
+    const texts = async () => (await c().query('SELECT 1 FROM registration_draft_sms_sends WHERE field_worker_id = $1', [worker])).rowCount;
+
+    it.each([
+      ['the person has signed in', { heldByMember: true }],
+      ['a field worker has the number', { heldByWorker: true }],
+    ])('…but if %s meanwhile, it answers as any held number: no new draft, no new text, the bare row stays', async (_t, held) => {
+      const first = await stoppedUnsent();
+      expect(await caught(() => start(c(), P, worker, { number: first.number, ...held }))).toBeInstanceOf(drafts.RegistrationDraftNumberUnavailableError);
+      expect(await draftRow(c(), first.draft.draftId)).toMatchObject({ person_name_ciphertext: null, field_worker_id: worker });
+      expect(await texts()).toBe(1);
+    });
+
+    it('…and at the daily cap the limit answers, the same for a held number and a free one', async () => {
+      const first = await stoppedUnsent();
+      for (let n = 1; n < drafts.REGISTRATION_DRAFTS_PER_DAY; n += 1) await start(c(), P, worker);
+      for (const heldByMember of [false, true]) {
+        expect(await caught(() => start(c(), P, worker, { number: first.number, heldByMember }))).toBeInstanceOf(drafts.RegistrationDraftLimitReachedError);
+      }
+      expect(await draftRow(c(), first.draft.draftId)).not.toBeNull();
+    });
   });
 
   describe('the worker’s list (AC4, AC5)', () => {

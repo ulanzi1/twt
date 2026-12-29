@@ -285,6 +285,8 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
   );
   // Story 13.9 (AC13, I19) — RE-EXAMINED, as the note above asks: this one gives a name and a number, so the handler requires the notice's own recipient
   // AND the role it was sent to, now, and writes an audit line before it decrypts. Still ⛔ a key: no key says "the officer who was told".
+  // DELIBERATE (checklist family 9): no permission key on this route. Re-examine when a key can say "a recipient of this notice", or when anyone but
+  // the notice's own recipient is to read the name and number.
   r.post(
     '/api/v1/p/:pariwarId/field-workers/notices/:noticeId/person',
     {

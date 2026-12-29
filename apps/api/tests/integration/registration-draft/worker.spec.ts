@@ -3,10 +3,14 @@
 import { randomUUID } from 'node:crypto';
 
 import { registrationDraft as drafts } from '@twt/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { normalizeMobile } from '../../../src/modules/auth/shared/mobile-index.js';
+import { lockNumberRole } from '../../../src/modules/auth/shared/number-role-lock.js';
+import { memberNumberIndexFor } from '../../../src/modules/field-worker/field-worker-crypto.js';
 import { hasDatabase } from '../_setup.js';
-import { codeOf, draftHarness, type DraftHarness, mobileNumber, personName, START, type Worker } from './_harness.js';
+import { codeOf, draftHarness, type DraftHarness, mobileNumber, personName, type Res, START, type Worker } from './_harness.js';
 
 const NOMINEES = { nominees: [{ name: 'Ravi Kumar', relationship: 'son', mobile: '9876543210' }] };
 
@@ -138,14 +142,95 @@ describe.skipIf(!hasDatabase)('Story 13.9 — a field worker starts registration
     expect(codeOf(both.find((r) => r.status === 409)!)).toBe('registration_draft.number_unavailable');
   });
 
-  it('a start races the person’s own sign-up under the number lock: never both a new draft AND a member made after it saw none', async () => {
+  /**
+   * Another writer holds the number's lock, the start is SEEN waiting for it, `meanwhile` writes and commits, and the start goes on. A start that
+   * did not take the lock, or read before it, would not see what was written.
+   */
+  async function behindTheNumberLock(mobile: string, start: () => Promise<Res>, meanwhile: (c: pg.PoolClient, index: string) => Promise<void>): Promise<Res> {
+    const index = await memberNumberIndexFor(normalizeMobile(mobile) as string, d.h.deps.encryption);
+    const holder = await d.pool.connect();
+    let started: Promise<Res> | undefined;
+    try {
+      await holder.query('BEGIN');
+      await lockNumberRole(holder, index);
+      started = start();
+      await vi.waitFor(
+        async () =>
+          expect(
+            (await d.pool.query<{ n: number }>(
+              `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND ((classid::bigint << 32) | objid::bigint) = hashtext($1)::bigint`,
+              [`number_role:${index}`],
+            )).rows[0]!.n,
+          ).toBe(1),
+        { timeout: 10_000, interval: 20 },
+      );
+      await meanwhile(holder, index);
+      await holder.query('COMMIT');
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+      await started?.catch(() => undefined);
+    }
+    return started!;
+  }
+
+  it('a start waits for the number lock and then sees the person who signed up meanwhile (I9)', async () => {
     const w = await d.worker();
     const mobile = mobileNumber();
-    const [r] = await Promise.all([d.start(w, { mobile }), d.person(mobile)]);
-    // Either order is fine: the draft first (the person then sees it), or the member first (the start is refused).
-    expect([201, 409]).toContain(r.status);
-    const drafted = (await d.pool.query('SELECT 1 FROM registration_drafts WHERE field_worker_id = $1', [w.id])).rowCount;
-    expect(drafted).toBe(r.status === 201 ? 1 : 0);
+    const r = await behindTheNumberLock(mobile, () => d.start(w, { mobile }), async (c, index) => {
+      const memberId = randomUUID();
+      await c.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'pending-kyc', 1)`, [memberId, d.pariwarId]);
+      await c.query(`INSERT INTO member_identities (member_id, pariwar_id, mobile_ciphertext, mobile_blind_index) VALUES ($1, $2, 'enc:v1:x', $3)`, [memberId, d.pariwarId, index]);
+    });
+    expect([r.status, codeOf(r)]).toEqual([409, 'registration_draft.number_unavailable']);
+    expect((await d.pool.query('SELECT 1 FROM registration_drafts WHERE field_worker_id = $1', [w.id])).rowCount).toBe(0);
+  });
+
+  it('a draft that appears between the look for one’s own and the lock is answered "changed meanwhile", and nothing is written', async () => {
+    const w = await d.worker();
+    const mobile = mobileNumber();
+    const draftId = randomUUID();
+    const r = await behindTheNumberLock(mobile, () => d.start(w, { mobile }), async (c, index) => {
+      // The worker's own stopped draft whose text went: a re-open, under an id the start sealed nothing for.
+      await c.query(
+        `INSERT INTO registration_drafts (draft_id, pariwar_id, field_worker_id, mobile_ciphertext, mobile_blind_index, started_at, expires_at, stopped_at)
+         SELECT $1, $2, $3, 'x', $4, t, t + interval '720 hours', t FROM (SELECT now() AS t) s`,
+        [draftId, d.pariwarId, w.id, index],
+      );
+      await c.query(
+        `INSERT INTO registration_draft_sms_sends (pariwar_id, draft_id, field_worker_id, started_audit_id, outcome, provider_message_id) VALUES ($1, $2, $3, $4, 'accepted', 'm')`,
+        [d.pariwarId, draftId, w.id, randomUUID()],
+      );
+    });
+    expect([r.status, codeOf(r)]).toEqual([409, 'registration_draft.changed_meanwhile']);
+    expect((await d.pool.query('SELECT 1 FROM registration_drafts WHERE draft_id = $1 AND stopped_at IS NOT NULL', [draftId])).rowCount).toBe(1);
+  });
+
+  it('(7) at the daily cap: 429, the same for a held number and a free one', async () => {
+    const w = await d.worker();
+    await d.pool.query(
+      `INSERT INTO registration_draft_sms_sends (pariwar_id, draft_id, field_worker_id, started_audit_id, outcome, detail)
+       SELECT $1, gen_random_uuid(), $2, gen_random_uuid(), 'error', 'exhausted:expired' FROM generate_series(1, $3)`,
+      [d.pariwarId, w.id, drafts.REGISTRATION_DRAFTS_PER_DAY],
+    );
+    for (const r of [await d.start(w), await d.start(w, { mobile: w.mobile })]) expect([r.status, codeOf(r)]).toEqual([429, 'registration_draft.limit_reached']);
+  });
+
+  it('a number that passes the shape but is no Indian mobile is refused, 422', async () => {
+    const r = await d.start(await d.worker(), { mobile: '1234567890' });
+    expect([r.status, codeOf(r)]).toEqual([422, 'registration_draft.mobile_invalid']);
+  });
+
+  it('with the key service down the list answers 503, not a list without names', async () => {
+    const w = await d.worker();
+    await d.start(w);
+    const down = vi.spyOn(d.h.deps.encryption.kms, 'decryptDek').mockRejectedValue(new Error('kms unavailable'));
+    try {
+      const r = await list(w);
+      expect([r.status, codeOf(r)]).toEqual([503, 'registration_draft.decrypt_unavailable']);
+    } finally {
+      down.mockRestore();
+    }
   });
 
   it('saves each section by self-signup’s own rules, and answers which are filled, never what they hold', async () => {

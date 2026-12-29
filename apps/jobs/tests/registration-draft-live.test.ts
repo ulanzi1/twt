@@ -129,6 +129,18 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
     expect(alarms).toEqual([]);
   });
 
+  it('two sweeps running together send each text once, whichever takes it (AC5)', async () => {
+    const made = [await started(), await started(), await started(), await started()];
+    const g = gateway(() => new Promise((resolve) => setTimeout(() => resolve('req1'), 50)));
+    await Promise.all([runRegistrationDraftSmsTick(deps(g)), runRegistrationDraftSmsTick(deps(g))]);
+    const rows = await Promise.all(made.map((m) => send(m.draftId)));
+    for (const row of rows) expect(row).toMatchObject({ outcome: 'accepted', attempt_count: 1 });
+    // A tick sweeps every Pariwar: only this test's own rows are counted. The forced overlap of two claims is in the domain's two-connection spec.
+    const ours = rows.map((r) => `rd${String(r.send_id).replaceAll('-', '')}`);
+    expect(g.calls.map((x) => x.correlationId).filter((id) => ours.includes(id as string)).sort()).toEqual([...ours].sort());
+    expect(alarms.filter((a) => rows.some((r) => a.includes(String(r.send_id))))).toEqual([]);
+  });
+
   it('a template id that is not set: the row ends there, the alarm says the person was not told, and nothing was opened', async () => {
     const d = await started();
     const g = gateway();

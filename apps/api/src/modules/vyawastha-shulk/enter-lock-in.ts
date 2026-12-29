@@ -93,7 +93,11 @@ async function clearRegistrationDraft(scopeTx: ScopeTx, input: EnterLockInInput)
     await scopeTx.client.query('RELEASE SAVEPOINT registration_draft_cleared');
   } catch (err) {
     await scopeTx.client.query('ROLLBACK TO SAVEPOINT registration_draft_cleared');
-    getLogger().error({ component: 'enter-lock-in', error: err instanceof Error ? err.name : 'unknown' }, 'a registration draft was not deleted at joining');
+    // Ids only (I12): without them nobody can tell which draft stayed.
+    getLogger().error(
+      { component: 'enter-lock-in', error: err instanceof Error ? err.name : 'unknown', pariwarId: input.pariwarId, memberId: input.memberId },
+      'a registration draft was not deleted at joining',
+    );
   }
 }
 

@@ -164,15 +164,18 @@ export async function checkDraftStart(client: pg.PoolClient, i: CheckDraftStartI
   );
 
   const live = row !== undefined && !row.expired ? row : null;
+  const own = live !== null && live.field_worker_id === i.fieldWorkerId && !live.accepted ? live : null;
   // (6) The worker's own, before the caps: they know about it already.
-  if (live !== null && live.field_worker_id === i.fieldWorkerId && !live.accepted) {
-    if (!live.stopped) return { kind: 'existing', draft: refOf(live) };
-    return textCertainlyNotSent(text!.facts, text!.now) ? { kind: 'create', replaces: live.draft_id } : { kind: 'reopen', draftId: live.draft_id };
+  if (own !== null) {
+    if (!own.stopped) return { kind: 'existing', draft: refOf(own) };
+    if (!textCertainlyNotSent(text!.facts, text!.now)) return { kind: 'reopen', draftId: own.draft_id };
+    // A bare row whose text certainly never went is replaced, and the replacement is a NEW start: on to the caps and the one refusal, as
+    // for any number (`-661`, fourth dated line; `-709` Q10 A).
   }
   // (7) The caps, before anything about the number: after it, a worker at a cap could test numbers for free.
   if (load.today >= REGISTRATION_DRAFTS_PER_DAY || load.open >= REGISTRATION_DRAFTS_OPEN_AT_ONCE) throw new RegistrationDraftLimitReachedError();
   // (8) One refusal for every cause.
-  if (i.numberHeldByMember || i.numberHeldByWorker || live !== null) throw new RegistrationDraftNumberUnavailableError();
+  if (i.numberHeldByMember || i.numberHeldByWorker || (live !== null && own === null)) throw new RegistrationDraftNumberUnavailableError();
   return { kind: 'create', replaces: row?.draft_id ?? null };
 }
 

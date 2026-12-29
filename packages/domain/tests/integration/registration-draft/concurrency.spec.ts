@@ -6,6 +6,7 @@
 //   (d) Stop between the sweep's claim and its re-read: the text is skipped, or, re-opened before the re-read, sent once. A re-open and the
 //       re-read at the same moment wait for each other, whichever holds the draft first: never a live draft whose text was skipped.
 //   (e) two starts by one worker on two numbers, one below the daily cap: only one gets in (the worker row is what they share).
+//   (f) two sweeps claim at once: the second takes another row, without waiting for the first (at most one text, AC5).
 // Own pool, a fresh Pariwar, cleanup by that Pariwar.
 
 import { randomUUID } from 'node:crypto';
@@ -201,6 +202,28 @@ describe.skipIf(!hasDatabase)('registration drafts — two connections (own-comm
     const again = await starting;
     expect(again.plan).toBe('create');
     expect(again.draft.draftId).not.toBe(draft.draftId);
+  });
+
+  it('(f) a claim still uncommitted: a second sweep takes another row and does not wait', async () => {
+    // At least two rows are due. The claim takes the oldest of ANY Pariwar, so both claims are rolled back.
+    for (let n = 0; n < 2; n += 1) await committed(async (c) => start(c, P, await activeWorker(c, P)));
+    const first = await pool.connect();
+    const second = await pool.connect();
+    try {
+      await first.query('BEGIN');
+      await second.query('BEGIN');
+      await second.query("SET LOCAL statement_timeout = '3s'");
+      const a = await drafts.claimNextRegistrationDraftSms(first, { claimToken: 'first' });
+      const b = await drafts.claimNextRegistrationDraftSms(second, { claimToken: 'second' });
+      expect(a).not.toBeNull();
+      expect(b).not.toBeNull();
+      expect(b!.sendId).not.toBe(a!.sendId);
+    } finally {
+      await first.query('ROLLBACK');
+      await second.query('ROLLBACK');
+      first.release();
+      second.release();
+    }
   });
 
   it('(e) two starts by one worker, one below the daily cap: one gets in', async () => {

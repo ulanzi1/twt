@@ -129,6 +129,17 @@ describe('I9 — the number-role lock comes before the other side’s read and e
     expect(src).not.toContain('lockNumberRole(');
   });
 
+  // Story 13.9 (AC2) — the SIXTH path: a field worker's start of a registration. The lock, then BOTH other sides, then the draft's row locks and write.
+  it('a registration start: lock → the membership read → the current-worker read → the check (row locks) → the write', () => {
+    inOrder('field-worker-self/registrations.ts', [
+      'await lockNumberRole(client, pre.mobileBlindIndex)',
+      'await memberDomain.memberNumberHeld(',
+      'await numberHeldByCurrentWorker(',
+      'await drafts.checkDraftStart(',
+      'drafts.applyDraftStart(',
+    ]);
+  });
+
   it('no path takes the worker’s first-sign-in lock as the number-role lock', () => {
     for (const f of ['auth/member/signup.handlers.ts', 'field-worker/member-number-check.ts', 'field-worker/handlers.ts', 'field-worker/new-number-handlers.ts']) {
       expect(code(f), f).not.toContain('lockWorkerLogin(');

@@ -1,3 +1,4 @@
+# last_updated: 2026-12-29v (STORY 7.24 - BUILT via bmad-dev-story: in-progress -> review, story v2.0. A payment number is 12 digits, or 16 (NEFT) or 22 characters, one rule and one saved form on every door; the statement reader (table@2) saves a 16-character number only where the payment says NEFT, and an unsure one in the drive's days sends the file to staff; the number box is on the pay screen with or without a UPI ID. All 16 real samples counted before and after: SBI, Canara and ICICI deposits gain a number in six files, nothing else moved. Full checks green on aac556bb4. NOT pushed, no PR (BigDev). Row 81 (j) stays open until the row lands.)
 # last_updated: 2026-12-29u (RELABELLED from 29r, taken by 13.9 on main) (STORY 7.24 - dev-story STARTED via bmad-dev-story: ready-for-dev -> in-progress. The branch rebased onto main 46cbe454b first (4 commits, identical changes; ledger and decision-log conflicts only). No code in this commit.)
 # last_updated: 2026-12-29q (STORY 7.24 - DL1 to DL6 ANSWERED by BigDev, all A, the Hindi of W1 to W5 included -> `2026-12-29-713`, committed alone. Story v1.2, stays ready-for-dev; next: bmad-dev-story, which starts with a rebase on origin/main. Row 81 (j) stays open until the row lands. Records only.)
 # last_updated: 2026-12-29p (STORY 7.24 - VALIDATED via bmad-create-story validate: stays ready-for-dev, story v1.1, ten points applied. The reader change was tried in a scratch copy and on the real samples, counts only: SBI 6, Canara 20 and ICICI 6 deposits gain a number, no unlocked sample stops reading, the locked files not tried. As first written it would have refused PDFs that read today; now a 16-character word counts only beside NEFT. DL3 is stricter. DL1 to DL6 PROPOSED, not answered. 29n and 29o are on the 6.42 branch. No repo code.)
@@ -23792,7 +23793,7 @@ development_status:
   # real drive (Row 81 (j)).
   # 2026-12-29: CREATED by bmad-create-story 7.24 (v1.0, own worktree, at 3dc7b5ffe): backlog -> ready-for-dev. VALIDATED the same day (v1.1). DL1-DL6 ANSWERED, all A (`2026-12-29-713`); no Panel question. DL4 adds the number box
   # for a family with no UPI ID: today a member who can only pay by bank transfer has nowhere to enter the number.
-  7-24-accept-a-16-character-payment-number: in-progress
+  7-24-accept-a-16-character-payment-number: review
   # 2026-12-27: minted by `2026-12-27-685`. Nothing in the app opens the family's statement page, and its upload never asks for the handover code it needs (both since 9.3; `7.19-D1`, `-D2`).
   # Required before the first real drive (Row 81 (k)). Every new sentence for a family needs a Panel note, written by its create-story.
   7-25-the-family-can-open-and-send-its-statement: backlog

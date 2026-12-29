@@ -4,7 +4,7 @@ baseline_commit: 3dc7b5ffe
 
 # Story 7.24: Accept a 16-character payment number `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-29) - CREATED by bmad-create-story 7.24 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-24-16-character-number,
@@ -208,7 +208,7 @@ confirms a case on a line with a 16-character number records the LINE's number, 
 - [x] **Task 10 - Records.** FR-28 in `prds/prd-TWT-2026-05-22/prd.md`, `epics.md` (its line and Story 7.24) and `ux-design-specification.md` (its *UTR self-attest* step also says that
       the box is the only thing on the screen after the UPI app: DL4 changes that); ADR-0033 addendum; `staff-bank-statement-list.md` if a word
       changes; `deferred-work.md`; the ledger. Row 81 (j) gets its MET line only at landing.
-- [ ] **Task 11 - Full checks**, then a PR: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on :5433.
+- [x] **Task 11 - Full checks** (green 2026-12-29), then a PR (⏳ not opened: BigDev, "do not open PR"; nothing is pushed): `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on :5433.
 
 ## Dev Notes
 
@@ -298,7 +298,7 @@ Claude Opus 5.6 (claude-opus-5-6)
 ### Debug Log References
 
 - Rebased onto `main` `46cbe454b` (13.9 landed) before any code: four commits, the same changes line by line, ledger and decision-log conflicts only. ⚠ `baseline_commit` stays `3dc7b5ffe`
-  as created; the diff to review is `git diff 46cbe454b...HEAD`.
+  as created; the diff to review is `git diff origin/main...HEAD` (rebased a second time, onto `aac556bb4`, before the full checks).
 - 2.7: the content hashes (id and version left out) were pinned on the OLD code first. After the change none of them moved; every full hash did, by the version alone.
 - 24 mutants, each run, each RED: the story's list, and besides it the channel column not asked, a mobile after NEFT, 22 as printed, the box only after a launch, the hint beside hidden details, `tr` sent for every reason.
 - **Emulator, 2026-12-29 (Pixel_9, dev build from this worktree, seeded API):** a family without a UPI ID in Hindi (amount, account details, W3, the box and Confirm as the page opens; `1234567890123456` ⇒ W1 and Confirm
@@ -310,6 +310,10 @@ Claude Opus 5.6 (claude-opus-5-6)
   read. ⭐ That Excel and that PDF give the same date, amount and number on every deposit. HDFC's PDF goes to staff, before and after.
 - **Admin bank-date page, 2026-12-29, Chromium and WebKit (dev build, seeded API), 18 of 18:** three wrong numbers ⇒ W4 and nothing sent; a small-letter 16-character number and `0000` + 12 digits ⇒ recorded.
 - `openapi/v1.yaml`: one pattern changed (`VyawasthaShulkConfirmRequest.utr`), checked with anchors resolved; the emission is deterministic.
+
+- **Full checks, 2026-12-29, on the rebased branch, live database of its own (:5444):** lint and typecheck 21 of 21 packages; unit tests all packages; live database suites all nine packages (domain 11,203, API 5,042, jobs 2,771);
+  accessibility scan; microcopy and friction gates; the other static gates. The first run was cut off when the Mac's session ended and had three reds: two unused names in a test (fixed), the friction disposition (written), and one
+  time limit in `work.test.ts` under load (green alone and in the full run after it, no change). After that run only a test and two record files changed, so its green static gates were not run again.
 
 ### Completion Notes List
 
@@ -352,6 +356,7 @@ Claude Opus 5.6 (claude-opus-5-6)
 - `apps/mobile/tests/unit/fee-optional-payment-step.test.ts`
 - NEW `apps/mobile/tests/unit/pay-screen-number-box.test.ts`
 - `docs/adr/ADR-0033-bank-statement-intake-pipeline.md`
+- `friction-budget.md`
 - `openapi/v1.yaml`
 - `packages/bank-parsers/README.md`
 - `packages/bank-parsers/src/check-list.ts`
@@ -389,3 +394,4 @@ Claude Opus 5.6 (claude-opus-5-6)
 | 2026-12-29 | 1.0 | Created. DL1 to DL6 proposed, not answered. Not validated. |
 | 2026-12-29 | 1.1 | Validated; ten points applied. A 16-character word counts only beside NEFT (AC7, F12). DL3 stricter: no channel word also goes to staff (F13). The endless spinner on the pay screen (F14). Mobile tests are mounted. The old patterns are deleted. DL1 to DL6 still proposed, not answered. |
 | 2026-12-29 | 1.2 | DL1 to DL6 answered, all A, W1 to W5 as written (`2026-12-29-713`). |
+| 2026-12-29 | 2.0 | Built: Tasks 0 to 11. One rule and one saved form; the reader `table@2`; the number box for everyone who can pay; the fee screens say what is wrong. Emulator, browsers, all 16 real samples and the full checks done. Status review; no PR opened. |

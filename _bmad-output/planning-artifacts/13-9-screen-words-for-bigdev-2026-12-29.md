@@ -4,6 +4,8 @@
 
 **Already settled, not to be read again:** the text message (approved, both languages, `-661`), the line *"If you continue, {name} is recorded as having helped you register."* (the Panel, `-709` Q11 A), and the designation form's words (`-633`).
 
+**Changed at the code review, 2026-12-29:** six lines ("sent" for "submitted" in three, the number now named in two, the Panel's own line for a number that cannot be used). BigDev approved the Hindi of the cannot-be-started and after-stopping lines (*"hindi is fine"*); the English of the first is the Panel's (`-709` Q1 A). The other four lines' Hindi is not read yet.
+
 **How to answer:** say "fine", or name the line and give the words you want.
 
 ## 1. The person's app — the first screen, "This wasn't me", the line on every step
@@ -34,14 +36,14 @@
 | Continue joining | जुड़ना जारी रखें |
 | This did not work. Please try again. | यह नहीं हो सका। कृपया दोबारा कोशिश करें। |
 | Please wait… | कृपया रुकें… |
-| Anything {name} filled in that you have not sent yourself will be deleted now. | {name} का भरा हुआ वह सब कुछ अभी हटा दिया जाएगा, जो आपने ख़ुद जमा नहीं किया है। |
-| Anything {name} filled in that you have not sent yourself, except the name, will be deleted now. | नाम को छोड़कर, {name} का भरा हुआ वह सब कुछ अभी हटा दिया जाएगा, जो आपने ख़ुद जमा नहीं किया है। |
+| Anything {name} filled in that you have not sent yourself will be deleted now. | {name} का भरा हुआ वह सब कुछ अभी हटा दिया जाएगा, जो आपने ख़ुद भेजा नहीं है। |
+| Anything {name} filled in that you have not sent yourself, except the name, will be deleted now. | नाम को छोड़कर, {name} का भरा हुआ वह सब कुछ अभी हटा दिया जाएगा, जो आपने ख़ुद भेजा नहीं है। |
 | The District Admin will be told. They can see the name {name} typed, and your mobile number, until {date}. | ज़िला एडमिन को बताया जाएगा। वे {name} का लिखा नाम और आपका मोबाइल नंबर {date} तक देख सकते हैं। |
 | The Pariwar Admin will be told. They can see the name {name} typed, and your mobile number, until {date}. | परिवार एडमिन को बताया जाएगा। वे {name} का लिखा नाम और आपका मोबाइल नंबर {date} तक देख सकते हैं। |
 | The District Admin will be told. They can see your mobile number until {date}. | ज़िला एडमिन को बताया जाएगा। वे आपका मोबाइल नंबर {date} तक देख सकते हैं। |
 | The Pariwar Admin will be told. They can see your mobile number until {date}. | परिवार एडमिन को बताया जाएगा। वे आपका मोबाइल नंबर {date} तक देख सकते हैं। |
 | {name} will no longer see your name or how your joining is going. | अब {name} आपका नाम या आपके जुड़ने की प्रगति नहीं देख पाएँगे। |
-| Your sign-in stays, and so does anything you have already sent. | आपका लॉग इन बना रहेगा, और जो आप पहले ही जमा कर चुके हैं, वह भी। |
+| Your sign-in stays, and so does anything you have already sent. | आपका लॉग इन बना रहेगा, और जो आप पहले ही भेज चुके हैं, वह भी। |
 | Yes, this wasn't me | हाँ, यह मैंने नहीं करवाया |
 | No, go back | नहीं, वापस जाएँ |
 | Done. What {name} started is deleted. | हो गया। {name} का शुरू किया हुआ हटा दिया गया है। |
@@ -73,7 +75,7 @@
 | Started on {date} | {date} को शुरू किया |
 | Deleted on {date} if not finished | पूरा न होने पर {date} को हटा दिया जाएगा |
 | Stopped | रोका गया |
-| What you filled in is deleted. The dates stay until {date}. | आपका भरा हुआ विवरण हटा दिया गया है। केवल तारीखें {date} तक रहेंगी। |
+| The name and what you filled in are deleted. The number and the dates stay until {date}. | नाम और आपका भरा हुआ विवरण हटा दिया गया है। नंबर और तारीखें {date} तक रहेंगी। |
 | The person is finishing it | वे इसे ख़ुद पूरा कर रहे हैं |
 | The text to the person is on its way. | उन्हें संदेश भेजा जा रहा है। |
 | We could not send the text. Please ask the person to sign in to the app. | संदेश नहीं भेजा जा सका। कृपया उनसे ऐप में लॉग इन करने को कहें। |
@@ -101,7 +103,7 @@
 | Starting… | शुरू हो रहा है… |
 | Started. Now fill in what you can. | शुरू हो गया। अब जो भर सकते हैं, भरें। |
 | You already started this one. To correct the name, open Name and date of birth. | यह आप पहले ही शुरू कर चुके हैं। नाम ठीक करने के लिए “नाम और जन्म तिथि” खोलें। |
-| A registration cannot be started for this number. The person can sign in to the app and join by themselves. | इस नंबर के लिए रजिस्ट्रेशन शुरू नहीं किया जा सकता। वे ऐप में लॉग इन करके ख़ुद जुड़ सकते हैं। |
+| A registration cannot be started for this number. Please ask the person to sign in to the TWT app themselves. | इस नंबर के लिए रजिस्ट्रेशन शुरू नहीं किया जा सकता। कृपया उनसे कहें कि वे ख़ुद TWT ऐप में लॉग इन करें। |
 | You have started as many registrations as you can for now. The person can always join by themselves. | अभी आप और रजिस्ट्रेशन शुरू नहीं कर सकते। वे कभी भी ख़ुद जुड़ सकते हैं। |
 | You have tried many times. Please wait an hour and try again. | आपने कई बार कोशिश की है। कृपया एक घंटा रुककर फिर कोशिश करें। |
 | The text to the person cannot be sent right now, so a registration cannot be started. Please try again later. | अभी उन्हें संदेश नहीं भेजा जा सकता, इसलिए रजिस्ट्रेशन शुरू नहीं हो सकता। कृपया बाद में कोशिश करें। |
@@ -120,7 +122,7 @@
 | Saving… | सहेजा जा रहा है… |
 | Saved. | सहेज लिया गया। |
 | Stop this registration | यह रजिस्ट्रेशन रोकें |
-| Stop this registration? What you filled in will be deleted now. The person may still see that you started one. | यह रजिस्ट्रेशन रोकें? आपका भरा हुआ विवरण अभी हटा दिया जाएगा। वे फिर भी देख सकते हैं कि आपने इसे शुरू किया था। |
+| Stop this registration? What you filled in will be deleted now. Their number may be kept until the date above, and they may still see that you started one. | यह रजिस्ट्रेशन रोकें? आपका भरा हुआ विवरण अभी हटा दिया जाएगा। उनका नंबर ऊपर लिखी तारीख तक रखा जा सकता है, और वे फिर भी देख सकते हैं कि आपने इसे शुरू किया था। |
 | Yes, stop it | हाँ, रोकें |
 | No, keep it | नहीं, रहने दें |
 | Stopped. | रोक दिया गया। |

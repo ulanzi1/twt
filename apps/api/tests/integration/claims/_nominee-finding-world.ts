@@ -115,9 +115,9 @@ export async function createNomineeFindingHarness(opts: { readonly logStream?: W
   }
 
   /** An approvable claim at `verification_in_progress`: `count` nominees declared a year ago, determined, both accounts checked. */
-  async function world(count: 1 | 2 = 2, opts: { readonly deathDate?: string } = {}): Promise<World> {
+  async function world(count: 1 | 2 = 2, opts: { readonly deathDate?: string; readonly pariwarId?: string } = {}): Promise<World> {
     const district = `D-${randomUUID().slice(0, 8)}`;
-    const { memberId, pariwarId } = await seedLifecycleMember(td, {});
+    const { memberId, pariwarId } = await seedLifecycleMember(td, opts.pariwarId === undefined ? {} : { pariwarId: opts.pariwarId });
     await td.pool.query(`INSERT INTO member_postings (member_id, pariwar_id, district, is_retirement, created_at) VALUES ($1, $2, $3, false, now())`, [memberId, pariwarId, district]);
     const claimCaseId = await fileClaim(td, pariwarId, memberId);
     const pid = ids.pariwarId(pariwarId);
@@ -139,7 +139,7 @@ export async function createNomineeFindingHarness(opts: { readonly logStream?: W
         nominees: rows, recordedAt: new Date(Date.now() - 400 * 86_400_000), eventVersion: null,
       });
     });
-    await toVerification(pariwarId, memberId, claimCaseId, opts);
+    await toVerification(pariwarId, memberId, claimCaseId, opts.deathDate === undefined ? {} : { deathDate: opts.deathDate });
     const versions = await inScope(td, pariwarId, (s) => nominee.listNomineeDeclarationVersions(s.tx, pid, mid));
     return { pariwarId, district, memberId, claimCaseId, versions: [1, 2].slice(0, count).map((r) => versions.find((v) => v.rank === r)!.versionId as string) };
   }

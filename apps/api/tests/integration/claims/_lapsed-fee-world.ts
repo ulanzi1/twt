@@ -43,8 +43,8 @@ export function lapsedFeeWorld(h: Harness) {
   }
 
   /** `joined`, `grace` and `lapse` are days before the death. `free` ⇒ joined by Submit, never paid. */
-  async function world(opts: { readonly joined: number; readonly grace: number; readonly lapse: number; readonly free?: boolean }): Promise<LapsedWorld> {
-    const w = await h.world(1, { deathDate: DEATH });
+  async function world(opts: { readonly joined: number; readonly grace: number; readonly lapse: number; readonly free?: boolean; readonly pariwarId?: string }): Promise<LapsedWorld> {
+    const w = await h.world(1, { deathDate: DEATH, ...(opts.pariwarId === undefined ? {} : { pariwarId: opts.pariwarId }) });
     const anchor = at(before(opts.joined));
     const joiningUtr = digits();
     await inScope(h.td, w.pariwarId, (s) => appendLockInEntered(s.client, w.pariwarId, w.memberId, 15));

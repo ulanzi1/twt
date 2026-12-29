@@ -74,6 +74,26 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the finance officer and a yearly 
     for (const secret of [W.DEATH, W.before(dates.lapse), W.before(dates.grace), older, newer, 'outcome', 'lapsed', w.memberId]) expect(wire, secret).not.toContain(secret);
   });
 
+  it('"recorded" is only for a claim whose check now PASSES: one still held on a lapse, with a joining fee\'s record and no fee entered after the lapse, is in ⛔ section', async () => {
+    const { w, fo } = await held(PAYER, []);
+    await h.td.pool.query(
+      `INSERT INTO claim_fee_bank_dates (pariwar_id, claim_case_id, deceased_member_id, fee_receipt_id, bank_credit_date, reason_code, note_ciphertext, decided_by_actor_id, decided_by_display)
+       SELECT $1, $2, $3, receipt_id, $4, 'other', 'enc:v1:note', 'raw', 'Raw' FROM vyawastha_shulk_receipts WHERE member_id = $3`,
+      [w.pariwarId, w.claimCaseId, w.memberId, W.before(PAYER.joined)],
+    );
+    expect((await W.financeList(fo, w)).found).toEqual([]);
+  });
+
+  it('the new section is capped on its own and says so; the longest-held claim comes first', async () => {
+    const first = await held(PAYER, [digits()]);
+    const second = await held({ ...FREE, pariwarId: first.w.pariwarId }, [digits()]);
+    const res = await h.get(first.fo, `/api/v1/p/${first.w.pariwarId}/admin/fee-bank-dates?limit=1`);
+    const one = res.json() as { held_renewals: { claim_case_id: string }[]; held_renewals_truncated: boolean; held_truncated: boolean; recorded_truncated: boolean };
+    expect([one.held_renewals.map((r) => r.claim_case_id), one.held_renewals_truncated, one.held_truncated, one.recorded_truncated], res.body).toEqual([[first.w.claimCaseId], true, false, false]);
+    const both = (await h.get(first.fo, `/api/v1/p/${first.w.pariwarId}/admin/fee-bank-dates`)).json() as typeof one;
+    expect([both.held_renewals.map((r) => r.claim_case_id), both.held_renewals_truncated]).toEqual([[first.w.claimCaseId, second.w.claimCaseId], false]);
+  });
+
   it('a trustee\'s ALLOWED exception takes the claim off the list, and the act is `not_held`; the claim comes back if the date makes it over 90 days (the gate\'s own rule)', async () => {
     const reference = digits();
     const { w, da, fo } = await held({ joined: 546, grace: 180, lapse: 89 }, [reference]);

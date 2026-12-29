@@ -107,8 +107,8 @@ function depositOf(line: Line, columns: Columns): Deposit {
   const own = new Set(cells.flatMap((cell) => [...numbersPrinted(cell)]));
   if (found.kind === 'found') own.add(found.number); // its place says so, a mobile's shape or not
   const printed = new Set([...own, ...numbersAround(line.row.near ?? '')]);
-  // ⛔ Not `own.size`: any 22 letters and digits would do there, and a bank's own 16-character id on a UPI line, and a deposit without a number would
-  // raise a doubt for nothing. `unsure` counts: the line shows a number, and a person has said whose it is.
+  // ⛔ Not `own.size`: any 22 letters and digits would do there, or a bank's own 16-character id beside a UPI payment, and a deposit without a number
+  // would raise a doubt for nothing. `unsure` counts: the line shows a number, and a person has said whose it is.
   const hasOwn = found.kind !== 'none' || cells.some((cell) => numbersIn(cell, all).length > 0);
   const stated = new Set(cells.flatMap((cell) => [...numbersAfterChannel(cell)]));
   // ⛔ A line that shows only a mobile number binds nothing: the payment's number may stand on the next row. In a reference column it does.

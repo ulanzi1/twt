@@ -154,58 +154,58 @@ confirms a case on a line with a 16-character number records the LINE's number, 
   - [x] 0.1 `git fetch origin` and **rebase: `main` HAS moved** (13.9's commits are on it: `openapi/v1.yaml`, `common.json`, `(signup)/payment.tsx`, `contracts/src/index.ts` and
         `fee-optional-payment-step.test.ts` changed). 6.42's branch is built on 13.9 and not on `main` yet. Read those files again after the rebase.
   - [x] 0.2 DL1 to DL6 answered by BigDev, all A, and recorded as `2026-12-29-713`, committed alone, before any code.
-- [ ] **Task 1 - The rule (AC1, AC9)**
-  - [ ] 1.1 `packages/domain/src/contribution/payment-number.ts` (new, pure, exported from `contribution/index.ts`): `NEFT_NUMBER` with the card-mask exclusion, moved here
+- [x] **Task 1 - The rule (AC1, AC9)**
+  - [x] 1.1 `packages/domain/src/contribution/payment-number.ts` (new, pure, exported from `contribution/index.ts`): `NEFT_NUMBER` with the card-mask exclusion, moved here
         from `@twt/bank-parsers`; `savedPaymentNumber`, moved too. ⚠ `bank-parsers/src/payment-number.ts` still exports it: the API and an admin test (by path) take it from there. Tried: `/^(?=(?:.*\d){8})(?=.*[A-Z])(?!.*X{4})[A-Z0-9]{16}$/`.
-  - [ ] 1.2 `savedPaymentNumber` returns capitals for 22 characters. A 16-character word must be in capitals already, because this function also reads a FILE's words. A
+  - [x] 1.2 `savedPaymentNumber` returns capitals for 22 characters. A 16-character word must be in capitals already, because this function also reads a FILE's words. A
         PERSON's text goes through `.trim().toUpperCase()` first: `statement-lists.handlers.ts` `postList`.
-  - [ ] 1.3 `CONTRIBUTION_UTR_REGEX` gets the 16-character arm; the 22 arm keeps `[A-Za-z0-9]` (AC9). Correct the three messages and the comment above it.
-  - [ ] 1.4 `packages/contracts/src/payments/payment-number.ts` (new): ONE schema, `trim`, then a pattern that takes both cases and `0000…`, then the transform to the saved form
+  - [x] 1.3 `CONTRIBUTION_UTR_REGEX` gets the 16-character arm; the 22 arm keeps `[A-Za-z0-9]` (AC9). Correct the three messages and the comment above it.
+  - [x] 1.4 `packages/contracts/src/payments/payment-number.ts` (new): ONE schema, `trim`, then a pattern that takes both cases and `0000…`, then the transform to the saved form
         (F10). `ContributionUtr`, `VyawasthaShulkConfirmRequest.utr` and `FeeBankDateRequest.statement_reference` all use it. ⛔ No `@twt/domain` import: this file is in the
         mobile bundle. ⚠ `FeeBankDateRequest`'s message must stay static (it never quotes the value).
         ⛔ Then DELETE `VYAWASTHA_SHULK_UTR_RE` and `STATEMENT_REFERENCE_RE`: `FeeBankDatesPage.tsx` tests the second one, and left alone it would go on refusing 16 characters.
-  - [ ] 1.5 The admin list reader's `paymentNumberOf` calls the contracts function instead of its own copy. Its LOCKSTEP test expects small letters to be refused; that changes.
-  - [ ] 1.6 Lockstep: for a table of texts, contracts' answer for `text` equals domain's for `text.trim().toUpperCase()`. ⛔ Not for the raw text: domain refuses small letters on
+  - [x] 1.5 The admin list reader's `paymentNumberOf` calls the contracts function instead of its own copy. Its LOCKSTEP test expects small letters to be refused; that changes.
+  - [x] 1.6 Lockstep: for a table of texts, contracts' answer for `text` equals domain's for `text.trim().toUpperCase()`. ⛔ Not for the raw text: domain refuses small letters on
         purpose (1.2), so that test could only pass by making the FILE reader accept them. 1.5's admin test the same way. The two tests that compare regex objects today (`contributions.test.ts`,
         `claims-fee-bank-date.test.ts`) must be rewritten to compare ANSWERS; they cannot look inside a transform.
-- [ ] **Task 2 - The reader (AC6, AC7, AC10)** in `packages/bank-parsers/src/payment-number.ts`
-  - [ ] 2.1 A 16-character candidate carries its number. `findPaymentNumber` turns it into `found` when the line says NEFT, whatever else it says (F1: a line may name RTGS too). Otherwise the line keeps a kind of its own
+- [x] **Task 2 - The reader (AC6, AC7, AC10)** in `packages/bank-parsers/src/payment-number.ts`
+  - [x] 2.1 A 16-character candidate carries its number. `findPaymentNumber` turns it into `found` when the line says NEFT, whatever else it says (F1: a line may name RTGS too). Otherwise the line keeps a kind of its own
         (rename `neft` to `unsure`; it no longer means that): no number, still `credit`, and inside the drive's days `readTable` refuses the file for it as it does for `two`,
         channel word or not.
-  - [ ] 2.2 "The line says NEFT" is asked of ALL its cells, as `readTable` does with `own`: a bank may print the channel in a column of its own. Give the text to
+  - [x] 2.2 "The line says NEFT" is asked of ALL its cells, as `readTable` does with `own`: a bank may print the channel in a column of its own. Give the text to
         `findPaymentNumber`; its three callers are `readTable`, `readAsOne` in `pdf-rows.ts` and `depositOf` in `check-list.ts`.
-  - [ ] 2.3 `isSame` compares the numbers themselves. Keep the existing rules for a 12-digit number beside a 16-character word on a UPI or IMPS line (`two`).
-  - [ ] 2.4 Remove `hasNeftAround` and its use in `prove.ts`.
-  - [ ] 2.5 `numbersIn` and `holdsPaymentNumber` take a second text, by default the text itself, and count a 16-character number only when that one says NEFT (AC7). Give it: in
+  - [x] 2.3 `isSame` compares the numbers themselves. Keep the existing rules for a 12-digit number beside a 16-character word on a UPI or IMPS line (`two`).
+  - [x] 2.4 Remove `hasNeftAround` and its use in `prove.ts`.
+  - [x] 2.5 `numbersIn` and `holdsPaymentNumber` take a second text, by default the text itself, and count a 16-character number only when that one says NEFT (AC7). Give it: in
         `pdf-rows.ts` the whole payment line with its wrapped lines (`numbersBeside`, also for `onItsLine` and the joined text), the payment's line (`ownNumbers`), and that line with the
         lines over the page; in `check-list.ts` all the cells of the line (`hasOwn`). The other callers keep the default. In `pdf-rows.ts` a 16-character reference that stands whole on the payment's line is `whole` too.
-  - [ ] 2.6 A 22-character number is saved in capitals. `READER_VERSION = 'table@2'`. Pins of `table@1`: `read-file.test.ts`, `unchanged.test.ts`, `upload-core.spec.ts`,
+  - [x] 2.6 A 22-character number is saved in capitals. `READER_VERSION = 'table@2'`. Pins of `table@1`: `read-file.test.ts`, `unchanged.test.ts`, `upload-core.spec.ts`,
         `reconciliation-match.test.ts`, `statement-wrong-drive-live.test.ts`, `bank-statement-upload-view.test.ts`.
-  - [ ] 2.7 `unchanged.test.ts`: the hashes contain the version, so all move. ⛔ Do not simply accept the new ones: first show that with the version and id left out nothing moved.
-  - [ ] 2.8 `packages/bank-parsers/README.md`: the rules above.
-- [ ] **Task 3 - The trustee's confirmation (AC8).** `postConfirm` needs no new code once 1.3 is in; prove it, and that the 409 for a second member holds.
-- [ ] **Task 4 - The box (AC5)**
-  - [ ] 4.1 `ContributionIntentUnavailable` gets optional `tr` and `amountInr`; the handler sends both for `vpa_not_collected` (also after a failed decrypt) and for no other reason.
+  - [x] 2.7 `unchanged.test.ts`: the hashes contain the version, so all move. ⛔ Do not simply accept the new ones: first show that with the version and id left out nothing moved.
+  - [x] 2.8 `packages/bank-parsers/README.md`: the rules above.
+- [x] **Task 3 - The trustee's confirmation (AC8).** `postConfirm` needs no new code once 1.3 is in; prove it, and that the 409 for a second member holds.
+- [x] **Task 4 - The box (AC5)**
+  - [x] 4.1 `ContributionIntentUnavailable` gets optional `tr` and `amountInr`; the handler sends both for `vpa_not_collected` (also after a failed decrypt) and for no other reason.
         ⛔ No `superRefine`: it breaks the discriminated union. Hold the rule with a test. ⚠ `payment-contribution.test.ts` compares the whole answer (`toEqual`) in three places:
         they get the two fields.
-  - [ ] 4.2 `pay.tsx`: the amount, the box, the error lines and Confirm become ONE block used by both branches. `onConfirm` takes `tr` from either answer. ⚠ It has two more
+  - [x] 4.2 `pay.tsx`: the amount, the box, the error lines and Confirm become ONE block used by both branches. `onConfirm` takes `tr` from either answer. ⚠ It has two more
         `available` tests: the guard at its top, and the one retry after a stale `tr`; both must accept the second kind.
-  - [ ] 4.3 The UPI branch loses the condition `launched || noApp || launchError` around the box. The failure coach and its own conditions stay as they are.
-  - [ ] 4.4 Ask `intentLoadFailed` BEFORE `intentLoading || intent === null` (F14). ⚠ Keep that second text as it is: `pay-screen-disclosure-render.test.ts` looks for it.
-  - [ ] 4.5 With no UPI ID: the large red *Get help* button goes, because the shared block has a small one and Confirm must be the one main button; the box is spoken as W5 and
+  - [x] 4.3 The UPI branch loses the condition `launched || noApp || launchError` around the box. The failure coach and its own conditions stay as they are.
+  - [x] 4.4 Ask `intentLoadFailed` BEFORE `intentLoading || intent === null` (F14). ⚠ Keep that second text as it is: `pay-screen-disclosure-render.test.ts` looks for it.
+  - [x] 4.5 With no UPI ID: the large red *Get help* button goes, because the shared block has a small one and Confirm must be the one main button; the box is spoken as W5 and
         Confirm by its visible words (`confirm_cta`), not *"Save your UPI reference number"*. `manual_transfer_hint` is not shown when `selectedAccountAllFieldsUnavailable`.
-  - [ ] 4.6 Correct the stale flow comment at the top of `pay.tsx` (`deferred-work.md` lists it) and close that item.
-- [ ] **Task 5 - The fee screens and staff words (AC3, AC4)**
-  - [ ] 5.1 `FeePaymentBody.tsx` and `(renewal)/payment.tsx`: check the shape before sending; W2. ⚠ In `FeePaymentBody` also `setConfirmFailed(true)`: otherwise *Continue without
+  - [x] 4.6 Correct the stale flow comment at the top of `pay.tsx` (`deferred-work.md` lists it) and close that item.
+- [x] **Task 5 - The fee screens and staff words (AC3, AC4)**
+  - [x] 5.1 `FeePaymentBody.tsx` and `(renewal)/payment.tsx`: check the shape before sending; W2. ⚠ In `FeePaymentBody` also `setConfirmFailed(true)`: otherwise *Continue without
         paying* stays off and the member is stuck.
-  - [ ] 5.2 W1, W2, W3 and W5 in both languages; W4 in the admin file and its test. `FeeBankDatesPage` checks with the shared schema.
-- [ ] **Task 6 - Tests** (see Testing). **Task 7 - Regenerate** `openapi/v1.yaml`; compare it with anchors resolved.
+  - [x] 5.2 W1, W2, W3 and W5 in both languages; W4 in the admin file and its test. `FeeBankDatesPage` checks with the shared schema.
+- [x] **Task 6 - Tests** (see Testing). **Task 7 - Regenerate** `openapi/v1.yaml`; compare it with anchors resolved.
 - [ ] **Task 8 - Walk it.** Emulator, by yourself, in Hindi and English: a family without a UPI ID, one with, both fee screens. Admin bank-date page in Chromium and WebKit.
       TalkBack does not block.
 - [ ] **Task 9 - The real samples again.** Counts only, before and after, all 16 files. Expected, and seen in the scratch copy: SBI 6 and Canara 20 deposits gain a number,
       and ICICI's 6 in every month of its file but the two that hold its odd line; no file that reads today stops reading. The four locked originals need BigDev to type the passwords into hidden boxes. ⚠ The locked SBI PDF
       read with deposits that name a channel and had no usable number: it is the one most likely to change.
-- [ ] **Task 10 - Records.** FR-28 in `prds/prd-TWT-2026-05-22/prd.md`, `epics.md` (its line and Story 7.24) and `ux-design-specification.md` (its *UTR self-attest* step also says that
+- [x] **Task 10 - Records.** FR-28 in `prds/prd-TWT-2026-05-22/prd.md`, `epics.md` (its line and Story 7.24) and `ux-design-specification.md` (its *UTR self-attest* step also says that
       the box is the only thing on the screen after the UPI app: DL4 changes that); ADR-0033 addendum; `staff-bank-statement-list.md` if a word
       changes; `deferred-work.md`; the ledger. Row 81 (j) gets its MET line only at landing.
 - [ ] **Task 11 - Full checks**, then a PR: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on :5433.
@@ -293,11 +293,86 @@ AC6, F6, Dev Agent Record] · [Source: `7-17-…md` F11, AC3] · [Source: `inven
 
 ### Agent Model Used
 
+Claude Opus 5.6 (claude-opus-5-6)
+
 ### Debug Log References
+
+- Rebased onto `main` `46cbe454b` (13.9 landed) before any code: four commits, the same changes line by line, ledger and decision-log conflicts only. ⚠ `baseline_commit` stays `3dc7b5ffe`
+  as created; the diff to review is `git diff 46cbe454b...HEAD`.
+- 2.7: the content hashes (id and version left out) were pinned on the OLD code first. After the change none of them moved; every full hash did, by the version alone.
+- 24 mutants, each run, each RED: the story's list, and besides it the channel column not asked, a mobile after NEFT, 22 as printed, the box only after a launch, the hint beside hidden details, `tr` sent for every reason.
+- `openapi/v1.yaml`: one pattern changed (`VyawasthaShulkConfirmRequest.utr`), checked with anchors resolved; the emission is deterministic.
 
 ### Completion Notes List
 
+- **The rule** lives in `packages/domain/src/contribution/payment-number.ts`; contracts says it again for a person's text (one schema, four doors), and a table test holds the two together.
+- **The pattern of DL1** is written so that it cannot run long on a long text (`(?:[A-Z]*\d){8}` after a length check); it accepts the same words.
+- ⚠ **22 letters without any digit are now refused at the members' doors too.** The domain already refused them for lists and files, and the two must answer alike. No bank prints such a number.
+- **`inReferences` asks the line as well:** a 16-character reference counts as whole on its line only where the line says NEFT. Otherwise a bank's longer id, cut at 16 by a narrow column, would send a file to staff that reads today (AC7).
+- **On a NEFT line, a mobile number right after the channel word beside a 16-character number gives none** (the rule that 12-digit numbers already had).
+- For the code review: a NEFT line whose reference column holds a 12-digit number and whose text holds a 16-character one, not right after the channel word, takes the reference column's, as before this story. No sample has such a line.
+
 ### File List
+
+- `.decision-log.md`
+- NEW `_bmad-output/implementation-artifacts/7-24-accept-a-16-character-payment-number.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/prds/prd-TWT-2026-05-22/prd.md`
+- `_bmad-output/planning-artifacts/ux-design-specification.md`
+- `apps/admin/src/modules/bank-statements/list-reader.ts`
+- `apps/admin/src/modules/fee-bank-dates/FeeBankDatesPage.tsx`
+- `apps/admin/src/modules/fee-bank-dates/i18n-en.ts`
+- `apps/admin/tests/fee-bank-dates.test.tsx`
+- `apps/admin/tests/statement-list-reader.test.ts`
+- `apps/api/src/modules/payment/handlers.ts`
+- `apps/api/src/modules/reconciliation/statement-lists.handlers.ts`
+- `apps/api/tests/integration/claims/fee-bank-date.spec.ts`
+- `apps/api/tests/integration/reconciliation/review-decision-guards.spec.ts`
+- `apps/api/tests/integration/reconciliation/statement-end-to-end.spec.ts`
+- `apps/api/tests/integration/reconciliation/upload-core.spec.ts`
+- `apps/api/tests/integration/vyawastha-shulk/confirm-restores.spec.ts`
+- `apps/api/tests/unit/payment-contribution.test.ts`
+- `apps/jobs/tests/reconciliation-match.test.ts`
+- `apps/jobs/tests/statement-wrong-drive-live.test.ts`
+- `apps/mobile/app/(contribution)/pay.tsx`
+- `apps/mobile/app/(renewal)/payment.tsx`
+- `apps/mobile/components/fee/FeePaymentBody.tsx`
+- `apps/mobile/tests/unit/bank-statement-upload-view.test.ts`
+- `apps/mobile/tests/unit/fee-due-card.test.ts`
+- `apps/mobile/tests/unit/fee-optional-payment-step.test.ts`
+- NEW `apps/mobile/tests/unit/pay-screen-number-box.test.ts`
+- `docs/adr/ADR-0033-bank-statement-intake-pipeline.md`
+- `openapi/v1.yaml`
+- `packages/bank-parsers/README.md`
+- `packages/bank-parsers/src/check-list.ts`
+- `packages/bank-parsers/src/payment-number.ts`
+- `packages/bank-parsers/src/pdf-rows.ts`
+- `packages/bank-parsers/src/prove.ts`
+- `packages/bank-parsers/tests/check-list.test.ts`
+- `packages/bank-parsers/tests/payment-number.test.ts`
+- `packages/bank-parsers/tests/pdf.test.ts`
+- `packages/bank-parsers/tests/read-file.test.ts`
+- `packages/bank-parsers/tests/unchanged.test.ts`
+- `packages/contracts/src/claims/fee-bank-date.ts`
+- `packages/contracts/src/contributions/upi-intent.ts`
+- `packages/contracts/src/payments/index.ts`
+- NEW `packages/contracts/src/payments/payment-number.ts`
+- `packages/contracts/src/payments/vyawastha-shulk.ts`
+- `packages/contracts/src/reconciliation/parse-result.ts`
+- `packages/contracts/tests/claims-fee-bank-date.test.ts`
+- `packages/contracts/tests/contributions.test.ts`
+- NEW `packages/contracts/tests/payment-number.test.ts`
+- `packages/domain/src/contribution/events.ts`
+- `packages/domain/src/contribution/index.ts`
+- NEW `packages/domain/src/contribution/payment-number.ts`
+- `packages/domain/src/schema/bank_statement_entries.ts`
+- NEW `packages/domain/tests/contribution/payment-number.test.ts`
+- `packages/i18n/locales/en/common.json`
+- `packages/i18n/locales/en/contribution.json`
+- `packages/i18n/locales/hi/common.json`
+- `packages/i18n/locales/hi/contribution.json`
 
 ## Change Log
 

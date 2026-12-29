@@ -845,16 +845,36 @@ Chunks B (API, jobs, contracts) and C (apps, copy) are NOT reviewed yet.
 - [x] [Review][Patch] LOW - a comment names `one-remover.test.ts`; the fence is in `fences.test.ts` [packages/domain/src/registration-draft/remove.ts:2]
 
 **Chunk B (API, jobs, contracts, client)**, `3dc7b5ffe..a114572f4`, same three layers. No functional breach of an AC or of `-661`, `-709`, `-710`.
-Chunk C (apps, copy) is NOT reviewed yet.
+Resolved 2026-12-29 (`8c7e43072`).
 
 - [x] [Review][Defer] LOW - a number with a draft on it is then registered as a field worker: the text still goes, sign-up refuses that number so the person can neither see nor refuse the draft, and it stays to day 30. Leave it as a known limit, or remove the draft when the number is registered [apps/jobs/src/scheduler/registration-draft-sms.ts] - deferred by BigDev ("A", 2026-12-29): very rare, and the draft goes at day 30
-- [ ] [Review][Patch] LOW - the "start races sign-up" test passes with `lockNumberRole` removed, and the new path is not in the order pin (Testing standards; checklist 2) [apps/api/tests/integration/registration-draft/worker.spec.ts:141] [apps/api/tests/unit/number-role-order.test.ts]
-- [ ] [Review][Patch] LOW - no test runs two text sweeps at once ("at most one text under two sweepers", Testing standards) [apps/jobs/tests/registration-draft-live.test.ts]
-- [ ] [Review][Patch] LOW - the `registration_draft.refused` and `.dismissed` audit lines have no test (checklist 8) [apps/api/src/modules/registration-draft/handlers.ts:152]
-- [ ] [Review][Patch] LOW - no API test reaches `limit_reached`, `mobile_invalid`, `decrypt_unavailable` or `changed_meanwhile` (AC2; the Errors table) [apps/api/src/modules/registration-draft/errors.ts]
-- [ ] [Review][Patch] LOW - the officer's press route has its reason for no permission key but no DELIBERATE mark or re-examination trigger (checklist 9) [apps/api/src/modules/field-worker/routes.ts:286]
-- [ ] [Review][Patch] LOW - a draft clean-up that fails at joining logs no Pariwar or member id, so nobody can tell which one stayed [apps/api/src/modules/vyawastha-shulk/enter-lock-in.ts]
-- [ ] [Review][Patch] LOW - `RegistrationSectionBodies` sits between the 13.3c comment and the type it describes [packages/api-client/src/index.ts:1374]
+- [x] [Review][Patch] LOW - the "start races sign-up" test passes with `lockNumberRole` removed, and the new path is not in the order pin (Testing standards; checklist 2) [apps/api/tests/integration/registration-draft/worker.spec.ts:141] [apps/api/tests/unit/number-role-order.test.ts]
+- [x] [Review][Patch] LOW - no test runs two text sweeps at once ("at most one text under two sweepers", Testing standards) [apps/jobs/tests/registration-draft-live.test.ts]
+- [x] [Review][Patch] LOW - the `registration_draft.refused` and `.dismissed` audit lines have no test (checklist 8) [apps/api/src/modules/registration-draft/handlers.ts:152]
+- [x] [Review][Patch] LOW - no API test reaches `limit_reached`, `mobile_invalid`, `decrypt_unavailable` or `changed_meanwhile` (AC2; the Errors table) [apps/api/src/modules/registration-draft/errors.ts]
+- [x] [Review][Patch] LOW - the officer's press route has its reason for no permission key but no DELIBERATE mark or re-examination trigger (checklist 9) [apps/api/src/modules/field-worker/routes.ts:286]
+- [x] [Review][Patch] LOW - a draft clean-up that fails at joining logs no Pariwar or member id, so nobody can tell which one stayed [apps/api/src/modules/vyawastha-shulk/enter-lock-in.ts]
+- [x] [Review][Patch] LOW - `RegistrationSectionBodies` sits between the 13.3c comment and the type it describes [packages/api-client/src/index.ts:1374]
+
+**Chunk C (apps and words)**, `3dc7b5ffe..25b02c656`, same three layers. New or changed Hindi is a draft until BigDev reads it.
+
+- [ ] [Review][Patch] HIGH - the worker's line for a number that cannot be used is not the Panel's ratified line (`-709` Q1 A: "... Please ask the person to sign in to the TWT app themselves."); the shipped sentence says the person can join, which is false for a field worker's number [packages/i18n/locales/en/field_worker_app.json `registration.error_number`; hi]
+- [ ] [Review][Patch] MEDIUM - a second tap on Save says "Saved." and leaves the form while the first write is still out; its failure is then never shown [apps/mobile/app/(field-worker)/field-worker/registrations/section.tsx `save`]
+- [ ] [Review][Patch] MEDIUM - a date typed for "retired" is offered as the date they started work after Back and another choice (and the reverse) [apps/mobile/components/workplace/WorkplacePicker.tsx `dateStillMeans`]
+- [ ] [Review][Patch] MEDIUM - both first-screen buttons come back while Continue's or a failed refusal's re-read is still running; "This wasn't me" can open there with old sentences and then be navigated away from [apps/mobile/components/registration-draft/useRegistrationDraft.ts `useDraftActs`]
+- [ ] [Review][Patch] MEDIUM - a stopped registration tells the worker that only the dates stay; the person's mobile number stays too (QE6) [`registrations.stopped_kept`, `registration.stop_confirm`, en and hi]
+- [ ] [Review][Patch] MEDIUM - states shown but never announced (accepted and stopped parts, the accepted registration, "Please wait", "Saving" outside details), and no test asserts any person-side announcement (checklist 13d) [apps/mobile/app/(field-worker)/field-worker/registrations/section.tsx, apps/mobile/app/(field-worker)/field-worker/registrations/draft.tsx, apps/mobile/app/(signup)/started-for-you.tsx]
+- [ ] [Review][Patch] LOW - the phone's Back during a save or Stop pops a second screen when the answer lands [apps/mobile/app/(field-worker)/field-worker/registrations/draft.tsx `stop`; WorkplacePicker `save`]
+- [ ] [Review][Patch] LOW - after "This wasn't me" from the identity step, an edited field keeps the other field's value that the worker typed [apps/mobile/app/(signup)/kyc.tsx; components/identity-documents/IdentityDocumentsFlow.tsx]
+- [ ] [Review][Patch] LOW - "Continue joining" can open a screen up to 5 s later, over wherever the person has gone [useRegistrationDraft.ts `useOpenDraftOr`]
+- [ ] [Review][Patch] LOW - a part opened before the list is re-read starts from the old name; saving the date of birth writes it back [apps/mobile/app/(field-worker)/field-worker/registrations/section.tsx]
+- [ ] [Review][Patch] LOW - Continue ignores a "stopped" answer when the re-read fails, and goes on as accepted [useRegistrationDraft.ts `accept`]
+- [ ] [Review][Patch] LOW - the "Filled in by" mark is missing on the typed-workplace screen and shown on an emptied district list (AC9) [WorkplacePicker.tsx]
+- [ ] [Review][Patch] LOW - a loading or gone registration is headed "Start a registration" [apps/mobile/app/(field-worker)/field-worker/registrations/draft.tsx, section.tsx]
+- [ ] [Review][Patch] LOW - if the one draft read fails, the steps that read nothing themselves never ask again, so "This wasn't me" is missing there (AC6, AC8) [apps/mobile/components/registration-draft/DraftNotices.tsx `DraftLine`]
+- [ ] [Review][Patch] LOW - the Hindi "This wasn't me" question says "submitted" (जमा) where the English says "sent" [`started_for_you.ask_*` hi]
+- [ ] [Review][Patch] LOW - "Join by myself" after the worker restarted the draft says "This did not work" on the new screen [useRegistrationDraft.ts `end`]
+- [ ] [Review][Patch] LOW - "Show more" pressed during a re-read announces that more were added when none were [apps/mobile/app/(field-worker)/field-worker/registrations/index.tsx]
 
 ## Dev Notes
 

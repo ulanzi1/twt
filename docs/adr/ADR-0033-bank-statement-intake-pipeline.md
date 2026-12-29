@@ -184,6 +184,14 @@ per bank" regime described above; those sections stay as history.
 - **And each wrapped number must be that payment's own** (dated lines): a proven side is not enough, since one coincidence can "prove" the wrong one. A narrower form was tried and withdrawn.
 - **Cost, on the real samples:** the Axis, Canara, HDFC, ICICI and Indian Bank PDFs go to staff; their CSV and Excel files are read as before. The PDF with headings drawn as shapes keeps its own rule (`-684`).
 
+### Dated note (2026-12-29, Story 7.24; [`2026-12-29-713`](../../.decision-log.md#decision-2026-12-29-713), author-commit)
+
+- **The 16-character number of NEFT is saved and matched** (`table@2`). Before, the reader saw it and dropped it. It has at least eight digits and one letter, and is not a masked card number.
+- **Only where the payment says NEFT.** Banks print ids of the same form beside UPI payments and on money out. Inside the drive's days, a deposit whose only number is such a word on a line that does not say NEFT sends the
+  file to staff, with a channel word or without one; so does a NEFT number that stands off its payment's line. Before, both passed and nobody was told.
+- **One saved form everywhere:** capitals, and `0000` + 12 digits as the 12. The matcher compares letter for letter.
+- **Files stored before keep their lines:** the matcher reads a stored file once. No real drive exists yet.
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -206,6 +214,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-29 | Dated note | BigDev (Solo Builder) | The 16-character NEFT number is saved, only where the payment says NEFT (Story 7.24). Decision `2026-12-29-713`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | A wrapped payment number is never guessed: only the reference column shows a side. Decision `2026-12-27-689`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | The second code review of Story 7.19: a page's end alone never chooses a PDF's side; read outside the database transaction. Decision `2026-12-27-686`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | What the code review of Story 7.19 changed: disagreement is never settled by order; bounds on our own reading; Node 22.16; files accepted before. |

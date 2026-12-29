@@ -73,7 +73,7 @@ Inputs reconciled per the 2026-05-27 Sprint Change Proposal: the Sprint Change P
 **Payment, UTR Self-Attestation & Reconciliation (§4.5)**
 
 - **FR-27: UPI Intent payment flow (UPI-Track #1).** Pre-fill `pa=`, `am=`, `cu=INR`, `tr=`, `tn=`, `mc=`. Per-app guidance for detected UPI apps (BHIM, PhonePe, GPay, Paytm).
-- **FR-28: UTR self-attestation post-payment.** UTR 12-digit numeric or 22-char alphanumeric; client-side format validation; status: `submitted → pending_match → confirmed | mismatch`.
+- **FR-28: UTR self-attestation post-payment.** UTR 12 digits, or 16 (NEFT) or 22 (RTGS) letters and digits (`2026-12-27-677`, `2026-12-29-713`); client-side format validation; status: `submitted → pending_match → confirmed | mismatch`.
 - **FR-29: Nominee-pushed daily bank statement intake (UPI-Track #5).** Trust receives nominee daily statement (PDF or CSV); parsed deposits exposed: `{datetime, amount, sender_name, sender_VPA?, UTR, narration}`.
 - **FR-30: UTR matching engine (reconciliation cron).** Cron N times/day (default 6×/day during live alerts). Primary match by UTR; secondary by amount + sender VPA + timestamp. 48h after self-attestation without match → `mismatch`; screenshot upload becomes mandatory.
 - **FR-31: Dual nominee bank accounts (RBI UPI limit workaround).** Every approved claim records two accounts at claim-time; UPI Intent defaults to account #1 with switch link; reconciliation matches both; both must have valid IFSC + verified account-holder name before `frozen`.
@@ -5353,7 +5353,7 @@ So that opening a family's bank statement cannot harm the Trust's computers.
 
 ### Story 7.24: Accept a 16-Character Payment Number `[CORRECTIVE]`
 
-> Added 2026-12-27 by Decision `2026-12-27-677` (row 7-24). Required before the first real drive (Row 81 (j)). The full acceptance criteria are written by its own create-story. It amends FR-28, which allows 12 digits or 22 characters only.
+> Added 2026-12-27 by Decision `2026-12-27-677` (row 7-24). Required before the first real drive (Row 81 (j)). The full acceptance criteria are written by its own create-story. It amends FR-28, which allowed 12 digits or 22 characters only. **Built 2026-12-29** (`2026-12-29-713`): one rule and one saved form on every door; the statement reader takes a 16-character number only where the payment says NEFT; the number box is on the payment screen with or without a UPI ID. The story file holds the acceptance criteria.
 
 As a member who paid by NEFT,
 I want to enter the 16-character number my bank gave me,

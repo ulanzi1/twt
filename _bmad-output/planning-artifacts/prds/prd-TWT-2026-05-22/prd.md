@@ -604,7 +604,7 @@ UPI Intent is the only payment rail member → nominee. No payment gateway anywh
 
 #### FR-27: UPI Intent payment flow (UPI-Track #1)
 
-Member tap → UPI Intent launched with VPA, amount, and `tr=` pre-filled. Member completes in their UPI app. Returns to TWT. When the assigned pool's nominee VPA is not collected (FR-37 / Story 8.13), the Intent is unavailable (fail-soft "not available yet — Get help") and the FR-28 UTR self-attest path still supports out-of-band payment.
+Member tap → UPI Intent launched with VPA, amount, and `tr=` pre-filled. Member completes in their UPI app. Returns to TWT. When the assigned pool's nominee VPA is not collected (FR-37 / Story 8.13), the Intent is unavailable; the screen then shows the amount, the account details and the FR-28 UTR box, for a payment by bank transfer (Story 7.24).
 
 **Consequences (testable):**
 - Pre-fill includes `pa=` (VPA), `am=` (amount), `cu=INR`, `tr=` (unique per member × alert), `tn=` (transaction note: "Pool Karna — Sahyog Alert #78"), `mc=` (optional).
@@ -615,7 +615,7 @@ Member tap → UPI Intent launched with VPA, amount, and `tr=` pre-filled. Membe
 After returning from the UPI app, the member is prompted to paste the UTR.
 
 **Consequences (testable):**
-- UTR field accepts 12-digit numeric (typical) and 22-char alphanumeric (NEFT/RTGS fallback if used).
+- UTR field accepts 12 digits (UPI, IMPS), 16 letters and digits (NEFT) or 22 letters and digits (RTGS). The 16: at least eight digits and one letter, and not a masked card number. Every number is saved in one form: capitals, no spaces at the ends, and `0000` + 12 digits as the 12. (Amended 2026-12-27 by `2026-12-27-677` and 2026-12-29 by `2026-12-29-713`, Story 7.24.)
 - Format validation runs client-side; final acceptance gated on matcher.
 - Status reflects: `submitted → pending_match → confirmed | mismatch`.
 

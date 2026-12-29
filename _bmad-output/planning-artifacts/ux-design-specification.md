@@ -254,7 +254,7 @@ Seven interactions are explicitly designed to require zero thought. Each one *sp
 
 1. **UPI Intent pre-fill.** When Sushil taps Pay via UPI, the UPI app launches with VPA + amount + transaction reference + transaction note all pre-populated. He confirms in his UPI app. He does not type. He does not double-check. The pre-fill is the entire interaction surface — every other field is a friction surface that earns its place or doesn't ship.
 
-2. **UTR self-attest.** After returning from the UPI app, the UTR field is the only thing on the screen. Long-press paste from clipboard works reliably. Validation is permissive (12-digit numeric OR 22-char alphanumeric NEFT/RTGS). Submission is one tap. The matcher does the verification work asynchronously; Sushil moves on.
+2. **UTR self-attest.** The UTR field is on the payment screen from the start, with or without a UPI ID, and stays there after the UPI app: a member may pay from another app, another phone or at the bank (`2026-12-29-713` DL4; before Story 7.24 it was the only thing on the screen after the UPI app). Long-press paste from clipboard works reliably. Validation is permissive (12 digits, or 16 letters and digits for NEFT, or 22 for RTGS). Submission is one tap. The matcher does the verification work asynchronously; Sushil moves on.
 
 3. **"My Pool" as the single home-screen surface.** During an active alert, the home screen is dominated by the My Pool card — pool name, nominee dignity (first-name + last-initial + "family of"), trustee-set amount, days remaining, primary CTA. The card handles its own state transitions (assigned → submitted → pending_match → confirmed | mismatch | grey-staff-takeover). Sushil never navigates to find his status.
 

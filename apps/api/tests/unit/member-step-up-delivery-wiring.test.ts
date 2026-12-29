@@ -307,6 +307,21 @@ describe('buildMemberStepUpDelivery (Story 5.9, Task 5; Story 6.37 AC8)', () => 
       });
     });
 
+    it('⭐ production’s real "not set": Secret Manager THROWS NOT_FOUND ⇒ no_delivery_target (⛔ "try again"); an outage ⇒ another class', async () => {
+      await withEnv({ SMS_GATEWAY_API_KEY: 'live-key' }, async () => {
+        const secretManager = (code: number) => async (k: string): Promise<string> => {
+          if (IDS[k] !== undefined) return IDS[k];
+          throw Object.assign(new Error(`${code} secret`), { code });
+        };
+        for (const [code, errorClass] of [[5, 'no_delivery_target'], [14, 'unknown'], [7, 'unknown']] as const) {
+          const { fetchImpl, calls } = msg91();
+          const port = await buildMemberStepUpDelivery(cfg(), enc, db, secretManager(code), { fetchImpl, log: lines().log });
+          await expect(port.deliver({ ...login, template: 'helpline_hi' }), String(code)).rejects.toMatchObject({ errorClass });
+          expect(calls.flow).toBe(0);
+        }
+      });
+    });
+
     it('a fault on template 31 is logged under ITS OWN key, ⛔ the step-up one\'s; the code is still sent', async () => {
       await withEnv({ SMS_GATEWAY_API_KEY: 'live-key' }, async () => {
         const bad = HELPLINE_IDS['sms.dlt.template_id.otp_helpline.hi']!;

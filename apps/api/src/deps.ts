@@ -293,6 +293,9 @@ async function buildKycProviderRegistry(config: ApiConfig): Promise<KycProviderR
   });
 }
 
+/** Secret Manager's gRPC status for a secret that does ⛔ exist. */
+const GRPC_NOT_FOUND = 5;
+
 /** What `buildMemberStepUpDelivery` lets a test inject — so ⛔ test ever reaches MSG91 (Story 6.37 AC11, I7). */
 export interface MemberStepUpDeliveryOptions {
   /** The MSG91 client's fetch (default: the global `fetch`). */
@@ -435,7 +438,16 @@ export async function buildMemberStepUpDelivery(
     db: serviceDb,
     encryption: encryptionDeps,
     // Resolve the per-intent OTP template id NAME → value (send-time indirection; never hardcoded/logged).
-    resolveConfig: (configKey: string) => resolveChannelSecret(configKey),
+    // ⭐ Story 6.41 — in production a secret that was never created is a THROWN `NOT_FOUND`, ⛔ a blank: that is "not set" (`null` ⇒ `no_delivery_target`), so the
+    // helpline is told that codes cannot be sent, ⛔ to try again for ever. Any other fault is passed on (`resolveSmsDltConfig` in `apps/jobs` draws the same line).
+    resolveConfig: async (configKey: string) => {
+      try {
+        return await resolveChannelSecret(configKey);
+      } catch (err) {
+        if ((err as { readonly code?: unknown } | null)?.code === GRPC_NOT_FOUND) return null;
+        throw err;
+      }
+    },
     // MG5 — ADVISORY at runtime: the adapter only triggers the re-check (off the request path); the memo's `check` above
     // reports a non-pass when it is computed; the code is still sent.
     preflight: { memo },

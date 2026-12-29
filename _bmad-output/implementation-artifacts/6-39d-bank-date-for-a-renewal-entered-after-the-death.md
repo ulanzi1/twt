@@ -3,7 +3,7 @@ baseline_commit: d13a64aab
 ---
 # Story 6.39d: A Renewal Paid Before the Death but Entered After It Is Judged by the Bank's Date
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.0 — 2026-12-29 by bmad-create-story, in worktree `.claude/worktrees/6-39d-bank-date-for-a-renewal`, branch
 `story/6-39d-bank-date-for-a-renewal-entered-after-the-death` (it tracks origin/main: push with an explicit refspec), on `origin/main` `3dc7b5ffe`.
@@ -188,8 +188,8 @@ A number already on record for this member: entered AFTER the lapse (DL6's list)
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — decisions first (before any code)**
-  - [ ] 0.1 (Row `7-24` landed and the branch was rebased onto `d13a64aab`, 2026-12-29.) At dev start: `git fetch origin`; rebase; `pnpm install`; re-read every number in the header.
+- [x] **Task 0 — decisions first (before any code)**
+  - [x] 0.1 (Row `7-24` landed and the branch was rebased onto `d13a64aab`, 2026-12-29.) At dev start: `git fetch origin`; rebase; `pnpm install`; re-read every number in the header.
   - [x] 0.2 (DONE 2026-12-29: `2026-12-29-718`, committed alone.) BigDev answers DL1–DL11, approves T1–T12 and the five lettered lines (T5b, T6a, T8a, T9a new at v1.1, T5a shorter) word for word, and confirms the Policy sentence (longer at v1.1). One author-commit, committed ALONE.
   - [x] 0.3 (WRITTEN `3aef00222` and SENT by BigDev, 2026-12-29, recorded `00215382a`; RULED the same day, `-719`) Write the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1 and the told lines, the 90 days of DL2 among them; evidence last). Commit; BigDev sends. If DL7 is answered B, add it as a second question.
   - [x] 0.4 (DONE 2026-12-29.) Dated line on roster Row 59 leg (i): it also waits for PQ1, PQ2 and PQ3 ruled and reflected in code, ⛔ F11 (row `7-24` has landed).

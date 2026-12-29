@@ -357,7 +357,11 @@ Claude Opus 5.6 (`claude-opus-5-6`)
   guards added by the review were each seen red: the found-person arm, the wait, the parking, `parked_at` set once, the give-up's lease and Pariwar filter, the sweep's bound, the give-up's held / un-held choice.
 - 2026-12-29 (code review): `-715`, `-716`, `-717`. Targeted runs green: typecheck (domain, jobs, admin), the answer-notice, claim-contact and policy specs, the three job spec files, the helpline page test, lint,
   the wording gate. ⛔ The full `ci:local` run is still owed.
-- **Not done here:** Task 6.3 (the appeal README's dated line) is owed at landing; the full `ci:local` run comes once, after the code review; nothing is pushed. The text stays held until roster Row 82 closes.
+- 2026-12-29, **the local gate on `f00ad2b11`** (fresh PostgreSQL 16.16), ⛔ one clean pass: `ci:local` 43 jobs passed, 2 failed, each then run by hand and green. `test (unit)` at `--concurrency=4`: two
+  `bank-parsers` time limits under load, turbo stopped at 26 of 34 tasks; again at `--concurrency=2 --continue`: 39 of 39. `integration-tests`: domain 716 files and the small packages passed; `jobs` 124 of
+  126 files, two tests in `pool-lifecycle-live` (a timestamp comparison) and `wa-opt-in-lasting-yes` (a timeout), neither file touched by this branch; both files alone 25 of 25. `api` was ⛔ reached by that
+  run; alone: 362 files, 5,036 passed, 2 skipped.
+- **Not done here (as written at the build):** Task 6.3 (the appeal README's dated line) is owed at landing; the full `ci:local` run comes once, after the code review; nothing is pushed. Both are done since (above). The text stays held until roster Row 82 closes.
 
 ### File List
 

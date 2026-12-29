@@ -95,7 +95,7 @@ When an officer **suspends** a worker (any reason), the screen reminds them: *"T
 | A cap on one member trying many codes (3.15 D3) | A hit tells the prober only that a code is held, credits a stranger, and closes that account to further tries; each extra account needs its own phone through OTP | Ruled out, recorded on 3.15 D3 |
 | A pattern on the joining fee | The fee is optional (3.17); "not paid within 30 days" would flag every worker of a fee-optional Pariwar | — |
 | Anything on money a worker earned or will earn after a confirmed finding | The Panel's — carried to Story 13.5 (KD1); 13.5 must not read patterns (I2) | KD1 |
-| FR-53's "disable attribution from this worker" | It would act on credit (I1); whether it is ever built is the Panel's (`-554` item 9) | Row `13-6a` |
+| FR-53's "disable attribution from this worker" | It would act on credit (I1). The Panel ruled it is never built (`-722` Q5 A); the flag beside it, *"Cannot reach this person"*, is built and changes nothing (Story 13.6a) | — |
 | A worker being told of an OPEN pattern | It is not a decision about them, is shown only to the officers who already manage them, and changes nothing they are owed (QE8 A); what a worker is told of a recorded finding was ruled (`-630` Q5 (b) A: not told) | — |
 
 ## Where it lives

@@ -9698,6 +9698,8 @@ itself (Story 13.6's assistive-not-auto-punitive invariant).
 > **2026-12-29** (Story 13.6a, [`2026-12-29-721`](../../.decision-log.md#decision-2026-12-29-721), author-commit): the story is written (v1.2) and its build decisions are answered. ⛔ Built.
 > The Panel's five questions, the credit arm among them, are in `trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md`, RULED the same day (`2026-12-29-722`: Q1 B, the rest A; the credit arm is never built). Go-live: roster Row 83.
 
+> ⭐ **2026-12-30 — Story 13.6a LANDED.** PR #442 LANDED on main by fast-forward, `731c4e896..a609caeb2`, 28 commits; PR run `52613377821` 53/53 on attempt 2 (attempt 1: one domain test, a random clash in a seed helper, `13.6a-D9`); main's run `52618093892` 53/53 on attempt 1. The *"disable attribution"* arm is ⛔ built (`-722` Q5 A). Go-live: roster Row 83.
+
 ### Story 13.7: `<InviteShareSheet>` with v1 Caps + FR-87 v1-M Promotion + No-Dark-Pattern-Virality Invariant `[SURFACE]`
 
 As Sushil after my first confirmed contribution,

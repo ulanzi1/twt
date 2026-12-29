@@ -20,7 +20,7 @@ NUMBER FLOORS (read live over every branch AND worktree, 2026-12-29 — perishab
 
 # Story 13.6a: A Field Worker Marks a Person as No Longer Reachable, and an Officer Looks
 
-Status: review
+Status: done
 
 ## Story
 
@@ -209,7 +209,7 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
         after a 409 the words are still on screen once the list has reloaded and the button is gone.
   - [x] 7.5 Run the emulator pass (Hindi, font 2.0) and the admin browser pass yourself. TalkBack is non-blocking (`-568`).
   - [x] 7.6 Package typecheck after writing tests; then turbo lint + test before the PR, `env -u DATABASE_URL`, one heavy run at a time after checking load; the root gates incl. `microcopy:test`.
-- [ ] **Task 8 — landing only.** Row → done, roster legs dated, epics LANDED line, `docs/field-worker-anti-fraud.md`'s FR-53 line. ⛔ before the evidence exists.
+- [x] **Task 8 — landing only.** Row → done, roster legs dated, epics LANDED line, `docs/field-worker-anti-fraud.md`'s FR-53 line. ⛔ before the evidence exists.
 
 ### Review Findings
 
@@ -329,6 +329,8 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 - **After the code review and the rebase (2026-12-30, on `d338c5529`), passes re-run.** Admin, Chromium and WebKit, the real API on a seeded Pariwar: the build's pass again (all legs), and for the review's changes a withdrawn person with an open ask is ⛔ listed, a saved line offers nothing when the list cannot be read again (focus on the heading), and the new words for an unreadable name. Emulator (Pixel_9, Hindi, font 1.0, the real API, 31 people): ask, take back, then "Show more" and an ask on page two, so no button stayed held. ⛔ Run: font 2.0 (no layout changed), TalkBack (`-568`), and on the phone the "off" answer with a good re-read (unit legs only).
 - **Full `ci:local` after the rebase** (test server, fresh database, `d338c5529`): 44 of 45 jobs green; `friction-budget` red for want of a disposition, added (`friction-budget.md`) and the gate re-run green.
 
+- **Landed (2026-12-30):** PR #442 LANDED on main by fast-forward, `731c4e896..a609caeb2`, 28 commits; PR run `52613377821` 53/53 on attempt 2 (attempt 1: one domain test, a random clash in a seed helper, `13.6a-D9`); main's run `52618093892` 53/53 on attempt 1. Earlier lines here that say "not pushed" or "row stays review" were true when written.
+
 ### Completion Notes List
 
 - A field worker can tell the Trust they cannot reach one of their people, and take it back; an officer of the worker's district, or the Pariwar's, looks, may show the number, and records one of three answers. Nothing else changes (AC9 (a) live, (b) by fence).
@@ -393,3 +395,4 @@ Onto `731c4e896`, 25 commits, the same subjects in order; only the store commit 
 | v2.1 | 2026-12-29 | The English of the officers' page approved by BigDev (*"All fine"*), no line changed. ⛔ Code. |
 | v2.2 | 2026-12-30 | Code review done (`bmad-code-review`): 2 decisions (`2026-12-29-725`; a second Panel note written, ⛔ sent) and 10 fixes, `bce77d9dd`; an adversarial pass over the fixes found the fence and the shared hook wrong, both fixed before commit. Row stays review until it lands. |
 | v2.3 | 2026-12-30 | Rebased over rows 7-21 and 6.39d (`731c4e896`): migration `0271`, catalog 85; admin and emulator passes re-run. |
+| v3.0 | 2026-12-30 | DONE: PR #442 landed on main by fast-forward (`a609caeb2`). Task 8 records. ⛔ Sent yet: the Panel note on a person who has left (Row 83 (a)). |

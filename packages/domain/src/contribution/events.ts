@@ -37,16 +37,14 @@
 import { z } from 'zod';
 
 import { CONTRIBUTION_REF_MAX_LENGTH } from '../pool/contribution-reference.js';
+import { NEFT_NUMBER } from './payment-number.js';
 
 /**
- * The permissive UTR format (AC3/D8) — 12-digit numeric (IMPS/UPI typical) OR 22-char alphanumeric
- * (NEFT/RTGS fallback), matching PRD FR-28's stated shape exactly. MIRRORS the shipped
- * `packages/contracts/src/payments/vyawastha-shulk.ts:58` regex verbatim — @twt/domain cannot import
- * @twt/contracts (the legal import direction is contracts→domain), so the pattern is duplicated here as
- * the domain-layer authority; the two MUST stay in sync. This validates SHAPE only — semantic/existence
- * verification against a real bank statement is Epic 9's reconciliation matcher, never 8.4's.
+ * What the `utr` of an event may be (PRD FR-28, amended by `2026-12-27-677`): 12 digits (UPI, IMPS), the 16 characters of NEFT, or 22 letters and
+ * digits (RTGS). It says what is VALID, not what is saved today: new numbers are in the one form of `savedPaymentNumber` (capitals), and the 22 arm
+ * keeps small letters because events from before Story 7.24 hold them (AC9). SHAPE only: whether the money came is the matcher's question.
  */
-export const CONTRIBUTION_UTR_REGEX = /^\d{12}$|^[A-Za-z0-9]{22}$/;
+export const CONTRIBUTION_UTR_REGEX = new RegExp(`^\\d{12}$|${NEFT_NUMBER.source}|^[A-Za-z0-9]{22}$`);
 
 /**
  * `contribution.utr-attested` payload (AC3/AC4). A member-declared payment CLAIM (yellow). There is NO
@@ -72,7 +70,7 @@ export const ContributionUtrAttestedPayloadSchema = z
     poolId: z.string().uuid(),
     memberId: z.string().uuid(),
     tr: z.string().min(1).max(CONTRIBUTION_REF_MAX_LENGTH),
-    utr: z.string().regex(CONTRIBUTION_UTR_REGEX, 'UTR must be 12 digits or 22 alphanumerics'),
+    utr: z.string().regex(CONTRIBUTION_UTR_REGEX, 'UTR must be 12 digits, or 16 or 22 letters and digits'),
     // The load-bearing flag: a downstream consumer can never mistake a yellow claim for a confirmed
     // contribution, and an event that omits/negates it does not validate (AC3/AC4).
     attestation_only: z.literal(true),
@@ -154,7 +152,7 @@ export const ContributionConfirmedPayloadSchema = z
     poolId: z.string().uuid(),
     memberId: z.string().uuid(),
     alertId: z.string().uuid(),
-    utr: z.string().regex(CONTRIBUTION_UTR_REGEX, 'UTR must be 12 digits or 22 alphanumerics'),
+    utr: z.string().regex(CONTRIBUTION_UTR_REGEX, 'UTR must be 12 digits, or 16 or 22 letters and digits'),
     confirmedAt: z.string().datetime(),
     matchProvenance: ContributionConfirmedMatchProvenanceSchema,
   })
@@ -189,7 +187,7 @@ export const ContributionReconciliationMismatchPayloadSchema = z
     poolId: z.string().uuid(),
     memberId: z.string().uuid(),
     alertId: z.string().uuid(),
-    utr: z.string().regex(CONTRIBUTION_UTR_REGEX, 'UTR must be 12 digits or 22 alphanumerics'),
+    utr: z.string().regex(CONTRIBUTION_UTR_REGEX, 'UTR must be 12 digits, or 16 or 22 letters and digits'),
     reason: ContributionMismatchReasonSchema,
     bankStatementEntryId: z.string().uuid().nullable(),
     detectedAt: z.string().datetime(),

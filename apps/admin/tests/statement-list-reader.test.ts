@@ -5,10 +5,12 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { dayOf, paiseOf, paymentNumberOf, readList } from '../src/modules/bank-statements/list-reader.js';
+import { typedPaymentNumber } from '@twt/contracts';
+
+import { dayOf, paiseOf, readList } from '../src/modules/bank-statements/list-reader.js';
 
 const load = async <T,>(path: string): Promise<T> => (await import(/* @vite-ignore */ resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages', path))) as T;
-const { savedPaymentNumber } = await load<{ savedPaymentNumber: (text: string) => string | null }>('bank-parsers/src/payment-number.ts');
+const { savedPaymentNumber } = await load<{ savedPaymentNumber: (text: string) => string | null }>('domain/src/contribution/payment-number.ts');
 const { parseInrToPaise } = await load<{ parseInrToPaise: (raw: string) => number }>('domain/src/bank-statement/schema.ts');
 
 const DAYS = { from: '2026-12-01', to: '2026-12-15' };
@@ -55,6 +57,11 @@ describe('what is wrong is named by its row', () => {
     expect(plain(text)).toEqual({ lines: [], outside: 0, problems: [problem] });
   });
 
+  it('a NEFT number in small letters is taken, in capitals; a masked card number and sixteen digits are named', () => {
+    expect(plain('02/12/2026,500,sbin526010123456').lines).toEqual([[1, '2026-12-02', 50_000, 'SBIN526010123456']]);
+    expect(plain('02/12/2026,500,123456XXXXXX1234').problems).toEqual(['1:number']);
+  });
+
   it('5,000 lines, and one more', () => {
     const text = (n: number) => Array.from({ length: n }, () => `02/12/2026,500,${A}`).join('\n');
     expect([readList(text(5_000), DAYS).tooMany, readList(text(5_001), DAYS).tooMany]).toEqual([false, true]);
@@ -62,9 +69,9 @@ describe('what is wrong is named by its row', () => {
 });
 
 describe('LOCKSTEP with the server', () => {
-  it('a payment number', () => {
-    for (const text of [A, `0000${A}`, '000000000000', '0000000000000000', '1234567890123456', 'SBIN526010123456', 'sbin526010123456', 'SBINR52026120112345678', 'ABCDEFGHIJKLMNOPQRSTUV', '51234567890', '4.12E+11', '', ' ']) {
-      expect([text, paymentNumberOf(text)]).toEqual([text, savedPaymentNumber(text)]);
+  it('a payment number: the server puts a person’s text in capitals first (Story 7.24)', () => {
+    for (const text of [A, `0000${A}`, '000000000000', '0000000000000000', '1234567890123456', 'SBIN526010123456', 'sbin526010123456', '123456XXXXXX1234', 'SBINR52026120112345678', 'sbinr52026120112345678', 'ABCDEFGHIJKLMNOPQRSTUV', '51234567890', '4.12E+11', '', ' ']) {
+      expect([text, typedPaymentNumber(text)]).toEqual([text, savedPaymentNumber(text.trim().toUpperCase())]);
     }
   });
   it('an amount', () => {

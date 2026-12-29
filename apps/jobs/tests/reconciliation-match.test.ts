@@ -73,7 +73,7 @@ vi.mock('@twt/domain', async (importOriginal) => {
 });
 
 vi.mock('@twt/bank-parsers', () => ({
-  READER_VERSION: 'table@1',
+  READER_VERSION: 'table@2',
   // The mock answers a reading's rows; `outcome` is `read` unless a test says otherwise.
   readStatementFile: async (input: unknown) => ({ outcome: 'read', password: null, ...(await parseStatementMock(input)) }),
 }));

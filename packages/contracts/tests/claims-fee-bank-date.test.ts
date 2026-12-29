@@ -12,8 +12,6 @@ import {
   FEE_BANK_DATE_STEP_UP_CONTEXT,
   FeeBankDateListResponse,
   FeeBankDateRequest,
-  STATEMENT_REFERENCE_RE,
-  VYAWASTHA_SHULK_UTR_RE,
   VyawasthaShulkConfirmRequest,
   feeBankDateRefusalReasonOf,
   hasVisibleNoteCharacter,
@@ -53,7 +51,10 @@ describe('Story 6.39a — the bank-date vocabulary', () => {
 describe('Story 6.39a — FeeBankDateRequest', () => {
   it('a well-formed body parses; the reference is TRIMMED before the shape check (DL10)', () => {
     expect(FeeBankDateRequest.parse(body({ statement_reference: ' 123456789012  ' })).statement_reference).toBe('123456789012');
-    expect(FeeBankDateRequest.parse(body({ statement_reference: 'ABCDEFGHIJKLMNOPQRSTUV' })).statement_reference).toBe('ABCDEFGHIJKLMNOPQRSTUV');
+    expect(FeeBankDateRequest.parse(body({ statement_reference: 'SBINR52026120112345678' })).statement_reference).toBe('SBINR52026120112345678');
+    // Story 7.24 — in the form it is saved: capitals, and HDFC's four zeros taken off.
+    expect(FeeBankDateRequest.parse(body({ statement_reference: ' sbin526010123456' })).statement_reference).toBe('SBIN526010123456');
+    expect(FeeBankDateRequest.parse(body({ statement_reference: '0000123456789012' })).statement_reference).toBe('123456789012');
   });
 
   it('refuses each malformed field; ⭐ the issue carries ⛔ input value (TR5)', () => {
@@ -198,14 +199,10 @@ describe('Story 6.39a — the REQUIRED note carries a visible character (code re
 });
 
 describe('Story 6.39a — the statement reference IS the receipt\'s reference rule (code review, second pass, K12)', () => {
-  it('one constant — the bank-date request imports the payment confirm\'s, ⛔ a re-typed copy', () => {
-    expect(STATEMENT_REFERENCE_RE).toBe(VYAWASTHA_SHULK_UTR_RE);
-  });
-
-  it('the two contracts accept and refuse the SAME references', () => {
-    for (const ref of ['123456789012', 'ABCDEFGHIJKLMNOPQRSTUV', 'abcdefghij1234567890AB', '12345678901', '1234567890123', 'ABCDEFGHIJKLMNOPQRSTU', 'ABCDEFGHIJKLMNOPQRSTUVW', '12345678901a', 'ABCDEFGHIJKLMNOPQRSTU-', '']) {
-      const receipt = VyawasthaShulkConfirmRequest.safeParse({ tr: 'tr-1', utr: ref }).success;
-      const bank = FeeBankDateRequest.safeParse(body({ statement_reference: ref })).success;
+  it('the two contracts accept and refuse the SAME references, and give back the same form (Story 7.24)', () => {
+    for (const ref of ['123456789012', '0000123456789012', 'SBIN526010123456', 'sbin526010123456', '1234567890123456', '123456XXXXXX1234', 'ABCDEFGHIJKLMNOPQRSTUV', 'abcdefghij1234567890AB', '12345678901', '1234567890123', 'ABCDEFGHIJKLMNOPQRSTU', 'ABCDEFGHIJKLMNOPQRSTUVW', '12345678901a', 'ABCDEFGHIJKLMNOPQRSTU-', '']) {
+      const receipt = VyawasthaShulkConfirmRequest.safeParse({ tr: 'tr-1', utr: ref }).data?.utr;
+      const bank = FeeBankDateRequest.safeParse(body({ statement_reference: ref })).data?.statement_reference;
       expect(bank, ref).toBe(receipt);
     }
   });

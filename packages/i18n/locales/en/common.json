@@ -206,6 +206,7 @@
   "payment.utr_label": "UPI reference number (UTR)",
   "payment.utr_help": "After paying, copy the UTR from your UPI app and paste it here. Long-press to paste.",
   "payment.utr_required": "Please enter the UTR from your UPI payment.",
+  "payment.utr_invalid": "That doesn't look like a UTR. It is usually 12 numbers, or 16 or 22 letters and numbers.",
   "payment.confirm_cta": "Confirm payment",
   "payment.confirm_hint": "Tap to confirm your payment and complete signup.",
   "payment.success": "Payment confirmed. Welcome — your membership is now active.",

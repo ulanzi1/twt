@@ -29,7 +29,7 @@ const summary: ParseResultSummary = {
     'ambiguous-direction': 0,
     'ambiguous-amount': 0,
   },
-  parser_version: 'table@1',
+  parser_version: 'table@2',
 }
 
 describe('resolveUploadOutcomeView', () => {

@@ -246,7 +246,8 @@ export function createStatementListsHandlers(deps: AppDeps) {
     if (statement === null) return refuse(request, actor, REJECTED, 'not_found', notFound());
 
     const lines = body.lines.map((line, i): schema.TranscribedLine => {
-      const number = line.payment_number === null ? null : savedPaymentNumber(line.payment_number.trim());
+      // A person's text, so in capitals first: the function itself reads a bank's words, and refuses small letters in a NEFT number.
+      const number = line.payment_number === null ? null : savedPaymentNumber(line.payment_number.trim().toUpperCase());
       // ⛔ The text itself: an error ends up in logs.
       if (line.payment_number !== null && number === null) return refuse(request, actor, REJECTED, 'number_unusable', new UnprocessableError(`Line ${String(i + 1)}: this is not a payment number`, 'reconciliation.list_number_unusable'));
       return { ...line, payment_number: number };

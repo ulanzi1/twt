@@ -39,7 +39,7 @@ It throws `StatementReaderBusyError` when no thread came free, so nothing is kno
    the dates make sense, and the chain runs the way they do. ⛔ Nothing that looks like a payment is left outside the table: not above the headings, not on
    a sheet or a second HTML table without headings.
 2. **The payment numbers.** The balance cannot see a lost number: one real PDF held at all 134 steps with none found in 47 deposits. So a deposit inside
-   the drive's days that names UPI, IMPS, NEFT or RTGS must show one.
+   the drive's days that names UPI, IMPS, NEFT or RTGS must show one, and one whose only number is a 16-character word must say NEFT.
 
 A shortcut in the reader must be tried against BOTH. A wrong number is worse than none: it can confirm the wrong member.
 
@@ -54,6 +54,11 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
   the two amount columns. `pdf-without-headings.ts` lists what must hold.
 - **Two different numbers of one rank are no number.** ⛔ Never "the first one". And the reference column does not overrule a different number right
   after the channel word (`2026-12-27-686`).
+- **Sixteen characters are a payment number only where the payment says NEFT** (Story 7.24, `2026-12-29-713` DL3): at least eight digits, at least one letter, no
+  `XXXX` (a masked card number). The WHOLE line is asked, because the channel may stand in a column of its own; for text that wraps, the payment's line with it.
+  Banks print ids of the same form beside UPI payments and on money out: counted there, files that read well would stop reading. Where nothing says NEFT the
+  number is `unsure`: never saved, the line is still a `credit`, and inside the drive's days the file goes to a person, with a channel word or without one.
+- **One saved form:** `savedPaymentNumber` in `@twt/domain` (12 digits, HDFC's `0000` taken off; 16 as printed; 22 in capitals). The matcher compares letter for letter.
 - **PDF text that wraps is never guessed** (`2026-12-27-689`). The whole file has one side, and only a text that repeats the number of its line's own
   reference column shows it (`pdf-rows.ts`). Without that, a file with a number off its line goes to a person. And each wrapped number must be the one in the
   SAME payment's reference column: one coincidence can "prove" the wrong side. ⛔ "The nearest line", "the side on which no
@@ -76,6 +81,8 @@ For a file that `readStatementFile` could not prove, a program on an office comp
 - **What a deposit may take:** the number right after `UPI`, `IMPS`, `NEFT` or `RTGS` on its line (`2026-12-28-693`); else the numbers on its own
   line; only a deposit that prints none may take one next to it. A list number that is printed there but may not be taken is `number_differs`.
 - **Paired off, never "the first that fits":** every member pays the same amount, so one day may hold hundreds of equal deposits.
+- **A 16-character id on a line that does not say NEFT binds nothing** (`hasOwn` asks the whole line), so a correct list for such a file raises no doubt. A list may
+  still name it: a person has said whose number it is, and `unsure` counts as "the line shows a number".
 - **⛔ "Next to it" never assigns.** `keepNear` keeps the text around a payment for this check only. `readStatementFile` must not use it to read more
   files (`2026-12-27-689`); `tests/unchanged.test.ts` pins its answers.
 - **⛔ `number_left_out` never says which number, nor that a member entered it.**

@@ -11,13 +11,13 @@ import { bankStatement } from '@twt/domain';
 import { cellText, daysBetween, parseBalance, parseDate, parseMoney, type Cell, type Money, type ParsedDate, type TableRow } from './cells.js';
 import { columnsOfRow, findHeading, type Columns } from './columns.js';
 import { deriveEntryType, extractSenderName, extractVpa, type BankParseResult, type RejectedRow } from './words.js';
-import { findPaymentNumber, hasNeftAround, holdsPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
+import { findPaymentNumber, holdsPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 
 type BankStatementEntry = bankStatement.BankStatementEntry;
 type BankEntryType = bankStatement.BankEntryType;
 
 /** Stamped on every line. ⚠ A change to how a line is read needs a new one: a line's saved id is made from it. */
-export const READER_VERSION = 'table@1';
+export const READER_VERSION = 'table@2';
 
 /** Why a file is not proved. For the log and the audit line; ⛔ never shown to a family. */
 export const NOT_PROVED_REASONS = ['no_headings', 'line_unread', 'balance', 'dates', 'payment_number', 'limits', 'ambiguous'] as const;
@@ -350,13 +350,14 @@ export function readTable(rows: readonly TableRow[], context: ReadingContext, op
     if (line.change === 0) continue; // counted above as set aside
     const printed = textIn(line.row, columns.narration);
     const narration = withoutLineBreaks(printed);
-    const number = findPaymentNumber(columns.reference.map((i) => cellText(line.row.cells[i])), printed);
+    // ⭐ Every cell, also under a heading we do not know: the channel may stand there.
+    const own = rawOf(line.row).map(withoutLineBreaks).join(' ');
+    const number = findPaymentNumber(columns.reference.map((i) => cellText(line.row.cells[i])), printed, own);
     const { iso } = line.date;
     if (isInWindow(iso, context.window) && line.change > 0 && !line.reversed) {
-      // ⭐ Every cell, also under a heading we do not know: a channel word there means that the text was not all found.
-      const own = rawOf(line.row).map(withoutLineBreaks).join(' ');
-      const around = line.row.near ?? '';
-      if (number.kind === 'two' || (number.kind === 'none' && saysChannel(`${own} ${around}`) && !hasNeftAround(own, printed, around))) return no('payment_number');
+      // A channel word and no number: the text was not all found. `unsure`: a member's payment perhaps, and nobody would be told that it was passed over,
+      // with a channel word or without one (Story 7.24, DL3).
+      if (number.kind === 'two' || number.kind === 'unsure' || (number.kind === 'none' && saysChannel(`${own} ${line.row.near ?? ''}`))) return no('payment_number');
     }
     const rawRow = rawOf(line.row);
     entries.push({

@@ -242,6 +242,21 @@ describe('the numbers', () => {
     expect(await doubts([line(2, '512345678901'), line(3, '512345600000')], [], bytes)).toEqual(['number_not_beside@1']);
   });
 
+  it('⛔ a bank’s own 16-character id under a heading nobody knows binds nothing on a UPI line (Story 7.24, F12); on a NEFT line it is the line’s number', async () => {
+    const headings = ['Txn Date', 'Info', ...CSV_HEADINGS.slice(1)];
+    const bytesOf = (channel: string, below: readonly string[]): Uint8Array =>
+      csvFile(csvRows([2, 3].map((n) => ({ date: day(n), text: `${channel}/CR/MEMBER`, amount: 500 }))).flatMap((row, i) => [
+        [row[0]!, `TXN000001234567${i}`, ...row.slice(1)], ['', '', below[i]!, '', '', '', ''],
+      ]), headings);
+    const line = (n: number, number: string): ListedDeposit => ({ date: day(n), paise: 50_000, number });
+    const upiFile = bytesOf('UPI', ['512345678901/SBIN', '512345678902/PUNB']);
+    await isUnread(upiFile);
+    expect(await doubts([line(2, '512345678901'), line(3, '512345678902')], [], upiFile)).toEqual([]);
+    const neftFile = bytesOf('NEFT', ['ABCDE12345678901', 'ABCDE12345678902']);
+    expect(await doubts([line(2, 'TXN0000012345670'), line(3, 'TXN0000012345671')], [], neftFile)).toEqual([]);
+    expect(await doubts([line(2, 'ABCDE12345678901'), line(3, 'TXN0000012345671')], [], neftFile)).toEqual(['number_differs@0']);
+  });
+
   it('a page’s foot is not beside a payment, though it holds a number: with headings and without', async () => {
     const foot: Placed = { x: 130, y: 40, text: 'Customer ID 512345600000' };
     const last = list.length - 1;
@@ -322,6 +337,8 @@ describe('a payment number, the same for the list and for the file', () => {
     ['0000512345678901', '512345678901'],
     ['SBIN526010123456', 'SBIN526010123456'],
     ['SBINR52026120112345678', 'SBINR52026120112345678'],
+    ['sbinr52026120112345678', 'SBINR52026120112345678'],
+    ['123456XXXXXX1234', null],
     ['000000000000', null], ['0000000000000000', null], ['1234567890123456', null], ['sbin526010123456', null], ['51234567890', null], ['4.12E+11', null], ['ABCDEFGHIJKLMNOPQRSTUV', null], ['', null],
   ])('%s', (text, saved) => expect(savedPaymentNumber(text)).toBe(saved));
 

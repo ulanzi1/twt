@@ -59,7 +59,7 @@ export const ParseResultSummary = z
     rows_rejected: z.number().int().nonnegative(),
     /** Per-reason breakdown of the skipped rows. */
     rejected_breakdown: RejectedRowBreakdown,
-    /** The parser + version that produced this result (e.g. `table@1`) — auditability. */
+    /** The parser + version that produced this result (e.g. `table@2`) — auditability. */
     parser_version: z.string().min(1),
   })
   .strict();

@@ -82,7 +82,7 @@ export const bankStatementEntries = pgTable(
     // The source account the statement belongs to (nullable — some CSVs carry no account column).
     sourceAccount: text('source_account'),
 
-    // Which parser + version produced this row (e.g. `table@1`) — makes a re-parse auditable.
+    // Which parser + version produced this row (e.g. `table@2`) — makes a re-parse auditable.
     parserVersion: text('parser_version').notNull(),
 
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),

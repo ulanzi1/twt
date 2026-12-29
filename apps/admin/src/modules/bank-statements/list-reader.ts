@@ -6,9 +6,10 @@
 // else in a file, names and balances of the family's other money, can be sent. Lines dated outside the drive's days are left out and counted. A line that
 // cannot be read is named by its row, and then NOTHING is sent: half a list would look like deposits that are missing.
 //
-// The server keeps the same rules itself; what is mirrored here (`paiseOf`, `paymentNumberOf`) is pinned to it by this module's test.
+// The server keeps the same rules itself; what is mirrored here (`paiseOf`) is pinned to it by this module's test, and so is the payment number's rule,
+// which comes from the contracts (Story 7.24): it saves small letters as capitals.
 
-import { STATEMENT_LIST_MAX_LINES, STATEMENT_LIST_MAX_PAISE } from '@twt/contracts';
+import { STATEMENT_LIST_MAX_LINES, STATEMENT_LIST_MAX_PAISE, typedPaymentNumber } from '@twt/contracts';
 
 export type ListProblemCode = 'date' | 'amount' | 'amount_too_large' | 'number_changed' | 'number' | 'columns' | 'extra' | 'quote';
 export interface ListProblem {
@@ -45,13 +46,6 @@ export function paiseOf(raw: string): number | null {
     .replace(/(cr|dr)$/i, '');
   const m = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(cleaned);
   return m ? Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0')) : null;
-}
-
-/** An exact mirror of the server's `savedPaymentNumber`: 12 digits, the same padded with `0000`, the 16 characters of NEFT, or 22 letters and digits. */
-export function paymentNumberOf(text: string): string | null {
-  if (!/[1-9]/.test(text)) return null;
-  if (/^(?:0000)?\d{12}$/.test(text)) return text.slice(-12);
-  return /^(?=(?:.*\d){8})(?=.*[A-Z])[A-Z0-9]{16}$/.test(text) || /^[A-Za-z0-9]{22}$/.test(text) ? text : null;
 }
 
 /** `DD/MM/YYYY`, `DD-MM-YYYY` or `YYYY-MM-DD`: the day first, always. */
@@ -166,7 +160,7 @@ export function readList(text: string, days: DriveDays): ReadList {
       continue;
     }
     const printed = number.replace(/^'/, '').trim();
-    const paymentNumber = paymentNumberOf(printed);
+    const paymentNumber = typedPaymentNumber(printed);
     if (paymentNumber === null && printed !== '' && !/^[-–—]+$/.test(printed)) {
       problems.push({ row, code: isChangedByExcel(printed) ? 'number_changed' : 'number' });
       continue;

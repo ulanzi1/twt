@@ -1,5 +1,7 @@
 // ⛔ Story 7.17 must not change a single answer of `readStatementFile` (its Trap 6). Pinned on the code as it stood BEFORE that story: the outcome, the
-// reason, and a hash of every line with its saved id. A change here means that a file reads differently: that needs a new `READER_VERSION`.
+// reason, and two hashes of the lines. The first leaves out the saved id and the version: a change there means that a file reads differently, and needs a
+// new `READER_VERSION`. The second holds them, so it moves with every new version. ⭐ Story 7.24 (`table@2`): the first ones were pinned on the code before
+// it, and none of them moved.
 import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
@@ -49,6 +51,8 @@ const FILES: Readonly<Record<string, () => Uint8Array>> = {
   'pdf, headings as shapes, gaps too even': () => pdf(pdfWithoutHeadings(PAYMENTS, { gap: 9 })),
 };
 
+const hashOf = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
+
 describe('readStatementFile answers as it did before Story 7.17', () => {
   it('on every shape', async () => {
     const answers: Record<string, string> = {};
@@ -56,31 +60,31 @@ describe('readStatementFile answers as it did before Story 7.17', () => {
       const got = await readStatementFile({ bytes: file(), context: CONTEXT, passwords: async () => ['wrong', 'right'] });
       answers[name] =
         got.outcome === 'read'
-          ? `read ${got.entries.length}/${got.rejected.length} ${got.password ?? '-'} ${createHash('sha256').update(JSON.stringify(got.entries)).digest('hex').slice(0, 16)}`
+          ? `read ${got.entries.length}/${got.rejected.length} ${got.password ?? '-'} ${hashOf(got.entries.map(({ entry_id: _id, parser_version: _version, ...line }) => line))} ${hashOf(got.entries)}`
           : `${got.outcome} ${'reason' in got ? got.reason : ''}`.trim();
     }
-    expect(READER_VERSION).toBe('table@1');
+    expect(READER_VERSION).toBe('table@2');
     expect(answers).toMatchInlineSnapshot(`
       {
-        "csv": "read 8/0 - 4b69c2acf24a790c",
+        "csv": "read 8/0 - 8428b3238bbb3d10 f277de46c5299cc1",
         "csv, a channel and no number": "not_proved payment_number",
         "csv, a damaged balance": "not_proved balance",
-        "csv, headings only": "read 0/0 - 4f53cda18c2baa0c",
-        "csv, many": "read 30/0 - f2bedb41aaa510ac",
+        "csv, headings only": "read 0/0 - 4f53cda18c2baa0c 4f53cda18c2baa0c",
+        "csv, many": "read 30/0 - 8d9de1da69052b29 5df745ed9ba2759a",
         "csv, no headings": "not_proved no_headings",
-        "excel": "read 8/0 - 49d1b64d1b1925d7",
-        "excel, locked": "read 8/0 right 49d1b64d1b1925d7",
+        "excel": "read 8/0 - 201c2fba3b70fcd5 9dd828685efd74f2",
+        "excel, locked": "read 8/0 right 201c2fba3b70fcd5 9dd828685efd74f2",
         "pdf, a number that is nobody’s": "not_proved ambiguous",
-        "pdf, above": "read 30/0 - cded3e936f32d25e",
+        "pdf, above": "read 30/0 - d1bd5a32f8387ade c39e8b5cfbf4492a",
         "pdf, above, no reference": "not_proved ambiguous",
-        "pdf, below": "read 30/0 - 67eea5c5ce5f2385",
+        "pdf, below": "read 30/0 - 65d90cb8677e29ea 4c75326cdadf043d",
         "pdf, below, no reference": "not_proved ambiguous",
         "pdf, cut in the middle": "not_proved ambiguous",
-        "pdf, headings as shapes": "read 8/0 - 66841a8aecf5297a",
+        "pdf, headings as shapes": "read 8/0 - b07437d53c9ff0d6 5cc13d0b1157daaa",
         "pdf, headings as shapes, gaps too even": "not_proved ambiguous",
-        "pdf, headings as shapes, newest first": "read 30/0 - e0e8eddf7f1ff670",
-        "pdf, locked": "read 8/0 right 7a85f7b75602b149",
-        "pdf, one line each": "read 8/0 - ee11600c1399bf26",
+        "pdf, headings as shapes, newest first": "read 30/0 - 8f107ac5222ea802 5b2e08ad3c1661f5",
+        "pdf, locked": "read 8/0 right 51c56b22c3162e61 ffd4436ba2121665",
+        "pdf, one line each": "read 8/0 - 1c7e931f88861dcf 25bacf33d0fcfee1",
       }
     `);
   });

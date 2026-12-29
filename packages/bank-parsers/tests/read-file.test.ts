@@ -113,7 +113,7 @@ describe('the shapes real banks use', () => {
     const reading = await read(csvFile(csvRows()));
     if (reading.outcome !== 'read') throw new Error('not read');
     for (const entry of reading.entries) expect(() => bankStatement.BankStatementEntry.parse(entry)).not.toThrow();
-    expect(new Set(reading.entries.map((e) => [e.bank_code, e.parser_version].join()))).toEqual(new Set(['Example Gramin Bank,table@1']));
+    expect(new Set(reading.entries.map((e) => [e.bank_code, e.parser_version].join()))).toEqual(new Set(['Example Gramin Bank,table@2']));
     expect(reading.entries[0]).toMatchObject({ sender_vpa: 'ramesh@oksbi', sender_name: 'RAMESH KUMAR' });
     expect(reading.rejected).toEqual([]);
   });
@@ -247,10 +247,37 @@ describe('the proof: what each rule refuses', () => {
     expect((await read(lost, { window: { startInclusive: '2026-12-03', endInclusive: '2026-12-15' } })).outcome).toBe('read'); // before the drive
     expect((await read(changed((r) => (r[5]![1] = 'UPI/DR/KIRANA STORE')))).outcome).toBe('read'); // money out
     expect((await read(changed((r) => (r[0]![1] = 'CASH DEPOSIT RAMESH')))).outcome).toBe('read'); // no channel named
-    expect((await read(changed((r) => (r[0]![1] = 'NEFT CR-SBIN526010123456-RAMESH')))).outcome).toBe('read'); // a number nobody can match yet
     // The channel stands under a heading we do not know, and the number with it: nothing of either is in the text we read.
     const apart = csvRows().map((r) => [r[0]!, r[1]!.startsWith('UPI') ? r[1]! : '', 'x', ...r.slice(2)]);
     expect(await read(csvFile(apart, ['Txn Date', 'Info', ...CSV_HEADINGS.slice(1)]))).toEqual(notProved('payment_number'));
+  });
+
+  /** The first deposit's text and reference. */
+  const deposit = (text: string, ref = ''): Uint8Array => changed((r) => r[0]!.splice(1, 2, text, ref));
+  const BEFORE = { window: { startInclusive: '2026-12-10', endInclusive: '2026-12-15' } };
+
+  it('AC6 (Story 7.24): a NEFT deposit is saved with its 16-character number: in the text, in the reference column, and with the channel in a column of its own', async () => {
+    for (const [text, ref] of [['NEFT CR-SBIN526010123456-RAMESH', ''], ['NEFT CR RAMESH', '123456789AB12345'], ['NEFT RTGS RAMESH ABCDE12345678901', '']] as const) {
+      const number = /[A-Z0-9]*\d{5}$/.exec(ref === '' ? text.replace('-RAMESH', '') : ref)![0];
+      expect(lines(await read(deposit(text, ref)))[0]).toMatchObject({ number, type: 'credit' });
+    }
+    const own = csvRows().map((r, i) => (i === 0 ? [r[0]!, 'NEFT', 'RAMESH KUMAR fee', 'SBIN526010123456', ...r.slice(3)] : [r[0]!, '', ...r.slice(1)]));
+    expect(lines(await read(csvFile(own, ['Txn Date', 'Channel', ...CSV_HEADINGS.slice(1)])))[0]).toMatchObject({ number: 'SBIN526010123456', type: 'credit' });
+  });
+
+  it('⛔ AC6: in the drive’s days, a deposit whose only number is a 16-character word on a line that does not say NEFT sends the file to staff; outside them the line gets none', async () => {
+    for (const [text, ref] of [['UPI/CR/RAMESH/SBIN526010123456', ''], ['IMPS RAMESH', 'SBIN526010123456'], ['RTGS RAMESH', 'SBIN526010123456'], ['CASH DEPOSIT RAMESH', 'SBIN526010123456']] as const) {
+      expect(await read(deposit(text, ref)), text).toEqual(notProved('payment_number'));
+      expect(lines(await read(deposit(text, ref), BEFORE))[0], text).toMatchObject({ number: null, type: 'credit' });
+    }
+    // Money out may carry such ids, and a masked card number is none.
+    expect((await read(changed((r) => (r[2]![2] = 'SBIN526010123456')))).outcome).toBe('read');
+    expect((await read(deposit('CASH DEPOSIT RAMESH', '123456XXXXXX1234'))).outcome).toBe('read');
+  });
+
+  it('⛔ AC6: two different 16-character numbers, in the column and right after NEFT', async () => {
+    expect(await read(deposit('NEFT/SBIN526010123456/RAMESH', '123456789AB12345'))).toEqual(notProved('payment_number'));
+    expect(await read(deposit('NEFT CR RAMESH'))).toEqual(notProved('payment_number'));
   });
 
   it('rule 5: two different numbers on a deposit in the drive; anywhere else the line only gets none', async () => {

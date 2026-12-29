@@ -32,7 +32,6 @@ import {
   ContributionNoteFacts,
   ContributionMismatchReasonCode,
   ContributionStatus,
-  ContributionUtr,
   MISSED_CYCLE_STATE,
   MissedCycleEntry,
   MyContributionStatus,
@@ -396,7 +395,7 @@ describe('Story 8.4 — UPI Intent request/response (AC1/AC2)', () => {
 });
 
 describe('Story 8.4 — UTR attest request/response (AC3/AC4)', () => {
-  it('the attest request requires a tr + a format-valid UTR (12-digit or 22-alnum)', () => {
+  it('the attest request requires a tr + a format-valid UTR (its rule: payment-number.test.ts)', () => {
     expect(ContributionAttestRequest.parse({ tr: 'contrib-v1-abc', utr: '123456789012' })).toBeTruthy();
     expect(ContributionAttestRequest.parse({ tr: 't', utr: 'ABCDefgh1234567890ABCD' })).toBeTruthy();
     expect(ContributionAttestRequest.safeParse({ tr: 't', utr: '12345' }).success).toBe(false);
@@ -420,22 +419,6 @@ describe('Story 8.4 — UTR attest request/response (AC3/AC4)', () => {
   it('the attest response can only be `attested` — never `confirmed`/`none`', () => {
     expect(ContributionAttestResponse.safeParse({ myContribution: 'none', tr: 't', idempotent: false }).success).toBe(false);
     expect(ContributionAttestResponse.safeParse({ myContribution: 'confirmed', tr: 't', idempotent: false }).success).toBe(false);
-  });
-});
-
-// Review finding: `ContributionUtr`'s regex is a LOCAL literal, deliberately not imported from
-// `@twt/domain` at the source level (that import would pull `pg` into the mobile Metro bundle via
-// `contribution/write.ts` — see the `upi-intent.ts` header). A test-only cross-package import is safe
-// (tests never ship in a bundle) and gives the "MUST stay in sync" comment real, mechanical teeth: this
-// fails the moment either copy drifts from the other.
-describe('ContributionUtr regex stays byte-for-byte in sync with @twt/domain (review finding, mechanical)', () => {
-  it('the contract pattern source + flags match contribution.CONTRIBUTION_UTR_REGEX exactly', () => {
-    const contractPattern = ContributionUtr._def.checks.find(
-      (c): c is { kind: 'regex'; regex: RegExp } => c.kind === 'regex',
-    )?.regex;
-    expect(contractPattern).toBeInstanceOf(RegExp);
-    expect(contractPattern?.source).toBe(contribution.CONTRIBUTION_UTR_REGEX.source);
-    expect(contractPattern?.flags).toBe(contribution.CONTRIBUTION_UTR_REGEX.flags);
   });
 });
 

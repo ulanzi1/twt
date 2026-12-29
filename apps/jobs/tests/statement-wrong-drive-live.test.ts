@@ -218,7 +218,7 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
     expect(rows).toEqual([{ stage: 'parse' }]);
     expect(alarms.filter((m) => m.includes('not_proved:balance (accepted by an older reader: sbi@1)'))).toHaveLength(1);
 
-    await addTo(a, good, 'table@1');
+    await addTo(a, good, 'table@2');
     await match(cycle);
     expect(await confirmed(alertId)).toEqual(expect.arrayContaining([{ pool: a.poolId, member: m1 }]));
   }, 60_000);

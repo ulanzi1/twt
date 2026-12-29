@@ -11,6 +11,8 @@ export * from './read.js';
 // (`contribution.confirmed`) stays Epic 9's exclusive producer — NOT authored here.
 export * from './events.js';
 export * from './write.js';
+// Story 7.24 — which numbers a payment may have, and the one form they are saved in.
+export * from './payment-number.js';
 // Story 8.4 — the pure UPI Intent builder + the nominee-VPA resolver seam (returns absent today, D1).
 export * from './intent.js';
 // Story 8.6 — the member's OWN contribution-history read (Yogdaan Bahi self-view) + the pure five-state

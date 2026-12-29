@@ -1,15 +1,21 @@
-// Which payment number does a line carry? — Story 7.19 (AC6; F2, F6). Pure.
+// Which payment number does a line carry? — Story 7.19 (AC6; F2, F6), Story 7.24 (AC6, AC7). Pure.
 //
 // ⛔ A wrong number is worse than none: it can confirm the wrong member. So when two different numbers are left, the line gets none.
+//
+// ⛔ A 16-character word is the payment's number only where the payment says NEFT. Banks print ids of their own in the same form beside UPI payments, on
+// money out and under headings we do not know (`2026-12-29-713` DL3): counted there, files that read well would stop reading.
 
-/** `neft`: a 16-character number is there, and nobody can match it yet (row 7-24). `two`: different numbers, none of them singled out. */
-export type PaymentNumber = { readonly kind: 'found'; readonly number: string } | { readonly kind: 'neft' | 'two' | 'none' };
+import { contribution } from '@twt/domain';
+
+const { NEFT_NUMBER } = contribution;
+/** The one rule for what a payment number is and how it is saved: the domain's, given on from here for the callers of this package. */
+export const { savedPaymentNumber } = contribution;
 
 /**
- * The 16-character NEFT number: capitals and digits, at least eight digits and at least one letter. ⭐ Row 7-24 makes it usable, from this
- * one constant. ⚠ HDFC pads a 12-digit UPI number to 16 DIGITS (`0000…`): that is not this, which is why a letter is asked for.
+ * `unsure`: the only number is a 16-character word, and nothing says NEFT: a payment's number, or the bank's own id. It is never saved. `two`: different
+ * numbers, none of them singled out.
  */
-export const NEFT_NUMBER = /^(?=(?:.*\d){8})(?=.*[A-Z])[A-Z0-9]{16}$/;
+export type PaymentNumber = { readonly kind: 'found'; readonly number: string } | { readonly kind: 'unsure' | 'two' | 'none' };
 
 /** ⛔ Not when an `@` follows: `919876543210@ybl` is an address. */
 const TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9]{12,22}(?![A-Za-z0-9@])/g;
@@ -20,11 +26,11 @@ const TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9]{12,22}(?![A-Za-z0-9@])/g;
  */
 const RTGS_NUMBER = /^[A-Za-z]{4}[A-Za-z0-9]{2}\d{16}$/;
 
-/** The number as it is saved; `null` when the token is not one that can be matched. */
+/** The number as it is saved, whatever the line says; `null` for every other token, a 16-character word too. */
 function usable(token: string): string | null {
   if (/^\d{12}$/.test(token)) return /[1-9]/.test(token) ? token : null;
   if (/^0000\d{12}$/.test(token)) return /[1-9]/.test(token) ? token.slice(4) : null;
-  return RTGS_NUMBER.test(token) ? token : null;
+  return RTGS_NUMBER.test(token) ? token.toUpperCase() : null;
 }
 
 /** `91` and an Indian mobile number: twelve digits that are no payment number, unless their place says so. */
@@ -37,6 +43,9 @@ const SMALL_WORDS = 'CR|DR|C|D|IN|OUT|INW|INWARD|OUTWARD|CREDIT|DEBIT|P2A|P2M|P2
 /** The first thing after a channel word, past `CR`, `P2A` and the like. */
 const AFTER_CHANNEL = new RegExp(String.raw`${CHANNEL}[^A-Za-z0-9]+(?:(?:${SMALL_WORDS})[^A-Za-z0-9]+)*([A-Za-z0-9]{12,22})(?![A-Za-z0-9@])`, 'gi');
 
+/** Does the text say NEFT? Only there is a 16-character word a payment number. */
+const saysNeft = (text: string): boolean => /(?<![A-Za-z@])NEFT/i.test(text);
+
 /** Does the text say that the money came by UPI, IMPS, NEFT or RTGS? Such a deposit must show a number (DL2). */
 export function saysChannel(text: string): boolean {
   return CHANNEL_WORD.test(text);
@@ -44,19 +53,18 @@ export function saysChannel(text: string): boolean {
 
 /**
  * What these candidates, of ONE rank, say together: the one number they all are, or `two`. ⛔ Never "the first of them": which one stands first is
- * the bank's layout, not a reason. A NEFT number is a candidate like any other, though nobody can match it yet. `null`: there is none.
+ * the bank's layout, not a reason. A 16-character word is a candidate like any other; whether it is the payment's number, `neft` says. `null`: there is none.
  */
-function oneOf(tokens: readonly string[]): PaymentNumber | null {
-  const usables = new Set(tokens.flatMap((t) => usable(t) ?? []));
-  const nefts = new Set(tokens.filter((t) => usable(t) === null && NEFT_NUMBER.test(t)));
-  if (usables.size + nefts.size > 1) return { kind: 'two' };
-  for (const number of usables) return { kind: 'found', number };
-  return nefts.size > 0 ? { kind: 'neft' } : null;
+function oneOf(tokens: readonly string[], neft: boolean): PaymentNumber | null {
+  const numbers = new Set(tokens.flatMap((t) => usable(t) ?? (NEFT_NUMBER.test(t) ? t : [])));
+  if (numbers.size > 1) return { kind: 'two' };
+  for (const number of numbers) return neft || !NEFT_NUMBER.test(number) ? { kind: 'found', number } : { kind: 'unsure' };
+  return null;
 }
 
-/** The number in the reference columns, all of them of one rank. */
-export function inReferences(cells: readonly string[]): PaymentNumber | null {
-  return oneOf(cells.flatMap((cell) => withoutLineBreaks(cell).match(TOKEN) ?? []));
+/** The number in the reference columns, all of them of one rank. `line`: all that the payment's line says. */
+export function inReferences(cells: readonly string[], line: string): PaymentNumber | null {
+  return oneOf(cells.flatMap((cell) => withoutLineBreaks(cell).match(TOKEN) ?? []), saysNeft(line));
 }
 
 /** The tokens right after a channel word, line breaks and all taken out. */
@@ -72,15 +80,14 @@ function wholeNumbers(narration: string): string[] {
 }
 
 /** `narration` with its line breaks. */
-function inNarration(narration: string): PaymentNumber {
+function inNarration(narration: string, neft: boolean): PaymentNumber {
   const after = besideChannel(narration);
-  // ⛔ A mobile right after the channel word, with another number on the line: a payer's own number stands there in some layouts. Not either.
-  if (after.length > 0 && after.every((t) => isMobile(t)) && wholeNumbers(narration).some((t) => usable(t) !== null)) return { kind: 'two' };
-  const beside = oneOf(after);
-  if (beside !== null) return beside;
-  // A NEFT number has letters, so two pieces of a broken line that make one are one.
+  // A 16-character number has letters, so two pieces of a broken line that make one are one.
   const pieced = (withoutLineBreaks(narration).match(TOKEN) ?? []).filter((t) => usable(t) === null);
-  return oneOf([...wholeNumbers(narration), ...pieced]) ?? { kind: 'none' };
+  const all = [...wholeNumbers(narration), ...pieced];
+  // ⛔ A mobile right after the channel word, with another number on the line: a payer's own number stands there in some layouts. Not either.
+  if (after.length > 0 && after.every((t) => isMobile(t)) && all.some((t) => usable(t) !== null || (neft && NEFT_NUMBER.test(t)))) return { kind: 'two' };
+  return oneOf(after, neft) ?? oneOf(all, neft) ?? { kind: 'none' };
 }
 
 /**
@@ -107,74 +114,57 @@ function wordAtEnd(text: string): string {
   return text.slice(from);
 }
 
-/**
- * A NEFT line whose 16-character number stands in the text AROUND it, where nobody can say whose it is. It is never saved, so for DL2 it is enough
- * that it is there (AC6). ⛔ Not for a line that names UPI or IMPS.
- */
-export function hasNeftAround(own: string, narration: string, around: string): boolean {
-  // The line's OWN text says NEFT, and nothing says another channel. The number may be broken over two lines of the narration and what stands
-  // around it. ⛔ Never joined to the line's other cells: a balance would run into it.
-  return (
-    /(?<![A-Za-z@])NEFT/i.test(own) && !/(?<![A-Za-z@])(?:UPI|IMPS|RTGS)/i.test(`${own} ${around}`) &&
-    [around, `${narration}\n${around}`].some((text) => (withoutLineBreaks(text).match(TOKEN) ?? []).some((t) => usable(t) === null && NEFT_NUMBER.test(t)))
-  );
-}
-
-/** A line that says the money came by UPI or IMPS, and says nothing of NEFT: its number has twelve digits. */
-function isUpiOrImps(text: string): boolean {
-  return /(?<![A-Za-z@])(?:UPI|IMPS)/i.test(text) && !/(?<![A-Za-z@])NEFT/i.test(text);
-}
+/** A text that says the money came by UPI or IMPS, and says nothing of NEFT: its number has twelve digits. */
+const isUpiOrImps = (text: string): boolean => /(?<![A-Za-z@])(?:UPI|IMPS)/i.test(text) && !saysNeft(text);
 
 /**
  * The reference columns first; then the narration (as it stands, line breaks and all), beside its channel word; then the only number in it. Two
  * different numbers of one rank end the search: ⛔ a lower rank does not decide between them. ⛔ And a reference column does not overrule a
  * DIFFERENT number right after the channel word (`2026-12-27-686`): a bank's own "Txn ID" would be taken for every payment.
+ *
+ * `line`: ALL that the payment's line says, because a bank may print the channel in a column of its own. It is asked for one thing only: NEFT or not.
  */
-export function findPaymentNumber(references: readonly string[], narration: string): PaymentNumber {
-  const inColumn = inReferences(references);
-  const found = inColumn ?? inNarration(narration);
+export function findPaymentNumber(references: readonly string[], narration: string, line: string = [...references, narration].join(' ')): PaymentNumber {
+  const neft = saysNeft(line);
+  const inColumn = inReferences(references, line);
+  const found = inColumn ?? inNarration(narration, neft);
   if (inColumn !== null) {
     // A mobile there is not a second payment number: the reference column says which number is the payment's.
-    const beside = oneOf(besideChannel(narration).filter((t) => !isMobile(t)));
+    const beside = oneOf(besideChannel(narration).filter((t) => !isMobile(t)), neft);
     if (beside !== null && !isSame(inColumn, beside)) return { kind: 'two' };
   }
   // ⛔ On a UPI or IMPS line a 16-character word beside a usable number is no NEFT number that may hide it: the member would look unpaid.
   // Broken over two lines it counts too: here a number too many only sends the file to a person.
-  const hidden = [...wholeNumbers(narration), ...(withoutLineBreaks(narration).match(TOKEN) ?? []).filter((t) => !isMobile(t))];
-  if (found.kind === 'neft' && isUpiOrImps(`${references.join(' ')} ${narration}`) && hidden.some((t) => usable(t) !== null)) return { kind: 'two' };
+  const isSixteen = found.kind === 'unsure' || (found.kind === 'found' && NEFT_NUMBER.test(found.number));
+  if (isSixteen && isUpiOrImps(`${references.join(' ')} ${narration}`)) {
+    const hidden = [...wholeNumbers(narration), ...(withoutLineBreaks(narration).match(TOKEN) ?? []).filter((t) => !isMobile(t))];
+    if (hidden.some((t) => usable(t) !== null)) return { kind: 'two' };
+  }
   return found;
 }
 
-/** Do the two say one thing? Two 16-character numbers are not compared: neither is saved. */
+/** Do the two say one thing? */
 function isSame(a: PaymentNumber, b: PaymentNumber): boolean {
   return a.kind === 'found' && b.kind === 'found' ? a.number === b.number : a.kind === b.kind;
 }
 
 /**
- * Is there a number in this text that could confirm a member? How a PDF shows on which side its wrapped text stands (AC3). ⚠ When row 7-24
- * makes the NEFT number usable, it must count here too.
+ * Is there a number in this text that could confirm a member? How a PDF shows on which side its wrapped text stands (AC3). `line`: see {@link numbersIn}.
  */
-export function holdsPaymentNumber(text: string): boolean {
-  return numbersIn(text).length > 0;
+export function holdsPaymentNumber(text: string, line: string = text): boolean {
+  return numbersIn(text, line).length > 0;
 }
 
-/** Every number of {@link holdsPaymentNumber}, as it is saved. */
-export function numbersIn(text: string): string[] {
-  return (text.match(TOKEN) ?? []).filter((t) => !isMobile(t)).flatMap((t) => usable(t) ?? []);
+/**
+ * Every number of {@link holdsPaymentNumber}, as it is saved. A 16-character word counts only when `line` says NEFT: the text itself, or all that is said
+ * on the line of the payment it stands beside.
+ */
+export function numbersIn(text: string, line: string = text): string[] {
+  const neft = saysNeft(line);
+  return (text.match(TOKEN) ?? []).filter((t) => !isMobile(t)).flatMap((t) => usable(t) ?? (neft && NEFT_NUMBER.test(t) ? t : []));
 }
 
 // ── A person's list, and the file it is checked against (Story 7.17, AC3) ─────
-
-/**
- * A payment number as it is saved, or `null` when the text is none. ⭐ The ONE answer for a line of a list and for a word of the bank's file: twelve
- * digits; the same padded to sixteen with `0000` (HDFC), saved as the last twelve, as a member enters it; the sixteen characters of NEFT; 22 letters
- * and digits. ⛔ No change of case: the matcher compares letter for letter.
- */
-export function savedPaymentNumber(text: string): string | null {
-  if (!/[1-9]/.test(text)) return null;
-  if (/^(?:0000)?\d{12}$/.test(text)) return text.slice(-12);
-  return NEFT_NUMBER.test(text) || /^[A-Za-z0-9]{22}$/.test(text) ? text : null;
-}
 
 /**
  * Every payment number that this text prints, as it is saved: whole on a line, or broken over two. Wider than {@link numbersIn}, because here a person

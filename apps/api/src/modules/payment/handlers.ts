@@ -190,7 +190,10 @@ export function createPaymentHandlers(deps: AppDeps) {
             context: { available: false, reason: vpaResolution.reason },
           });
           ok = true;
-          return { available: false, reason: vpaResolution.reason, myContribution };
+          // No UPI ID (or one that could not be read): the member pays by bank transfer, so the screen needs the amount, and the number box the
+          // reference (Story 7.24, DL4). ⛔ For the other reasons there is no account to pay into, and neither is sent.
+          const payable = vpaResolution.reason === 'vpa_not_collected' ? { tr: memberTr, amountInr: chosen.pool.fixedAmount } : {};
+          return { available: false, reason: vpaResolution.reason, myContribution, ...payable };
         }
 
         // (3) The DETERMINISTIC tr + the amount-lock + the tn grammar → the server-authoritative URL.

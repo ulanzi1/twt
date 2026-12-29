@@ -22,8 +22,8 @@ import { useNavigate } from '@tanstack/react-router';
 import {
   FEE_BANK_DATE_REASON_CODES,
   FEE_BANK_DATE_STEP_UP_CONTEXT,
-  STATEMENT_REFERENCE_RE,
   hasVisibleNoteCharacter,
+  typedPaymentNumber,
   type FeeBankDateListRow,
 } from '@twt/contracts';
 import type { ReactElement, ReactNode } from 'react';
@@ -61,7 +61,7 @@ function fill(template: string, values: Record<string, string>): string {
 export function feeBankDateFormPrompt(form: { reference: string; date: string; reason: Reason | null; note: string }): { field: Field; text: string } | null {
   const ref = form.reference.trim();
   if (ref === '') return { field: 'reference', text: t.prompts.referenceEmpty };
-  if (!STATEMENT_REFERENCE_RE.test(ref)) return { field: 'reference', text: t.prompts.referenceShape };
+  if (typedPaymentNumber(ref) === null) return { field: 'reference', text: t.prompts.referenceShape };
   if (!isRealDate(form.date)) return { field: 'date', text: t.prompts.date };
   if (form.reason === null) return { field: 'reason', text: t.prompts.reason };
   // ⭐ K6 — the contract's ONE rule: a note of zero-width characters or a filler is no note (`.trim()` alone keeps them).

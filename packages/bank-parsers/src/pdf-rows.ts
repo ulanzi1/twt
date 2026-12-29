@@ -378,33 +378,36 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
 
   // (4) Every payment with the text around it, part by part.
   const textIn = (l: PlacedLine): string => textColumns.map((i) => l.cells[i]!).filter((t) => t !== '').join(' ');
+  /** All that these lines say, in every column. Only a payment that says NEFT has a 16-character number (Story 7.24). */
+  const allOf = (lines: readonly PlacedLine[]): string => lines.map((l) => l.cells.join(' ')).join(' ');
   /** What these lines give, read together as the payment's text would be: a number broken over two of them too. */
-  const readAsOne = (lines: readonly PlacedLine[]): PaymentNumber => {
+  const readAsOne = (lines: readonly PlacedLine[], line: string = allOf(lines)): PaymentNumber => {
     const joined = (which: readonly number[]): string => lines.map((l) => which.map((i) => l.cells[i]!).filter((t) => t !== '').join(' ')).filter((t) => t !== '').join('\n');
-    return findPaymentNumber(columns.reference.map((i) => joined([i])), joined(columns.narration));
+    return findPaymentNumber(columns.reference.map((i) => joined([i])), joined(columns.narration), line);
   };
-  const numberOf = (lines: readonly PlacedLine[]): string | null => {
-    const found = readAsOne(lines);
+  const numberOf = (lines: readonly PlacedLine[], line?: string): string | null => {
+    const found = readAsOne(lines, line);
     return found.kind === 'found' ? found.number : null;
   };
   /** What a text beside a payment would add: the whole numbers in it, and the one that it completes on the payment's own line. */
   const numbersBeside = (payment: PlacedLine, wrapped: readonly PlacedLine[], side: 'above' | 'below'): string[] => {
     if (wrapped.length === 0) return [];
-    const found = new Set(numbersIn(wrapped.map(textIn).join(' ')));
-    const own = numberOf(wrapped); // one broken inside the text itself: it may repeat the line's own reference
+    const line = allOf([payment, ...wrapped]);
+    const found = new Set(numbersIn(wrapped.map(textIn).join(' '), line));
+    const own = numberOf(wrapped, line); // one broken inside the text itself: it may repeat the line's own reference
     if (own !== null) found.add(own);
-    const whole = readAsOne(side === 'above' ? [...wrapped, payment] : [payment, ...wrapped]);
-    const alone = readAsOne([payment]);
+    const whole = readAsOne(side === 'above' ? [...wrapped, payment] : [payment, ...wrapped], line);
+    const alone = readAsOne([payment], line);
     if (whole.kind === 'found' && whole.number !== (alone.kind === 'found' ? alone.number : null)) found.add(whole.number);
     // Joined, it says two numbers: the text holds another than the line's own, and dropping it would keep the wrong one (a bank's own "Txn ID").
     if (whole.kind === 'two' && alone.kind !== 'two') found.add('two');
     // … and any number that joining the lines spells, wherever it stands: one too many only sends the file to a person.
     const narrationOf = (lines: readonly PlacedLine[]): string => lines.map((l) => columns.narration.map((i) => l.cells[i]!).join(' ')).join('\n');
-    const onItsLine = new Set(numbersIn(textIn(payment)));
-    for (const n of numbersIn(withoutLineBreaks(narrationOf(side === 'above' ? [...wrapped, payment] : [payment, ...wrapped])))) if (!onItsLine.has(n)) found.add(n);
+    const onItsLine = new Set(numbersIn(textIn(payment), line));
+    for (const n of numbersIn(withoutLineBreaks(narrationOf(side === 'above' ? [...wrapped, payment] : [payment, ...wrapped])), line)) if (!onItsLine.has(n)) found.add(n);
     return [...found];
   };
-  const ownNumbers = ({ line }: Payment): string[] => numbersIn(columns.reference.map((c) => line.cells[c]!).join(' '));
+  const ownNumbers = ({ line }: Payment): string[] => numbersIn(columns.reference.map((c) => line.cells[c]!).join(' '), allOf([line]));
   const items: (Payment | PlacedLine)[] = [];
   /** A number above a part's first payment, or below its last: with the payment of the part before, or after, whose text it may be. */
   const ends: { readonly side: 'above' | 'below'; readonly numbers: readonly string[]; readonly at: Payment }[] = [];
@@ -498,7 +501,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   if (side !== null) {
     for (const payment of payments) {
       const wrapped = side === 'above' ? payment.above : payment.below;
-      if (!isOwn(payment, numbersBeside(payment.line, wrapped, side)) || !isOwn(payment, numbersIn(payment.overPage.map(textIn).join(' ')))) {
+      if (!isOwn(payment, numbersBeside(payment.line, wrapped, side)) || !isOwn(payment, numbersIn(payment.overPage.map(textIn).join(' '), allOf([payment.line, ...payment.overPage])))) {
         return { ok: false, reason: 'ambiguous' };
       }
     }
@@ -547,7 +550,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     const texts = (i: number, of: readonly PlacedLine[]): string => of.map((l) => l.cells[i]!).filter((t) => t !== '').join('\n');
     // ⭐ A reference that stands whole on the payment's own line is the payment's. ⛔ What stands above or below it in that column is not joined to
     // it: it goes with the text, where the reference column comes first.
-    const whole = columns.reference.filter((i) => inReferences([item.line.cells[i]!])?.kind === 'found');
+    const whole = columns.reference.filter((i) => inReferences([item.line.cells[i]!], allOf([item.line]))?.kind === 'found');
     const aside = block.filter((l) => l !== item.line);
     const cells = item.line.cells.map((cell, i) => (textColumns.includes(i) && !whole.includes(i) ? texts(i, block) : cell));
     const stray = whole.map((i) => texts(i, aside)).filter((t) => t !== '').join('\n');

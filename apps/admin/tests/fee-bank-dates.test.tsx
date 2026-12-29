@@ -91,7 +91,7 @@ const DL11 = {
   mismatch: 'This reference does not match the payment recorded for the member. Check that you have the right line on the statement.',
   stale: 'This claim changed since you opened it. It has been reloaded — check again.',
   promptRefEmpty: 'Enter the payment reference as it appears on the statement.',
-  promptRefShape: 'A payment reference is 12 digits, or 22 letters and digits.',
+  promptRefShape: 'A payment reference is 12 digits, or 16 or 22 letters and digits.',
   promptDate: 'Enter the date the money arrived, as a real date.',
   promptReason: 'Choose why the recorded date is wrong.',
   promptNote: 'Write a note — which statement, and what you saw.',

@@ -138,7 +138,7 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
     if (res.outcome === 'parsed') {
       expect(res.summary.bank_code).toBe('Example Gramin Bank');
       expect(res.summary.rows_parsed).toBeGreaterThanOrEqual(1);
-      expect(res.summary.parser_version).toBe('table@1');
+      expect(res.summary.parser_version).toBe('table@2');
     }
     // The metadata/heartbeat event landed (parsed:true), NOT a fallback task.
     expect(eventTypes).toContain('reconciliation.statement-uploaded');

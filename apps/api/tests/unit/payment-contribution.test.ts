@@ -7,6 +7,7 @@
 // `tr` server-side, rejects a client tr-mismatch (R4), and records the yellow claim on a match. Mirrors the
 // `pool-contributors.test.ts` mocked-`@twt/domain` pattern.
 
+import { ContributionAttestRequest, ContributionIntentResponse } from '@twt/contracts';
 import type { FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -118,8 +119,33 @@ describe('payment intent — the nominee-VPA fail-soft + the lit-up path (AC1/AC
 
     const h = createPaymentHandlers(deps());
     const res = await h.intent(fakeRequest({}));
-    expect(res).toEqual({ available: false, reason: 'vpa_not_collected', myContribution: 'none' });
+    expect(res).toEqual({ available: false, reason: 'vpa_not_collected', myContribution: 'none', tr: SERVER_TR, amountInr: 310 });
     expect(buildContributionUpiUrl).not.toHaveBeenCalled();
+  });
+
+  it.each(['accounts_not_collected', 'account_not_found'])('Story 7.24 — ⛔ no reference and no amount for %s: there is no account to pay into', async (reason) => {
+    vi.clearAllMocks();
+    wireScopeTx();
+    wireAssignedLivePool();
+    getClaimNomineeBankAccountsCiphertext.mockResolvedValue([]);
+    resolveNomineeVpa.mockReturnValue({ available: false, reason });
+
+    const res = await createPaymentHandlers(deps()).intent(fakeRequest({}));
+    expect(res).toEqual({ available: false, reason, myContribution: 'none' });
+  });
+
+  it('Story 7.24 — a family with no UPI ID: the answer passes the contract, and its reference is the one that attest takes', async () => {
+    vi.clearAllMocks();
+    wireScopeTx();
+    wireAssignedLivePool();
+    getClaimNomineeBankAccountsCiphertext.mockResolvedValue([{ accountRank: 1 }]);
+    resolveNomineeVpa.mockReturnValue({ available: false, reason: 'vpa_not_collected' });
+    attestContributionUtr.mockResolvedValue({ eventId: 'evt-1', idempotent: false, duplicateUtrAcrossMembers: false });
+
+    const h = createPaymentHandlers(deps());
+    const intent = ContributionIntentResponse.parse(await h.intent(fakeRequest({ account: 1 })));
+    await h.attest(fakeRequest(ContributionAttestRequest.parse({ tr: intent.tr, utr: ' sbin526010123456 ' })));
+    expect(attestContributionUtr).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ tr: SERVER_TR, utr: 'SBIN526010123456' }));
   });
 
   it('unassigned → { available:false, reason:unassigned, myContribution:none } (no live pool)', async () => {
@@ -245,7 +271,7 @@ describe('payment intent — the nominee-VPA fail-soft + the lit-up path (AC1/AC
     const res = await h.intent(request);
 
     // Fail-soft, never a thrown error / 500 — the endpoint's central guarantee.
-    expect(res).toEqual({ available: false, reason: 'vpa_not_collected', myContribution: 'none' });
+    expect(res).toEqual({ available: false, reason: 'vpa_not_collected', myContribution: 'none', tr: SERVER_TR, amountInr: 310 });
     expect(resolveNomineeVpa).toHaveBeenCalledWith(
       expect.objectContaining({
         collectionAccounts: expect.arrayContaining([expect.objectContaining({ accountRank: 1, vpa: null })]),
@@ -267,7 +293,7 @@ describe('payment intent — the nominee-VPA fail-soft + the lit-up path (AC1/AC
 
     const h = createPaymentHandlers(deps());
     const res = await h.intent(fakeRequest({}));
-    expect(res).toEqual({ available: false, reason: 'vpa_not_collected', myContribution: 'attested' });
+    expect(res).toEqual({ available: false, reason: 'vpa_not_collected', myContribution: 'attested', tr: SERVER_TR, amountInr: 310 });
     expect(hasAttestedContribution).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ pariwarId: PARIWAR_ID, alertId: ALERT_ID, tr: SERVER_TR }),

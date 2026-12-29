@@ -307,10 +307,30 @@ describe('second code review of 2026-12-27: a number never moves to another paym
     expect(await read(pdf(pages))).toEqual(notProved('ambiguous'));
   });
 
-  it('a NEFT number that wraps: nobody can say whose it is and nobody saves it, so it is enough that it is there (AC6)', async () => {
+  const wrapsNeft: PdfShape['wrap'] = (t) => (t.startsWith('NEFT') ? { lines: ['NEFT/CR/', t.slice(8)], on: 0 } : { lines: [t], on: 0 });
+  it('⛔ a NEFT number that wraps: nobody can say whose it is, and now it would be saved, so the file goes to a person (Story 7.24, F7)', async () => {
     const neft: Payment[] = [{ date: '2026-12-02', text: 'NEFT/CR/SBIN526010123456/RAMESH', amount: 500 }, { date: '2026-12-03', text: 'CASH', amount: 100 }];
-    const got = await read(pdfFile(neft, { wrap: (t) => (t.startsWith('NEFT') ? { lines: ['NEFT/CR/', 'SBIN526010123456/RAMESH'], on: 0 } : { lines: [t], on: 0 }) }));
-    expect(lines(got).map((l) => l.split(' ')[2])).toEqual(['', '']);
+    expect(await read(pdfFile(neft, { wrap: wrapsNeft }))).toEqual(notProved('ambiguous'));
+    expect(lines(await read(pdfFile(neft, { wrap: (t) => ({ lines: [t], on: 0 }) }))).map((l) => l.split(' ')[2])).toEqual(['SBIN526010123456', '']);
+  });
+
+  it.each(['above', 'below'] as const)('a NEFT number in the reference column, which its text %s the date repeats: read (`-689`)', async (side) => {
+    const neft: Payment[] = ['SBIN526010123456', '123456789AB12345', 'ABCDE12345678901'].map((n, i) => ({ date: `2026-12-0${i + 2}`, text: `NEFT/CR/${n}/MEMBER ${i}`, amount: 500 }));
+    const shape = (payments: readonly Payment[]): Placed[][] => {
+      const pages = pdfPages(payments, { ...WRAPS_BELOW, wrap: (t) => (side === 'below' ? { lines: ['NEFT CR', t.slice(8)], on: 0 } : { lines: [t.slice(8), 'NEFT CR'], on: 1 }) });
+      let i = -1;
+      return pages.map((page) => page.map((w) => (w.x === 450 && w.y < 770 ? { ...w, text: /[A-Z0-9]{16}/.exec(payments[(i += 1)]!.text)![0] } : w)));
+    };
+    expect(lines(await read(pdf(shape(neft)))).map((l) => l.split(' ')[2])).toEqual(['SBIN526010123456', '123456789AB12345', 'ABCDE12345678901']);
+    // ⛔ The text of the second payment holds another number than its own reference: nobody guesses.
+    const wrong = shape(neft).map((page) => page.map((w) => (w.text.startsWith('123456789AB12345/') ? { ...w, text: 'SBIN526010129999/MEMBER 1' } : w)));
+    expect(await read(pdf(wrong))).toEqual(notProved('ambiguous'));
+  });
+
+  it('⛔ a bank’s own 16-character id wrapped below UPI payments is no number: the file reads as without it (F12)', async () => {
+    const id = (t: string): string => `TXN00${/\d{12}/.exec(t)?.[0].slice(1) ?? '00000000000'}`;
+    const got = await read(pdfFile(MANY, { perPage: 9, wrap: (t) => ({ lines: t.startsWith('UPI') ? [t, id(t)] : [t], on: 0 }) }));
+    expect(lines(got)).toEqual(lines(await read(csvFile(csvRows(MANY)))));
   });
 
   it('a page head that names a named date and a balance is a head, ⛔ a payment', async () => {

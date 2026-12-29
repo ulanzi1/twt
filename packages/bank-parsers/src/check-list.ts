@@ -102,15 +102,17 @@ type Answer = Omit<Extract<ListCheck, { outcome: 'disagrees' }>, 'password'> | O
 function depositOf(line: Line, columns: Columns): Deposit {
   const cells = line.row.cells.map(cellText);
   const references = columns.reference.map((i) => cells[i]!);
-  const found = findPaymentNumber(references, textIn(line.row, columns.narration));
+  const all = cells.join(' ');
+  const found = findPaymentNumber(references, textIn(line.row, columns.narration), all);
   const own = new Set(cells.flatMap((cell) => [...numbersPrinted(cell)]));
   if (found.kind === 'found') own.add(found.number); // its place says so, a mobile's shape or not
   const printed = new Set([...own, ...numbersAround(line.row.near ?? '')]);
-  // ⛔ Not `own.size`: any 22 letters and digits would do there, and a deposit without a number would raise a doubt for nothing.
-  const hasOwn = found.kind !== 'none' || cells.some((cell) => numbersIn(cell).length > 0);
+  // ⛔ Not `own.size`: any 22 letters and digits would do there, and a bank's own 16-character id on a UPI line, and a deposit without a number would
+  // raise a doubt for nothing. `unsure` counts: the line shows a number, and a person has said whose it is.
+  const hasOwn = found.kind !== 'none' || cells.some((cell) => numbersIn(cell, all).length > 0);
   const stated = new Set(cells.flatMap((cell) => [...numbersAfterChannel(cell)]));
   // ⛔ A line that shows only a mobile number binds nothing: the payment's number may stand on the next row. In a reference column it does.
-  const binds = hasOwn && (inReferences(references)?.kind === 'found' || [...own].some((n) => !isMobile(n)));
+  const binds = hasOwn && (inReferences(references, all)?.kind === 'found' || [...own].some((n) => !isMobile(n)));
   return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach: stated.size > 0 ? stated : binds ? own : printed };
 }
 

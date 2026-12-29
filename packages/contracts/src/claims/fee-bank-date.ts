@@ -15,7 +15,7 @@
 
 import { z } from 'zod';
 
-import { VYAWASTHA_SHULK_UTR_RE } from '../payments/vyawastha-shulk.js';
+import { PaymentNumber } from '../payments/payment-number.js';
 
 /**
  * ⭐ DL9 — the step-up context the POST requires FRESH (after the permission hook). The ONE constant the route AND the
@@ -62,14 +62,6 @@ export function feeBankDateRefusalReasonOf(code: unknown): FeeBankDateRefusalRea
 export const FEE_BANK_DATE_LIST_FEE_DATE_SOURCES = ['recorded', 'bank', 'submitted'] as const;
 
 /**
- * A payment reference as the UPI / NEFT form admits it — the payment confirm's OWN constant
- * (`payments/vyawastha-shulk.ts`, `VYAWASTHA_SHULK_UTR_RE`): 12 digits, or 22 letters and digits. Imported, ⛔ re-typed — a
- * second copy could drift and 400 a legitimate stored reference before the writer compares it (code review, second pass,
- * K12). ⚠ The message is STATIC — a Zod issue for it carries ⛔ input value (TR5).
- */
-export const STATEMENT_REFERENCE_RE = VYAWASTHA_SHULK_UTR_RE;
-
-/**
  * ⭐ K6 / L4 / M1 / N2 / N3 — does a note carry at least ONE VISIBLE character? `String.prototype.trim` strips whitespace and line
  * terminators only (and U+FEFF, which ECMAScript counts as whitespace), so a note made of zero-width characters (U+200B, the joiners
  * U+200C / U+200D, the word joiner U+2060), a Hangul filler, a variation selector or the blank braille pattern (U+2800) survives
@@ -113,11 +105,11 @@ const DateShape = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a YYYY-MM-DD calendar
 export const FeeBankDateRequest = z
   .object({
     /**
-     * The payment reference EXACTLY as the Trust's statement shows it. Trimmed FIRST (the anchored regex alone would 400 a
-     * trailing space before the server could trim it — DL10); compared with the stored one, letters without regard to case
-     * (DL3). ⛔ Stored, ⛔ logged.
+     * The payment reference EXACTLY as the Trust's statement shows it: the payment confirm's OWN schema, ⛔ a second copy that could refuse a
+     * number the receipt took (K12). It comes out in the saved form (Story 7.24); the writer compares it with the stored one, letters without regard
+     * to case (DL3), because a receipt from before that story may hold small ones. ⚠ Its message is STATIC (TR5). ⛔ Stored, ⛔ logged.
      */
-    statement_reference: z.string().trim().regex(STATEMENT_REFERENCE_RE, 'a payment reference is 12 digits or 22 letters and digits'),
+    statement_reference: PaymentNumber,
     /** The date the money arrived, as the statement shows it. Re-asserted by the writer (⛔ in the future, ⛔ before joining). */
     bank_credit_date: RealDate,
     reason_code: FeeBankDateReasonCode,

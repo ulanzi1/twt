@@ -24,6 +24,8 @@
 
 import { z } from 'zod';
 
+import { PaymentNumber } from '../payments/payment-number.js';
+
 /**
  * The member's OWN contribution state for the current cycle — `none` (has not self-attested) → `attested`
  * (yellow pill: told-us-they-paid, still verifying) → `mismatch` (RED: the Story 9.4 matcher found a
@@ -36,18 +38,10 @@ export const MyContributionStatus = z.enum(['none', 'attested', 'mismatch']);
 export type MyContributionStatus = z.output<typeof MyContributionStatus>;
 
 /**
- * The shipped UTR format (AC3/D8) — mirrors the `@twt/domain` `contribution.CONTRIBUTION_UTR_REGEX`
- * (`packages/domain/src/contribution/events.ts`) and the vyawastha-shulk regex verbatim (12-digit / 22-
- * alnum). Deliberately NOT imported from `@twt/domain` here — this file is bundled into the mobile app
- * (`pay.tsx` imports `ContributionUtr` directly), and `@twt/domain`'s `contribution` barrel re-exports
- * `write.ts`, which imports `pg` (a Node-only Postgres client with no React Native polyfill) — that import
- * would break the Metro bundle. `packages/contracts/tests/contributions.test.ts` mechanically asserts this
- * pattern stays byte-for-byte in sync with the domain source (review finding — a comment alone doesn't
- * enforce it; a test-only cross-package import is safe since tests never ship in a bundle).
+ * The payment number a member enters for a contribution: the one {@link PaymentNumber} (Story 7.24), which gives back the form that is saved. ⛔ Not from
+ * `@twt/domain`: `pay.tsx` imports this file, and that package's `contribution` barrel pulls in `pg`, which breaks the Metro bundle.
  */
-export const ContributionUtr = z
-  .string()
-  .regex(/^\d{12}$|^[A-Za-z0-9]{22}$/, 'UTR must be 12 digits or 22 alphanumerics');
+export const ContributionUtr = PaymentNumber;
 export type ContributionUtr = z.output<typeof ContributionUtr>;
 
 /** The nominee bank account identity (#1/#2, Story 6.8 row identity) whose VPA to resolve — NOT a
@@ -77,9 +71,8 @@ export type ContributionIntentRequest = z.output<typeof ContributionIntentReques
  *   · `account_not_found`     — the donor's chosen account rank was never collected for this claim
  *                               (review finding: the domain resolver used to silently fall back to a
  *                               different account instead of surfacing this distinctly).
- *   · `vpa_not_collected`     — the SHIPPED v1 state (D1): accounts exist but no UPI VPA is stored. The
- *                               button becomes the "UPI contribution isn't available for this pool yet —
- *                               tap Get help" path (Story 8.11 helpline / 8.5 coach seam).
+ *   · `vpa_not_collected`     — accounts exist and the chosen one has no UPI ID: the ORDINARY case, because that field is optional at the claim. The
+ *                               member pays by bank transfer from the account details, and enters the number here (Story 7.24).
  */
 export const ContributionIntentUnavailableReason = z.enum([
   'unassigned',
@@ -125,6 +118,13 @@ export const ContributionIntentUnavailable = z
      *  already `attested` (e.g. an out-of-band payer, 8.10); this field lets `/pay` route them correctly
      *  regardless of intent availability. */
     myContribution: MyContributionStatus,
+    /**
+     * Story 7.24 (DL4) — both sent for `vpa_not_collected`, ⛔ and for no other reason: the family gave no UPI ID, so the member pays by bank transfer
+     * and needs the amount, and the box for the payment number needs the reference that `/attest` asks for. ⛔ No `superRefine` for that rule: it would
+     * break the discriminated union below. The handler's test holds it.
+     */
+    tr: z.string().min(1).optional(),
+    amountInr: z.number().int().positive().optional(),
   })
   .strict();
 export type ContributionIntentUnavailable = z.output<typeof ContributionIntentUnavailable>;

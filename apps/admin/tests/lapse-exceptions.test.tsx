@@ -437,15 +437,18 @@ describe('Story 6.39d — a yearly fee entered after the lapse', () => {
     await openCase();
   };
 
-  it('T9 while the appeal waits, T9a once it is spent; ⛔ with nothing entered, with a bank date recorded, or for a viewer who is not offered the act', async () => {
+  it('T9 while the appeal waits, T9a once it is spent, also beside an earlier bank date (`-720`); ⛔ with nothing waiting to be looked at, or for a viewer who is not offered the act', async () => {
     const entered = { renewal_entered_on: '2026-06-20' };
     await showCase(entered);
     expect(line()).toBe(T9);
     await showCase({ ...entered, way: 'after_appeal', outcomes: ['allowed', 'refused'] });
     expect(line()).toBe(T9A);
+    // `-720` — the server sends the day only while no recorded bank date has looked at that fee, so the page does not hide it behind an older record.
+    await showCase({ ...entered, renewal_bank_date: record('2025-01-04') });
+    expect(line()).toBe(T9);
     for (const over of [
       {},
-      { ...entered, renewal_bank_date: record('2025-01-04') },
+      { renewal_bank_date: record('2025-01-04') }, // looked at: the server sends no day
       { ...entered, outcomes: [], viewer_had_a_part: true }, // ⛔ told to send back what they may not
       { ...entered, outcomes: [], appeal_flow_live: false },
       { ...entered, way: null, outcomes: [] },

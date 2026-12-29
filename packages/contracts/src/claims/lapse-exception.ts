@@ -125,7 +125,7 @@ export const LapseExceptionCaseResponse = z
      * were. `null` otherwise.
      */
     renewal_bank_date: ConsideredBankDateRecord.nullable(),
-    /** ⭐ Story 6.39d — the day the newest yearly fee was ENTERED after this lapse; `null` when none was. */
+    /** ⭐ Story 6.39d — the day the newest yearly fee was ENTERED after this lapse, while no recorded bank date has looked at it (`-720`); else `null`. */
     renewal_entered_on: CalendarDate.nullable(),
     /** ⭐ Story 6.39d (DL9) — may THIS viewer enter the payment reference the family gives? Judged by the server. */
     can_enter_renewal_reference: z.boolean(),

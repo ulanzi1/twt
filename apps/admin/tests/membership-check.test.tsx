@@ -1278,12 +1278,12 @@ describe("Story 6.39d — the bank's date for a yearly fee, on the check", () =>
   });
 
   it("T5a / T5b — chosen by the bank date against the day of death, ⛔ by what the answer rests on; today's note comes back once a bank date was considered", () => {
-    renderControl({ preview: lapsed({ renewal_bank_date: record('2026-05-01'), renewal_entered_on: '2026-05-08' }) }); // ON the day of death
+    renderControl({ preview: lapsed({ renewal_bank_date: record('2026-05-01') }) }); // ON the day of death
     expect(bankLine()).toBe(WORDS.tooLate);
     expect(note()).toBe(LAPSE.note);
     cleanup();
     // The paid time ran out before the RECORDED lapse: the source is still `recorded`, and the line is T5b.
-    renderControl({ preview: lapsed({ renewal_bank_date: record('2024-12-30'), renewal_entered_on: '2026-05-08', lapse_date_source: 'recorded' }) });
+    renderControl({ preview: lapsed({ renewal_bank_date: record('2024-12-30'), lapse_date_source: 'recorded' }) });
     expect(bankLine()).toBe(WORDS.ranOut);
     expect(note()).toBe(LAPSE.note);
     cleanup();
@@ -1293,7 +1293,7 @@ describe("Story 6.39d — the bank's date for a yearly fee, on the check", () =>
     expect(screen.getByTestId('membership-check-lapse').textContent).toBe('Membership: lapsed on 2026-03-22, 40 days before the death.');
   });
 
-  it('T6 / T6a — a fee entered after the lapse, no bank date yet: the first round says record then ask, the second says ask first; each REPLACES the note that would have the claim refused', () => {
+  it('T6 / T6a — a fee entered after the lapse that no bank date has looked at: the first round says record then ask, the second says ask first; each REPLACES the note that would have the claim refused', () => {
     for (const recorded of [null, liveCheck('not_lapsed'), liveCheck(null)]) {
       renderControl({ preview: lapsed({ renewal_entered_on: '2026-05-08', live_check: recorded }) });
       expect(note()).toBe(WORDS.entered);
@@ -1309,6 +1309,14 @@ describe("Story 6.39d — the bank's date for a yearly fee, on the check", () =>
     cleanup();
     renderControl({ preview: lapsed({ renewal_entered_on: '2026-05-08', lapse_blocks_approval: false, lapse_exception_allowed_on: '2026-06-02' }) });
     expect(note()).toBeNull();
+  });
+
+  it('⭐ `-720` — a fee no recorded bank date has looked at shows T6 / T6a also beside an earlier record, whose line stays', () => {
+    renderControl({ preview: lapsed({ renewal_bank_date: record('2026-05-01'), renewal_entered_on: '2026-05-08' }) });
+    expect([bankLine(), note()]).toEqual([WORDS.tooLate, WORDS.entered]);
+    cleanup();
+    renderControl({ preview: lapsed({ renewal_bank_date: record('2026-05-01'), renewal_entered_on: '2026-05-08', live_check: liveCheck('lapsed_within_90_days') }) });
+    expect([bankLine(), note()]).toEqual([WORDS.tooLate, WORDS.enteredAgain]);
   });
 
   it('the form for a payment reference is the route\'s: shown where it is given, inside the lapse part; ⛔ otherwise', () => {

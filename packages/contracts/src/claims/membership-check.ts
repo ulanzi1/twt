@@ -298,7 +298,10 @@ export const MembershipCheckPreviewResponse = z
      * Its `record_id` is the POST's `expected_fee_bank_date_id`.
      */
     renewal_bank_date: ConsideredBankDateRecord.nullable(),
-    /** ⭐ Story 6.39d — the day the newest yearly fee was ENTERED after this lapse, Indian calendar; `null` when none was, or the membership had not lapsed. */
+    /**
+     * ⭐ Story 6.39d — the day the newest yearly fee was ENTERED after this lapse, Indian calendar, while no recorded bank date has looked at it
+     * (`2026-12-29-720`); `null` when none was, once one has, or when the membership had not lapsed.
+     */
     renewal_entered_on: DateShape.nullable(),
     /** ⭐ Story 6.39d — the day of the lapse the APP recorded, when the bank's date lifted that lapse or moved its day; `null` otherwise. */
     lapse_recorded_on: DateShape.nullable(),

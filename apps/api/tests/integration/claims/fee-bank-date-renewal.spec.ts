@@ -237,7 +237,7 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the finance officer and a yearly 
     for (const [where, text, secrets] of [
       ['claim events', claimEvents, [reference, day, W.DEATH, W.before(PAYER.lapse), BANK_NOTE]],
       ['audit lines', audits, [reference, day, W.DEATH, W.before(PAYER.lapse), BANK_NOTE]],
-      ['log lines', logs.join('\n'), [reference, W.DEATH, BANK_NOTE]],
+      ['log lines', logs.join('\n'), [reference, day, W.DEATH, W.before(PAYER.lapse), BANK_NOTE]],
       ['the stored record', stored, [reference, BANK_NOTE]],
     ] as const) {
       expect(text.length, where).toBeGreaterThan(50);

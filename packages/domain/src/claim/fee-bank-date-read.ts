@@ -41,7 +41,7 @@ import { CLAIM_REVIEW_WINDOW_STATES } from './review-window.js';
 export const FEE_BANK_DATE_LIST_DEFAULT_LIMIT = 50;
 export const FEE_BANK_DATE_LIST_MAX_LIMIT = 200;
 
-/** The claim's LIVE bank-date record (⛔ the note). */
+/** A bank-date record (⛔ the note): the claim's LIVE one, or one a check named ({@link getFeeBankDateRecord}). */
 export interface LiveFeeBankDate {
   readonly recordId: ClaimFeeBankDateId;
   /** The payment it was matched to: the joining one, or (`renewal`) one entered after the lapse. */
@@ -56,20 +56,22 @@ export interface LiveFeeBankDate {
   readonly decidedAt: Date;
 }
 
+const FEE_BANK_DATE_RECORD_COLUMNS = {
+  recordId: claimFeeBankDates.recordId,
+  feeReceiptId: claimFeeBankDates.feeReceiptId,
+  paymentKind: claimFeeBankDates.paymentKind,
+  graceExpiredEventId: claimFeeBankDates.graceExpiredEventId,
+  bankCreditDate: claimFeeBankDates.bankCreditDate,
+  reasonCode: claimFeeBankDates.reasonCode,
+  decidedByActorId: claimFeeBankDates.decidedByActorId,
+  decidedByDisplay: claimFeeBankDates.decidedByDisplay,
+  decidedAt: claimFeeBankDates.decidedAt,
+} as const;
+
 /** Read the claim's LIVE bank-date record — `null` when none. RLS-scoped, with the explicit `pariwar_id` predicate. */
 export async function getLiveFeeBankDate(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<LiveFeeBankDate | null> {
   const rows = await db
-    .select({
-      recordId: claimFeeBankDates.recordId,
-      feeReceiptId: claimFeeBankDates.feeReceiptId,
-      paymentKind: claimFeeBankDates.paymentKind,
-      graceExpiredEventId: claimFeeBankDates.graceExpiredEventId,
-      bankCreditDate: claimFeeBankDates.bankCreditDate,
-      reasonCode: claimFeeBankDates.reasonCode,
-      decidedByActorId: claimFeeBankDates.decidedByActorId,
-      decidedByDisplay: claimFeeBankDates.decidedByDisplay,
-      decidedAt: claimFeeBankDates.decidedAt,
-    })
+    .select(FEE_BANK_DATE_RECORD_COLUMNS)
     .from(claimFeeBankDates)
     .where(
       and(
@@ -83,6 +85,24 @@ export async function getLiveFeeBankDate(db: Db, pariwarId: PariwarId, claimCase
     throw new Error(`fee-bank-date: expected at most one live record for claim ${claimCaseId}, got ${rows.length}`);
   }
   return rows[0] ?? null;
+}
+
+/**
+ * ⭐ Story 6.39d — ONE record of the claim by its id, superseded or not: what a membership check NAMES. A page that explains a recorded check reads this, or a
+ * later correction would change what the page says that check used.
+ */
+export async function getFeeBankDateRecord(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId, recordId: string): Promise<LiveFeeBankDate | null> {
+  const [row] = await db
+    .select(FEE_BANK_DATE_RECORD_COLUMNS)
+    .from(claimFeeBankDates)
+    .where(
+      and(
+        eq(claimFeeBankDates.pariwarId, pariwarId),
+        eq(claimFeeBankDates.claimCaseId, claimCaseId),
+        eq(claimFeeBankDates.recordId, recordId as ClaimFeeBankDateId),
+      ),
+    );
+  return row ?? null;
 }
 
 /** ⭐ Story 6.39d (DL4) — what a membership check does with the claim's live bank-date record. At most one of the two halves uses it. */
@@ -132,8 +152,9 @@ export function paymentsEnteredAfterLapseSql(key: { readonly pariwarId: SQL; rea
 }
 
 /**
- * ⭐ Story 6.39d (T12; F10) — a yearly fee was entered after the lapse a claim's LIVE check names, and nobody has recorded its bank date yet: the finance
- * officer should look before the check is recorded again. For a caller's own claim columns.
+ * ⭐ Story 6.39d (T12; F10; `2026-12-29-720`) — a yearly fee entered after the lapse a claim's LIVE check names has not been looked at: no live yearly-fee
+ * record answers THAT lapse and was made after the fee was entered. The finance officer should look before the check is recorded again. For a caller's own
+ * claim columns. {@link renewalEntryAwaitingBankDate} is the same rule for one row.
  */
 export function renewalAwaitsBankDateSql(claim: { readonly pariwarId: SQL; readonly claimCaseId: SQL }): SQL<boolean> {
   return sql<boolean>`(EXISTS (
@@ -145,13 +166,16 @@ export function renewalAwaitsBankDateSql(claim: { readonly pariwarId: SQL; reado
            pariwarId: sql`rab_c.pariwar_id`,
            memberId: sql`rab_c.deceased_member_id`,
            graceExpiredEventId: sql`rab_c.grace_expired_event_id`,
-         })})
-    ) AND NOT EXISTS (
-      SELECT 1 FROM claim_fee_bank_dates rab_b
-       WHERE rab_b.pariwar_id = ${claim.pariwarId}
-         AND rab_b.claim_case_id = ${claim.claimCaseId}
-         AND rab_b.superseded_at IS NULL
-         AND rab_b.payment_kind = 'renewal'
+         })}
+           AND NOT EXISTS (
+             SELECT 1 FROM claim_fee_bank_dates rab_b
+              WHERE rab_b.pariwar_id = rab_c.pariwar_id
+                AND rab_b.claim_case_id = rab_c.claim_case_id
+                AND rab_b.superseded_at IS NULL
+                AND rab_b.payment_kind = 'renewal'
+                AND rab_b.grace_expired_event_id = rab_c.grace_expired_event_id
+                AND rab_b.decided_at >= pal_r.paid_at
+           ))
     ))`;
 }
 
@@ -165,6 +189,24 @@ export interface PaymentEnteredAfterLapse {
 
 /** A family may try several times; more than this many is not a real case, and the read stays bounded. */
 const PAYMENTS_AFTER_LAPSE_CAP = 50;
+
+/**
+ * ⭐ `2026-12-29-720` — the NEWEST payment entered after THIS lapse, while no recorded bank date has looked at it; `null` once one has, or when there is none.
+ * "Looked at": the claim's live yearly-fee record answers the same lapse and was made after that payment was entered. Pure.
+ */
+export function renewalEntryAwaitingBankDate<T extends Pick<PaymentEnteredAfterLapse, 'paidAt'>>(
+  newest: T | undefined,
+  live: Pick<LiveFeeBankDate, 'paymentKind' | 'graceExpiredEventId' | 'decidedAt'> | null,
+  graceExpiredEventId: string,
+): T | null {
+  if (newest === undefined) return null;
+  const lookedAt =
+    live !== null &&
+    live.paymentKind === 'renewal' &&
+    live.graceExpiredEventId?.toLowerCase() === graceExpiredEventId.toLowerCase() &&
+    live.decidedAt.getTime() >= newest.paidAt.getTime();
+  return lookedAt ? null : newest;
+}
 
 /** ⭐ DL6 — the payments entered after a lapse, newest first ({@link paymentsEnteredAfterLapseSql}). */
 export async function readPaymentsEnteredAfterLapse(

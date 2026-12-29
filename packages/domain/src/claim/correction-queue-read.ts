@@ -112,7 +112,7 @@ export interface ClaimUnderCorrectionRow {
    */
   readonly lapseRecheck: boolean;
   /**
-   * ⭐ Story 6.39d (T12) — with `lapseRecheck`: a yearly fee was entered after the lapse and its bank date is not recorded yet, so the finance officer should
+   * ⭐ Story 6.39d (T12) — with `lapseRecheck`: a yearly fee was entered after the lapse and no recorded bank date has looked at it (`-720`), so the finance officer should
    * look BEFORE the check is recorded (a check recorded first says lapsed again, and cannot be sent back a second time — F10).
    */
   readonly lapseRecheckFeeEntered: boolean;

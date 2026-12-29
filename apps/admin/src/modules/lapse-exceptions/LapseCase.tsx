@@ -130,9 +130,9 @@ function CaseFacts({ c }: { c: LapseExceptionCaseResponse }): ReactElement {
           {t.case.bankDateRanOut(c.renewal_bank_date.bank_credit_date, c.renewal_bank_date.recorded_by_display, c.lapsed_on)}
         </p>
       ) : null}
-      {/* ⭐ Story 6.39d (T9, T9a) — a yearly fee was entered after the lapse and no bank date is recorded for it. ⛔ An act this viewer is not offered: T9 only with
+      {/* ⭐ Story 6.39d (T9, T9a) — a yearly fee was entered after the lapse and no recorded bank date has looked at it (`-720`). ⛔ An act this viewer is not offered: T9 only with
           "send the check back" among the answers, T9a only while something can be decided. */}
-      {c.renewal_entered_on !== null && c.renewal_bank_date === null && c.way !== null && (c.way === 'appeal' ? c.outcomes.includes('check_again') : c.outcomes.length > 0) ? (
+      {c.renewal_entered_on !== null && c.way !== null && (c.way === 'appeal' ? c.outcomes.includes('check_again') : c.outcomes.length > 0) ? (
         <p className="text-sm" data-testid="lapse-case-fee-entered">
           {t.case.feeEntered[c.way](c.renewal_entered_on)}
         </p>

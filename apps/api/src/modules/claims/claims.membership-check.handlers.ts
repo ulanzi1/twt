@@ -235,6 +235,9 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
       // ⭐ Story 6.39d — was a yearly fee entered after THIS lapse (T6)? The newest one's day.
       const enteredAfterLapse =
         lapsed === null ? [] : await claimDomain.readPaymentsEnteredAfterLapse(scopeTx.tx, pariwarId, claimRow.deceasedMemberId, lapsed.graceExpiredEventId);
+      // `2026-12-29-720` — only while no recorded bank date has looked at it.
+      const awaitingBankDate =
+        lapsed === null ? null : claimDomain.renewalEntryAwaitingBankDate(enteredAfterLapse[0], bank.renewal, lapsed.graceExpiredEventId);
       const lapseDateSource = lapse === null || lapseOutcome === null ? null : lapseDateSourceOf(lapse);
       const exceptionAllowedOn = counted?.decision === 'allowed' ? cycleCalendar.istDateOf(counted.decidedAt) : null;
 
@@ -295,7 +298,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         lapse_exception_allowed_on: exceptionAllowedOn,
         lapse_date_source: lapseDateSource,
         renewal_bank_date: consideredBankDateView(bank.renewal),
-        renewal_entered_on: enteredAfterLapse[0] ? cycleCalendar.istDateOf(enteredAfterLapse[0].paidAt) : null,
+        renewal_entered_on: awaitingBankDate === null ? null : cycleCalendar.istDateOf(awaitingBankDate.paidAt),
         lapse_recorded_on: lapse !== null && lapse.kind !== 'unreadable' ? (lapse.bank?.recordedLapsedOn ?? null) : null,
         identity_required: claimDomain.isIdentityCheckRequired(kyc),
         kyc_route: claimDomain.membershipCheckKycRoute(kyc),

@@ -306,11 +306,11 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
                   })}
                 </p>
               ) : null}
-              {/* ⭐ Story 6.39d (T6, T6a) — a yearly fee was entered after the lapse and its bank date is not recorded: the finance officer looks before anyone
+              {/* ⭐ Story 6.39d (T6, T6a) — a yearly fee was entered after the lapse and no recorded bank date has looked at it (`-720`): the finance officer looks before anyone
                   refuses. When the RECORDED check already says lapsed, a new one recorded too early cannot be sent back a second time. */}
               {preview.lapse_blocks_approval === true ? (
                 <p className="text-sm" data-testid="membership-check-lapse-note">
-                  {preview.renewal_entered_on === null || preview.renewal_bank_date !== null
+                  {preview.renewal_entered_on === null
                     ? t.lapseNote
                     : fill(recordedCheckSaysLapsed ? t.lapseFeeEnteredSecondRoundNote : t.lapseFeeEnteredNote, { date: preview.renewal_entered_on })}
                 </p>

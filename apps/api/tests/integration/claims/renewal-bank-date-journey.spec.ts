@@ -103,6 +103,67 @@ describe.skipIf(!hasDatabase)('Story 6.39d — a yearly fee entered after the de
     await W.voteAndCommit(pa, w);
   });
 
+  it('⭐ `-720` — a second number entered after a bank date that did not help is flagged: the check, the trustee\'s case and the queue say a fee is waiting', async () => {
+    const w = await W.world({ joined: 500, grace: 134, lapse: 44 });
+    const { da, op, trustee, fo } = await W.people(w);
+    const today = () => cycleCalendar.istDateOf(new Date());
+    await W.recordCheck(da, w);
+    const first = digits();
+    expect((await W.enter(da, w, first)).statusCode).toBe(201);
+    expect((await W.preview(da, w)).renewal_entered_on).toBe(today());
+    expect((await W.bankDate(fo, w, first, W.DEATH)).statusCode).toBe(201); // ON the day of death: it does not help
+    expect((await W.preview(da, w)).renewal_entered_on).toBeNull(); // looked at
+    expect(await W.recordCheck(da, w)).toMatchObject({ lapse_outcome: 'lapsed_within_90_days' });
+    expect((await W.deny(da, w)).statusCode).toBe(201);
+    expect((await W.appeal(op, w)).statusCode).toBe(201);
+    await W.clearLegalReview(w);
+    expect((await W.openCase(trustee, w)).renewal_entered_on).toBeNull();
+
+    const second = digits();
+    expect((await W.enter(trustee, w, second)).statusCode).toBe(201);
+    expect((await W.openCase(trustee, w)).renewal_entered_on).toBe(today()); // T9
+    await W.decide(trustee, w, 'check_again');
+    expect(await W.queued(da, w)).toMatchObject({ lapse_recheck: true, lapse_recheck_fee_entered: true }); // T12
+    expect((await W.preview(da, w)).renewal_entered_on).toBe(today()); // T6a
+
+    // Again a date that does not help, so the lapse stays and a `null` below can only mean "looked at".
+    expect((await W.bankDate(fo, w, second, W.DEATH)).statusCode).toBe(201);
+    expect(await W.queued(da, w)).toMatchObject({ lapse_recheck: true, lapse_recheck_fee_entered: false });
+    expect(await W.preview(da, w)).toMatchObject({ lapsed_on: W.before(44), renewal_entered_on: null });
+
+    // A record that answers ANOTHER lapse has not looked at this one (no route writes that pair without a second lapse, so the row is rewritten).
+    await W.rewrite(async (q) => {
+      await q('UPDATE claim_fee_bank_dates SET grace_expired_event_id = gen_random_uuid() WHERE claim_case_id = $1 AND superseded_at IS NULL', [w.claimCaseId]);
+    });
+    expect(await W.queued(da, w)).toMatchObject({ lapse_recheck_fee_entered: true });
+    expect((await W.preview(da, w)).renewal_entered_on).toBe(today());
+  });
+
+  it("⭐ AC7, Task 4.5 — a bank date corrected after an ALLOWED exception: the trustee's page keeps the check's own day, and the allowed one does no harm", async () => {
+    const w = await W.world({ joined: 900, grace: 534, lapse: 443 });
+    const { da, pa, op, trustee, fo } = await W.people(w);
+    await W.recordCheck(da, w);
+    expect((await W.deny(da, w)).statusCode).toBe(201);
+    expect((await W.appeal(op, w)).statusCode).toBe(201);
+    await W.clearLegalReview(w);
+    const reference = digits();
+    expect((await W.enter(trustee, w, reference)).statusCode).toBe(201);
+    await W.decide(trustee, w, 'check_again');
+    expect((await W.bankDate(fo, w, reference, W.before(500))).statusCode).toBe(201);
+    expect(await W.recordCheck(da, w)).toMatchObject({ lapse_outcome: 'lapsed_within_90_days' });
+    const shown = await W.preview(da, w);
+    await W.decide(trustee, w, 'allowed');
+
+    expect((await W.bankDate(fo, w, reference, W.before(100))).statusCode).toBe(201);
+    expect(await W.openCase(trustee, w)).toMatchObject({
+      lapse_outcome: 'lapsed_within_90_days', lapsed_on: ranOutOn(w.anchor, 2), days_from_lapse_to_death: shown.days_from_lapse_to_death,
+      renewal_bank_date: { record_id: shown.renewal_bank_date!.record_id, bank_credit_date: W.before(500) },
+    });
+    expect(await W.recordCheck(da, w)).toMatchObject({ lapse_outcome: 'not_lapsed' });
+    expect((await W.preview(da, w)).gate).toEqual({ passed: true, reason: null });
+    await W.voteAndCommit(pa, w);
+  });
+
   it("⭐ AC7 (`-719` Q1 A) — a trustee's counted \"no\" does not hold the SAME claim once the bank's date clears it", async () => {
     // The same claim: the trustee said no after a spent appeal; the money is then found.
     const w = await W.world({ joined: 500, grace: 134, lapse: 44 });

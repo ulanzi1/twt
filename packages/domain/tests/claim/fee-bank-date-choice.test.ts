@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { chooseFeeDate, considerBankDate, type LiveFeeBankDate } from '../../src/claim/fee-bank-date-read.js';
+import { chooseFeeDate, considerBankDate, renewalEntryAwaitingBankDate, type LiveFeeBankDate } from '../../src/claim/fee-bank-date-read.js';
 
 const RECEIPT = '11111111-1111-4111-8111-111111111111';
 const live = (over: Partial<LiveFeeBankDate> = {}): LiveFeeBankDate => ({
@@ -69,5 +69,31 @@ describe('considerBankDate — which half uses the live record, and which id the
     expect(considerBankDate(r, null)).toEqual({ token: r, joining: null, renewal: r });
     // Even one naming the joining payment (it cannot be written so) never reaches the fee half.
     expect(considerBankDate({ ...r, feeReceiptId: RECEIPT as never }, RECEIPT).joining).toBeNull();
+  });
+});
+
+describe('renewalEntryAwaitingBankDate (`-720` — a fee entered after the lapse that no recorded bank date has looked at)', () => {
+  const LAPSE_EVENT = 'abcdef44-4444-4444-8444-44444444444f';
+  const entry = { paidAt: new Date('2026-04-01T10:00:00Z') };
+  const renewal = (over: Partial<LiveFeeBankDate> = {}) => live({ paymentKind: 'renewal', graceExpiredEventId: LAPSE_EVENT, ...over });
+
+  it('nothing entered ⇒ nothing waits', () => {
+    expect(renewalEntryAwaitingBankDate(undefined, null, LAPSE_EVENT)).toBeNull();
+  });
+
+  it('it waits with no record, a joining record, a record for ANOTHER lapse, or one made BEFORE the fee was entered', () => {
+    for (const record of [
+      null,
+      live({ graceExpiredEventId: LAPSE_EVENT }), // only the kind differs
+      renewal({ graceExpiredEventId: '55555555-5555-4555-8555-555555555555' }),
+      renewal({ decidedAt: new Date(entry.paidAt.getTime() - 1) }),
+    ]) {
+      expect(renewalEntryAwaitingBankDate(entry, record, LAPSE_EVENT), JSON.stringify(record)).toBe(entry);
+    }
+  });
+
+  it('a record for this lapse made at or after the entry has looked at it — ids compared lower-cased', () => {
+    expect(renewalEntryAwaitingBankDate(entry, renewal({ decidedAt: entry.paidAt }), LAPSE_EVENT.toUpperCase())).toBeNull();
+    expect(renewalEntryAwaitingBankDate(entry, renewal({ decidedAt: new Date(entry.paidAt.getTime() + 1) }), LAPSE_EVENT)).toBeNull();
   });
 });

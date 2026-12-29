@@ -1106,7 +1106,7 @@ export const verifierConsoleEn = {
       "The Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}). The lapse still stands: the money came on or after the day of death.",
     lapseBankDateRanOut:
       "The Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}). The year it paid for, and the three months after it, ended before the death. The 90 days for an exception are counted from {lapsed}.",
-    // A yearly fee was entered after the lapse and nobody has recorded its bank date: these REPLACE `lapseNote`, whose words would have the claim refused first.
+    // A yearly fee was entered after the lapse and no recorded bank date has looked at it (`-720`): these REPLACE `lapseNote`, whose words would have the claim refused first.
     lapseFeeEnteredNote:
       "A yearly fee was entered on {date}, after the lapse. Record this check. Then ask the finance officer to look for it on the Trust's bank statement before anyone refuses the claim.",
     lapseFeeEnteredSecondRoundNote:

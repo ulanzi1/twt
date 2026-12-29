@@ -156,11 +156,10 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
       const check = lapseCase.liveCheck;
 
       const deathDate = await readDeathDate(db, pariwarId, claimCaseId, enc, request.log);
-      // ⭐ Story 6.39d — the yearly fee's bank date the live check CONSIDERED, and no other: one recorded since then belongs to the next check, and the page would
-      // show another day than the check the trustee decides on.
-      const liveRecord = check?.feeBankDateId == null ? null : await claim.getLiveFeeBankDate(db, pariwarId, claimCaseId);
-      const renewal =
-        liveRecord?.paymentKind === 'renewal' && liveRecord.recordId.toLowerCase() === check?.feeBankDateId?.toLowerCase() ? liveRecord : null;
+      // ⭐ Story 6.39d — the yearly fee's bank date the live check CONSIDERED, and no other, superseded or not: one recorded since then belongs to the next check,
+      // and the page would show another day than the check the trustee reads.
+      const considered = check?.feeBankDateId == null ? null : await claim.getFeeBankDateRecord(db, pariwarId, claimCaseId, check.feeBankDateId);
+      const renewal = considered?.paymentKind === 'renewal' ? considered : null;
       const lapse =
         deathDate.state === 'readable'
           ? await memberDomain.readLapseAtDeath(
@@ -174,6 +173,11 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
       const holding = await claim.readCheckHoldingAClaim(db, pariwarId, claimCaseId);
       const [enteredAfterLapse] =
         check?.graceExpiredEventId == null ? [] : await claim.readPaymentsEnteredAfterLapse(db, pariwarId, lapseCase.deceasedMemberId, check.graceExpiredEventId);
+      // `2026-12-29-720` — judged by the LIVE record: a correction recorded since the check has looked too.
+      const awaitingBankDate =
+        check?.graceExpiredEventId == null
+          ? null
+          : claim.renewalEntryAwaitingBankDate(enteredAfterLapse, await claim.getLiveFeeBankDate(db, pariwarId, claimCaseId), check.graceExpiredEventId);
       // The dates are shown only while they are the live check's own lapse; after a changed record they would describe another one.
       const lapsed = lapse?.kind === 'lapsed' && lapse.graceExpiredEventId === check?.graceExpiredEventId ? lapse : null;
 
@@ -208,7 +212,7 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
         lapsed_on: lapsed?.lapsedOn ?? null,
         days_from_lapse_to_death: lapsed?.daysFromLapseToDeath ?? null,
         renewal_bank_date: consideredBankDateView(renewal),
-        renewal_entered_on: enteredAfterLapse === undefined ? null : cycleCalendar.istDateOf(enteredAfterLapse.paidAt),
+        renewal_entered_on: awaitingBankDate === null ? null : cycleCalendar.istDateOf(awaitingBankDate.paidAt),
         // The writer's own conditions (`renewal-reference-persist.ts`), and only on a case this trustee may decide (DL9).
         can_enter_renewal_reference: lapseCase.way !== null && !hadAPart && live && holding !== null && !holding.feeBlocks && holding.lapseHolds,
         claimant_name:

@@ -66,6 +66,8 @@ export interface HelplineConsoleShellProps {
    */
   bankSlot?: ReactNode;
   bankRecorded?: boolean;
+  /** Story 6.41 — the check of our records before filing. Shown only while nothing is filed; ⛔ part of the submit gate (AC8). */
+  prefileSlot?: ReactNode;
 }
 
 export function HelplineConsoleShell(props: HelplineConsoleShellProps): ReactElement {
@@ -94,6 +96,7 @@ export function HelplineConsoleShell(props: HelplineConsoleShellProps): ReactEle
     onEscalate,
     bankSlot,
     bankRecorded = false,
+    prefileSlot,
   } = props;
 
   // THE GATE (AC2): identity read-back confirmed + a member selected + an explicit relationship
@@ -183,6 +186,8 @@ export function HelplineConsoleShell(props: HelplineConsoleShellProps): ReactEle
                   ))}
                 </select>
               </div>
+
+              {result === null ? prefileSlot : null}
 
               {/* Step-up panel (the operator's own admin step-up — surfaced when the route asked for it).
                 *

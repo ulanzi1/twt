@@ -45,6 +45,7 @@ import { HelplineClaimContact } from './HelplineClaimContact.js';
 import { HelplineConsoleShell, type HelplineIntakeResult } from './HelplineConsoleShell.js';
 import { HelplineNomineeCorrection } from './HelplineNomineeCorrection.js';
 import { HelplinePeerRequests } from './HelplinePeerRequests.js';
+import { HelplinePrefileCheck } from './HelplinePrefileCheck.js';
 import { readBackScript, resolveEn } from './i18n-en.js';
 import { RefileConfirmationCard, RefileHeldCard } from '../correction-closure/RefileConfirmationCard.js';
 
@@ -419,6 +420,13 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
         onAddNomineeCorrection={(n) => setNomineeCorrections((prev) => [...prev, n])}
         relationship={relationship}
         onRelationshipChange={setRelationship}
+        // Story 6.41 — mounted only for a member whose read-back is confirmed, and fresh for each: a change of member, a new search or an unconfirmed
+        // read-back takes everything typed, sent and told with it. ⛔ `NAME_FALLBACK`: with no name on record only the general line is read (AC7).
+        prefileSlot={
+          selected !== null && identityConfirmed ? (
+            <HelplinePrefileCheck key={selected.memberId} pariwarId={pariwarId} memberId={selected.memberId} memberName={selected.name?.trim() || null} />
+          ) : null
+        }
         onSubmit={submitIntake}
         submitPending={intake.isPending}
         submitError={

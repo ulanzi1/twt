@@ -74,6 +74,9 @@ export function AppealStatusCard({ status, onFileAppeal, filing, fileError }: Ap
         <Paragraph testID="appeal-helpline-line">{t('appeal.eligible')}</Paragraph>
       ) : null}
 
+      {/* ⭐ Story 6.41 (`2026-12-28-698` item 2) — why it was refused stays while the review is going on; the review line stands below it. */}
+      {view.reasonKey ? <Paragraph testID="appeal-reason-line">{t(view.reasonKey)}</Paragraph> : null}
+
       {view.statusKey ? (
         <Paragraph testID="appeal-status-line">{t(view.statusKey)}</Paragraph>
       ) : null}

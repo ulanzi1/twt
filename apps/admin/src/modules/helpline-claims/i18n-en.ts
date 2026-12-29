@@ -203,6 +203,37 @@ const EN: Record<string, string> = {
   'helpline.appeal.filed': 'The appeal was filed. It is now under appeal.',
   'helpline.appeal.refusal.time_limit_passed': 'The time to appeal this refusal has ended — it can no longer be appealed.',
   'helpline.appeal.refusal.generic': 'The appeal could not be filed just now.',
+  // ⭐ Story 6.41 (`2026-12-30-726` item 18) — the helpline's code: the staff sentences. What is READ to a family is the shared `claim` namespace's (`familyLine`).
+  'helpline.code.read': 'Read to the caller',
+  'helpline.code.toTell': 'To tell the reason, send a code to the person who made the request.',
+  'helpline.code.toTellBeforeFiling': 'To say what it is, send a code to the nominee.',
+  'helpline.code.language': 'Language of the text',
+  'helpline.code.language.hi': 'Hindi',
+  'helpline.code.language.en': 'English',
+  'helpline.code.send': 'Send a code',
+  'helpline.code.sending': 'Sending…',
+  'helpline.code.sendAgain': 'Send a new code',
+  'helpline.code.sent': 'Sent to the number ending {last4}. Do not read this number out.',
+  'helpline.code.nobody.refusal': 'No code can be sent for this request. Read the short line.',
+  'helpline.code.nobody.prefile': 'No code can be sent for this request. Read only the line above.',
+  'helpline.code.field': 'Code the caller reads out',
+  'helpline.code.check': 'Check the code',
+  'helpline.code.checking': 'Checking…',
+  'helpline.code.wrong': 'That code is not right, or it is no longer valid.',
+  'helpline.code.sixDigits': 'The code has six digits.',
+  'helpline.code.notAvailable.refusal': 'Codes cannot be sent just now. Read the short line.',
+  'helpline.code.notAvailable.prefile': 'Codes cannot be sent just now. Read only the line above.',
+  'helpline.code.sendFailed': 'The code could not be sent. Try again.',
+  'helpline.code.tooMany': 'Too many codes or tries for this request. Wait 15 minutes, then try again.',
+  'helpline.code.checkFailed': 'That could not be checked just now. Try again.',
+  'helpline.code.noReason': 'No reason is given for this kind of refusal.',
+  'helpline.prefile.heading': 'Before you file',
+  'helpline.prefile.intro': 'Ask for the date of death, then check our records before you file.',
+  'helpline.prefile.date': 'Date of death',
+  'helpline.prefile.check': 'Check our records',
+  'helpline.prefile.checked': 'Checked for a death on {date}.',
+  'helpline.prefile.nothing': 'There is nothing to read out. You can file now.',
+  'helpline.prefile.future': 'The date of death is after today. Check it with the caller.',
   // ⭐ Story 6.22 (DL5, DL10 (ii)) — the helpline FLAGS a claim that may be about a member who is alive.
   'helpline.fraud.heading': 'Someone says this member is alive',
   'helpline.fraud.intro':
@@ -367,6 +398,17 @@ export function appealReadBack(kind: 'until' | 'ended', date: string): { en: str
     en: t(key, { date }, { locale: 'en', namespace: 'claim' }),
     hi: t(key, { date }, { locale: 'hi', namespace: 'claim' }),
   };
+}
+
+/** One line the operator reads out, in both languages. */
+export interface SpokenLine {
+  readonly en: string;
+  readonly hi: string;
+}
+
+/** ⭐ Story 6.41 — a line of the shared `claim` namespace (the family's words, the Panel's), in English AND Hindi. */
+export function familyLine(key: string, params?: Record<string, string>): SpokenLine {
+  return { en: t(key, params, { locale: 'en', namespace: 'claim' }), hi: t(key, params, { locale: 'hi', namespace: 'claim' }) };
 }
 
 /** Story 6.21b (D5) — the pick-a-claim radio label, mirroring the nominee-correction `claimOption` precedent. */

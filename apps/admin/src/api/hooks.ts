@@ -3159,6 +3159,34 @@ export function useInitiateAppealOnBehalf(pariwarId: string, memberId: string | 
   });
 }
 
+/**
+ * Story 6.41 — one call of the helpline's code. The answer goes to the CALLER only (`mutateAsync`), ⛔ a cache: what a family is told belongs to one claim on
+ * one screen (DL5), so ⛔ garbage-collection delay either (`gcTime: 0` — the variables hold the code).
+ * `networkMode: 'always'` — by default a call made offline is held, silently, and sent when the connection returns: a second text to a grieving family.
+ */
+function useHelplineCodeCall<Vars, Result>(call: (vars: Vars) => Promise<Result>) {
+  return useMutation({ mutationFn: call, networkMode: 'always', gcTime: 0, retry: false }).mutateAsync;
+}
+
+/** The refusal's reason, after the claimant's code. `stale` — the claim moved on: read the member's list again. */
+export function useRefusalReasonCode(pariwarId: string, memberId: string, claimCaseId: string) {
+  const qc = useQueryClient();
+  return {
+    send: useHelplineCodeCall((locale: Parameters<typeof api.sendRefusalReasonCode>[2]) => api.sendRefusalReasonCode(pariwarId, claimCaseId, locale)),
+    verify: useHelplineCodeCall((code: string) => api.verifyRefusalReasonCode(pariwarId, claimCaseId, code)),
+    stale: () => void qc.invalidateQueries({ queryKey: helplineAppealClaimsKey(pariwarId, memberId) }),
+  };
+}
+
+/** The check before a family files, and the nominee's code. */
+export function usePrefileCheck(pariwarId: string, memberId: string) {
+  return {
+    check: useHelplineCodeCall((date: string) => api.checkBeforeFiling(pariwarId, memberId, date)),
+    send: useHelplineCodeCall((v: { date: string; locale: Parameters<typeof api.sendPrefileCode>[3] }) => api.sendPrefileCode(pariwarId, memberId, v.date, v.locale)),
+    verify: useHelplineCodeCall((v: { date: string; code: string }) => api.verifyPrefileCode(pariwarId, memberId, v.date, v.code)),
+  };
+}
+
 /** Send a replacement death certificate on the family's behalf. Invalidates the claims-for-member
  *  list on EVERY settle — a success (the fresh status) AND a refusal: a 409 means the server's status
  *  moved on since the list was read (the family's own upload landed, or the claim left the window), and

@@ -29,11 +29,31 @@ describe('deriveAppealView (AC7)', () => {
     // Even were the server's `can_initiate` / `appeal_exhausted` true, the closure wins (the `closed_no_response`
     // precedent, same isolation): the guard must be `appeal_status`-keyed, ⛔ never riding only on those fields.
     const v = deriveAppealView({ ...base, claim_state: 'closed', appeal_status: 'closed', current_stage: '1', can_initiate: true, appeal_exhausted: true })
-    expect(v).toEqual({ showFileAffordance: false, showHelplineAppeal: false, eligibleKey: 'appeal.eligible', statusKey: null, showReversed: false, showExhausted: false, showExternalRemedy: false })
+    expect(v).toEqual({ showFileAffordance: false, showHelplineAppeal: false, eligibleKey: 'appeal.eligible', statusKey: null, reasonKey: null, showReversed: false, showExhausted: false, showExternalRemedy: false })
   })
 
   // ⭐ Story 6.40 AC3 (`2026-12-15-592` item 2, DL2 (iv)) — a still-initiable refusal whose appeal is filed through the helpline:
   // the "you can ask" line and the card's helpline CTA, ⛔ the button (⛔ `showFileAffordance` — it also carries "no time limit").
+  it('⭐ Story 6.41 AC4 (`2026-12-28-698` Q2 B) — while a review is OPEN the told reason stays, at every stage; ⛔ once decided, ⛔ before one, ⛔ without a told reason', () => {
+    for (const [refusal_reason, reasonKey] of [
+      ['not_a_member_when_died', 'appeal.reason_not_member'],
+      ['not_through_joining_wait', 'appeal.reason_within_wait'],
+      ['membership_had_lapsed', 'appeal.reason_lapsed'],
+      ['membership_had_lapsed_within_90', 'appeal.reason_lapsed'],
+    ] as const) {
+      for (const current_stage of ['1', '2', '3'] as const) {
+        const open = { ...base, claim_state: `appeal_stage_${current_stage}`, appeal_status: 'open' as const, current_stage, refusal_reason }
+        expect(deriveAppealView(open)).toMatchObject({ reasonKey, statusKey: `appeal.status_stage${current_stage}`, showFileAffordance: false })
+        expect(deriveAppealView({ ...open, refusal_reason: null })).toMatchObject({ reasonKey: null, statusKey: `appeal.status_stage${current_stage}` })
+      }
+      expect(deriveAppealView({ ...base, can_initiate: true, refusal_reason }).reasonKey, 'before a review').toBeNull()
+      expect(deriveAppealView({ ...base, appeal_status: 'upheld_final', current_stage: '3', appeal_exhausted: true, refusal_reason }).reasonKey, 'a final no').toBeNull()
+      // A won review, the claim still being looked at: the review line shows (`-698` Q4 A), ⛔ the old reason.
+      const won = deriveAppealView({ ...base, claim_state: 'reversed', appeal_status: 'reversed', being_reviewed_again: true, refusal_reason })
+      expect(won).toMatchObject({ statusKey: 'appeal.status_stage1', reasonKey: null })
+    }
+  })
+
   it('⭐ Story 6.40 — `appeal_via_helpline` shows the helpline appeal, NEVER the file affordance', () => {
     const v = deriveAppealView({ ...base, can_initiate: false, appeal_via_helpline: true })
     expect(v).toMatchObject({ showHelplineAppeal: true, showFileAffordance: false, eligibleKey: 'appeal.eligible', statusKey: null })

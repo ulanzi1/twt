@@ -19,7 +19,8 @@ export interface MemberAppealStatus {
   closed_no_response: boolean
   /** ⭐ Story 6.39 (`2026-11-21-473` Q3 B) and ⭐ Story 6.39b (`-527` Q3 A) — the reason a family is told: a refusal for a
    *  fee ⛔ paid before the death, or for a death within the joining wait; ⭐ Story 6.39c (`2026-12-26-656` W1 B) — or for a membership that
-   *  had lapsed before the death, over or within 90 days before it; `null` for every other refusal. */
+   *  had lapsed before the death, over or within 90 days before it; `null` for every other refusal.
+   *  ⭐ Story 6.41 (`2026-12-28-698` item 2) — also while the review is going on (`appeal_status: 'open'`). */
   refusal_reason: 'not_a_member_when_died' | 'not_through_joining_wait' | 'membership_had_lapsed' | 'membership_had_lapsed_within_90' | null
   /** ⭐ `2026-12-26-669`, `2026-12-27-672` — the appeal was won but the claim is ⛔ good news yet: a lapse check was sent back, or a lapse still stands. */
   being_reviewed_again: boolean
@@ -34,6 +35,19 @@ export const REFUSED_WITHIN_WAIT_KEY = 'appeal.refused_within_wait'
  *  (`2026-12-26-656` item 13, approved word for word). */
 export const REFUSED_LAPSED_KEY = 'appeal.refused_lapsed'
 export const REFUSED_LAPSED_WITHIN_90_KEY = 'appeal.refused_lapsed_within_90'
+
+/** ⭐ Story 6.41 — the FIRST SENTENCE of each line above, shown over the stage line while a review is going on (both lapse lines start the same). */
+export const REASON_NOT_MEMBER_KEY = 'appeal.reason_not_member'
+export const REASON_WITHIN_WAIT_KEY = 'appeal.reason_within_wait'
+export const REASON_LAPSED_KEY = 'appeal.reason_lapsed'
+type ReasonKey = typeof REASON_NOT_MEMBER_KEY | typeof REASON_WITHIN_WAIT_KEY | typeof REASON_LAPSED_KEY
+
+const REASON_KEY: Record<NonNullable<MemberAppealStatus['refusal_reason']>, ReasonKey> = {
+  not_a_member_when_died: REASON_NOT_MEMBER_KEY,
+  not_through_joining_wait: REASON_WITHIN_WAIT_KEY,
+  membership_had_lapsed: REASON_LAPSED_KEY,
+  membership_had_lapsed_within_90: REASON_LAPSED_KEY,
+}
 
 /** What the card should show, as bounded, testable flags + copy keys (resolved via useClaimT in the card). */
 export interface AppealView {
@@ -52,6 +66,9 @@ export interface AppealView {
     | typeof REFUSED_LAPSED_WITHIN_90_KEY
   /** Show the in-progress status line + its copy key ('appeal.status_stage1|2|3'). */
   statusKey: string | null
+  /** ⭐ Story 6.41 (`2026-12-28-698` item 2, Q2 B) — *"The reason stays"*: the told reason's first sentence, above the stage line of an OPEN review. `null`
+   *  for a refusal with no told reason, and once the review is decided (⛔ over the review line of a won appeal still being looked at). */
+  reasonKey: ReasonKey | null
   /** Show the reversed-outcome message — ⛔ once the claim was refused again or closed since (Story 6.39c). */
   showReversed: boolean
   /** Show the exhausted (Stage-3 uphold) outcome, or ⭐ Story 6.39c (`2026-12-26-656` item 14) a claim refused AGAIN after its won appeal — the external-remedy disclosure is surfaced with it. */
@@ -94,11 +111,13 @@ export function deriveAppealView(status: MemberAppealStatus): AppealView {
   const showExhausted = (status.appeal_exhausted || refusedAgain) && notClosed
   // ⭐ Story 6.40 — the helpline route wins over the button (defensively: the server already sends `can_initiate: false`).
   const showHelplineAppeal = status.appeal_via_helpline === true && notClosed
+  const statusKey = sentBack ? STAGE_STATUS_KEY['1'] : status.appeal_status === 'open' && status.current_stage ? STAGE_STATUS_KEY[status.current_stage] : null
   return {
     showFileAffordance: status.can_initiate && notClosed && !showHelplineAppeal,
     showHelplineAppeal,
     eligibleKey: eligibleKeyOf(status),
-    statusKey: sentBack ? STAGE_STATUS_KEY['1'] : status.appeal_status === 'open' && status.current_stage ? STAGE_STATUS_KEY[status.current_stage] : null,
+    statusKey,
+    reasonKey: status.appeal_status === 'open' && statusKey !== null && status.refusal_reason !== null ? REASON_KEY[status.refusal_reason] : null,
     showReversed,
     showExhausted,
     showExternalRemedy: showExhausted,

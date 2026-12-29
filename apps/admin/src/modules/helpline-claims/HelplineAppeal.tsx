@@ -6,7 +6,8 @@
 // The list is the SELECTED member's refused claims; each says whether it can be appealed NOW — judged by the initiation
 // guard itself on the server (`listHelplineAppealEligibility`), so this card can ⛔ never offer an appeal the route
 // refuses. A refusal on suspicion of a post-death nominee change carries its 90-day date ("until" / "ended on"); any
-// other refusal has ⛔ no time limit (6.16 D-E). ⛔ No name, ⛔ no note, ⛔ no reason is shown.
+// other refusal has ⛔ no time limit (6.16 D-E). ⛔ No name, ⛔ no note is shown.
+// ⭐ Story 6.41 — what to READ to the caller stands under each claim (`<RefusalLines>`): the reason only after the claimant's code.
 //
 // ⚠ DELIBERATE — the read-back gate is CLIENT-SIDE ONLY (the D5 precedent `<HelplineCertificateReplacement>` records).
 
@@ -16,6 +17,7 @@ import { ApiError } from '../../api/client.js';
 import { useHelplineAppealClaims, useInitiateAppealOnBehalf } from '../../api/hooks.js';
 import { formatIst } from '../claim-verification/NomineeDeclarationPanel.js';
 import { closedClaimStateLabel } from '../claim-verification/i18n-en.js';
+import { RefusalLines } from './RefusalLines.js';
 import { appealReadBack, certificateClaimOption, resolveEn } from './i18n-en.js';
 
 /** A filing refusal in words — ⛔ never a raw code. */
@@ -118,6 +120,8 @@ export function HelplineAppeal({
                   <p lang="hi">{readBack.hi}</p>
                 </div>
               ) : null}
+              {/* ⭐ Story 6.41 — keyed by the claim: what was told for one claim ⛔ outlives it on screen. */}
+              <RefusalLines key={c.claim_case_id} pariwarId={pariwarId} memberId={listQ.data!.member_id} claim={c} />
               {c.eligibility === 'can_appeal' ? (
                 <button
                   type="button"

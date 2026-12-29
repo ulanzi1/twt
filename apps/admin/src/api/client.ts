@@ -385,7 +385,12 @@ import {
   type NomineeDeterminationRequest,
   DeathCertificateHelplineClaimsResponse,
   HelplineAppealClaimsResponse,
+  HelplineCodeSendResponse,
+  type HelplineCodeLocale,
   InitiateAppealResponse,
+  PrefileCheckResponse,
+  PrefileVerifyResponse,
+  RefusalReasonVerifyResponse,
   DeathCertificateHistoryResponse,
   DeathCertificateReviewWriteResponse,
   type FraudFindingRequest,
@@ -2567,6 +2572,31 @@ export function initiateAppealOnBehalf(pariwarId: string, claimCaseId: string) {
     method: 'POST',
     body: JSON.stringify({}),
   });
+}
+
+// ── Story 6.41 — the helpline's code (`claim.file`): the reason after a refusal, and the check before a family files ──
+// ⛔ A date or a code in a URL: both go in the body.
+const postJson = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+const prefileBase = (pariwarId: string, memberId: string): string =>
+  `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/members/${encodeURIComponent(memberId)}/prefile-check`;
+
+/** A code to the claimant now on file. `sent: false` — nobody can be sent one. */
+export function sendRefusalReasonCode(pariwarId: string, claimCaseId: string, locale: HelplineCodeLocale) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/refusal-reason/code`, HelplineCodeSendResponse, postJson({ locale }));
+}
+export function verifyRefusalReasonCode(pariwarId: string, claimCaseId: string, code: string) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/refusal-reason/verify`, RefusalReasonVerifyResponse, postJson({ code }));
+}
+/** What the records show for a death on `dateOfDeath`: whether something needs checking, ⛔ what. */
+export function checkBeforeFiling(pariwarId: string, memberId: string, dateOfDeath: string) {
+  return apiFetch(prefileBase(pariwarId, memberId), PrefileCheckResponse, postJson({ date_of_death: dateOfDeath }));
+}
+/** A code to the member's nominee. */
+export function sendPrefileCode(pariwarId: string, memberId: string, dateOfDeath: string, locale: HelplineCodeLocale) {
+  return apiFetch(`${prefileBase(pariwarId, memberId)}/code`, HelplineCodeSendResponse, postJson({ date_of_death: dateOfDeath, locale }));
+}
+export function verifyPrefileCode(pariwarId: string, memberId: string, dateOfDeath: string, code: string) {
+  return apiFetch(`${prefileBase(pariwarId, memberId)}/verify`, PrefileVerifyResponse, postJson({ date_of_death: dateOfDeath, code }));
 }
 
 /**

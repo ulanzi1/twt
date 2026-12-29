@@ -262,13 +262,39 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
       expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
     })
 
-    it(`[${locale}] an open appeal shows the stage line and ⛔ refusal line`, async () => {
+    // ⭐ Story 6.41 (`2026-12-28-698` Q2 B) REVERSES what stood here ("⛔ refusal line"): the reason stays until the review is decided.
+    it(`[${locale}] an open appeal shows WHY it was refused, then the stage line — the reason's first sentence only, ⛔ "you can ask again"`, async () => {
       mock.locale = locale
-      mock.getAppealStatus.mockResolvedValue({ ...OPEN, refusal_reason: 'not_a_member_when_died' })
+      for (const [refusal_reason, reason, whole] of [
+        ['not_a_member_when_died', 'appeal.reason_not_member', 'appeal.refused_not_member'],
+        ['not_through_joining_wait', 'appeal.reason_within_wait', 'appeal.refused_within_wait'],
+        ['membership_had_lapsed', 'appeal.reason_lapsed', 'appeal.refused_lapsed'],
+        ['membership_had_lapsed_within_90', 'appeal.reason_lapsed', 'appeal.refused_lapsed_within_90'],
+      ] as const) {
+        mock.getAppealStatus.mockResolvedValue({ ...OPEN, refusal_reason })
+        app()
+        await waitFor(() => expect(card()).not.toBeNull())
+        const why = inCard().getByTestId('appeal-reason-line')
+        const stage = inCard().getByTestId('appeal-status-line')
+        expect(why.textContent).toBe(claimT(reason, locale))
+        expect(claimT(whole, locale).startsWith(why.textContent!)).toBe(true)
+        expect(stage.textContent).toBe(claimT('appeal.status_stage1', locale))
+        expect(why.compareDocumentPosition(stage) & Node.DOCUMENT_POSITION_FOLLOWING, 'the reason stands ABOVE').toBeTruthy()
+        expect(screen.queryByText(claimT(whole, locale))).toBeNull()
+        expect(screen.queryByTestId('appeal-eligible-line')).toBeNull()
+        expect(screen.queryByTestId('appeal-file-button')).toBeNull()
+        cleanup()
+        client.clear()
+      }
+    })
+
+    it(`[${locale}] an open appeal of a refusal with ⛔ told reason shows the stage line only`, async () => {
+      mock.locale = locale
+      mock.getAppealStatus.mockResolvedValue({ ...OPEN, refusal_reason: null })
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       expect(inCard().getByTestId('appeal-status-line').textContent).toBe(claimT('appeal.status_stage1', locale))
-      expect(screen.queryByText(claimT('appeal.refused_not_member', locale))).toBeNull()
+      expect(screen.queryByTestId('appeal-reason-line')).toBeNull()
       expect(screen.queryByTestId('appeal-eligible-line')).toBeNull()
       expect(screen.queryByTestId('appeal-file-button')).toBeNull()
     })

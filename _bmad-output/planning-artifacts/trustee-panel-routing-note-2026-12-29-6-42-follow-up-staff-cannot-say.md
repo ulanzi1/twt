@@ -1,5 +1,7 @@
 # Trustee Panel — a follow-up: the text you told us to hold may never be sent
 
+> **Status: RULED — relayed by BigDev 2026-12-29, Decision `2026-12-29-717` (Trustee-ratified, DR + KB): B.** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, recorded 2026-12-29** (*"note sent"*; channel and time not recorded), as committed at `f83128b3c`. **⛔ NOT RULED yet.** The question, options and suggestion are frozen from here. Sent before the commit was made; the file was not changed between. The evidence was run at writing and when the sending was recorded: all as stated. The original status follows, unedited.
 >
 > **Status: WRITTEN 2026-12-29; ⛔ NOT sent, ⛔ NOT ruled.** A follow-up to the note you ruled today (`2026-12-29-716`), on its second answer only. The other two answers stand. The words of no text change.
@@ -10,9 +12,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-29, Decision `2026-12-29-717` (Trustee-ratified, DR + KB)
 >
-> Nothing is recorded here yet.
+> Verbatim: *"by DR and KB / Q1 B"*
+>
+> Our suggestion, as put. It is a separate piece of work (row `6-45`); until it lands the text waits.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

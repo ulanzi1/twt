@@ -3,7 +3,7 @@ baseline_commit: 3dc7b5ffe
 ---
 # Story 6.42: A Family Is Told That There Is an Answer on Its Request
 
-Status: in-progress
+Status: review
 
 <!-- v1.0 - 2026-12-29 by bmad-create-story; v1.1 - 2026-12-29 validated (bmad-create-story validate). Worktree `.claude/worktrees/6-42-answer-text`, branch
 `story/6-42-family-is-told-the-outcome-of-its-appeal` (its upstream is origin/main: push with an explicit refspec), on `main` = `3dc7b5ffe`.
@@ -273,12 +273,19 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 
 ### Debug Log References
 
+- 2026-12-29, live database (PostgreSQL 16.16, own container): domain 716 files, 11,236 passed, 1 skipped; jobs 126 files, 2,813 passed. Without a database: API 1,827 passed (its live specs skipped, ⛔ run here); every other package green. Lint and typecheck 42 of 42; 28 root gates' checks green (25 with their own tests; the three field-worker ones, the check only) and six turbo gates. ⛔ Run: `expo-config`, the two determinism replays, the API's live specs, the browser jobs (all in the full run after the review).
+
 ### Completion Notes List
 
 - 2026-12-29 (create-story): story written from the code and the rulings; no test run.
 - 2026-12-29 (validate): checked against the code, the rulings and the other branches; no test run.
 - 2026-12-29 (dev, Task 0): stacked on 13.9's tip `46cbe454b` (PR #437 open). BigDev's answers are `2026-12-29-711` (DL1–DL15 as proposed, DL7's gap to `deferred-work.md`, PQ2's A and PQ1's B as the interim, the text waits for Row 69 and row `6-41`). The Panel note is `trustee-panel-routing-note-2026-12-29-6-42-who-gets-the-answer-text.md`, SENT from `ec22c0ba1`.
 - 2026-12-29 (dev): the Panel RULED that note the same day, `2026-12-29-712` (Trustee-ratified, DR + KB): PQ1 = **B**, PQ2 = **A**. Both are what DL5 and DL6 build; no question is open.
+- 2026-12-29 (dev, Tasks 1–7): **built.** One SQL expression (`answerKindSql`, `packages/domain/src/claim/answer-notice.ts`) says what an answer is; the selector, the locked re-check and "a later answer" all read it. No decision writer was edited. Table `claim_answer_notices` (migration `0266`), delivery kind `an`, templates 29 and 30 on the DLT sheet, the 10:00 IST sweep and its child, the shared name helper `claim-sms-deceased-name.ts`.
+- Choices made while building, inside the DLs: (1) every `no_target` alarms once, the agreement one included (AC6 names no alarm; a contact record always has an agreement, so it is rare and it is the only trace of DL7's gap); (2) `configSet`, `helplineGap` and `sampleIds` are exported from `claim-suspicion-notices.ts` and used by both jobs, ⛔ copied; (3) the answer text's modules joined the existing no-decision fence instead of a second copy of it; (4) the give-up uses the suspicion notices' cutoff and lease constants.
+- Guards: 27 switched off one at a time in isolated copies with their own databases, each seen red, with green controls: every exclusion, DL5's four arms, both agreement checks, each successor rule, the `attempting` selection, the pair cursor, the lease, DL14's check and its order before the config, both holds, the pre-flight, both locales, the held give-up, the UNIQUE. Two survived the first pass (the lease; DL5's state arm) and got a test each.
+- Rebased onto `main` `aac556bb4` after 13.9 landed: the code is byte-identical to the tree that was tested. The note was sent from `ec22c0ba1`, which is `0d234bd69` since the rebase (same content).
+- **Not done here:** Task 6.3 (the appeal README's dated line) is owed at landing; the full `ci:local` run comes once, after the code review; nothing is pushed. The text stays held until roster Row 82 closes.
 
 ### File List
 
@@ -336,3 +343,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 |---|---|---|
 | 2026-12-29 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL13 proposed; PQ1 open |
 | 2026-12-29 | 1.1 | Validated, BigDev *"all"*. Both successor rules (DL6); only approvals judged again, refusals and review answers sent even if closed (DL5, was: any closed claim skipped; PQ1's built option now B); `attempting` rows always re-selected, with `recheck` details; pre-flight hold; DL14 (one skip row for a suspicion refusal) and DL15 (R9 re-approval) added; DL7's cost; numbers (templates 29/30, migration 0266, ledger 29k/29l) and build after 13.9; DLT sheet, fences, runbook, go-live items 5 and 6; wording. The edits were re-read by a second reader: DL14's row is now written by the sweep before any config check (as first written it would never have been saved); PQ2 (the successor) added |
+| 2026-12-29 | 2.0 | Built: `in-progress` → `review`. `-711` (DL1–DL15 as proposed), `-712` (the Panel: PQ1 B, PQ2 A). Task 6.3 owed at landing |

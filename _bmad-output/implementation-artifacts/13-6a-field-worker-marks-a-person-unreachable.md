@@ -63,7 +63,7 @@ Every PQ default is the narrow side: it shows nobody anything new. The build can
 
 ### The Panel questions
 
-They are in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (WRITTEN, ⛔ sent), with the options and their costs. The note is the text; ⛔ a second copy here. We suggest A to
+They are in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (SENT 2026-12-29, ⛔ ruled), with the options and their costs. The note is the text; ⛔ a second copy here. We suggest A to
 all five. PQ1–PQ5 are its Q1–Q5. PQ5 is a CONFIRM: `-578` Q1 A already says a worker's pay *"never depends on what the member does after joining"*, so B would supersede part of it.
 
 The Hindi of the note's one worker line (`people.reach_looked`) is approved: BigDev, 2026-12-29, *"Hindi is fine"*. The other Hindi below is still a draft: BigDev reads it before Task 4.
@@ -150,7 +150,7 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
         Story 13.9 has LANDED (F13). 6.39d (unlanded) holds a migration and a catalog version: check whether it has landed.
   - [x] 0.2 (all A) Ask BigDev QE1–QE8. If any answer is not A, re-read the whole story for sentences describing A.
   - [x] 0.3 (`2026-12-29-721`) Author-commit, ALONE. It names the FR-53 variance (the "disable attribution" arm ⛔ built).
-  - [ ] 0.4 (WRITTEN 2026-12-29, ⛔ sent) The Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1–PQ5), ALONE. BigDev sends it. ⛔ record it as sent before they say so.
+  - [x] 0.4 (SENT 2026-12-29, ⛔ ruled; Task 6 waits for Q2) The Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1–PQ5), ALONE. BigDev sends it. ⛔ record it as sent before they say so.
   - [x] 0.5 (Row 83; `13.6a-D1`–`D5`) Records: the roster row; a dated line on Row 64 and Row 48 (i); epics 13.6a and PRD FR-53 annotations (⛔ rewrite); a `deferred-work.md` item per thing left (below).
 - [ ] **Task 1 — the store (AC1, AC3, AC8; I6)**
   - [ ] 1.1 Migration (hand-written, ⛔ `db:generate`): `UNIQUE (pariwar_id, attribution_id)` on `member_attribution`, then `field_worker_reach_checks` — `check_id` uuid PK, `pariwar_id`,
@@ -294,3 +294,4 @@ say "check" or "ask", never "report".
 | v1.0 | 2026-12-26 | Created by `bmad-create-story 13.6a` on its own worktree at `7afcfc473`. Found: an officer sees a member's full number only to arrange an identity check, so "an officer looks" has no means today (PQ2). Five Panel questions and eight build decisions, all OPEN. ⛔ Panel note written, ⛔ decision, ⛔ code. Not validated by a second pass. |
 | v1.1 | 2026-12-29 | Rebased onto `d13a64aab` (Story 13.9 landed) and validated by `bmad-create-story validate 13.6a`, by reading only; 7 must-fix and 5 smaller, all applied (BigDev: *"all"*). Pin and floors re-taken; PQ1 / PQ2 facts corrected for `-709` / `-710`; a disowned person is refused; "Ask the helpline to start a claim"; the limit of 25 counts only lines whose name shows; check-then-apply; the officers' list in two statements and `mayAsk` in code; `clock_timestamp()`; words after a refusal; the nav count; the worker's code; what PQ1 B would need. PQ1–PQ5 and QE1–QE8 still OPEN. ⛔ Panel note, ⛔ decision, ⛔ code. |
 | v1.2 | 2026-12-29 | Task 0: QE1–QE8 answered, all A, 25 kept (`2026-12-29-721`). The Panel note is written, ⛔ sent; the questions' text moved there; PQ5 is now a confirm of `-578` Q1 A. Roster Row 83, `13.6a-D1`–`D5`, epics and PRD lines. ⛔ Code. |
+| v1.3 | 2026-12-29 | The Panel note is SENT (BigDev: *"note sent"*), ⛔ ruled. Task 0 is done; the build can start on the defaults. |

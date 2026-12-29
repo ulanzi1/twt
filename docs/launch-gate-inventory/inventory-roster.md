@@ -1089,6 +1089,7 @@ observes these.
   - **2026-12-24 — clarification, Story 13.6's code review round 1 (the 2026-12-24 lines above stay as written).** Story 6.22d has LANDED (Row 75's dated line): the catalog bump for Story 13.6's two keys is 76 → 77 and 111 → 113 keys (`PERMISSION_CATALOG_VERSION = 77` on this branch, pinned to 113 keys by `permissions.test.ts`), not 72 → 73 / 107 → 109 — the "76 → 77 if 6.22d lands first" branch of the 2026-12-24 line on Story 13.6's keys is the one that happened. The confirm of these two keys is the line just above (`-630` Q4 A).
   - **2026-12-29 — Story 13.9, leg (i): ONE more key, `field_worker.self_register`** (a worker starts a registration), ruled with the story's questions ([Decision 2026-12-29-709](../../.decision-log.md#decision-2026-12-29-709) Q3 A, Trustee-ratified). In the code's catalog and the worker's own bundle (⛔ given to anybody else); its go-live is Row 78.
   - **2026-12-29 — Story 13.6a (Task 0.5), leg (i), under [Decision 2026-12-29-721](../../.decision-log.md#decision-2026-12-29-721) item 5.** The leg stays ⏳ OPEN: three more keys are planned, ⛔ minted yet: `field_worker.self_ask_reach_check` (`field_worker`, at `self`), `field_worker.read_reach_checks` and `field_worker.close_reach_check` (`pariwar_admin`; `super_admin` by the catalog). Their confirm is Q1 of `trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (⛔ sent). Go-live is Row 83.
+  - **2026-12-29 — Story 13.6a's keys confirm SENT, ⛔ ruled** (Q1 of that note; BigDev: *"note sent"*). Leg **(i)** stays ⏳ OPEN for the three keys until the Panel rules.
 
 ## Row 49 — Story 13.1b: a newly approved field worker's code by text can go live (decision-authored, `-450`)
 
@@ -2954,3 +2955,4 @@ a production build, the browser console (⛔ captured), the member app.
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** (a), (b) the Panel's ruling on the note, then a row per build it needs; (c) Row 64.
 - **notes:** ⚠ the button has ⛔ switch of its own: turning the people list on turns it on too. A line changes nothing about the member, the worker or anyone's credit.
+  - **2026-12-29 — (a), (b): the note SENT, ⛔ ruled** (committed `ef6803155`, the tip reported ready `7ef0e23ec`; BigDev: *"note sent"*; the channel and time ⛔ recorded). Both legs stay ⏳ OPEN until the Panel rules.

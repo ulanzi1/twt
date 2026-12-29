@@ -1,6 +1,8 @@
 # Trustee Panel — when a field worker can no longer reach a person they brought in (five questions)
 
-> **Status: WRITTEN 2026-12-29, ⛔ NOT SENT** (BigDev sends). Written for Story 13.6a under decision `2026-12-29-721` (author-commit).
+> **Status: SENT 2026-12-29** (BigDev: *"note sent"*). Not recorded: the channel, the time, and whether the text sent equals this file as committed at `7ef0e23ec` (the tip reported ready). ⛔ ruled yet. This status line was added AFTER the send — it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-29, ⛔ NOT SENT** (BigDev sends). Written for Story 13.6a under decision `2026-12-29-721` (author-commit).
 > **None of the five blocks the build.** It can start on the most cautious answer to each. Using it with real people waits for your answers.
 > **Nothing is live.** The system is not in production.
 > **Before it is sent:** the commands in E4 are run again on the tip it is sent from. BigDev has read the Hindi line in question 3 (2026-12-29, *"Hindi is fine"*).

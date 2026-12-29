@@ -896,7 +896,7 @@ Field workers have a mobile-first admin app (separate from member app). Surfaces
 
 > ⚠ **ANNOTATION 2026-12-24 (Story `13-6`, decision `2026-12-24-628` item 9, author-commit) — ⭐ Annotated, ⛔ not rewritten.** The bullet *"Field worker can flag a member account as "this person is no longer reachable" — admin-side action: investigate / disable attribution from this worker"* (carried to Story 13.6 by `2026-12-06-554` item 9) is homed in row `13-6a-field-worker-marks-a-person-unreachable` for the flag and the officer's look ONLY. Its *"disable attribution from this worker"* arm acts on credit: ⛔ built by Story 13.6 or by row `13-6a`; whether it is ever built is the Trustee Panel's (`-554` item 9: *"its effect on credit, if any, is the Panel's"*).
 >
-> **2026-12-29** (Story 13.6a, `2026-12-29-721`, author-commit): the flag and the officer's look are decided, ⛔ built. The *"disable attribution"* arm is ⛔ built and is put to the Panel (Q5 of the 13.6a note, ⛔ sent).
+> **2026-12-29** (Story 13.6a, `2026-12-29-721`, author-commit): the flag and the officer's look are decided, ⛔ built. The *"disable attribution"* arm is ⛔ built and is put to the Panel (Q5 of the 13.6a note, SENT 2026-12-29, ⛔ ruled).
 
 #### FR-54: Custom fields per Pariwar via JSON columns (ADM-17)
 

@@ -8,7 +8,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 - **13.6a-D1 — what the Trust does when it cannot reach the member either.** The officer records *"We could not reach the person"* and nothing follows. Members may name people the Trust can contact
   to check on their wellbeing; no flow uses them for this. ⭐ Trigger: the first `not_reached` answer.
-- **13.6a-D2 — FR-53's *"disable attribution from this worker"*.** ⛔ Built. The Panel's: Q5 of the 13.6a note (⛔ sent). ⭐ Trigger: the ruling. If it is B, mint a row.
+- **13.6a-D2 — FR-53's *"disable attribution from this worker"*.** ⛔ Built. The Panel's: Q5 of the 13.6a note (SENT 2026-12-29, ⛔ ruled). ⭐ Trigger: the ruling. If it is B, mint a row.
 - **13.6a-D3 — nothing tells an officer that a new line has come.** The number on the page's link is the only prompt (`-721` item 7). ⭐ Trigger: lines left waiting in real use.
 - **13.6a-D4 — a person whose name has left the worker's list (four months) cannot be marked** (`-721` item 1). ⭐ Trigger: workers asking to.
 - **13.6a-D5 — the limit of 25 is a guess** (`-721` item 6). ⭐ Trigger: a worker who meets the limit, or officers with more lines than they can answer.

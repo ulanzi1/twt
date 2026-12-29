@@ -620,3 +620,64 @@ export class FieldWorkerVisitPersistError extends Error {
     this.sqlstate = pgSqlstateOf(cause);
   }
 }
+
+// ── Story 13.6a — "Cannot reach this person" (AC2, AC3, AC8, AC11). ⛔ A person, a name or a code in any message (I5): ids only. ──
+
+/** The worker is not `active` under the write's own row lock (the guard's transaction has committed). → 403 `field_worker.not_active`. */
+export class FieldWorkerReachWorkerNotActiveError extends Error {
+  public readonly name = 'FieldWorkerReachWorkerNotActiveError';
+  public constructor(public readonly fieldWorkerId: string) {
+    super(`field worker ${fieldWorkerId} may not use their app now`);
+  }
+}
+
+/**
+ * The line is not one of this worker's (unknown, another worker's, another Pariwar's, erased before Submit, a person who disowned the
+ * worker, or a worker with no code) — ONE error for all of them, no oracle. → 404 `field_worker.person_not_found`.
+ */
+export class FieldWorkerReachPersonNotFoundError extends Error {
+  public readonly name = 'FieldWorkerReachPersonNotFoundError';
+  public constructor() {
+    super("no such person among this field worker's people");
+  }
+}
+
+/** The line cannot be marked (not joined, the name no longer shown, erased or removed). → 409 `field_worker.reach_check_not_allowed`. */
+export class FieldWorkerReachCheckNotAllowedError extends Error {
+  public readonly name = 'FieldWorkerReachCheckNotAllowedError';
+  public constructor() {
+    super('this line cannot be marked');
+  }
+}
+
+/** The line already has an open check. → 409 `field_worker.reach_check_already_open`. */
+export class FieldWorkerReachCheckAlreadyOpenError extends Error {
+  public readonly name = 'FieldWorkerReachCheckAlreadyOpenError';
+  public constructor() {
+    super('this line already has an open check');
+  }
+}
+
+/** The worker holds the cap of open checks on people whose name still shows (QE6 A). → 422 `field_worker.reach_check_limit`. */
+export class FieldWorkerReachCheckLimitError extends Error {
+  public readonly name = 'FieldWorkerReachCheckLimitError';
+  public constructor(public readonly cap: number) {
+    super(`at most ${String(cap)} open checks are held at once`);
+  }
+}
+
+/** No open check: it was answered or taken back already (or, for a take-back, never asked). → 409 `field_worker.reach_check_already_closed`. */
+export class FieldWorkerReachCheckAlreadyClosedError extends Error {
+  public readonly name = 'FieldWorkerReachCheckAlreadyClosedError';
+  public constructor() {
+    super('this check is no longer open');
+  }
+}
+
+/** The check is not this worker's in this Pariwar, or it is not on the officers' list (AC7). → 404 `field_worker.reach_check_not_found`. */
+export class FieldWorkerReachCheckNotFoundError extends Error {
+  public readonly name = 'FieldWorkerReachCheckNotFoundError';
+  public constructor(public readonly checkId: string) {
+    super(`no check ${checkId} on the list for this field worker`);
+  }
+}

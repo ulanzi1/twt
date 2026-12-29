@@ -44,6 +44,10 @@ const WITHHELD = [
   'district',
   'workplace_id',
   'note_ciphertext',
+  // Story 13.6a (`-722` Q3 A) — who answered and when (what they found is its own leg below): the worker is told only that the Trust looked
+  'checked_by',
+  'checked_by_display',
+  'checked_at',
 ];
 
 /** A nominee's / anyone's name through an alias other than the KYC row's `k` (or the TS row field `r.`) — 13.3f AC3. */
@@ -87,6 +91,7 @@ describe('the people reads select no withheld column (I2, I8)', () => {
     expect(hits(read.replace('SELECT l.attribution_id,', 'SELECT l.attribution_id, md.disclosed_conditions_ciphertext,'))).toEqual(['disclosed_conditions_ciphertext']);
     expect(hits(read.replace('SELECT l.attribution_id,', 'SELECT l.attribution_id, mn.name_ciphertext,'))).toEqual(['mn.name_ciphertext']);
     expect(hits(read.replace('SELECT l.attribution_id,', 'SELECT l.attribution_id, x9.name_ciphertext,'))).toEqual(['x9.name_ciphertext']);
+    expect(hits(read.replace('SELECT c.check_id,', 'SELECT c.check_id, c.checked_by_display,'))).toEqual(['checked_by_display']); // Story 13.6a
     const step = readFileSync(join(DIR, 'identity-step.ts'), 'utf8');
     expect(hits(step.replace('SELECT m.member_id,', 'SELECT m.member_id, v.note_ciphertext,'))).toEqual(['note_ciphertext']);
     expect(hits(`${step}\nconst x = isDeathReportStanding;`)).toEqual(['isDeathReportStanding']);
@@ -101,5 +106,13 @@ describe('the people reads select no withheld column (I2, I8)', () => {
     const aliased = [...body.matchAll(FOREIGN_NAME)].map((m) => m[0]);
     expect(aliased.sort()).toEqual(['k.name_ciphertext', 'r.name_ciphertext']);
     expect(body).toContain('nameCiphertext: r.name_ciphertext');
+  });
+
+  // Story 13.6a (`-722` Q3 A) — read.ts names no `outcome` at all (identity-step.ts reads the identity act's own, so the shared list cannot ban it).
+  it('read.ts never reads what the officer found about a person the worker cannot reach', () => {
+    const read = code(readFileSync(join(DIR, 'read.ts'), 'utf8'));
+    expect(read).toContain('FROM field_worker_reach_checks c'); // it does read the check
+    expect(read).not.toMatch(/outcome/);
+    expect(read.replace('SELECT c.check_id,', 'SELECT c.check_id, c.outcome,')).toMatch(/outcome/); // the replace lands: the leg can fail
   });
 });

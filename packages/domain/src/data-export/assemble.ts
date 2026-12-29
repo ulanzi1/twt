@@ -24,6 +24,9 @@
 //
 // Every read runs under the caller's RLS scope (tenant-isolated). Naming: DB snake_case, TS camelCase.
 //
+// ⭐ Story 13.6a — `field_worker_reach_checks` IS exported (`profile.json` `reachChecks`; `2026-12-29-722` Q4 A, AC12): the day and whether the Trust reached
+// the member. ⛔ The field worker, ⛔ the officer, ⛔ that the number was shown.
+//
 // ── ⚠ DELIBERATELY NOT EXPORTED: the Story 10.10 moderation rationale ────────────────────────────
 // `member_moderation_actions.decision_note_ciphertext` is Tier-1 member-related PII, and this
 // module's own header calls itself "the authoritative checklist" for the PII surface — so its
@@ -73,7 +76,7 @@ import { isDeathReportStanding } from '../claim/death-report.js';
 import type { Db } from '../db.js';
 import { decryptTier1, parseEnvelope } from '../encryption/envelope.js';
 import type { KmsKeyRef, KmsProvider } from '../encryption/kms-provider.js';
-import type { MemberId, PariwarId } from '../ids/index.js';
+import type { MemberAttributionId, MemberId, PariwarId } from '../ids/index.js';
 import { auditLogEntries } from '../schema/audit_log_entries.js';
 import { eventsLog } from '../schema/events_log.js';
 import { memberAddresses } from '../schema/member_addresses.js';
@@ -85,6 +88,7 @@ import { memberNominees } from '../schema/member_nominees.js';
 import { memberNomineeVersions } from '../schema/member_nominee_versions.js';
 import { nomineeDeterminationItems, nomineeDeterminations } from '../schema/nominee_determinations.js';
 import { memberDesignations } from '../schema/member_designations.js';
+import { fieldWorkerReachChecks } from '../schema/field_worker_reach_checks.js';
 import { memberInviteLinks } from '../schema/member_invite_links.js';
 import { memberPostings } from '../schema/member_postings.js';
 import { workplaceRequests } from '../schema/workplace_requests.js';
@@ -288,6 +292,42 @@ export async function readMemberInviteLink(
     .limit(1);
   const row = rows[0];
   return row === undefined ? null : { code: row.code ?? null, createdAt: row.createdAt.toISOString() };
+}
+
+/** Story 13.6a (AC12) — one check about the member, as their download says it. */
+export interface MemberReachCheckExport {
+  readonly askedOn: string;
+  readonly answer: 'reached' | 'not_reached' | 'closed_other' | 'not_yet' | 'taken_back';
+  readonly answeredOn: string | null;
+}
+
+/**
+ * Story 13.6a (AC12; `2026-12-29-722` Q4 A) — every time a field worker told the Trust they could not reach this member, OLDEST first: the day, and whether
+ * the Trust reached them. An open one is `not_yet`; one the worker took back is `taken_back` (the Trust still holds it). ⛔ The worker's or the officer's name,
+ * id or code, ⛔ that the number was shown — so none of them is SELECTED. By the member's `attribution_id`s, which the caller has already read: ⛔ a join to
+ * `member_attribution`, on which `twt_service` holds no SELECT. Its own function so the jobs-login leg runs EXACTLY this read: the export runs as `twt_service`,
+ * whose Pariwars RLS does ⛔ separate — the filter names the Pariwar (0268 grants it SELECT; roster Row 26 is OPEN).
+ */
+export async function readMemberReachChecks(
+  client: Db,
+  input: { readonly pariwarId: PariwarId; readonly attributionIds: readonly MemberAttributionId[] },
+): Promise<MemberReachCheckExport[]> {
+  if (input.attributionIds.length === 0) return []; // joined without a field worker's code
+  const rows = await client
+    .select({
+      askedOn: sql<string>`(${fieldWorkerReachChecks.askedAt} AT TIME ZONE 'Asia/Kolkata')::date::text`,
+      status: fieldWorkerReachChecks.status,
+      outcome: fieldWorkerReachChecks.outcome,
+      checkedOn: sql<string | null>`(${fieldWorkerReachChecks.checkedAt} AT TIME ZONE 'Asia/Kolkata')::date::text`,
+    })
+    .from(fieldWorkerReachChecks)
+    .where(and(eq(fieldWorkerReachChecks.pariwarId, input.pariwarId), inArray(fieldWorkerReachChecks.attributionId, [...input.attributionIds])))
+    .orderBy(asc(fieldWorkerReachChecks.askedAt), asc(fieldWorkerReachChecks.checkId));
+  return rows.map((r) => ({
+    askedOn: r.askedOn,
+    answer: r.status === 'open' ? 'not_yet' : r.status === 'withdrawn' ? 'taken_back' : r.outcome!,
+    answeredOn: r.status === 'checked' ? r.checkedOn : null,
+  }));
 }
 
 export async function assembleMemberExport(
@@ -708,6 +748,8 @@ export async function assembleMemberExportWithPolicy(
     designations: await readMemberDesignations(client, { pariwarId, memberId }),
     // Story 13.7 (AC9; QE9 A) — the code of the member's own invite link and when it was made; ⛔ whom they invited (the Trust does not know).
     inviteLink: await readMemberInviteLink(client, { pariwarId, memberId }),
+    // Story 13.6a (AC12; `2026-12-29-722` Q4 A) — when a field worker said they could not reach the member, and whether the Trust did; ⛔ who.
+    reachChecks: await readMemberReachChecks(client, { pariwarId, attributionIds: attributionRows.map((r) => r.attributionId) }),
     workplaceRequests: workplaceRequestRows.map((r) => ({
       district: r.district,
       typedName: r.typedName ?? null,

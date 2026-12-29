@@ -149,6 +149,13 @@ export {
   FieldWorkerVisitsQuery,
   FieldWorkerVisitsPage,
   FieldWorkerNextVisit,
+  // Story 13.6a — the worker's own ask about a person they cannot reach.
+  FIELD_WORKER_SELF_REACH_STATES,
+  FieldWorkerSelfReachState,
+  FieldWorkerSelfReach,
+  FieldWorkerSelfPersonParams,
+  FieldWorkerSelfReachCheckBody,
+  FieldWorkerSelfReachCheckResponse,
 } from './self.js';
 
 // Story 13.4 — "Members brought in": the counts page, one worker's members and the officers' flags section.
@@ -200,3 +207,23 @@ export {
   FieldWorkerSignalReviewBody,
   FieldWorkerSignalReviewResult,
 } from './signals.js';
+
+// Story 13.6a — the people a worker says they cannot reach (the officers' list, its count, the answer, the number).
+export {
+  FIELD_WORKER_REACH_CHECK_OUTCOMES,
+  FieldWorkerReachCheckOutcome,
+  FIELD_WORKER_REACH_CHECK_LIST_STATUSES,
+  FieldWorkerReachCheckListStatus,
+  FIELD_WORKER_REACH_CHECKS_MAX_LIMIT,
+  FIELD_WORKER_REACH_CHECKS_DEFAULT_LIMIT,
+  FieldWorkerReachChecksQuery,
+  FieldWorkerReachCheckAnswer,
+  FieldWorkerReachCheck,
+  FieldWorkerReachChecksPage,
+  FieldWorkerReachChecksCountQuery,
+  FieldWorkerReachChecksCount,
+  FieldWorkerReachCheckParams,
+  FieldWorkerReachCheckCloseBody,
+  FieldWorkerReachCheckCloseResult,
+  FieldWorkerReachCheckMobile,
+} from './reach-checks.js';

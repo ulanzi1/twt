@@ -367,6 +367,8 @@ const FIELD_WORKER_SELF_READ_MEMBERS = permissionKey('field_worker.self_read_mem
 const FIELD_WORKER_SELF_PLAN = permissionKey('field_worker.self_plan');
 // Story 13.9 (`2026-12-29-709` Q3 A) — the registrations the worker started; the `field_worker` role ONLY.
 const FIELD_WORKER_SELF_REGISTER = permissionKey('field_worker.self_register');
+// Story 13.6a (`2026-12-29-721` QE5 A) — tell the Trust that one of their own people cannot be reached, and take it back; the `field_worker` role ONLY.
+const FIELD_WORKER_SELF_ASK_REACH_CHECK = permissionKey('field_worker.self_ask_reach_check');
 // Story 13.1a (`2026-11-04-446` AD6) — approve a registered worker (district-dimension). Granted to pariwar_admin ONLY (the
 // Panel's `-443` Q4 A: the Pariwar Admin approves) (+ super_admin auto). ⛔ district_admin (it registers; a second officer approves).
 const FIELD_WORKER_APPROVE = permissionKey('field_worker.approve');
@@ -419,6 +421,13 @@ const FIELD_WORKER_READ_BROUGHT_IN_COUNTS = permissionKey('field_worker.read_bro
 // auditor / the `field_worker` role (a worker never sees a pattern about themself — QE8 A, `-630` Q5 (b) A).
 const FIELD_WORKER_READ_SIGNALS = permissionKey('field_worker.read_signals');
 const FIELD_WORKER_REVIEW_SIGNAL = permissionKey('field_worker.review_signal');
+// Story 13.6a (`2026-12-29-722` Q1 B, Q2 A; catalog v83) — the people a worker says they cannot reach: read the list, record one closed answer, and see
+// the person's full number while the question is open. district-dimension (the WORKER's current district); district_admin (own) + pariwar_admin (any)
+// (+ super_admin auto). ⛔ trustee_panel / state_trustee / block_admin / helpline_operator / finance_officer / it_cell / media_comms / verifier / auditor /
+// the `field_worker` role (a worker is told only that the Trust looked — Q3 A).
+const FIELD_WORKER_READ_REACH_CHECKS = permissionKey('field_worker.read_reach_checks');
+const FIELD_WORKER_CLOSE_REACH_CHECK = permissionKey('field_worker.close_reach_check');
+const MEMBER_REVEAL_MOBILE_FOR_REACH_CHECK = permissionKey('member.reveal_mobile_for_reach_check');
 
 /**
  * The recommended v1 role→permission matrix (provisional pending OQ-3). Roles from
@@ -609,6 +618,10 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // Story 13.6 (QE6 A; `-630` Q4 A) — the patterns to check about a worker's code, and recording a finding — any district.
       FIELD_WORKER_READ_SIGNALS,
       FIELD_WORKER_REVIEW_SIGNAL,
+      // Story 13.6a (`-722` Q1 B, Q2 A) — the people a worker cannot reach: the list, the answer, the number while it is open — any district.
+      FIELD_WORKER_READ_REACH_CHECKS,
+      FIELD_WORKER_CLOSE_REACH_CHECK,
+      MEMBER_REVEAL_MOBILE_FOR_REACH_CHECK,
       // Story 6.22f (`2026-12-25-638` item 1; `-637` Q2) — close a claim's fraud flag as "the death is real". The key only ADMITS: the
       // domain lets this role close ONLY where the district's ONLY District Admin flagged or re-opened the claim. ⛔ The finding.
       CLAIM_CLOSE_FRAUD_FLAG,
@@ -718,6 +731,10 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // recording a finding. The queue is read one NAMED district at a time (the list gate — TR6).
       FIELD_WORKER_READ_SIGNALS,
       FIELD_WORKER_REVIEW_SIGNAL,
+      // Story 13.6a (`-722` Q1 B, Q2 A) — the people a worker cannot reach: the list, the answer, the number while it is open — the OWN district's workers.
+      FIELD_WORKER_READ_REACH_CHECKS,
+      FIELD_WORKER_CLOSE_REACH_CHECK,
+      MEMBER_REVEAL_MOBILE_FOR_REACH_CHECK,
       // Story 6.12 (R6) — the manual shepherd reassignment key. The District Admin IS the shepherd (D-C),
       // so they administer the assignment; checked at `dimension: 'district'` against the deceased's
       // server-derived posting district. Grants no adjudication power (AC6) — orthogonal to CLAIM_APPROVE.
@@ -807,7 +824,7 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
     // Story 13.3a (`2026-12-06-554` QE14; the Panel's `-555` Q3 A) — the worker's OWN data, `self` ceiling
     // (`field_worker_self`, FR-53): their home (13.3a), the people who joined with their code (13-3b), their visit plan (13-3c), and
     // (Story 13.9; `2026-12-29-709` Q3 A) the registrations they started. Exactly these four.
-    permissions: [FIELD_WORKER_SELF_READ, FIELD_WORKER_SELF_READ_MEMBERS, FIELD_WORKER_SELF_PLAN, FIELD_WORKER_SELF_REGISTER],
+    permissions: [FIELD_WORKER_SELF_READ, FIELD_WORKER_SELF_READ_MEMBERS, FIELD_WORKER_SELF_PLAN, FIELD_WORKER_SELF_REGISTER, FIELD_WORKER_SELF_ASK_REACH_CHECK],
     scopeCeiling: 'self',
   },
   {

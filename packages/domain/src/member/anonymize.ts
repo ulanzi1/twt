@@ -202,6 +202,8 @@ async function encSentinel(
  * (`member_postings.district`, `member_attribution`, payments, consents, events).
  * ⭐ Story 3.20 (`2026-12-24-632` DL5 A) — ERASES every `member_designations.designation` (member-typed free text → NULL; the rows
  * — that a designation was given, and when — are RETAINED).
+ * ⭐ Story 13.6a — `field_worker_reach_checks` needs ⛔ scrub: ids, days and one closed answer, ⛔ a name (I5). It outlives an erasure with
+ * `member_attribution`; what the member was told of it is the download's (`2026-12-29-722` Q4 A — `data-export/assemble.ts`).
  * ⭐ Story 13.7 (`2026-12-25-640` QE9 A) — ERASES the member's `member_invite_links.link_code` (the link goes dead; the row — that a
  * link existed, and since when — is RETAINED, so ⛔ a new code is ever made for them).
  *

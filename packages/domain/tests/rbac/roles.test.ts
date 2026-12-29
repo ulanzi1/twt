@@ -305,6 +305,10 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     // Story 13.6 (QE6 A; `-630` Q4 A) — `-454` Q7 A's holders, and ⛔ anyone else (the `field_worker` role above all — QE8 A).
     expect(holdersOf('field_worker.read_signals')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
     expect(holdersOf('field_worker.review_signal')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
+    // Story 13.6a (`2026-12-29-722` Q1 B, Q2 A) — the people a worker cannot reach: the list, the answer, the number; ⛔ anyone else.
+    for (const key of ['field_worker.read_reach_checks', 'field_worker.close_reach_check', 'member.reveal_mobile_for_reach_check']) {
+      expect(holdersOf(key), key).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
+    }
   });
 
   it('Story 14.1a (PQ4 B, `-595` item 5; `-598` DL2 "D-two", DL11 A) — the Panel records (trustee_panel), two Pariwar Admins carry it out (pariwar_admin); neither holds the other\'s key', () => {
@@ -1178,8 +1182,9 @@ describe('Story 13.1 — `field_worker.register` (`2026-11-03-441` Q1 A; `-442` 
     }
   });
 
-  it('the `field_worker` bundle holds EXACTLY its four `self` keys (Story 13.3a’s three, and Story 13.9’s `self_register`)', () => {
+  it('the `field_worker` bundle holds EXACTLY its five `self` keys (Story 13.3a’s three, Story 13.9’s `self_register` and Story 13.6a’s `self_ask_reach_check`)', () => {
     expect((bundleForRole('field_worker')!.permissions as readonly string[]).slice().sort()).toEqual([
+      'field_worker.self_ask_reach_check',
       'field_worker.self_plan',
       'field_worker.self_read',
       'field_worker.self_read_members',
@@ -1557,7 +1562,7 @@ describe('Story 13.3a — the field worker’s `self` keys (AC6; `-555` Q3 A; St
       .sort();
 
   it('each is held by the `field_worker` role ONLY (super_admin derives every key)', () => {
-    for (const key of ['field_worker.self_read', 'field_worker.self_read_members', 'field_worker.self_plan', 'field_worker.self_register']) {
+    for (const key of ['field_worker.self_read', 'field_worker.self_read_members', 'field_worker.self_plan', 'field_worker.self_register', 'field_worker.self_ask_reach_check']) {
       expect(holders(key).filter((r) => r !== 'super_admin'), key).toEqual(['field_worker']);
     }
   });

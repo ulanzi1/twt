@@ -5,6 +5,7 @@
 export {
   AttributedPeopleScopeMismatchError,
   countAttributedForCode,
+  countOpenReachChecksForCode,
   FEE_WINDOW_DAYS,
   IDENTITY_CHECKED_SQL,
   LINE_FILTER_SQL,
@@ -12,10 +13,13 @@ export {
   PAGE_ATTRIBUTED_DEFAULT_LIMIT,
   PAGE_ATTRIBUTED_MAX_LIMIT,
   pageAttributedForCode,
+  readAttributedLineForReach,
   type AttributedCounts,
   type AttributedFeeStep,
   type AttributedLine,
+  type AttributedLineForReach,
   type AttributedPage,
+  type AttributedReach,
 } from './read.js';
 export {
   ATTRIBUTED_IDENTITY_STEPS,

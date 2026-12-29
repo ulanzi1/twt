@@ -6700,6 +6700,95 @@ registry.registerPath({
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
+// ── Story 13.6a — the people a field worker says they cannot reach (decisions `2026-12-29-721`, `2026-12-29-722` Q1 B, Q2 A) ──
+// An answer changes nothing else: not the member, the worker, their code or any credit. A person who asked to be erased, whom the Trust removed or whose
+// death has been reported is on no list and in no count, and is the same 404 as unknown.
+const {
+  FieldWorkerReachChecksQuery: FieldWorkerReachChecksQuerySchema,
+  FieldWorkerReachChecksPage: FieldWorkerReachChecksPageSchema,
+  FieldWorkerReachChecksCountQuery: FieldWorkerReachChecksCountQuerySchema,
+  FieldWorkerReachChecksCount: FieldWorkerReachChecksCountSchema,
+  FieldWorkerReachCheckParams: FieldWorkerReachCheckParamsSchema,
+  FieldWorkerReachCheckCloseBody: FieldWorkerReachCheckCloseBodySchema,
+  FieldWorkerReachCheckCloseResult: FieldWorkerReachCheckCloseResultSchema,
+  FieldWorkerReachCheckMobile: FieldWorkerReachCheckMobileSchema,
+} = await import('../src/field-workers/index.js');
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/field-workers/reach-checks',
+  summary: 'People who cannot be reached — the list (a keyset page)',
+  description:
+    '`field_worker.read_reach_checks` — at the district dimension against `district` when given (byte for byte; the workers whose CURRENT district it is), at ' +
+    'the pariwar dimension when not (so a District Admin must name a district they hold). `status` open (default) or checked; newest first only; `limit` 1–25. ' +
+    'Each line: the person’s name and current district, the day they joined, the worker’s current name and state, the day the worker asked — and, once ' +
+    'answered, the answer, when and by whom. Never a phone, a member id or a code. One the worker took back is not listed. One audit line ' +
+    '(`field_worker.reach_checks_read`) naming the page’s check ids, before any name is decrypted. `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: z.object({ pariwarId: z.string().uuid() }), query: FieldWorkerReachChecksQuerySchema },
+  responses: {
+    200: { description: 'A page', content: jsonOf(FieldWorkerReachChecksPageSchema.openapi('FieldWorkerReachChecksPage')) },
+    400: errorResponse('Invalid input (request.validation — an empty district or a NUL) · field_worker.cursor_invalid'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.read_reach_checks for the named district (or, with none, the whole Pariwar)'),
+    404: fieldWorkersNoGrant,
+    ...fieldWorkersDecrypt,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/field-workers/reach-checks/count',
+  summary: 'People who cannot be reached — the open count',
+  description: '`field_worker.read_reach_checks` through the SAME gate and filter as the list. A count names no one: not audited. `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: z.object({ pariwarId: z.string().uuid() }), query: FieldWorkerReachChecksCountQuerySchema },
+  responses: {
+    200: { description: 'The open count', content: jsonOf(FieldWorkerReachChecksCountSchema.openapi('FieldWorkerReachChecksCount')) },
+    400: errorResponse('Invalid input (request.validation)'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.read_reach_checks for the named district (or, with none, the whole Pariwar)'),
+    404: fieldWorkersNoGrant,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/reach-checks/{checkId}/close',
+  summary: 'Record what happened about a person who could not be reached (once)',
+  description:
+    '`field_worker.close_reach_check` at the worker’s CURRENT district; `Idempotency-Key`. Body: `outcome` — `reached`, `not_reached` or `closed_other`; no free text. ' +
+    'Records the answer, the officer and their display name, and NOTHING ELSE. One audit line (`field_worker.reach_check_closed`).',
+  tags: ['field-workers'],
+  request: { params: FieldWorkerReachCheckParamsSchema, body: { content: jsonOf(FieldWorkerReachCheckCloseBodySchema), required: true } },
+  responses: {
+    200: { description: 'Recorded', content: jsonOf(FieldWorkerReachCheckCloseResultSchema.openapi('FieldWorkerReachCheckCloseResult')) },
+    400: errorResponse('Invalid input (request.validation) · field_worker.idempotency_key_required'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.close_reach_check for the worker’s district'),
+    404: errorResponse('No grant for this Pariwar (pariwar.not_found) · field_worker.reach_check_not_found (not this worker’s, or not on the list)'),
+    409: errorResponse('field_worker.reach_check_already_closed · field_worker.authorization_stale · field_worker.idempotency_in_progress · admin.display_name_missing'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/reach-checks/{checkId}/mobile',
+  summary: 'Show the person’s full number — one showing, recorded each time',
+  description:
+    '`member.reveal_mobile_for_reach_check` at the worker’s CURRENT district (`2026-12-29-722` Q2 A). Only while the question is open and the person is on the list. ' +
+    'The audit line (`field_worker.reach_check_number_shown` — the officer, the member and the time, never the number) is written BEFORE the number is returned; when ' +
+    'it cannot be written, neither is the number. No `Idempotency-Key`: every press is a showing. `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: FieldWorkerReachCheckParamsSchema },
+  responses: {
+    200: { description: 'The number', content: jsonOf(FieldWorkerReachCheckMobileSchema.openapi('FieldWorkerReachCheckMobile')) },
+    400: errorResponse('Invalid input (request.validation)'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing member.reveal_mobile_for_reach_check for the worker’s district'),
+    404: errorResponse('No grant for this Pariwar (pariwar.not_found) · field_worker.reach_check_not_found (not this worker’s, or not on the list)'),
+    409: errorResponse('field_worker.reach_check_already_closed · field_worker.authorization_stale · field_worker.reach_number_unavailable'),
+    429: errorResponse('Rate limited'),
+    503: errorResponse('field_worker.decrypt_unavailable · field_worker.audit_unavailable'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
 // ── Story 14.3 — the personal data breach register (`/api/v1/data-protection/…`; decision `2026-11-20-467`) ──
 // Six GLOBAL routes behind `breach.manage` (held by super_admin alone). The system DRAFTS the three notices DPDP Rules 2025 Rule 7
 // describes from what is recorded here; it sends none. Both writes REQUIRE an `Idempotency-Key` header (an append-only row can
@@ -6873,6 +6962,10 @@ const {
   FieldWorkerSelfPersonLine: FieldWorkerSelfPersonLineSchema,
   FieldWorkerSelfPeoplePage: FieldWorkerSelfPeoplePageSchema,
   FieldWorkerSelfPeopleQuery: FieldWorkerSelfPeopleQuerySchema,
+  FieldWorkerSelfReach: FieldWorkerSelfReachSchema,
+  FieldWorkerSelfPersonParams: FieldWorkerSelfPersonParamsSchema,
+  FieldWorkerSelfReachCheckBody: FieldWorkerSelfReachCheckBodySchema,
+  FieldWorkerSelfReachCheckResponse: FieldWorkerSelfReachCheckResponseSchema,
   FieldWorkerVisit: FieldWorkerVisitSchema,
   FieldWorkerNextVisit: FieldWorkerNextVisitSchema,
   FieldWorkerVisitParams: FieldWorkerVisitParamsSchema,
@@ -6892,8 +6985,12 @@ const fieldWorkerSelfComponents = {
   FieldWorkerSelfHome: FieldWorkerSelfHomeSchema.openapi('FieldWorkerSelfHome'),
   // Story 13.3b — the counts on the home and the people page.
   FieldWorkerSelfCounts: FieldWorkerSelfCountsSchema.openapi('FieldWorkerSelfCounts'),
+  // Story 13.6a — registered BEFORE the line that holds it.
+  FieldWorkerSelfReach: FieldWorkerSelfReachSchema.openapi('FieldWorkerSelfReach'),
   FieldWorkerSelfPersonLine: FieldWorkerSelfPersonLineSchema.openapi('FieldWorkerSelfPersonLine'),
   FieldWorkerSelfPeoplePage: FieldWorkerSelfPeoplePageSchema.openapi('FieldWorkerSelfPeoplePage'),
+  FieldWorkerSelfReachCheckBody: FieldWorkerSelfReachCheckBodySchema.openapi('FieldWorkerSelfReachCheckBody'),
+  FieldWorkerSelfReachCheckResponse: FieldWorkerSelfReachCheckResponseSchema.openapi('FieldWorkerSelfReachCheckResponse'),
   // Story 13.3c — the worker's own visit plan.
   FieldWorkerVisit: FieldWorkerVisitSchema.openapi('FieldWorkerVisit'),
   FieldWorkerNextVisit: FieldWorkerNextVisitSchema.openapi('FieldWorkerNextVisit'),
@@ -6972,7 +7069,8 @@ registry.registerPath({
     'check / new photos needed / the Trust could not confirm it yet — never the reason), workplace given, nominees given, health form ' +
     'filled (whether done only; `null` on an erased person’s line), the IST day of Submit, the fee step and the days left of the 30 to ' +
     'pay it (while joined, unpaid and not removed), and whether the Trust has removed the person (`removed` — never why, who or when; ' +
-    '`-581`). Never a phone, an identity number, a document, who the nominees are, a health answer, a receipt ' +
+    '`-581`), and `reach` (Story 13.6a): whether the worker told the Trust they cannot reach this person, the IST day, that the Trust has looked ' +
+    '(never what was found) and whether they may tell it now — always empty on a line without a name. Never a phone, an identity number, a document, who the nominees are, a health answer, a receipt ' +
     'detail or a contribution. One chained audit line per read, written before any name is decrypted. ' +
     '`Cache-Control: no-store`.',
   tags: ['field-worker-self'],
@@ -6987,6 +7085,38 @@ registry.registerPath({
     503: errorResponse('field_worker.decrypt_unavailable — the key service is unavailable; retry'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
+
+// Story 13.6a — "Cannot reach this person", and taking it back (`2026-12-29-721`, `-722`). Nothing else happens: not to the person, the worker or any credit.
+for (const which of ['ask', 'withdraw'] as const) {
+  registry.registerPath({
+    method: 'post',
+    path: `/api/v1/field-worker/me/members/{attributionId}/reach-check${which === 'ask' ? '' : '/withdraw'}`,
+    summary: which === 'ask' ? 'Tell the Trust this person cannot be reached' : 'Take it back — the person has been reached',
+    description:
+      'The worker’s bearer; `field_worker.self_ask_reach_check` on the `self` dimension; the people list’s own switch (off ⇒ 404). `Idempotency-Key` required; the body is `{}`. ' +
+      (which === 'ask'
+        ? 'One of the worker’s own people who has joined, whose name still shows and whom the Trust has not removed. At most 25 open at a time, counting only people whose name still shows. '
+        : 'Only while no officer has answered, and only while the person’s name still shows. ') +
+      'Answers the line’s `reach` as it now stands. One audit line naming the worker and the check, never the person. `Cache-Control: no-store`.',
+    tags: ['field-worker-self'],
+    request: {
+      params: FieldWorkerSelfPersonParamsSchema,
+      body: { content: jsonOf(fieldWorkerSelfComponents.FieldWorkerSelfReachCheckBody), required: true },
+    },
+    responses: {
+      [which === 'ask' ? 201 : 200]: { description: 'The line’s `reach` now', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerSelfReachCheckResponse) },
+      400: errorResponse('request.validation · field_worker.idempotency_key_required'),
+      401: errorResponse('auth.session_required'),
+      403: errorResponse('field_worker.not_active · authz.forbidden'),
+      404: errorResponse('field_worker.people_unavailable · field_worker.person_not_found (one body for everyone who is not among the worker’s people)'),
+      409: errorResponse(
+        `field_worker.reach_check_not_allowed · ${which === 'ask' ? 'field_worker.reach_check_already_open' : 'field_worker.reach_check_already_closed'} · field_worker.idempotency_in_progress`,
+      ),
+      ...(which === 'ask' ? { 422: errorResponse('field_worker.reach_check_limit') } : {}),
+      429: errorResponse('Rate limited'),
+    } as Parameters<typeof registry.registerPath>[0]['responses'],
+  });
+}
 
 // Story 13.3c — the worker's OWN visit plan (`2026-12-06-554` item 11; `2026-12-08-565` C1–C6, QC2; `2026-12-08-566` C7). Closed fields
 // only. The FOUR new error codes: 404 `field_worker.visit_not_found`, 409 `field_worker.visit_closed`, 422 `field_worker.visit_invalid`

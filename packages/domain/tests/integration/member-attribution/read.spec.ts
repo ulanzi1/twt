@@ -352,7 +352,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     expect(pick(paidNotSubmitted)).toMatchObject({ fee: 'paid', joinedOn: null });
     // A renewal `member.vyawastha_shulk_paid` (another from_state) never moves the join day.
     expect(pick(renewed).joinedOn).toBe('2026-11-10');
-    // Every line has exactly the twelve fields (I2; 13.3f DL7 + DL8; Story 3.20 `designationGiven`) — ⛔ a member id, a timestamp, a state, a strength, a first contribution.
+    // Every line has exactly the thirteen fields (I2; 13.3f DL7 + DL8; Story 3.20 `designationGiven`) — ⛔ a member id, a timestamp, a state, a strength, a first contribution.
     for (const l of lines.values()) {
       expect(Object.keys(l).sort()).toEqual([
         'attributionId',
@@ -364,6 +364,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
         'joinedOn',
         'nameCiphertext',
         'nomineesGiven',
+        'reach', // Story 13.6a
         'removed',
         'termsAccepted',
         'workplaceGiven',
@@ -467,6 +468,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       fee: 'paid',
       feeDaysLeft: null,
       removed: false,
+      reach: { state: 'none', askedOn: null, mayAsk: false }, // Story 13.6a (I3)
     });
     expect(byId.get(withdrawn.attributionId as never)!.nameCiphertext).not.toBeNull();
     expect(byId.has(kept.attributionId as never)).toBe(true);
@@ -625,7 +627,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
 
   /** The line a seeded person reads as, every field — `over` names what differs from "nothing done". */
   function expected(person: { attributionId: string; memberId: string }, o: Person, over: Partial<AttributedLine>): AttributedLine {
-    return {
+    const line = {
       attributionId: person.attributionId as never,
       nameCiphertext: o.kyc ? `enc:v1:name-${person.memberId}` : null,
       joinedOn: null,
@@ -639,7 +641,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       feeDaysLeft: null,
       removed: false,
       ...over,
-    };
+    } satisfies Omit<AttributedLine, 'reach'>;
+    // Story 13.6a (QE1 A) — nobody was asked about here; the button is offered for a joined person whose name shows and whom the Trust has not removed.
+    return { ...line, reach: { state: 'none', askedOn: null, mayAsk: line.joinedOn !== null && line.nameCiphertext !== null && !line.removed } };
   }
 
   it('13.3f AC1 — one person per state: every field of every line (the checklist, the five identity words, the countdown at D+29 / D+30 / D+31, the erased line)', async () => {

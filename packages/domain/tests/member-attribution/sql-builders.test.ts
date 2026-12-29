@@ -16,6 +16,7 @@ import {
   hasJoinedSql,
   healthFormFilledSql,
   IDENTITY_CHECKED_SQL,
+  latestReachCheckSql,
   LINE_FILTER_SQL,
   lineFilterSql,
   nomineesGivenSql,
@@ -136,5 +137,29 @@ describe('Story 13.3f — the checklist builders', () => {
     const src = (f: string): string => readFileSync(join(__dirname, '../../src/attribution-code', f), 'utf8');
     expect(src('brought-in.ts')).toContain("notDisownedSql('ma')");
     expect(src('signals.ts')).not.toMatch(/disowned/i);
+  });
+});
+
+// Story 13.6a (Task 2.3; F1, F4; I2, I3) — the latest reach check is its own builder: ⛔ inside the shared steps (13.4's counts would read it), ⛔ in the
+// keyset statement (1), whose plan AC1 pins.
+describe('Story 13.6a — the latest reach check builder', () => {
+  it('reads one row, newest ask first, of this line in this Pariwar; ⛔ the officer, ⛔ the outcome', () => {
+    const built = latestReachCheckSql('l', '$1');
+    expect(built).toContain('FROM field_worker_reach_checks c');
+    expect(built).toContain('c.pariwar_id = $1 AND c.attribution_id = l.attribution_id');
+    expect(built).toContain('ORDER BY c.asked_at DESC, c.check_id DESC');
+    expect(built).toContain('LIMIT 1');
+    expect(built).not.toMatch(/outcome|checked_by|checked_at/);
+    expect(() => latestReachCheckSql('l; DROP', '$1')).toThrow(TypeError);
+    expect(() => latestReachCheckSql('l', '1')).toThrow(TypeError);
+  });
+
+  it('⛔ in the shared steps, the line filter or the keyset statement', () => {
+    expect(stepsFromSql({ lines: 'lines', l: 'l', pariwar: '$1', joiningTypes: '$3' })).not.toContain('reach');
+    expect(LINE_FILTER_SQL).not.toContain('reach');
+    const src = readFileSync(join(__dirname, '../../src/member-attribution/read.ts'), 'utf8');
+    const keyset = src.slice(src.indexOf('const LINES_FROM_SQL'), src.indexOf('export const IDENTITY_CHECKED_SQL'));
+    expect(keyset.length).toBeGreaterThan(200);
+    expect(keyset).not.toMatch(/reach/i);
   });
 });

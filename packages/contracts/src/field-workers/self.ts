@@ -172,8 +172,26 @@ export type FieldWorkerSelfIdentityStep = z.output<typeof FieldWorkerSelfIdentit
 /** `-522` F1 A — the 30 days to pay the joining fee (`@twt/domain`'s `FEE_WINDOW_DAYS`, lockstep-tested); the countdown is 30 … 0. */
 export const FIELD_WORKER_SELF_FEE_WINDOW_DAYS = 30;
 
+/** Story 13.6a (AC4; `2026-12-29-722` Q3 A) — what the worker's own ask about a person says to them. ⛔ What the officer found. */
+export const FIELD_WORKER_SELF_REACH_STATES = ['none', 'asked', 'looked_into'] as const;
+export const FieldWorkerSelfReachState = z.enum(FIELD_WORKER_SELF_REACH_STATES);
+export type FieldWorkerSelfReachState = z.output<typeof FieldWorkerSelfReachState>;
+
+/** `askedOn` — the IST day of the latest ask (`null` with none); `mayAsk` — may "Cannot reach this person" be pressed now. */
+export const FieldWorkerSelfReach = z
+  .object({
+    state: FieldWorkerSelfReachState,
+    askedOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable(),
+    mayAsk: z.boolean(),
+  })
+  .strict();
+export type FieldWorkerSelfReach = z.output<typeof FieldWorkerSelfReach>;
+
 /**
- * Story 13.3b (I2), reshaped by Story 13.3f (DL7) — ONE line of the worker's people page: the JOINING CHECKLIST, EXACTLY these eleven fields
+ * Story 13.3b (I2), reshaped by Story 13.3f (DL7) — ONE line of the worker's people page: the JOINING CHECKLIST, EXACTLY these thirteen fields
  * (`-579` Q1 A–Q4 A, `-580` C, `-581` C, `-578` Q2 C; `-555` item 1, `-556` item 1, `-564` Q1 B):
  *   · `name` — the stored name, whole, only inside its four-month window; `null` otherwise (and always for a person who asked to be
  *     erased). ⛔ `.min(1)` — a response is parsed, and an empty stored name must not become a 500;
@@ -184,7 +202,9 @@ export const FIELD_WORKER_SELF_FEE_WINDOW_DAYS = 30;
  *   · `identity` — step 2, one of five words (⛔ the reason);
  *   · `fee` — step 7; `feeDaysLeft` — days left of the 30 (30 … 0) while joined, unpaid and not removed, else `null`;
  *   · `removed` — Story 13.3f DL8 (`-581` C): the Trust has removed this person; the line says so (⛔ why, who, when) and shows no days left.
- *     ⛔ `true` on the erased nameless line.
+ *     ⛔ `true` on the erased nameless line;
+ *   · `reach` — Story 13.6a: the worker's own ask about this person. ⭐ I3: `{ none, null, false }` on every line whose `name` is `null` (the domain's
+ *     rule; the day they asked would tell them who a nameless line is).
  * ⛔ A phone, any identity number, a document, who the nominees are, a health answer, an address, a date of birth, a receipt detail, a
  * member id, the code-entry time, a state, a reason, the first contribution.
  */
@@ -206,6 +226,7 @@ export const FieldWorkerSelfPersonLine = z
     fee: FieldWorkerSelfFeeStep,
     feeDaysLeft: z.number().int().min(0).max(FIELD_WORKER_SELF_FEE_WINDOW_DAYS).nullable(),
     removed: z.boolean(),
+    reach: FieldWorkerSelfReach,
   })
   .strict();
 export type FieldWorkerSelfPersonLine = z.output<typeof FieldWorkerSelfPersonLine>;
@@ -229,3 +250,17 @@ export const FieldWorkerSelfPeopleQuery = z
   .object({ cursor: z.string().optional(), limit: z.coerce.number().int().min(1).max(25).optional() })
   .strict();
 export type FieldWorkerSelfPeopleQuery = z.output<typeof FieldWorkerSelfPeopleQuery>;
+
+// ── Story 13.6a — the worker's two acts (AC1, AC3) ──
+
+/** `:attributionId` — a line of the worker's own people (a non-UUID is 400). */
+export const FieldWorkerSelfPersonParams = z.object({ attributionId: UuidString }).strict();
+export type FieldWorkerSelfPersonParams = z.output<typeof FieldWorkerSelfPersonParams>;
+
+/** `POST …/me/members/:attributionId/reach-check` and `…/reach-check/withdraw` — an EMPTY object: nothing is typed (strict). */
+export const FieldWorkerSelfReachCheckBody = z.object({}).strict();
+export type FieldWorkerSelfReachCheckBody = z.output<typeof FieldWorkerSelfReachCheckBody>;
+
+/** Both acts answer the line's `reach` as it now stands — 201 for the ask, 200 for the take-back — so the phone updates one line, ⛔ a refetch. */
+export const FieldWorkerSelfReachCheckResponse = z.object({ attributionId: UuidString, reach: FieldWorkerSelfReach }).strict();
+export type FieldWorkerSelfReachCheckResponse = z.output<typeof FieldWorkerSelfReachCheckResponse>;

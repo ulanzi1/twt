@@ -250,6 +250,20 @@ export const ProfileSection = z
     designations: z.array(z.object({ designation: z.string().nullable(), recordedAt: Iso8601Datetime }).strict()),
     // Story 13.7 (AC9; `2026-12-25-640` QE9 A) — the member's own invite link: its opaque code and when it was made. `null` = never made one; `code: null` once erased.
     inviteLink: z.object({ code: z.string().nullable(), createdAt: Iso8601Datetime }).strict().nullable(),
+    // Story 13.6a (AC12; `2026-12-29-722` Q4 A) — every time a field worker told the Trust they could not reach this member, OLDEST first, and whether the Trust
+    // reached them. `not_yet` = still open; `taken_back` = the worker did. IST days; `answeredOn` only with one of the officer's three answers. ⛔ The worker, ⛔ the officer.
+    reachChecks: z.array(
+      z
+        .object({
+          askedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          answer: z.enum(['reached', 'not_reached', 'closed_other', 'not_yet', 'taken_back']),
+          answeredOn: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .nullable(),
+        })
+        .strict(),
+    ),
     // Story 6.36a (AC9) — every *"my workplace isn't listed"* request, with the text the member typed (NULL once erased).
     workplaceRequests: z.array(
       z

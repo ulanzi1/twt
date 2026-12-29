@@ -595,6 +595,9 @@ export * from './field_worker_visit_plans.js';
 // Story 13.6 (0246) — the PATTERNS TO CHECK about a worker's code: detection only, never acts (I1–I3), one open per (worker, kind),
 // `open → reviewed` once, the reviewer's note Tier-1 ciphertext; guarded by 0246's trigger (I6).
 export * from './field_worker_signals.js';
+// Story 13.6a (0268) — "Cannot reach this person": a worker's ask about one of their people and the officer's one closed answer. Never acts
+// (I1), read by nothing that decides (I2); one open per line, `open → withdrawn | checked` once, guarded by 0268's trigger (I6).
+export * from './field_worker_reach_checks.js';
 // Story 14.3 (0208) — `breach_incidents` + `breach_incident_entries`: the personal data breach register (decision -467 DL4).
 // GLOBAL, append-only, RLS forced with ZERO policies, no `twt_app` grant; the kind / source tuples live in the same file.
 export * from './breach_incidents.js';

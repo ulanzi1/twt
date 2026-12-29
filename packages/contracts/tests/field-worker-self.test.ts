@@ -21,7 +21,11 @@ import {
   FieldWorkerVisitsQuery,
   FieldWorkerSelfPeoplePage,
   FieldWorkerSelfPeopleQuery,
+  FIELD_WORKER_SELF_REACH_STATES,
   FieldWorkerSelfPersonLine,
+  FieldWorkerSelfPersonParams,
+  FieldWorkerSelfReachCheckBody,
+  FieldWorkerSelfReachCheckResponse,
   MemberOtpVerifyResponse,
 } from '../src/index.js';
 
@@ -105,9 +109,10 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     fee: 'not_paid_optional',
     feeDaysLeft: 12,
     removed: false,
+    reach: { state: 'asked', askedOn: '2026-12-20', mayAsk: false },
   } as const;
 
-  it('a line is exactly the twelve fields (Story 3.20 — `designationGiven`); name and joinedOn nullable; an EMPTY name parses (⛔ .min(1) — a stored empty name must not 500)', () => {
+  it('a line is exactly the thirteen fields (Story 13.6a — `reach`); name and joinedOn nullable; an EMPTY name parses (⛔ .min(1) — a stored empty name must not 500)', () => {
     expect(FieldWorkerSelfPersonLine.parse(line)).toEqual(line);
     expect(Object.keys(FieldWorkerSelfPersonLine.parse(line)).sort()).toEqual([
       'attributionId',
@@ -119,6 +124,7 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
       'joinedOn',
       'name',
       'nomineesGiven',
+      'reach',
       'removed',
       'termsAccepted',
       'workplaceGiven',
@@ -155,6 +161,28 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     }
   });
 
+  // Story 13.6a (AC4; `-722` Q3 A) — the worker's own ask; ⛔ what the officer found, who they are or when.
+  it('13.6a — `reach` is exactly `{ state, askedOn, mayAsk }`, three states; ⛔ the answer beside it', () => {
+    expect(FIELD_WORKER_SELF_REACH_STATES).toEqual(['none', 'asked', 'looked_into']);
+    for (const state of FIELD_WORKER_SELF_REACH_STATES) expect(FieldWorkerSelfPersonLine.parse({ ...line, reach: { state, askedOn: null, mayAsk: true } }).reach.state).toBe(state);
+    for (const bad of [
+      { state: 'reached', askedOn: null, mayAsk: false },
+      { state: 'looked_into', askedOn: '2026-12-20', mayAsk: true, outcome: 'not_reached' },
+      { state: 'looked_into', askedOn: '2026-12-20', mayAsk: true, checkedOn: '2026-12-21' },
+      { state: 'asked', askedOn: '2026-12-20T10:00:00Z', mayAsk: false },
+      { state: 'none', askedOn: null },
+      null,
+    ]) {
+      expect(() => FieldWorkerSelfPersonLine.parse({ ...line, reach: bad }), JSON.stringify(bad)).toThrow();
+    }
+    expect(FieldWorkerSelfReachCheckBody.parse({})).toEqual({});
+    expect(() => FieldWorkerSelfReachCheckBody.parse({ reason: 'moved away' })).toThrow(); // ⛔ anything typed
+    expect(() => FieldWorkerSelfPersonParams.parse({ attributionId: 'x' })).toThrow();
+    const answer = { attributionId: UUID, reach: { state: 'none', askedOn: null, mayAsk: true } };
+    expect(FieldWorkerSelfReachCheckResponse.parse(answer)).toEqual(answer);
+    expect(() => FieldWorkerSelfReachCheckResponse.parse({ ...answer, checkId: UUID })).toThrow();
+  });
+
   it.each([
     ['the old first-contribution step', { firstContribution: false }],
     ['the old identity boolean', { identityChecked: true }],
@@ -172,7 +200,7 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     expect(() => FieldWorkerSelfPersonLine.parse({ ...line, ...change })).toThrow();
   });
 
-  it.each(['termsAccepted', 'identity', 'workplaceGiven', 'designationGiven', 'nomineesGiven', 'healthFormFilled', 'feeDaysLeft', 'removed'])('13.3f — a VALID line WITHOUT %s is refused (every key required)', (key) => {
+  it.each(['termsAccepted', 'identity', 'workplaceGiven', 'designationGiven', 'nomineesGiven', 'healthFormFilled', 'feeDaysLeft', 'removed', 'reach'])('13.3f — a VALID line WITHOUT %s is refused (every key required)', (key) => {
     const missing: Record<string, unknown> = { ...line };
     delete missing[key];
     expect(() => FieldWorkerSelfPersonLine.parse(missing)).toThrow();

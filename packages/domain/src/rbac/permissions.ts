@@ -1098,7 +1098,15 @@ export function permissionKey(value: string): PermissionKey {
 // proves nothing by itself; while the family's appeal waits the domain also asks for the trustee's office. REUSE CHECK — ⛔ `claim.check_membership` (a trustee
 // never records the check), ⛔ `claim.decide_lapse_exception` (a District Admin decides no exception), ⛔ `claim.record_fee_bank_date` (the other half of the two
 // people). 83 / 120 READ LIVE at `a3fd2406a` (rebased over row 7-21). `defaultRoleBundles` stays 13.
-export const PERMISSION_CATALOG_VERSION = 84 as const;
+// ⭐ Story 13.6a (a field worker says they cannot reach a person; the Panel's `2026-12-29-722` Q1 B confirms the WHO and Q2 A the number, `-721` QE5 A the
+// shape) — 84 → 85, FOUR keys, ONE bump (121 → 125). `field_worker.self_ask_reach_check` — the worker tells the Trust, and takes it back; `self`-dimension,
+// the `field_worker` role ONLY. `field_worker.read_reach_checks` (the officers' list and its open count), `field_worker.close_reach_check` (record one of three
+// closed answers, once) and `member.reveal_mobile_for_reach_check` (the person's full number, one audited press at a time, only while the question is open) —
+// district-dimension, by the WORKER's current district; `pariwar_admin` (any) and `district_admin` (own) (+ derived super_admin). REUSE CHECK — ⛔
+// `field_worker.self_read_members` and `field_worker.read_brought_in` (both confirmed by the Panel as READS of a stated thing, and a District Admin does not hold
+// the second), ⛔ `member.reveal_mobile_for_identity_check` (ruled for that purpose alone, `-502` Q3 B). 84 / 121 READ LIVE at `731c4e896`, renumbered at the
+// rebase over rows 7-21 and 6.39d. `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 85 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1808,6 +1816,11 @@ export const SEED_PERMISSION_KEYS = [
   'field_worker.self_register',
   // Story 6.39d (`2026-12-29-718` DL7 A, DL9) — see the catalog note above. Appended at the END — ⛔ a reorder.
   'claim.enter_renewal_reference',
+  // Story 13.6a (`2026-12-29-722` Q1 B, Q2 A; `-721` QE5 A) — see the catalog note above. Appended at the END — ⛔ a reorder.
+  'field_worker.self_ask_reach_check',
+  'field_worker.read_reach_checks',
+  'field_worker.close_reach_check',
+  'member.reveal_mobile_for_reach_check',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

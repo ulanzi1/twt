@@ -312,9 +312,13 @@ describe('PERMISSION_CATALOG', () => {
     // both. No key is added or removed: 120 stays. 82 / 120 READ LIVE at d13a64aab.
     // 84 at Story 6.39d +1 (claim.enter_renewal_reference — district_admin + trustee_panel, `district` dimension; `2026-12-29-718` DL7 A, DL9; 120 -> 121
     // keys. Reuse-check: not claim.check_membership, not claim.decide_lapse_exception, not claim.record_fee_bank_date. 83 / 120 READ LIVE at a3fd2406a).
-    expect(PERMISSION_CATALOG_VERSION).toBe(84);
+    // 85 at Story 13.6a +4 (field_worker.self_ask_reach_check — the `field_worker` role ONLY, `self`; field_worker.read_reach_checks,
+    // field_worker.close_reach_check and member.reveal_mobile_for_reach_check — district_admin (own district) + pariwar_admin (any) (+ derived
+    // super_admin), district dimension; `2026-12-29-722` Q1 B, Q2 A; ONE bump; 121 -> 125 keys. Reuse-check: not self_read_members, not read_brought_in,
+    // not member.reveal_mobile_for_identity_check (that purpose alone). 84 / 121 READ LIVE at 731c4e896).
+    expect(PERMISSION_CATALOG_VERSION).toBe(85);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(121);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(125);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

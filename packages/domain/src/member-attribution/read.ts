@@ -40,6 +40,12 @@
 //   `FieldWorkerCursorInvalidError` a malformed cursor gets (no oracle), and a NULL anchor never reaches the row comparison.
 // ⭐ Scope: each read proves the connection's Pariwar first (`assertPariwarScopeSet` ⇔ `pariwarId`) and every statement carries an
 //   explicit `pariwar_id = $1` (RLS is the second wall, not the first).
+// ⭐ Story 13.6a (AC2, AC4; I3; `2026-12-29-721` QE1 A / QE6 A, `-722` Q3 A) — each line carries `reach`: did the worker tell the Trust they cannot
+//   reach this person, and may they tell it now. The LATEST check by `asked_at` is read in statement (2); the word is composed in the line
+//   mapping (`reachOf`), after the identity step, because `removed` is known only there. ⭐ I3 — a line whose name is not shown ALWAYS reads
+//   `{ none, null, false }`: the day the worker pressed the button would tell them who a nameless line is. ⛔ What the officer found.
+//   `readAttributedLineForReach` (one line, for the ask and the take-back) goes through the SAME mapping and starts from the SAME
+//   `LINES_FROM_SQL`, so an erased, a foreign and a disowned person are refused by construction.
 // ⛔ Selected anywhere here: a phone or an identity number, a document, a nominee, a health answer, an address, a date of birth, the
 //   receipt's columns, a member's state or KYC strength in a returned line (I2 — a source test pins the column list, I8), any column
 //   of the four step tables (existence only).
@@ -96,6 +102,20 @@ export interface AttributedLine {
    * so (never why), and shows no days left. ⛔ ever `true` on the erased nameless line (the narrowest reading, BigDev 2026-12-11).
    */
   readonly removed: boolean;
+  /** Story 13.6a — the worker's own ask about this person (I3: always empty on a line whose name is not shown). */
+  readonly reach: AttributedReach;
+}
+
+/**
+ * Story 13.6a (AC4) — the worker's own ask about this person: `asked` (open, on `askedOn`), `looked_into` (an officer answered — ⛔ what was
+ * found, `-722` Q3 A), else `none`. `mayAsk` — may the worker press "Cannot reach this person" now. ⭐ I3: `none` / `null` / `false` on every
+ * line whose name is not shown.
+ */
+export interface AttributedReach {
+  readonly state: 'none' | 'asked' | 'looked_into';
+  /** The IST day of the latest ask; `null` when the state is `none`. */
+  readonly askedOn: string | null;
+  readonly mayAsk: boolean;
 }
 
 export interface AttributedPage {
@@ -279,6 +299,21 @@ export function feeDaysLeftSql(j: string): string {
   return `CASE WHEN ${a}.joined_on IS NULL THEN NULL ELSE LEAST(${FEE_WINDOW_DAYS}, (${a}.joined_on + ${FEE_WINDOW_DAYS}) - ${TODAY_IST_SQL}) END`;
 }
 
+/**
+ * Story 13.6a — the LATEST reach check of the line aliased `l`, as the lateral relation `rc` (`rc.check_id`, `rc.status`, `rc.asked_on` = its IST
+ * day). A NEW builder beside the snapshot-pinned ones (⛔ inside `stepsFromSql`: 13.4's aggregate must not read it — I2). At most one check of a
+ * line is open and it is always the latest: a new ask is refused while one is open.
+ */
+export function latestReachCheckSql(l: string, pariwar: string): string {
+  return `LEFT JOIN LATERAL (
+    SELECT c.check_id, c.status, (c.asked_at AT TIME ZONE 'Asia/Kolkata')::date::text AS asked_on
+      FROM field_worker_reach_checks c
+     WHERE c.pariwar_id = ${placeholder(pariwar)} AND c.attribution_id = ${alias(l)}.attribution_id
+     ORDER BY c.asked_at DESC, c.check_id DESC
+     LIMIT 1
+  ) rc ON true`;
+}
+
 const STEPS_FROM_SQL = stepsFromSql({ lines: 'lines', l: 'l', pariwar: '$1', joiningTypes: '$3' });
 const RECEIPT_EXISTS_SQL = receiptExistsSql('l', '$1');
 
@@ -292,6 +327,8 @@ const DESIGNATION_GIVEN_SQL = designationGivenSql('l', '$1');
 const NOMINEES_GIVEN_SQL = nomineesGivenSql('l', '$1');
 const HEALTH_FORM_FILLED_SQL = healthFormFilledSql('l', '$1');
 const FEE_DAYS_LEFT_SQL = feeDaysLeftSql('j');
+
+const LATEST_REACH_CHECK_SQL = latestReachCheckSql('l', '$1');
 
 const JOINING_TYPES = [...JOINING_EVENT_TYPES];
 
@@ -315,6 +352,114 @@ interface PageRow {
   health_form_filled: boolean;
   fee_receipt: boolean;
   fee_days_left: number | null;
+  name_shown: boolean;
+  reach_check_id: string | null;
+  reach_status: 'open' | 'withdrawn' | 'checked' | null;
+  reach_asked_on: string | null;
+}
+
+/** A line's position, as the keyset statement (1) yields it — what the steps statement (2) takes. */
+interface KeyedRow {
+  attribution_id: string;
+  member_id: string;
+  captured_at: string;
+  erased: boolean;
+}
+
+/** One composed line, with what the ask and the take-back judge (⛔ on the page's line: the check id, the two rules behind `mayAsk`). */
+interface ComposedLine {
+  readonly line: AttributedLine;
+  readonly nameShown: boolean;
+  readonly mayBeMarked: boolean;
+  readonly openCheckId: string | null;
+}
+
+const NO_REACH: AttributedReach = { state: 'none', askedOn: null, mayAsk: false };
+
+/** Story 13.6a (AC4; I3) — the line's `reach`. ⭐ A line whose name is not shown carries no trace of a check, whatever the row says. */
+function reachOf(r: Pick<PageRow, 'name_shown' | 'reach_status' | 'reach_asked_on'>, mayBeMarked: boolean): AttributedReach {
+  if (!r.name_shown) return NO_REACH;
+  const mayAsk = mayBeMarked && r.reach_status !== 'open';
+  if (r.reach_status === 'open') return { state: 'asked', askedOn: r.reach_asked_on, mayAsk };
+  if (r.reach_status === 'checked') return { state: 'looked_into', askedOn: r.reach_asked_on, mayAsk };
+  return { ...NO_REACH, mayAsk };
+}
+
+/**
+ * Statements (2) and (3) and the line mapping, over lines already keyed — ONE place, for the page and for the one-line read (Story 13.6a).
+ * ⛔ Exported: a caller could key lines that skip `LINES_FROM_SQL`.
+ */
+async function composeLines(
+  client: pg.PoolClient,
+  pariwarId: PariwarId,
+  page: readonly KeyedRow[],
+  resolveRouteClosed?: ResolveRouteClosed,
+): Promise<ComposedLine[]> {
+  if (page.length === 0) return [];
+  // (2) The steps of THOSE lines, in page order — the name ciphertext only inside its window (I3).
+  const { rows } = await client.query<PageRow>(
+    `WITH lines AS (
+       SELECT u.attribution_id, u.member_id, u.captured_text::timestamptz AS captured_at, u.erased, u.ord
+         FROM unnest($2::uuid[], $4::uuid[], $5::text[], $6::boolean[]) WITH ORDINALITY AS u(attribution_id, member_id, captured_text, erased, ord)
+     )
+     SELECT l.attribution_id, l.member_id, l.erased,
+            CASE WHEN ${NAME_IN_WINDOW_SQL} THEN k.name_ciphertext END AS name_ciphertext,
+            j.joined_on::text AS joined_on,
+            j.event_type AS joining_event_type,
+            ${TERMS_ACCEPTED_SQL} AS terms_accepted,
+            ${WORKPLACE_GIVEN_SQL} AS workplace_given,
+            ${DESIGNATION_GIVEN_SQL} AS designation_given,
+            ${NOMINEES_GIVEN_SQL} AS nominees_given,
+            ${HEALTH_FORM_FILLED_SQL} AS health_form_filled,
+            ${RECEIPT_EXISTS_SQL} AS fee_receipt,
+            ${FEE_DAYS_LEFT_SQL} AS fee_days_left,
+            ${NAME_IN_WINDOW_SQL} AS name_shown,
+            rc.check_id AS reach_check_id, rc.status AS reach_status, rc.asked_on AS reach_asked_on
+       FROM ${STEPS_FROM_SQL}
+  ${LATEST_REACH_CHECK_SQL}
+      ORDER BY l.ord`,
+    [
+      pariwarId,
+      page.map((r) => r.attribution_id),
+      JOINING_TYPES,
+      page.map((r) => r.member_id),
+      page.map((r) => r.captured_at),
+      page.map((r) => r.erased),
+    ],
+  );
+  // (3) DL3 — the identity word of THOSE members: one facts statement, then the pure rule (`identity-step.ts`).
+  const identities = await readAttributedIdentitySteps(
+    client,
+    pariwarId,
+    rows.map((r) => r.member_id),
+    resolveRouteClosed,
+  );
+  return rows.map((r) => {
+    const joined = r.joined_on !== null;
+    const fee = feeOf(r.fee_receipt, r.joining_event_type);
+    // DL2 — after Submit, terms / nominees / health are done by construction (the gate ran); ⛔ a later change unticks a joined person.
+    const gated = (exists: boolean): boolean | null => (r.erased ? null : joined ? true : exists);
+    const removed = !r.erased && identities.get(r.member_id)?.removed === true;
+    // Story 13.6a (QE1 A) — joined, the name still shown (⇒ not erased) and not removed by the Trust.
+    const mayBeMarked = joined && r.name_shown && !r.erased && !removed;
+    const line: AttributedLine = {
+      attributionId: r.attribution_id as MemberAttributionId,
+      nameCiphertext: r.name_ciphertext,
+      joinedOn: r.joined_on,
+      termsAccepted: gated(r.terms_accepted),
+      identity: identities.get(r.member_id)?.identity ?? 'not_yet',
+      workplaceGiven: r.erased ? null : r.workplace_given,
+      designationGiven: r.erased ? null : r.designation_given,
+      nomineesGiven: gated(r.nominees_given),
+      healthFormFilled: gated(r.health_form_filled),
+      fee,
+      // DL8 — a removed person shows no days left (`-581` C); ⛔ on the erased line (never marked removed, its countdown as for any line).
+      feeDaysLeft: !removed && fee !== 'paid' && r.fee_days_left !== null && r.fee_days_left >= 0 ? r.fee_days_left : null,
+      removed,
+      reach: reachOf(r, mayBeMarked),
+    };
+    return { line, nameShown: r.name_shown, mayBeMarked, openCheckId: r.reach_status === 'open' ? r.reach_check_id : null };
+  });
 }
 
 /**
@@ -359,7 +504,7 @@ export async function pageAttributedForCode(
     keyParams.push(anchor.capturedAtExact, anchor.attributionId);
     after = `AND (ma.captured_at, ma.attribution_id) < ($5::timestamptz, $6::uuid)`;
   }
-  const keyed = await client.query<{ attribution_id: string; member_id: string; captured_at: string; erased: boolean }>(
+  const keyed = await client.query<KeyedRow>(
     `${PAGE_KEYSET_SELECT_SQL} ${after}
       ORDER BY ma.captured_at DESC, ma.attribution_id DESC
       LIMIT $4`,
@@ -368,63 +513,7 @@ export async function pageAttributedForCode(
   const page = keyed.rows.slice(0, limit);
   if (page.length === 0) return { lines: [], nextCursor: null };
 
-  // (2) The steps of THOSE lines, in page order — the name ciphertext only inside its window (I3).
-  const { rows } = await client.query<PageRow>(
-    `WITH lines AS (
-       SELECT u.attribution_id, u.member_id, u.captured_text::timestamptz AS captured_at, u.erased, u.ord
-         FROM unnest($2::uuid[], $4::uuid[], $5::text[], $6::boolean[]) WITH ORDINALITY AS u(attribution_id, member_id, captured_text, erased, ord)
-     )
-     SELECT l.attribution_id, l.member_id, l.erased,
-            CASE WHEN ${NAME_IN_WINDOW_SQL} THEN k.name_ciphertext END AS name_ciphertext,
-            j.joined_on::text AS joined_on,
-            j.event_type AS joining_event_type,
-            ${TERMS_ACCEPTED_SQL} AS terms_accepted,
-            ${WORKPLACE_GIVEN_SQL} AS workplace_given,
-            ${DESIGNATION_GIVEN_SQL} AS designation_given,
-            ${NOMINEES_GIVEN_SQL} AS nominees_given,
-            ${HEALTH_FORM_FILLED_SQL} AS health_form_filled,
-            ${RECEIPT_EXISTS_SQL} AS fee_receipt,
-            ${FEE_DAYS_LEFT_SQL} AS fee_days_left
-       FROM ${STEPS_FROM_SQL}
-      ORDER BY l.ord`,
-    [
-      input.pariwarId,
-      page.map((r) => r.attribution_id),
-      JOINING_TYPES,
-      page.map((r) => r.member_id),
-      page.map((r) => r.captured_at),
-      page.map((r) => r.erased),
-    ],
-  );
-  // (3) DL3 — the identity word of THOSE members: one facts statement, then the pure rule (`identity-step.ts`).
-  const identities = await readAttributedIdentitySteps(
-    client,
-    input.pariwarId,
-    rows.map((r) => r.member_id),
-    input.resolveRouteClosed,
-  );
-  const lines: AttributedLine[] = rows.map((r) => {
-    const joined = r.joined_on !== null;
-    const fee = feeOf(r.fee_receipt, r.joining_event_type);
-    // DL2 — after Submit, terms / nominees / health are done by construction (the gate ran); ⛔ a later change unticks a joined person.
-    const gated = (exists: boolean): boolean | null => (r.erased ? null : joined ? true : exists);
-    const removed = !r.erased && identities.get(r.member_id)?.removed === true;
-    return {
-      attributionId: r.attribution_id as MemberAttributionId,
-      nameCiphertext: r.name_ciphertext,
-      joinedOn: r.joined_on,
-      termsAccepted: gated(r.terms_accepted),
-      identity: identities.get(r.member_id)?.identity ?? 'not_yet',
-      workplaceGiven: r.erased ? null : r.workplace_given,
-      designationGiven: r.erased ? null : r.designation_given,
-      nomineesGiven: gated(r.nominees_given),
-      healthFormFilled: gated(r.health_form_filled),
-      fee,
-      // DL8 — a removed person shows no days left (`-581` C); ⛔ on the erased line (never marked removed, its countdown as for any line).
-      feeDaysLeft: !removed && fee !== 'paid' && r.fee_days_left !== null && r.fee_days_left >= 0 ? r.fee_days_left : null,
-      removed,
-    };
-  });
+  const lines = (await composeLines(client, input.pariwarId, page, input.resolveRouteClosed)).map((c) => c.line);
   const last = lines[lines.length - 1];
   return { lines, nextCursor: keyed.rows.length > limit && last !== undefined ? encodeAttributedCursor(last.attributionId) : null };
 }
@@ -450,4 +539,58 @@ export async function countAttributedForCode(client: pg.PoolClient, input: { par
   );
   const r = rows[0]!;
   return { usedCode: r.used_code, identityChecked: r.identity_checked, feePaid: r.fee_paid };
+}
+
+/** What the ask and the take-back judge about ONE line of the worker's (Story 13.6a). */
+export interface AttributedLineForReach {
+  /** Joined ∧ the name still shown ∧ not erased ∧ not removed (QE1 A). */
+  readonly mayBeMarked: boolean;
+  /** The name is shown to the worker now — a take-back on a nameless line is refused (I3). */
+  readonly nameShown: boolean;
+  /** The line's open check, or `null`. */
+  readonly openCheckId: string | null;
+}
+
+/**
+ * Story 13.6a (AC2, AC3) — ONE line of `code` in `pariwarId`, by attribution id, or `null` when it is not among the worker's people (unknown,
+ * another code's, another Pariwar's, erased before Submit, or a person who disowned the worker — one answer). The keyset statement's own head,
+ * then the page's own mapping: a rule about lines cannot hold on the page and not here.
+ *
+ * @throws AttributedPeopleScopeMismatchError
+ */
+export async function readAttributedLineForReach(
+  client: pg.PoolClient,
+  input: { pariwarId: PariwarId; code: string; attributionId: MemberAttributionId },
+): Promise<AttributedLineForReach | null> {
+  await assertScope(client, input.pariwarId);
+  const keyed = await client.query<KeyedRow>(`${PAGE_KEYSET_SELECT_SQL} AND ma.attribution_id = $4::uuid`, [
+    input.pariwarId,
+    input.code,
+    JOINING_TYPES,
+    input.attributionId,
+  ]);
+  const [one] = await composeLines(client, input.pariwarId, keyed.rows);
+  return one === undefined ? null : { mayBeMarked: one.mayBeMarked, nameShown: one.nameShown, openCheckId: one.openCheckId };
+}
+
+/**
+ * Story 13.6a (AC2's limit; QE6 A) — how many of the code's lines have an OPEN check AND a name the worker may still see. ⭐ The second half is the
+ * point: a check on a line whose name has gone can be neither taken back nor, for an erased person, answered — counting it would fill the
+ * worker's 25 for good.
+ *
+ * @throws AttributedPeopleScopeMismatchError
+ */
+export async function countOpenReachChecksForCode(client: pg.PoolClient, input: { pariwarId: PariwarId; code: string }): Promise<number> {
+  await assertScope(client, input.pariwarId);
+  const { rows } = await client.query<{ n: number }>(
+    `WITH lines AS MATERIALIZED (
+       SELECT ma.attribution_id, ma.member_id, ma.captured_at, ${ERASED_SQL} AS erased
+         FROM ${LINES_FROM_SQL}
+          AND EXISTS (SELECT 1 FROM field_worker_reach_checks c WHERE c.pariwar_id = $1 AND c.attribution_id = ma.attribution_id AND c.status = 'open')
+     )
+     SELECT count(*) FILTER (WHERE ${NAME_IN_WINDOW_SQL})::int AS n
+       FROM ${STEPS_FROM_SQL}`,
+    [input.pariwarId, input.code, JOINING_TYPES],
+  );
+  return rows[0]?.n ?? 0;
 }

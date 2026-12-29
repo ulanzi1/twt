@@ -1,6 +1,6 @@
 // Story 13.3b (Task 2.4) — the field worker client's `people(cursor?)` and the widened `me()`: the path, the GET, the worker bearer, the
 // cursor URL-encoded in the query string; the strict page parsed; the switch's 404 a typed ApiError carrying its code. Story 13.3f —
-// the line is the joining checklist (twelve fields since Story 3.20) and the counts are three; a 13.3b-shaped line or count FAILS the client's parse.
+// the line is the joining checklist (thirteen fields since Story 13.6a's `reach`) and the counts are three; a 13.3b-shaped line or count FAILS the client's parse.
 
 import { describe, expect, it } from 'vitest';
 
@@ -21,6 +21,7 @@ const LINE = {
   fee: 'not_paid',
   feeDaysLeft: null,
   removed: false,
+  reach: { state: 'none', askedOn: null, mayAsk: false },
 } as const;
 
 function fakeFetch(responses: { status: number; body: unknown }[]) {
@@ -91,5 +92,32 @@ describe('createFieldWorkerClient — people() and me()', () => {
     await expect(c.people()).rejects.toThrow();
     await expect(c.me()).rejects.toThrow();
     expect((await c.people()).items[0]).toMatchObject({ identity: 'could_not_confirm', feeDaysLeft: 0 });
+  });
+
+  it('13.6a — ask and take back: POST, `{}`, the key as a header, the id encoded; the answer parsed; a refusal keeps its code', async () => {
+    const bodies: unknown[] = [];
+    const reach = { state: 'asked', askedOn: '2026-12-20', mayAsk: false } as const;
+    const { calls, impl } = fakeFetch([
+      { status: 201, body: { attributionId: ID, reach } },
+      { status: 200, body: { attributionId: ID, reach: LINE.reach } },
+      { status: 409, body: { error: { code: 'field_worker.reach_check_already_closed', message: 'x' } } },
+      { status: 201, body: { attributionId: ID, reach, checkId: ID } },
+    ]);
+    const spy = ((url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return impl(url, init);
+    }) as unknown as typeof fetch;
+    const c = createFieldWorkerClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: spy });
+    expect(await c.askReachCheck(ID, 'k1')).toEqual({ attributionId: ID, reach });
+    expect(await c.withdrawReachCheck('a/b', 'k2')).toEqual({ attributionId: ID, reach: LINE.reach });
+    const err = await c.withdrawReachCheck(ID, 'k3').catch((e: unknown) => e);
+    expect((err as ApiError).code).toBe('field_worker.reach_check_already_closed');
+    await expect(c.askReachCheck(ID, 'k4')).rejects.toThrow(); // strict: an extra key fails the parse
+    expect(calls.slice(0, 2).map((x) => `${x.method} ${x.url}`)).toEqual([
+      `POST https://api.test/api/v1/field-worker/me/members/${ID}/reach-check`,
+      'POST https://api.test/api/v1/field-worker/me/members/a%2Fb/reach-check/withdraw',
+    ]);
+    expect(calls.slice(0, 2).map((x) => x.headers['idempotency-key'])).toEqual(['k1', 'k2']);
+    expect(bodies).toEqual([{}, {}, {}, {}]);
   });
 });

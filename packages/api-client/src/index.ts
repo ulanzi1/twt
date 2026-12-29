@@ -52,6 +52,7 @@ import {
   FieldWorkerFullSession,
   FieldWorkerSelfHome,
   FieldWorkerSelfPeoplePage,
+  FieldWorkerSelfReachCheckResponse,
   FieldWorkerVisitResponse,
   FieldWorkerVisitsPage,
   MemberRegistrationDraft,
@@ -1370,6 +1371,8 @@ export type FieldWorkerSession = z.output<typeof FieldWorkerFullSession>;
 export type FieldWorkerHome = z.output<typeof FieldWorkerSelfHome>;
 /** Story 13.3b — one page of the worker's people, and one line of it. */
 export type FieldWorkerPeoplePage = z.output<typeof FieldWorkerSelfPeoplePage>;
+/** Story 13.6a — both of the worker's reach acts answer the line's `reach` as it now stands. */
+export type FieldWorkerReachCheckResult = z.output<typeof FieldWorkerSelfReachCheckResponse>;
 export type FieldWorkerPersonLine = FieldWorkerPeoplePage['items'][number];
 /** Story 13.9 — each section of a draft and its body. */
 export interface RegistrationSectionBodies {
@@ -1419,6 +1422,22 @@ export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
       if (cursor !== undefined) search.set('cursor', cursor);
       const qs = search.toString();
       return call(`/api/v1/field-worker/me/members${qs === '' ? '' : `?${qs}`}`, FieldWorkerSelfPeoplePage, undefined, true, 'GET');
+    },
+    /**
+     * Story 13.6a — tell the Trust that one of their own people cannot be reached, and take it back. Nothing is typed: the body is `{}`. One key per press,
+     * resent after an unknown outcome; the answer is that line's `reach` as it now stands, so the caller updates the line it has (⛔ a refetch: every loaded
+     * page is an audit line and up to 25 decrypts). Key on the CODE: `field_worker.reach_check_{not_allowed,already_open,already_closed,limit}`,
+     * `.person_not_found`, `.people_unavailable`.
+     */
+    askReachCheck(attributionId: string, idempotencyKey: string): Promise<FieldWorkerReachCheckResult> {
+      return call(`/api/v1/field-worker/me/members/${encodeURIComponent(attributionId)}/reach-check`, FieldWorkerSelfReachCheckResponse, {}, true, 'POST', undefined, {
+        'idempotency-key': idempotencyKey,
+      });
+    },
+    withdrawReachCheck(attributionId: string, idempotencyKey: string): Promise<FieldWorkerReachCheckResult> {
+      return call(`/api/v1/field-worker/me/members/${encodeURIComponent(attributionId)}/reach-check/withdraw`, FieldWorkerSelfReachCheckResponse, {}, true, 'POST', undefined, {
+        'idempotency-key': idempotencyKey,
+      });
     },
     /** Story 13.3c — one page of one view of the worker's own visits (`cursor` = the previous page's `nextCursor`). */
     visits(view: FieldWorkerVisitView, cursor?: string): Promise<FieldWorkerVisitsPageResult> {

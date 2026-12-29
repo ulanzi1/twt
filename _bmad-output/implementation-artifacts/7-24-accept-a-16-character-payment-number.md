@@ -200,9 +200,9 @@ confirms a case on a line with a 16-character number records the LINE's number, 
         paying* stays off and the member is stuck.
   - [x] 5.2 W1, W2, W3 and W5 in both languages; W4 in the admin file and its test. `FeeBankDatesPage` checks with the shared schema.
 - [x] **Task 6 - Tests** (see Testing). **Task 7 - Regenerate** `openapi/v1.yaml`; compare it with anchors resolved.
-- [ ] **Task 8 - Walk it.** Emulator, by yourself, in Hindi and English: a family without a UPI ID, one with, both fee screens. Admin bank-date page in Chromium and WebKit.
+- [x] **Task 8 - Walk it.** Emulator, by yourself, in Hindi and English: a family without a UPI ID, one with, both fee screens. Admin bank-date page in Chromium and WebKit.
       TalkBack does not block.
-- [ ] **Task 9 - The real samples again.** Counts only, before and after, all 16 files. Expected, and seen in the scratch copy: SBI 6 and Canara 20 deposits gain a number,
+- [x] **Task 9 - The real samples again.** Counts only, before and after, all 16 files. Expected, and seen in the scratch copy: SBI 6 and Canara 20 deposits gain a number,
       and ICICI's 6 in every month of its file but the two that hold its odd line; no file that reads today stops reading. The four locked originals need BigDev to type the passwords into hidden boxes. ⚠ The locked SBI PDF
       read with deposits that name a channel and had no usable number: it is the one most likely to change.
 - [x] **Task 10 - Records.** FR-28 in `prds/prd-TWT-2026-05-22/prd.md`, `epics.md` (its line and Story 7.24) and `ux-design-specification.md` (its *UTR self-attest* step also says that
@@ -301,6 +301,14 @@ Claude Opus 5.6 (claude-opus-5-6)
   as created; the diff to review is `git diff 46cbe454b...HEAD`.
 - 2.7: the content hashes (id and version left out) were pinned on the OLD code first. After the change none of them moved; every full hash did, by the version alone.
 - 24 mutants, each run, each RED: the story's list, and besides it the channel column not asked, a mobile after NEFT, 22 as printed, the box only after a launch, the hint beside hidden details, `tr` sent for every reason.
+- **Emulator, 2026-12-29 (Pixel_9, dev build from this worktree, seeded API):** a family without a UPI ID in Hindi (amount, account details, W3, the box and Confirm as the page opens; `1234567890123456` ⇒ W1 and Confirm
+  off; `sbin526010123456` ⇒ the yellow pill, and `SBIN526010123456` on the event); a family with one in English (the box before the UPI button; the coach only after it was pressed); the joining-fee and the renewal screens in
+  both languages (W2; a small-letter number saved in capitals). Not shown: TalkBack, large fonts, the signup step, a real UPI app. With the keyboard open, W1 stands behind it until it is closed, as before this story.
+- **The real samples, counts only (12 of 16 files; the old reader of `46cbe454b` beside the new one, every month as the drive's days):** SBI `.xlsx` 6, Canara `.CSV` 20 and ICICI `.xls` 6 deposits gain a 16-character number; every
+  other date, amount, number and text is the same; no month and no file changed its answer (ICICI's two months with the odd line are not read, before and after).
+  **The four locked originals** (BigDev typed the passwords into hidden boxes; nothing kept): the SBI PDF of twelve months 19 of 48 deposits, the locked SBI Excel 6 and the PDF of the same days 6; everything else the same, every month still
+  read. ⭐ That Excel and that PDF give the same date, amount and number on every deposit. HDFC's PDF goes to staff, before and after.
+- **Admin bank-date page, 2026-12-29, Chromium and WebKit (dev build, seeded API), 18 of 18:** three wrong numbers ⇒ W4 and nothing sent; a small-letter 16-character number and `0000` + 12 digits ⇒ recorded.
 - `openapi/v1.yaml`: one pattern changed (`VyawasthaShulkConfirmRequest.utr`), checked with anchors resolved; the emission is deterministic.
 
 ### Completion Notes List

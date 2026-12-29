@@ -12,7 +12,7 @@ ADDRESSING: ⛔ line numbers into `.decision-log.md`, `deferred-work.md`, `sprin
 the ledger by row key; the roster by row + leg; code by function.
 
 NUMBER FLOORS (read live over every branch AND worktree, 2026-12-29 — perishable, re-read at Task 0.1):
-  decision: 717 main · 720 6.39d · 721 this story                  ⇒ next ≥ -722
+  decision: 717 main · 720 6.39d · 722 this story                  ⇒ next ≥ -723
   migration: 0266 main (0264 is 7.21's) · 0267 6.39d               ⇒ next ≥ 0268; the journal `when` must be later than every one already on main
   PERMISSION_CATALOG_VERSION: 82 main · 83 6.39d                   ⇒ one bump over whatever main holds
   roster row: 83 is this story's                                   ⇒ next ≥ 84
@@ -32,10 +32,10 @@ so that an officer looks into it.
 
 A field worker's app lists the people who used their code. Next to a person who has joined, the worker can press *"Cannot reach this person"*.
 That puts one line on a list in the admin console. An officer looks, and records one of three closed answers. **Nothing else happens**: not to the
-person's membership, not to the worker, not to anyone's credit.
+person's membership, not to the worker, not to anyone's credit. While the question is open, the officer may also see the person's number and call them.
 
-**⛔ Not this story:** FR-53's *"disable attribution from this worker"*. It acts on credit. Whether it is ever built is the Panel's (`-554` item 9),
-and this story carries that question to them (PQ5).
+**⛔ Not this story:** FR-53's *"disable attribution from this worker"*. It acts on credit, and the Panel has ruled that it is never built
+(`-722` Q5 A).
 
 ## ⚠ The gap found while writing this story
 
@@ -46,28 +46,28 @@ who pressed *"This wasn't me"* on a registration a worker started, whose name an
 are none) may open until that registration's day 30 (`-709` Q7, `-710`). Member search shows a masked number. None of these covers this story.
 
 So the stub's *"an officer looks into it"* has no means behind it. Showing the number for a new purpose is a disclosure, so it is the Panel's (PQ2).
-Without it the feature still works, but the officer can only ask the worker, or someone who knows the person.
+The Panel allowed it on 29 December (`-722` Q2 A): AC11.
 
 ## Who decides what (template §0)
 
-| # | Question | Whose | Build default until answered |
-|---|---|---|---|
-| PQ1 | Which officers see the list and record the answer — and the `-059` B (3) confirm of the new permissions | **Panel** | Pariwar Admin (+ Super Admin): the readers `-522` F3 A already allows to see these names. ⚠ AC6 and Task 3.3 are written for A; for B see Task 3.5 |
-| PQ2 | May that officer see the person's full number, one recorded press at a time, only while the question is open | **Panel** | ⛔ number shown |
-| PQ3 | What the worker is told after the officer looked | **Panel** | *"The Trust has looked into this."* — ⛔ what was found |
-| PQ4 | Is the person told; is it in their data download | **Panel** | ⛔ told, ⛔ in the download |
-| PQ5 | Does an unreachable person ever stop counting for the worker (FR-53's second half) | **Panel** | The person keeps counting; no way to stop it is built |
-| QE1–QE8 | How it is built | **BigDev** | answered, all A (`-721`) |
+| # | Question | Answer (PQ: Trustee-ratified, `2026-12-29-722`; QE: BigDev, `2026-12-29-721`) |
+|---|---|---|
+| PQ1 | Which officers see the list and record the answer | **B:** the Pariwar Admin, the Super Admin, AND the District Admins of the WORKER's current district. The three keys are confirmed. Widens `-522` F3 A for this list only |
+| PQ2 | May that officer see the person's full number | **A:** yes, one press at a time, each recorded, only while the question is open (AC11) |
+| PQ3 | What the worker is told after the officer looked | **A:** *"The Trust has looked into this."*, ⛔ what was found |
+| PQ4 | Is the person told; is it in their data download | **A:** no message; the download shows the date and whether the Trust reached them, ⛔ the worker's name. ⚠ Where it is built: Task 0.6, OPEN |
+| PQ5 | Does an unreachable person ever stop counting for the worker (FR-53's second half) | **A:** never. That half of FR-53 will not be built |
+| QE1–QE8 | How it is built | all A |
 
-Every PQ default is the narrow side: it shows nobody anything new. The build can start on the defaults. **Go-live waits on the answers** (AC10).
+**Go-live waits on roster Row 83** (AC10).
 
 ### The Panel questions
 
-They are in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (SENT 2026-12-29, ⛔ ruled), with the options and their costs. The note is the text; ⛔ a second copy here. We suggest A to
-all five. PQ1–PQ5 are its Q1–Q5. PQ5 is a CONFIRM: `-578` Q1 A already says a worker's pay *"never depends on what the member does after joining"*, so B would supersede part of it.
+They are in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (SENT and RULED 2026-12-29, `-722`), with the options and their costs. The note is the text; ⛔ a second copy here. We suggested A to
+all five; the Panel chose B for Q1. PQ1–PQ5 are its Q1–Q5. PQ5 is a CONFIRM: `-578` Q1 A already says a worker's pay *"never depends on what the member does after joining"*, so B would supersede part of it.
 
 The Hindi of the note's one worker line (`people.reach_looked`) is approved: BigDev, 2026-12-29, *"Hindi is fine"*. The other Hindi lines below were approved the same day, with BigDev's changes to four of them.
-After the answers: re-read every AC marked **(PQn)**, and every "as built" sentence here.
+The ACs and Tasks below are amended to the ruling.
 
 ## Build decisions — ANSWERED by BigDev 2026-12-29, all A (`2026-12-29-721`)
 
@@ -85,7 +85,7 @@ After the answers: re-read every AC marked **(PQn)**, and every "as built" sente
 ## Policy meaning (AI-10-1)
 
 **This story introduces ⛔ predicate that gates a member's access to a benefit, and changes none.** In the member's terms: *"If the field worker whose code
-you used says they cannot reach you, an officer of the Trust may look into it. Your membership, your cover and what you contribute do not change."* In the
+you used says they cannot reach you, an officer of the Trust may look into it, and may call you. Your membership, your cover and what you contribute do not change."* In the
 worker's terms: *"Telling the Trust you cannot reach someone changes nothing about your code or what you are credited."* Its new predicates (`mayAsk`, the
 officer's list filter) decide who sees a button or a line.
 Checked against the Niyamavali 2026-12-26 (EN + HI, sha256 `f9174635…` / `dfe81796…`; the same files on 2026-12-29): **SILENT** on field workers and on a member
@@ -111,24 +111,25 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
    outcome (timeout) keeps the key and offers "Try again" with the same key; ⛔ "failed". After a 2xx the cached line is UPDATED from the answer (⛔ refetch: every loaded
    page is an audit line and up to 25 decrypts). A 409 (other than `field_worker.idempotency_in_progress`) or a 404 refetches AND says `people.reach_changed`, held at PAGE level, outside the
    row: the refetch removes the button, so words inside the row would vanish with it. A 5xx, a 429 and `idempotency_in_progress` are BUSY as in `visitFailure`: key kept, `visit.busy`'s words with "Try again". `people_unavailable` keeps the page's own line. Every state is announced. The offline copy carries `reach`, and drops it whenever it drops the name.
-6. **AC6 — the officer's list.** `GET …/p/:pariwarId/field-workers/reach-checks?status=open|checked&cursor=&limit=` (≤ 25; `field_worker.read_reach_checks` at the PARIWAR
-   dimension) shows per line: the person's name and current district, the day they joined, the worker's name and state, the day asked; and for `checked`, the answer, who
+6. **AC6 — the officer's list.** `GET …/p/:pariwarId/field-workers/reach-checks?status=open|checked&district=&cursor=&limit=` (≤ 25; `field_worker.read_reach_checks` through the
+   patterns queue's gate: a named district ⇒ that district, none ⇒ the whole Pariwar, so a District Admin who names none is 403) filters by the WORKER's current district and shows per line: the person's name and current district, the day they joined, the worker's name and state, the day asked; and for `checked`, the answer, who
    and when. ⛔ phone, member id, code, health, nominee, document. Newest first only. One line `field_worker.reach_checks_read` naming the page's check ids, BEFORE any
-   decrypt; a decrypt failure fails the whole page (503 / 500, the 13.4 rule). `withdrawn` checks are never listed. A District Admin gets 403 **(PQ1)**.
+   decrypt; a decrypt failure fails the whole page (503 / 500, the 13.4 rule). `withdrawn` checks are never listed. If the worker moves, their lines move to the new district's officers.
 7. **AC7 — who is left off the officer's list.** A person who is erased, removed by the Trust, or whose death is reported and stands is ⛔ in the list, ⛔ in the count and ⛔ closable —
    ONE predicate for all three. An officer must not ring a bereaved family to ask why a phone is not answered. The worker's screen does ⛔ change on a reported death
    (`-580` T3: it must not reveal one).
-8. **AC8 — the officer answers.** `POST …/reach-checks/:checkId/close` `{ outcome }` with `reached` (*"We reached the person"*), `not_reached` (*"We could not reach the person"*) or
+8. **AC8 — the officer answers.** `POST …/field-workers/:fieldWorkerId/reach-checks/:checkId/close` (gated on the worker's current district, `perWorker`) `{ outcome }` with `reached` (*"We reached the person"*), `not_reached` (*"We could not reach the person"*) or
    `closed_other` (*"Closed for another reason"*); none pre-selected; once only. A second answer, or one racing the worker's take-back ⇒ 409
-   `field_worker.reach_check_already_closed`; unknown or unlisted ⇒ 404 `field_worker.reach_check_not_found`. One line `field_worker.reach_check_closed`. The officer's
+   `field_worker.reach_check_already_closed`; unknown, unlisted or another worker's ⇒ 404 `field_worker.reach_check_not_found`; the worker
+   moved since the gate ⇒ 409 `field_worker.authorization_stale`. One line `field_worker.reach_check_closed`. The officer's
    current display name is stored (missing ⇒ 409 `admin.display_name_missing`). The page says: *"If you learn the person has died, do not record it here. Ask the helpline
    to start a claim."* (⛔ "Start a claim": only the helpline role holds `claim.file`.)
 9. **AC9 — it never acts (I1, I2), made mechanical.** (a) After ask, take-back and each of the three answers, `members`, `member_attribution`, `field_workers` and every
    `events_log` stream are byte-identical (live test). (b) A source fence pins the EXACT files under `apps/*/src` and `packages/*/src` that name the store, and fails any under
    `payment/`, `attribution-code/`, `pool/`, `validity-cache/`, `member/`, commission or signup code — so Story 13.5 cannot read it.
-10. **AC10 — governance.** The author-commit is committed ALONE before code; the Panel note ALONE; roster Row 83 `field-worker-reach-checks-live`: **(a)** PQ1–PQ5 answered and every
-    build they need has a row; **(b)** the keys confirmed; **(c)** Row 64's legs for `13-3b` met (the same switch shows the list). No jobs login, no Row 26 line: this story has ⛔ sweep.
-11. **AC11 (PQ2 — only if the Panel answers A) — the number, one press at a time.** `POST …/reach-checks/:checkId/mobile` with its own key `member.reveal_mobile_for_reach_check` returns the
+10. **AC10 — governance.** The author-commit is committed ALONE before code; the Panel note ALONE; roster Row 83 `field-worker-reach-checks-live`: **(a)** PQ1–PQ5 answered (done) and every
+    build they need has a row (Task 0.6); **(b)** the keys confirmed (done); **(c)** Row 64's legs for `13-3b` met (the same switch shows the list). No jobs login, no Row 26 line: this story has ⛔ sweep.
+11. **AC11 (PQ2 A) — the number, one press at a time.** `POST …/field-workers/:fieldWorkerId/reach-checks/:checkId/mobile`, gated as AC8, with its own key `member.reveal_mobile_for_reach_check` returns the
     full number only while the check is `open` AND listed (AC7, re-judged under `lockAndReadDeathReport`). The audit line is PERSISTED before the number is returned
     (cannot be written ⇒ 503, ⛔ number), names actor, member and time, ⛔ the number. Copy the identity check's reveal (F8), ⛔ its key.
 
@@ -150,11 +151,12 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
         Story 13.9 has LANDED (F13). 6.39d (unlanded) holds a migration and a catalog version: check whether it has landed.
   - [x] 0.2 (all A) Ask BigDev QE1–QE8. If any answer is not A, re-read the whole story for sentences describing A.
   - [x] 0.3 (`2026-12-29-721`) Author-commit, ALONE. It names the FR-53 variance (the "disable attribution" arm ⛔ built).
-  - [x] 0.4 (SENT 2026-12-29, ⛔ ruled; Task 6 waits for Q2) The Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1–PQ5), ALONE. BigDev sends it. ⛔ record it as sent before they say so.
+  - [x] 0.4 (SENT and RULED 2026-12-29, `-722`) The Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1–PQ5), ALONE. BigDev sends it. ⛔ record it as sent before they say so.
   - [x] 0.5 (Row 83; `13.6a-D1`–`D5`) Records: the roster row; a dated line on Row 64 and Row 48 (i); epics 13.6a and PRD FR-53 annotations (⛔ rewrite); a `deferred-work.md` item per thing left (below).
+  - [ ] 0.6 ⭐ OPEN, BigDev's: is PQ4 A (the line in the person's data download) built in this story, or in a row of its own? Row 83 (a) waits on it.
 - [ ] **Task 1 — the store (AC1, AC3, AC8; I6)**
   - [ ] 1.1 Migration (hand-written, ⛔ `db:generate`): `UNIQUE (pariwar_id, attribution_id)` on `member_attribution`, then `field_worker_reach_checks` — `check_id` uuid PK, `pariwar_id`,
-        `field_worker_id`, `attribution_id`, `status` text (`open|withdrawn|checked`), `asked_at` default `now()`, `withdrawn_at`, `checked_at`, `checked_by`, `checked_by_display`, `outcome` text.
+        `field_worker_id`, `attribution_id`, `status` text (`open|withdrawn|checked`), `asked_at` default `clock_timestamp()`, `withdrawn_at`, `checked_at`, `checked_by`, `checked_by_display`, `outcome` text.
         Two COMPOSITE FKs led by `pariwar_id` (a single-column FK check bypasses RLS), `ON DELETE NO ACTION`. CHECKs: the tuples; the column shape per status. Partial UNIQUE
         `(pariwar_id, attribution_id) WHERE status = 'open'`. Index `(pariwar_id, status, asked_at DESC, check_id DESC)` and `(pariwar_id, attribution_id, asked_at DESC)`.
         Guard trigger from **0247's** body (⛔ 0246's), clock rule included; no-delete and no-truncate triggers. GRANT SELECT, INSERT, UPDATE to `twt_app`; ENABLE + FORCE RLS; three policies.
@@ -174,25 +176,26 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
         Move (2), (3) and the mapping into ONE private function that takes the keyed rows; `pageAttributedForCode` and a new export `readAttributedLineForReach` (one line, by attribution id AND
         the worker's code) both call it. The one-line read starts from `LINES_FROM_SQL`, so `notDisownedSql` and the erasure rule apply by construction (F13).
         A second export counts AC2's limit: the code's lines with an open check whose name may be shown.
-  - [ ] 2.4 Three keys appended at the END of the catalog, one bump, `roles.ts` (`field_worker`; `pariwar_admin`).
+  - [ ] 2.4 FOUR keys appended at the END of the catalog, one bump, `roles.ts`: the worker's on `field_worker`; the list, the answer and `member.reveal_mobile_for_reach_check` on `pariwar_admin` AND `district_admin`.
 - [ ] **Task 3 — contracts and API (AC1–AC4, AC6–AC8)**
   - [ ] 3.1 `field-workers/self.ts` (`reach`, the two answers) and a new `field-workers/reach-checks.ts`; `emit-openapi.ts`; regenerate (compare the YAML with anchors resolved).
   - [ ] 3.2 `field-worker-self/reach-checks.ts`: two routes in `visits.ts`'s shape — `tenantWrite`, per-WORKER limit with `hook: 'preHandler'`, a NEW `preHandler` array per route, `peopleListOnOrClosed`
         before `tenantWrite`. In the write transaction read the code through `readAttributionCodeForRequest` with the GUARD's worker id (⛔ the registry, a reach fence); no code ⇒ 404 `person_not_found`. Idempotency namespace: act, Pariwar, actor, worker, attribution id. Locator `field_worker/<worker>/reach_check/<check>`; hash of ids and the act only.
-  - [ ] 3.3 `field-worker/reach-check-handlers.ts`: list, count (⛔ audited), close. The member's name decrypts the KYC way,
+  - [ ] 3.3 `field-worker/reach-check-handlers.ts`: list, count (⛔ audited; same gate and filter as the list), close.
+        List and count: `listGateDimension` / `listGateValue`, as `signals`. Close and the number: `perWorker(key)`, and the worker's district re-checked under `lockFieldWorkerForCodeRead`. The member's name decrypts the KYC way,
         the worker's through `decryptFieldWorkerField` — copy `brought-in-handlers.ts` `members`, which already does both.
   - [ ] 3.4 `errors.ts` rows; `people.ts` maps `reach` by hand.
-  - [ ] 3.5 ONLY if PQ1 is B: `?district=` on the list and count through the patterns queue's gate (`listGateDimension` / `listGateValue`; none named ⇒ Pariwar level, so a District Admin is 403), filtered by
-        the WORKER's current district; close (and Task 6) gated on that district and re-checked under `lockFieldWorkerForCodeRead`; both keys also on `district_admin`; a district picker; the link shown to all.
 - [ ] **Task 4 — the worker's phone (AC5; I3)**: `packages/api-client`, `field-worker-api.ts`, `people.tsx`, `field-worker-people-snapshot.ts` (`lineOf`, and the reader nulls `reach` with the name), both locales.
-- [ ] **Task 5 — the officer's page (AC6–AC8)**: `ReachChecksPage.tsx`, its route, `client.ts` / `hooks.ts` (`gcTime: 0`, ⛔ focus refetch), `FieldWorkerNav` (ask for this count ONLY after the patterns count has succeeded — the same
-      Pariwar-level readers under PQ1 A — and show the link then, plain if this count fails; a refused count writes an `authz.denied` line on every page a District Admin opens), `i18n-en.ts`.
-- [ ] **Task 6 — the number (AC11). ⛔ Start only on a recorded Panel answer A.** Any other answer: strike this task with the decision id.
+- [ ] **Task 5 — the officer's page (AC6–AC8)**: `ReachChecksPage.tsx`, its route, `client.ts` / `hooks.ts` (`gcTime: 0`, ⛔ focus refetch), the `DistrictPicker` as on `SignalsPage.tsx`, `FieldWorkerNav` (the link is shown to ALL officers; ask for its count ONLY after the patterns count
+      has succeeded, which means a Pariwar-level reader; a District Admin sees the plain link, because a refused count would write an `authz.denied` line on every page they open), `i18n-en.ts`.
+- [ ] **Task 6 — the number (AC11; ruled, `-722` Q2 A).** The death lock FIRST (F8), then the worker's row `FOR SHARE` and its district, then the check: open and listed. The key joins Task 2.4's bump, held by the same officers.
 - [ ] **Task 7 — tests and passes**
   - [ ] 7.1 Live: every AC2 refusal writes nothing; two concurrent asks for one person ⇒ one row; the 26th ask; close racing take-back; another worker's and another Pariwar's line (as `twt_app`, ⛔ superuser: RLS
         proves nothing there); name window at 4 months ± 1 day; AC7 with each of the three facts, each PAIRED with a listed control; AC9 (a).
   - [ ] 7.1a Live: a person who disowned the worker and later joined alone ⇒ 404, with a control who did not; every AC2 refusal after the guard writes no line of this act, `_rolled_back` included (the guard's own 401 / 403 lines are its own); 25 open checks of which one is on an
         erased person ⇒ the next ask is accepted, and with all 25 names showing ⇒ 422; a take-back whose transaction began BEFORE the ask's and waited on the lock ⇒ 200, ⛔ 500.
+  - [ ] 7.1b Live, PQ1 B: a District Admin sees, answers and opens the number in their own district; 403 with no district named, with another's, and on another district's worker; a worker who moved between the
+        gate and the write ⇒ 409, ⛔ row, ⛔ number. The number is refused once the check is closed, and once a death is reported.
   - [ ] 7.2 I3, three legs: an open check on a line whose window has closed (server); the offline copy read the next IST day; an erased person.
   - [ ] 7.3 The AC9 (b) fence, with a planted reader it must catch. Say "proven RED" only for legs actually mutated.
   - [ ] 7.4 Phone: the button is reachable by a screen reader while the row stays ONE unit; timeout ⇒ same key; a second press while the first is in flight sends nothing;
@@ -221,7 +224,7 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
   the classification, ⛔ the whole locked form.
 - **F10 — cursor.** `encodeFieldWorkerCursor` (as 13.6 re-keyed it) fits; carry the exact `asked_at::text`, ⛔ a JS `Date` (it drops microseconds).
 - **F11 — erasure and download.** `anonymizeMember` keeps `member_attribution`, so a check survives an erasure as ids and dates with no name: nothing to scrub. Add one line to the header lists of `anonymize.ts` and
-  `data-export/assemble.ts` saying so and naming PQ4. ⛔ Add a download section before the answer; its contract is strict, so the key and the contract go in one change.
+  `data-export/assemble.ts` saying so and naming PQ4. PQ4 is ruled A, so the download gains a line (where: Task 0.6); its contract is strict, so the key and the contract go in one change.
 - **F12 — test teardown.** Specs run teardown with `session_replication_role = 'replica'`, so cascades do not fire: any spec that creates a check must delete it by Pariwar, before `member_attribution`.
 
 - **F13 — a person who disowned the worker (Story 13.9, `-709` Q12 A).** *"This wasn't me"* after Continue writes `member_attribution_disowned`; the worker's list and counts and the officers' "Members brought in"
@@ -269,7 +272,7 @@ say "check" or "ask", never "report".
 ### Left out, to record at Task 0.5
 
 - What the Trust does when it, too, cannot reach a member. *"The Trust may contact them to check on your wellbeing if it cannot reach you directly"* (known people) exists as a stated purpose; no flow uses it for this. Trigger: the first `not_reached`.
-- FR-53's credit arm (PQ5). · A push or email to officers for a new check: the count on the link is the only prompt.
+- FR-53's credit arm: ruled out for good (`-722` Q5 A). · A push or email to officers for a new check: the count on the link is the only prompt.
 - A person whose name has left the list cannot be marked. Trigger: workers asking to.
 
 ### References
@@ -296,3 +299,4 @@ say "check" or "ask", never "report".
 | v1.2 | 2026-12-29 | Task 0: QE1–QE8 answered, all A, 25 kept (`2026-12-29-721`). The Panel note is written, ⛔ sent; the questions' text moved there; PQ5 is now a confirm of `-578` Q1 A. Roster Row 83, `13.6a-D1`–`D5`, epics and PRD lines. ⛔ Code. |
 | v1.3 | 2026-12-29 | The Panel note is SENT (BigDev: *"note sent"*), ⛔ ruled. Task 0 is done; the build can start on the defaults. |
 | v1.4 | 2026-12-29 | The Hindi of the worker's screens is approved by BigDev: "है" added to `reach_ask`, `reach_asked` and `reach_take_back`, new words for `reach_limit`, the rest as drafted. |
+| v1.5 | 2026-12-29 | The Panel RULED (`2026-12-29-722`: Q1 B, Q2 A, Q3 A, Q4 A, Q5 A). District Admins of the worker's district also look: AC6, AC8, AC11 and Tasks 2.4, 3.3, 5, 6 amended, Task 3.5 folded in, 7.1b added. The number is built here. FR-53's credit arm is ruled out. OPEN: Task 0.6 (where PQ4 A is built). |

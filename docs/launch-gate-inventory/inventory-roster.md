@@ -1090,6 +1090,7 @@ observes these.
   - **2026-12-29 — Story 13.9, leg (i): ONE more key, `field_worker.self_register`** (a worker starts a registration), ruled with the story's questions ([Decision 2026-12-29-709](../../.decision-log.md#decision-2026-12-29-709) Q3 A, Trustee-ratified). In the code's catalog and the worker's own bundle (⛔ given to anybody else); its go-live is Row 78.
   - **2026-12-29 — Story 13.6a (Task 0.5), leg (i), under [Decision 2026-12-29-721](../../.decision-log.md#decision-2026-12-29-721) item 5.** The leg stays ⏳ OPEN: three more keys are planned, ⛔ minted yet: `field_worker.self_ask_reach_check` (`field_worker`, at `self`), `field_worker.read_reach_checks` and `field_worker.close_reach_check` (`pariwar_admin`; `super_admin` by the catalog). Their confirm is Q1 of `trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (⛔ sent). Go-live is Row 83.
   - **2026-12-29 — Story 13.6a's keys confirm SENT, ⛔ ruled** (Q1 of that note; BigDev: *"note sent"*). Leg **(i)** stays ⏳ OPEN for the three keys until the Panel rules.
+  - **2026-12-29 — Story 13.6a's keys RULED, [Decision 2026-12-29-722](../../.decision-log.md#decision-2026-12-29-722) Q1 B** (Trustee-ratified, DR + KB). Leg **(i)**: 13.6a's CONTRIBUTION is DISCHARGED: the three keys are confirmed, the officers' two also for `district_admin` (the worker's current district). A fourth, `member.reveal_mobile_for_reach_check`, builds Q2 A for the same officers. The leg's other rows are unchanged.
 
 ## Row 49 — Story 13.1b: a newly approved field worker's code by text can go live (decision-authored, `-450`)
 
@@ -2956,3 +2957,4 @@ a production build, the browser console (⛔ captured), the member app.
 - **cross_story_discharge_path:** (a), (b) the Panel's ruling on the note, then a row per build it needs; (c) Row 64.
 - **notes:** ⚠ the button has ⛔ switch of its own: turning the people list on turns it on too. A line changes nothing about the member, the worker or anyone's credit.
   - **2026-12-29 — (a), (b): the note SENT, ⛔ ruled** (committed `ef6803155`, the tip reported ready `7ef0e23ec`; BigDev: *"note sent"*; the channel and time ⛔ recorded). Both legs stay ⏳ OPEN until the Panel rules.
+  - **2026-12-29 — RULED, [Decision 2026-12-29-722](../../.decision-log.md#decision-2026-12-29-722)** (*"Q1 B, Q2 A, Q3 A, Q4 A, Q5 A"*). Leg **(b)** ✅ **MET**. Leg **(a)**: the answers are RECORDED; Q1 B and Q2 A are built by row `13-6a`; ⏳ (a) stays OPEN until Q4 A (the line in the person's data download) has an owner. (c) unchanged.

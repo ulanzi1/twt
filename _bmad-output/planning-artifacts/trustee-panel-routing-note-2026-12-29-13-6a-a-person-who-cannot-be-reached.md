@@ -12,9 +12,9 @@ person (4) are told, and what a worker is credited for (5). How the button and t
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-29 — Decision `2026-12-29-722` (Trustee-ratified, DR + KB, relayed by BigDev)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, it is transcribed here and into `.decision-log.md`. Everything below then stays unedited.
+> *"by DR and KB / Q1 B, Q2 A, Q3 A, Q4 A, Q5 A"*. Q1 is ⛔ our suggestion (A); the other four are. Everything below stays unedited, as it was put.
 
 ---
 

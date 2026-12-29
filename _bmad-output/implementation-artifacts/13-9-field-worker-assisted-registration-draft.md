@@ -41,7 +41,7 @@ lander renumbers):
 
 # Story 13.9: A Field Worker Starts a Registration; the Person Reviews and Submits It `[SURFACE]`
 
-Status: review
+Status: done
 
 > **Part 1 may be BUILT.** The build questions are answered (`2026-12-26-661`, all option A, and its three dated lines). Still open: BigDev's words for the
 > screens (Task 0.2; the text itself is approved). **PQ1-PQ14 are RULED (`2026-12-29-709`, all A, Q7 widened).** The confirm on the mobile number and the 30 days is ruled too
@@ -828,7 +828,7 @@ and finds neither - run again after the "gone" write of Task 8.
 - [x] **Task 14 - Prove it.** The tests below; mutate the code for each invariant and record only the legs actually mutated. Before a PR:
   `pnpm turbo lint test typecheck`, `pnpm microcopy:test`, live database suites. Emulator pass in Hindi of the whole path: worker starts, text
   row, person continues, edits, submits; refuses before and after Continue; the worker stops one; a mistyped number. TalkBack is non-blocking (`-568`).
-- [ ] **Task 15 - Records and landing.** Breach runbook appendix (tables, decrypt sites, MSG91 receives the worker's name and the person's
+- [x] **Task 15 - Records and landing.** Breach runbook appendix (tables, decrypt sites, MSG91 receives the worker's name and the person's
   number); dated roster lines (AC16's list; Row 26 names the new `field_workers` read and the drafts' jobs); `deferred-work.md`; `epics.md` line; ledger; land by fast-forward.
 
 ### Review Findings
@@ -1336,3 +1336,4 @@ From `git diff --name-status 3dc7b5ffe..HEAD` on 2026-12-29, the planning commit
 | 2026-12-29 | 2.2 | PQ1-PQ14 RULED (`-709`, all A; Q7 widened by the Panel, and by BigDev to the mobile number, until day 30). Part 1 gains the refusal's record, the officer's "Show name and number" and the disowned mark. The patch was read by a fresh reviewer: 1 high (the officers' list would have named who refused), 3 medium, 2 low, all fixed; those fixes were NOT re-read. The confirm is ruled: `-710`, A and A |
 | 2026-12-29 | 3.0 | BUILT via `bmad-dev-story`: Part 1 (Tasks 0.1, 1-9a, 14, and Task 15's records); in-progress to review. Migration `0265`, ADR-0053 (drafted), permission catalog 82. Task 0.2 waits for BigDev to read the screens' Hindi; Tasks 10-13 are row `13-9a` |
 | 2026-12-29 | 3.1 | Code review (`bmad-code-review`, three chunks): every finding resolved (32 patches, decisions A and A, 13.9-D2 deferred); see Review Findings. Emulator pass of the changed screens. Full local gate: 43 of 45 jobs green; the two red explained and re-run green (the shared OTP counter; `bank-parsers` under load). Status stays `review` until it lands |
+| 2026-12-29 | 3.2 | LANDED on `main` by fast-forward (PR #437, `3dc7b5ffe..46cbe454b`). PR run `52465141442` 53/53 on attempt 2 (attempt 1: one `@twt/mobile` test, the field worker's home still loading after the test's 20 ms wait; 56/56 three times locally); `main`'s run `52469615446` 53/53 on attempt 1. Story and row `done`. Off by default; go-live is roster Row 78. Task 0.2 stays unticked for one thing: the officer's console lines (English only) have had no answer; it does not hold the row. Tasks 10-13 are row `13-9a` |

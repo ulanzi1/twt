@@ -9781,6 +9781,8 @@ without paying), and presses Submit — only Submit makes them a member. After s
 >
 > ⭐ **2026-12-29 — BUILT** on `story/13-9-field-worker-assisted-registration-draft` (in review, ⛔ landed): everything but the photos. Off by default; go-live is roster Row 78. Read the story file for what was built: the
 > criteria in brief above differ from it in three ruled ways (no health answers, no photos yet, the code is recorded at Continue).
+>
+> ⭐ **2026-12-29 — LANDED on `main`** (PR #437, `3dc7b5ffe..46cbe454b`; row `done`; story v3.2; `2026-12-26-661`, `2026-12-29-709`, `-710`). Off by default; go-live is roster Row 78. The photos are Story 13.9a.
 
 ### Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
 

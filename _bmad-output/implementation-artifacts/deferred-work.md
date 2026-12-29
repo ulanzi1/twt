@@ -869,6 +869,7 @@ Research document: `_bmad-output/research/fr-100-benefit-mechanism-tag-verificat
   existing member). Rows `13-8` and `13-9` stay open as written.
   ⭐ 2026-12-29 — **closed for row `13-9`** (built on its branch, ⛔ landed): a start takes the number lock, then reads both "is it held" checks before it chooses a refusal
   (`registration-draft/commands.ts` `checkDraftStart`; `apps/api` `field-worker-self/registrations.ts`; two starts, and a start against a signup, raced on two connections). Row `13-8` stays open.
+  - *Appended 2026-12-29:* **Story 13.9 LANDED on `main`** (PR #437, `3dc7b5ffe..46cbe454b`): what is recorded for row `13-9` above is now in effect.
 
 - **13.3d-KD6 — `auth.member_withdrawn` has no mobile mapping.** A withdrawn member who signs in sees "invalid code". Pre-existing, untouched by 13.3d,
   observed, not planned.
@@ -1638,6 +1639,7 @@ What ran: the Story 3.15a code at `40feef55` (Metro serving the worktree), a deb
 - **V5 — the signup wizard's nominee step does not scroll, so its lower half cannot be reached on a Pixel 9.** [`apps/mobile/app/(signup)/nominees.tsx` renders `NomineeForm` in a plain `YStack` — ⛔ `ScrollView`] Pre-existing; ⛔ 3.15a's. At font scale 1.0 in Hindi the relation chips run to the bottom edge; two swipes did not scroll (the UI dump shows ⛔ scrollable node), and the rest of the form — including its submit button — was not reachable in this pass. Whether a member can finish this step at all on this screen size was ⛔ established (no other route was tried); if not, signup cannot be completed past step 5 on such a phone. Owner: NONE YET (BigDev assigns). Trigger: the next change to the signup wizard, or before any signup go-live.
   - **2026-12-29 — OWNER: row `13-9`** (Story 13.9 Task 8; BigDev, `2026-12-26-661` third dated line): the signup nominee, medical and identity steps scroll. Confirmed in the code on `3dc7b5ffe`: only the Life Events caller wraps the form in a `ScrollView`. ⛔ Built yet; closes with 13.9's emulator evidence.
   - ⭐ **2026-12-29 — CLOSED by Story 13.9 (Task 8), built on its branch, ⛔ landed.** The signup nominee, health and identity views (choose, typed, confirm, done) and the photo flow's details and review steps scroll. `Pixel_9` emulator, Hindi, two nominees filled in, font scale 1.0 AND 2.0: *मेरे नॉमिनी सहेजें* was reached by scrolling and pressed, and both nominees were stored; the typed identity step's button was reached and pressed at both.
+  - *Appended 2026-12-29:* **Story 13.9 LANDED on `main`** (PR #437, `3dc7b5ffe..46cbe454b`): the closure above is now in effect.
 - Also seen, ⛔ owner (already recorded): the Back key on a wizard step leaves the wizard for the tabs, with no way back (3.15 D1 / V3 (a)); the dev build's cold start raised an "isn't responding" dialog once (dev-only; the recipe notes it).
 
 ---

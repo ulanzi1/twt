@@ -843,6 +843,18 @@ Chunks B (API, jobs, contracts) and C (apps, copy) are NOT reviewed yet.
 - [x] [Review][Patch] LOW - `purgeExpiredRefusals` deletes across every Pariwar with no DELIBERATE block (checklist 9) [packages/domain/src/registration-draft/erase.ts:71]
 - [x] [Review][Patch] LOW - a comment names `one-remover.test.ts`; the fence is in `fences.test.ts` [packages/domain/src/registration-draft/remove.ts:2]
 
+**Chunk B (API, jobs, contracts, client)**, `3dc7b5ffe..a114572f4`, same three layers. No functional breach of an AC or of `-661`, `-709`, `-710`.
+Chunk C (apps, copy) is NOT reviewed yet.
+
+- [ ] [Review][Decision] LOW - a number with a draft on it is then registered as a field worker: the text still goes, sign-up refuses that number so the person can neither see nor refuse the draft, and it stays to day 30. Leave it as a known limit, or remove the draft when the number is registered [apps/jobs/src/scheduler/registration-draft-sms.ts]
+- [ ] [Review][Patch] LOW - the "start races sign-up" test passes with `lockNumberRole` removed, and the new path is not in the order pin (Testing standards; checklist 2) [apps/api/tests/integration/registration-draft/worker.spec.ts:141] [apps/api/tests/unit/number-role-order.test.ts]
+- [ ] [Review][Patch] LOW - no test runs two text sweeps at once ("at most one text under two sweepers", Testing standards) [apps/jobs/tests/registration-draft-live.test.ts]
+- [ ] [Review][Patch] LOW - the `registration_draft.refused` and `.dismissed` audit lines have no test (checklist 8) [apps/api/src/modules/registration-draft/handlers.ts:152]
+- [ ] [Review][Patch] LOW - no API test reaches `limit_reached`, `mobile_invalid`, `decrypt_unavailable` or `changed_meanwhile` (AC2; the Errors table) [apps/api/src/modules/registration-draft/errors.ts]
+- [ ] [Review][Patch] LOW - the officer's press route has its reason for no permission key but no DELIBERATE mark or re-examination trigger (checklist 9) [apps/api/src/modules/field-worker/routes.ts:286]
+- [ ] [Review][Patch] LOW - a draft clean-up that fails at joining logs no Pariwar or member id, so nobody can tell which one stayed [apps/api/src/modules/vyawastha-shulk/enter-lock-in.ts]
+- [ ] [Review][Patch] LOW - `RegistrationSectionBodies` sits between the 13.3c comment and the type it describes [packages/api-client/src/index.ts:1374]
+
 ## Dev Notes
 
 ### Current state, what changes, what must be preserved

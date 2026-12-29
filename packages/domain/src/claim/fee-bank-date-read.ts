@@ -19,6 +19,7 @@
 // Longest-held first (the live check's `decided_at`).
 
 import { type SQL, and, asc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import { istDateOf, type CalendarDateString } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
@@ -329,6 +330,8 @@ export interface FeeBankDateListRow {
   readonly liveCheckDecidedAt: Date;
   readonly liveRecord: {
     readonly recordId: ClaimFeeBankDateId;
+    /** The last four of the payment THIS record was matched to — ⛔ not always the row's: a later entry may head the row. */
+    readonly referenceLast4: string;
     readonly bankCreditDate: CalendarDateString;
     readonly reasonCode: FeeBankDateReasonCode;
     readonly decidedByDisplay: string;
@@ -346,6 +349,9 @@ export interface FeeBankDateList {
   readonly recordedTruncated: boolean;
 }
 
+/** The payment the live record names, beside the payment a section heads its row with. */
+const recordReceipt = alias(vyawasthaShulkReceipts, 'fbd_record_receipt');
+
 /** The columns every section reads of the live check and the live record. */
 const LIST_COLUMNS = {
   claimCaseId: claims.claimCaseId,
@@ -360,6 +366,7 @@ const LIST_COLUMNS = {
   reasonCode: claimFeeBankDates.reasonCode,
   recordDisplay: claimFeeBankDates.decidedByDisplay,
   recordDecidedAt: claimFeeBankDates.decidedAt,
+  recordUtr: recordReceipt.utr,
 } as const;
 const PAYMENT_COLUMNS = {
   paidAt: vyawasthaShulkReceipts.paidAt,
@@ -380,6 +387,7 @@ const liveRecordJoin = () =>
     eq(claimFeeBankDates.claimCaseId, claims.claimCaseId),
     isNull(claimFeeBankDates.supersededAt),
   );
+const recordReceiptJoin = () => and(eq(recordReceipt.pariwarId, claims.pariwarId), eq(recordReceipt.receiptId, claimFeeBankDates.feeReceiptId));
 const inWindow = (pariwarId: PariwarId) =>
   and(eq(claims.pariwarId, pariwarId), inArray(claims.currentState, CLAIM_REVIEW_WINDOW_STATES as readonly string[] as never[]));
 
@@ -404,6 +412,7 @@ async function readHeld(db: Db, pariwarId: PariwarId, limit: number) {
         ),
       )
       .leftJoin(claimFeeBankDates, liveRecordJoin())
+      .leftJoin(recordReceipt, recordReceiptJoin())
       .where(and(inWindow(pariwarId), inArray(claimMembershipChecks.feeOutcome, BLOCKING_FEE)))
       .orderBy(asc(claimMembershipChecks.decidedAt), asc(claimMembershipChecks.checkId))
       .limit(clampLimit(limit + 1, { default: FEE_BANK_DATE_LIST_DEFAULT_LIMIT + 1, cap: FEE_BANK_DATE_LIST_MAX_LIMIT + 1 }))
@@ -417,6 +426,7 @@ async function readHeldRenewals(db: Db, pariwarId: PariwarId, limit: number) {
     .from(claims)
     .innerJoin(claimMembershipChecks, liveCheckJoin())
     .leftJoin(claimFeeBankDates, liveRecordJoin())
+    .leftJoin(recordReceipt, recordReceiptJoin())
     .where(
       and(
         inWindow(pariwarId),
@@ -446,6 +456,7 @@ async function readRecorded(db: Db, pariwarId: PariwarId, limit: number) {
         vyawasthaShulkReceipts,
         and(eq(vyawasthaShulkReceipts.pariwarId, claims.pariwarId), eq(vyawasthaShulkReceipts.receiptId, claimFeeBankDates.feeReceiptId)),
       )
+      .leftJoin(recordReceipt, recordReceiptJoin())
       .where(and(inWindow(pariwarId), notInArray(claimMembershipChecks.feeOutcome, BLOCKING_FEE), sql`NOT ${lapseHoldsCheckSql(CHECK_COLUMNS)}`))
       .orderBy(asc(claimMembershipChecks.decidedAt), asc(claimMembershipChecks.checkId))
       .limit(clampLimit(limit + 1, { default: FEE_BANK_DATE_LIST_DEFAULT_LIMIT + 1, cap: FEE_BANK_DATE_LIST_MAX_LIMIT + 1 }))
@@ -472,9 +483,10 @@ function toRow(
     liveCheckId: r.liveCheckId,
     liveCheckDecidedAt: r.liveCheckDecidedAt,
     liveRecord:
-      r.recordId !== null && r.bankCreditDate !== null && r.reasonCode !== null && r.recordDisplay !== null && r.recordDecidedAt !== null
+      r.recordId !== null && r.bankCreditDate !== null && r.reasonCode !== null && r.recordDisplay !== null && r.recordDecidedAt !== null && r.recordUtr !== null
         ? {
             recordId: r.recordId,
+            referenceLast4: r.recordUtr.slice(-4),
             bankCreditDate: r.bankCreditDate,
             reasonCode: r.reasonCode,
             decidedByDisplay: r.recordDisplay,

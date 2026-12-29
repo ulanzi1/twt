@@ -136,6 +136,7 @@ export function createFeeBankDateHandlers(deps: AppDeps) {
           live_record: row.liveRecord
             ? {
                 record_id: row.liveRecord.recordId,
+                reference_last4: row.liveRecord.referenceLast4,
                 bank_credit_date: row.liveRecord.bankCreditDate,
                 reason_code: row.liveRecord.reasonCode,
                 recorded_by_display: row.liveRecord.decidedByDisplay,

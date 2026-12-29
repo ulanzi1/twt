@@ -140,6 +140,8 @@ export type FeeBankDateWriteResponse = z.output<typeof FeeBankDateWriteResponse>
 export const FeeBankDateLiveRecord = z
   .object({
     record_id: z.string().uuid(),
+    /** The last four of the payment this record was matched to — ⛔ not always the row's own, which names the newest entry. */
+    reference_last4: z.string(),
     bank_credit_date: DateShape,
     reason_code: FeeBankDateReasonCode,
     recorded_by_display: z.string(),

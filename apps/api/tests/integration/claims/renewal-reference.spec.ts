@@ -37,8 +37,8 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the payment reference from the fa
   });
 
   /** A claim in the review window whose live check says lapsed, and its District Admin. */
-  async function held(): Promise<{ w: LapsedWorld; da: Staff }> {
-    const w = await W.world(WITHIN);
+  async function held(pariwarId?: string): Promise<{ w: LapsedWorld; da: Staff }> {
+    const w = await W.world(pariwarId === undefined ? WITHIN : { ...WITHIN, pariwarId });
     const da = await h.staff(w, ['district_admin']);
     await W.recordCheck(da, w);
     return { w, da };
@@ -95,8 +95,11 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the payment reference from the fa
     expect(await snapshot(w)).toEqual(was);
     await refused(da, w, digits(), 409, 'renewal_reference.id_conflict', { request_id });
     // Another member of the SAME Pariwar, held the same way.
-    const other = await held();
-    await refused(other.da, other.w, reference, 409, 'renewal_reference.id_conflict', { request_id }); // another Pariwar: the table's own rule
+    const other = await held(w.pariwarId);
+    await refused(other.da, other.w, reference, 409, 'renewal_reference.id_conflict', { request_id });
+    // Another Pariwar: its own rows show no such request, so the table's one-id-once rule answers.
+    const abroad = await held();
+    await refused(abroad.da, abroad.w, reference, 409, 'renewal_reference.id_conflict', { request_id });
     expect(h.audits('admin_claim.renewal_reference_rejected', w).map((a) => a.context)).toMatchObject([{ reason: 'id_conflict' }]);
   });
 
@@ -172,8 +175,10 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the payment reference from the fa
     const stranger = await h.staff(elsewhere, ['trustee_panel']);
     await refused(stranger, w, digits(), 404, 'pariwar.not_found');
     const body = await W.enterBody(w, digits());
+    const entries = (await W.paymentsOf(w)).length;
     const byTheirOwnPath = await h.post(stranger, `/api/v1/p/${elsewhere.pariwarId}/admin/claims/${w.claimCaseId}/renewal-reference`, body);
-    expect(byTheirOwnPath.statusCode, byTheirOwnPath.body).toBeGreaterThanOrEqual(403);
+    expect([byTheirOwnPath.statusCode, errCode(byTheirOwnPath)], byTheirOwnPath.body).toEqual([403, 'authz.forbidden']); // no claim there ⇒ no district ⇒ denied
+    expect((await W.paymentsOf(w)).length).toBe(entries);
     expect((await W.enter(await h.staff(w, ['trustee_panel']), w, digits())).statusCode).toBe(201);
     expect((await W.enter(da, w, digits())).statusCode).toBe(201);
   });
@@ -240,10 +245,12 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the payment reference from the fa
     );
     expect(race.waited, race.answeredWithoutWaiting).toBe(true);
     expect(race.response.statusCode, race.response.body).toBe(201);
-    // Two presses at once: one row, one answer that says so.
-    const two = await Promise.all([h.post(da, W.enterUrl(w), body), h.post(da, W.enterUrl(w), body)]);
-    expect(two.map((r) => r.statusCode)).toEqual([200, 200]);
-    expect((await W.paymentsOf(w)).filter((p) => p.utr === reference)).toHaveLength(1);
+    // Two presses at once of a number NOT yet stored: one stores it, the other answers with that result.
+    const fresh = digits();
+    const pressed = await W.enterBody(w, fresh);
+    const two = await Promise.all([h.post(da, W.enterUrl(w), pressed), h.post(da, W.enterUrl(w), pressed)]);
+    expect(two.map((r) => r.statusCode).sort()).toEqual([200, 201]);
+    expect((await W.paymentsOf(w)).filter((p) => p.utr === fresh)).toHaveLength(1);
   });
 
   it('⭐ a race on the member\'s stream (a writer that does not take the key): the append loses, the whole try is undone, and the next one stores ONE payment and ONE event', async () => {

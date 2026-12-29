@@ -76,11 +76,19 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the finance officer and a yearly 
 
   it('"recorded" is only for a claim whose check now PASSES: one still held on a lapse, with a joining fee\'s record and no fee entered after the lapse, is in ⛔ section', async () => {
     const { w, fo } = await held(PAYER, []);
-    await h.td.pool.query(
+    const planted = await h.td.pool.query(
       `INSERT INTO claim_fee_bank_dates (pariwar_id, claim_case_id, deceased_member_id, fee_receipt_id, bank_credit_date, reason_code, note_ciphertext, decided_by_actor_id, decided_by_display)
        SELECT $1, $2, $3, receipt_id, $4, 'other', 'enc:v1:note', 'raw', 'Raw' FROM vyawastha_shulk_receipts WHERE member_id = $3`,
       [w.pariwarId, w.claimCaseId, w.memberId, W.before(PAYER.joined)],
     );
+    expect(planted.rowCount).toBe(1);
+    expect((await W.financeList(fo, w)).found).toEqual([]);
+  });
+
+  it('AC2 — the new section holds claims in the review window only: once refused, a claim with a fee entered after the lapse leaves it', async () => {
+    const { w, da, fo } = await held(PAYER, [digits()]);
+    expect((await W.financeList(fo, w)).found).toMatchObject([{ section: 'held_renewals' }]); // the control
+    expect((await W.deny(da, w)).statusCode).toBe(201);
     expect((await W.financeList(fo, w)).found).toEqual([]);
   });
 
@@ -124,6 +132,10 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the finance officer and a yearly 
     expect(res.statusCode, res.body).toBe(201);
     const [row] = (await h.td.pool.query('SELECT r.utr, d.payment_kind, d.grace_expired_event_id FROM claim_fee_bank_dates d JOIN vyawastha_shulk_receipts r ON r.receipt_id = d.fee_receipt_id WHERE d.claim_case_id = $1', [w.claimCaseId])).rows as Json[];
     expect(row).toEqual({ utr: older, payment_kind: 'renewal', grace_expired_event_id: w.graceExpiredEventId });
+    // The row is headed by the newer entry; the record beside it names the older one it was matched to.
+    expect((await W.financeList(fo, w)).found).toMatchObject([
+      { section: 'held_renewals', row: { reference_last4: newer.slice(-4), live_record: { reference_last4: older.slice(-4) } } },
+    ]);
     expect(h.audits('admin_claim.fee_bank_date_recorded', w)[0]!.context).toMatchObject({ payment_kind: 'renewal', grace_expired_event_id: w.graceExpiredEventId });
   });
 
@@ -144,7 +156,7 @@ describe.skipIf(!hasDatabase)('Story 6.39d — the finance officer and a yearly 
     expect([noStepUp.statusCode, errCode(noStepUp)]).toEqual([403, 'auth.step_up_required']);
   });
 
-  it('⭐ DL9 — whoever ENTERED the number may not record its bank date (one person with both powers), and may not then check the claim; another person may', async () => {
+  it('⭐ DL9 — whoever ENTERED the number may not record its bank date (one person with both powers); whoever records the date may not then check the claim', async () => {
     const { w, da } = await held(PAYER, []);
     const reference = digits();
     const superAdmin = await h.staff(w, ['super_admin']);

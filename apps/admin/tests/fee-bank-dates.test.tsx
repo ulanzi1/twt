@@ -265,7 +265,7 @@ describe('the finance officer’s page (DL10, DL11)', () => {
             claim_case_id: CLAIM_2,
             fee_date_source: 'bank',
             expected_live_record_id: RECORD,
-            live_record: { record_id: RECORD, bank_credit_date: '2026-04-28', reason_code: 'other', recorded_by_display: 'Meera', recorded_at: '2026-06-01T05:30:00.000Z' },
+            live_record: { record_id: RECORD, reference_last4: '3456', bank_credit_date: '2026-04-28', reason_code: 'other', recorded_by_display: 'Meera', recorded_at: '2026-06-01T05:30:00.000Z' },
           }),
         ],
         recorded_truncated: true,
@@ -276,6 +276,8 @@ describe('the finance officer’s page (DL10, DL11)', () => {
     expect(within(second).getByRole('heading')).toHaveTextContent(DL11.second);
     expect(within(second).getByTestId('fee-bank-date-row-live')).toHaveTextContent('2026-04-28');
     expect(within(second).getByTestId('fee-bank-date-row-live')).toHaveTextContent('Meera');
+    // The record names ITS payment, which need not be the one that heads the row.
+    expect(within(second).getByTestId('fee-bank-date-row-live')).toHaveTextContent('2026-04-28 · reference ending 3456');
     expect(within(second).getByTestId('fee-bank-dates-recorded-truncated')).toHaveTextContent(DL11.cut);
   });
 
@@ -371,6 +373,16 @@ describe('the form (DL3, DL9, DL11)', () => {
     fireEvent.click(within(form).getByTestId('fee-bank-date-submit'));
     expect(prompt()).toHaveTextContent(DL11.promptNote);
     expect(postFeeBankDate).not.toHaveBeenCalled();
+  });
+
+  it('⭐ the saved line names the reference TYPED, ⛔ the one that heads the row', async () => {
+    getFeeBankDates.mockResolvedValue(list({ held: [row({ reference_last4: '9012', earlier_reference_last4: ['3456'] })] }));
+    postFeeBankDate.mockResolvedValueOnce({ claim_case_id: CLAIM, record_id: RECORD, superseded_record_id: null, event_version: 9 });
+    wrap(<FeeBankDatesRoute />);
+    const form = await openForm();
+    fill(form, { ...VALID, reference: '123456783456' });
+    fireEvent.click(within(form).getByTestId('fee-bank-date-submit'));
+    expect((await screen.findByTestId('fee-bank-date-recorded')).textContent).toBe('reference ending 3456 — Recorded. The District Admin must now check the claim again.');
   });
 
   it('⭐ a valid form sends the reference TRIMMED, the row\'s two tokens, and says what follows', async () => {

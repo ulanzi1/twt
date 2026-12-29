@@ -87,7 +87,7 @@ interface RowFormProps {
   lineId: string;
   onClose: () => void;
   /** The write's outcome — the list shows it (the row may move or leave on the reload). */
-  onOutcome: (kind: FeeBankDateNotice['kind'], text: string, closeForm: boolean) => void;
+  onOutcome: (kind: FeeBankDateNotice['kind'], text: string, closeForm: boolean, referenceLast4?: string) => void;
   /** A write is in flight or held — the list locks every other row's "open". */
   onBusyChange: (busy: boolean) => void;
   /** The officer edited a field — the list retires this row's outcome line. */
@@ -178,7 +178,8 @@ function RowForm({ pariwarId, row, lineId, onClose, onOutcome, onBusyChange, onE
           setNote('');
           setReference('');
           record.reset();
-          onOutcome('recorded', t.recorded, true);
+          // The saved line names the reference the officer TYPED: the row is headed by the newest entry, which may be another.
+          onOutcome('recorded', t.recorded, true, typedPaymentNumber(body.statement_reference)?.slice(-4));
         },
         onError: (err) => {
           setSending(false); // a hold keeps `busy` through `pending`
@@ -352,7 +353,8 @@ function Row({ pariwarId, row, open, locked, onOpen, onOutcome, onBusyChange, on
       ) : null}
       {row.live_record ? (
         <p className="text-xs" data-testid="fee-bank-date-row-live">
-          {t.liveRecord}: {row.live_record.bank_credit_date} · {t.reasons[row.live_record.reason_code]} · {t.liveBy}{' '}
+          {t.liveRecord}: {row.live_record.bank_credit_date} · {fill(REFERENCE_ENDING, { last4: row.live_record.reference_last4 })} ·{' '}
+          {t.reasons[row.live_record.reason_code]} · {t.liveBy}{' '}
           {row.live_record.recorded_by_display}, {fmt(row.live_record.recorded_at)}
         </p>
       ) : null}
@@ -467,8 +469,8 @@ export function FeeBankDatesList(props: FeeBankDatesListProps): ReactElement {
     openedIn.current = openSection;
   }, [openFor, openSection]);
 
-  const outcomeFor = (row: FeeBankDateListRow): RowFormProps['onOutcome'] => (kind, text, closeForm) => {
-    setNotice((prev) => ({ claimCaseId: row.claim_case_id, referenceLast4: row.reference_last4, kind, text, seq: (prev?.seq ?? 0) + 1 }));
+  const outcomeFor = (row: FeeBankDateListRow): RowFormProps['onOutcome'] => (kind, text, closeForm, referenceLast4 = row.reference_last4) => {
+    setNotice((prev) => ({ claimCaseId: row.claim_case_id, referenceLast4, kind, text, seq: (prev?.seq ?? 0) + 1 }));
     if (closeForm) setOpenFor(null);
   };
   const open = (id: string | null) => {

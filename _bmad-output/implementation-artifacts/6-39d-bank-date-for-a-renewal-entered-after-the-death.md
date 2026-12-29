@@ -238,7 +238,15 @@ A number already on record for this member: entered AFTER the lapse (DL6's list)
 
 The fix diff was reviewed by the three layers before commit: one journey assertion could not pass, two unit legs did not isolate their condition, and comments and story lines still stated the old rule — all corrected. One gap is left, recorded as `6.39d-D4`.
 
-Carried into chunk 2 (the finance list, not yet checked): a held-renewal row may show one payment's reference beside another payment's bank date; a record may leave every section and so be out of reach for correction.
+Carried into chunk 2 and checked there: the held-renewal row (first patch below); a record in no list section (true only after the death date moves across a later lapse; no wrong answer came of it, dismissed).
+
+**Chunk 2 of 3** (the finance officer's list and record, staff entering the reference, permissions) — `bmad-code-review` 2026-12-29; three layers, read-only, on `56e4b658a` plus chunk 1's fixes. 0 decisions, 5 patches, 0 deferred, 10 dismissed. Fixed 2026-12-29 and checked on a Linux test server: typecheck and lint 38/38; spec files passed: contracts 21, domain 2, admin 4, live API 10, live domain 15.
+
+- [x] [Review][Patch] **The finance list puts one payment's reference beside another payment's bank date** (medium) — a held-renewal row shows the NEWEST entry, with "Bank date recorded: …" of whatever payment the live record names; and the line after saving says "reference ending" the newest, also when the officer typed an earlier one. A second number can read as already confirmed. Name the record's own last four beside its date, and the typed one in the saved line; no new words [packages/domain/src/claim/fee-bank-date-read.ts:455; apps/admin/src/modules/fee-bank-dates/FeeBankDatesPage.tsx:350]
+- [x] [Review][Patch] The replay check for ANOTHER member is never tested: the leg's "another member of the same Pariwar" is in another Pariwar (low) [apps/api/tests/integration/claims/renewal-reference.spec.ts:95]
+- [x] [Review][Patch] "Two presses at once" sends a request already saved, so it races two replays, not two first writes (low) [apps/api/tests/integration/claims/renewal-reference.spec.ts:244]
+- [x] [Review][Patch] No leg shows the yearly-fee section is limited to the review window (AC2, low) [apps/api/tests/integration/claims/fee-bank-date-renewal.spec.ts]
+- [x] [Review][Patch] Three loose assertions (low): the cross-Pariwar leg also passes on a 500; a title says who ENTERED may not check, and tests who RECORDED; a raw insert has no row-count control [renewal-reference.spec.ts:176; fee-bank-date-renewal.spec.ts:147, :79]
 
 ## Tests
 

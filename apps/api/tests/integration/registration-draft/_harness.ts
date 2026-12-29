@@ -65,6 +65,13 @@ export async function draftHarness() {
   async function verifyOtp(mobile: string): Promise<Json> {
     const asked = await h.app.inject({ method: 'POST', url: '/api/v1/member/auth/otp/request', payload: { mobile }, headers: ORIGIN });
     expect(asked.statusCode).toBe(200);
+    // The limiter's `__global__` counter is one row for EVERY spec file on the database, capped at 1000 a window. These sign-ins are only
+    // setup, and on top of the other files' they pushed a whole-suite run over it: 429 in files that never heard of drafts (2026-12-29, 1010
+    // in one window, 75 of them these). Given back at once. ⛔ The per-number counter is left as it is.
+    await pool.query(
+      `UPDATE otp_rate_buckets SET count = count - 1
+        WHERE phone_key = '__global__' AND bucket_epoch = (SELECT max(bucket_epoch) FROM otp_rate_buckets WHERE phone_key = '__global__')`,
+    );
     const otp = h.td.stepUpDelivery.last!.code;
     const v = await h.app.inject({ method: 'POST', url: '/api/v1/member/auth/otp/verify', payload: { mobile, otp, deviceId: `d-${randomUUID()}` }, headers: ORIGIN });
     expect(v.statusCode, v.body).toBe(200);

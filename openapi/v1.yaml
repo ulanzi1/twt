@@ -4148,7 +4148,7 @@ components:
           minLength: 1
         utr:
           type: string
-          pattern: ^\d{12}$|^[A-Za-z0-9]{22}$
+          pattern: ^(?=.*[1-9])(?:(?:0000)?\d{12}|(?=[A-Za-z0-9]{16}$)(?=(?:[A-Za-z]*\d){8})(?=.*[A-Za-z])(?!.*[Xx]{4})[A-Za-z0-9]{16}|[A-Za-z0-9]{22})$
       required:
         - tr
         - utr

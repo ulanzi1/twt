@@ -288,6 +288,19 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the joining Confirm restores a me
       expect(await receipts(m)).toEqual([]);
     });
 
+    it('Story 7.24 (AC3) — a 16-character number is stored in one form: ANOTHER member who types it in other letters ⇒ 409; its owner ⇒ a re-confirm', async () => {
+      const owner = await seed({ state: 'active' });
+      const m = await seed({ pariwarId: owner.pariwarId });
+      expect((await confirm(owner, newTr(owner), ' sbin526010123456')).status).toBe(200);
+      expect(await receipts(owner)).toEqual(['SBIN526010123456']);
+      const res = await confirm(m, newTr(m), 'SbIn526010123456');
+      expect([res.status, res.code]).toEqual([409, 'vyawastha_shulk.utr_already_used']);
+      expect(await receipts(m)).toEqual([]);
+      expect((await confirm(owner, newTr(owner), 'SBIN526010123456')).status).toBe(200);
+      expect(await receipts(owner)).toEqual(['SBIN526010123456']);
+      for (const wrong of ['1234567890123456', '123456XXXXXX1234']) expect((await confirm(m, newTr(m), wrong)).status).toBe(400);
+    });
+
     it('ANOTHER member’s `tr` is still 409 `receipt_not_found`, ⛔ restored', async () => {
       const other = await seed({ state: 'active' });
       const m = await seed({ pariwarId: other.pariwarId });

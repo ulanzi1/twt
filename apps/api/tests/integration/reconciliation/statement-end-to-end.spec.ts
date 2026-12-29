@@ -13,6 +13,8 @@ import { csvFile, csvRows, dMonY, lockExcel, pdf, pdfFile, WRAPS_ABOVE, WRAPS_BE
 import { alert as alertDomain, ids, reconciliation, withPariwarScope } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
+import { memberInject } from '../memorial/_fixture.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 import { BANK, createJourney, logCollector, type Drive, type Journey } from './_journey.js';
@@ -85,6 +87,32 @@ describe.skipIf(!hasDatabase)('a statement from any bank — END TO END (Story 7
     );
     expect(passwordsLeft).toEqual([]);
     expect(await j.family(d, second, password)).toEqual({ status: 404, said: 'reconciliation.no_active_pool' });
+  });
+
+  it('⭐ Story 7.24 (AC8) — a family with no UPI ID: two members enter their bank’s numbers as they have them, the bank’s file prints them its own way → confirmed → Verified', async () => {
+    const d = await j.openDrive();
+    const as = (who: number) => ({ token: signAccessToken(app.app, { memberId: d.contributors[who]!, pariwarId: d.pariwarId, deviceId: 'test-device' }, 600_000) });
+    const typed = ['  sbin526010123456 ', '0000612345678921'];
+    for (const [who, utr] of typed.entries()) {
+      // The screen's own two calls: the answer without a UPI ID carries what the number box needs.
+      const intent = await memberInject(app, 'POST', '/api/v1/member/contribution/intent', { payload: { account: 1 }, ...as(who) });
+      expect(intent.body).toMatchObject({ available: false, reason: 'vpa_not_collected', amountInr: 500, myContribution: 'none' });
+      const sent = await memberInject(app, 'POST', '/api/v1/member/contribution/attest', { payload: { tr: intent.body['tr'], utr }, ...as(who) });
+      expect([sent.status, sent.body['myContribution']]).toEqual([200, 'attested']);
+    }
+    expect((await j.eventsOf(d.alertId, 'contribution.utr-attested')).map((p) => p['utr'])).toEqual(['SBIN526010123456', '612345678921']);
+    await j.close(d);
+
+    // A CSV: the matcher reads the same file again, with the same rules.
+    const csv = csvFile(csvRows(await j.payments([
+      [0, 'NEFT CR-SBIN0001234-RAMESH KUMAR-SBIN526010123456-fee', 500],
+      [0, 'IMPS/P2A/612345678921/SITA DEVI/HDFC/Sahyog', 500],
+    ])));
+    expect(await j.family(d, csv)).toEqual({ status: 200, said: 'parsed' });
+    expect(await j.match(d)).toMatchObject({ ran: true, confirmed: 2, statementsRead: 1 });
+    expect(await j.confirmed(d)).toEqual([...d.contributors].sort());
+    expect((await j.eventsOf(d.alertId, 'contribution.confirmed')).map((p) => p['utr']).sort()).toEqual(['612345678921', 'SBIN526010123456']);
+    expect(await j.settle(d, 'at')).toBe('settled/settled');
   });
 
   it('the same payments as CSV and as PDF, text wrapped below or above: the same date, amount and number on every line', async () => {

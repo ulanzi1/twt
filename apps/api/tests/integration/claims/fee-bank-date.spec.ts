@@ -336,6 +336,15 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the finance officer’s bank date
     expect(rows[0]!.utr).toBe(lower);
   });
 
+  it('Story 7.24 (AC4) — the 16-character number, in the officer’s own letters, and HDFC’s twelve digits with four zeros before them, are the receipt’s number', async () => {
+    for (const [stored, typed] of [['SBIN526010123456', 'sbin526010123456'], ['555566667778', '0000555566667778']] as const) {
+      const w = await W.world({ utr: stored });
+      await W.seedCheck(w);
+      const res = await post(await fo(w), w, { statement_reference: typed });
+      expect(res.statusCode, res.body).toBe(201);
+    }
+  });
+
   // ── AC3 / DL10 — the list ─────────────────────────────────────────────────────────────────────────────────────
 
   it('⭐ AC3 / DL10 — the list: TWO sections; longest-held first; ⛔ fee outcome, ⛔ date of death, ⛔ name on the wire', async () => {

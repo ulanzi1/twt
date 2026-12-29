@@ -30,9 +30,10 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
   async function world() {
     const w = await seedMemorialWorld(app, { poolState: 'closed', legalName: null });
     const [alertId, holder, member, confirmedEventId] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string];
-    const line = { held: randomUUID(), again: randomUUID(), own: randomUUID(), blank: randomUUID() };
+    const line = { held: randomUUID(), again: randomUUID(), own: randomUUID(), blank: randomUUID(), neft: randomUUID() };
     const utr = '900000000002';
     const own = '900000000003';
+    const neft = 'SBIN526010123456';
     let version = 0;
     const put = (c: { query: typeof app.pool.query }, type: string, payload: unknown, id: string = randomUUID()) =>
       c.query(
@@ -55,7 +56,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
       await put(c, 'contribution.reconciliation-mismatch', { ...who(member), reason: 'entry_already_claimed' });
       await put(c, 'alert.closed', {});
       // `again` is the held deposit in a later, overlapping statement: a new id, the same money. `own` is the member's real deposit.
-      for (const [entryId, number] of [[line.held, utr], [line.again, utr], [line.own, own], [line.blank, null]]) {
+      for (const [entryId, number] of [[line.held, utr], [line.again, utr], [line.own, own], [line.blank, null], [line.neft, neft]]) {
         await c.query(
           `INSERT INTO bank_statement_entries
              (entry_id, pariwar_id, pool_id, statement_event_id, claim_case_id, bank_code, transaction_id_utr, amount, transaction_date, entry_type, parser_version)
@@ -70,7 +71,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
     } finally {
       c.release();
     }
-    return { ...w, alertId, holder, member, confirmedEventId, line, utr, own };
+    return { ...w, alertId, holder, member, confirmedEventId, line, utr, own, neft };
   }
 
   async function trustee(w: World, action: 'confirm' | 'reject' | 'recover' | 'reverse') {
@@ -119,6 +120,26 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
     const res = await (await trustee(w, 'confirm'))(w.member, pick(w.line.own));
     expect(res.statusCode, res.body).toBe(201);
     expect((await decisions(w)).at(-1)).toEqual({ type: 'contribution.confirmed', member: w.member, utr: w.own });
+  });
+
+  it('Story 7.24 (AC8) — a line with a 16-character number: the LINE’s number is recorded, ⛔ as the member’s own typing, so nobody else can be confirmed on that deposit', async () => {
+    const w = await world();
+    const res = await (await trustee(w, 'confirm'))(w.member, pick(w.line.neft));
+    expect(res.statusCode, res.body).toBe(201);
+    const { rows } = await app.pool.query<{ utr: string; from_member: string | null }>(
+      `SELECT payload ->> 'utr' AS utr, payload -> 'matchProvenance' ->> 'utrFromMember' AS from_member FROM events_log
+        WHERE stream_id = $1 AND event_type = 'contribution.confirmed' AND payload ->> 'memberId' = $2`,
+      [w.alertId, w.member],
+    );
+    expect(rows).toEqual([{ utr: w.neft, from_member: null }]);
+
+    const reversed = await (await trustee(w, 'reverse'))(w.holder, {
+      reason_code: 'confirmed_in_error', rationale: 'Wrong member.', reversed_confirmed_event_id: w.confirmedEventId,
+    });
+    expect(reversed.statusCode, reversed.body).toBe(201);
+    const second = await (await trustee(w, 'confirm'))(w.holder, pick(w.line.neft));
+    expect(second.statusCode, second.body).toBe(409);
+    expect(second.body).toContain('reconciliation_review.payment_already_confirmed');
   });
 
   it('review round 2 — a line with NO number: confirmed, though the member typed a number that backs someone else', async () => {

@@ -18062,3 +18062,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **13.9-KD3 — unfinished self-signup data other than photos has no deletion date** (the Panel, `-709` Q2 A, ruled nothing more is deleted on day 30). Pre-existing. Owner: NONE YET. Trigger: counsel's view on Row 78 (b).
 - **13.9-KD4 — drafts are not counted in 13.6's patterns.** The caps (15 a day, 40 open) are the only brake. Owner: NONE YET. Trigger: a worker found starting drafts without asking.
 - **13.9-D1 — the attempt limit (10 an hour) counts in memory, per API instance, and resets on a restart** (QE7's recorded cost). Owner: NONE YET. Trigger: a second API instance in production.
+
+## Deferred from: code review of 13-9-field-worker-assisted-registration-draft.md (2026-12-29)
+
+- **13.9-D2 — a number with a registration on it can then be registered as a field worker.** The text still goes; sign-up refuses that number, so the person can neither see nor refuse the registration, and it stays until day 30. BigDev, 2026-12-29: leave it (very rare). Owner: NONE YET. Trigger: a case seen, or work on field-worker registration's number check.

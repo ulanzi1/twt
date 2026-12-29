@@ -20,7 +20,7 @@ NUMBER FLOORS (read live over every branch AND worktree, 2026-12-29 — perishab
 
 # Story 13.6a: A Field Worker Marks a Person as No Longer Reachable, and an Officer Looks
 
-Status: ready-for-dev
+Status: in-progress
 
 ## Story
 
@@ -149,7 +149,7 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — governance first (AC10)**
+- [x] **Task 0 — governance first (AC10)**
   - [x] 0.1 (2026-12-29: `origin/main` = the pin, so F1–F15 hold; re-read before Task 1 if it has moved) `git fetch origin`; re-read the FLOORS over every branch and worktree; re-check F1–F15; grep the decision log for anything newer that names this row, FR-53 or `-522` F3.
         Story 13.9 has LANDED (F13). 6.39d (unlanded) holds a migration and a catalog version: check whether it has landed.
   - [x] 0.2 (all A) Ask BigDev QE1–QE8. If any answer is not A, re-read the whole story for sentences describing A.

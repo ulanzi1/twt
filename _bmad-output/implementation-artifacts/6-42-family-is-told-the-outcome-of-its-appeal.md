@@ -163,35 +163,35 @@ benefit condition to check.
   - [x] 0.1 `git fetch origin`; check 13.9 is on `main` (or rebase onto it); re-check the NUMBERS in this file's header; check `ListAgents` and the other worktrees.
   - [x] 0.2 Put DL1–DL15 to BigDev with their costs, PQ1 and PQ2 (both the Panel's; BigDev says when they go, and the build does not wait). Put the go-live items at the end of Dev Notes to BigDev in the same message.
   - [x] 0.3 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code.
-- [ ] **Task 1 — Words and templates** (AC7)
-  - [ ] 1.1 `packages/i18n/locales/{en,hi}/claim.json`: `answer_sms.notice` with `{member1}{member2}` and `{helpline}`, plus `$comment.answer_sms` (the ruling; must match the DLT content byte for byte). Append only.
-  - [ ] 1.2 A new sibling registry `apps/jobs/src/scheduler/claim-answer-sms-templates.ts` (copy `suspicion-notice-sms-templates.ts`'s shape): config keys `sms.dlt.template_id.claim_answer_notice.{hi,en}`, registered text with `{#var#}`, slots `[...MEMBER_BOX_SLOTS, HELPLINE]` (`HELPLINE` is local to the analog: declare it, `cbn`, ≤ 14), render through `t()`.
-  - [ ] 1.3 Add the file to `REGISTRY_FILES` (`scripts/dlt-typed-variables/lib.ts`), or CI fails; `git add` it before running the gate.
-  - [ ] 1.4 `docs/launch-gate-inventory/dlt-template-requests-6-19.md`, templates 29 (hi) and 30 (en): the main-table row (message, locale, story, config key, variable types, MSG91 `##name##` form); the registered text; the justification for three variables; the MSG91 SMS type, **Unicode for both** (a name value may be Devanagari, as for 14, 23, 24); the segment cost; a Record row. In *"If DLT rejects a template"* add **29 and 30, English AND Hindi: the Panel's (`-699`), back to the Panel before the id is set**, and except them from the *"every Hindi text is the author's"* row.
-  - [ ] 1.5 Test like `suspicion-notice-sms-templates.test.ts`: real `t()`, the DLT shape check, the sheet row (MSG91 form, `needsUnicode`), and the `-699` sentences as literals.
-- [ ] **Task 2 — Table** (AC3, AC11)
-  - [ ] 2.1 `packages/domain/src/schema/claim_answer_notices.ts` + export; hand-written migration `0266` (re-check) + `meta/_journal.json`. ⛔ Never `pnpm db:generate`.
-  - [ ] 2.2 Model it on `0151` **plus** `0155` (composite FK `(pariwar_id, claim_case_id)`; the eight outcomes; `attempting` / parked CHECKs; `detail` grammar and length; `aging_since`, `parked_at`; column-narrowed grants, the INSERT grant naming `answer_event_version`; the BEFORE UPDATE trigger; ENABLE + FORCE RLS). Add `answer_event_version bigint NOT NULL`; UNIQUE `(pariwar_id, claim_case_id, answer_event_version)`.
-  - [ ] 2.3 RLS policy file + export (pattern `claim-suspicion-notice-rls.ts`), and a policy-regression spec.
-- [ ] **Task 3 — Domain** (AC1–AC6, AC9)
-  - [ ] 3.1 `packages/domain/src/claim/answer-notice.ts`, exported from `claim/index.ts`: ONE answer predicate (the table); a keyset selector over `claims` joined to `events_log` by `(pariwar_id, stream_id)` — the cursor is the PAIR `(claim_case_id, event_version)`, or a claim's second answer is skipped at a page edge — due as DL1 (⛔ a plain anti-join: exclude only FINISHED rows, and always return `attempting` ones, as `selectDueSuspicionNotices` does); each row carries the `suspicion` flag; `recordSuspicionSkip` (claim lock, re-check, insert DL14's row); cross-tenant on the BYPASSRLS pool with its DELIBERATE block and a test-only `allow` list; `begin`, `finalise`, `noteTransient`, `listStalled`, `parkHeld`, `expireExhausted` (mirror `suspicion-notice.ts`; the hold scope is the Pariwar).
-  - [ ] 3.2 `begin`: claim row `FOR UPDATE` with `lock_timeout`; then in this order: DL14 (a suspicion refusal: a fresh row finishes `skipped:suspicion_refusal`, an `attempting` one `error` / `exhausted:recheck_not_an_answer`); re-check the event is still a candidate; DL5 (approvals only); contact record present; DL7; DL6's successor rules; then the row. A fresh row that fails finishes as AC4–AC6 say (a fresh event that is no longer a candidate writes no row); an `attempting` row that fails finishes `error` / `exhausted:recheck_<reason>`. ⛔ No KMS, ⛔ no decrypt inside; ⛔ never catch a DB error inside.
-  - [ ] 3.3 Recipient: call `readRefusedFilerRecipient`; read agreement by `readClaimContactAgreementState` (by id, ⛔ by subject) and the two generation columns from `readClaimContact`. **Always** read `getEffectiveNomineeDeclaration` and apply both rules of `readCorrectionRecipients`, **including when `claimantSuccessionClaimId` is null** (rule (a) is exactly that case): (a) `payeeOfDeclaration(status) === 'authorised_person'` and the record's `claimantSuccessionClaimId` differs from the declaration's `successionClaimId` ⇒ no text; (b) no `claimantNomineeVersionId`, `claimantSuccessionClaimId` set and different ⇒ no text. ⛔ Its `'nobody'` arm (DL6).
-  - [ ] 3.4 A `detail` builder for this table: reuse `suspicionNoticeDetail`'s send classification and `sanitizeSmsGatewayCode`, and the analog's name / decrypt / hash / config values. Own values: `skipped:{claim_closed,approval_withdrawn,suspicion_refusal}`; `no_target:{no_contact_record,agreement_not_live,claimant_not_authorised,no_sendable_number}`; `exhausted:{attempting_three_days,recheck_{claim_closed,approval_withdrawn,not_an_answer,no_contact_record,agreement_not_live,claimant_not_authorised}}`. Keep the CHECK and the pattern in lockstep, as `SUSPICION_NOTICE_DETAIL_PATTERN` is.
-  - [ ] 3.5 No new `audit.writeAuditEntry` here (the access-wrapper gate; the row is the record).
-- [ ] **Task 4 — Delivery-report kind `an`** (AC11)
-  - [ ] 4.1 `sms-delivery/correlation.ts` (list AND regex); `schema/sms_send_deliveries.ts` and its CHECK; the inbox `CRQID` CHECK, both in this story's migration and in `schema/sms_delivery_report_inbox.ts`; `reports.ts` (`LOOKUP`, and the hand list in `countSilentSmsSends`); `apps/jobs/src/sms-delivery-silence.ts`; `CLAIM_SEND_ROW_KINDS` in `claim-dlt-sms-send.ts`. **Write both CHECK lists from the newest replacement on any branch** (13.9's `0265` adds `rd`), ⛔ from `0202`.
-  - [ ] 4.2 Their tests: `correlation.test.ts`, the `sms-send-deliveries` and `sms-delivery-report-inbox` policy specs, and in the delivery correlator live test the per-kind map AND the silent-count object and alarm string.
-- [ ] **Task 5 — Jobs** (AC1, AC3, AC8, AC10)
-  - [ ] 5.1 DL12: extract the name steps of `runSuspicionNoticeChild` (mode, KYC decrypt, erased sentinel, `resolveMemberFacingDeceasedName`, `smsMemberName`, the two boxes) into `claim-sms-deceased-name.ts`. In `CALLERS` (`apps/jobs/tests/sms-member-name.test.ts`) it replaces `claim-suspicion-notices.ts`; add it to `NOTICE_MODULES` (`apps/jobs/tests/claim-suspicion-notice-no-decision.test.ts`), or it leaves that fence. The mode is read in its own transaction, before the claiming one.
-  - [ ] 5.2 `claim-answer-notices.ts`: sweep and child, following `claim-suspicion-notices.ts` step for step (config check FIRST, `smsPreflightGap` included, park, give-up after 3 IST days of un-held time, one child per answer, payload `{ claimCaseId, answerEventVersion }` only, `preflightFailOpen: false`, `correlation: { kind: 'an' }`). **One departure from the analog:** for a due row with the `suspicion` flag and no `attempting` row, the sweep calls `recordSuspicionSkip` in its own scoped transaction BEFORE `gapOf`, and enqueues no child (a held child returns before `begin`, so it could not write it).
-  - [ ] 5.3 `QUEUE_NAMES` (`packages/queue`), register in `boot.ts` beside the suspicion workers with `claimCorrectionDeps`, cron `0 10 * * *`, tz `CLAIM_CORRECTION_TZ`, the sweep's expiry set on both `createQueue` and `schedule`.
-- [ ] **Task 6 — Records** (go-live)
-  - [ ] 6.1 A roster row (next free number at commit): both templates approved and ids set, the helpline set per Pariwar (`-349`), plus BigDev's answers to the go-live items.
-  - [ ] 6.2 Add the "nothing to scrub" note in `member/anonymize.ts` beside `claim_suspicion_notices`'s; `deferred-work.md` for anything left; a dated note on `epics.md` Story 6.42.
+- [x] **Task 1 — Words and templates** (AC7)
+  - [x] 1.1 `packages/i18n/locales/{en,hi}/claim.json`: `answer_sms.notice` with `{member1}{member2}` and `{helpline}`, plus `$comment.answer_sms` (the ruling; must match the DLT content byte for byte). Append only.
+  - [x] 1.2 A new sibling registry `apps/jobs/src/scheduler/claim-answer-sms-templates.ts` (copy `suspicion-notice-sms-templates.ts`'s shape): config keys `sms.dlt.template_id.claim_answer_notice.{hi,en}`, registered text with `{#var#}`, slots `[...MEMBER_BOX_SLOTS, HELPLINE]` (`HELPLINE` is local to the analog: declare it, `cbn`, ≤ 14), render through `t()`.
+  - [x] 1.3 Add the file to `REGISTRY_FILES` (`scripts/dlt-typed-variables/lib.ts`), or CI fails; `git add` it before running the gate.
+  - [x] 1.4 `docs/launch-gate-inventory/dlt-template-requests-6-19.md`, templates 29 (hi) and 30 (en): the main-table row (message, locale, story, config key, variable types, MSG91 `##name##` form); the registered text; the justification for three variables; the MSG91 SMS type, **Unicode for both** (a name value may be Devanagari, as for 14, 23, 24); the segment cost; a Record row. In *"If DLT rejects a template"* add **29 and 30, English AND Hindi: the Panel's (`-699`), back to the Panel before the id is set**, and except them from the *"every Hindi text is the author's"* row.
+  - [x] 1.5 Test like `suspicion-notice-sms-templates.test.ts`: real `t()`, the DLT shape check, the sheet row (MSG91 form, `needsUnicode`), and the `-699` sentences as literals.
+- [x] **Task 2 — Table** (AC3, AC11)
+  - [x] 2.1 `packages/domain/src/schema/claim_answer_notices.ts` + export; hand-written migration `0266` (re-check) + `meta/_journal.json`. ⛔ Never `pnpm db:generate`.
+  - [x] 2.2 Model it on `0151` **plus** `0155` (composite FK `(pariwar_id, claim_case_id)`; the eight outcomes; `attempting` / parked CHECKs; `detail` grammar and length; `aging_since`, `parked_at`; column-narrowed grants, the INSERT grant naming `answer_event_version`; the BEFORE UPDATE trigger; ENABLE + FORCE RLS). Add `answer_event_version bigint NOT NULL`; UNIQUE `(pariwar_id, claim_case_id, answer_event_version)`.
+  - [x] 2.3 RLS policy file + export (pattern `claim-suspicion-notice-rls.ts`), and a policy-regression spec.
+- [x] **Task 3 — Domain** (AC1–AC6, AC9)
+  - [x] 3.1 `packages/domain/src/claim/answer-notice.ts`, exported from `claim/index.ts`: ONE answer predicate (the table); a keyset selector over `claims` joined to `events_log` by `(pariwar_id, stream_id)` — the cursor is the PAIR `(claim_case_id, event_version)`, or a claim's second answer is skipped at a page edge — due as DL1 (⛔ a plain anti-join: exclude only FINISHED rows, and always return `attempting` ones, as `selectDueSuspicionNotices` does); each row carries the `suspicion` flag; `recordSuspicionSkip` (claim lock, re-check, insert DL14's row); cross-tenant on the BYPASSRLS pool with its DELIBERATE block and a test-only `allow` list; `begin`, `finalise`, `noteTransient`, `listStalled`, `parkHeld`, `expireExhausted` (mirror `suspicion-notice.ts`; the hold scope is the Pariwar).
+  - [x] 3.2 `begin`: claim row `FOR UPDATE` with `lock_timeout`; then in this order: DL14 (a suspicion refusal: a fresh row finishes `skipped:suspicion_refusal`, an `attempting` one `error` / `exhausted:recheck_not_an_answer`); re-check the event is still a candidate; DL5 (approvals only); contact record present; DL7; DL6's successor rules; then the row. A fresh row that fails finishes as AC4–AC6 say (a fresh event that is no longer a candidate writes no row); an `attempting` row that fails finishes `error` / `exhausted:recheck_<reason>`. ⛔ No KMS, ⛔ no decrypt inside; ⛔ never catch a DB error inside.
+  - [x] 3.3 Recipient: call `readRefusedFilerRecipient`; read agreement by `readClaimContactAgreementState` (by id, ⛔ by subject) and the two generation columns from `readClaimContact`. **Always** read `getEffectiveNomineeDeclaration` and apply both rules of `readCorrectionRecipients`, **including when `claimantSuccessionClaimId` is null** (rule (a) is exactly that case): (a) `payeeOfDeclaration(status) === 'authorised_person'` and the record's `claimantSuccessionClaimId` differs from the declaration's `successionClaimId` ⇒ no text; (b) no `claimantNomineeVersionId`, `claimantSuccessionClaimId` set and different ⇒ no text. ⛔ Its `'nobody'` arm (DL6).
+  - [x] 3.4 A `detail` builder for this table: reuse `suspicionNoticeDetail`'s send classification and `sanitizeSmsGatewayCode`, and the analog's name / decrypt / hash / config values. Own values: `skipped:{claim_closed,approval_withdrawn,suspicion_refusal}`; `no_target:{no_contact_record,agreement_not_live,claimant_not_authorised,no_sendable_number}`; `exhausted:{attempting_three_days,recheck_{claim_closed,approval_withdrawn,not_an_answer,no_contact_record,agreement_not_live,claimant_not_authorised}}`. Keep the CHECK and the pattern in lockstep, as `SUSPICION_NOTICE_DETAIL_PATTERN` is.
+  - [x] 3.5 No new `audit.writeAuditEntry` here (the access-wrapper gate; the row is the record).
+- [x] **Task 4 — Delivery-report kind `an`** (AC11)
+  - [x] 4.1 `sms-delivery/correlation.ts` (list AND regex); `schema/sms_send_deliveries.ts` and its CHECK; the inbox `CRQID` CHECK, both in this story's migration and in `schema/sms_delivery_report_inbox.ts`; `reports.ts` (`LOOKUP`, and the hand list in `countSilentSmsSends`); `apps/jobs/src/sms-delivery-silence.ts`; `CLAIM_SEND_ROW_KINDS` in `claim-dlt-sms-send.ts`. **Write both CHECK lists from the newest replacement on any branch** (13.9's `0265` adds `rd`), ⛔ from `0202`.
+  - [x] 4.2 Their tests: `correlation.test.ts`, the `sms-send-deliveries` and `sms-delivery-report-inbox` policy specs, and in the delivery correlator live test the per-kind map AND the silent-count object and alarm string.
+- [x] **Task 5 — Jobs** (AC1, AC3, AC8, AC10)
+  - [x] 5.1 DL12: extract the name steps of `runSuspicionNoticeChild` (mode, KYC decrypt, erased sentinel, `resolveMemberFacingDeceasedName`, `smsMemberName`, the two boxes) into `claim-sms-deceased-name.ts`. In `CALLERS` (`apps/jobs/tests/sms-member-name.test.ts`) it replaces `claim-suspicion-notices.ts`; add it to `NOTICE_MODULES` (`apps/jobs/tests/claim-suspicion-notice-no-decision.test.ts`), or it leaves that fence. The mode is read in its own transaction, before the claiming one.
+  - [x] 5.2 `claim-answer-notices.ts`: sweep and child, following `claim-suspicion-notices.ts` step for step (config check FIRST, `smsPreflightGap` included, park, give-up after 3 IST days of un-held time, one child per answer, payload `{ claimCaseId, answerEventVersion }` only, `preflightFailOpen: false`, `correlation: { kind: 'an' }`). **One departure from the analog:** for a due row with the `suspicion` flag and no `attempting` row, the sweep calls `recordSuspicionSkip` in its own scoped transaction BEFORE `gapOf`, and enqueues no child (a held child returns before `begin`, so it could not write it).
+  - [x] 5.3 `QUEUE_NAMES` (`packages/queue`), register in `boot.ts` beside the suspicion workers with `claimCorrectionDeps`, cron `0 10 * * *`, tz `CLAIM_CORRECTION_TZ`, the sweep's expiry set on both `createQueue` and `schedule`.
+- [ ] **Task 6 — Records** (go-live): 6.3 is owed AT LANDING, the rest is done
+  - [x] 6.1 A roster row (next free number at commit): both templates approved and ids set, the helpline set per Pariwar (`-349`), plus BigDev's answers to the go-live items.
+  - [x] 6.2 Add the "nothing to scrub" note in `member/anonymize.ts` beside `claim_suspicion_notices`'s; `deferred-work.md` for anything left; a dated note on `epics.md` Story 6.42.
   - [ ] 6.3 At landing: a dated line in `docs/appeal-procedural-fairness/README.md` §3 that condition 5 is met in code, and that the text still needs its templates.
-  - [ ] 6.4 `docs/runbooks/personal-data-breach-response.md`, "Where encrypted fields are decrypted", the **Jobs** list: add the new job and the name helper. Changelog row as 2026-11-22's (appendix working list only, ⚠ BigDev to confirm no re-sign).
-- [ ] **Task 7 — Proof** (all ACs) — the list under Tests.
+  - [x] 6.4 `docs/runbooks/personal-data-breach-response.md`, "Where encrypted fields are decrypted", the **Jobs** list: add the new job and the name helper. Changelog row as 2026-11-22's (appendix working list only, ⚠ BigDev to confirm no re-sign).
+- [x] **Task 7 — Proof** (all ACs) — the list under Tests. The full `ci:local` run comes once, after the code review.
 
 ## Tests
 
@@ -269,6 +269,8 @@ Claim texts live in `apps/jobs/src/scheduler/` with a sibling template registry 
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`)
+
 ### Debug Log References
 
 ### Completion Notes List
@@ -279,6 +281,54 @@ Claim texts live in `apps/jobs/src/scheduler/` with a sibling template registry 
 - 2026-12-29 (dev): the Panel RULED that note the same day, `2026-12-29-712` (Trustee-ratified, DR + KB): PQ1 = **B**, PQ2 = **A**. Both are what DL5 and DL6 build; no question is open.
 
 ### File List
+
+- changed: `_bmad-output/implementation-artifacts/deferred-work.md`
+- changed: `_bmad-output/planning-artifacts/epics.md`
+- changed: `apps/jobs/src/boot.ts`
+- new: `apps/jobs/src/scheduler/claim-answer-notices.ts`
+- new: `apps/jobs/src/scheduler/claim-answer-sms-templates.ts`
+- changed: `apps/jobs/src/scheduler/claim-dlt-sms-send.ts`
+- new: `apps/jobs/src/scheduler/claim-sms-deceased-name.ts`
+- changed: `apps/jobs/src/scheduler/claim-suspicion-notices.ts`
+- changed: `apps/jobs/src/sms-delivery-silence.ts`
+- new: `apps/jobs/tests/claim-answer-notices-live.test.ts`
+- new: `apps/jobs/tests/claim-answer-sms-templates.test.ts`
+- changed: `apps/jobs/tests/claim-correction-send.test.ts`
+- changed: `apps/jobs/tests/claim-suspicion-notice-no-decision.test.ts`
+- changed: `apps/jobs/tests/sms-delivery-correlator-live.test.ts`
+- changed: `apps/jobs/tests/sms-delivery-correlator.test.ts`
+- changed: `apps/jobs/tests/sms-member-name.test.ts`
+- changed: `apps/jobs/tests/sms-segment-cost.test.ts`
+- changed: `docs/launch-gate-inventory/dlt-template-requests-6-19.md`
+- changed: `docs/launch-gate-inventory/inventory-roster.md`
+- changed: `docs/runbooks/personal-data-breach-response.md`
+- changed: `packages/channels/tests/sms.test.ts`
+- new: `packages/domain/migrations/0266_claim-answer-notices.sql`
+- changed: `packages/domain/migrations/meta/_journal.json`
+- new: `packages/domain/src/claim/answer-notice.ts`
+- changed: `packages/domain/src/claim/index.ts`
+- changed: `packages/domain/src/member/anonymize.ts`
+- new: `packages/domain/src/policies/claim-answer-notice-rls.ts`
+- changed: `packages/domain/src/policies/index.ts`
+- new: `packages/domain/src/schema/claim_answer_notices.ts`
+- changed: `packages/domain/src/schema/index.ts`
+- changed: `packages/domain/src/schema/sms_delivery_report_inbox.ts`
+- changed: `packages/domain/src/schema/sms_send_deliveries.ts`
+- changed: `packages/domain/src/sms-delivery/correlation.ts`
+- changed: `packages/domain/src/sms-delivery/reports.ts`
+- new: `packages/domain/tests/integration/claim/answer-notice.spec.ts`
+- new: `packages/domain/tests/integration/rls/claim-answer-notice-policy-regression.spec.ts`
+- changed: `packages/domain/tests/integration/rls/sms-delivery-report-inbox-policy-regression.spec.ts`
+- changed: `packages/domain/tests/integration/rls/sms-send-deliveries-policy-regression.spec.ts`
+- changed: `packages/domain/tests/sms-delivery/correlation.test.ts`
+- changed: `packages/i18n/locales/en/claim.json`
+- changed: `packages/i18n/locales/hi/claim.json`
+- changed: `packages/queue/src/index.ts`
+- changed: `scripts/dlt-typed-variables/lib.ts`
+- changed: `.decision-log.md` (`-711`, `-712`)
+- new: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-6-42-who-gets-the-answer-text.md`
+- changed: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- new: this file
 
 ## Change Log
 

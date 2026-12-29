@@ -156,11 +156,15 @@ export async function runAnswerNoticeSweep(deps: ClaimAnswerNoticeDeps, boss: En
   let suspicionSkipped = 0;
   let bounded = false;
   const heldClaims: string[] = [];
+  const heldBy = new Set<string>();
+  // ⭐ The hard bound counts the answers that cost this run work, ⛔ a HELD one: a held answer writes ⛔ row, so it is due again every day, and counting
+  // it would let one Pariwar's gap use up the bound ahead of every other Pariwar.
+  let worked = 0;
   let after: claimDomain.AnswerNoticeCursor | null = null;
   sweep: while (!budgetExhausted) {
     const page: readonly claimDomain.DueAnswerNotice[] = await claimDomain.selectDueAnswerNotices(deps.pool, { after, limit, allow });
     for (const due of page) {
-      if (scanned >= maxAnswers) {
+      if (worked >= maxAnswers) {
         bounded = true;
         break sweep;
       }
@@ -175,12 +179,18 @@ export async function runAnswerNoticeSweep(deps: ClaimAnswerNoticeDeps, boss: En
           const recorded = await withPariwarScope(deps.pool, due.pariwarId, (_db: Db, client: pg.PoolClient) => claimDomain.recordSuspicionSkip(client, due));
           if (recorded === 'recorded') suspicionSkipped += 1;
           // `not_suspicion` ⇒ the reason was revised since the page was read: an ordinary refusal, like any other answer.
-          if (recorded !== 'not_suspicion') continue;
+          if (recorded !== 'not_suspicion') {
+            worked += 1;
+            continue;
+          }
         }
-        if ((await gapOf(due.pariwarId)) !== null) {
+        const gap = await gapOf(due.pariwarId);
+        if (gap !== null) {
           heldClaims.push(due.claimCaseId);
+          heldBy.add(gap);
           continue;
         }
+        worked += 1;
         const label = `${due.claimCaseId}:${String(due.answerEventVersion)}`;
         await boss.send(
           QUEUE_NAMES.CLAIM_ANSWER_NOTICE_SMS,
@@ -212,8 +222,8 @@ export async function runAnswerNoticeSweep(deps: ClaimAnswerNoticeDeps, boss: En
   // (5) ONE alarm for every answer a config gap held.
   if (heldClaims.length > 0) {
     alarm(
-      `[jobs] claim-answer-notice-sweep: ${String(heldClaims.length)} answer text(s) HELD — a DLT template id, the helpline number or the SMS gateway is ` +
-        `not configured; ⛔ nothing was enqueued for them, and they will be sent once it is (claims: ${sampleIds(heldClaims)})`,
+      `[jobs] claim-answer-notice-sweep: ${String(heldClaims.length)} answer text(s) HELD — ${[...heldBy].sort().join(', ')}; ` +
+        `⛔ nothing was enqueued for them, and they will be sent once that is fixed (claims: ${sampleIds(heldClaims)})`,
     );
   }
   if (budgetExhausted) {
@@ -277,6 +287,7 @@ export async function runAnswerNoticeChild(
     case 'already_final':
     case 'held_by_other':
     case 'not_due':
+    case 'waiting':
       return { status: 'skipped', reason: begun.kind };
     case 'skipped':
       return { status: 'skipped', reason: begun.detail };

@@ -5,6 +5,7 @@
 // (`answer-notice.spec.ts`, through the real writers); here a claim is refused by the projector + its live decision row.
 
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import { SmsSendError, substituteDltValues, type Msg91PreflightResult, type SmsAppClient, type SmsGatewayMessage } from '@twt/channels';
 import { bindScopedDb, claim, encryption, ids, member as memberDomain, nominee, schema } from '@twt/domain';
@@ -13,9 +14,11 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildJobsEncryptionDeps } from '../src/deps.js';
-import { ClaimCorrectionTransientError } from '../src/scheduler/claim-correction-reminders.js';
+import { CLAIM_CORRECTION_TZ, ClaimCorrectionTransientError } from '../src/scheduler/claim-correction-reminders.js';
 import type { ClaimDltSmsPreflight } from '../src/scheduler/claim-dlt-sms-send.js';
 import {
+  ANSWER_NOTICE_SWEEP_CRON,
+  registerClaimAnswerNoticeWorkers,
   runAnswerNoticeChild,
   runAnswerNoticeSweep,
   type AnswerNoticeChildResult,
@@ -68,11 +71,11 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer text (live DB, own-comm
 
   /** A claim refused by the District Admin, with its contact record: filed by the nominee (`by: 'nominee'`) or by somebody else. */
   async function refused(
-    o: { pid?: string; reason?: string; kycName?: string | null; by?: 'other' | 'nominee' | 'nobody'; locale?: 'hi' | 'en'; mobile?: string } = {},
+    o: { pid?: string; reason?: string; kycName?: string | null; by?: 'other' | 'nominee' | 'nobody'; locale?: 'hi' | 'en'; mobile?: string; cid?: string } = {},
   ): Promise<World> {
     const pid = o.pid ?? randomUUID();
     const mid = ids.memberId(randomUUID());
-    const cid = ids.claimId(randomUUID());
+    const cid = ids.claimId(o.cid ?? randomUUID());
     members.push(mid);
     claims.push(cid);
     const pariwarId = ids.pariwarId(pid);
@@ -286,23 +289,30 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer text (live DB, own-comm
 
   // ── the hold (AC10) ─────────────────────────────────────────────────────────────────────────────────────────
 
-  const preflight = (verdict: () => Msg91PreflightResult): ClaimDltSmsPreflight => ({ memo: { get: () => Promise.resolve(verdict()) }, readsWithSendKey: true });
   const PASS: Msg91PreflightResult = { ok: true, notes: [] };
 
-  /** Each cause of a hold, as what breaks the config; `null` = the pre-flight stub does it. */
-  const HOLDS: readonly (readonly [string, ((h: Harness, pid: string) => void) | null])[] = [
-    ['the Hindi template id is unset', (h) => void (h.config['sms.dlt.template_id.claim_answer_notice.hi'] = null)],
-    ['the English template id is blank (the claim is Hindi)', (h) => void (h.config['sms.dlt.template_id.claim_answer_notice.en'] = '  ')],
-    ['the Pariwar has no helpline number', (h, pid) => void (h.config[`sms.claim_correction.helpline_number.${pid}`] = null)],
-    ['Secret Manager fails', (h, pid) => void (h.config[`sms.claim_correction.helpline_number.${pid}`] = new Error('boom'))],
-    ['the gateway is not configured', (h) => void (h.configured.value = false)],
-    ['a template fails its pre-flight', null],
+  /** Each cause of a hold: what breaks the config (`null` = a pre-flight stub does it, failing `preflightOf`), and the cause the alarm names. */
+  type Hold = readonly [label: string, breakIt: ((h: Harness, pid: string) => void) | null, cause: string, preflightOf: 'hi' | 'en' | null];
+  const HOLDS: readonly Hold[] = [
+    ['the Hindi template id is unset', (h) => void (h.config['sms.dlt.template_id.claim_answer_notice.hi'] = null), 'config:dlt_template_id_missing:hi', null],
+    ['the English template id is blank (the claim is Hindi)', (h) => void (h.config['sms.dlt.template_id.claim_answer_notice.en'] = '  '), 'config:dlt_template_id_missing:en', null],
+    ['the Pariwar has no helpline number', (h, pid) => void (h.config[`sms.claim_correction.helpline_number.${pid}`] = null), 'config:helpline_number_missing', null],
+    ['Secret Manager fails on the helpline number', (h, pid) => void (h.config[`sms.claim_correction.helpline_number.${pid}`] = new Error('boom')), 'config:secret_manager', null],
+    ['Secret Manager fails on a template id', (h) => void (h.config['sms.dlt.template_id.claim_answer_notice.hi'] = new Error('boom')), 'config:secret_manager', null],
+    ['the gateway is not configured', (h) => void (h.configured.value = false), 'config:sms_gateway_unconfigured', null],
+    ['the Hindi template fails its pre-flight', null, 'config:sms_preflight_content_mismatch', 'hi'],
+    ['the English template alone fails its pre-flight', null, 'config:sms_preflight_content_mismatch', 'en'],
   ];
-  it.each(HOLDS)('⭐ HELD — %s: ⛔ child, ⛔ new row, a crashed row parked and ⛔ given up, ONE alarm; fixed ⇒ both are sent', async (_label, breakIt) => {
+
+  it.each(HOLDS)('⭐ HELD — %s: ⛔ child, ⛔ new row, a crashed row parked and ⛔ given up, ONE alarm; fixed ⇒ both are sent', async (_label, breakIt, cause, preflightOf) => {
     const w = await refused();
     const crashed = await refused({ pid: w.pid });
     let broken = true;
-    const h = harness(w.pid, breakIt === null ? { preflight: preflight(() => (broken ? { ok: false, transient: false, reason: 'content_mismatch' } : PASS)) } : {});
+    const failing: ClaimDltSmsPreflight = {
+      memo: { get: (entry) => Promise.resolve(broken && entry.text === CLAIM_ANSWER_SMS_TEMPLATES[preflightOf!].registeredText ? { ok: false, transient: false, reason: 'content_mismatch' } : PASS) },
+      readsWithSendKey: true,
+    };
+    const h = harness(w.pid, breakIt === null ? { preflight: failing } : {});
     breakIt?.(h, w.pid);
     const t0 = new Date(Date.now() - 6 * DAY);
     const [v] = (await pool.query<{ v: string }>(`SELECT event_version::text AS v FROM events_log WHERE stream_id = $1 AND event_type = 'claim.verifier_denied'`, [crashed.cid])).rows;
@@ -316,6 +326,7 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer text (live DB, own-comm
     expect((await rowsOf(crashed.cid))[0]).toMatchObject({ outcome: 'attempting', claimed_by_job: 'sweep:held' });
     expect(h.sent).toEqual([]);
     expect(h.alarms.filter((a) => a.includes('answer text(s) HELD'))).toHaveLength(1);
+    expect(h.alarms.find((a) => a.includes('answer text(s) HELD'))).toContain(cause);
     expect(h.alarms.filter((a) => a.includes('newly PARKED'))).toHaveLength(1);
     expect(JSON.stringify(h.alarms)).not.toContain(TEMPLATE_ID);
     // Ten days later, still held: the parked row is ⛔ given up.
@@ -453,6 +464,77 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer text (live DB, own-comm
     expect(g.alarms.filter((a) => a.includes('not a callback number'))).toHaveLength(1);
   });
 
+  /** A crash-left `attempting` row on the claim's refusal, claimed `claimedDaysAgo` and aging since `agingDaysAgo`. */
+  async function crashedRow(w: World, o: { claimedDaysAgo: number; agingDaysAgo: number }): Promise<void> {
+    await pool.query(
+      `INSERT INTO claim_answer_notices (pariwar_id, claim_case_id, answer_event_version, outcome, claimed_at, claimed_by_job, aging_since)
+       SELECT $1, $2::uuid, event_version, 'attempting', $3, 'dead', $4 FROM events_log WHERE stream_id = $2::uuid AND event_type = 'claim.verifier_denied'`,
+      [w.pid, w.cid, new Date(Date.now() - o.claimedDaysAgo * DAY), new Date(Date.now() - o.agingDaysAgo * DAY)],
+    );
+  }
+
+  /** TWO Pariwars in one sweep: the first has ⛔ helpline number (held), the second is ready. */
+  async function heldAndReady(): Promise<{ held: World; ready: World; h: Harness }> {
+    // The held claim sorts FIRST, so a bound that counted held answers would stop before the other.
+    const held = await refused({ cid: `00000000${randomUUID().slice(8)}` });
+    const ready = await refused({ cid: `ffffffff${randomUUID().slice(8)}` });
+    const h = harness(ready.pid);
+    h.deps = { ...h.deps, pariwarAllowlist: [held.pid, ready.pid] };
+    return { held, ready, h };
+  }
+
+  it('⭐ a HELD answer does ⛔ use up the sweep’s bound: another Pariwar’s text still goes', async () => {
+    const { held, ready, h } = await heldAndReady();
+    h.deps = { ...h.deps, maxRuns: 1 };
+    expect((await tick(h)).swept).toMatchObject({ enqueued: 1, heldForConfig: 1 });
+    expect(await rowsOf(ready.cid)).toMatchObject([{ outcome: 'accepted' }]);
+    expect(await rowsOf(held.cid)).toEqual([]);
+  });
+
+  it('⭐ the give-up covers the UN-HELD Pariwars only: two rows equally old, one in a held Pariwar', async () => {
+    const { held, ready, h } = await heldAndReady();
+    await crashedRow(held, { claimedDaysAgo: 10, agingDaysAgo: 10 });
+    await crashedRow(ready, { claimedDaysAgo: 10, agingDaysAgo: 10 });
+    expect((await tick(h)).swept).toMatchObject({ parkedForConfig: 1, finalisedStuck: 1 });
+    expect(await rowsOf(ready.cid)).toMatchObject([{ outcome: 'error', detail: 'exhausted:attempting_three_days' }]);
+    expect(await rowsOf(held.cid)).toMatchObject([{ outcome: 'attempting', claimed_by_job: 'sweep:held' }]);
+  });
+
+  it('⭐ an `attempting` row whose refusal is now a suspicion goes to the CHILD, which ends it `error` (⛔ left by the sweep’s skip)', async () => {
+    const w = await refused({ reason: 'post_death_nominee_change' });
+    await crashedRow(w, { claimedDaysAgo: 1, agingDaysAgo: 1 });
+    const h = harness(w.pid);
+    expect((await tick(h)).swept).toMatchObject({ enqueued: 1, suspicionSkipped: 0 });
+    expect(await rowsOf(w.cid)).toMatchObject([{ outcome: 'error', detail: 'exhausted:recheck_not_an_answer' }]);
+    expect(h.alarms.filter((a) => a.includes('may have gone') && a.includes(w.cid))).toHaveLength(1);
+    expect(h.sent).toEqual([]);
+  });
+
+  it('⭐ every page is swept: a page size of one, two answers', async () => {
+    const one = await refused();
+    const two = await refused({ pid: one.pid });
+    const h = harness(one.pid);
+    h.deps = { ...h.deps, runLimit: 1 };
+    expect((await tick(h)).swept).toMatchObject({ scanned: 2, enqueued: 2 });
+    expect([...(await rowsOf(one.cid)), ...(await rowsOf(two.cid))].map((r) => r.outcome)).toEqual(['accepted', 'accepted']);
+  });
+
+  it('⭐ a number that can ⛔ be decrypted now is transient; on a later attempt with ⛔ name, the alarm says a text may have gone', async () => {
+    const w = await refused({ locale: 'en' });
+    const h = harness(w.pid);
+    const { rows } = await pool.query<{ c: string }>('SELECT claimant_mobile_ciphertext AS c FROM claim_contacts WHERE claim_case_id = $1', [w.cid]);
+    await pool.query(`UPDATE claim_contacts SET claimant_mobile_ciphertext = 'enc:v1:broken' WHERE claim_case_id = $1`, [w.cid]);
+    await runAnswerNoticeSweep(h.deps, boss(h));
+    await expect(runAnswerNoticeChild(h.deps, h.enqueued[0]!.data, 'job-1')).rejects.toBeInstanceOf(ClaimCorrectionTransientError);
+    expect(await rowsOf(w.cid)).toMatchObject([{ outcome: 'attempting', detail: 'decrypt_failed:tier1' }]);
+    await pool.query('UPDATE claim_contacts SET claimant_mobile_ciphertext = $2 WHERE claim_case_id = $1', [w.cid, rows[0]!.c]);
+    await pool.query('UPDATE member_kyc_profiles SET name_ciphertext = $2 WHERE member_id = $1', [w.mid, await encryption.encryptKycField(memberDomain.ANONYMIZED_SENTINEL, w.pid, enc)]);
+    h.alarms.length = 0;
+    expect(await runAnswerNoticeChild(h.deps, h.enqueued[0]!.data, 'job-1')).toEqual({ status: 'no_target', reason: 'name:erased' });
+    expect(h.alarms.filter((a) => a.includes('on attempt 2') && a.includes('may have sent'))).toHaveLength(1);
+    expect(h.sent).toEqual([]);
+  });
+
   it('the test-only allowlist: EMPTY ⇒ refused; two Pariwars never see each other', async () => {
     const w = await refused();
     const h = harness(w.pid);
@@ -460,5 +542,26 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer text (live DB, own-comm
     expect(h.alarms.some((a) => a.includes('REFUSED'))).toBe(true);
     const elsewhere = harness(randomUUID());
     expect((await tick(elsewhere)).swept).toMatchObject({ scanned: 0 });
+  });
+});
+
+describe('Story 6.42 — the sweep’s schedule (DL8, Task 5.3)', () => {
+  it('⭐ 10:00 IST daily, the sweep’s expiry on the queue AND on the schedule, one worker each, and boot registers it', async () => {
+    const calls: unknown[][] = [];
+    const record = (name: string) => (...args: unknown[]) => {
+      calls.push([name, ...args.filter((a) => typeof a !== 'function')]);
+      return Promise.resolve();
+    };
+    const fake = { createQueue: record('createQueue'), work: record('work'), schedule: record('schedule') };
+    await registerClaimAnswerNoticeWorkers(fake as never, {} as ClaimAnswerNoticeDeps);
+    expect(ANSWER_NOTICE_SWEEP_CRON).toBe('0 10 * * *');
+    expect(CLAIM_CORRECTION_TZ).toBe('Asia/Kolkata');
+    const scheduled = calls.find((c) => c[0] === 'schedule')!;
+    expect(scheduled.slice(1, 3)).toEqual(['claim.answer.notice.sweep', ANSWER_NOTICE_SWEEP_CRON]);
+    const options = scheduled[4] as { tz: string; expireInSeconds: number };
+    expect(options.tz).toBe(CLAIM_CORRECTION_TZ);
+    expect(calls.find((c) => c[0] === 'createQueue' && c[1] === 'claim.answer.notice.sweep')![2]).toMatchObject({ expireInSeconds: options.expireInSeconds });
+    expect(calls.filter((c) => c[0] === 'work').map((c) => c[1])).toEqual([SMS_QUEUE, 'claim.answer.notice.sweep']);
+    expect(readFileSync(new URL('../src/boot.ts', import.meta.url), 'utf8')).toContain('await registerClaimAnswerNoticeWorkers(');
   });
 });

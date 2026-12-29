@@ -19,6 +19,9 @@
 // ⭐ WHO (DL6): the claimant now on the claim's contact record, at `-293` item 1 B's number (`readRefusedFilerRecipient`), under BOTH successor rules
 // of `readCorrectionRecipients`; ⛔ its `nobody` arm (a refused claim may have no determination, and its claimant still asked). Agreement (DL7): live
 // AND given by the claimant now on file.
+// ⭐ `2026-12-29-716` Q1 A / Q2 B (Trustee-ratified): while a live finding stands, a NOMINEE claimant whose entry it NAMES is ⛔ texted; one whose entry is
+// ⛔ yet CLEARED on this claim (standing and unanswered by nobody — `-715`'s dated line) WAITS: ⛔ row for a fresh answer, so it is due again every day; a
+// claimed row is PARKED. A refusal and an answered review are ⛔ held up by a finding, and neither successor rule sees this person.
 //
 // ⭐ The due rule: (a candidate with no FINISHED row) OR (an `attempting` row): a crashed send is ALWAYS taken up again. A re-check that fails on an
 // `attempting` row ends it `error` — a claiming commit happened, so a text MAY have gone — ⛔ never `skipped_superseded` / `no_target`.
@@ -35,9 +38,9 @@ import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import { ANSWER_NOTICE_DETAIL_PATTERN } from '../schema/claim_answer_notices.js';
-import { readClaimContact, readClaimContactAgreementState } from './claim-contact-check.js';
+import { correctionChainOf, readClaimContact, readClaimContactAgreementState, readVersionChainIndex } from './claim-contact-check.js';
 import { CORRECTION_SEND_LEASE_MS } from './correction-reminder-record.js';
-import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
+import { getEffectiveNomineeDeclaration, payeeOfDeclaration, withheldNomineeRoots } from './nominee-effective.js';
 import { FINALLY_APPROVED_CLAIM_STATES } from './one-payment-per-death.js';
 import {
   readRefusedFilerRecipient,
@@ -338,7 +341,11 @@ async function lockClaim(client: pg.PoolClient, pariwarId: PariwarId, claimCaseI
 interface AnswerFacts {
   readonly kind: AnswerKind | null;
   readonly suspicion: boolean;
-  /** A LATER event of the claim is another answer, or takes a final approval back (F4). */
+  /**
+   * A LATER event of the claim is another answer, or takes a final approval back (F4).
+   * ⚠ The take-back arm is a SECOND lock, redundant by construction today: a step-back leaves the claim ⛔ finally approved (the state check
+   * catches it), and the only way back to finally approved writes a later answer. ⇒ ⛔ no leg can fail without it alone.
+   */
   readonly overtaken: boolean;
 }
 
@@ -363,6 +370,8 @@ async function readAnswerFacts(db: Db, pariwarId: PariwarId, claimCaseId: ClaimI
 
 type Recheck =
   | { readonly ok: true; readonly recipient: SuspicionNoticeRecipient; readonly locale: 'hi' | 'en' }
+  /** `-716` Q2 B — ⛔ decided yet: nothing is finished, and the answer stays due. */
+  | { readonly ok: 'wait' }
   /** A fresh row ends as `fresh` says (`null` ⇒ ⛔ row); an `attempting` one ends `error` with `attempting`. */
   | {
       readonly ok: false;
@@ -370,7 +379,7 @@ type Recheck =
       readonly attempting: AnswerNoticeRecheckReason;
     };
 
-/** The whole re-check, in the story's order: suspicion (DL14), still an answer, DL5, the contact record, DL7, DL6. ⛔ No decrypt. */
+/** The whole re-check, in order: suspicion (DL14), still an answer, DL5, the contact record, DL7, DL6, `-716`. ⛔ No decrypt. */
 async function recheck(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId, claim: LockedClaim, answerEventVersion: number): Promise<Recheck> {
   const facts = await readAnswerFacts(db, pariwarId, claimCaseId, answerEventVersion);
   const skip = (reason: AnswerNoticeSkipReason, attempting: AnswerNoticeRecheckReason): Recheck => ({
@@ -407,6 +416,18 @@ async function recheck(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId, claim
   }
   if (contact.claimantNomineeVersionId === null && recordedSuccessor !== null && recordedSuccessor !== declaration.successionClaimId) {
     return noTarget('claimant_not_authorised');
+  }
+  // `2026-12-29-716`. ⭐ CLEARED, ⛔ "not on the withheld list": `withheldNomineeRoots` computes "unanswered" only over the people standing on THIS claim,
+  // so an entry re-declared by the person found, or any entry on a claim with ⛔ determination, would pass that list untouched.
+  const claimantVersion = (contact.claimantNomineeVersionId as string | null) ?? null;
+  if (claimantVersion !== null && declaration.foundRootVersionIds.length > 0) {
+    const chain = correctionChainOf(claimantVersion, await readVersionChainIndex(db, pariwarId, claim.deceasedMemberId));
+    // Q1 A — the person found: never.
+    if (chain.some((v) => declaration.foundRootVersionIds.includes(v))) return noTarget('claimant_not_authorised');
+    // Q2 B — ⛔ yet said: wait.
+    const withheld = withheldNomineeRoots(declaration);
+    const cleared = new Set(declaration.standing.map((p) => p.rootVersionId as string).filter((root) => !withheld.has(root)));
+    if (!chain.some((v) => cleared.has(v))) return { ok: 'wait' };
   }
   const { recipient, locale } = await readRefusedFilerRecipient(db, pariwarId, claimCaseId);
   return { ok: true, recipient, locale };
@@ -452,6 +473,8 @@ export type BeginAnswerNoticeResult =
   | { readonly kind: 'held_by_other' }
   /** The event is ⛔ an answer — ⛔ row written. */
   | { readonly kind: 'not_due' }
+  /** `-716` Q2 B — staff have ⛔ yet said whether the claimant is the person found. ⛔ Nothing is finished; the next run asks again. */
+  | { readonly kind: 'waiting' }
   /** A FRESH answer finished with ⛔ text (`detail` as written). */
   | { readonly kind: 'skipped'; readonly detail: string }
   | { readonly kind: 'no_target'; readonly detail: string }
@@ -495,6 +518,17 @@ export async function beginAnswerNotice(
   }
 
   const check = await recheck(db, pariwarId, claimCaseId, claim, answerEventVersion);
+  if (check.ok === 'wait') {
+    // A claimed row is parked as a hold parks it, so the give-up leaves it while it waits. `parked_at` is set ONCE: the re-claim credits from it.
+    if (existing && existing.claimed_by_job !== ANSWER_NOTICE_PARKED_BY) {
+      await client.query(
+        `UPDATE claim_answer_notices SET claimed_by_job = $2, parked_at = $3::timestamptz, updated_at = clock_timestamp()
+          WHERE notice_id = $1 AND outcome = 'attempting'`,
+        [existing.notice_id, ANSWER_NOTICE_PARKED_BY, now],
+      );
+    }
+    return { kind: 'waiting' };
+  }
   if (!check.ok) {
     if (existing) {
       const detail = answerNoticeDetail({ kind: 'recheck', reason: check.attempting });

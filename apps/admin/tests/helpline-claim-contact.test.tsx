@@ -148,9 +148,9 @@ describe('<HelplineClaimContact>', () => {
     mocked.getClaimContactPresence.mockResolvedValue(presence({ writeMode, recorded: true, agreement: 'other_claimant', missing: null, claimantSide: 'claimant' }));
     renderCard();
     const line = await screen.findByTestId('helpline-contact-agreement-state');
-    expect(line).toHaveTextContent('The agreement on file was given by an earlier claimant. The claimant now on file has not agreed to be contacted, so no text will tell them when there is an answer.');
-    if (canAsk) expect(line).toHaveTextContent('Read the agreement aloud to them and tick the box.');
-    else expect(line).not.toHaveTextContent('tick the box');
+    expect(line).toHaveTextContent('The agreement on file was given by an earlier claimant. The claimant now on file has not agreed to be contacted, so no text will tell them when there is an answer. If an answer was given and no text went out, it may not be sent later, so please call the claimant.');
+    if (canAsk) expect(line).toHaveTextContent('Read the agreement aloud to the claimant now on file. Tick the box only if they are the one on the call.');
+    else expect(line).not.toHaveTextContent('Tick the box');
     expect(line).not.toHaveTextContent('agreement to be contacted is on file');
   });
 

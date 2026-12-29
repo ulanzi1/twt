@@ -80,11 +80,12 @@ import {
   seedContributionAmount,
   seedMembershipCheck,
   seedNomineeDeclaration,
+  seedNomineeDetermination,
   seedNomineeNameCheck,
   seedRoleGrant,
 } from '../_helpers.js';
 import { DA as CLOSURE_DA, TRUSTEE as CLOSURE_PA, approve as approveClosure, asSuperuser, decline, reachedClaim, request, returnedClaim, superAdmin } from './_correction-closure-fixture.js';
-import { HELPLINE, foundAndOver, seedTrustee } from './_nominee-finding-fixtures.js';
+import { DIED, HELPLINE, LATER, answer, declarationOf, determinedClaim, found, foundAndOver, raise, reasonOf, seedTrustee, versionsOf } from './_nominee-finding-fixtures.js';
 import { claimAt, emitClaim } from './_one-payment-fixtures.js';
 import { appealAtStage, openAppeal, panelDecides, refusedClaim, reverseAtStage1, seedAppealPanel, stage3, stateOf, toStage2 } from './_suspicion-refusal-fixtures.js';
 
@@ -567,7 +568,12 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer notice (live DB)', { ti
     it('⭐ rule (a) — a successor authorised but ⛔ recorded yet: the old claimant gets ⛔ text; recorded ⇒ `-712` Q2 A, the successor’s own number', async () => {
       const { client } = getTx();
       const c = await nobodyLeft(client);
-      const one = await authorised(c, 'Meena', '+919800000001');
+      // The claimant on file is ⛔ a nominee, so `-715` says nothing of them: rule (a) alone must stop the text.
+      await client.query(
+        `UPDATE claim_contacts SET claimant_nominee_version_id = NULL, claimant_name_ciphertext = 'enc:v1:n', claimant_mobile_ciphertext = 'enc:v1:former', claimant_address_ciphertext = 'enc:v1:a' WHERE claim_case_id = $1`,
+        [c.cid],
+      );
+      await authorised(c, 'Meena', '+919800000001');
       await vote(client, c.pid, c.cid, 'denied');
       const [v] = await versionsOfType(client, c.cid, 'claim.state_trustee_denied');
       await client.query('SAVEPOINT before');
@@ -581,7 +587,14 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer notice (live DB)', { ti
       await vote(client, d.pid, d.cid);
       const [w] = await versionsOfType(client, d.cid, 'claim.state_trustee_approved');
       expect(await begin(client, d.pid, d.cid, w!)).toMatchObject({ kind: 'begun', recipient: { source: 'claim_contact', mobileCiphertext: 'enc:v1:+919800000002', versionId: null } });
-      expect(one).not.toBe(two);
+      // A REFUSAL too reaches the recorded successor, ⛔ only an approval.
+      const e = await nobodyLeft(client);
+      const three = await authorised(e, 'Sita', '+919800000003');
+      await check(e);
+      await record(e, three, 'Sita', '+919800000003');
+      await vote(client, e.pid, e.cid, 'denied');
+      const [x] = await versionsOfType(client, e.cid, 'claim.state_trustee_denied');
+      expect(await begin(client, e.pid, e.cid, x!)).toMatchObject({ kind: 'begun', recipient: { source: 'claim_contact', mobileCiphertext: 'enc:v1:+919800000003', versionId: null } });
     });
 
     it('⭐ rule (b), DL5 and AC3 — the yes TAKEN BACK after the vote: the first approval ⇒ skipped; a new successor approved ⇒ ONE text, to them', async () => {
@@ -615,6 +628,119 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer notice (live DB)', { ti
       // The claim IS finally approved now: only "a later answer" tells the first one apart.
       expect(await begin(client, c.pid, c.cid, versions[0]!)).toEqual({ kind: 'skipped', detail: 'skipped:approval_withdrawn' });
       expect(await begin(client, c.pid, c.cid, versions[1]!)).toMatchObject({ kind: 'begun', recipient: { mobileCiphertext: 'enc:v1:+919800000002' } });
+    });
+  });
+
+  describe('⭐ `-716` — ⛔ text to a person found to have taken part; one not yet cleared WAITS', () => {
+    const notSent = { kind: 'no_target', detail: 'no_target:claimant_not_authorised' };
+    const refusedBy = async (client: Client, cid: ClaimId): Promise<number> => {
+      // The REAL District Admin's refusal: a finding holds up approvals, ⛔ this.
+      await adjudicate(client, cid, 'denied', 'concealment_flag_uphold');
+      const [v] = await versionsOfType(client, cid, 'claim.verifier_denied');
+      return v!;
+    };
+
+    it('⭐ the nominee who filed is FOUND ⇒ ⛔ text; the OTHER nominee is found, the filer is ⛔ ⇒ begun (the control)', async () => {
+      for (const [rank, expected] of [
+        [1, notSent],
+        [2, { kind: 'begun' }],
+      ] as const) {
+        const c = await determinedClaim();
+        await seedClaimContact(c.client, PARIWAR_A, c.cid); // the claimant is the rank-1 entry
+        await foundAndOver(c, rank);
+        const v = await refusedBy(c.client, c.cid);
+        expect(await begin(c.client, A, c.cid, v), `found rank ${rank}`).toMatchObject(expected);
+      }
+    });
+
+    it('⭐ Q2 B — the nominee who filed is ⛔ yet told apart ⇒ WAITS, ⛔ row, still due; answered "a different person" ⇒ begun; "the same" ⇒ never', async () => {
+      const c = await determinedClaim(2, { determine: false });
+      await seedClaimContact(c.client, PARIWAR_A, c.cid); // the claimant is the FIRST rank-1 entry
+      await seedNomineeDeclaration(getTx().tx, PARIWAR_A, c.mid, { nominees: [{}, {}], declaredAt: LATER });
+      await seedNomineeDetermination(c.client, PARIWAR_A, c.cid);
+      const r = await raise(c);
+      await found(c, r.investigationId);
+      const v = await versionsOf(c.mid);
+      await seedNomineeDetermination(c.client, PARIWAR_A, c.cid, {
+        certificateDate: DIED,
+        marks: [...v].map(([k, id]) => ({ versionId: id, mark: k.endsWith(':1') ? ('stands' as const) : ('discarded' as const) })),
+      });
+      expect((await declarationOf(c.cid)).status).toBe('person_unconfirmed');
+      const ver = await refusedBy(c.client, c.cid);
+      expect(await begin(c.client, A, c.cid, ver)).toEqual({ kind: 'waiting' });
+      expect(await rowsOf(c.client, c.cid)).toEqual([]);
+      expect(await dueTypes(c.client, A, c.cid)).toEqual(['verifier_denied']);
+      // ⚠ The recorded limit of `-716`: on a refused request with ⛔ other open one, staff cannot say. The review opens it again.
+      await c.client.query('SAVEPOINT refused_only');
+      expect(await reasonOf(answer(c, r.investigationId, v.get('1:1')!, 'different_person'))).toBe('claim_not_open');
+      await c.client.query('ROLLBACK TO SAVEPOINT refused_only');
+      await openAppeal(c.client, A, c.cid);
+      await c.client.query('SAVEPOINT reviewing');
+      await answer(c, r.investigationId, v.get('1:1')!, 'different_person');
+      expect(await begin(c.client, A, c.cid, ver)).toMatchObject({ kind: 'begun' });
+      await c.client.query('ROLLBACK TO SAVEPOINT reviewing');
+      await answer(c, r.investigationId, v.get('1:1')!, 'same_person');
+      expect(await begin(c.client, A, c.cid, ver)).toEqual(notSent);
+    });
+
+    it('⭐ with a finding standing, an entry NOBODY has cleared waits: a re-declared entry on a claim with ⛔ determination; a claimed row is PARKED, ⛔ given up', async () => {
+      const c = await determinedClaim(1);
+      await seedNomineeDeclaration(getTx().tx, PARIWAR_A, c.mid, { nominees: [{}], declaredAt: LATER });
+      const other = await determinedClaim(1, { mid: c.mid, determine: false });
+      await seedClaimContact(other.client, PARIWAR_A, other.cid); // recorded on the LATER entry
+      await other.client.query('SAVEPOINT no_finding');
+      expect(await begin(other.client, A, other.cid, await refusedBy(other.client, other.cid))).toMatchObject({ kind: 'begun' });
+      await other.client.query('ROLLBACK TO SAVEPOINT no_finding');
+      await foundAndOver(c, 1); // names the FIRST entry, ⛔ the later one
+      const v = await refusedBy(other.client, other.cid);
+      expect(await begin(other.client, A, other.cid, v)).toEqual({ kind: 'waiting' });
+      expect(await rowsOf(other.client, other.cid)).toEqual([]);
+      // A send claimed a day ago: it waits PARKED, so it does ⛔ age, and the give-up leaves it however long it waits.
+      const now = new Date();
+      const yesterday = new Date(now.getTime() - 86_400_000);
+      await crashed(other.client, A, other.cid, v, { agingSince: yesterday, claimedAt: yesterday });
+      expect(await begin(other.client, A, other.cid, v, { jobId: 'job-2', now })).toEqual({ kind: 'waiting' });
+      expect(await rowsOf(other.client, other.cid)).toMatchObject([{ outcome: 'attempting', claimed_by_job: ANSWER_NOTICE_PARKED_BY }]);
+      // Days later it is asked again and still waits: `parked_at` must ⛔ move, or the row would age day by day and be given up.
+      expect(await begin(other.client, A, other.cid, v, { jobId: 'job-3', now: new Date(now.getTime() + 5 * 86_400_000) })).toEqual({ kind: 'waiting' });
+      const later = new Date(now.getTime() + 10 * 86_400_000);
+      await asSweep(other.client, A, async () => {
+        expect(await expireExhaustedAnswerNotices(other.client, { cutoff: suspicionNoticeReclaimCutoff(later), now: later, pariwars: [A] })).not.toContain(other.cid);
+      });
+    });
+
+    it('⭐ a CORRECTED entry is the same person: of the one found ⇒ ⛔ text; of the one cleared ⇒ begun', async () => {
+      for (const [rank, expected] of [
+        [1, notSent],
+        [2, { kind: 'begun' }],
+      ] as const) {
+        const c = await determinedClaim();
+        await seedClaimContact(c.client, PARIWAR_A, c.cid);
+        const { rows } = await c.client.query<{ v: string }>('SELECT claimant_nominee_version_id AS v FROM claim_contacts WHERE claim_case_id = $1', [c.cid]);
+        await foundAndOver(c, rank);
+        const [entry] = await getTx().tx.select().from(schema.memberNomineeVersions).where(eq(schema.memberNomineeVersions.versionId, rows[0]!.v as never));
+        const [corrected] = await getTx()
+          .tx.insert(schema.memberNomineeVersions)
+          .values({
+            memberId: entry!.memberId, pariwarId: A, rank: entry!.rank, versionNo: entry!.versionNo + 1, declarationId: randomUUID(), kind: 'declared', source: 'correction',
+            nameCiphertext: 'enc:v1:corrected-name', relationship: entry!.relationship, mobileCiphertext: 'enc:v1:corrected-mobile', addressCiphertext: null,
+            splitPct: entry!.splitPct, recordedAt: new Date(), effectiveAt: entry!.effectiveAt, correctsVersionId: entry!.versionId,
+          })
+          .returning();
+        await c.client.query('UPDATE claim_contacts SET claimant_nominee_version_id = $2 WHERE claim_case_id = $1', [c.cid, corrected!.versionId]);
+        expect(await begin(c.client, A, c.cid, await refusedBy(c.client, c.cid)), `found rank ${rank}`).toMatchObject(expected);
+      }
+    });
+
+    it('⭐ a crashed row whose claimant is found SINCE ends `error` / `recheck_claimant_not_authorised`', async () => {
+      const c = await determinedClaim();
+      await seedClaimContact(c.client, PARIWAR_A, c.cid);
+      const v = await refusedBy(c.client, c.cid);
+      await crashed(c.client, A, c.cid, v);
+      // A finding cannot be raised on a refused claim: it is raised on ANOTHER claim of the same death, and read by death.
+      const other = await determinedClaim(2, { mid: c.mid });
+      await foundAndOver(other, 1);
+      expect(await begin(c.client, A, c.cid, v)).toEqual({ kind: 'expired', detail: 'exhausted:recheck_claimant_not_authorised' });
     });
   });
 
@@ -729,7 +855,13 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer notice (live DB)', { ti
       await crashed(client, A, swapped.cid, swapped.v);
       await client.query('UPDATE claim_contacts SET claimant_generation = claimant_generation + 1 WHERE claim_case_id = $1', [swapped.cid]);
       expect(await begin(client, A, swapped.cid, swapped.v)).toEqual({ kind: 'expired', detail: 'exhausted:recheck_agreement_not_live' });
-      for (const c of [closed, suspicion, noRecord, swapped]) expect((await rowsOf(client, c.cid))[0]!.outcome).toBe('error');
+      const back = await approved(client);
+      await crashed(client, A, back.cid, back.v);
+      await emitClaim(client, A, back.cid, back.mid, 'verifier_approved', 'verifier_approved', 'claim.nominee_same_person_recorded', {
+        step_id: randomUUID(), finding_id: randomUUID(), nominee_version_id: randomUUID(), recorded_on_claim_case_id: back.cid,
+      }, DA);
+      expect(await begin(client, A, back.cid, back.v)).toEqual({ kind: 'expired', detail: 'exhausted:recheck_approval_withdrawn' });
+      for (const c of [closed, suspicion, noRecord, swapped, back]) expect((await rowsOf(client, c.cid))[0]!.outcome).toBe('error');
     });
 
     it('⭐ the cursor is the PAIR: a page edge between two answers of ONE claim skips neither', async () => {
@@ -771,6 +903,33 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer notice (live DB)', { ti
       });
       expect((await rowsOf(client, e.cid))[0]).toMatchObject({ outcome: 'attempting', claimed_by_job: ANSWER_NOTICE_PARKED_BY });
     });
+  });
+
+  it('⭐ park and give-up leave alone a row a live job holds, and every Pariwar ⛔ named', async () => {
+    const { client, tx } = getTx();
+    const now = new Date();
+    const old = new Date(now.getTime() - 5 * 86_400_000);
+    const stale = await refused(client);
+    await crashed(client, A, stale.cid, stale.v, { agingSince: old, claimedAt: old });
+    // Old enough to give up, but claimed NOW: a child is sending it.
+    const live = await refused(client);
+    await crashed(client, A, live.cid, live.v, { agingSince: old, claimedAt: now });
+    const B = toPariwarId(randomUUID());
+    await enterAppScope(client, B);
+    const mid = randomUUID();
+    await seedNomineeDeclaration(tx, B, mid);
+    const bCid = await refusedClaim(client, B, mid, { reason: 'other' });
+    const [bv] = await versionsOfType(client, bCid, 'claim.verifier_denied');
+    await crashed(client, B, bCid, bv!, { agingSince: old, claimedAt: old });
+    await asSweep(client, B, async () => {
+      await client.query('SAVEPOINT park');
+      expect(await parkHeldAnswerNotices(client, { now, held: [A] })).toEqual([stale.cid]);
+      await client.query('ROLLBACK TO SAVEPOINT park');
+      expect(await expireExhaustedAnswerNotices(client, { cutoff: suspicionNoticeReclaimCutoff(now), now, pariwars: [A] })).toEqual([stale.cid]);
+    });
+    expect(await rowsOf(client, bCid)).toMatchObject([{ outcome: 'attempting', claimed_by_job: 'dead-job' }]);
+    await enterAppScope(client, PARIWAR_A);
+    expect(await rowsOf(client, live.cid)).toMatchObject([{ outcome: 'attempting', claimed_by_job: 'dead-job' }]);
   });
 
   it('⭐ the `detail` grammar: every value the builder makes passes, and a writer refuses anything else BEFORE its statement', async () => {

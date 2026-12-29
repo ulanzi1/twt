@@ -3619,3 +3619,9 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **Both fee screens** say that a number looks wrong before anything is sent. Before, the member was told to try again and failed again. "Continue without paying" stays available.
 4. **A failed load** of the payment details shows "Try again" in place of a spinner that never ended.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story 13.6a disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-29-721`, `2026-12-29-722`, `2026-12-29-725`; 2026-12-30, branch `story/13-6a-field-worker-marks-a-person-unreachable`):** ⛔ friction is added to anything a member or a family must do. The files are the field worker's own app only: `apps/mobile/app/(field-worker)/field-worker/people.tsx`, `components/field-worker/PersonReach.tsx`, `lib/{field-worker-api,field-worker-people-snapshot,field-worker-reach}.ts` and their tests.
+1. **The field worker** (a volunteer or paid worker, ⛔ a member) gains one OPTIONAL act on a joined person: "Cannot reach this person", then "Yes, tell the Trust" (two presses), and one press to take it back. Nothing is required of them, and nothing about their code or credit changes.
+2. **While the list is being read**, the worker's buttons are held for that moment.
+3. **The member** presses nothing and is sent no message.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

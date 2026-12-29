@@ -36,7 +36,7 @@ Unset, a due row ends `error` and alarms; it never sends later. The API refuses 
 
 ⭐ *Dated note, 2026-12-29 (Story 6.42, [`-699`](../../.decision-log.md#decision-2026-12-28-699), [`-711`](../../.decision-log.md#decision-2026-12-29-711)):* **templates 29–30** (one text to a family when there is an answer on its request) gate the
 **real** sends of Story 6.42, and are gated on **`inventory-roster.md` Row 82** (`claim-answer-text-live`), ALL of it. ⛔ **Do not provision the ids of 29–30 until Row 82 says so.**
-Unset, the daily sweep HOLDS: nothing is sent, no new row is written, and every answer still due is sent once both ids are set.
+Unset, the daily sweep HOLDS: nothing is sent, no new row is written (but the one skip row of a refusal on suspicion), and every answer still due is sent once both ids are set.
 
 **Why it is started early:** DLT content-template registration has an external lead time, per template, per locale. Hindi is Unicode — a
 shorter per-segment length.

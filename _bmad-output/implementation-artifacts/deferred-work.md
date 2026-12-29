@@ -18080,3 +18080,13 @@ Added the same day by the three review rounds over the patches themselves. All l
     where the page can still record one. The approval check is unchanged. ⛔ Closed: a claim nobody opens on that page; no list shows such claims.
 - **6.42-D2 — a contact record or an agreement added AFTER an answer's text ended `no_target` does not send that answer.** Accepted (`2026-12-29-711`, the go-live items). Owner: NONE. Trigger: a family that says it was never told.
 
+## Deferred from: code review of 6-42-family-is-told-the-outcome-of-its-appeal (2026-12-29)
+
+- A claim-text child that throws a non-transient error before claiming its row writes nothing and raises no alarm; the sweep re-enqueues it every day. Same shape in the suspicion child (`claim-answer-notices.ts`, `claim-suspicion-notices.ts`).
+- A gateway that accepts a send but answers after the timeout is classed transient, so one family can receive the same text several times before the three-day give-up (`claim-dlt-sms-send.ts`, every claim text).
+- A template id or helpline removed between a child's config check and the send ends that text `error` for good (`claim-dlt-sms-send.ts`).
+- The helpline page does not know that `2026-12-29-716` withholds or delays the answer text for a claimant under a finding, so it shows the agreement as on file, or asks for a tick.
+- `-716` Q2 B's wait has no end on a refused request with no other open request for the death (`claim_not_open`, `nomineeActStateRefusal`). RULED `-717` (B): staff can record it there too — owed by row `6-45`.
+- **Part of row `6-45`'s scope:** on a claim with ⛔ determination the answer text counts nobody as cleared (`declaration.standing` is empty), and no determination can be recorded on a refused claim. So an honest nominee whom every live finding already settles (standing beside, or answered "a different person") waits too, with nothing to answer (`nothing_to_answer`). Found by the 6.42 review; the `-717` note's option B does not by itself reach it. A likely fix: count as cleared a root every live finding has settled and none names (`EffectiveNomineeDeclaration` would have to expose the settled roots).
+- A fresh waiting answer is enqueued every day, counts toward the sweep's bound, and nothing reports that it is waiting (`claim-answer-notices.ts`).
+

@@ -193,6 +193,73 @@ benefit condition to check.
   - [x] 6.4 `docs/runbooks/personal-data-breach-response.md`, "Where encrypted fields are decrypted", the **Jobs** list: add the new job and the name helper. Changelog row as 2026-11-22's (appendix working list only, ⚠ BigDev to confirm no re-sign).
 - [x] **Task 7 — Proof** (all ACs) — the list under Tests. The full `ci:local` run comes once, after the code review.
 
+### Review Findings
+
+`bmad-code-review` 2026-12-29 at `0c511f99c`, against `origin/main` `aac556bb4`. **Chunk 1 of 2: the domain layer** (`packages/domain`, `packages/queue`; `-714` excluded). Three
+read-only layers (Blind, Edge Case, Acceptance). No test was run; every finding comes from reading the code. Severity is the triage's. Chunk 2 (the job, the words and templates,
+the `-714` helpline page) is owed.
+
+**Decision needed**
+
+- [x] [Review][Decision] A nominee who filed and is found to have taken part, or is not yet told apart from the person found, still gets the answer text (medium) — **RESOLVED 2026-12-29,
+  BigDev: *"1"*** (`2026-12-29-715`): asked of the Panel (`trustee-panel-routing-note-2026-12-29-6-42-a-nominee-found-to-have-taken-part.md`, WRITTEN, ⛔ sent, ⛔ ruled); until it rules
+  the answer text is not sent to them (the patch below). As found: the re-check's two successor rules act only once a successor is involved and DL6 drops the chase's `nobody` arm,
+  so `withheldNomineeRoots` is never asked; refusing a claim and answering a review are not held up by a finding. The older appeal text (`-293`) is unchanged and asked in the note.
+  ⭐ **RULED the same day, `2026-12-29-716` (DR + KB): Q1 A, Q2 B, Q3 A** — found: never; ⛔ yet cleared: the answer WAITS (⛔ row; a claimed row parked); the older text unchanged. ⚠ Open: on a refused request
+  with no appeal and no other request staff cannot say, so the wait has ⛔ end (`deferred-work.md`); the Panel was ⛔ told.
+
+**Patch**
+
+- [x] [Review][Patch] Do not send the answer text to a nominee claimant under a live finding unless their entry is one cleared on this claim (`2026-12-29-715`, interim until the Panel rules; medium), with its legs: found, not yet told apart, re-declared, corrected, and the cleared controls. The review of the fix found the first build (withhold only what `withheldNomineeRoots` lists) let a re-declared entry, or a claim with no determination, through [`packages/domain/src/claim/answer-notice.ts` `recheck`]
+- [x] [Review][Patch] The give-up's send-lease guard has no leg: no row has an old `aging_since` and a fresh `claimed_at` (checklist family 2, medium) [`packages/domain/src/claim/answer-notice.ts` `expireExhaustedAnswerNotices`; `packages/domain/tests/integration/claim/answer-notice.spec.ts`]
+- [x] [Review][Patch] The Pariwar filter on park and give-up has no leg with a held and an un-held Pariwar together (checklist family 3, AC10, medium) [same two files]
+- [x] [Review][Patch] No leg drives an `attempting` row to `exhausted:recheck_approval_withdrawn` or `exhausted:recheck_claimant_not_authorised` (AC4, low) [`answer-notice.spec.ts`]
+- [x] [Review][Patch] The take-back arm of `overtaken` is redundant by construction (the state check or a later answer always catches the same case), so no leg can fail without it; say so, and correct the Completion Notes' *"DL5's four arms … each seen red"* if it was counted (low) [`answer-notice.ts` `readAnswerFacts`]
+- [x] [Review][Patch] The successor-recorded leg proves the successor path for an approval only, and `expect(one).not.toBe(two)` compares two fresh random ids and cannot fail (low) [`answer-notice.spec.ts`, rule (a) leg]
+
+**Carried to chunk 2:** answers held by a config gap count toward the sweep's 20,000 bound (the same shape as the suspicion sweep).
+
+**Dismissed (10):** no date floor (DL10); a suspicion reason revised before the first sweep or onto a later event (DL14, trap 5; a claim has one `claim.verifier_denied`); a permanent
+`no_target` (AC5, AC6, go-live item 3); the daily full read (DL1's cost); `recordSuspicionSkip` on an `attempting` row (the sweep sends those to the child); R9 from `approved` /
+`settled` (not routable); duplicate claim ids in the park / give-up result (wording counts notices); the test helper's page size (equals the cap); an approval texted after a route
+to R9 (DL4); no text for a refusal between a trustee's yes and the successor being recorded (told in the `-712` note).
+
+**Chunk 2 of 2 (2026-12-29):** the job, the words and templates, the `-714` helpline page. Three read-only layers, against the same `0c511f99c`. No test was run.
+
+**Decision needed (chunk 2)**
+
+- [x] [Review][Decision] The helpline page's line about an earlier claimant's agreement gave no way to act in two cases (medium) — **RESOLVED 2026-12-29, BigDev: *"1, apply"***: the line adds
+  *"If an answer was given and no text went out, it may not be sent later, so please call the claimant."* (every state), and the ask-again sentence is *"Read the agreement aloud to the claimant now on file. Tick the box only if
+  they are the one on the call."* The first sentence was changed the same day, BigDev *"yes"*: as first approved it was untrue of an answer not yet processed or held, which a new tick DOES let out. As found: an answer already recorded as not sent is ⛔ sent after a new tick, and a claim the helpline cannot write offered no next step.
+
+**Patch (chunk 2)**
+
+- [x] [Review][Patch] Answers held by a config gap count toward the sweep's 20,000 bound, so one Pariwar's held answers can cut off other Pariwars' every day (low) [`apps/jobs/src/scheduler/claim-answer-notices.ts` sweep step 4]
+- [x] [Review][Patch] The sweep's choice of which Pariwars the give-up covers has no job leg: a row already old enough, in a held Pariwar, beside an un-held one (checklist family 3, AC10, medium) [`apps/jobs/tests/claim-answer-notices-live.test.ts`]
+- [x] [Review][Patch] The HELD alarm says *"not configured"* for a Secret Manager fault too and names no cause (low) [`claim-answer-notices.ts` step 5]
+- [x] [Review][Patch] Job legs missing (low): a template-id Secret Manager fault; a pre-flight that fails the English template only; an `attempting` row whose reason became suspicion goes to the child; a second page [`claim-answer-notices-live.test.ts`]
+- [x] [Review][Patch] Job legs missing (low): a transient number decrypt; the *"may have sent"* wording on a re-claimed `no_target`; the 10:00 IST schedule and boot registration [same file]
+- [x] [Review][Patch] Records (low): roster Row 82's accepted list omits the `-715` interim and its unsent note; the DLT sheet says *"no new row is written"* while unset, but DL14's skip row is (AC10) [`docs/launch-gate-inventory/inventory-roster.md`, `dlt-template-requests-6-19.md`]
+
+**Deferred (chunk 2)**
+
+- [x] [Review][Defer] A child that throws a non-transient error before claiming writes no row and raises no alarm, and is re-enqueued daily [`claim-answer-notices.ts` child handler] — deferred, pre-existing (the suspicion child has the same shape)
+- [x] [Review][Defer] A gateway that accepts but answers late is retried, so one family can get the same text many times before the give-up [`claim-dlt-sms-send.ts`] — deferred, pre-existing (the send core of every claim text)
+- [x] [Review][Defer] A config value removed between the child's check and the send ends the answer `error` for good [`claim-dlt-sms-send.ts`] — deferred, pre-existing (a narrow race in the send core)
+- [x] [Review][Defer] The helpline page does not know that `-715` will withhold the text, and shows the agreement as on file or asks for a tick — deferred until the Panel rules on the note
+
+**Dismissed (chunk 2, 6):** a helpline number longer than the slot (the send core exempts the helpline from the length rule); a transient config fault held until the next day (as built in the
+analog); a database error on the name read (still retried); a whitespace-only name (unchanged behaviour, moved); old held answers all sent when the hold lifts (DL10); the tick box on the page
+when the state is `other_claimant` (rendered independently of the agreement state).
+
+**After the patches (2026-12-29).** The fix was reviewed three times by a second reader before commit. Round 1: the first `-715` build let a re-declared entry, or a claim with ⛔ determination,
+through; the rule (a) leg no longer guarded rule (a); an unused variable; ⛔ a corrected-entry leg. Round 2: a tuple type that fails `tsc`; a helpline sentence that was untrue of a held answer
+(changed, BigDev *"yes"*); a roster line read too widely. Round 3 (the `-716` wait): *"`parked_at` is set once"* had ⛔ leg (added); two items recorded in `deferred-work.md`.
+
+- **RULED `2026-12-29-717` (DR + KB, B):** staff can record whether a person is the one found on a refused request too — ⛔ built here; owed by row `6-45`. Until it lands the text waits.
+- **Story status stays `review`** until it lands: Task 6.3 and the full `ci:local` run are owed.
+
+
 ## Tests
 
 - **Domain, live database, through the REAL writers** (6.16a's lesson: legs that only append events hid a real fault). One leg per path of F2, each asserting what the selector returns. Then the exclusions of AC2, each with a control that differs only in the excluded fact (a suspicion refusal vs an ordinary one; a closure vs a super-admin refusal; `check_again` vs `allowed`; `advance` vs `reversed`; an R9 approval of an approved claim vs of an unapproved one).
@@ -286,6 +353,10 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - Guards: 27 switched off one at a time in isolated copies with their own databases, each seen red, with green controls: every exclusion, DL5's four arms, both agreement checks, each successor rule, the `attempting` selection, the pair cursor, the lease, DL14's check and its order before the config, both holds, the pre-flight, both locales, the held give-up, the UNIQUE. Two survived the first pass (the lease; DL5's state arm) and got a test each.
 - Rebased onto `main` `aac556bb4` after 13.9 landed: the code is byte-identical to the tree that was tested. The note was sent from `ec22c0ba1`, which is `0d234bd69` since the rebase (same content).
 - 2026-12-29, after the build (`2026-12-29-714`): **6.42-D1 closed.** The helpline's page read only whether the agreement was withdrawn, so it showed an earlier claimant's as on file. A fourth state, `other_claimant` (domain, contract, page), says it was given by an earlier claimant and asks for a new tick where the page can record one. `missing` (the approval check) does not read it. This is the one staff-screen change; the story's *"⛔ add a staff screen"* and *"what staff see"* lines are amended by that decision.
+- 2026-12-29 (code review): **corrects the guards line above** — DL5's take-back arm, switched off alone, fails ⛔ leg (37 of 37 passed): the state check or a later answer always catches the same case. The other
+  guards added by the review were each seen red: the found-person arm, the wait, the parking, `parked_at` set once, the give-up's lease and Pariwar filter, the sweep's bound, the give-up's held / un-held choice.
+- 2026-12-29 (code review): `-715`, `-716`, `-717`. Targeted runs green: typecheck (domain, jobs, admin), the answer-notice, claim-contact and policy specs, the three job spec files, the helpline page test, lint,
+  the wording gate. ⛔ The full `ci:local` run is still owed.
 - **Not done here:** Task 6.3 (the appeal README's dated line) is owed at landing; the full `ci:local` run comes once, after the code review; nothing is pushed. The text stays held until roster Row 82 closes.
 
 ### File List
@@ -336,6 +407,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - changed: `scripts/dlt-typed-variables/lib.ts`
 - changed: `.decision-log.md` (`-711`, `-712`)
 - new: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-6-42-who-gets-the-answer-text.md`
+- new (review): `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-6-42-a-nominee-found-to-have-taken-part.md` · `…-6-42-follow-up-staff-cannot-say.md`; `.decision-log.md` (`-715`, `-716`, `-717`)
 - changed: `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - new: this file
 
@@ -347,3 +419,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-29 | 1.1 | Validated, BigDev *"all"*. Both successor rules (DL6); only approvals judged again, refusals and review answers sent even if closed (DL5, was: any closed claim skipped; PQ1's built option now B); `attempting` rows always re-selected, with `recheck` details; pre-flight hold; DL14 (one skip row for a suspicion refusal) and DL15 (R9 re-approval) added; DL7's cost; numbers (templates 29/30, migration 0266, ledger 29k/29l) and build after 13.9; DLT sheet, fences, runbook, go-live items 5 and 6; wording. The edits were re-read by a second reader: DL14's row is now written by the sweep before any config check (as first written it would never have been saved); PQ2 (the successor) added |
 | 2026-12-29 | 2.0 | Built: `in-progress` → `review`. `-711` (DL1–DL15 as proposed), `-712` (the Panel: PQ1 B, PQ2 A). Task 6.3 owed at landing |
 | 2026-12-29 | 2.1 | `-714`: the helpline is told when the agreement is an earlier claimant's (6.42-D1 closed). Stays `review` |
+| 2026-12-29 | 2.2 | Code review (two chunks): `-715`, then the Panel's `-716` (found: no text; ⛔ yet cleared: waits) and `-717` (row `6-45`); the sweep's bound, the HELD alarm, the helpline page's words, missing legs. Stays `review` |

@@ -420,6 +420,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-29.
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-29 | v2.1 | **Code review done** (`bmad-code-review`, three chunks, fixes reviewed before commit). 16 fixes applied; `-720` (the "a fee was entered" lines) and `-724` (two form sentences), both BigDev; new deferred items `6.39d-D4`, `-D5`. Full `pnpm ci:local` on a Linux test server at `a3d03b303`: 45 of 45 jobs green (51 min 48 s). The new test legs were not mutation-checked. Stays `review` until landed. Not pushed. |
 | 2026-12-29 | v2.0 | **BUILT** by `bmad-dev-story`: `in-progress` → `review`. Every task done; migration `0267`; catalog 83 / 121. 29 mutants caught; browser pass 44 of 44 in two engines; unit, gates and live suites green, five domain time-limit failures under load passed alone. ⛔ Pushed. |
 | 2026-12-29 | v1.3 | THE PANEL RULED: A, A, A (`-719`), as suggested and as built. No Panel question is open; Task 0 is done but for the rebase at dev start. |
 | 2026-12-29 | v1.2a | The Panel note SENT by BigDev (*"note sent"*), Q3 with its suggestion A; not ruled. Task 0.3 done. |

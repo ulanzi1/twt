@@ -53,7 +53,9 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
 - **Headings, never positions.** ⛔ No bank by name anywhere in here. One exception (`2026-12-27-684`): a PDF whose headings cannot be read, where the arithmetic names
   the two amount columns. `pdf-without-headings.ts` lists what must hold.
 - **Two different numbers of one rank are no number.** ⛔ Never "the first one". And the reference column does not overrule a different number right
-  after the channel word (`2026-12-27-686`).
+  after the channel word (`2026-12-27-686`). On a NEFT line it does not overrule another 16-character number anywhere in the text either, unless its own
+  number stands right after the channel word: the column's may be the bank's own id. On a UPI or IMPS line (the first of UPI, IMPS and NEFT on the line
+  says which), a 16-character word never hides a 12-digit number.
 - **Sixteen characters are a payment number only where the payment says NEFT** (Story 7.24, `2026-12-29-713` DL3): at least eight digits, at least one letter, no
   `XXXX` (a masked card number). The WHOLE line is asked, because the channel may stand in a column of its own; for text that wraps, the payment's line with it.
   Banks print ids of the same form beside UPI payments and on money out: counted there, files that read well would stop reading. Where nothing says NEFT the
@@ -61,8 +63,8 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
 - **One saved form:** `savedPaymentNumber` in `@twt/domain` (12 digits, HDFC's `0000` taken off; 16 as printed; 22 in capitals). The matcher compares letter for letter.
 - **PDF text that wraps is never guessed** (`2026-12-27-689`). The whole file has one side, and only a text that repeats the number of its line's own
   reference column shows it (`pdf-rows.ts`). Without that, a file with a number off its line goes to a person. And each wrapped number must be the one in the
-  SAME payment's reference column: one coincidence can "prove" the wrong side. ⛔ "The nearest line", "the side on which no
-  number is missing", where a page ends and how lines are spaced each put one member's number on another member's amount.
+  SAME payment's reference column: one coincidence can "prove" the wrong side. ⛔ "The nearest line", "the side on which no number is missing", where a page
+  ends and how lines are spaced each put one member's number on another member's amount.
 - **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself
   (`Worker.getHeapStatistics`: Node 22.16 or later; without it nothing is read).
 - **What comes back is read on the SERVER's thread:** 2 seconds, and nothing that takes more than about the size of the file. ⛔ No pattern with two repeats side by

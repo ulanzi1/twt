@@ -114,8 +114,11 @@ function wordAtEnd(text: string): string {
   return text.slice(from);
 }
 
-/** A text that says the money came by UPI or IMPS, and says nothing of NEFT: its number has twelve digits. */
-const isUpiOrImps = (text: string): boolean => /(?<![A-Za-z@])(?:UPI|IMPS)/i.test(text) && !saysNeft(text);
+/**
+ * A text that says the money came by UPI or IMPS: its number has twelve digits. ⛔ The FIRST of UPI, IMPS and NEFT says which: a payer's remark may
+ * say "neft" on a UPI line, and a NEFT payer may be called Upinder. Asked of the narration and of the whole line: either may hold the channel.
+ */
+const isUpiOrImps = (text: string): boolean => /^(?:UPI|IMPS)$/i.test(/(?<![A-Za-z@])(UPI|IMPS|NEFT)/i.exec(text)?.[1] ?? '');
 
 /**
  * The reference columns first; then the narration (as it stands, line breaks and all), beside its channel word; then the only number in it. Two
@@ -132,11 +135,16 @@ export function findPaymentNumber(references: readonly string[], narration: stri
     // A mobile there is not a second payment number: the reference column says which number is the payment's.
     const beside = oneOf(besideChannel(narration).filter((t) => !isMobile(t)), neft);
     if (beside !== null && !isSame(inColumn, beside)) return { kind: 'two' };
+    // ⛔ A NEFT line whose text holds ANOTHER 16-character number: the column's may be the bank's own id, and the other the member's. Only the number
+    // right after the channel word settles it; with none there, nobody chooses.
+    // Each line by itself too: joined to the next, a number that ends its line runs into the digits that follow.
+    const words = [...narration.split(/\r?\n/), withoutLineBreaks(narration)].flatMap((text) => text.match(TOKEN) ?? []);
+    if (beside === null && neft && inColumn.kind === 'found' && words.some((t) => NEFT_NUMBER.test(t) && t !== inColumn.number)) return { kind: 'two' };
   }
   // ⛔ On a UPI or IMPS line a 16-character word beside a usable number is no NEFT number that may hide it: the member would look unpaid.
   // Broken over two lines it counts too: here a number too many only sends the file to a person.
   const isSixteen = found.kind === 'unsure' || (found.kind === 'found' && NEFT_NUMBER.test(found.number));
-  if (isSixteen && isUpiOrImps(`${references.join(' ')} ${narration}`)) {
+  if (isSixteen && [`${references.join(' ')} ${narration}`, line].some(isUpiOrImps)) {
     const hidden = [...wholeNumbers(narration), ...(withoutLineBreaks(narration).match(TOKEN) ?? []).filter((t) => !isMobile(t))];
     if (hidden.some((t) => usable(t) !== null)) return { kind: 'two' };
   }

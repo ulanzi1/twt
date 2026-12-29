@@ -351,6 +351,18 @@ describe('the form (DL3, DL9, DL11)', () => {
     });
   });
 
+  // Story 7.24 (AC4) — what the server now takes is sent from here too; the server saves it in its one form.
+  it.each(['SBIN526010123456', 'sbin526010123456', '0000123456789012'])('a reference typed as %s is sent, not refused', async (reference) => {
+    getFeeBankDates.mockResolvedValue(list());
+    postFeeBankDate.mockResolvedValueOnce({ claim_case_id: CLAIM, record_id: RECORD, superseded_record_id: null, event_version: 9 });
+    wrap(<FeeBankDatesRoute />);
+    const form = await openForm();
+    fill(form, { ...VALID, reference });
+    fireEvent.click(within(form).getByTestId('fee-bank-date-submit'));
+    await screen.findByTestId('fee-bank-date-recorded');
+    expect(postFeeBankDate).toHaveBeenCalledWith(PARIWAR, CLAIM, expect.objectContaining({ statement_reference: reference }));
+  });
+
   it('⭐ every `fee_bank_date.*` refusal is its approved line — ⛔ a raw code; a 400 / 401 / 403 theirs', () => {
     for (const reason of FEE_BANK_DATE_REFUSAL_REASONS) {
       const words = feeBankDateErrorMessage(new ApiError(409, `fee_bank_date.${reason}`, 'server text'));

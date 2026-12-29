@@ -53,6 +53,13 @@ describe('findPaymentNumber', () => {
     ['⛔ … nor one that is broken over two lines', [], 'UPI/RAM/ABCD12345678EF90/51234\n5678901', { kind: 'two' }],
     ['… on a NEFT line an account number beside it changes nothing', [], `NEFT CR-${NEFT}-RAM-${A}`, found(NEFT)],
     ['⛔ a mobile right after the channel word, with another number on the line: neither', [], `UPI-919876543210-RAM-${A}-PAY`, { kind: 'two' }],
+    ['⛔ a bank’s own id in the column, another 16-character number in the NEFT text: neither', ['TXN0000012345678'], `NEFT CR-SBIN0001234-RAM-${NEFT}`, { kind: 'two' }],
+    ['⛔ … twelve digits in the column too', [A], `NEFT CR-SBIN0001234-RAM-${NEFT}`, { kind: 'two' }],
+    ['… but the column’s, when it also stands right after the channel word', [NEFT], `NEFT/${NEFT}/RAM/${OTHER_NEFT}`, found(NEFT)],
+    ['⛔ a UPI line whose remark says neft hides no UPI number behind the column’s id', ['TXN0000012345678'], `UPI/RAM/ram@oksbi/${A}/neft failed`, { kind: 'two' }],
+    ['⛔ … nor one that ends its line, with digits on the next', ['TXN0000012345678'], `NEFT CR-SBIN0001234-RAM-${NEFT}\n12/12/2026`, { kind: 'two' }],
+    ['a NEFT payer called Upinder: an account number beside it changes nothing', [NEFT], `NEFT CR UPINDER SINGH A/C ${A}`, found(NEFT)],
+    ['… nor does a NEFT payer’s remark that says "upi"', [], `NEFT-${NEFT}-RAM-upi failed-${A}`, found(NEFT)],
     ['part of a longer word is nothing', [], `UPI/RAM/X${A}Y`, { kind: 'none' }],
     ['nothing', [], 'CASH DEPOSIT', { kind: 'none' }],
     ['⛔ two numbers in one reference cell: none', [`${A} ${B}`], 'x', { kind: 'two' }],
@@ -64,6 +71,11 @@ describe('findPaymentNumber', () => {
     ['⛔ an address that starts with twelve digits is no number, also after the channel word', [], `UPI/919876543210@ybl/${A}/x`, found(A)],
   ])('%s', (_name, references, narration, expected) => {
     expect(findPaymentNumber(references, narration)).toEqual(expected);
+  });
+
+  it('⛔ the channel in a column of its own says UPI: a remark that says "neft" hides no UPI number', () => {
+    const [ref, text] = ['TXN0000012345678', `CR/ram@oksbi/${A}/neft failed`];
+    expect(findPaymentNumber([ref], text, `UPI ${ref} ${text}`)).toEqual({ kind: 'two' });
   });
 
   it('a line break inside the number, and between two words', () => {

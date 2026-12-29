@@ -333,6 +333,16 @@ describe('second code review of 2026-12-27: a number never moves to another paym
     expect(lines(got)).toEqual(lines(await read(csvFile(csvRows(MANY)))));
   });
 
+  // ⛔ Two ways the bank's own id was saved when the review of Story 7.24 tried to say whose a wrapped word is. Both stay with a person (`-689`).
+  it.each<[string, string, readonly string[]]>([
+    ['the id on the NEFT line itself, the member’s number wrapped below it', '', ['NEFT CR-TXN0000012345678', 'SBIN526010123456 RAMESH']],
+    ['the id in the reference column, repeated below beside the word NEFT', 'TXN0000012345678', ['BY TRANSFER SBIN526010123456', 'NEFT REF TXN0000012345678']],
+  ])('⛔ a bank’s own id is never saved: %s', async (_name, reference, wrapped) => {
+    const pages = pdfPages([{ date: '2026-12-04', text: 'MEMBER', amount: 500 }], { ...WRAPS_BELOW, wrap: () => ({ lines: wrapped, on: 0 }) });
+    const printed = pages.map((page) => page.map((w) => (w.x === 450 && w.y < 770 ? { ...w, text: reference } : w)));
+    expect(await read(pdf(printed))).toEqual(notProved('ambiguous'));
+  });
+
   it('a page head that names a named date and a balance is a head, ⛔ a payment', async () => {
     const head: Placed[] = [{ x: 40, y: 800, text: 'Account No 123456789012' }, { x: 40, y: 790, text: 'Balance as on 01 Dec 2026: 500.00' }];
     const shape: PdfShape = { ...WRAPS_BELOW, perPage: 9, head, headingsOnce: true };

@@ -327,6 +327,9 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     ];
     for (const [answer, body] of cases) expect([answer, said(await helpline.send(id, body))]).toEqual([answer, expect.stringContaining(answer)]);
     expect((await helpline.send(id, { lines: right(), covers: day, surprise: 1 } as never)).statusCode).toBe(400);
+    // Story 7.24 — a person may type a NEFT number in small letters: the first line passes, so it is the SECOND that is named.
+    const typed = await helpline.send(id, { lines: [{ ...line, payment_number: ' sbin526010123456 ' }, { ...line, payment_number: '71234567890' }] });
+    expect(typed.json<{ error: { message: string } }>().error.message).toContain('Line 2:');
     expect(get).not.toHaveBeenCalled();
     get.mockRestore();
     expect(await versions(id)).toEqual([]);

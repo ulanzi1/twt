@@ -1,5 +1,7 @@
 # Trustee Panel — a nominee found to have taken part, and the texts that go to whoever asked
 
+> **Status: SENT by BigDev, recorded 2026-12-29** (*"note sent"*; channel and time not recorded), as committed at `22bbef830`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here; a change now is a follow-up note. E4 run again when the sending was recorded: all as stated. The original status follows, unedited.
+>
 > **Status: WRITTEN 2026-12-29; ⛔ NOT sent, ⛔ NOT ruled.** Found in the code review of row `6-42-family-is-told-the-outcome-of-its-appeal`. It follows your answers of 25 and 28 December (Decisions `2026-12-25-649`, `2026-12-28-699`) and 7 October (`2026-10-07-293`). The words of no text change, so there is no new Hindi to read.
 > ⭐ **Nothing is live.** The system is not in production, and the new text cannot go out until the telephone companies' register accepts it.
 > **Before it is sent:** the commands in E4 are run again; an unexpected result is a finding. E4 was run at writing.

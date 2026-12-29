@@ -1,10 +1,10 @@
 # Story 13.9 — every new screen line, for BigDev to read
 
-**Written 2026-12-29 by the dev session. Status: ⛔ read, ⛔ approved.** English and Hindi are the author's drafts. Roster Row 78 (e) stays open until you have read the Hindi. Nothing here is live: the feature is off by default.
+**Written 2026-12-29 by the dev session. Status: HINDI APPROVED 2026-12-29 (BigDev, *"hindi is ok"*; `-661` fifth dated line).** It meets roster Row 78 (e). The officer's console lines (section 7, English only) have had no answer. Nothing here is live: the feature is off by default.
 
 **Already settled, not to be read again:** the text message (approved, both languages, `-661`), the line *"If you continue, {name} is recorded as having helped you register."* (the Panel, `-709` Q11 A), and the designation form's words (`-633`).
 
-**Changed at the code review, 2026-12-29:** six lines ("sent" for "submitted" in three, the number now named in two, the Panel's own line for a number that cannot be used). BigDev approved the Hindi of the cannot-be-started and after-stopping lines (*"hindi is fine"*); the English of the first is the Panel's (`-709` Q1 A). The other four lines' Hindi is not read yet.
+**Changed at the code review, 2026-12-29:** six lines ("sent" for "submitted" in three, the number now named in two, the Panel's own line for a number that cannot be used). BigDev approved the Hindi of the cannot-be-started and after-stopping lines (*"hindi is fine"*); the English of the first is the Panel's (`-709` Q1 A). The other four lines' Hindi is covered by the approval above.
 
 **How to answer:** say "fine", or name the line and give the words you want.
 

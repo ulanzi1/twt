@@ -656,6 +656,7 @@ and finds neither - run again after the "gone" write of Task 8.
 - [x] **0.1** `git fetch`; re-take every number floor over all refs AND worktrees; re-check each F by function; re-quote the decisions by id. (Closed in
   v1.1: the Niyamavali check; `districtAdminsOf` in the member's transaction; 3.20 landed.)
 - [ ] **0.2** (QE1-QE16 ANSWERED 2026-12-26. TEXT: BigDev chose the SHORT one, `-661` dated lines; its HINDI is APPROVED (*"Hindi is fine"*). Still open: the SCREEN words, whose Hindi BigDev reads with the build. v2.0 adds the lines listed under "Screens".)
+  **2026-12-29:** the HINDI of the screens and of the officer's email is APPROVED (*"hindi is ok"*, `-661` fifth dated line). Left unticked: the officer's console lines (English only) have had no answer.
   - **BUILD THESE, not the long drafts below:**
     - 28 en (CHOSEN): `TWT: field worker {#var#}{#var#} started a registration for you. Open the TWT app with this number to finish or refuse it. Deleted in 30 days if not finished.`
     - 27 hi (APPROVED): `TWT: फील्ड वर्कर {#var#}{#var#} ने आपका रजिस्ट्रेशन शुरू किया है। इसे पूरा करने या मना करने के लिए इसी नंबर से TWT ऐप खोलें। 30 दिन में पूरा न होने पर हटा दिया जाएगा।`

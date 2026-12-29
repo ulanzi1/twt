@@ -1,5 +1,7 @@
 # Trustee Panel — a yearly fee the member paid in time, but which was entered in the app only after the death
 
+> **Status: SENT by BigDev, recorded 2026-12-29** (*"note sent"*; channel and time not recorded), as committed at `3aef00222`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here; a change now is a follow-up note. E4 run again when the sending was recorded: all as stated. The original status follows, unedited.
+>
 > **Status: WRITTEN 2026-12-29; ⛔ NOT sent, ⛔ NOT ruled.** For row `6-39d-bank-date-for-a-renewal-entered-after-the-death`. It follows your answers of 25 and 26 December (Decisions `2026-12-25-642`, `2026-12-25-644`, `2026-12-26-656`). No family reads new words, so there is no Hindi to read.
 > ⭐ **Nothing is live.** No member's membership can lapse until the fee is made required somewhere, and it is required nowhere.
 > **Before it is sent:** the commands in E4 are run again; an unexpected result is a finding. E4 was run at writing.

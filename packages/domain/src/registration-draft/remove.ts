@@ -1,5 +1,5 @@
 // Story 13.9 — THE one way a draft is deleted (I10, I18). Refused, dismissed, stopped before its text went, replaced, submitted, erased or past
-// day 30: every path ends here. A source fence (`tests/registration-draft/one-remover.test.ts`) refuses another `DELETE` or `.delete(` of it.
+// day 30: every path ends here. A source fence (`tests/registration-draft/fences.test.ts`) refuses another `DELETE` or `.delete(` of it.
 //
 // The row goes for real: nothing of the person is kept, except a refusal's record (I19), which `commands.ts` writes first.
 // ⚠ Part 2 (row 13-9a) marks the draft's photos HERE, in the same statement's transaction: the photo table has no foreign key, so nothing else

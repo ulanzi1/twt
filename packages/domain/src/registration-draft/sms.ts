@@ -2,7 +2,9 @@
 // explains the row's life, its two clocks and why at most once). The jobs sweep drives it. What differs:
 //   · `claimedDraftStillWaiting` — after the claim the draft is re-read UNDER ITS LOCK and, when it is gone, expired, decided or stopped, the
 //     row is settled `skipped_draft_gone` IN THE SAME TRANSACTION. Were the two apart, a worker could start the number again in between
-//     (re-opening the stopped row) and the person would never be told. Lock order: the outbox row, then the draft (TR8).
+//     (re-opening the stopped row) and the person would never be told. The lock is taken BY ID and the state tested on the locked row: a
+//     `WHERE stopped_at IS NULL` would neither lock nor wait for a stopped row that a re-open is changing. Lock order: the outbox row, then the
+//     draft (TR8).
 //   · ⛔ the worker's state (QE9): a suspended worker's draft stays finishable, so its text still goes.
 // PII: ⛔ here. ⛔ `detail` on the wire.
 
@@ -88,14 +90,14 @@ export async function claimedDraftStillWaiting(
     [row.pariwarId, row.sendId, row.claimToken],
   );
   if (held.rowCount === 0) return { kind: 'moved_on' };
-  const draft = await client.query<{ mobile_ciphertext: string }>(
-    `SELECT mobile_ciphertext FROM registration_drafts
-      WHERE pariwar_id = $1 AND draft_id = $2 AND expires_at > clock_timestamp() AND accepted_at IS NULL AND stopped_at IS NULL
-      FOR UPDATE`,
+  // By id alone, so a re-open in flight is waited for and its committed row read (the header).
+  const draft = await client.query<{ mobile_ciphertext: string; waiting: boolean }>(
+    `SELECT mobile_ciphertext, expires_at > clock_timestamp() AND accepted_at IS NULL AND stopped_at IS NULL AS waiting
+       FROM registration_drafts WHERE pariwar_id = $1 AND draft_id = $2 FOR UPDATE`,
     [row.pariwarId, row.draftId],
   );
   const found = draft.rows[0];
-  if (found === undefined) {
+  if (found === undefined || !found.waiting) {
     await settleRegistrationDraftSms(client, { ...row, outcome: 'skipped_draft_gone', detail: null });
     return { kind: 'gone' };
   }

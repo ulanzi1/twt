@@ -44,7 +44,8 @@ describe.skipIf(!hasDatabase)('registration drafts — the jobs login (per-test 
     await becomeJobsLogin(c());
     const claimed = (await drafts.claimNextRegistrationDraftSms(c(), { claimToken: 't1' }))!;
     expect(claimed).toMatchObject({ draftId: one!.draft.draftId, fieldWorkerId: one!.worker, pariwarId: A, attemptCount: 1 });
-    expect(await drafts.claimNextRegistrationDraftSms(c(), { claimToken: 't2' })).toBeNull();
+    // ⛔ `toBeNull`: the two-connection file commits due rows of its own while this runs. A claimed row is never claimed again.
+    expect((await drafts.claimNextRegistrationDraftSms(c(), { claimToken: 't2' }))?.sendId).not.toBe(claimed.sendId);
     const row = { ...claimed, claimToken: 't1' };
     expect(await drafts.claimedDraftStillWaiting(c(), row)).toEqual({ kind: 'waiting', mobileCiphertext: expect.any(String) as string, workerNameCiphertext: 'enc:v1:seed-name' });
     expect(await drafts.claimedDraftStillWaiting(c(), { ...row, claimToken: 'someone else' })).toEqual({ kind: 'moved_on' });

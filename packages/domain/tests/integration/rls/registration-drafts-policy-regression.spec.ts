@@ -111,6 +111,87 @@ describe.skipIf(!hasDatabase)('0265 — registration drafts', { timeout: 20_000 
     }
   });
 
+  it('no scope writes another Pariwar’s draft, refusal or disowned mark, nor changes its draft', async () => {
+    await oneOfEach(PARIWAR_A);
+    await oneOfEach(PARIWAR_B);
+    const one = async (table: string): Promise<Record<string, unknown>> => {
+      await c().query('RESET ROLE');
+      return (await c().query<Record<string, unknown>>(`SELECT * FROM ${table} WHERE pariwar_id = $1 LIMIT 1`, [PARIWAR_B])).rows[0]!;
+    };
+    const draft = await one('registration_drafts');
+    const mark = await one('member_attribution_disowned');
+    await enterAppScope(c(), PARIWAR_A);
+    await expectSqlRejected(
+      c(),
+      `INSERT INTO registration_drafts (draft_id, pariwar_id, field_worker_id, mobile_ciphertext, mobile_blind_index, person_name_ciphertext, started_at, expires_at)
+       SELECT gen_random_uuid(), $1, $2, 'x', gen_random_uuid()::text, 'n', t, t + interval '720 hours' FROM (SELECT now() AS t) s`,
+      [PARIWAR_B, draft['field_worker_id']],
+      '42501',
+    );
+    await expectSqlRejected(
+      c(),
+      `INSERT INTO registration_draft_refusals (draft_id, pariwar_id, field_worker_id, mobile_ciphertext, mobile_blind_index, delete_after) VALUES (gen_random_uuid(), $1, $2, 'x', 'y', now())`,
+      [PARIWAR_B, draft['field_worker_id']],
+      '42501',
+    );
+    await expectSqlRejected(c(), `INSERT INTO member_attribution_disowned (attribution_id, pariwar_id) VALUES ($1, $2)`, [mark['attribution_id'], PARIWAR_B], '42501');
+    expect((await c().query('UPDATE registration_drafts SET updated_at = now() WHERE draft_id = $1', [draft['draft_id']])).rowCount).toBe(0);
+  });
+
+  it('the foreign keys and the indexes, by their definitions', async () => {
+    const keys = await c().query<{ n: string; d: string }>(
+      `SELECT conname AS n, pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE contype = 'f' AND conrelid = ANY($1::regclass[]) ORDER BY conname`,
+      [[...TABLES]],
+    );
+    const worker = 'FOREIGN KEY (pariwar_id, field_worker_id) REFERENCES field_workers(pariwar_id, field_worker_id)';
+    expect(keys.rows.map((k) => [k.n, k.d])).toEqual([
+      ['member_attribution_disowned_attribution_fk', 'FOREIGN KEY (attribution_id) REFERENCES member_attribution(attribution_id) ON DELETE CASCADE'],
+      ['registration_draft_refusals_worker_fk', worker],
+      ['registration_draft_sms_sends_worker_fk', worker],
+      ['registration_drafts_accepted_member_fk', 'FOREIGN KEY (accepted_member_id) REFERENCES members(member_id)'],
+      ['registration_drafts_worker_fk', worker],
+    ]);
+    const indexes = await c().query<{ n: string; d: string }>(
+      `SELECT indexname AS n, regexp_replace(indexdef, '^CREATE (UNIQUE )?INDEX .* USING btree ', '\\1') AS d FROM pg_indexes
+        WHERE tablename = ANY($1) AND indexname NOT LIKE '%_pkey' ORDER BY indexname`,
+      [[...TABLES]],
+    );
+    expect(indexes.rows.map((i) => [i.n, i.d])).toEqual([
+      ['registration_draft_refusals_delete_after_idx', '(delete_after)'],
+      ['registration_draft_refusals_mobile_idx', '(pariwar_id, mobile_blind_index)'],
+      ['registration_draft_sms_sends_draft_uq', 'UNIQUE (draft_id)'],
+      ['registration_draft_sms_sends_open_idx', expect.stringMatching(/^\(updated_at, send_id\) WHERE /)],
+      ['registration_draft_sms_sends_worker_idx', '(pariwar_id, field_worker_id, created_at)'],
+      ['registration_drafts_expires_at_idx', '(expires_at)'],
+      ['registration_drafts_pariwar_mobile_uq', 'UNIQUE (pariwar_id, mobile_blind_index)'],
+      ['registration_drafts_worker_idx', '(pariwar_id, field_worker_id, started_at DESC, draft_id DESC)'],
+    ]);
+  });
+
+  it('the text’s row: a due one only to attempting or error, a held one never re-claimed, identity fixed, a finished one never moves (I9)', async () => {
+    const worker = await activeWorker(c(), PARIWAR_A);
+    await enterAppScope(c(), PARIWAR_A);
+    const { draft } = await start(c(), PARIWAR_A, worker);
+    // As the owner: no grant stands in the way, only the trigger and the CHECKs.
+    await c().query('RESET ROLE');
+    const update = (set: string): string => `UPDATE registration_draft_sms_sends SET ${set} WHERE draft_id = $1`;
+    const refused = (set: string, code: string, constraint?: string) => expectSqlRejected(c(), update(set), [draft.draftId], code, constraint);
+    await refused(`outcome = 'skipped_draft_gone'`, '23000');
+    await refused('attempt_count = -1, outcome = \'attempting\', claim_token = \'a\'', '23514', 'registration_draft_sms_sends_attempt_count_check');
+    await refused(`outcome = 'attempting'`, '23514', 'registration_draft_sms_sends_attempting_token_check');
+    await refused(`outcome = 'attempting', claim_token = ''`, '23514', 'registration_draft_sms_sends_claim_token_check');
+    await c().query(update(`outcome = 'attempting', claim_token = 'a'`), [draft.draftId]); // CONTROL
+    await refused(`claim_token = 'b'`, '23000');
+    for (const column of ['send_id', 'pariwar_id', 'draft_id', 'field_worker_id', 'started_audit_id']) {
+      await refused(`outcome = 'due', ${column} = gen_random_uuid()`, '23000');
+    }
+    await refused(`outcome = 'due', created_at = created_at - interval '1 day'`, '23000');
+    await refused(`outcome = 'accepted'`, '23514', 'registration_draft_sms_sends_accepted_provider_id_check');
+    await refused(`outcome = 'error', detail = repeat('a', 201)`, '23514', 'registration_draft_sms_sends_detail_length_check');
+    await c().query(update(`outcome = 'accepted', provider_message_id = 'm'`), [draft.draftId]); // CONTROL
+    for (const set of [`outcome = 'due'`, `outcome = 'attempting', claim_token = 'c'`, 'updated_at = now()']) await refused(set, '23000');
+  });
+
   it('the shapes the database refuses: a stopped row with a name, a live one without, half an acceptance, another length of life', async () => {
     const worker = await activeWorker(c(), PARIWAR_A);
     const insert = `INSERT INTO registration_drafts (draft_id, pariwar_id, field_worker_id, mobile_ciphertext, mobile_blind_index, person_name_ciphertext, started_at, expires_at, accepted_at, stopped_at)

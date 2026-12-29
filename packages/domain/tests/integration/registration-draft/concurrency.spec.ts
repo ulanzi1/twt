@@ -3,7 +3,8 @@
 //       and waits for the draft. With the house's `lockFieldWorkerRow` (`FOR UPDATE`) in the save, this is a deadlock (40P01).
 //   (b) two workers, one number: the unique index lets one in (the API's number lock makes the loser a refusal, not an error).
 //   (c) two refusals: one set of notices.
-//   (d) Stop between the sweep's claim and its re-read: the text is skipped, or, re-opened before the re-read, sent once.
+//   (d) Stop between the sweep's claim and its re-read: the text is skipped, or, re-opened before the re-read, sent once. A re-open and the
+//       re-read at the same moment wait for each other, whichever holds the draft first: never a live draft whose text was skipped.
 //   (e) two starts by one worker on two numbers, one below the daily cap: only one gets in (the worker row is what they share).
 // Own pool, a fresh Pariwar, cleanup by that Pariwar.
 
@@ -148,6 +149,58 @@ describe.skipIf(!hasDatabase)('registration drafts — two connections (own-comm
       expect(again.plan).toBe('create');
       expect(again.draft.draftId).not.toBe(draft.draftId);
     }
+  });
+
+  /** A draft whose text a sweep has claimed, then stopped by the worker: the bare row, its outbox row `attempting`. */
+  async function claimedThenStopped() {
+    const made = await committed(async (c) => {
+      const w = await activeWorker(c, P);
+      const s = await start(c, P, w);
+      return { worker: w, draft: s.draft, number: s.number };
+    });
+    const { rows } = await pool.query<{ send_id: string }>(
+      `UPDATE registration_draft_sms_sends SET outcome = 'attempting', claim_token = 'race' WHERE draft_id = $1 RETURNING send_id`,
+      [made.draft.draftId],
+    );
+    await committed((c) => stop(c, { pariwarId: P, fieldWorkerId: made.worker, draftId: made.draft.draftId }));
+    const claim = { pariwarId: P, sendId: rows[0]!.send_id, draftId: made.draft.draftId, fieldWorkerId: made.worker, claimToken: 'race' };
+    return { ...made, claim };
+  }
+
+  it('(d) a re-open still uncommitted at the re-read: the sweep waits for it, then sends', async () => {
+    const { worker, number, claim } = await claimedThenStopped();
+    const starter = await open();
+    expect((await start(starter, P, worker, { number })).plan).toBe('reopen');
+    const sweep = await pool.connect();
+    await sweep.query('BEGIN');
+    const reading = drafts.claimedDraftStillWaiting(sweep, claim);
+    try {
+      await waitUntilWaitingForLock(pool, await pidOf(sweep), 'transactionid');
+    } finally {
+      await done(starter);
+      await reading.catch(() => undefined);
+      await done(sweep);
+    }
+    expect((await reading).kind).toBe('waiting');
+  });
+
+  it('(d) the re-read holds a stopped draft first: a new start waits for it, then makes a new draft with its own text', async () => {
+    const { worker, draft, number, claim } = await claimedThenStopped();
+    const sweep = await pool.connect();
+    await sweep.query('BEGIN');
+    expect((await drafts.claimedDraftStillWaiting(sweep, claim)).kind).toBe('gone');
+    const starter = await open();
+    const starting = start(starter, P, worker, { number });
+    try {
+      await waitUntilWaitingForLock(pool, await pidOf(starter), 'transactionid');
+    } finally {
+      await done(sweep);
+      await starting.catch(() => undefined);
+      await done(starter);
+    }
+    const again = await starting;
+    expect(again.plan).toBe('create');
+    expect(again.draft.draftId).not.toBe(draft.draftId);
   });
 
   it('(e) two starts by one worker, one below the daily cap: one gets in', async () => {

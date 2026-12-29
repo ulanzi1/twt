@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { ids, registrationDraft as drafts } from '@twt/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { enterLockIn } from '../../../src/modules/vyawastha-shulk/enter-lock-in.js';
@@ -255,6 +255,46 @@ describe.skipIf(!hasDatabase)('Story 13.9 — the person reviews a registration 
     }
     const joined = async (p: Person) => (await d.pool.query(`SELECT 1 FROM events_log WHERE stream_id = $1 AND event_type = 'member.joining_submitted'`, [p.memberId])).rowCount;
     const left = async (draftId: string) => (await d.pool.query('SELECT 1 FROM registration_drafts WHERE draft_id = $1', [draftId])).rowCount;
+
+    /** Who waits for this member's joining lock. A `bigint` advisory key is `classid` (high half) and `objid` (low half). */
+    const waitingOnJoining = async (memberId: string): Promise<number> =>
+      (await d.pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND ((classid::bigint << 32) | objid::bigint) = hashtext($1)::bigint`,
+        [`member_joining:${memberId}`],
+      )).rows[0]!.n;
+
+    it.each([
+      ['not-me', 'nothing_to_delete'],
+      ['accept', 'nothing_to_accept'],
+    ] as const)('“%s” pressed while a joining act holds the member waits for it, and then finds them joined', async (what, result) => {
+      const { p, draftId } = await filled();
+      await d.pool.query(`INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.kyc_manual_fallback', '{"from_state":"pending-kyc","to_state":"pending-fee","trigger":"t","actor":"member","reason":"manual_fallback"}', 2, $2)`, [p.memberId, d.pariwarId]);
+      // The real Submit path holds the lock to the end of its transaction. This member cannot pass the gate, so nothing is cleared.
+      const scopeTx = await openScopeTx(d.h.deps, d.pariwarId);
+      let pressed: ReturnType<typeof act> | undefined;
+      try {
+        await enterLockIn(scopeTx, {
+          memberId: ids.memberId(p.memberId),
+          pariwarId: ids.pariwarId(d.pariwarId),
+          memberIdStr: p.memberId,
+          now: new Date(),
+          joiningEvent: { kind: 'submitted' },
+        });
+        await scopeTx.client.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id)
+           SELECT $1, 'member.joining_submitted', '{"from_state":"pending-fee","to_state":"lock-in","trigger":"joining_submitted","actor":"member"}', max(event_version) + 1, $2
+             FROM events_log WHERE stream_id = $1`,
+          [p.memberId, d.pariwarId],
+        );
+        pressed = act(p, what);
+        await vi.waitFor(async () => expect(await waitingOnJoining(p.memberId)).toBe(1), { timeout: 10_000, interval: 20 });
+      } finally {
+        await closeScopeTx(scopeTx, true);
+        await pressed?.catch(() => undefined);
+      }
+      expect((await pressed)!.body).toEqual({ result });
+      expect(await left(draftId)).toBe(1);
+    });
 
     it('deletes the draft, undecided or accepted; the worker’s next save finds nothing', async () => {
       for (const accept of [false, true]) {

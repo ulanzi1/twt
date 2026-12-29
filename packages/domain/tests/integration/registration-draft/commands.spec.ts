@@ -366,8 +366,11 @@ describe.skipIf(!hasDatabase)('registration drafts (per-test ROLLBACK)', { timeo
       expect(await open(kept.mobileCiphertext)).toBe('+919812345678');
 
       expect(await drafts.refuseRegistrationDraft(c(), person(me), nobody)).toEqual({ kind: 'nothing_to_delete' });
-      // Another officer; then the role taken away; then the date passed, the hourly job not yet run.
+      // Another officer; then the account suspended; then the date passed, the hourly job not yet run; then the role taken away.
       expect(await drafts.readRefusalForOfficer(c(), { pariwarId: P, noticeId, officerUserId: randomUUID() })).toEqual({ kind: 'not_found' });
+      await asOwner(c(), () => c().query(`UPDATE users SET status = 'suspended' WHERE id = $1`, [da]));
+      expect(await drafts.readRefusalForOfficer(c(), { pariwarId: P, noticeId, officerUserId: da })).toEqual({ kind: 'not_allowed' });
+      await asOwner(c(), () => c().query(`UPDATE users SET status = 'active' WHERE id = $1`, [da]));
       await asOwner(c(), () => c().query('UPDATE registration_draft_refusals SET delete_after = now() WHERE draft_id = $1', [draft.draftId]));
       expect(await drafts.readRefusalForOfficer(c(), { pariwarId: P, noticeId, officerUserId: da })).toEqual({ kind: 'no_longer_kept' });
       await asOwner(c(), () => c().query('UPDATE role_grants SET scope_value = $2 WHERE user_id = $1', [da, 'Another District']));

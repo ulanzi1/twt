@@ -67,7 +67,11 @@ export async function expiredRegistrationDrafts(
   return rows.map((r) => ({ pariwarId: r.pariwar_id, draftId: r.draft_id }));
 }
 
-/** The hourly job: every refusal's record past its date, in every Pariwar. Returns how many went. */
+/**
+ * The hourly job: every refusal's record past its date, in every Pariwar. Returns how many went.
+ * DELIBERATE (checklist family 9): one DELETE across every Pariwar, on the job's own BYPASSRLS login, on the date alone; it returns a count and
+ * reads no row. The caller proves the login can see them first. Re-examine if it ever takes any other condition or returns anything of a row.
+ */
 export async function purgeExpiredRefusals(q: Pick<pg.Pool, 'query'>): Promise<number> {
   const { rowCount } = await q.query(`DELETE FROM registration_draft_refusals WHERE delete_after <= clock_timestamp()`);
   return rowCount ?? 0;

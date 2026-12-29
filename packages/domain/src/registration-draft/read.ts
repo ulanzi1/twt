@@ -236,8 +236,8 @@ export async function readRefusalForOfficer(
   await assertScope(client, i.pariwarId);
   const notice = await client.query<{ draft_id: RegistrationDraftId; role: 'district_admin' | 'pariwar_admin' | null }>(
     `SELECT n.draft_id,
-            (SELECT g.role FROM role_grants g
-                     WHERE g.user_id = n.recipient_user_id AND g.pariwar_id = n.pariwar_id
+            (SELECT g.role FROM role_grants g JOIN users u ON u.id = g.user_id
+                     WHERE g.user_id = n.recipient_user_id AND g.pariwar_id = n.pariwar_id AND u.status = 'active'
                        AND ((g.role = 'district_admin' AND g.scope_dimension = 'district' AND g.scope_value = n.from_district)
                          OR (g.role = 'pariwar_admin' AND g.scope_dimension = 'pariwar' AND g.scope_value = g.pariwar_id::text))
                ORDER BY g.role LIMIT 1) AS role

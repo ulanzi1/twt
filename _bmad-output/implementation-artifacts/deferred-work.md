@@ -4,6 +4,14 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 13-6a-field-worker-marks-a-person-unreachable.md (2026-12-30, `2026-12-29-725`)
+
+- **13.6a-D6 — whether an officer may see a person who has LEFT the Trust on the "cannot be reached" list.** Panel note written 2026-12-29, ⛔ sent. Built meanwhile: they are left off. ⭐ Trigger: the ruling.
+- **13.6a-D7 — on the Patterns pages (13.6) "Show more" pressed during a re-read cancels it**, so a reviewed pattern can stay listed until the next read (`useShowMore` holds only on the next-page read). The new page holds its own button. ⭐ Trigger: the next change to those pages.
+- **13.6a-D8 — a removal by the Trust takes no lock**, so one committed in the instant between an officer's judgement and the answer or the showing is not seen. Death report, erasure and withdrawal are (the person's claim-intake lock). ⭐ Trigger: moderation taking a per-member lock.
+
+---
+
 ## Deferred from: create-story of 13-6a-field-worker-marks-a-person-unreachable.md (2026-12-29, `2026-12-29-721`; ⛔ built)
 
 - **13.6a-D1 — what the Trust does when it cannot reach the member either.** The officer records *"We could not reach the person"* and nothing follows. Members may name people the Trust can contact

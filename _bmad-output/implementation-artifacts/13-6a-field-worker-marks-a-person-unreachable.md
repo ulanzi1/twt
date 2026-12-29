@@ -116,7 +116,7 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
    and when. ⛔ phone, member id, code, health, nominee, document. Newest first only. One line `field_worker.reach_checks_read` naming the page's check ids, BEFORE any
    decrypt; a decrypt failure fails the whole page (503 / 500, the 13.4 rule). `withdrawn` checks are never listed. If the worker moves, their lines move to the new district's officers.
 7. **AC7 — who is left off the officer's list.** A person who is erased, removed by the Trust, or whose death is reported and stands is ⛔ in the list, ⛔ in the count and ⛔ closable —
-   ONE predicate for all three. An officer must not ring a bereaved family to ask why a phone is not answered. The worker's screen does ⛔ change on a reported death
+   ONE predicate for all three. ⭐ Since the code review (`2026-12-29-725`, while the Panel is asked) a person who has WITHDRAWN is left off too. An officer must not ring a bereaved family to ask why a phone is not answered. The worker's screen does ⛔ change on a reported death
    (`-580` T3: it must not reveal one).
 8. **AC8 — the officer answers.** `POST …/field-workers/:fieldWorkerId/reach-checks/:checkId/close` (gated on the worker's current district, `perWorker`) `{ outcome }` with `reached` (*"We reached the person"*), `not_reached` (*"We could not reach the person"*) or
    `closed_other` (*"Closed for another reason"*); none pre-selected; once only. A second answer, or one racing the worker's take-back ⇒ 409
@@ -210,6 +210,28 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
   - [x] 7.5 Run the emulator pass (Hindi, font 2.0) and the admin browser pass yourself. TalkBack is non-blocking (`-568`).
   - [x] 7.6 Package typecheck after writing tests; then turbo lint + test before the PR, `env -u DATABASE_URL`, one heavy run at a time after checking load; the root gates incl. `microcopy:test`.
 - [ ] **Task 8 — landing only.** Row → done, roster legs dated, epics LANDED line, `docs/field-worker-anti-fraud.md`'s FR-53 line. ⛔ before the evidence exists.
+
+### Review Findings
+
+Code review 2026-12-29, two chunks, three reviewers each (server; phone and admin screens), then one adversarial pass over the fixes. Branch against `d13a64aab`.
+BigDev: *"Hide now, ask Panel"*, *"New line"*, *"Apply all"* (`2026-12-29-725`). Fixed in `bce77d9dd`.
+
+- [x] [Review][Decision] A member who has since withdrawn from the Trust stayed on the officers' list and their number could be shown. **Left off the list, the count, the answer and the number while the Panel is asked** (`-725`; note `trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-has-left.md`, ⛔ sent). The worker's screen is unchanged; their open check still counts toward the 25 while the name shows.
+- [x] [Review][Decision] A name that cannot be read said *"A worker's stored details cannot be read. Do not approve…"* on this page. Now *"A stored name cannot be read. Tell the maintainer."* (English approved, `-725`).
+- [x] [Review][Patch] The officer's answer was not re-judged under the person's death lock. Now `lockOpenReachCheck`, shared with the number. ⚠ It closes the race for a death report, an erasure and a withdrawal; a REMOVAL by the Trust takes no lock anywhere (`13.6a-D8`).
+- [x] [Review][Patch] "Show more" during the re-read after an answer cancelled that read. Held on this page during any read; the Patterns pages keep 13.6's rule (`13.6a-D7`).
+- [x] [Review][Patch] A saved line kept its form and number button until the re-read.
+- [x] [Review][Patch] A second identical "Saved" or out-of-date line was not read aloud.
+- [x] [Review][Patch] Phone: a press answered "list unavailable" said nothing when the re-read then succeeded.
+- [x] [Review][Patch] Phone: "Show more" during a reload said "More people are shown." with nothing more; a press could also be sent while the list was being read.
+- [x] [Review][Patch] The fence did not catch a reader of a line's `reach`.
+- [x] [Review][Patch] The download test did not prove the officer is absent from the whole file.
+- [x] [Review][Patch] No test held the number to being recorded while the death lock is held.
+- [x] [Review][Patch] Four screen rules had no test (key dropped after a success; no trace on a nameless line in the cache; no press while a page is read; one number request at a time).
+
+Weighed and left as they are: a refused number press writes no line (AC11 and `-722` Q2 A ask for one per showing). Dismissed as noise or by design: 25.
+
+**Checked on the test server** (own copy and database): build, typecheck and lint of the four packages; domain 1,298, API 2,204 (1 skipped), admin 3,728, phone 4,270, wording 453. **14 breakages, each turned its test red**, the tree unchanged after. ⛔ Broken on purpose: the download test (a coverage leg). ⛔ Re-run: the browser pass and the emulator pass.
 
 ## Dev Notes
 
@@ -334,3 +356,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | v1.6 | 2026-12-29 | PQ4 A is built in this story (BigDev, *"A"*): AC12 and Task 6a added, the jobs login's read grant, AC10's "no jobs login" corrected. Task 0 has nothing open. |
 | v2.0 | 2026-12-29 | BUILT by `bmad-dev-story`: Tasks 1 to 7 done, in-progress -> review. 27 mutants red; browser pass (two engines) and emulator pass (Hindi, 1.0 and 2.0) done, one focus bug found and fixed; the full run green. Task 8 waits for landing. ⛔ Pushed. |
 | v2.1 | 2026-12-29 | The English of the officers' page approved by BigDev (*"All fine"*), no line changed. ⛔ Code. |
+| v2.2 | 2026-12-30 | Code review done (`bmad-code-review`): 2 decisions (`2026-12-29-725`; a second Panel note written, ⛔ sent) and 10 fixes, `bce77d9dd`; an adversarial pass over the fixes found the fence and the shared hook wrong, both fixed before commit. Row stays review until it lands. |

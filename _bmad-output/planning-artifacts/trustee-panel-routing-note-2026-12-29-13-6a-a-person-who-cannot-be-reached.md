@@ -3,7 +3,7 @@
 > **Status: WRITTEN 2026-12-29, ⛔ NOT SENT** (BigDev sends). Written for Story 13.6a under decision `2026-12-29-721` (author-commit).
 > **None of the five blocks the build.** It can start on the most cautious answer to each. Using it with real people waits for your answers.
 > **Nothing is live.** The system is not in production.
-> **Before it is sent:** BigDev reads the Hindi line in question 3, and the commands in E4 are run again on the tip it is sent from.
+> **Before it is sent:** the commands in E4 are run again on the tip it is sent from. BigDev has read the Hindi line in question 3 (2026-12-29, *"Hindi is fine"*).
 
 **§0 gate (applied before writing):** each question is the Panel's: who sees a member's name (1) or phone number (2), what a paid recruiter (3) and the
 person (4) are told, and what a worker is credited for (5). How the button and the list are built is ours, and is decided (`-721`).

@@ -66,7 +66,8 @@ Every PQ default is the narrow side: it shows nobody anything new. The build can
 They are in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-6a-a-person-who-cannot-be-reached.md` (WRITTEN, ⛔ sent), with the options and their costs. The note is the text; ⛔ a second copy here. We suggest A to
 all five. PQ1–PQ5 are its Q1–Q5. PQ5 is a CONFIRM: `-578` Q1 A already says a worker's pay *"never depends on what the member does after joining"*, so B would supersede part of it.
 
-⚠ Before sending: BigDev reads the Hindi below. After the answers: re-read every AC marked **(PQn)**, and every "as built" sentence here.
+The Hindi of the note's one worker line (`people.reach_looked`) is approved: BigDev, 2026-12-29, *"Hindi is fine"*. The other Hindi below is still a draft: BigDev reads it before Task 4.
+After the answers: re-read every AC marked **(PQn)**, and every "as built" sentence here.
 
 ## Build decisions — ANSWERED by BigDev 2026-12-29, all A (`2026-12-29-721`)
 
@@ -229,7 +230,7 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
 - **F14 — two kinds of SQL.** `notRemovedSql` / `noStandingDeathReportSql` number their own parameters (Drizzle); `stepsFromSql`, `hasJoinedSql` and the rest are text with fixed `$n`. In one statement the numbers collide.
 - **F15 — the clock.** `now()` is when a transaction BEGAN. A take-back that began first and waited on the worker's lock would be stamped before the ask it takes back, and the guard trigger would refuse it (500).
 
-### Words (BigDev reads the Hindi before the note goes out)
+### Words (`people.reach_looked` approved 2026-12-29; BigDev reads the other Hindi before Task 4)
 
 | Key | English | Hindi (draft) |
 |---|---|---|

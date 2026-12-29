@@ -115,8 +115,7 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
       for (const reason of ['lapse', 'other'] as const) {
         const { w, op } = await refused(reason);
         const [row] = (await list(op, w)).claims;
-        const { claim_case_id: _id, created_at: _at, ...rest } = row!;
-        seen.push({ row: rest, send: await ok(send(op, w)), refused: await ok(verify(op, w, wrong(sent().at(-1)!.code))) });
+        seen.push({ row: { ...row, claim_case_id: 'any', created_at: 'any' }, send: await ok(send(op, w)), refused: await ok(verify(op, w, wrong(sent().at(-1)!.code))) });
       }
       expect(seen[0]).toEqual(seen[1]);
       expect(seen[0]!.refused).toEqual({ verified: false });

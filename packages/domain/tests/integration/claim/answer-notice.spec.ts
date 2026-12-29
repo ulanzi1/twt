@@ -483,6 +483,16 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer notice (live DB)', { ti
       expect(await begin(client, A, no.cid, no.v)).toMatchObject({ kind: 'begun' });
     });
 
+    it('⭐ the claim’s STATE alone is enough: moved back by an event whose payload does ⛔ say so ⇒ `skipped:approval_withdrawn`', async () => {
+      const { client } = getTx();
+      const yes = await approved(client);
+      await emitClaim(client, A, yes.cid, yes.mid, 'verifier_approved', 'verifier_approved', 'claim.nominee_same_person_recorded', {
+        step_id: randomUUID(), finding_id: randomUUID(), nominee_version_id: randomUUID(), recorded_on_claim_case_id: yes.cid,
+      }, DA);
+      expect(await stateOf(client, yes.cid)).toBe('verifier_approved');
+      expect(await begin(client, A, yes.cid, yes.v)).toEqual({ kind: 'skipped', detail: 'skipped:approval_withdrawn' });
+    });
+
     it('⭐ `-712` Q1 B — a review won on a death already being paid, and closed in the SAME act ⇒ begun', async () => {
       const { client, tx } = getTx();
       await enterAppScope(client, PARIWAR_A);
@@ -676,6 +686,15 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer notice (live DB)', { ti
       expect(await rowsOf(client, c.cid)).toMatchObject([{ outcome: 'accepted', detail: null, first_detail: 'api_unavailable:timeout', attempt_count: 2 }]);
       expect(await begin(client, A, c.cid, c.v)).toEqual({ kind: 'already_final' });
       expect(await dueTypes(client, A, c.cid)).toEqual([]);
+    });
+
+    it('⭐ a row another job is SENDING is left alone, also when the re-check would now fail (⛔ ended `error` under its feet)', async () => {
+      const { client } = getTx();
+      const c = await refused(client);
+      expect(await begin(client, A, c.cid, c.v)).toMatchObject({ kind: 'begun' });
+      await client.query('UPDATE claim_contacts SET claimant_generation = claimant_generation + 1 WHERE claim_case_id = $1', [c.cid]);
+      expect(await begin(client, A, c.cid, c.v, { jobId: 'job-2' })).toEqual({ kind: 'held_by_other' });
+      expect(await rowsOf(client, c.cid)).toMatchObject([{ outcome: 'attempting', claimed_by_job: 'job-1' }]);
     });
 
     it('⭐ a crashed row is ALWAYS due again — also when its event is ⛔ an answer — and another job takes it only past the lease', async () => {

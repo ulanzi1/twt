@@ -56,12 +56,7 @@ function translate(err: unknown): never {
   }
 }
 
-/** Options a live-DB spec passes to force a failure or a race; production passes none. */
-export interface RenewalReferenceTestHooks {
-  readonly beforeAppend?: (attempt: number) => Promise<void>;
-}
-
-export function createRenewalReferenceHandlers(deps: AppDeps, hooks: RenewalReferenceTestHooks = {}) {
+export function createRenewalReferenceHandlers(deps: AppDeps) {
   return {
     /** POST …/renewal-reference — AC5. 201 for a new entry, 200 when it was on record already. */
     async postReference(request: FastifyRequest, reply: FastifyReply): Promise<RenewalReferenceResponse> {
@@ -90,7 +85,6 @@ export function createRenewalReferenceHandlers(deps: AppDeps, hooks: RenewalRefe
             appealFlowLive: await isAppealFlowLive(scopeTx, pariwarId),
             actorId,
             now: deps.clock(),
-            ...(hooks.beforeAppend ? { beforeAppend: hooks.beforeAppend } : {}),
           });
           ok = true;
         } finally {

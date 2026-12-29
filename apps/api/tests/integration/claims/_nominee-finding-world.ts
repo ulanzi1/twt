@@ -2,6 +2,7 @@
 // (a leak can therefore be seen), staff of every office, and the acts over HTTP. ⛔ `forceClaimState`.
 
 import { randomUUID } from 'node:crypto';
+import type { Writable } from 'node:stream';
 
 import {
   NOMINEE_FINDING_STEP_UP_CONTEXT,
@@ -24,7 +25,7 @@ import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
 export type Json = Record<string, unknown>;
 type Client = ReturnType<typeof makeClient>;
-export type Role = 'helpline_operator' | 'district_admin' | 'verifier' | 'pariwar_admin' | 'super_admin' | 'trustee_panel';
+export type Role = 'helpline_operator' | 'district_admin' | 'verifier' | 'pariwar_admin' | 'super_admin' | 'trustee_panel' | 'finance_officer';
 export type Staff = { client: Client; userId: string };
 export type World = { pariwarId: string; district: string; memberId: string; claimCaseId: string; versions: string[] };
 
@@ -33,12 +34,12 @@ export const MOBILES = ['+919876501111', '+919876502222'] as const;
 export const errCode = (res: { json(): unknown }) => String(((res.json() as Json).error as Json | undefined)?.code);
 export const errOf = (res: { json(): unknown }) => (res.json() as Json).error as { code: string; message: string; details: Json };
 
-export async function createNomineeFindingHarness() {
+export async function createNomineeFindingHarness(opts: { readonly logStream?: Writable } = {}) {
   const fakeWebauthn = new FakeWebAuthnProvider();
   const td: TestDeps = buildTestDeps({ webauthn: fakeWebauthn });
   const deps: AppDeps = td.deps;
   const adminStepUp: CapturingStepUpDelivery = td.adminStepUpDelivery;
-  const app = await buildServer(deps);
+  const app = await buildServer(deps, opts);
   await app.ready();
   const createdUserIds: string[] = [];
 
@@ -88,8 +89,33 @@ export async function createNomineeFindingHarness() {
     expect((await a.client.inject({ method: 'POST', url: '/api/v1/auth/step-up/verify', payload: { otp: adminStepUp.last?.code as string } })).statusCode).toBe(200);
   }
 
+  /** A filed claim walked to `verification_in_progress`, its accounts, certificate, determination, name check, visit and contact in place. */
+  async function toVerification(pariwarId: string, memberId: string, claimCaseId: string, opts: { readonly deathDate?: string }): Promise<void> {
+    await inScope(td, pariwarId, async (s) => {
+      const steps: [string, string, string, Json?][] = [
+        ['intake_pending', 'intake_converged', 'claim.intake_converged'],
+        ['intake_converged', 'documents_pending', 'claim.documents_received'],
+        ['documents_pending', 'verification_in_progress', 'claim.peer_mesh_pinged', { selected_member_ids: [randomUUID()], metric_id: 'district_cohort_v1', metric_version: 1 }],
+      ];
+      for (const [from, to, eventType, extra] of steps) {
+        await claim.projectClaimState(s.client, {
+          claimCaseId: ids.claimId(claimCaseId), pariwarId: ids.pariwarId(pariwarId), deceasedMemberId: ids.memberId(memberId), intakeChannels: ['helpline'], claimantActorId: null,
+          eventType: eventType as never, payload: { from_state: from, to_state: to, trigger: 'seed', actor: 'system', ...(extra ?? {}) } as never, actorId: null,
+        });
+      }
+    });
+    await seedNomineeNameCheck(deps, pariwarId, claimCaseId, opts);
+  }
+
+  /** Story 6.39d — a SECOND claim for the same death, filed after the first was refused, at the same point as `world`'s. */
+  async function anotherClaim(w: World, opts: { readonly deathDate?: string } = {}): Promise<string> {
+    const claimCaseId = await fileClaim(td, w.pariwarId, w.memberId);
+    await toVerification(w.pariwarId, w.memberId, claimCaseId, opts);
+    return claimCaseId;
+  }
+
   /** An approvable claim at `verification_in_progress`: `count` nominees declared a year ago, determined, both accounts checked. */
-  async function world(count: 1 | 2 = 2): Promise<World> {
+  async function world(count: 1 | 2 = 2, opts: { readonly deathDate?: string } = {}): Promise<World> {
     const district = `D-${randomUUID().slice(0, 8)}`;
     const { memberId, pariwarId } = await seedLifecycleMember(td, {});
     await td.pool.query(`INSERT INTO member_postings (member_id, pariwar_id, district, is_retirement, created_at) VALUES ($1, $2, $3, false, now())`, [memberId, pariwarId, district]);
@@ -112,19 +138,8 @@ export async function createNomineeFindingHarness() {
         memberId: mid, pariwarId: pid, plan: nominee.planDeclarationVersions(await nominee.getNomineeVersionHeads(s.tx, pid, mid), rows.map((r) => r.rank)),
         nominees: rows, recordedAt: new Date(Date.now() - 400 * 86_400_000), eventVersion: null,
       });
-      const steps: [string, string, string, Json?][] = [
-        ['intake_pending', 'intake_converged', 'claim.intake_converged'],
-        ['intake_converged', 'documents_pending', 'claim.documents_received'],
-        ['documents_pending', 'verification_in_progress', 'claim.peer_mesh_pinged', { selected_member_ids: [randomUUID()], metric_id: 'district_cohort_v1', metric_version: 1 }],
-      ];
-      for (const [from, to, eventType, extra] of steps) {
-        await claim.projectClaimState(s.client, {
-          claimCaseId: ids.claimId(claimCaseId), pariwarId: pid, deceasedMemberId: mid, intakeChannels: ['helpline'], claimantActorId: null,
-          eventType: eventType as never, payload: { from_state: from, to_state: to, trigger: 'seed', actor: 'system', ...(extra ?? {}) } as never, actorId: null,
-        });
-      }
     });
-    await seedNomineeNameCheck(deps, pariwarId, claimCaseId);
+    await toVerification(pariwarId, memberId, claimCaseId, opts);
     const versions = await inScope(td, pariwarId, (s) => nominee.listNomineeDeclarationVersions(s.tx, pid, mid));
     return { pariwarId, district, memberId, claimCaseId, versions: [1, 2].slice(0, count).map((r) => versions.find((v) => v.rank === r)!.versionId as string) };
   }
@@ -179,7 +194,7 @@ export async function createNomineeFindingHarness() {
   const audits = (type: string, w: World) => td.auditSink.ofType(type).filter((e) => (e.context as Json | undefined)?.claim_case_id === w.claimCaseId.toLowerCase());
 
   return {
-    td, deps, app, close, staff, stepUp, world, claimUrl, post, get, inv, raise, find, foundAndUpheld, approve, vote, readNameCheck, nameCheck, view, stateOf, audits,
+    td, deps, app, close, staff, stepUp, world, anotherClaim, claimUrl, post, get, inv, raise, find, foundAndUpheld, approve, vote, readNameCheck, nameCheck, view, stateOf, audits,
     CONTEXTS: { finding: NOMINEE_FINDING_STEP_UP_CONTEXT, review: NOMINEE_REVIEW_STEP_UP_CONTEXT, succession: SUCCESSION_DECISION_STEP_UP_CONTEXT },
   };
 }

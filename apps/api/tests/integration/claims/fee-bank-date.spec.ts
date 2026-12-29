@@ -105,6 +105,8 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the finance officer’s bank date
       claim_case_id: w.claimCaseId,
       record_id: recs[0]!.record_id,
       fee_receipt_id: w.receiptId,
+      payment_kind: 'joining', // Story 6.39d
+      grace_expired_event_id: null,
       reason_code: 'recorded_by_family_after_death',
       superseded_record_id: null,
     });
@@ -161,7 +163,7 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the finance officer’s bank date
     expect(rejected(w).map((e) => (e.context as Json).reason)).toEqual(['not_held']);
     const list = await a.client.inject({ method: 'GET', url: W.listUrl(w.pariwarId) });
     expect(list.statusCode, list.body).toBe(200);
-    expect(j(list)).toEqual({ held: [], recorded: [], held_truncated: false, recorded_truncated: false });
+    expect(j(list)).toEqual({ held: [], held_renewals: [], recorded: [], held_truncated: false, held_renewals_truncated: false, recorded_truncated: false });
   });
 
   it('AC3 — a live check whose fee half PASSES with ⛔ live record ⇒ `not_held`, ⛔ row', async () => {
@@ -371,9 +373,11 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the finance officer’s bank date
     expect(body.held[0]).toEqual({
       claim_case_id: older.claimCaseId,
       latest_posting_district: older.district,
+      payment_kind: 'joining', // Story 6.39d
       recorded_fee_date: '2026-05-10',
       amount_inr: 110,
       reference_last4: older.utr.slice(-4),
+      earlier_reference_last4: [], // Story 6.39d
       fee_date_source: 'recorded',
       expected_live_check_id: await W.liveCheckId(older),
       expected_live_record_id: null,

@@ -172,7 +172,7 @@ describe.skipIf(!hasDatabase)('Story 6.39a — `bank_date_recorded` at one site 
   }
 
 
-  const BANK_WORDS = "The finance officer recorded the bank's date for the joining fee — check again.";
+  const BANK_WORDS = "The finance officer recorded the bank's date for a fee — check again.";
 
   /** A live bank-date record on the claim, RAW — the live check does ⛔ name it ⇒ the gate answers `bank_date_recorded`. */
   async function bankDateRecorded(w: World): Promise<string> {

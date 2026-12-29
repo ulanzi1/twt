@@ -401,6 +401,8 @@ export async function seedNomineeNameCheck(
     /** Story 6.26b (RD22) — the register check of the certificate this helper accepts, BEFORE the determination (a
      *  re-review afterwards would stale it). Default: keep any accepted certificate; a NEW accept records `'matches'`. */
     readonly registerCheck?: 'matches' | 'does_not_match' | 'could_not_check';
+    /** Story 6.39d — the date of death on that certificate. Default: tomorrow, after everything a fixture writes. */
+    readonly deathDate?: string;
     /** ⭐ Story 6.39 (DL13) — the PASSING membership check the approval gate now requires (`-424` Q1 (a) C, `-430`
      *  Q1 B), after the ground inspection. Default `'passed'`: a raw live row against the claim's CURRENT accepted
      *  review, seeded LAST (`ensurePassedMembershipCheck` — ⛔ nothing with ⛔ accepted certificate; in the
@@ -469,7 +471,10 @@ export async function seedNomineeNameCheck(
             scopeTx,
             pariwarId,
             claimCaseId,
-            opts.registerCheck !== undefined ? { registerCheck: opts.registerCheck } : {},
+            {
+              ...(opts.registerCheck !== undefined ? { registerCheck: opts.registerCheck } : {}),
+              ...(opts.deathDate !== undefined ? { date: opts.deathDate } : {}),
+            },
           );
     if (opts.determination !== 'skip' && reviewId !== null) {
       await seedDeclarationAndDetermination(scopeTx, pariwarId, claimCaseId, reviewId);

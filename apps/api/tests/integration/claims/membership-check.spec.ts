@@ -310,6 +310,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
         days_from_lapse_to_death: null,
         lapse_blocks_approval: false,
         lapse_exception_allowed_on: null,
+        // Story 6.39d — the app's own records answered; ⛔ a yearly fee's bank date.
+        lapse_date_source: 'recorded',
+        renewal_bank_date: null,
+        renewal_entered_on: null,
+        lapse_recorded_on: null,
       });
       // ONE read audit line — ids and the outcome code; ⛔ either date.
       const reads = auditsFor('admin_claim.membership_check_read', w.claimCaseId);
@@ -834,6 +839,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
       joining_wait_outcome: 'within_wait',
       lapse_outcome: 'not_lapsed', // Story 6.39c — the outcome and the event id, ⛔ a date
       grace_expired_event_id: null,
+      lapse_date_source: 'recorded', // Story 6.39d — a code
       joining_wait_days: FIXTURE_JOINING_WAIT_DAYS,
       lock_in_entered_event_id: await lockInEventId(w),
       identity_required: true,

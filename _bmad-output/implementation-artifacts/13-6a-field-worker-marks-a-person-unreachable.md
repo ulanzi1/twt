@@ -20,7 +20,7 @@ NUMBER FLOORS (read live over every branch AND worktree, 2026-12-29 — perishab
 
 # Story 13.6a: A Field Worker Marks a Person as No Longer Reachable, and an Officer Looks
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -157,58 +157,58 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
   - [x] 0.4 (SENT and RULED 2026-12-29, `-722`) The Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1–PQ5), ALONE. BigDev sends it. ⛔ record it as sent before they say so.
   - [x] 0.5 (Row 83; `13.6a-D1`–`D5`) Records: the roster row; a dated line on Row 64 and Row 48 (i); epics 13.6a and PRD FR-53 annotations (⛔ rewrite); a `deferred-work.md` item per thing left (below).
   - [x] 0.6 PQ4 A is built HERE (BigDev, *"A"*, 2026-12-29; `-721` dated line): AC12, Task 6a.
-- [ ] **Task 1 — the store (AC1, AC3, AC8; I6)**
-  - [ ] 1.1 Migration (hand-written, ⛔ `db:generate`): `UNIQUE (pariwar_id, attribution_id)` on `member_attribution`, then `field_worker_reach_checks` — `check_id` uuid PK, `pariwar_id`,
+- [x] **Task 1 — the store (AC1, AC3, AC8; I6)**
+  - [x] 1.1 Migration (hand-written, ⛔ `db:generate`): `UNIQUE (pariwar_id, attribution_id)` on `member_attribution`, then `field_worker_reach_checks` — `check_id` uuid PK, `pariwar_id`,
         `field_worker_id`, `attribution_id`, `status` text (`open|withdrawn|checked`), `asked_at` default `clock_timestamp()`, `withdrawn_at`, `checked_at`, `checked_by`, `checked_by_display`, `outcome` text.
         Two COMPOSITE FKs led by `pariwar_id` (a single-column FK check bypasses RLS), `ON DELETE NO ACTION`. CHECKs: the tuples; the column shape per status. Partial UNIQUE
         `(pariwar_id, attribution_id) WHERE status = 'open'`. Index `(pariwar_id, status, asked_at DESC, check_id DESC)` and `(pariwar_id, attribution_id, asked_at DESC)`.
         Guard trigger from **0247's** body (⛔ 0246's), clock rule included; no-delete and no-truncate triggers. GRANT SELECT, INSERT, UPDATE to `twt_app` and SELECT to `twt_service` (Task 6a); ENABLE + FORCE RLS; three policies.
         ⭐ Every stamp (`asked_at`, `withdrawn_at`, `checked_at`) is `clock_timestamp()`, and the clock rule compares with `clock_timestamp()`, ⛔ 0247's `now()` (F15).
-  - [ ] 1.2 `schema/field_worker_reach_checks.ts`, `policies/field-worker-reach-checks-rls.ts`, both barrels; the policy-regression spec beside the 13.6 one.
-- [ ] **Task 2 — the domain (AC2, AC4, AC6–AC8; I3)**
-  - [ ] 2.1 `field-worker/reach-check.ts`: `askReachCheck`, `withdrawReachCheck`, `listReachChecks`, `countOpenReachChecks`, `getReachCheckStatus`, `closeReachCheck`. Ask and withdraw take
+  - [x] 1.2 `schema/field_worker_reach_checks.ts`, `policies/field-worker-reach-checks-rls.ts`, both barrels; the policy-regression spec beside the 13.6 one.
+- [x] **Task 2 — the domain (AC2, AC4, AC6–AC8; I3)**
+  - [x] 2.1 `field-worker/reach-check.ts`: `askReachCheck`, `withdrawReachCheck`, `listReachChecks`, `countOpenReachChecks`, `getReachCheckStatus`, `closeReachCheck`. Ask and withdraw take
         `lockFieldWorkerRow` FIRST (`FOR UPDATE`, so the cap holds under two phones), then judge `mayUseWorkerApp`. ⭐ Split each of the
         two into a CHECK (every AC2 refusal, ⛔ write) and an APPLY, as `checkVisitAct` / `planVisit` are: only the APPLY runs inside `withCompensatingAudit`, else every refusal
         writes an intent line and a `_rolled_back` one. Close follows `signal-handlers.ts` `review` (pre-read, then the audited write; a lost race may leave the `_rolled_back` line). Close touches the check row only (⛔ the worker's lock ⇒ no deadlock).
-  - [ ] 2.2 AC7's ONE predicate, by CALLING `notRemovedSql` and `noStandingDeathReportSql` (both Drizzle `sql` fragments) plus "not `anonymized`". ⭐ TWO statements (F14): (A) the page, in
+  - [x] 2.2 AC7's ONE predicate, by CALLING `notRemovedSql` and `noStandingDeathReportSql` (both Drizzle `sql` fragments) plus "not `anonymized`". ⭐ TWO statements (F14): (A) the page, in
         Drizzle through `bindScopedDb(client)`; (B) the joining days of THOSE ≤ 25 lines, raw, through `stepsFromSql`. The count and the closable check use (A)'s predicate alone.
         ⛔ a second copy of either rule: `moderation-removed-fence.test.ts` and `erasure-and-death-report-fence.test.ts` look for one.
-  - [ ] 2.3 `member-attribution/read.ts`: statement (2) gains the person's LATEST check by `asked_at` (a NEW builder) and one boolean, "the name may be shown". ⭐ `removed` is known only after the
+  - [x] 2.3 `member-attribution/read.ts`: statement (2) gains the person's LATEST check by `asked_at` (a NEW builder) and one boolean, "the name may be shown". ⭐ `removed` is known only after the
         identity step (3), in code, so `reach` is composed in the LINE MAPPING, ⛔ in SQL: `mayBeMarked` = joined ∧ name may be shown ∧ ¬erased ∧ ¬removed; `mayAsk` = `mayBeMarked` ∧ no open
         check. Force I3 there, ⛔ in the API. State: open ⇒ `asked`; checked ⇒ `looked_into` (may be asked again, QE6); withdrawn or none ⇒ `none`.
         Move (2), (3) and the mapping into ONE private function that takes the keyed rows; `pageAttributedForCode` and a new export `readAttributedLineForReach` (one line, by attribution id AND
         the worker's code) both call it. The one-line read starts from `LINES_FROM_SQL`, so `notDisownedSql` and the erasure rule apply by construction (F13).
         A second export counts AC2's limit: the code's lines with an open check whose name may be shown.
-  - [ ] 2.4 FOUR keys appended at the END of the catalog, one bump, `roles.ts`: the worker's on `field_worker`; the list, the answer and `member.reveal_mobile_for_reach_check` on `pariwar_admin` AND `district_admin`.
-- [ ] **Task 3 — contracts and API (AC1–AC4, AC6–AC8)**
-  - [ ] 3.1 `field-workers/self.ts` (`reach`, the two answers) and a new `field-workers/reach-checks.ts`; `emit-openapi.ts`; regenerate (compare the YAML with anchors resolved).
-  - [ ] 3.2 `field-worker-self/reach-checks.ts`: two routes in `visits.ts`'s shape — `tenantWrite`, per-WORKER limit with `hook: 'preHandler'`, a NEW `preHandler` array per route, `peopleListOnOrClosed`
+  - [x] 2.4 FOUR keys appended at the END of the catalog, one bump, `roles.ts`: the worker's on `field_worker`; the list, the answer and `member.reveal_mobile_for_reach_check` on `pariwar_admin` AND `district_admin`.
+- [x] **Task 3 — contracts and API (AC1–AC4, AC6–AC8)**
+  - [x] 3.1 `field-workers/self.ts` (`reach`, the two answers) and a new `field-workers/reach-checks.ts`; `emit-openapi.ts`; regenerate (compare the YAML with anchors resolved).
+  - [x] 3.2 `field-worker-self/reach-checks.ts`: two routes in `visits.ts`'s shape — `tenantWrite`, per-WORKER limit with `hook: 'preHandler'`, a NEW `preHandler` array per route, `peopleListOnOrClosed`
         before `tenantWrite`. In the write transaction read the code through `readAttributionCodeForRequest` with the GUARD's worker id (⛔ the registry, a reach fence); no code ⇒ 404 `person_not_found`. Idempotency namespace: act, Pariwar, actor, worker, attribution id. Locator `field_worker/<worker>/reach_check/<check>`; hash of ids and the act only.
-  - [ ] 3.3 `field-worker/reach-check-handlers.ts`: list, count (⛔ audited; same gate and filter as the list), close.
+  - [x] 3.3 `field-worker/reach-check-handlers.ts`: list, count (⛔ audited; same gate and filter as the list), close.
         List and count: `listGateDimension` / `listGateValue`, as `signals`. Close and the number: `perWorker(key)`, and the worker's district re-checked under `lockFieldWorkerForCodeRead`. The member's name decrypts the KYC way,
         the worker's through `decryptFieldWorkerField` — copy `brought-in-handlers.ts` `members`, which already does both.
-  - [ ] 3.4 `errors.ts` rows; `people.ts` maps `reach` by hand.
-- [ ] **Task 4 — the worker's phone (AC5; I3)**: `packages/api-client`, `field-worker-api.ts`, `people.tsx`, `field-worker-people-snapshot.ts` (`lineOf`, and the reader nulls `reach` with the name), both locales.
-- [ ] **Task 5 — the officer's page (AC6–AC8)**: `ReachChecksPage.tsx`, its route, `client.ts` / `hooks.ts` (`gcTime: 0`, ⛔ focus refetch), the `DistrictPicker` as on `SignalsPage.tsx`, `FieldWorkerNav` (the link is shown to ALL officers; ask for its count ONLY after the patterns count
+  - [x] 3.4 `errors.ts` rows; `people.ts` maps `reach` by hand.
+- [x] **Task 4 — the worker's phone (AC5; I3)**: `packages/api-client`, `field-worker-api.ts`, `people.tsx`, `field-worker-people-snapshot.ts` (`lineOf`, and the reader nulls `reach` with the name), both locales.
+- [x] **Task 5 — the officer's page (AC6–AC8)**: `ReachChecksPage.tsx`, its route, `client.ts` / `hooks.ts` (`gcTime: 0`, ⛔ focus refetch), the `DistrictPicker` as on `SignalsPage.tsx`, `FieldWorkerNav` (the link is shown to ALL officers; ask for its count ONLY after the patterns count
       has succeeded, which means a Pariwar-level reader; a District Admin sees the plain link, because a refused count would write an `authz.denied` line on every page they open), `i18n-en.ts`.
-- [ ] **Task 6 — the number (AC11; ruled, `-722` Q2 A).** The death lock FIRST (F8), then the worker's row `FOR SHARE` and its district, then the check: open and listed. The key joins Task 2.4's bump, held by the same officers.
-- [ ] **Task 6a — the data download (AC12).** `readMemberReachChecks` in `data-export/assemble.ts`, its own function like `readMemberDesignations`, by the member's `attribution_id`; the key in `ProfileSection` (`contracts/src/data-export/data-export.ts`) in the
+- [x] **Task 6 — the number (AC11; ruled, `-722` Q2 A).** The death lock FIRST (F8), then the worker's row `FOR SHARE` and its district, then the check: open and listed. The key joins Task 2.4's bump, held by the same officers.
+- [x] **Task 6a — the data download (AC12).** `readMemberReachChecks` in `data-export/assemble.ts`, its own function like `readMemberDesignations`, by the member's `attribution_id`; the key in `ProfileSection` (`contracts/src/data-export/data-export.ts`) in the
       SAME change (strict: one without the other fails every export); `EXPORT_SCHEMA_VERSION` stays 1, as for `designations` and `inviteLink`. The migration (Task 1.1) also GRANTs SELECT to `twt_service`, which runs
       the export. Add `data-export/assemble.ts` to AC9 (b)'s pinned files. Tests: the shape of `member-designations.spec.ts`, its jobs-login leg included (exactly this read as `twt_service`); all five answers; a planted
       worker's and officer's name found nowhere in the file. Fixtures in `apps/jobs/tests/data-export.test.ts` and the contracts tests need the new key.
-- [ ] **Task 7 — tests and passes**
-  - [ ] 7.1 Live: every AC2 refusal writes nothing; two concurrent asks for one person ⇒ one row; the 26th ask; close racing take-back; another worker's and another Pariwar's line (as `twt_app`, ⛔ superuser: RLS
+- [x] **Task 7 — tests and passes**
+  - [x] 7.1 Live: every AC2 refusal writes nothing; two concurrent asks for one person ⇒ one row; the 26th ask; close racing take-back; another worker's and another Pariwar's line (as `twt_app`, ⛔ superuser: RLS
         proves nothing there); name window at 4 months ± 1 day; AC7 with each of the three facts, each PAIRED with a listed control; AC9 (a).
-  - [ ] 7.1a Live: a person who disowned the worker and later joined alone ⇒ 404, with a control who did not; every AC2 refusal after the guard writes no line of this act, `_rolled_back` included (the guard's own 401 / 403 lines are its own); 25 open checks of which one is on an
+  - [x] 7.1a Live: a person who disowned the worker and later joined alone ⇒ 404, with a control who did not; every AC2 refusal after the guard writes no line of this act, `_rolled_back` included (the guard's own 401 / 403 lines are its own); 25 open checks of which one is on an
         erased person ⇒ the next ask is accepted, and with all 25 names showing ⇒ 422; a take-back whose transaction began BEFORE the ask's and waited on the lock ⇒ 200, ⛔ 500.
-  - [ ] 7.1b Live, PQ1 B: a District Admin sees, answers and opens the number in their own district; 403 with no district named, with another's, and on another district's worker; a worker who moved between the
+  - [x] 7.1b Live, PQ1 B: a District Admin sees, answers and opens the number in their own district; 403 with no district named, with another's, and on another district's worker; a worker who moved between the
         gate and the write ⇒ 409, ⛔ row, ⛔ number. The number is refused once the check is closed, and once a death is reported.
-  - [ ] 7.2 I3, three legs: an open check on a line whose window has closed (server); the offline copy read the next IST day; an erased person.
-  - [ ] 7.3 The AC9 (b) fence, with a planted reader it must catch. Say "proven RED" only for legs actually mutated.
-  - [ ] 7.4 Phone: the button is reachable by a screen reader while the row stays ONE unit; timeout ⇒ same key; a second press while the first is in flight sends nothing;
+  - [x] 7.2 I3, three legs: an open check on a line whose window has closed (server); the offline copy read the next IST day; an erased person.
+  - [x] 7.3 The AC9 (b) fence, with a planted reader it must catch. Say "proven RED" only for legs actually mutated.
+  - [x] 7.4 Phone: the button is reachable by a screen reader while the row stays ONE unit; timeout ⇒ same key; a second press while the first is in flight sends nothing;
         after a 409 the words are still on screen once the list has reloaded and the button is gone.
-  - [ ] 7.5 Run the emulator pass (Hindi, font 2.0) and the admin browser pass yourself. TalkBack is non-blocking (`-568`).
-  - [ ] 7.6 Package typecheck after writing tests; then turbo lint + test before the PR, `env -u DATABASE_URL`, one heavy run at a time after checking load; the root gates incl. `microcopy:test`.
+  - [x] 7.5 Run the emulator pass (Hindi, font 2.0) and the admin browser pass yourself. TalkBack is non-blocking (`-568`).
+  - [x] 7.6 Package typecheck after writing tests; then turbo lint + test before the PR, `env -u DATABASE_URL`, one heavy run at a time after checking load; the root gates incl. `microcopy:test`.
 - [ ] **Task 8 — landing only.** Row → done, roster legs dated, epics LANDED line, `docs/field-worker-anti-fraud.md`'s FR-53 line. ⛔ before the evidence exists.
 
 ## Dev Notes
@@ -291,11 +291,35 @@ say "check" or "ask", never "report".
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
+
 ### Debug Log References
+
+- **Floors re-read before the first line of code:** `origin/main` = `d13a64aab` = the pin. Migration 0268, journal `when` 1798287060000 (after 6.39d's 0267). Catalog 82 -> 83 over main. ⚠ 6.39d's unlanded branch also takes 83: the later lander renumbers.
+- **A finding about the jobs login:** `twt_service` holds ⛔ SELECT on `member_attribution`, so the download reads by the attribution ids the export already holds (as Task 6a says), ⛔ a join. The jobs-login leg also runs as `twt_service` ALONE.
+- **27 mutants, each seen RED** (one rule broken at a time, the file restored after): domain 11 (I3; AC7 three times; the limit; disowned; removed; a nameless take-back; `now()`; the intake lock; the answer's `status = 'open'`), phone 6, admin 4, API 6 (the racing erasure; the switch; a move, twice; no line for a showing; a credit file that reads a check).
+  One survived at first: two presses in the same frame. The leg now taps before the screen can redraw, and a refused second tap does nothing (it would have said "The service is busy").
+- **⛔ Mutated:** the worker's row lock (the partial UNIQUE answers the same code if it goes), the rate limits, the emulator's findings.
+- **Browser pass** (Chromium and WebKit, the real API on a seeded Pariwar, a District Admin and a Pariwar Admin): the refusal without a district, the number shown and hidden, a lost reply then Save again (replayed), Cancel, another officer answering first, the count on the link. It found one bug: focus fell to the page body when a line left the list. Fixed, with a leg for it, and both browsers run again.
+- **Emulator pass** (Pixel_9, Hindi, font 1.0 and 2.0, the real API): ask, take back, a frozen server (the ask HAD been saved; "Try again" made no second row), an officer answering meanwhile, the offline copy with no button, a removed person, one who has not joined, and a nameless line with an open check behind it (no trace). The phone's store holds no answer and no queued ask. ⛔ Run: TalkBack (non-blocking, `-568`); the offline copy across a midnight (unit legs only).
+- **Full run, once, on the last code commit:** `turbo lint typecheck test` 81 of 81 tasks; live suites on two fresh databases: API 3,282, domain 6,207, jobs 2,818 (one file refuses any database not named `twt_dev`; run there, 3 of 3), the other packages green; every root gate green.
 
 ### Completion Notes List
 
+- A field worker can tell the Trust they cannot reach one of their people, and take it back; an officer of the worker's district, or the Pariwar's, looks, may show the number, and records one of three answers. Nothing else changes (AC9 (a) live, (b) by fence).
+- **Beyond the letter of the Tasks, each small:** (1) `people.ts` also empties `reach` when a name comes back `null` after the decrypt: an erasure that races the read is known only there, so I3 in the domain alone would leak the day. (2) `readMemberName` / `mapMemberNameError` are extracted from `brought-in-handlers.ts` for their second reader, unchanged.
+  (3) `useShowMore` takes the line to say; its default is 13.6's. (4) Two error codes the ACs do not name: 409 `field_worker.reach_number_unavailable` (no stored number) and 503 `field_worker.audit_unavailable`. (5) The page's address is `/field-workers/not-reached`.
+- **For the reviewer to weigh:** a REFUSED press for the number writes no audit line (AC11 asks for a line per showing; the identity check also records refusals). A withdrawn or suspended member who joined and whose name shows can be marked (QE1 A names only "not removed").
+- The console's English lines are new and BigDev has not read them, except the ones this story quotes. ⛔ New Hindi: the screen readers' labels join an approved line and the name.
+- ⛔ Pushed, ⛔ PR. Task 8 is for landing. Migration 0268 or catalog 83 moves if 6.39d lands second or first: re-read at the rebase.
+
 ### File List
+
+**New:** `apps/admin/src/modules/field-workers/ReachCheckItem.tsx`, `apps/admin/src/modules/field-workers/ReachChecksPage.tsx`, `apps/admin/src/routes/FieldWorkerReachChecksRoute.tsx`, `apps/admin/tests/field-worker-reach-checks.test.tsx`, `apps/api/src/modules/field-worker-self/reach-checks.ts`, `apps/api/src/modules/field-worker/reach-check-handlers.ts`, `apps/api/tests/integration/field-worker/reach-checks.spec.ts`, `apps/api/tests/unit/field-worker-reach-checks-fence.test.ts`, `apps/mobile/components/field-worker/PersonReach.tsx`, `apps/mobile/lib/field-worker-reach.ts`, `packages/contracts/src/field-workers/reach-checks.ts`, `packages/contracts/tests/field-workers-reach-checks.test.ts`, `packages/domain/migrations/0268_field-worker-reach-checks.sql`, `packages/domain/src/field-worker/reach-check.ts`, `packages/domain/src/policies/field-worker-reach-checks-rls.ts`, `packages/domain/src/schema/field_worker_reach_checks.ts`, `packages/domain/tests/integration/data-export/member-reach-checks.spec.ts`, `packages/domain/tests/integration/field-worker/_reach-fixtures.ts`, `packages/domain/tests/integration/field-worker/reach-check-concurrency.spec.ts`, `packages/domain/tests/integration/field-worker/reach-check.spec.ts`, `packages/domain/tests/integration/rls/field-worker-reach-checks-policy-regression.spec.ts`
+
+**Modified:** `apps/admin/src/api/client.ts`, `apps/admin/src/api/hooks.ts`, `apps/admin/src/modules/field-workers/FieldWorkerNav.tsx`, `apps/admin/src/modules/field-workers/derive.ts`, `apps/admin/src/modules/field-workers/i18n-en.ts`, `apps/admin/src/modules/field-workers/index.ts`, `apps/admin/src/modules/field-workers/useShowMore.ts`, `apps/admin/src/router.tsx`, `apps/admin/tests/field-worker-derive.test.ts`, `apps/api/src/modules/field-worker-self/index.ts`, `apps/api/src/modules/field-worker-self/people.ts`, `apps/api/src/modules/field-worker/brought-in-handlers.ts`, `apps/api/src/modules/field-worker/errors.ts`, `apps/api/src/modules/field-worker/routes.ts`, `apps/api/tests/integration/field-worker-people.spec.ts`, `apps/api/tests/integration/field-worker/_registration-harness.ts`, `apps/api/tests/unit/field-worker-checklist-lockstep.test.ts`, `apps/api/tests/unit/field-worker-errors.test.ts`, `apps/jobs/tests/data-export.test.ts`, `apps/mobile/app/(field-worker)/field-worker/people.tsx`, `apps/mobile/lib/field-worker-api.ts`, `apps/mobile/lib/field-worker-people-snapshot.ts`, `apps/mobile/tests/unit/field-worker-people-render.test.ts`, `apps/mobile/tests/unit/field-worker-people-route.test.ts`, `apps/mobile/tests/unit/field-worker-people-snapshot.test.ts`, `openapi/v1.yaml`, `packages/api-client/src/index.ts`, `packages/api-client/tests/field-worker-people-client.test.ts`, `packages/contracts/scripts/emit-openapi.ts`, `packages/contracts/src/data-export/data-export.ts`, `packages/contracts/src/field-workers/index.ts`, `packages/contracts/src/field-workers/self.ts`, `packages/contracts/tests/field-worker-self.test.ts`, `packages/domain/migrations/meta/_journal.json`, `packages/domain/src/data-export/assemble.ts`, `packages/domain/src/field-worker/errors.ts`, `packages/domain/src/field-worker/index.ts`, `packages/domain/src/member-attribution/index.ts`, `packages/domain/src/member-attribution/read.ts`, `packages/domain/src/member/anonymize.ts`, `packages/domain/src/policies/index.ts`, `packages/domain/src/rbac/permissions.ts`, `packages/domain/src/rbac/roles.ts`, `packages/domain/src/schema/index.ts`, `packages/domain/src/schema/member_attribution.ts`, `packages/domain/tests/integration/member-attribution/read.spec.ts`, `packages/domain/tests/member-attribution/sql-builders.test.ts`, `packages/domain/tests/member-attribution/withheld-columns.test.ts`, `packages/domain/tests/rbac/permissions.test.ts`, `packages/domain/tests/rbac/roles.test.ts`, `packages/i18n/locales/en/field_worker_app.json`, `packages/i18n/locales/hi/field_worker_app.json`
+
+**Records:** this story, `sprint-status.yaml`, `docs/launch-gate-inventory/inventory-roster.md` (Rows 26, 83)
 
 ## Change Log
 
@@ -308,3 +332,4 @@ say "check" or "ask", never "report".
 | v1.4 | 2026-12-29 | The Hindi of the worker's screens is approved by BigDev: "है" added to `reach_ask`, `reach_asked` and `reach_take_back`, new words for `reach_limit`, the rest as drafted. |
 | v1.5 | 2026-12-29 | The Panel RULED (`2026-12-29-722`: Q1 B, Q2 A, Q3 A, Q4 A, Q5 A). District Admins of the worker's district also look: AC6, AC8, AC11 and Tasks 2.4, 3.3, 5, 6 amended, Task 3.5 folded in, 7.1b added. The number is built here. FR-53's credit arm is ruled out. OPEN: Task 0.6 (where PQ4 A is built). |
 | v1.6 | 2026-12-29 | PQ4 A is built in this story (BigDev, *"A"*): AC12 and Task 6a added, the jobs login's read grant, AC10's "no jobs login" corrected. Task 0 has nothing open. |
+| v2.0 | 2026-12-29 | BUILT by `bmad-dev-story`: Tasks 1 to 7 done, in-progress -> review. 27 mutants red; browser pass (two engines) and emulator pass (Hindi, 1.0 and 2.0) done, one focus bug found and fixed; the full run green. Task 8 waits for landing. ⛔ Pushed. |

@@ -9,10 +9,11 @@ Status: ready-for-dev
 <!--
 v1.0 (2026-12-29) - CREATED by bmad-create-story 7.24 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-24-16-character-number,
 branch story/7-24-accept-a-16-character-payment-number. The branch tracks origin/main: push the first time with an explicit refspec. `pnpm install` is done there.
-v1.1 (2026-12-29) - VALIDATED by bmad-create-story validate 7.24. Ten points applied. DL3 is stricter than in v1.0. DL1 to DL6 PROPOSED, not answered.
+v1.1 (2026-12-29) - VALIDATED by bmad-create-story validate 7.24. Ten points applied. DL3 is stricter than in v1.0.
+v1.2 (2026-12-29) - DL1 to DL6 ANSWERED by BigDev, all A, the Hindi included: `2026-12-29-713`, committed alone. Ready to build.
 
 NUMBERS, seen 2026-12-29 over main and the local branches. Re-take each one immediately before writing it:
-  decision id: next free 2026-12-29-713 (6.42's branch holds up to -712; origin/main up to -710) | migration: NONE | permission key: NONE | feature flag: NONE | ADR: none new (0033 gets
+  decision id: next free 2026-12-29-714 (this story took -713; 6.42's branch holds up to -712) | migration: NONE | permission key: NONE | feature flag: NONE | ADR: none new (0033 gets
   an addendum) | roster row: none new (Row 81 (j) gets a dated line at landing)
 
 "Measured" = the repo's own reader run on BigDev's real samples by a scratch script, counts and masked shapes only. "Tried" = a scratch script, or (v1.1) Task 2
@@ -67,11 +68,11 @@ RBI's FAQ gives the 22 characters of RTGS. No RBI text for NEFT's 16 was found, 
   phone. ⚠ That reason is the code's comment, not the Panel's words. Such a member also finds no box until they press the UPI button here (DL4).
 
 **The Panel gate, applied:** no question. Which numbers are accepted, and a line that describes a number, change nothing about what the Trust owes, discloses or may
-do with data. `-677` item 1 left this check to this story. The Hindi is shown to BigDev before it is built (DL5).
+do with data. `-677` item 1 left this check to this story. BigDev has read and approved the Hindi (DL5, `-713`).
 
-## Decisions for BigDev - PROPOSED, not answered
+## Decisions - ANSWERED 2026-12-29, all A (`2026-12-29-713`; do not re-open)
 
-| # | Question | A (recommended) | B |
+| # | Question | A (chosen) | B (not chosen) |
 |---|---|---|---|
 | DL1 | What counts as a 16-character number? | Letters and digits, **at least eight digits and at least one letter**, and not a masked card number (`XXXX` inside). The same rule for members, staff and the reader. *Cost:* a bank that prints 16 digits and no letter would be refused. None was seen. | Any 16 letters or digits. *Cost:* a member can paste a full card number, and we would store it. |
 | DL2 | Small letters, and HDFC's four zeros? | The server saves every number in **one form**: capitals, spaces at the ends removed, `0000` + 12 digits saved as the 12. *Cost:* a member may later see their number in capitals, not as typed. | Saved as typed. *Cost:* a payment typed in small letters is never matched. |
@@ -152,8 +153,7 @@ confirms a case on a line with a 16-character number records the LINE's number, 
 - [ ] **Task 0 - Before code**
   - [ ] 0.1 `git fetch origin` and **rebase: `main` HAS moved** (13.9's commits are on it: `openapi/v1.yaml`, `common.json`, `(signup)/payment.tsx`, `contracts/src/index.ts` and
         `fee-optional-payment-step.test.ts` changed). 6.42's branch is built on 13.9 and not on `main` yet. Read those files again after the rebase.
-  - [ ] 0.2 DL1 to DL6 answered by BigDev. Record them as ONE author-commit entry in `.decision-log.md`, committed alone, before any code. If DL4 is B: drop Task 4
-        but for 4.4 and 4.6, AC5 but for the failed load, W3 and W5, mint the row, and say in Row 81 (j) what is still missing.
+  - [x] 0.2 DL1 to DL6 answered by BigDev, all A, and recorded as `2026-12-29-713`, committed alone, before any code.
 - [ ] **Task 1 - The rule (AC1, AC9)**
   - [ ] 1.1 `packages/domain/src/contribution/payment-number.ts` (new, pure, exported from `contribution/index.ts`): `NEFT_NUMBER` with the card-mask exclusion, moved here
         from `@twt/bank-parsers`; `savedPaymentNumber`, moved too. ⚠ `bank-parsers/src/payment-number.ts` still exports it: the API and an admin test (by path) take it from there. Tried: `/^(?=(?:.*\d){8})(?=.*[A-Z])(?!.*X{4})[A-Z0-9]{16}$/`.
@@ -286,7 +286,7 @@ the program that makes lists (`7-26`), which must follow DL1.
 
 ### References
 
-[Source: `.decision-log.md` `-677`, `-682`, `-686`, `-689`, `-212`] · [Source: `epics.md` Story 7.24, FR-28] · [Source: `prd.md` FR-28] · [Source: `7-19-read-a-statement-from-any-bank.md`
+[Source: `.decision-log.md` `-713`, `-677`, `-682`, `-686`, `-689`, `-212`] · [Source: `epics.md` Story 7.24, FR-28] · [Source: `prd.md` FR-28] · [Source: `7-19-read-a-statement-from-any-bank.md`
 AC6, F6, Dev Agent Record] · [Source: `7-17-…md` F11, AC3] · [Source: `inventory-roster.md` Row 81 (j)] · RBI, RTGS FAQ: https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=65
 
 ## Dev Agent Record
@@ -305,3 +305,4 @@ AC6, F6, Dev Agent Record] · [Source: `7-17-…md` F11, AC3] · [Source: `inven
 |---|---|---|
 | 2026-12-29 | 1.0 | Created. DL1 to DL6 proposed, not answered. Not validated. |
 | 2026-12-29 | 1.1 | Validated; ten points applied. A 16-character word counts only beside NEFT (AC7, F12). DL3 stricter: no channel word also goes to staff (F13). The endless spinner on the pay screen (F14). Mobile tests are mounted. The old patterns are deleted. DL1 to DL6 still proposed, not answered. |
+| 2026-12-29 | 1.2 | DL1 to DL6 answered, all A, W1 to W5 as written (`2026-12-29-713`). |

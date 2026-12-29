@@ -3,7 +3,7 @@
 
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { ApiError } from '../src/api/client.js';
 import { FixedAmountPage } from '../src/modules/pool-fixed-amount/FixedAmountPage.js';
@@ -44,6 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.approveFixedAmountChange.mockReset();
   mocks.withdrawFixedAmountChange.mockReset();
+  mocks.enterFixedAmountChange.mockReset();
   mocks.requestStepUp.mockResolvedValue({ sent: true });
   mocks.verifyStepUp.mockReset();
   mocks.verifyStepUp.mockResolvedValue({ verified: true });
@@ -214,9 +215,18 @@ describe('approving', () => {
     expectFocusOn(gone);
     mocks.approveFixedAmountChange.mockReturnValue(new Promise(() => undefined));
     await user.click(button('Approve ₹900')!);
+    expect(screen.queryByText(WORDS.settled)).toBeNull(); // at the question already: they have gone on to the next one
     await user.click(button('Yes, approve ₹900')!);
     expect(approvals().map((c) => c[1])).toEqual([OTHER_ID]);
-    expect(screen.queryByText(WORDS.settled)).toBeNull(); // they have gone on to the next one
+  });
+
+  it('⭐ a second change taken away under a second question is said again', async () => {
+    const user = await openPage(withWaiting());
+    await ask(user);
+    await reload(withWaiting({ proposal_id: OTHER_ID, fixed_amount: 900 }));
+    await user.click(button('Approve ₹900')!);
+    await reload(withWaiting({ proposal_id: ID, fixed_amount: 500 }));
+    expect(messagesOf('waiting').getByRole('alert')).toHaveTextContent(WORDS.settled);
   });
 
   it('⭐⭐ another trustee approves it while the question is open: said, with the focus on it', async () => {
@@ -227,6 +237,30 @@ describe('approving', () => {
     const gone = messagesOf('waiting').getByRole('alert');
     expect(gone).toHaveTextContent(WORDS.settled);
     expectFocusOn(gone);
+  });
+
+  it('⭐ opening a question brings no earlier "Approved" back', async () => {
+    const user = await openPage(withWaiting());
+    mocks.approveFixedAmountChange.mockImplementation(async () => {
+      mocks.getFixedAmountView.mockResolvedValue(viewAt(4));
+      return { proposal_id: ID, entry: entry(4, 350) };
+    });
+    mocks.enterFixedAmountChange.mockReturnValue(new Promise(() => undefined));
+    await approve(user);
+    await screen.findByText(/^Approved/);
+    // They go on to a form: "Approved" is old. Then another trustee's change is there, and they open its question.
+    await user.type(within(region('standard')!).getByLabelText('New amount (₹, whole rupees)'), '600');
+    await user.type(within(region('standard')!).getByLabelText(/^Reason/), 'Reserve adequacy');
+    await user.click(within(region('standard')!).getByRole('button', { name: 'Send for approval' }));
+    await reload({ ...viewAt(4), waiting: waiting({ proposal_id: OTHER_ID, fixed_amount: 900 }) });
+    expect(screen.queryByText(/^Approved/)).toBeNull();
+    await user.click(button('Approve ₹900')!);
+    expect(screen.queryByText(/^Approved/)).toBeNull();
+    // …nor when that one is taken away, and the next one's question is opened.
+    await reload({ ...viewAt(4), waiting: waiting({ proposal_id: ID, fixed_amount: 500 }) });
+    await messagesOf('waiting').findByRole('alert');
+    await user.click(button('Approve ₹500')!);
+    expect(screen.queryByText(/^Approved/)).toBeNull();
   });
 
   it('⭐ a lost approval, and ANOTHER change is there now: the one they pressed on is said to be gone', async () => {
@@ -244,12 +278,13 @@ describe('approving', () => {
     mocks.approveFixedAmountChange.mockReturnValue(new Promise((_r, rej) => (fail = rej)));
     await approve(user);
     await reload(withWaiting({ proposal_id: OTHER_ID, fixed_amount: 900 }));
+    await waitFor(() => expect(box()).toHaveTextContent('New amount: ₹900'));
     expect(screen.queryByText(WORDS.settled)).toBeNull(); // not while it may still be their own
     await act(async () => fail(lostAnswer()));
     expect(await messagesOf('waiting').findByRole('alert')).toHaveTextContent(WORDS.settled);
   });
 
-  it('⭐⭐ opening the question takes nothing back that was said, and brings nothing old back', async () => {
+  it('⭐⭐ opening the question takes nothing back that was said', async () => {
     const user = await openPage(withWaiting());
     mocks.withdrawFixedAmountChange.mockRejectedValue(lostAnswer());
     await user.click(button('Withdraw this change')!);
@@ -263,6 +298,7 @@ describe('approving', () => {
   it('⭐ …nothing is said of a change that is replaced when no question was open', async () => {
     await openPage(withWaiting());
     await reload(withWaiting({ proposal_id: OTHER_ID, fixed_amount: 900 }));
+    await waitFor(() => expect(box()).toHaveTextContent('New amount: ₹900'));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -271,6 +307,7 @@ describe('approving', () => {
     await ask(user);
     await user.click(button('Go back')!);
     await reload(viewAt(3));
+    await waitFor(() => expect(box()).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -507,6 +544,51 @@ describe('the code for an emergency', () => {
     await ask(user);
     expect(screen.queryByText(PROMPT)).toBeNull();
     expect(screen.queryByText('auth.otp_invalid: Wrong code')).toBeNull();
+  });
+
+  /** What a browser does when the pressed button is disabled, and jsdom does not: the focus is on the page body. */
+  const dropFocus = () =>
+    act(() => {
+      const gone = document.body.appendChild(document.createElement('button'));
+      gone.focus();
+      gone.remove();
+    });
+
+  it('⭐⭐ the prompt takes the focus also when the browser has dropped it from the disabled button', async () => {
+    const user = await openPage(withWaiting({ kind: 'emergency' }));
+    let answer!: (e: unknown) => void;
+    mocks.approveFixedAmountChange.mockReturnValue(new Promise((_r, rej) => (answer = rej)));
+    await approve(user);
+    dropFocus();
+    expect(document.body).toHaveFocus();
+    await act(async () => answer(needsCode()));
+    await waitFor(() => expect(screen.getByRole('group', { name: PROMPT })).toHaveFocus());
+  });
+
+  it('⭐⭐ …and leaves a person who has moved to something else where they are', async () => {
+    const user = await openPage(withWaiting({ kind: 'emergency' }));
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    onTestFinished(() => elsewhere.remove());
+    let answer!: (e: unknown) => void;
+    mocks.approveFixedAmountChange.mockReturnValue(new Promise((_r, rej) => (answer = rej)));
+    await approve(user);
+    act(() => elsewhere.focus());
+    await act(async () => answer(needsCode()));
+    await screen.findByRole('group', { name: PROMPT });
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it('⭐⭐ after a right code the focus goes back to the question, also when the browser had dropped it', async () => {
+    const user = await openPage(withWaiting({ kind: 'emergency' }));
+    mocks.approveFixedAmountChange.mockRejectedValueOnce(needsCode()).mockReturnValueOnce(new Promise(() => undefined));
+    let verified!: (v: unknown) => void;
+    mocks.verifyStepUp.mockReturnValue(new Promise((r) => (verified = r)));
+    await approve(user);
+    await giveCode(user);
+    dropFocus();
+    await act(async () => verified({ verified: true }));
+    await waitFor(() => expect(approvals()).toHaveLength(2));
+    expect(screen.getByRole('group', { name: QUESTION })).toHaveFocus();
   });
 
   it('⭐ a second refusal for want of a code brings the focus back to the prompt', async () => {

@@ -108,10 +108,11 @@ describe('the amount page with no amount in force', () => {
     await fill(user, 'first');
     await send(user, 'first');
     await screen.findByText(WORDS.noConnection);
-    await reload({ ...viewAt(2), schedule: [entry(2, 400), entry(1, 350)] });
+    await reload({ ...viewAt(2), effective_amount: 400, schedule: [entry(2, 400), entry(1, 350)] });
     expect(region('first')).toBeNull();
     expect(screen.queryByText(WORDS.conflict)).toBeNull();
-    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.unsureFirst); // the number in force is the one they sent
+    // Version 1, the one their send would have made, holds their number: whether it is theirs, nobody knows.
+    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.unsureFirst);
   });
 
   // Code review D1 (`2026-12-29-723`, X17) — the form is gone, so nothing can be sent again; "we do not know" must not go without a word.
@@ -126,6 +127,26 @@ describe('the amount page with no amount in force', () => {
     const words = messagesOf('first').getByRole('alert');
     expect(words).toHaveTextContent(WORDS.unsureFirst);
     expectFocusOn(words);
+    // The person goes on to something else: what was said about the earlier send is old.
+    await fill(user, 'standard');
+    await send(user, 'standard');
+    expect(screen.queryByText(WORDS.unsureFirst)).toBeNull();
+  });
+
+  // Code review P1 — the draft typed since is kept, and the earlier send is settled: nothing is left to be unsure of.
+  it('⭐ a lost answer seen to have landed, with another amount typed since: when it is approved, nobody is told "we do not know"', async () => {
+    const user = await open(EMPTY);
+    mocks.enterFixedAmountChange.mockRejectedValue(new TypeError('Failed to fetch'));
+    await fill(user, 'first');
+    await send(user, 'first');
+    await screen.findByText(WORDS.noConnection);
+    await user.clear(amountOf('first'));
+    await user.type(amountOf('first'), '400');
+    await reload({ ...EMPTY, waiting: waiting({ kind: 'first', start_rule: 'at_approval', approve_block: 'entered_by_you' }) });
+    await reload({ ...viewAt(1), effective_amount: 350, schedule: [entry(1, 350)] });
+    await waitFor(() => expect(effective()).toHaveTextContent('₹350'));
+    expect(region('first')).toBeNull();
+    expect(screen.queryByText(WORDS.unsureFirst)).toBeNull();
   });
 
   it.each([

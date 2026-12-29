@@ -654,6 +654,35 @@ describe('a lost send, and then something else typed', () => {
     expect(amountOf('standard')).toHaveValue('400');
   });
 
+  // Each field on its own: a draft that differs in ANY of them is not what was sent.
+  it.each([
+    ['the reason', 'reason', 'Another reason'],
+    ['the start date', 'date', '2031-01-01T10:00'],
+  ] as const)('⭐ only %s typed since: it is kept', async (_label, field, typed) => {
+    const user = await open(viewAt(3));
+    mocks.enterFixedAmountChange.mockRejectedValue(lostAnswer());
+    await fill(user, 'standard');
+    await send(user, 'standard');
+    await screen.findByText(WORDS.noConnection);
+    const input = () => (field === 'reason' ? reasonOf('standard') : dateOf('standard'));
+    fireEvent.change(input(), { target: { value: typed } });
+    await reload(own);
+    await waitFor(() => expect(region('standard')).toBeNull());
+    await reload(viewAt(3));
+    expect(input()).toHaveValue(typed);
+    expect(amountOf('standard')).toHaveValue('350');
+  });
+
+  it('⭐ the earlier attempt is settled: the same values typed again go out as a NEW one', async () => {
+    const user = await lostThenEdited();
+    await reload(own);
+    await reload(viewAt(3));
+    await user.clear(amountOf('standard'));
+    await user.type(amountOf('standard'), '350');
+    await send(user, 'standard');
+    expect(calls()[1]![3]).not.toBe(calls()[0]![3]);
+  });
+
   it('⭐⭐ not sent: the first one turns up as waiting, and the new draft is kept', async () => {
     await lostThenEdited();
     await reload(own);
@@ -680,6 +709,30 @@ describe('a lost send that turns up while a code was being asked for', () => {
     await reload(viewAt(3));
     expect(amountOf('emergency')).toHaveValue('400');
     expect(screen.queryByText('This action requires step-up verification.')).toBeNull();
+  });
+
+  // ⚠ The code check sends the form again when it succeeds. Here the form holds something NOBODY has pressed "send" on.
+  it('⭐⭐ …while the code is being checked: the new draft is NOT sent by itself', async () => {
+    const user = await open(viewAt(3));
+    mocks.enterFixedAmountChange.mockRejectedValueOnce(lostAnswer()).mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'Step-up required'));
+    let verified!: (v: unknown) => void;
+    mocks.verifyStepUp.mockReturnValue(new Promise((r) => (verified = r)));
+    await fill(user, 'emergency');
+    await send(user, 'emergency');
+    await screen.findByText(WORDS.noConnection);
+    await send(user, 'emergency');
+    await screen.findByText('This action requires step-up verification.');
+    await user.clear(amountOf('emergency'));
+    await user.type(amountOf('emergency'), '400');
+    await user.click(screen.getByRole('button', { name: 'Send verification code' }));
+    await user.type(await screen.findByLabelText('Enter code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Verify and continue' }));
+    await reload({ ...viewAt(3), waiting: waiting({ kind: 'emergency', approve_block: 'entered_by_you' }) });
+    await act(async () => verified({ verified: true }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(calls()).toHaveLength(2);
   });
 });
 

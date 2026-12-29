@@ -3364,7 +3364,9 @@ export function usePostRenewalReference(pariwarId: string, claimCaseId: string) 
       void qc.invalidateQueries({ queryKey: feeBankDatesKey(pariwarId) });
       void qc.invalidateQueries({ queryKey: claimsUnderCorrectionKey(pariwarId) });
     },
-    // ⛔ The reference kept in the mutation cache once the outcome is shown.
+    // `networkMode: 'always'` — by default a press made offline is HELD, silently, and sent when the connection returns; the person must be told.
+    networkMode: 'always',
+    // ⛔ The reference kept in the mutation cache once the outcome is shown (the form also `reset()`s: an observed mutation is never collected).
     gcTime: 0,
   });
 }

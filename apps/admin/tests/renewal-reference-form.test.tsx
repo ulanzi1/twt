@@ -2,7 +2,7 @@
 // and a retry, a double press, a lost answer, each refusal, and where the focus is after each.
 
 import { RENEWAL_REFERENCE_REFUSAL_REASONS, RenewalReferenceRequest } from '@twt/contracts';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +12,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => ({
   postRenewalReference: (p: string, c: string, b: unknown) => postRenewalReference(p, c, b),
 }));
 const { ApiError } = await import('../src/api/client.js');
-const { lapseCaseKey, membershipCheckKey } = await import('../src/api/hooks.js');
+const { claimsUnderCorrectionKey, feeBankDatesKey, lapseCaseKey, membershipCheckKey } = await import('../src/api/hooks.js');
 const { RenewalReferenceForm, renewalReferenceErrorWords, renewalReferenceEn: t } = await import('../src/modules/renewal-reference/index.js');
 
 const PARIWAR = '44444444-4444-4444-8444-444444444444';
@@ -56,6 +56,14 @@ describe('Story 6.39d — the payment reference from the family', () => {
     );
     expect(words('id_conflict')).toBe('This form was already used for another reference. Reload the page and enter it again.');
     expect(t.shape).toBe('A payment reference is 12 digits, or 16 or 22 letters and digits.');
+    // `-724` — the form's own two sentences.
+    expect(words('concurrent')).toBe("The reference was not saved: the member's record changed at the same moment. Press “Save the reference” again.");
+    expect(renewalReferenceErrorWords(new ApiError(403, 'authz.forbidden', 'x'))).toBe('You do not have permission to save a payment reference on this claim.');
+    // T7, as drawn.
+    render(ui());
+    expect(screen.getByTestId('renewal-reference').textContent).toContain(t.help);
+    expect(screen.getByLabelText(t.label)).toBe(input());
+    expect(screen.getByRole('button').textContent).toBe(t.submit);
   });
 
   it('every refusal of the contract has a sentence: ⛔ a code, ⛔ the "it may have been stored" line for an answer that says it was not', () => {
@@ -104,11 +112,18 @@ describe('Story 6.39d — the payment reference from the family', () => {
     expect(document.activeElement).toBe(line);
     expect(input()).toHaveValue('');
     expect(RenewalReferenceRequest.safeParse(sent(0)).success).toBe(true);
-    for (const queryKey of [membershipCheckKey(PARIWAR, CLAIM), lapseCaseKey(PARIWAR, CLAIM)]) expect(read).toHaveBeenCalledWith({ queryKey });
+    for (const queryKey of [membershipCheckKey(PARIWAR, CLAIM), lapseCaseKey(PARIWAR, CLAIM), feeBankDatesKey(PARIWAR), claimsUnderCorrectionKey(PARIWAR)]) {
+      expect(read).toHaveBeenCalledWith({ queryKey });
+    }
+    // The typed number is ⛔ left in the mutation cache once the line is shown.
+    await waitFor(() => expect(JSON.stringify(client.getMutationCache().getAll().map((m) => m.state.variables ?? null))).not.toContain('123456789012'));
     type('210987654321');
     press();
     await waitFor(() => expect(postRenewalReference).toHaveBeenCalledTimes(2));
     expect(sent(1).request_id).not.toBe(sent(0).request_id);
+    // The SECOND saved line takes the focus too.
+    const again = await screen.findByTestId('renewal-reference-saved');
+    await waitFor(() => expect(document.activeElement).toBe(again));
   });
 
   it('⭐ two presses in one moment send ONE request; the button and the field keep the focus while it is on its way (⛔ `disabled`)', async () => {
@@ -137,6 +152,9 @@ describe('Story 6.39d — the payment reference from the family', () => {
     press();
     expect((await screen.findByTestId('renewal-reference-refused')).textContent).toBe(t.lost);
     expect(read).toHaveBeenCalled(); // it may have been stored
+    // With the form still open the focus is ⛔ moved, and a lost answer says nothing against the number.
+    expect(document.activeElement).not.toBe(screen.getByTestId('renewal-reference-refused'));
+    expect(input()).not.toHaveAttribute('aria-invalid');
     expect(input()).toHaveValue('123456789012');
     press();
     await waitFor(() => expect(postRenewalReference).toHaveBeenCalledTimes(2));
@@ -155,6 +173,10 @@ describe('Story 6.39d — the payment reference from the family', () => {
     type('123456789012');
     press();
     expect((await screen.findByRole('alert')).textContent).toBe(t.refused.used_by_another_member);
+    expect(input()).toHaveAttribute('aria-invalid', 'true');
+    expect(input().getAttribute('aria-describedby')!.split(' ')).toContain(screen.getByRole('alert').id);
+    // A refused number is ⛔ left in the mutation cache either.
+    await waitFor(() => expect(JSON.stringify(client.getMutationCache().getAll().map((m) => m.state.variables ?? null))).not.toContain('123456789012'));
     expect(read).not.toHaveBeenCalled();
     expect(input()).toHaveValue('123456789012');
     press();
@@ -164,5 +186,71 @@ describe('Story 6.39d — the payment reference from the family', () => {
     expect(screen.queryByTestId('renewal-reference-input')).toBeNull();
     expect(screen.getByRole('alert').textContent).toBe(t.refused.not_held);
     expect(document.activeElement).toBe(screen.getByRole('alert'));
+  });
+
+  it('⭐ a "saved" line goes with its form — ⛔ left asking for an act already done, ⛔ back when the form is', async () => {
+    postRenewalReference.mockResolvedValue({ ...SAVED, next: 'send_back' });
+    const { rerender } = render(ui());
+    type('123456789012');
+    press();
+    await screen.findByTestId('renewal-reference-saved');
+    rerender(ui(false)); // the check was sent back
+    expect(screen.queryByTestId('renewal-reference-saved')).toBeNull();
+    rerender(ui());
+    expect(screen.queryByTestId('renewal-reference-saved')).toBeNull();
+    expect(input()).toBeInTheDocument();
+  });
+
+  it('⭐ offline, the press is tried and SAID, ⛔ held in silence and sent later', async () => {
+    onlineManager.setOnline(false);
+    try {
+      postRenewalReference.mockRejectedValue(new TypeError('network'));
+      render(ui());
+      type('123456789012');
+      press();
+      expect((await screen.findByTestId('renewal-reference-refused')).textContent).toBe(t.lost);
+      expect(postRenewalReference).toHaveBeenCalledTimes(1);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it.each(['check_changed', 'concurrent', 'not_found', 'not_held'])('a `%s` refusal reads the check, the case, the list and the queue again', async (code) => {
+    postRenewalReference.mockRejectedValueOnce(new ApiError(409, `renewal_reference.${code}`, 'x'));
+    const read = vi.spyOn(client, 'invalidateQueries');
+    render(ui());
+    type('123456789012');
+    press();
+    await screen.findByTestId('renewal-reference-refused');
+    for (const queryKey of [membershipCheckKey(PARIWAR, CLAIM), lapseCaseKey(PARIWAR, CLAIM), feeBankDatesKey(PARIWAR), claimsUnderCorrectionKey(PARIWAR)]) {
+      expect(read).toHaveBeenCalledWith({ queryKey });
+    }
+  });
+
+  it.each([
+    ['renewal_reference.already_counted', 409],
+    ['validation', 400],
+  ])('a `%s` answer is about the NUMBER: the field is marked invalid', async (code, status) => {
+    postRenewalReference.mockRejectedValueOnce(new ApiError(status, code, 'x', { entered_on: '2025-01-10' }));
+    render(ui());
+    type('123456789012');
+    press();
+    await screen.findByTestId('renewal-reference-refused');
+    expect(input()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('⭐ a line takes the focus ONCE: a later reload that takes the form away again does ⛔ pull the focus back', async () => {
+    postRenewalReference.mockRejectedValueOnce(new ApiError(409, 'renewal_reference.not_held', 'x'));
+    const { rerender } = render(ui());
+    type('123456789012');
+    press();
+    const line = await screen.findByTestId('renewal-reference-refused');
+    rerender(ui(false));
+    await waitFor(() => expect(document.activeElement).toBe(line));
+    rerender(ui());
+    input().focus();
+    rerender(ui(false));
+    expect(screen.getByTestId('renewal-reference-refused')).toBe(line); // the same line, still there
+    expect(document.activeElement).not.toBe(line);
   });
 });

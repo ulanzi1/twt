@@ -168,6 +168,8 @@ function RowForm({ pariwarId, row, lineId, onClose, onOutcome, onBusyChange, onE
   const send = (body: Parameters<typeof record.mutate>[0]['body']) => {
     onBusyChange(true); // ⛔ an effect later: the list freezes in the SAME commit as the press (code review round 2)
     setSending(true);
+    // The outcome line names the reference the officer TYPED: the row is headed by the newest entry, which may be another.
+    const typedLast4 = typedPaymentNumber(body.statement_reference)?.slice(-4);
     record.mutate(
       { claimCaseId: id, body },
       {
@@ -178,8 +180,7 @@ function RowForm({ pariwarId, row, lineId, onClose, onOutcome, onBusyChange, onE
           setNote('');
           setReference('');
           record.reset();
-          // The saved line names the reference the officer TYPED: the row is headed by the newest entry, which may be another.
-          onOutcome('recorded', t.recorded, true, typedPaymentNumber(body.statement_reference)?.slice(-4));
+          onOutcome('recorded', t.recorded, true, typedLast4);
         },
         onError: (err) => {
           setSending(false); // a hold keeps `busy` through `pending`
@@ -196,7 +197,7 @@ function RowForm({ pariwarId, row, lineId, onClose, onOutcome, onBusyChange, onE
           // An answer that RELOADS the list (a reload code; a lost write — `-512` D2) closes the form: its tokens are spent.
           const reloads = !isAnsweredFeeBankDateRefusal(err) || FEE_BANK_DATE_RELOAD_CODES.has(err.code);
           if (!reloads) refocus.current = true;
-          onOutcome('refused', feeBankDateErrorMessage(err), reloads);
+          onOutcome('refused', feeBankDateErrorMessage(err), reloads, typedLast4);
         },
       },
     );

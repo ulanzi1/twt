@@ -181,7 +181,7 @@ describe.skipIf(!hasDatabase)('Story 6.39d — a yearly fee entered after the de
     const reference = digits();
     expect((await W.enter(da, w, reference)).json()).toMatchObject({ next: 'bank_check' });
     expect((await W.bankDate(fo, w, reference, W.before(100))).statusCode).toBe(201);
-    expect(errOf(await W.vote(pa, w, { action: 'deny', reason_code: 'lapsed_before_death', rationale: 'Refused.' })).code).toMatch(/^cycle_freeze\./); // AC3: the reason waits too
+    expect(errOf(await W.vote(pa, w, { action: 'deny', reason_code: 'lapsed_before_death', rationale: 'Refused.' })).code).toBe('cycle_freeze.lapsed_before_death_not_shown'); // AC3: the reason waits too
     expect(await W.recordCheck(da, w)).toMatchObject({ lapse_outcome: 'not_lapsed' });
     // The "no" still stands on the record, and holds nothing.
     const counted = (await h.td.pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM claim_lapse_exceptions WHERE claim_case_id = $1 AND decision = 'refused'`, [w.claimCaseId])).rows[0]!.n;

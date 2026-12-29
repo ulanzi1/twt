@@ -321,6 +321,35 @@ describe('the finance officer’s page (DL10, DL11)', () => {
     act(() => lastClient.setQueryData(feeBankDatesKey(PARIWAR), list({ held: [], held_renewals: [], recorded: [yearly] })));
     await waitFor(() => expect(screen.queryByTestId(`fee-bank-date-form-${CLAIM}`)).toBeNull());
     expect(screen.getByTestId('fee-bank-date-refused')).toHaveTextContent(DL11.stale);
+    expect(screen.getByTestId('fee-bank-date-refused')).toHaveTextContent('reference ending 9012');
+  });
+
+  it('⭐ a REFUSAL names the reference typed too, ⛔ the one that heads the row', async () => {
+    getFeeBankDates.mockResolvedValue(list({ held: [], held_renewals: [row({ payment_kind: 'renewal', earlier_reference_last4: ['3456'] })] }));
+    postFeeBankDate.mockRejectedValueOnce(new ApiError(409, 'fee_bank_date.same_person', 'x'));
+    wrap(<FeeBankDatesRoute />);
+    const form = await openForm();
+    fill(form, { ...VALID, reference: '123456783456' });
+    fireEvent.click(within(form).getByTestId('fee-bank-date-submit'));
+    expect((await screen.findByTestId('fee-bank-date-refused')).textContent).toBe(`reference ending 3456 — ${DL11.refused.same_person}`);
+  });
+
+  it('⭐ 6.39d — the YEARLY section is frozen too while a write is held: a reload does ⛔ unmount its form', async () => {
+    const yearly = row({ payment_kind: 'renewal' });
+    getFeeBankDates.mockResolvedValueOnce(list({ held: [], held_renewals: [yearly] })).mockResolvedValue(list({ held: [], recorded: [yearly] }));
+    postFeeBankDate.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'Step-up required'));
+    wrap(<FeeBankDatesRoute />);
+    const form = await openForm();
+    fill(form, VALID);
+    fireEvent.click(within(form).getByTestId('fee-bank-date-submit'));
+    await screen.findByTestId('fee-bank-date-step-up');
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => expect((lastClient.getQueryData(feeBankDatesKey(PARIWAR)) as FeeBankDateListResponse).held_renewals).toEqual([]));
+    await act(async () => undefined);
+    expect(screen.getByTestId(`fee-bank-date-form-${CLAIM}`)).toBe(form);
+    expect(within(form).getByTestId('fee-bank-date-reference')).toHaveValue(VALID.reference);
+    focusManager.setFocused(undefined);
   });
 
   it('the nav link — inside a Pariwar context', async () => {

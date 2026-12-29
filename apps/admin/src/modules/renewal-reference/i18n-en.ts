@@ -1,5 +1,6 @@
 // Story 6.39d — the words of the form for a payment reference the family gives. ENGLISH-ONLY staff copy. T7, T8, T8a and T10 are copy BigDev APPROVED word for word
-// (`2026-12-29-718` item 4) — ⛔ reword any of them without a new decision. The other sentences are REUSED, as they stand, from the two pages that show the form.
+// (`2026-12-29-718` item 4) — ⛔ reword any of them without a new decision. So are `concurrent` and `forbidden` (`2026-12-29-724`). The other
+// sentences are REUSED, as they stand, from the two pages that show the form.
 //
 // ⚠ `microcopy.yaml` scans ALL of `apps/admin/src/**`, comments and test ids included: "payment reference" and "fee was entered" are the words.
 
@@ -22,14 +23,14 @@ export const renewalReferenceEn = {
     not_held: 'This claim is no longer held on a lapse. Reload the page.', // T10
     id_conflict: 'This form was already used for another reference. Reload the page and enter it again.', // T10
     check_changed: verifierConsoleEn.membershipCheck.refused['check_changed']!,
-    concurrent: verifierConsoleEn.membershipCheck.refused['concurrent']!,
+    concurrent: "The reference was not saved: the member's record changed at the same moment. Press “Save the reference” again.", // `-724`
     not_found: verifierConsoleEn.membershipCheck.refused['not_found']!,
     not_trustee: lapseExceptionsEn.errors['lapse_exception.not_trustee']!,
     had_a_part: lapseExceptionsEn.errors['lapse_exception.had_a_part']!,
     appeal_not_live: lapseExceptionsEn.errors['appeal.pending_legal_review']!,
   } as Record<string, string>,
   sessionExpired: lapseExceptionsEn.sessionExpired,
-  forbidden: verifierConsoleEn.membershipCheck.forbidden,
+  forbidden: 'You do not have permission to save a payment reference on this claim.', // `-724`
   /** A lost answer, or a failure: it may have been stored. Pressing again is safe (the same request id). */
   lost: lapseExceptionsEn.genericError,
 } as const;

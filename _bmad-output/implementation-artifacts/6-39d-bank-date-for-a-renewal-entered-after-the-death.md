@@ -248,6 +248,17 @@ Carried into chunk 2 and checked there: the held-renewal row (first patch below)
 - [x] [Review][Patch] No leg shows the yearly-fee section is limited to the review window (AC2, low) [apps/api/tests/integration/claims/fee-bank-date-renewal.spec.ts]
 - [x] [Review][Patch] Three loose assertions (low): the cross-Pariwar leg also passes on a 500; a title says who ENTERED may not check, and tests who RECORDED; a raw insert has no row-count control [renewal-reference.spec.ts:176; fee-bank-date-renewal.spec.ts:147, :79]
 
+**Chunk 3 of 3** (the admin screens, the staff words, the end-to-end spec) — `bmad-code-review` 2026-12-29; three layers, read-only, on `eef58c2ee`. The staff words T1–T12, T5a, T5b, T6a, T8a, T9a match DL10 character for character. 1 decision (resolved to a patch), 6 other patches, 1 deferred, 10 dismissed. Fixed 2026-12-29, checked on the Linux test server: typecheck and lint 38/38; microcopy gate; admin 178 (4 files); the end-to-end spec 8/8.
+
+- [x] [Review][Patch] **Two borrowed sentences on the payment-reference form name a different act** (low) — a lost race says "The claim changed while the check was being recorded…", and a 403 says "You do not have permission to record the membership check on this claim.", also on the trustee's page. Neither says the reference was not saved. RULED by BigDev 2026-12-29 (`2026-12-29-724`): two sentences of the form's own [apps/admin/src/modules/renewal-reference/i18n-en.ts:24]
+- [x] [Review][Patch] Offline, "Save the reference" is held with no words and sent later, even after the person has left; the house rule is `networkMode: 'always'` (medium) [apps/admin/src/api/hooks.ts:3354]
+- [x] [Review][Patch] "Saved…" stays after the form has gone and takes the focus again: after the trustee sends the check back, "Saved. Now send the membership check back…" still orders it (medium-low) [apps/admin/src/modules/renewal-reference/RenewalReferenceForm.tsx:55]
+- [x] [Review][Patch] The finance page's REFUSAL line still names the newest entry, not the reference typed (medium-low) [apps/admin/src/modules/fee-bank-dates/FeeBankDatesPage.tsx:199]
+- [x] [Review][Patch] The typed reference stays in the mutation cache after the outcome (low; `gcTime: 0` alone does not remove it while the form is mounted) [RenewalReferenceForm.tsx]
+- [x] [Review][Patch] The field is marked invalid for failures that are not about the number, and the error is not tied to it (low, family 13) [RenewalReferenceForm.tsx:103]
+- [x] [Review][Patch] Test gaps (low): the yearly section's freeze during a write; where focus lands; the renewal record in the check's fingerprint; the stale line's reference; the other reload codes and reads; the e2e accepts any `cycle_freeze.*` refusal
+- [x] [Review][Defer] The form's sentence is lost when the page under it goes (the console's re-read fails, or the trustee's case answers 404); entering the number again answers "saved", so nothing is lost but the message — deferred, `6.39d-D5`
+
 ## Tests
 
 | Where | Legs |

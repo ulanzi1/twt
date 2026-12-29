@@ -583,6 +583,14 @@ describe('<MembershipCheckControl> — the identity judgment (DL8)', () => {
     rerender(ui(preview({ fee_date_source: 'bank', fee_bank_date: bank(second) })));
     expect((screen.getByTestId('membership-check-identity-not_confirmed') as HTMLInputElement).checked).toBe(false);
     expect((screen.getByTestId('membership-check-note') as HTMLTextAreaElement).value).toBe('');
+    // ⭐ 6.39d — the same for a YEARLY fee's record.
+    rerender(ui(preview({ renewal_bank_date: bank(first) })));
+    fireEvent.click(screen.getByTestId('membership-check-identity-not_confirmed'));
+    fireEvent.change(screen.getByTestId('membership-check-note'), { target: { value: 'half-typed' } });
+    expect((screen.getByTestId('membership-check-identity-not_confirmed') as HTMLInputElement).checked).toBe(true);
+    rerender(ui(preview({ renewal_bank_date: bank(second) })));
+    expect((screen.getByTestId('membership-check-identity-not_confirmed') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId('membership-check-note') as HTMLTextAreaElement).value).toBe('');
   });
 });
 

@@ -1,7 +1,7 @@
--- Migration 0268 — "CANNOT REACH THIS PERSON": a field worker's ask, and the officer's answer (Story 13.6a, Task 1.1; AC1, AC3, AC8, AC12;
+-- Migration 0271 — "CANNOT REACH THIS PERSON": a field worker's ask, and the officer's answer (Story 13.6a, Task 1.1; AC1, AC3, AC8, AC12;
 -- I1, I5, I6; decisions `2026-12-29-721` QE3 A / QE4 A, `2026-12-29-722`). Hand-authored — ⛔ never regenerate (`db:generate` diffs against
--- the 0020 snapshot; the migrator skips by the journal `when`). Number: 0267 is held by the unlanded branch of Story 6.39d ⇒ 0268; the later
--- lander renumbers.
+-- the 0020 snapshot; the migrator skips by the journal `when`). Number: 0271 — renumbered from 0268 at the rebase over rows 7-21 (0269) and
+-- 6.39d (0270).
 --
 -- (1) `member_attribution` gains UNIQUE `(pariwar_id, attribution_id)` — the target of the composite FK below (a single-column FK check
 --     bypasses RLS — 0178). `attribution_id` is already the primary key, so the constraint refuses nothing that exists.

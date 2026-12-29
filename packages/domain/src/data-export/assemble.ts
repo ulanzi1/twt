@@ -306,7 +306,7 @@ export interface MemberReachCheckExport {
  * the Trust reached them. An open one is `not_yet`; one the worker took back is `taken_back` (the Trust still holds it). ⛔ The worker's or the officer's name,
  * id or code, ⛔ that the number was shown — so none of them is SELECTED. By the member's `attribution_id`s, which the caller has already read: ⛔ a join to
  * `member_attribution`, on which `twt_service` holds no SELECT. Its own function so the jobs-login leg runs EXACTLY this read: the export runs as `twt_service`,
- * whose Pariwars RLS does ⛔ separate — the filter names the Pariwar (0268 grants it SELECT; roster Row 26 is OPEN).
+ * whose Pariwars RLS does ⛔ separate — the filter names the Pariwar (0271 grants it SELECT; roster Row 26 is OPEN).
  */
 export async function readMemberReachChecks(
   client: Db,

@@ -255,7 +255,7 @@ export async function createHarness(overrides: Omit<TestDepsOverrides, 'webauthn
       // Story 13.6 (0246) — the patterns go first: replica mode disables their FK, and an orphan would feed a later sweep or queue read.
       await c.query('DELETE FROM field_worker_signals WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id = ANY($1)', [createdPariwars]);
-      // Story 13.6a (0268) — the checks go before the workers and the lines they name (replica mode disables their FKs). The people are `reach-checks.spec.ts`'s.
+      // Story 13.6a (0271) — the checks go before the workers and the lines they name (replica mode disables their FKs). The people are `reach-checks.spec.ts`'s.
       await c.query('DELETE FROM field_worker_reach_checks WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM events_log WHERE pariwar_id = ANY($1) AND stream_id = ANY($2)', [createdPariwars, streams]);

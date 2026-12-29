@@ -1,5 +1,5 @@
 // "CANNOT REACH THIS PERSON" — the store's writes and reads (Story 13.6a, Task 2; AC2, AC3, AC6–AC8, AC11; I1–I6; decisions
-// `2026-12-29-721` QE1 A–QE8 A, `2026-12-29-722` Q1 B, Q2 A, Q5 A). The table is `field_worker_reach_checks` (migration 0268).
+// `2026-12-29-721` QE1 A–QE8 A, `2026-12-29-722` Q1 B, Q2 A, Q5 A). The table is `field_worker_reach_checks` (migration 0271).
 //
 // THE WORKER (their own people, by the code they hold — read by the API through 13.2's door with the guard's worker id, I4):
 //   · `checkReachAsk` → `askReachCheck`;  `checkReachWithdraw` → `withdrawReachCheck`.
@@ -16,7 +16,7 @@
 //   ⭐ F14 — TWO kinds of SQL: those two number their own parameters (Drizzle); `stepsFromSql` is text with fixed `$n`. So the page is Drizzle
 //   (A) and the joining days of its ≤ 25 lines are a second, raw statement (B).
 // ⭐ I1 — a check NEVER ACTS: this file writes `field_worker_reach_checks` and nothing else — ⛔ an event, ⛔ a member, ⛔ a worker, ⛔ a code.
-// ⭐ F15 — every stamp is `clock_timestamp()`, ⛔ `now()` (0268's guard refuses a stamp before the ask).
+// ⭐ F15 — every stamp is `clock_timestamp()`, ⛔ `now()` (0271's guard refuses a stamp before the ask).
 // ⛔ A name, a number or a code in any error (I5). ⛔ Imported here: `signals.ts` (13.6's fence keeps an exact list).
 
 import { type SQL, sql } from 'drizzle-orm';

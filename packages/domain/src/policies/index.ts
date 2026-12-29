@@ -356,7 +356,7 @@ export * from './field-worker-visit-plans-rls.js';
 // Story 13.6 (0246) — field_worker_signals tenant-isolation policies (select / insert / update, ⛔ `FOR ALL`, ⛔ DELETE). The sweep runs on
 // the BYPASSRLS jobs login: its separation is the explicit `pariwar_id` predicate and the composite FK (I4), ⛔ these policies.
 export * from './field-worker-signals-rls.js';
-// Story 13.6a (0268) — field_worker_reach_checks tenant-isolation policies (select / insert / update, ⛔ `FOR ALL`, ⛔ DELETE).
+// Story 13.6a (0271) — field_worker_reach_checks tenant-isolation policies (select / insert / update, ⛔ `FOR ALL`, ⛔ DELETE).
 export * from './field-worker-reach-checks-rls.js';
 // Story 7.19 (0261) — statement_file_passwords tenant-isolation policies (select / insert / update / delete).
 export * from './statement-file-passwords-rls.js';

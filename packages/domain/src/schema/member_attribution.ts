@@ -61,7 +61,7 @@ export const memberAttribution = pgTable(
     index('member_attribution_pariwar_source_idx').on(t.pariwarId, t.attributionSource, t.capturedAt.desc(), t.attributionId.desc()),
     // One capture per member at signup (Epic 13 attribution chain assumes one row).
     unique('member_attribution_member_uq').on(t.memberId),
-    // Story 13.6a (0268) — the target of `field_worker_reach_checks`' composite FK (a single-column FK check bypasses RLS).
+    // Story 13.6a (0271) — the target of `field_worker_reach_checks`' composite FK (a single-column FK check bypasses RLS).
     unique('member_attribution_pariwar_attribution_uq').on(t.pariwarId, t.attributionId),
   ],
 );

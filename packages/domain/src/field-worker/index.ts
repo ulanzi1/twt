@@ -69,6 +69,6 @@ export * from './visit-plan-read.js';
 // Story 13.6 (0246) — the PATTERNS TO CHECK: the sweep's one write (`openSignal`), the officers' reads and their one write
 // (`reviewSignal`, `open → reviewed` once). ⛔ A lifecycle command is called from it (I1 — the signals source fence).
 export * from './signals.js';
-// Story 13.6a (0268) — "Cannot reach this person": the worker's ask and take-back (CHECK, then APPLY with an opaque token), the officers' list, count,
+// Story 13.6a (0271) — "Cannot reach this person": the worker's ask and take-back (CHECK, then APPLY with an opaque token), the officers' list, count,
 // answer and the number's judgement. ⛔ An event, ⛔ a lifecycle command (I1 — the reach-checks source fence).
 export * from './reach-check.js';

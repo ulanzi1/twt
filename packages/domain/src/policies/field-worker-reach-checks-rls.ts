@@ -1,6 +1,6 @@
-// `field_worker_reach_checks` tenant-isolation policies — Story 13.6a (Task 1.2; migration 0268). Per-command select / insert / update (⛔
-// `FOR ALL`, ⛔ DELETE — no grant, and the no-delete trigger). The write guard (0268's trigger) is ORTHOGONAL: it pins the row's life (I6).
-// ⚠ The member's data download reads this table on the BYPASSRLS jobs login (0268 grants `twt_service` SELECT), so these policies do ⛔
+// `field_worker_reach_checks` tenant-isolation policies — Story 13.6a (Task 1.2; migration 0271). Per-command select / insert / update (⛔
+// `FOR ALL`, ⛔ DELETE — no grant, and the no-delete trigger). The write guard (0271's trigger) is ORTHOGONAL: it pins the row's life (I6).
+// ⚠ The member's data download reads this table on the BYPASSRLS jobs login (0271 grants `twt_service` SELECT), so these policies do ⛔
 // separate ITS Pariwars — that read's explicit `pariwar_id` predicate does.
 
 import { sql } from 'drizzle-orm';

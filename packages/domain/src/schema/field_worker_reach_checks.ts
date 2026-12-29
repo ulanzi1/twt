@@ -1,10 +1,10 @@
 // `field_worker_reach_checks` — "CANNOT REACH THIS PERSON": a field worker's ask about one of their own people, and the officer's answer
-// (Story 13.6a, Task 1; migration 0268; decisions `2026-12-29-721` QE3 A / QE4 A, `2026-12-29-722`).
+// (Story 13.6a, Task 1; migration 0271; decisions `2026-12-29-721` QE3 A / QE4 A, `2026-12-29-722`).
 //
 // One row per ask: which worker, which line of theirs (`member_attribution`), and one of three closed answers. ⭐ It NEVER ACTS (I1) and
 // nothing that decides credit, pay, cover or eligibility reads it (I2 — `apps/api/tests/unit/field-worker-reach-checks-fence.test.ts` holds
 // the exact list of files that may name this table or its modules). ⛔ A member id, name, mobile, code or free text (I5).
-// The row's life (I6) is 0268's guard trigger: born `open`; then exactly one of `withdrawn` (the worker took it back) or `checked` (an
+// The row's life (I6) is 0271's guard trigger: born `open`; then exactly one of `withdrawn` (the worker took it back) or `checked` (an
 // officer answered); then frozen; ⛔ deleted. Every stamp is `clock_timestamp()`, ⛔ `now()` (F15).
 // Tenant key `pariwar_id`, two composite FKs.
 
@@ -15,11 +15,11 @@ import type { FieldWorkerId, MemberAttributionId, PariwarId } from '../ids/index
 import { fieldWorkers } from './field_workers.js';
 import { memberAttribution } from './member_attribution.js';
 
-/** `open` until the worker takes it back or an officer answers; both are FINAL (I6). ⚠ LOCKSTEP with 0268's status CHECK. */
+/** `open` until the worker takes it back or an officer answers; both are FINAL (I6). ⚠ LOCKSTEP with 0271's status CHECK. */
 export const FIELD_WORKER_REACH_CHECK_STATUSES = ['open', 'withdrawn', 'checked'] as const;
 export type FieldWorkerReachCheckStatus = (typeof FIELD_WORKER_REACH_CHECK_STATUSES)[number];
 
-/** What the officer records (QE4 A). ⚠ LOCKSTEP with 0268's outcome CHECK and the contracts enum (sync-guarded). */
+/** What the officer records (QE4 A). ⚠ LOCKSTEP with 0271's outcome CHECK and the contracts enum (sync-guarded). */
 export const FIELD_WORKER_REACH_CHECK_OUTCOMES = ['reached', 'not_reached', 'closed_other'] as const;
 export type FieldWorkerReachCheckOutcome = (typeof FIELD_WORKER_REACH_CHECK_OUTCOMES)[number];
 

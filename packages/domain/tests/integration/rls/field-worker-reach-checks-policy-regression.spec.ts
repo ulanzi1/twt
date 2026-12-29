@@ -1,4 +1,4 @@
-// field_worker_reach_checks table + RLS policy regression — Story 13.6a (Task 1.2; migration 0268; I5, I6; "every RLS policy ships with a test").
+// field_worker_reach_checks table + RLS policy regression — Story 13.6a (Task 1.2; migration 0271; I5, I6; "every RLS policy ships with a test").
 // The catalog shape (EXACTLY the columns — I5: ⛔ a member id, a name, a mobile, a code, a note), the CHECKs against the domain tuples, the
 // indexes, the grants (`twt_service` reads for the data download), ENABLE + FORCE with three per-command policies, isolation both ways, fail-closed with
 // no scope, the composite FKs, the delete / truncate triggers, and the guard (I6): born open; one move; then frozen; the clock rule. Live DB only.

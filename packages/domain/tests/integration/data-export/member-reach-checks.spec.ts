@@ -125,7 +125,7 @@ describe.skipIf(!hasDatabase)('Story 13.6a — the download’s reach checks (AC
     };
     expect(await as(`both_${id}`, null)).toEqual(EXPECTED);
     expect(await as(`both_${id}`, 'twt_service, twt_app')).toBe('42501');
-    expect(await as(`both_${id}`, 'twt_app')).toEqual(EXPECTED); // 0268's twt_service GRANT is load-bearing
+    expect(await as(`both_${id}`, 'twt_app')).toEqual(EXPECTED); // 0271's twt_service GRANT is load-bearing
     expect(await as(`svc_${id}`, null)).toEqual(EXPECTED);
   });
 });

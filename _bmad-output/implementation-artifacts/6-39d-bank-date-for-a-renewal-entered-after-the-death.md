@@ -137,7 +137,7 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
 
 ## The three Panel questions (Task 0.3)
 
-**The note:** `trustee-panel-routing-note-2026-12-29-6-39d-a-yearly-fee-entered-after-the-death.md` (`3aef00222`), WRITTEN, ⛔ sent, ⛔ ruled. **§0 gate:** each decides whose family is helped, so they are the Panel's. ⛔ Blocks the build; all three must be answered, and the code reflect them, before the first fee-required flip (Row 59 leg (i)).
+**The note:** `trustee-panel-routing-note-2026-12-29-6-39d-a-yearly-fee-entered-after-the-death.md` (`3aef00222`), SENT by BigDev 2026-12-29 (recorded `00215382a`), ⛔ ruled. The questions are frozen. **§0 gate:** each decides whose family is helped, so they are the Panel's. ⛔ Blocks the build; all three must be answered, and the code reflect them, before the first fee-required flip (Row 59 leg (i)).
 
 **PQ1 — A trustee said no. Later the bank's statement shows the member had paid before the death.** (The family files again for the same death, or the same claim is still open.)
 
@@ -189,7 +189,7 @@ A number already on record for this member: entered AFTER the lapse (DL6's list)
 - [ ] **Task 0 — decisions first (before any code)**
   - [ ] 0.1 (Row `7-24` landed and the branch was rebased onto `d13a64aab`, 2026-12-29.) At dev start: `git fetch origin`; rebase; `pnpm install`; re-read every number in the header.
   - [x] 0.2 (DONE 2026-12-29: `2026-12-29-718`, committed alone.) BigDev answers DL1–DL11, approves T1–T12 and the five lettered lines (T5b, T6a, T8a, T9a new at v1.1, T5a shorter) word for word, and confirms the Policy sentence (longer at v1.1). One author-commit, committed ALONE.
-  - [ ] 0.3 (WRITTEN 2026-12-29, `3aef00222`; ⛔ sent. When BigDev sends it: run E4 again, add the status line, commit.) Write the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1 and the told lines, the 90 days of DL2 among them; evidence last). Commit; BigDev sends. If DL7 is answered B, add it as a second question.
+  - [x] 0.3 (WRITTEN `3aef00222` and SENT by BigDev, 2026-12-29, recorded `00215382a`; ⛔ ruled. When the Panel answers: a decision entry alone, the note's ruling block, then PQ1–PQ3 here. ⚠ PQ3 B changes Tasks 2 to 4.) Write the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1 and the told lines, the 90 days of DL2 among them; evidence last). Commit; BigDev sends. If DL7 is answered B, add it as a second question.
   - [x] 0.4 (DONE 2026-12-29.) Dated line on roster Row 59 leg (i): it also waits for PQ1, PQ2 and PQ3 ruled and reflected in code, ⛔ F11 (row `7-24` has landed).
 - [ ] **Task 1 — the rule (AC1; DL2)**
   - [ ] 1.1 `member/lapse-at-death.ts`: an optional last argument `bankPayment: { receiptId, bankCreditDate } | null`. Both kinds of `LapseAtDeath` gain an optional `bank: { recordedLapsedOn }`, set exactly when the bank's date lifted the lapse or moved its day. Use `readMembershipYearInputs(…, bound − 1 ms)` + `deriveMembershipYear`: ⛔ a second fold, ⛔ a second reader. Drop a row with the same id before adding (defence).
@@ -284,6 +284,7 @@ the allowed-exception exclusion dropped; `same_person` dropped; the event append
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-29 | v1.2a | The Panel note SENT by BigDev (*"note sent"*), Q3 with its suggestion A; not ruled. Task 0.3 done. |
 | 2026-12-29 | v1.2 | Task 0.2 done: DL1–DL11, the words and the Policy sentence as proposed (`-718`). The Panel note is written, not sent, with THREE questions: the 90 days (PQ2) and one payment per claim (PQ3) were told lines and decide whose family is helped. PQ3's option A departs from `-588` Q2 A, found while checking the note. Task 0.4 done. |
 | 2026-12-29 | v1.1a | Rebased onto `d13a64aab` after row `7-24` landed; F11, Tasks 0.1 and 0.4 and the branch note say so. Nothing else changed. |
 | 2026-12-29 | v1.1 | **Validated** by `bmad-create-story validate 6.39d`: 12 findings, all applied (BigDev, "yes"; option A for the 90 days). T8, T9 and T6 were untrue or at odds in some states (T5b, T6a, T8a, T9a added); a number entered before the lapse, or a reused request, no longer answers "saved"; DL2's 90 days count from the later lapse; AC8 allows the number in the member event; build after row `7-24`; who may enter a number, by state; the fence and the floor named; one payment per claim said; T11 in two places; numbers re-read. DL1–DL11 and the words still wait for Task 0.2. |

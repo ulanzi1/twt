@@ -18076,5 +18076,7 @@ Added the same day by the three review rounds over the patches themselves. All l
   item 2). The helpline changes or re-picks the claimant without ticking the agreement: the claim goes on, is decided, and its answer text ends `no_target:agreement_not_live`. Today only an operator reading the
   jobs log sees it. Wanted: a line on the claim for the helpline ("this family has not agreed to be contacted: ask, and tick"), BEFORE the decision, while the helpline can still record it. The fact is
   `claim_contacts.agreement_claimant_generation <> claimant_generation`, or a revoked agreement. Owner: BigDev. Trigger: before roster Row 82 closes, or the next change to the helpline's contact form.
+  - *Dated 2026-12-29 (`2026-12-29-714`):* **CLOSED in the same story.** It was worse than written above: the page showed an earlier claimant's agreement as on file. It now says so, and asks for a new tick
+    where the page can still record one. The approval check is unchanged. ⛔ Closed: a claim nobody opens on that page; no list shows such claims.
 - **6.42-D2 — a contact record or an agreement added AFTER an answer's text ended `no_target` does not send that answer.** Accepted (`2026-12-29-711`, the go-live items). Owner: NONE. Trigger: a family that says it was never told.
 

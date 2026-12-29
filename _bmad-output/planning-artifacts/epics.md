@@ -4860,6 +4860,14 @@ As a family that appeals, I want to say why and to send a new paper, so that the
 
 **The Panel's:** what the family is asked. **To settle at create-story:** the helpline's way of recording it, who may read it, its retention and erasure, and where a new paper is kept (`claim_documents` holds one row per type).
 
+### Story 6.44: A Family Sees Where Its Request Stands, in the Word "Request for Support" `[SURFACE]`
+
+> ⚠ **Added 2026-12-29** — row `6-44-family-claim-status-line-and-request-for-support-word` (`backlog`) minted by author-commit [`-714`](../../.decision-log.md#decision-2026-12-29-714) item 2. The Panel ruled it on 2026-12-16 ([`-596`](../../.decision-log.md#decision-2026-12-16-596) items 2 to 5) and roster Row 69 holds its go-live legs, but no sprint row carried it. A stub: `bmad-create-story` writes it. Roster Row 82 (the text of Story 6.42) waits for it.
+
+As a family that asked for support, I want to see in the app which step my request is at and whether a document is missing, so that I know where I stand, also when it is approved.
+
+**Ruled:** five steps for every family, from filing to completed, plus *Document needed* (Q2 C); *request for support* / *सहायता का अनुरोध* instead of *claim* (Q3 B); a refused request keeps the screen it has. **Before it is shown to a family:** counsel has reviewed the lines in both languages, and BigDev has read the Hindi. **To settle at create-story:** what a family sees after a won review and a final approval (today still "taken forward again"), and whether the word swap ships with the line or on its own.
+
 ## Epic 7: Pool Engine & Cycle Spawn
 
 At trustee bulk-approval (cycle freeze), the engine atomically spawns N pools per cycle, names them from a culture-rooted curated list (Mahabharata seed + extensions), assigns every active member deterministically (`hash(member_id + cycle_id) % N`), snapshots the `fixed_amount`, and emits all events. **Replay-verifiable, idempotent, partitioned for capacity.** Saga decomposition targets the < 60s p95 envelope at N=50 / M=4L. Pre-launch measured-validation gate (Sprint Change Proposal Item 15) must close before Phase 1.

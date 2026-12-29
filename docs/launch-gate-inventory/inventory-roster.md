@@ -2459,7 +2459,7 @@ a production build, the browser console (⛔ captured), the member app.
   **(d)** ✅ MET 2026-12-16 — BigDev confirmed WHICH text of the follow-up note the Panel received: `a9c84221`'s, the one WITH *Document needed* — verbatim *"I sent the one with 'Document Needed'"* — so *Document needed* was part of what Q2 C ratified (`-596` item 2), ⛔ BigDev's request alone.
 - **owned by other rows, ⛔ legs here:** push or text on a step change (a separate decision); Story 14.2's member-comms framing during a window.
 - **target_date:** before the status line or the new word is shown to any family in production (relative-to-fact).
-- **current_status:** `open` — legs (a), (b), (c) open; (d) MET.
+- **current_status:** `open` — legs (a), (b), (c) open; (d) MET. ⭐ *Dated 2026-12-29:* the story of (c) has a backlog row, `6-44-family-claim-status-line-and-request-for-support-word` ([`-714`](../../.decision-log.md#decision-2026-12-29-714) item 2). Row 82 (the answer text) waits for it.
 - **closure_evidence_link:** (empty)
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** (a) counsel; (b) BigDev; (c) the story; (d) discharged by BigDev's confirmation above.
@@ -2910,12 +2910,12 @@ a production build, the browser console (⛔ captured), the member app.
   **(a)** ⏳ OPEN — Story 6.42 landed on `main`.
   **(b)** ⏳ OPEN — both DLT templates (29 Hindi, 30 English) approved and BOTH ids set (`sms.dlt.template_id.claim_answer_notice.{hi,en}`); one missing id holds both languages. The words are the Trustee Panel's in both languages: if DLT refuses either, they go back to the Panel first ([`-349`](../../.decision-log.md#decision-2026-10-17-349); Row 30).
   **(c)** ⏳ OPEN — the helpline number is set for the Pariwar (`sms.claim_correction.helpline_number.<pariwarId>`). Until then that Pariwar's texts wait.
-  **(d)** ⏳ OPEN — Row 69's status line has landed: today an APPROVED family that opens the app, as the text asks, sees nothing that says so.
+  **(d)** ⏳ OPEN — Row 69's status line (row `6-44`) has landed: today an APPROVED family that opens the app, as the text asks, sees nothing that says so.
   **(e)** ⏳ OPEN — row `6-41` has landed: what the operator says when the family calls (`-698`).
 - **target_date:** before the first `accepted` row in `claim_answer_notices` in a production environment (relative-to-fact).
 - **current_status:** `open` — (a)–(e) ⏳ OPEN at creation.
 - **closure_evidence_link:** (empty)
 - **missed_target_escalation_log:** (empty)
-- **cross_story_discharge_path:** (a) Story 6.42; (b), (c) BigDev; (d) Row 69's row; (e) row `6-41`.
+- **cross_story_discharge_path:** (a) Story 6.42; (b), (c) BigDev; (d) row `6-44`; (e) row `6-41`.
 - **notes:** the control is the template ids: while either is unset the daily sweep holds everything, and every answer still due is sent once both are set. ⚠ So the first run after they are set texts EVERY earlier answer (`-711` item 1, DL10): set them before a Pariwar has real claims, or expect that. Appeals wait as long in practice ([`-680`](../../.decision-log.md#decision-2026-12-27-680) item 3).
-  Accepted by BigDev, 2026-12-29 (`-711`), and ⛔ criteria: a family that filed by phone can only call (`-593`); a claim with no contact record, or a claimant who never agreed, is never texted; a claimant re-picked without a fresh tick is not texted, and staff see no sign of it (`deferred-work.md`, 6.42-D1: tell helpline staff to tick again when they re-pick). Counsel's view of the agreement to be contacted stays with counsel's existing items.
+  Accepted by BigDev, 2026-12-29 (`-711`), and ⛔ criteria: a family that filed by phone can only call (`-593`); a claim with no contact record, or a claimant who never agreed, is never texted; a claimant re-picked without a fresh tick is not texted (the helpline's page says so and asks for a new tick: `-714` item 1). Counsel's view of the agreement to be contacted stays with counsel's existing items.

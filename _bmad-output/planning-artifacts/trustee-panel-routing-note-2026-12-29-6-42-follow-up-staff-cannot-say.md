@@ -1,5 +1,7 @@
 # Trustee Panel — a follow-up: the text you told us to hold may never be sent
 
+> **Status: SENT by BigDev, recorded 2026-12-29** (*"note sent"*; channel and time not recorded), as committed at `f83128b3c`. **⛔ NOT RULED yet.** The question, options and suggestion are frozen from here. Sent before the commit was made; the file was not changed between. The evidence was run at writing and when the sending was recorded: all as stated. The original status follows, unedited.
+>
 > **Status: WRITTEN 2026-12-29; ⛔ NOT sent, ⛔ NOT ruled.** A follow-up to the note you ruled today (`2026-12-29-716`), on its second answer only. The other two answers stand. The words of no text change.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Before it is sent:** the commands in E4 are run again; an unexpected result is a finding. E4 was run at writing.

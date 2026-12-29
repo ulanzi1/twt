@@ -7,14 +7,15 @@ Status: ready-for-dev
 
 <!-- v1.0 — 2026-12-29 by bmad-create-story, in worktree `.claude/worktrees/6-39d-bank-date-for-a-renewal`, branch
 `story/6-39d-bank-date-for-a-renewal-entered-after-the-death` (it tracks origin/main: push with an explicit refspec), on `origin/main` `3dc7b5ffe`.
-Read from the code; no test suite was run. One small script was run (F4). ⛔ Validated yet.
+Read from the code; no test suite was run. One small script was run (F4).
+v1.1 — VALIDATED 2026-12-29 against `origin/main` `f0a37611a` (the branch is ⛔ rebased: Task 0.1). 12 findings, all applied (BigDev, "yes"). ⛔ Test suite run.
 
-NUMBERS (read 2026-12-29 over every local and remote branch and worktree — RE-READ before every commit; the later lander renumbers):
-  · Decisions: the newest is `-706` => next >= `2026-12-29-707`.
-  · Migrations: `main` ends at `0263`; no branch holds a later one => next >= `0264`. The journal `when` must be later than 0263's (1798286760000).
-  · Permission catalog: 81 / 119 keys. DL7 A adds ONE key and one bump.
+NUMBERS (re-read at v1.1, 2026-12-29, over every local and remote branch and worktree — RE-READ before every commit; the later lander renumbers):
+  · Decisions: the newest is `-717` => next >= `2026-12-29-718`.
+  · Migrations: `main` ends at `0266` (`0264` is held by the open branch of row `7-21`) => next >= `0267`. The journal `when` must be later than 0266's (1798286940000) and than 7-21's, if that lands first.
+  · Permission catalog: 82 / 120 keys on `main`; 7-21's branch also says 82, so re-read after it lands. DL7 A adds ONE key and one bump.
   · `CLAIM_EVENT_TYPES`: 47, unchanged. Erasure pins: unchanged. Roster: no new row (it builds Row 59 leg (i)).
-  · Ledger: this file's creation is `2026-12-29b`.
+  · Ledger: `z` is row 6-41's, on its branch. This file's creation is `2026-12-29b`; its validation `2026-12-29aa`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item /
 row key, never by line number. Re-locate code by function. -->
@@ -51,7 +52,8 @@ This story CHANGES a condition that gates a family's access to a benefit, the dr
 
 > **"If you paid your yearly fee before the day you died, but it was entered in the app only on that day or later, the Trust's finance officer can look at the Trust's own bank
 > statement. If it shows your payment, under the same payment number, arrived on a day before you died, you count as paid for the year it pays for and the three months after it,
-> and your family is helped as usual, however long ago the app had recorded a lapse."**
+> and your family is helped as usual, however long ago the app had recorded a lapse. If that time had already run out before you died, the 90 days in which a trustee may make an exception are counted from when it ran out,
+> not from the earlier lapse the app recorded."**
 
 **Checked against the Niyamavali (a rulebook, not ratified) on 2026-12-29, from its clauses as recorded on `-654`:** AGREES with §2.3 (renewal on payment). The conflict with §2.5 (a 12-month rejoin lock) is the one already recorded on `-589`, `-641`
 and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
@@ -69,7 +71,7 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
   | Money arrived | Died | That test says | Right answer |
   |---|---|---|---|
   | 5 Jan 2025 (before the year ended) | 20 Feb 2026, in the NEXT grace | lapsed | **covered** (`-644`: the 90 days are covered) |
-  | 1 Feb 2025 | 1 Jul 2026, 17 months later | covered | **lapsed** (it paid to 10 Jan 2026) |
+  | 1 Feb 2025 | 1 Jul 2026, 17 months later | covered | **lapsed** (it paid to 10 Jan 2026, and the three months ended on 11 April), but only **80 days** after 12 April 2026: a trustee may still look at it (DL2) |
 
   So DL2 uses the year the payment buys, plus its grace.
 - **F5 — a Submit-joiner's check may not carry a bank record.** Migration `0220`'s CHECK forbids `fee_bank_date_id` when `fee_date_source = 'submitted'`. While the fee is optional EVERYONE joins that way (3.17), so they are the members who will lapse after a flip. The CHECK must change.
@@ -79,27 +81,33 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
 - **F9 — a member who paid is not always `lapsed-unpaid` today:** entering the payment returned them to `active`. The check does not care (it reads the state on the day of death), but the staff validity panel shows them as valid.
 - **F10 — the trustee's `check_again` already reaches this case, over 90 days too** (DL8 of 6.39c: "either lapsed value"). The claim goes to `reversed`, inside the review window, so the finance officer can act. ⚠ But the District Admin's queue line says only *"the dates may be wrong"*, and any new
   check ends the wait: recorded before the finance officer has looked, it says lapsed again, and in that second round a trustee can no longer send it back.
-- **F11 — payment numbers are 12 digits, or 22 letters and digits.** A 16-character NEFT number is refused everywhere until row `7-24`. A family that paid by NEFT cannot be helped before it lands.
+- **F11 — payment numbers are 12 digits, or 22 letters and digits.** A 16-character NEFT number is refused everywhere until row `7-24`. A family that paid by NEFT cannot be helped before it lands. ⚠ That row is in `review` (seen 2026-12-29) and changes this story's own files: `contracts/src/claims/fee-bank-date.ts`, `FeeBankDatesPage.tsx`, its `i18n-en.ts` and tests. It replaces `VYAWASTHA_SHULK_UTR_RE` by ONE schema,
+  `PaymentNumber` (`contracts/src/payments/payment-number.ts`), which gives back the saved form (capitals). **Build this story after it lands** (Task 0.1).
 - **F12 — admin step-up codes are not delivered in production** (deferral R4). The finance officer's act needs one. Row 59 leg (h) already holds the flip on it.
 
 ## Build decisions — PROPOSED (BigDev answers at Task 0.2)
 
 - **DL1 — "the same as for the joining fee" means `-511`'s four edges.** The same payment number only; a bank date ON the day of death counts as after; one finance officer's record is enough; it works again once an appeal, or a trustee's "check again", sends the claim back. *A MATCH with `-656` item 12, so no new Panel question; it is a "told" line in the note.*
 - **DL2 — the rule: the payment buys what it would have bought.** In `readLapseAtDeath`, after the recorded answer is `lapsed`, and only for a bank date BEFORE the day of death: fold the member's payments as of the day of death PLUS this one, placed at the last millisecond of the bank's IST day. Let P be
-  the paid-through date. **Not lapsed iff the death is on or before the day after P + 91 days** (`effectiveGraceEnd` with no recorded end; the job writes a lapse the night after the grace ends, and a death on the day of the lapse is helped, `-656` item 1). No membership year yet (P is null: identity never confirmed) ⇒ not lapsed iff the money arrived after
+  the paid-through date. **Not lapsed iff the death is on or before the day after P + 91 days** (`effectiveGraceEnd` with no recorded end; the job runs at 3 in the morning, so it normally writes the lapse the day after the grace ends, and a death on the day of the lapse is helped, `-656` item 1; for a year that ends between midnight and 3 this gives one day more than the job would). No membership year yet (P is null: identity never confirmed) ⇒ not lapsed iff the money arrived after
   the latest `member.grace_entered` before the death. ⛔ `paymentOutranksLapse` here (F4). ⛔ Change it for its two existing users.
   - *Last millisecond, not the first:* on an anniversary day the first instant would buy the year just ending. The later one never gives the member less.
-  - *When the payment does not reach the day of death,* the RECORDED lapse stands, with its own date and 90 days (`-642`: the recorded lapse decides). Such a member died over a year after paying, so no exception is possible. Cost: we do not count 90 days from a second lapse the app never recorded.
+  - ⭐ *When the payment does not reach the day of death* (BigDev, 2026-12-29: option A), the member is lapsed, but **the 90 days count from the LATER of the recorded lapse and the day after P + 91 days** (the day the app would have recorded, had the payment been entered in time). So `lapsedOn`, the days and
+    `within90Days` move together; the KEY stays the recorded `member.grace_expired` (⛔ a second key: one trustee decision per lapse). *Why:* "the member counts as paid" (`-656` item 12); judged from the old lapse, a family whose member died 80 days after the paid time ran out would be told no exception is possible.
+    A `refused` made on a check that said "over 90 days" does not count (`countedLapseDecisionsSql`, as built), so a trustee can then look once. A bank date ON the day of death or later moves nothing. *Our reading of the Panel's limit 4 ("within 90 days of the lapse"): a told line in the note.*
+  - *One payment per claim.* A member who paid TWO years ahead, neither entered, and needs both to reach the day of death stays lapsed. Rare; told line, and deferred item `6.39d-D1` (Task 9).
 - **DL3 — one table, two kinds.** `claim_fee_bank_dates` gains `payment_kind` (`joining` | `renewal`, existing rows `joining`) and `grace_expired_event_id` (set exactly for a renewal: the lapse it answers). One live record per claim stays: for one date of death a claim can need only one of the two (a joining
   fee entered after the death means they were never a member long enough to lapse). ⛔ A second table: the gate would need a second token and a fourth read.
 - **DL4 — the check always carries the live record's id.** Whether or not the record changes the answer, so the gate's token matches (F6). The joining half USES it only when it names the joining payment, as today; the lapse half only when its kind is `renewal`. A `joining` record naming another payment stays ignored (a raw write; fail closed, unchanged).
-- **DL5 — the check says which date the lapse rests on.** New nullable `lapse_date_source` (`recorded` | `bank`). `bank` ⇒ `lapse_outcome = 'not_lapsed'` and a record id. NULL = a check from before this story; it needs no re-check.
+- **DL5 — the check says which date the lapse half rests on.** New nullable `lapse_date_source` (`recorded` | `bank`). `bank` = the bank's date lifted the lapse OR moved its day (DL2) ⇒ an outcome and a record id; a record that changes nothing ⇒ `recorded`. NULL = a check from before this story; it needs no re-check.
 - **DL6 — which payments the finance officer may match.** All the deceased's payment rows entered after the lapse (F3), so a family's second try with the right number works. The typed number must equal one of them (6.39a's `isSameStatementReference`). ⛔ The date of death on this path.
 - **DL7 — how a payment gets in after the claim is filed.** ⭐ **A (recommended): staff write down the number the family gives.** The District Admin on the membership check, or the trustee on their case page, while the lapse holds the claim. It creates an ordinary payment row and the ordinary member event, exactly as the app does. It proves
   nothing by itself: the finance officer must still find that number on the statement, and may not be the same person. *Cost: one new permission key, one small form in two places.* **B: nothing new.** Only a payment entered in the app before filing can be confirmed. *Cost: a family that files first, or by phone, gets nothing from the
   Panel's answer, though the member paid.* B narrows `-656` item 12, so choosing it is the Panel's; A is only how the words reach the app, so it is yours.
 - **DL8 — nobody is made to look at the bank first,** as for the joining fee (6.39a told line 4). The District Admin and the trustee read a line saying a fee was entered after the lapse and who can check it (T6, T9). *Cost: a claim can still be refused before the finance officer looks; the family then uses its appeal. A hard stop would let any made-up number block a claim.*
 - **DL9 — who.** `claim.record_fee_bank_date` as today (finance officer, fresh step-up). NEW key `claim.enter_renewal_reference` for the District Admin and the trustee panel; ⛔ the finance officer. No step-up: alone it changes no claim. The person who entered the number may not record its bank date (`same_person`; it matters only for a Super Admin or someone with two roles).
+  *Whose rules apply is decided by the claim's state, on the server:* **in the review window** the key at the deceased's district is enough (entering a number decides nothing); **while the family's appeal waits for a trustee** (`appeal_stage_1`, way `appeal`) the actor must also hold the office, have had no part
+  (`lapseCaseViewerStanding` = `may_decide`) and the appeal flow must be live, so a District Admin is refused there. In any other state: `not_held`.
 - **DL10 — staff words**, English only, for BigDev to approve word for word:
 
   | | Where | Words |
@@ -109,16 +117,23 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
   | T3 | Finance page, new section | **Yearly fees entered after the membership had lapsed** — These claims are held because the app shows the membership had lapsed before the death. A yearly fee was entered later. If the Trust's bank statement shows the money arrived earlier than it was entered, record the date it arrived. |
   | T4 | All four gate lines (F8) | The finance officer recorded the bank's date for a fee — check again. |
   | T5 | Check, the bank's date decides | Membership: not lapsed on the day of death. The app recorded a lapse on {lapsed}, but the Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}). |
-  | T5a | Check, it does not help | The Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}). The lapse still stands: the money came on or after the day of death, or the year it paid for was over. |
-  | T6 | Check, a fee was entered, no bank date yet | A yearly fee was entered on {date}, after the lapse. Record this check. Then ask the finance officer to look for it on the Trust's bank statement before anyone refuses the claim. |
+  | T5a | Check, it does not help | The Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}). The lapse still stands: the money came on or after the day of death. |
+  | T5b | Check and trustee page, the paid time ran out before the death | The Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}). The year it paid for, and the three months after it, ended before the death. The 90 days for an exception are counted from {lapsed}. |
+  | T6 | Check, a fee was entered, no bank date yet, and no recorded check says lapsed | A yearly fee was entered on {date}, after the lapse. Record this check. Then ask the finance officer to look for it on the Trust's bank statement before anyone refuses the claim. |
+  | T6a | The same, when the recorded check already says lapsed (a second round) | A yearly fee was entered on {date}, after the lapse. Ask the finance officer to look for it on the Trust's bank statement first. Record this check again only after they have looked. |
   | T7 | Check and trustee page, the form | If the family says the yearly fee was paid before the death, enter the payment reference they give. · Payment reference from the family · Save the reference |
-  | T8 | After saving | Saved. The finance officer can now look for it on the Trust's bank statement. |
-  | T9 | Trustee page | A yearly fee was entered on {date}, after the lapse. If the family says it was paid before the death, send the membership check back. The finance officer can then look for it on the Trust's bank statement. |
-  | T10 | The form's refusals | This payment reference is already on record for another member. Check it with the family. · This claim is no longer held on a lapse. Reload the page. · A payment reference is 12 digits, or 22 letters and digits. |
+  | T8 | After saving, claim in the review window | Saved. The finance officer can now look for it on the Trust's bank statement. |
+  | T8a | After saving, the family's appeal still waits | Saved. Now send the membership check back, so that the finance officer can look for it on the Trust's bank statement. |
+  | T9 | Trustee page, the family's appeal waits (way `appeal`) | A yearly fee was entered on {date}, after the lapse. If the family says it was paid before the death, send the membership check back. The finance officer can then look for it on the Trust's bank statement. |
+  | T9a | Trustee page, the appeal is already used (way `after_appeal`: the check cannot be sent back) | A yearly fee was entered on {date}, after the lapse. If the family says it was paid before the death, ask the finance officer to look for it on the Trust's bank statement before you decide. |
+  | T10 | The form's refusals | This payment reference is already on record for another member. Check it with the family. · This claim is no longer held on a lapse. Reload the page. · This payment reference was already entered for this member on {date}, before the lapse, so it is already counted. Check the reference with the family. · This form was already used for another reference. Reload the page and enter it again. · A payment reference is 12 digits, or 16 or 22 letters and digits. |
   | T11 | Finance, refusals | This claim is not held on a fee. · You entered this payment reference, so another person must record the bank's date. |
   | T12 | District Admin's queue, added to the "check again" line when a fee was entered | A yearly fee was entered after the lapse. Ask the finance officer to look for it on the Trust's bank statement before you record the check. |
 
-- **DL11 — ⛔ in this story:** family-facing words; the public page; `members.state`; the back-prove (`vyawastha-shulk-back-prove.ts` never reads a staff record, `-601`); correcting a wrong number already on record (`deferred-work.md`, the corrected-UTR item: a second entry now covers a renewal, not a joining fee); 16-character numbers (row `7-24`).
+  *When each line shows.* T5a or T5b is chosen by the bank date against the day of death (on it or later ⇒ T5a; before it ⇒ T5b), ⛔ by `lapse_date_source`: a payment that ran out before the recorded lapse is `recorded` and still T5b. T6 / T6a only while the server's `lapse_blocks_approval` is true and no renewal bank date is recorded; they REPLACE today's note `lapseNote` ("… can refuse it with the reason …"), which comes back once a bank date was considered (6.39a's rule for the joining fee). T6a and T12 say the same thing on purpose:
+  in the second round a check recorded too early cannot be sent back again (F10).
+
+- **DL11 — ⛔ in this story:** family-facing words; the public page; any write to `members.state` of its own (the ordinary payment event returns the member to `active`, as the app's does, F9); the back-prove (`vyawastha-shulk-back-prove.ts` never reads a staff record, `-601`); correcting a wrong number already on record (`deferred-work.md`, the corrected-UTR item: a second entry now covers a renewal, not a joining fee); 16-character numbers (row `7-24`).
 
 ## The one Panel question (Task 0.3)
 
@@ -133,14 +148,16 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
 
 **Our reading: A. Built: A** (no code: once the check says not lapsed, the gate asks for no trustee decision). B would need a guard first.
 
-**Told, not asked:** DL1's four edges; staff may write down the number the family gives, and a different person checks it against the statement; a payment that had run out before the death does not help; nobody is made to look at the bank before refusing.
+**Told, not asked:** DL1's four edges; staff may write down the number the family gives, and a different person checks it against the statement; a payment that had run out before the death does not open a drive, but the 90 days for an exception are then counted from when it ran out; only one late payment can be confirmed for a claim; nobody is made to look at the bank before refusing.
 
 ## Acceptance Criteria
 
 **AC1 — the bank's date can lift a lapse.** With a live `renewal` record whose date is before the day of death, `readLapseAtDeath` answers by DL2. In particular:
 - paid in the grace, or after the lapse, or before the year ended; died inside the year it buys → not lapsed;
 - the two rows of F4's table; the last covered day → not lapsed, the next day → lapsed;
-- a bank date ON the day of death, or later → lapsed, the recorded lapse unchanged;
+- the paid time ran out before the death → lapsed, `lapsedOn` = the later of the recorded lapse and the day after P + 91 days, the days and the 90-day answer counted from it, the same `graceExpiredEventId`. Two worked cases: F4's second row (12 April 2026, 80 days, within 90); joined free with the year from 10 January 2025, recorded lapse
+  31 January 2026, money on 5 January 2026, died 5 May 2026 → 12 April 2026, 23 days (⛔ 94, over 90);
+- a bank date ON the day of death, or later → lapsed, the recorded lapse and its days unchanged;
 - a member who joined without paying and never paid before → the same rule, from their anniversary;
 - no membership year yet → by the grace rule of DL2;
 - a member lapsed for years → not lapsed if the payment covers the death: ⛔ any 90-day limit;
@@ -150,76 +167,78 @@ and `-644`; nothing here changes it. BigDev confirms the sentence at Task 0.2.
 ⛔ A name, the date of death, the lapse date, or the outcome. The claim appears whether the member joined by paying or by Submit. A claim with no such payment is not listed. The record is accepted when the typed number equals one of those payments; every other bound of 6.39a holds (not in the future, not before the member joined, a reason, a note, a fresh step-up, both tokens).
 A recorded one moves to the "already recorded" section once its check passes, and can be corrected there, for a Submit-joiner too.
 
-**AC3 — the claim then waits, and the new check uses it.** After the record the gate answers `bank_date_recorded` (T4) and `lapsed_before_death` is refused as a reason. The District Admin's next check shows T5 or T5a, stores `lapse_outcome`, `lapse_date_source` and the record's id, and the gate goes on to the next half. The person who recorded the date cannot record that check (today's rule, now for both kinds).
+**AC3 — the claim then waits, and the new check uses it.** After the record the gate answers `bank_date_recorded` (T4) and `lapsed_before_death` is refused as a reason. The District Admin's next check shows T5, T5a or T5b, stores `lapse_outcome`, `lapse_date_source` and the record's id, and the gate goes on to the next half. The person who recorded the date cannot record that check (today's rule, now for both kinds). When the bank's date moved the lapse to within 90 days, the trustee's list and page show the claim by the existing rules, with the same day and number of days as the check.
 
 **AC4 — nothing strands.** For every live record, of either kind, a new check clears `bank_date_recorded`, whatever its answer, including after the certificate is corrected so that the lapse no longer applies.
 
-**AC5 — staff can enter the number the family gives** (DL7 A). Allowed while the live check says lapsed with no allowed exception, in the review window or while the appeal waits for a trustee. It stores one payment row and one member event together, or neither. The same request again answers with the first result. A number already on record for this
-member answers "saved" without a second row; for another member, T10. The trustee must hold the office at this Pariwar and have had no part in the claim (the case page's own test). It changes no claim, check, appeal or gate answer.
+**AC5 — staff can enter the number the family gives** (DL7 A). Allowed while the live check says lapsed with no allowed exception, in the review window or while the appeal waits for a trustee. It stores one payment row and one member event together, or neither. The same request again (same `request_id`, claim and number) answers with the first result; the same `request_id` with another claim or number is refused (`id_conflict`), ⛔ "saved". Who may do it: DL9, by the claim's state.
+A number already on record for this member: entered AFTER the lapse (DL6's list) → "saved", without a second row; entered BEFORE it → refused with its date (`already_counted`), because the finance officer could never find it on the list. For another member, T10. It changes no claim, check, appeal or gate answer.
 
 **AC6 — the whole way round works.** Through the real routes: lapsed check → denied → appeal → trustee enters the number and sends the check back → finance officer records the date → new check, not lapsed → freeze → final vote → monthly commit → `approved`. Once with a death within 90 days, once over 90 days, once for a Submit-joiner.
 
 **AC7 — PQ1's side.** A counted `refused` for the lapse does not hold a claim whose current check says not lapsed by the bank's date, on a new claim and on the same one. An `allowed` one is not needed and does no harm.
 
-**AC8 — nothing else moves.** The joining-fee path gives the same answers as before on every existing test. ⛔ Date, payment number or note in an event, a log line, an audit line or an error. Unchanged: the claim door, the nightly job, the family's words, the validity payload, the back-prove.
+**AC8 — nothing else moves.** The joining-fee path gives the same answers as before on every existing test. ⛔ Date, payment number or note in a CLAIM event, a log line, an audit line (last four only) or an error. The one place the number is written, beside the payment row, is the member event of Task 5.2, whose schema requires it, exactly as the app writes it today. Unchanged: the claim door, the nightly job, the family's words, the validity payload, the back-prove.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — decisions first (before any code)**
-  - [ ] 0.1 `git fetch origin`; rebase; `pnpm install`; re-read every number in the header.
-  - [ ] 0.2 BigDev answers DL1–DL11, approves T1–T12 word for word, and confirms the Policy sentence. One author-commit, committed ALONE.
-  - [ ] 0.3 Write the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1 and the told lines; evidence last). Commit; BigDev sends. If DL7 is answered B, add it as a second question.
+  - [ ] 0.1 ⚠ Row `7-24` must be on `main` first (F11): if it is not, stop and ask BigDev. `git fetch origin`; rebase; `pnpm install`; re-read every number in the header.
+  - [ ] 0.2 BigDev answers DL1–DL11, approves T1–T12 and the five lettered lines (T5b, T6a, T8a, T9a new at v1.1, T5a shorter) word for word, and confirms the Policy sentence (longer at v1.1). One author-commit, committed ALONE.
+  - [ ] 0.3 Write the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1 and the told lines, the 90 days of DL2 among them; evidence last). Commit; BigDev sends. If DL7 is answered B, add it as a second question.
   - [ ] 0.4 Dated line on roster Row 59 leg (i): it also waits for PQ1 ruled and reflected in code, and names F11 (row `7-24`).
 - [ ] **Task 1 — the rule (AC1; DL2)**
-  - [ ] 1.1 `member/lapse-at-death.ts`: an optional last argument `bankPayment: { receiptId, bankCreditDate } | null`. `LapseAtDeath`'s `not_lapsed` gains an optional `liftedByBankDate: { lapsedOn }`, so the preview can show the recorded lapse. Use `readMembershipYearInputs(…, bound − 1 ms)` + `deriveMembershipYear`: ⛔ a second fold, ⛔ a second reader. Drop a row with the same id before adding (defence).
-        The latest grace start comes from the events already read. Rewrite the header's *"the answer for one date of death never changes"*: it now holds for one date of death AND one bank record; the check carries both tokens.
-  - [ ] 1.2 A pure `bankPaymentCoversDeath({ paidThrough, paidAt, latestGraceEnteredAt, deathDate })` in `member/renewal-grace.ts`, beside `effectiveGraceEnd`, with a unit table (F4's rows, the last day and the next, the null year). Leave `paymentOutranksLapse` and `paidSinceGraceSql` alone.
+  - [ ] 1.1 `member/lapse-at-death.ts`: an optional last argument `bankPayment: { receiptId, bankCreditDate } | null`. Both kinds of `LapseAtDeath` gain an optional `bank: { recordedLapsedOn }`, set exactly when the bank's date lifted the lapse or moved its day. Use `readMembershipYearInputs(…, bound − 1 ms)` + `deriveMembershipYear`: ⛔ a second fold, ⛔ a second reader. Drop a row with the same id before adding (defence).
+        The latest grace start comes from the events already read. Amend the header's *"⛔ A lapse date worked out from the paid-through date"*: still true without a bank record; with one, DL2's later day. Rewrite the header's *"the answer for one date of death never changes"*: it now holds for one date of death AND one bank record; the check carries both tokens.
+  - [ ] 1.2 A pure `bankPaymentCoversDeath({ paidThrough, paidAt, latestGraceEnteredAt, deathDate })` in `member/renewal-grace.ts`, beside `effectiveGraceEnd`, with a unit table (F4's rows, the last day and the next, the null year), and the day a lapse moves to (DL2). Leave `paymentOutranksLapse` and `paidSinceGraceSql` alone.
 - [ ] **Task 2 — storage (DL3–DL5)**
   - [ ] 2.1 One migration, by hand, ⛔ `db:generate`. On `claim_fee_bank_dates`: `payment_kind text NOT NULL DEFAULT 'joining'` with its CHECK; `grace_expired_event_id uuid` (no FK to `events_log`, the `0257` precedent); CHECK `(payment_kind = 'renewal') = (grace_expired_event_id IS NOT NULL)`; REPLACE `claim_fee_bank_dates_reject_mutation()` from **`0219`'s body** plus two lines.
-        On `claim_membership_checks`: `lapse_date_source text` with its CHECK; CHECK that `'bank'` needs `lapse_outcome = 'not_lapsed'` and a record id, written so a NULL cannot pass it (`COALESCE(…, false)`); REPLACE `claim_membership_checks_reject_mutation()` from **`0257`'s body** plus one line; DROP and re-ADD `claim_membership_checks_fee_submitted_coherence_check` with its third
+        On `claim_membership_checks`: `lapse_date_source text` with its CHECK; CHECK that `'bank'` needs a `lapse_outcome` and a record id, written so a NULL cannot pass it (`COALESCE(…, false)`); REPLACE `claim_membership_checks_reject_mutation()` from **`0257`'s body** plus one line; DROP and re-ADD `claim_membership_checks_fee_submitted_coherence_check` with its third
         part as `fee_date_source <> 'submitted' OR fee_bank_date_id IS NULL OR lapse_date_source IS NOT NULL` (F5). Re-check that no later migration replaced either function.
   - [ ] 2.2 Schema tuples, contracts mirrors, lockstep tests.
 - [ ] **Task 3 — the finance officer (AC2; DL6, DL9)**
   - [ ] 3.1 `fee-bank-date-read.ts`: `readPaymentsEnteredAfterLapse(db, pariwarId, memberId, graceExpiredEventId)` — the event looked up on THIS member's stream, rows with `paid_at` later, newest first, clamped. The one definition of DL6; the writer, the list, the preview, the trustee's page and the queue line all use it (or its SQL fragment).
   - [ ] 3.2 A third list section `held_renewals`, capped on its own, from the live check's `lapse_outcome` and `lapseDecisionExistsSql(…, 'allowed')` (⛔ a second definition of an allowed exception). ⛔ Reuse `readSection`'s INNER JOIN on the check's payment (F7). The `recorded` section must join the RECORD's own payment, and count a claim as passing only when neither its fee nor its lapse blocks. Keep the "one claim, one row" rule across all three.
-  - [ ] 3.3 `recordFeeBankDate`: step (3) picks the kind — the fee blocks ⇒ joining; else the lapse holds ⇒ renewal; else a live record ⇒ its own kind and, for a renewal, ITS `grace_expired_event_id` (the check names no lapse once it passes). Step (4) reads the candidates for that kind. The Submit refusal (`no_fee_receipt`) stays for the joining kind only. Compare numbers in TypeScript, ⛔ as a query parameter (TR5).
+  - [ ] 3.3 `recordFeeBankDate`: step (3) picks the kind — the fee blocks ⇒ joining; else the lapse holds ⇒ renewal; else a live record ⇒ its own kind and, for a renewal, ITS `grace_expired_event_id` (the check names no lapse once it passes). Step (4) reads the candidates for that kind (a renewal with none: `reference_mismatch`). The Submit refusal (`no_fee_receipt`) stays for the joining kind only. Compare numbers in TypeScript, ⛔ as a query parameter (TR5). ⚠ `nominee-name-no-comparison-fence.test.ts` pins the text `isSameStatementReference(input.statementReference, receipt.utr)` and exactly two uses of `statementReference` in this file: keep one compare call, and change the pin on purpose if its text must change.
   - [ ] 3.4 New refusal `same_person`: the actor of the member event that carries the matched payment (read the member's payment events and compare in TypeScript; `isSameActorId`). Add it to the domain tuple, the contracts mirror, `REFUSAL_MESSAGES` and the page's `refused` map (by hand: a `Record<string, string>`).
   - [ ] 3.5 Audit context gains `payment_kind` and `grace_expired_event_id`. The event payload is unchanged; correct its registry description ("a fee", not "the joining fee").
 - [ ] **Task 4 — the membership check (AC3, AC4; DL4, DL5)**
   - [ ] 4.1 Replace `considerableFeeBankDate` with one pure function that returns `{ token, joining, renewal }` (DL4). Both handlers and the writer use it. `chooseFeeDate` gets `joining` only.
   - [ ] 4.2 Handler: pass `renewal` to `readLapseAtDeath` in `getPreview` and `postCheck`. ⚠ `postCheck` reads the lapse BEFORE the bank record today: swap them. The token check must run for a Submit-joiner too (it is skipped when there is no joining payment).
   - [ ] 4.3 Writer: (5c) and (5d) for either kind, also when `receipt === null`; store `lapse_date_source`; shape rule `bank` ⇒ `not_lapsed` and a record. ⛔ A date reaches the claim module.
-  - [ ] 4.4 Preview fields: `lapse_date_source`, `renewal_bank_date` (the shape of `fee_bank_date`), `renewal_entered_on`; `lapse_lifted_recorded_on` (T5's {lapsed}: the recorded lapse the bank's date lifted). ⛔ Reuse `lapsed_on` for it: the contract's `superRefine` says only a lapse names that day. Each new field gets its own `superRefine` rule. `VerifierConsoleRoute` sends `(fee_bank_date ?? renewal_bank_date)?.record_id`; the control's `fingerprint` uses the same value.
-  - [ ] 4.5 The gate itself needs no new reason, no new read and no edit. Prove it by test; if you find yourself editing `resolveMembershipCheckApprovalState`, stop and re-read DL4.
+  - [ ] 4.4 Preview fields: `lapse_date_source`, `renewal_bank_date` (the shape of `fee_bank_date`), `renewal_entered_on`; `lapse_recorded_on` (T5's {lapsed}: the lapse the app recorded, set exactly when `lapse_date_source` is `bank`). When the lapse moved, `lapsed_on` and the days carry the MOVED day. ⛔ Reuse `lapsed_on` for `lapse_recorded_on`: the contract's `superRefine` says only a lapse names that day. Each new field gets its own `superRefine` rule. `VerifierConsoleRoute` sends `(fee_bank_date ?? renewal_bank_date)?.record_id`; the control's `fingerprint` uses the same value.
+  - [ ] 4.5 The trustee's case (`getCase`, `claims.lapse-exception.handlers.ts`) is the THIRD caller of `readLapseAtDeath`: pass it the live renewal record, but only when the live check names that record (`readLapseLiveCheck` gains `fee_bank_date_id`), so the page never shows another day than its check. Its response gains `renewal_bank_date` for T5b.
+  - [ ] 4.6 The gate itself needs no new reason, no new read and no edit. Prove it by test; if you find yourself editing `resolveMembershipCheckApprovalState`, stop and re-read DL4.
 - [ ] **Task 5 — entering the number (AC5; DL7 A)**
-  - [ ] 5.1 `POST …/admin/claims/:claimCaseId/renewal-reference` `{ request_id, payment_reference, expected_live_check_id }` in a new route file: admin session → scope → the deceased's district → `claim.enter_renewal_reference`. Enrol it in `scripts/claim-adjudication-human-actor-invariant/check.ts`.
-  - [ ] 5.2 One transaction: `lockAndReadDeathReport` FIRST (the intake key, as both payment writers do), then the claim row `FOR UPDATE`, the guards, then `insertVyawasthaShulkReceipt` (`tr = claim-renewal-<request_id>`, the amount from config, `paymentMethod: 'entered_by_staff'`; ⛔ supply `paid_at`) and `projectMemberState` (`member.vyawastha_shulk_paid`, kind `renewal`, actor word `trustee`, the staff member's id) in one SAVEPOINT, released after the append.
+  - [ ] 5.1 `POST …/admin/claims/:claimCaseId/renewal-reference` `{ request_id, payment_reference, expected_live_check_id }` in a new route file: admin session → scope → the deceased's district → `claim.enter_renewal_reference`. Enrol it in `scripts/claim-adjudication-human-actor-invariant/check.ts` and raise its `COVERAGE_FLOOR` 24 → 25 (re-read). `payment_reference` uses `PaymentNumber` (row `7-24`), ⛔ a pattern of its own.
+  - [ ] 5.2 One transaction: `lockAndReadDeathReport` FIRST (the intake key, as both payment writers do), then the claim row `FOR UPDATE`, DL9's office rule, the replay (AC5), the other guards, this member's own rows compared with `isSameStatementReference` (an old row may hold small letters; the UNIQUE compares exactly), then `insertVyawasthaShulkReceipt` (`tr = claim-renewal-<request_id>`, the amount from config, `paymentMethod: 'entered_by_staff'`; ⛔ supply `paid_at`) and `projectMemberState` (`member.vyawastha_shulk_paid`, kind `renewal`, actor word `trustee`, the staff member's id) in one SAVEPOINT, released after the append.
+        A 23505 on the number is T10's "another member"; every other database error is re-thrown without its parameters (the `FeeBankDateWriteError` pattern), or the number reaches the 500 log (AC8).
         ⛔ Skip the event: the nightly run would repair the member and raise a false alarm (`restoredPaid`). Accept `active`, `active-in-grace`, `lapsed-unpaid` only.
   - [ ] 5.3 `back-prove-input-writers-fence.test.ts`: add the third call site to `PINNED_CALLS`, with the reason. Key, bundles, catalog bump, audit types (`…renewal_reference_entered` / `_rejected`; last four only).
-  - [ ] 5.4 The form (one component) on the membership check and on the trustee's case. The trustee's case response gains `renewal_entered_on`; a trustee who had a part, or whose appeal flow is not live, gets no form.
-- [ ] **Task 6 — words and screens** T1–T12. T4 in all four places (three maps in `claim-verification/i18n-en.ts`, `membership-check-required-message.ts`); a miss is not a compile error, the `toEqual` pins catch it. T12 from the queue read, as its own flag.
+  - [ ] 5.4 The form (one component) on the membership check and on the trustee's case. It makes a NEW `request_id` whenever the number is edited, and keeps it for a plain retry. The trustee's case response gains `renewal_entered_on`; a trustee who had a part, or whose appeal flow is not live, gets no form.
+- [ ] **Task 6 — words and screens** T1–T12, T5a, T5b, T6a, T8a, T9a. T11 stands in TWO places, the API's `REFUSAL_MESSAGES` and the admin's `fee-bank-dates/i18n-en.ts`; the lapse on the trustee page needs T5b too. T4 in all four places (three maps in `claim-verification/i18n-en.ts`, `membership-check-required-message.ts`); a miss is not a compile error, the `toEqual` pins catch it. T12 from the queue read, as its own flag.
 - [ ] **Task 7 — tests** (below), then mutate every leg you call "proven RED".
 - [ ] **Task 8 — verify.** `env -u DATABASE_URL pnpm turbo run lint typecheck test`; `pnpm microcopy:check`, `microcopy:test`, `friction:check`, `friction:test`; the live-DB suites on a throwaway `postgres:16.16-alpine`; the admin browser pass of AC6's steps. Check `uptime` first; one heavy run at a time. Record what was and was not seen.
-- [ ] **Task 9 — records.** Dated lines in architecture §1.14, `epics.md`, the breach runbook only if a table list changes (none expected). `deferred-work.md`: `3.17a-D1` closes at LANDING, ⛔ before; the corrected-UTR item gets a dated line. Row 59 leg (i). Ledger and row.
+- [ ] **Task 9 — records.** Dated lines in architecture §1.14, `epics.md`, the breach runbook only if a table list changes (none expected). `deferred-work.md`: NEW `6.39d-D1` (two late payments, only one can be confirmed); `3.17a-D1` closes at LANDING, ⛔ before; the corrected-UTR item gets a dated line. Row 59 leg (i). Ledger and row.
 
 ## Tests
 
 | Where | Legs |
 |---|---|
 | `renewal-grace` unit table | DL2's function: F4's rows, last covered day / next day, a leap-day anniversary, null year |
-| `packages/domain/tests/integration/member/lapse-at-death.spec.ts` | AC1. Every existing leg unchanged, called without a record. Edges: money on the day before the death, on the day, on the grace day itself, on the anniversary; two late payments, only one confirmed |
+| `packages/domain/tests/integration/member/lapse-at-death.spec.ts` | AC1. Every existing leg unchanged, called without a record. Edges: money on the day before the death, on the day, on the grace day itself, on the anniversary; two late payments, only one confirmed; the lapse moved, to within and to over 90 days |
 | `fee-bank-date*` (domain, API) | AC2: the three sections; a Submit-joiner; an allowed exception hides it; no payment ⇒ not listed; the older of two numbers matches; another member's number does not; a correction after the check passed; `same_person`; the wire and a captured log stream hold no date of death, lapse date or full number (`buildServer(deps, { logStream })` with a positive control) |
 | `membership-check*` (domain, API) | AC3, AC4: a record of each kind × payer / Submit-joiner × helps / does not help; the certificate corrected after a renewal record (earlier, later, no lapse) ⇒ a new check clears the wait |
-| NEW `renewal-reference.spec.ts` (API) | AC5: replay; this member's number; another's; each state; the finance officer 403; another Pariwar; a failing append leaves NO payment row; a race with the nightly job and with a claim intake |
-| NEW end-to-end spec | AC6 three times and AC7, through the real routes, ⛔ by inserting events |
+| NEW `renewal-reference.spec.ts` (API) | AC5: replay; the same `request_id` with another number; this member's number entered after the lapse and before it; the same number in small letters; another member's; a District Admin while the appeal waits; a trustee with a part; each state; the finance officer 403; another Pariwar; a failing append leaves NO payment row; a race with the nightly job and with a claim intake |
+| NEW end-to-end spec | AC6 three times and AC7, through the real routes, ⛔ by inserting events. A fourth: the bank's date moves the lapse from over to within 90 days, the trustee allows the exception, → `approved` |
 | RLS / guards | Both guard functions refuse a change to each new column, as the OWNER; every CHECK with a NULL |
-| Admin | T1–T12; the form's lost answer, refused answer and double press; focus after each |
+| Admin | T1–T12 and the five lettered lines, each in its own state AND absent in the other (T6 / T6a, T8 / T8a, T9 / T9a); the trustee page shows the check's own day; an edited number sends a new `request_id`; the form's lost answer, refused answer and double press; focus after each |
 
 **Existing tests this story turns red (change on purpose, ⛔ loosen):** the words pinned in `apps/admin/tests/fee-bank-dates.test.tsx`, `membership-check.test.tsx` and `membership-check-bank-date-routes.spec.ts`; exact preview / audit shapes in `membership-check.spec.ts`; `fee-bank-date-choice.test.ts` (4.1's function); the contracts lockstep tests;
-`permissions.test.ts` and `roles.test.ts`; the writer fence (5.3); `claims-lapse-exception.test.ts`.
+`permissions.test.ts` and `roles.test.ts`; the writer fence (5.3); `nominee-name-no-comparison-fence.test.ts` (3.3); `claims-lapse-exception.test.ts`.
 
 **Mutants that must go RED:** `<` → `<=` on the bank date against the day of death; first instant instead of last; `+ 1` day dropped; `paymentOutranksLapse` used instead of DL2; the token stored only when the date helps (F6); the Submit-joiner's token check skipped; the lapse-event match dropped from the candidates; the candidates widened to every payment;
-the allowed-exception exclusion dropped; `same_person` dropped; the event append dropped; the intake key taken second.
+the allowed-exception exclusion dropped; `same_person` dropped; the event append dropped; the intake key taken second; the 90 days counted from the recorded lapse; the trustee page called without the record; `already_counted` answered as "saved"; the replay answered without comparing the number.
 
 ## Dev Notes
 
@@ -233,7 +252,7 @@ the allowed-exception exclusion dropped; `same_person` dropped; the event append
 - **Admin copy:** the words "receipt", "report" and "invoice" fail the microcopy gate in `apps/admin/src/**`, comments and test ids too. Hence "payment reference" and "fee was entered".
 - **After writing tests, run the package `tsc`:** vitest does not typecheck.
 - **An assertion after a savepoint rollback proves nothing:** assert the refusal's reason and keep a control that succeeds.
-- **Other open branches:** 13.6a and 13.9 touch none of these files. Row `6-41` will read the same check; no conflict yet.
+- **Other open branches (2026-12-29):** row `7-24` changes this story's files (F11). 7-21 holds migration `0264` and touches the catalog. 13.9 and 6.42 have landed: they changed the catalog, `audit-sink.ts` and the admin `client.ts`, none of this story's rules. 13.6a: none of these files. Row `6-41` will read the same check; no conflict yet.
 - **No library is added or upgraded**, so no version research was done.
 
 ### Files
@@ -261,4 +280,5 @@ the allowed-exception exclusion dropped; `same_person` dropped; the event append
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-29 | v1.1 | **Validated** by `bmad-create-story validate 6.39d`: 12 findings, all applied (BigDev, "yes"; option A for the 90 days). T8, T9 and T6 were untrue or at odds in some states (T5b, T6a, T8a, T9a added); a number entered before the lapse, or a reused request, no longer answers "saved"; DL2's 90 days count from the later lapse; AC8 allows the number in the member event; build after row `7-24`; who may enter a number, by state; the fence and the floor named; one payment per claim said; T11 in two places; numbers re-read. DL1–DL11 and the words still wait for Task 0.2. |
 | 2026-12-29 | v1.0 | Created by `bmad-create-story 6.39d`. DL1–DL11 and T1–T12 proposed; one Panel question (PQ1). Ultimate context engine analysis completed - comprehensive developer guide created. ⛔ Validated yet. |

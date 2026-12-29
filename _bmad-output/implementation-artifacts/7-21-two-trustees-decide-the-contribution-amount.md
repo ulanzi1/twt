@@ -272,6 +272,8 @@ R1 and R2: both do what their finding asked; P1 and D1 are what is left of R1's 
 
 **Browser pass of the fixes, later the same day** (it replaces "No browser pass of these fixes" above): the real page on the Vite dev server with every API answer stubbed, 12 legs, by mouse and by keyboard, in Chromium and WebKit: **48 of 48**. Control: the same script on the page before `f00033349` fails 44 of 48 (the four that pass are the "own approval" leg, which holds both ways). Not shown: the real API, a screen reader, a delivered code, a production build.
 
+**The second round's tests and the PRD line, reviewed later the same day** (it corrects "Each behaviour fix has a test that failed before it" above: several of the second round's changes had none). A reader who had not written them found four gaps in the tests and a missing condition in the PRD line; a second read of the repairs found five low points. All fixed (`b03d29786`). Each of 13 deliberate breaks of the page made a test fail. The last five low repairs were not read again by anyone else. `@twt/admin`: 3,821 tests pass.
+
 ## Dev Notes
 
 ### The table
@@ -572,3 +574,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-29.
 | 2026-12-29 | 2.3 | Rebased onto main `d13a64aab`: migration `0269`, catalog 83. Checks run again, green. Status unchanged: review. Not pushed. |
 | 2026-12-29 | 2.4 | Second code review (`bmad-code-review`, three layers over three parts): D1 and P1 to P8 fixed (`f00033349`), X17 added (`-723`); fix diff reviewed twice. Full checks green but for the `bank-parsers` time limits (334 of 334 alone). Status unchanged: review. Not pushed. |
 | 2026-12-29 | 2.5 | Browser pass of the review fixes: 48 of 48 in Chromium and WebKit, stubbed server answers; the page before the fixes fails 44. No code changed. Status unchanged: review. Not pushed. |
+| 2026-12-29 | 2.6 | Tests for the review's second-round changes, and PRD FR-15 relabelled (`b03d29786`). No product code changed. Status unchanged: review. |

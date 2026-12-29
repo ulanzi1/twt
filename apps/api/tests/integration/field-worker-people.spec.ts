@@ -32,6 +32,8 @@ function randomMobile(): string {
 }
 const randomCode = (): string => String(100000 + Math.floor(Math.random() * 900000));
 const PEOPLE = '/api/v1/field-worker/me/members';
+/** Story 13.6a — a line nobody was asked about, and which may not be (not joined, or nameless). */
+const noReach = { state: 'none', askedOn: null, mayAsk: false } as const;
 const ME = '/api/v1/field-worker/me';
 
 interface PersonSeed {
@@ -84,6 +86,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       // Story 13.6 (0246) — the patterns go first: replica mode disables their FK, and an orphan would feed a later sweep or queue read.
       await c.query('DELETE FROM field_worker_signals WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      await c.query('DELETE FROM field_worker_reach_checks WHERE pariwar_id::text = ANY($1)', [pariwars]); // Story 13.6a — before the lines it names (F12)
       await c.query('DELETE FROM field_workers WHERE pariwar_id::text = ANY($1)', [pariwars]);
       for (const table of [
         'member_contribution_ledger',
@@ -663,11 +666,11 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     // 13.3f — the checklist (DL2: after Submit terms / nominees / health ✓ without their rows; ⛔ the first contribution).
     const afterSubmit = { termsAccepted: true, workplaceGiven: false, designationGiven: false, nomineesGiven: true, healthFormFilled: true } as const;
     const nothing = { termsAccepted: false, workplaceGiven: false, designationGiven: false, nomineesGiven: false, healthFormFilled: false } as const;
-    expect(items[0]).toEqual({ attributionId: optional.attributionId, name: null, joinedOn: today, ...afterSubmit, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 30, removed: false });
+    expect(items[0]).toEqual({ attributionId: optional.attributionId, name: null, joinedOn: today, ...afterSubmit, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 30, removed: false, reach: noReach });
     // `joined` sits in `pending-fee` (the seed's default label) with a typed-in KYC ⇒ DL3 step 6 ("will enter the check at Submit").
-    expect(items[1]).toEqual({ attributionId: joined.attributionId, name: 'Ram Prasad', joinedOn: yesterday, ...afterSubmit, identity: 'waiting_for_check', fee: 'paid', feeDaysLeft: null, removed: false });
+    expect(items[1]).toEqual({ attributionId: joined.attributionId, name: 'Ram Prasad', joinedOn: yesterday, ...afterSubmit, identity: 'waiting_for_check', fee: 'paid', feeDaysLeft: null, removed: false, reach: { ...noReach, mayAsk: true } });
     // I5 — the stored name whole, display whitespace collapsed.
-    expect(items[2]).toEqual({ attributionId: named.attributionId, name: 'Sita Devi', joinedOn: null, ...nothing, identity: 'checked', fee: 'not_paid', feeDaysLeft: null, removed: false });
+    expect(items[2]).toEqual({ attributionId: named.attributionId, name: 'Sita Devi', joinedOn: null, ...nothing, identity: 'checked', fee: 'not_paid', feeDaysLeft: null, removed: false, reach: noReach });
     // `-564` Q1 B — erased after joining: listed, no name; 13.3f — Submit, identity, fee only.
     expect(items[3]).toEqual({
       attributionId: erasedJoined.attributionId,
@@ -682,6 +685,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       fee: 'not_paid_optional',
       feeDaysLeft: 30,
       removed: false,
+      reach: noReach,
     });
     expect(items[4]).toMatchObject({ attributionId: old.attributionId, name: null, joinedOn: null });
 
@@ -767,6 +771,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       fee: 'not_paid_optional',
       feeDaysLeft: 29,
       removed: false,
+      reach: { ...noReach, mayAsk: true }, // Story 13.6a — nor whether they may be asked about (`-580` T3)
     });
     // Counted: every line is a line (6), erased-after-joining included.
     expect((await call(ME, token)).body).toMatchObject({ counts: { usedCode: 6 } });
@@ -798,6 +803,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       fee: 'not_paid',
       feeDaysLeft: null,
       removed: false,
+      reach: noReach,
     });
     expect(byId.get(photos.attributionId)).toMatchObject({ identity: 'new_photos_needed', fee: 'not_paid_optional', feeDaysLeft: 20 });
     expect(byId.get(couldNot.attributionId)).toMatchObject({ identity: 'could_not_confirm', feeDaysLeft: 28 });
@@ -1004,5 +1010,153 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     const r = await call(PEOPLE, token);
     expect(r.status).toBe(403);
     expect(code(r)).toBe('field_worker.not_active');
+  });
+
+  // ── Story 13.6a — "Cannot reach this person" (AC1–AC5; Task 7.1, 7.1a, 7.2) ──────────────────────────────────────────────────────
+
+  const act = async (token: string | undefined, attributionId: string, which: 'ask' | 'withdraw', o: { key?: string | null; body?: string } = {}) => {
+    const key = o.key === undefined ? randomUUID() : o.key;
+    const res = await t.app.inject({
+      method: 'POST',
+      url: `${PEOPLE}/${attributionId}/reach-check${which === 'ask' ? '' : '/withdraw'}`,
+      payload: o.body ?? '{}',
+      headers: {
+        origin: 'http://localhost:3001',
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(key === null ? {} : { 'idempotency-key': key }),
+      },
+    });
+    return { status: res.statusCode, body: res.json() as Json, headers: res.headers as Record<string, unknown> };
+  };
+  /** Every line of either act, its `_rolled_back` twin included. */
+  const reachLines = async (pid: string) =>
+    (await t.pool.query<{ action: string }>("SELECT action FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'field_worker.reach_check%' ORDER BY seq", [pid])).rows.map((x) => x.action);
+  const checks = async (pid: string) =>
+    (await t.pool.query<{ check_id: string; status: string }>('SELECT check_id, status FROM field_worker_reach_checks WHERE pariwar_id = $1 ORDER BY asked_at', [pid])).rows;
+  const joinedToday = { type: 'member.joining_submitted', daysAgo: 1 } as const;
+
+  it('13.6a AC1 / AC3 / AC4 — ask ⇒ 201 and one open row, one line naming worker and check ids only; the list says so; the same key replays; take back ⇒ 200', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const who = await seedPerson(pid, { code: w.code, name: 'Sita Distinctive', state: 'lock-in', joined: joinedToday, enteredDaysAgo: 1 });
+    const token = await signIn(mobile);
+    const today = (await t.pool.query<{ d: string }>(`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0]!.d;
+    const key = randomUUID();
+    const asked = await act(token, who.attributionId.toUpperCase(), 'ask', { key });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    expect(asked.headers['cache-control']).toBe('no-store');
+    expect(asked.body).toEqual({ attributionId: who.attributionId, reach: { state: 'asked', askedOn: today, mayAsk: false } });
+    const again = await act(token, who.attributionId, 'ask', { key }); // the phone's "Try again" after an unknown outcome
+    expect([again.status, again.body]).toEqual([201, asked.body]);
+    const [row] = await checks(pid);
+    expect(await checks(pid)).toEqual([{ check_id: row!.check_id, status: 'open' }]);
+    const line = ((await call(PEOPLE, token)).body.items as Json[])[0]!;
+    expect(line['reach']).toEqual(asked.body['reach']);
+    expect(await auditRows(pid, 'field_worker.reach_check_asked')).toEqual([
+      { actor_id: await userOf(w.id), actor_role: 'field_worker', resource_locator: `field_worker/${w.id}/reach_check/${row!.check_id}`, response_status: 200 },
+    ]);
+    const back = await act(token, who.attributionId, 'withdraw');
+    expect([back.status, back.body]).toEqual([200, { attributionId: who.attributionId, reach: { state: 'none', askedOn: null, mayAsk: true } }]);
+    expect(await reachLines(pid)).toEqual(['field_worker.reach_check_asked', 'field_worker.reach_check_withdrawn']);
+    // I5 — the person is in no audit field of either act: not their name, their line's id, their member id or the code.
+    const all = (await t.pool.query<{ j: string }>("SELECT to_jsonb(a)::text AS j FROM audit_log_entries a WHERE pariwar_id = $1 AND action LIKE 'field_worker.reach_check%'", [pid])).rows.map((x) => x.j).join();
+    for (const banned of ['Distinctive', who.attributionId, who.memberId, `"${w.code}"`]) expect(all, banned).not.toContain(banned);
+  });
+
+  it('13.6a AC2 / AC3 — every refusal after the guard: its status and code, ⛔ row, ⛔ line of this act (`_rolled_back` included); an accepted control at the end', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const other = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const w2 = await seedWorker(pid, randomMobile());
+    const person = (o: Partial<PersonSeed> = {}, p = pid) => seedPerson(p, { code: w.code, name: 'Ram', state: 'lock-in', joined: joinedToday, enteredDaysAgo: 1, ...o });
+    const theirs = await person({ code: w2.code });
+    const foreign = await person({}, other);
+    const erasedBefore = await seedPerson(pid, { code: w.code, name: 'Gone' });
+    await erase(pid, erasedBefore.memberId);
+    const disowned = await person();
+    await t.pool.query('INSERT INTO member_attribution_disowned (attribution_id, pariwar_id) VALUES ($1, $2)', [disowned.attributionId, pid]);
+    const notJoined = await seedPerson(pid, { code: w.code, name: 'Not Yet' });
+    const old = await person({ joined: { type: 'member.joining_submitted', daysAgo: 130 }, enteredDaysAgo: 130 });
+    const removed = await person({ terminated: true });
+    const erased = await person();
+    await erase(pid, erased.memberId);
+    const ok = await person();
+    const token = await signIn(mobile);
+    const bodies = new Set<string>();
+    for (const [name, id, which, status, wanted, o] of [
+      ['a body with a key in it', ok.attributionId, 'ask', 400, 'request.validation', { body: '{"reason":"moved"}' }],
+      ['not a uuid', 'abc', 'ask', 400, 'request.validation', {}],
+      ['no key', ok.attributionId, 'ask', 400, 'field_worker.idempotency_key_required', { key: null }],
+      ['unknown', randomUUID(), 'ask', 404, 'field_worker.person_not_found', {}],
+      ['another worker’s', theirs.attributionId, 'ask', 404, 'field_worker.person_not_found', {}],
+      ['another Pariwar’s', foreign.attributionId, 'ask', 404, 'field_worker.person_not_found', {}],
+      ['erased before Submit', erasedBefore.attributionId, 'ask', 404, 'field_worker.person_not_found', {}],
+      ['disowned the worker', disowned.attributionId, 'ask', 404, 'field_worker.person_not_found', {}],
+      ['disowned, taking back', disowned.attributionId, 'withdraw', 404, 'field_worker.person_not_found', {}],
+      ['not joined', notJoined.attributionId, 'ask', 409, 'field_worker.reach_check_not_allowed', {}],
+      ['the name has gone', old.attributionId, 'ask', 409, 'field_worker.reach_check_not_allowed', {}],
+      ['the name has gone, taking back', old.attributionId, 'withdraw', 409, 'field_worker.reach_check_not_allowed', {}],
+      ['removed by the Trust', removed.attributionId, 'ask', 409, 'field_worker.reach_check_not_allowed', {}],
+      ['erased', erased.attributionId, 'ask', 409, 'field_worker.reach_check_not_allowed', {}],
+      ['never asked, taking back', ok.attributionId, 'withdraw', 409, 'field_worker.reach_check_already_closed', {}],
+    ] as const) {
+      const r = await act(token, id, which, o);
+      expect([r.status, code(r)], name).toEqual([status, wanted]);
+      if (status === 404) bodies.add(JSON.stringify({ ...(r.body['error'] as Json), request_id: null, requestId: null }));
+    }
+    expect(bodies.size).toBe(1); // ONE body for everyone who is not theirs — no oracle
+    expect(await checks(pid)).toEqual([]);
+    expect(await reachLines(pid)).toEqual([]);
+    expect((await act(token, ok.attributionId, 'ask')).status).toBe(201);
+    const open = await act(token, ok.attributionId, 'ask');
+    expect([open.status, code(open)]).toEqual([409, 'field_worker.reach_check_already_open']);
+    expect(await reachLines(pid)).toEqual(['field_worker.reach_check_asked']);
+  });
+
+  it('13.6a AC2 — the 26th while 25 names show ⇒ 422, ⛔ line; one of the 25 erased ⇒ accepted; no token ⇒ 401; suspended ⇒ 403; the switch off ⇒ 404 before the key is asked for', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const people: { memberId: string; attributionId: string }[] = [];
+    for (let i = 0; i < 26; i++) people.push(await seedPerson(pid, { code: w.code, name: `P ${i}`, state: 'lock-in', joined: joinedToday, enteredDaysAgo: 1 }));
+    await t.pool.query(`INSERT INTO field_worker_reach_checks (pariwar_id, field_worker_id, attribution_id) SELECT $1, $2, unnest($3::uuid[])`, [pid, w.id, people.slice(0, 25).map((x) => x.attributionId)]);
+    const token = await signIn(mobile);
+    const full = await act(token, people[25]!.attributionId, 'ask');
+    expect([full.status, code(full)]).toEqual([422, 'field_worker.reach_check_limit']);
+    expect(await reachLines(pid)).toEqual([]);
+    await erase(pid, people[0]!.memberId);
+    expect((await act(token, people[25]!.attributionId, 'ask')).status).toBe(201);
+    expect((await act(undefined, people[25]!.attributionId, 'withdraw')).status).toBe(401);
+    await setWorkerState(pid, w.id, 'suspended');
+    const suspended = await act(token, people[25]!.attributionId, 'withdraw');
+    expect([suspended.status, code(suspended)]).toEqual([403, 'field_worker.not_active']);
+
+    const offPid = await freshPariwar({ list: 'off' });
+    const m2 = randomMobile();
+    const w2 = await seedWorker(offPid, m2);
+    const theirs = await seedPerson(offPid, { code: w2.code, name: 'P', state: 'lock-in', joined: joinedToday });
+    const offToken = await signIn(m2);
+    for (const which of ['ask', 'withdraw'] as const) {
+      const off = await act(offToken, theirs.attributionId, which, { key: null });
+      expect([off.status, code(off)], which).toEqual([404, 'field_worker.people_unavailable']);
+    }
+    expect(await checks(offPid)).toEqual([]);
+  });
+
+  it('13.6a I3 — on the wire a nameless line carries no trace: the window closed over an open check; an erasure that races the read, whose name comes back `null` only after the decrypt', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const old = await seedPerson(pid, { code: w.code, name: 'Old', state: 'lock-in', joined: { type: 'member.joining_submitted', daysAgo: 130 }, enteredDaysAgo: 130 });
+    // The race, as the read meets it: the state still says joined, the stored name is already the erasure's.
+    const racing = await seedPerson(pid, { code: w.code, name: '[anonymized]', state: 'lock-in', joined: joinedToday, enteredDaysAgo: 1 });
+    const named = await seedPerson(pid, { code: w.code, name: 'Named', state: 'lock-in', joined: joinedToday, enteredDaysAgo: 1 });
+    await t.pool.query(`INSERT INTO field_worker_reach_checks (pariwar_id, field_worker_id, attribution_id) SELECT $1, $2, unnest($3::uuid[])`, [pid, w.id, [old, racing, named].map((x) => x.attributionId)]);
+    const byId = new Map(((await call(PEOPLE, await signIn(mobile))).body.items as Json[]).map((i) => [i['attributionId'], i]));
+    for (const x of [old, racing]) expect(byId.get(x.attributionId)).toMatchObject({ name: null, reach: noReach });
+    expect(byId.get(named.attributionId)).toMatchObject({ name: 'Named', reach: { state: 'asked', mayAsk: false } }); // CONTROL
   });
 });

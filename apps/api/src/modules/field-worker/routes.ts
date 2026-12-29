@@ -109,6 +109,16 @@ import {
   FieldWorkerSignalsParams,
   FieldWorkerSignalsQuery,
 } from '@twt/contracts';
+import {
+  FieldWorkerReachCheckCloseBody,
+  FieldWorkerReachCheckCloseResult,
+  FieldWorkerReachCheckMobile,
+  FieldWorkerReachCheckParams,
+  FieldWorkerReachChecksCount,
+  FieldWorkerReachChecksCountQuery,
+  FieldWorkerReachChecksPage,
+  FieldWorkerReachChecksQuery,
+} from '@twt/contracts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -164,6 +174,12 @@ import {
 } from './move-request-handlers.js';
 import { createFieldWorkerNoticeHandlers } from './notice-handlers.js';
 import { FIELD_WORKER_READ_CODE_KEY, FIELD_WORKER_VIEW_KEY, createFieldWorkerReadHandlers } from './read-handlers.js';
+import {
+  FIELD_WORKER_CLOSE_REACH_CHECK_KEY,
+  FIELD_WORKER_READ_REACH_CHECKS_KEY,
+  MEMBER_REVEAL_MOBILE_FOR_REACH_CHECK_KEY,
+  createFieldWorkerReachCheckHandlers,
+} from './reach-check-handlers.js';
 import { FIELD_WORKER_READ_SIGNALS_KEY, FIELD_WORKER_REVIEW_SIGNAL_KEY, createFieldWorkerSignalHandlers } from './signal-handlers.js';
 
 const TAG = 'field-workers';
@@ -458,6 +474,51 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
       preHandler: perWorker(FIELD_WORKER_REVIEW_SIGNAL_KEY),
     },
     signals.review,
+  );
+
+  // ── Story 13.6a — the people a worker says they cannot reach (AC6–AC8, AC11; `-722` Q1 B, Q2 A). The STATIC segments `reach-checks` and
+  // `reach-checks/count` sit here with the others, BEFORE `/:fieldWorkerId`, through the EXISTING list gate; the answer and the number are gated at the
+  // worker's CURRENT district. A FRESH preHandler array per route. ──
+  const reachChecks = createFieldWorkerReachCheckHandlers(deps);
+  const readReachChecks = () => [
+    session,
+    scope,
+    requirePermissionHook(deps, FIELD_WORKER_READ_REACH_CHECKS_KEY, { resolveDimension: listGateDimension, resolveValue: listGateValue }),
+  ];
+  r.get(
+    '/api/v1/p/:pariwarId/field-workers/reach-checks',
+    {
+      schema: { params: PariwarParam, querystring: FieldWorkerReachChecksQuery, response: { 200: FieldWorkerReachChecksPage }, tags: [TAG] },
+      config: { rateLimit: limits.read },
+      preHandler: readReachChecks(),
+    },
+    reachChecks.list,
+  );
+  r.get(
+    '/api/v1/p/:pariwarId/field-workers/reach-checks/count',
+    {
+      schema: { params: PariwarParam, querystring: FieldWorkerReachChecksCountQuery, response: { 200: FieldWorkerReachChecksCount }, tags: [TAG] },
+      config: { rateLimit: limits.read },
+      preHandler: readReachChecks(),
+    },
+    reachChecks.count,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/field-workers/:fieldWorkerId/reach-checks/:checkId/close',
+    {
+      schema: { params: FieldWorkerReachCheckParams, body: FieldWorkerReachCheckCloseBody, response: { 200: FieldWorkerReachCheckCloseResult }, tags: [TAG] },
+      preHandler: perWorker(FIELD_WORKER_CLOSE_REACH_CHECK_KEY),
+    },
+    reachChecks.close,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/field-workers/:fieldWorkerId/reach-checks/:checkId/mobile',
+    {
+      schema: { params: FieldWorkerReachCheckParams, response: { 200: FieldWorkerReachCheckMobile }, tags: [TAG] },
+      config: { rateLimit: limits.write },
+      preHandler: perWorker(MEMBER_REVEAL_MOBILE_FOR_REACH_CHECK_KEY),
+    },
+    reachChecks.mobile,
   );
 
   r.get(

@@ -126,6 +126,26 @@ export function mapFieldWorkerError(err: unknown): never {
   if (err instanceof fieldWorker.FieldWorkerSignalAlreadyReviewedError) {
     throw new ApiError(409, 'field_worker.signal_already_reviewed', 'This pattern has already been reviewed — reload to see what was recorded');
   }
+  // Story 13.6a — "Cannot reach this person" (the worker's two acts: AC2, AC3) and the officers' answer and number (AC8, AC11). ⛔ A person, a name or a
+  // code in any of them (I5); the worker's `not_active` is their own app's row (`field-worker-self/reach-checks.ts`).
+  if (err instanceof fieldWorker.FieldWorkerReachPersonNotFoundError) {
+    throw new ApiError(404, 'field_worker.person_not_found', 'This person was not found among your people');
+  }
+  if (err instanceof fieldWorker.FieldWorkerReachCheckNotAllowedError) {
+    throw new ApiError(409, 'field_worker.reach_check_not_allowed', 'This cannot be done for this person');
+  }
+  if (err instanceof fieldWorker.FieldWorkerReachCheckAlreadyOpenError) {
+    throw new ApiError(409, 'field_worker.reach_check_already_open', 'The Trust has already been told, and has not looked yet');
+  }
+  if (err instanceof fieldWorker.FieldWorkerReachCheckLimitError) {
+    throw new ApiError(422, 'field_worker.reach_check_limit', 'Too many people are still being looked into — please wait');
+  }
+  if (err instanceof fieldWorker.FieldWorkerReachCheckAlreadyClosedError) {
+    throw new ApiError(409, 'field_worker.reach_check_already_closed', 'This is no longer open — reload the list');
+  }
+  if (err instanceof fieldWorker.FieldWorkerReachCheckNotFoundError) {
+    throw new ApiError(404, 'field_worker.reach_check_not_found', 'This was not found on the list');
+  }
   if (err instanceof fieldWorker.FieldWorkerAuthorizationStaleError) {
     // A business race (a concurrent move), ⛔ the 500 of a programming error (QE5 guard 3c).
     throw new ApiError(409, 'field_worker.authorization_stale', 'The field worker was moved meanwhile — reload and try again');

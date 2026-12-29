@@ -75,8 +75,8 @@ class BroughtInMemberNameUnreadableError extends Error {
   }
 }
 
-/** Map this module's errors, then the field-worker table's; rethrow anything else unchanged. ⛔ Returns. */
-function mapBroughtInError(err: unknown): never {
+/** Map this module's errors, then the field-worker table's; rethrow anything else unchanged. ⛔ Returns. Exported for Story 13.6a's list. */
+export function mapMemberNameError(err: unknown): never {
   if (err instanceof BroughtInMemberNameServiceUnavailableError) {
     throw new ApiError(503, 'field_worker.decrypt_unavailable', 'The names cannot be read just now — please try again shortly');
   }
@@ -129,6 +129,22 @@ function wireCounts(c: {
 function displayName(stored: string): string | null {
   if (stored === memberDomain.ANONYMIZED_SENTINEL) return null;
   return stored.trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * A MEMBER's stored name, whole — `null` with none, or for one who was erased. Classified the KYC way; its failures are `mapMemberNameError`'s. `enc` is the
+ * `withKmsOutageClassification` wrapper. Extracted for its second reader (Story 13.6a's list) — one rule for a member's name on the officers' pages.
+ */
+export async function readMemberName(ciphertext: string | null, pariwarId: string, enc: ReturnType<typeof withKmsOutageClassification>): Promise<string | null> {
+  if (ciphertext === null) return null;
+  let stored: string;
+  try {
+    stored = await encryption.decryptKycField(ciphertext, pariwarId, enc);
+  } catch (e) {
+    if (e instanceof KmsOutageError) throw new BroughtInMemberNameServiceUnavailableError('key service unavailable', { cause: e });
+    throw new BroughtInMemberNameUnreadableError(e instanceof Error ? e.name : 'unknown');
+  }
+  return displayName(stored);
 }
 
 export function createFieldWorkerBroughtInHandlers(deps: AppDeps) {
@@ -184,7 +200,7 @@ export function createFieldWorkerBroughtInHandlers(deps: AppDeps) {
       });
       return reply.header('Cache-Control', 'no-store').send(out);
     } catch (err) {
-      return mapBroughtInError(err);
+      return mapMemberNameError(err);
     }
   }
 
@@ -224,17 +240,7 @@ export function createFieldWorkerBroughtInHandlers(deps: AppDeps) {
         },
         mutate: async (): Promise<FieldWorkerBroughtInMembersPage> => {
           const workerName = await decryptFieldWorkerField(page.fieldWorkerNameCiphertext, pariwarId, deps.encryption);
-          const names = await mapWithConcurrency(page.lines, DIRECTORY_DECRYPT_CONCURRENCY, async (l) => {
-            if (l.nameCiphertext === null) return null;
-            let stored: string;
-            try {
-              stored = await encryption.decryptKycField(l.nameCiphertext, pariwarId, enc);
-            } catch (e) {
-              if (e instanceof KmsOutageError) throw new BroughtInMemberNameServiceUnavailableError('key service unavailable', { cause: e });
-              throw new BroughtInMemberNameUnreadableError(e instanceof Error ? e.name : 'unknown');
-            }
-            return displayName(stored);
-          });
+          const names = await mapWithConcurrency(page.lines, DIRECTORY_DECRYPT_CONCURRENCY, (l) => readMemberName(l.nameCiphertext, pariwarId, enc));
           return {
             field_worker_name: workerName,
             field_worker_code: page.fieldWorkerCode,
@@ -257,7 +263,7 @@ export function createFieldWorkerBroughtInHandlers(deps: AppDeps) {
       });
       return reply.header('Cache-Control', 'no-store').send(out);
     } catch (err) {
-      return mapBroughtInError(err);
+      return mapMemberNameError(err);
     }
   }
 
@@ -293,7 +299,7 @@ export function createFieldWorkerBroughtInHandlers(deps: AppDeps) {
       });
       return reply.header('Cache-Control', 'no-store').send(out);
     } catch (err) {
-      return mapBroughtInError(err);
+      return mapMemberNameError(err);
     }
   }
 

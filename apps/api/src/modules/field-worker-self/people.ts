@@ -168,6 +168,12 @@ export function createPeopleHandler(deps: AppDeps) {
               fee: l.fee,
               feeDaysLeft: l.feeDaysLeft,
               removed: l.removed,
+              // Story 13.6a — mapped by hand; ⛔ what the officer found. The domain already empties it on a nameless line (I3); the second half is for the
+              // erasure that races this read, whose name comes back `null` only here, after the decrypt.
+              reach:
+                (names[n] ?? null) === null
+                  ? { state: 'none' as const, askedOn: null, mayAsk: false }
+                  : { state: l.reach.state, askedOn: l.reach.askedOn, mayAsk: l.reach.mayAsk },
             })),
             nextCursor: page.nextCursor,
           };

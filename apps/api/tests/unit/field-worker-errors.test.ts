@@ -227,3 +227,24 @@ describe('mapFieldWorkerError — Story 13.1f, the undo, the appeal and the link
     expect(err.message).not.toContain(FW);
   });
 });
+
+// Story 13.6a (Task 3.4; AC2, AC3, AC8, AC11) — the worker's two acts and the officers' answer and number. The messages carry ⛔ a person (I5).
+describe('mapFieldWorkerError — "Cannot reach this person"', () => {
+  it.each([
+    ['not theirs', new fieldWorker.FieldWorkerReachPersonNotFoundError(), 404, 'field_worker.person_not_found'],
+    ['may not be marked', new fieldWorker.FieldWorkerReachCheckNotAllowedError(), 409, 'field_worker.reach_check_not_allowed'],
+    ['already open', new fieldWorker.FieldWorkerReachCheckAlreadyOpenError(), 409, 'field_worker.reach_check_already_open'],
+    ['the limit', new fieldWorker.FieldWorkerReachCheckLimitError(25), 422, 'field_worker.reach_check_limit'],
+    ['already closed', new fieldWorker.FieldWorkerReachCheckAlreadyClosedError(), 409, 'field_worker.reach_check_already_closed'],
+    ['not on the list', new fieldWorker.FieldWorkerReachCheckNotFoundError(FW), 404, 'field_worker.reach_check_not_found'],
+  ])('%s ⇒ its status and code; ⛔ an id in the message', (_n, err, status, code) => {
+    const e = mapped(err);
+    expect([e.statusCode, e.code]).toEqual([status, code]);
+    expect(e.message).not.toContain(FW);
+  });
+
+  it('the worker’s "not active" is ⛔ mapped here: the worker’s own route answers it with the app’s neutral line', () => {
+    const err = new fieldWorker.FieldWorkerReachWorkerNotActiveError(FW);
+    expect(thrown(err)).toBe(err);
+  });
+});

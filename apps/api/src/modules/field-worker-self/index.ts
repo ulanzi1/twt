@@ -33,6 +33,7 @@ import { createPeopleHandler } from './people.js';
 import { nextVisitsOrNull } from './next-visits.js';
 import { peopleCountsOrNull } from './people-counts.js';
 import { peopleListOnOrClosed } from './people-switch.js';
+import { registerFieldWorkerReachCheckRoutes } from './reach-checks.js';
 import { registerFieldWorkerRegistrationRoutes, registrationsOpenIn } from './registrations.js';
 import { registerFieldWorkerVisitRoutes } from './visits.js';
 
@@ -95,6 +96,8 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
 
   // Story 13.3c — the worker's own visit plan (five routes, `field_worker.self_plan`).
   registerFieldWorkerVisitRoutes(app, deps);
+  // Story 13.6a — "Cannot reach this person", and taking it back (`field_worker.self_ask_reach_check`).
+  registerFieldWorkerReachCheckRoutes(app, deps);
   // Story 13.9 — the registrations the worker starts for people (`field_worker.self_register`).
   registerFieldWorkerRegistrationRoutes(app, deps);
 }

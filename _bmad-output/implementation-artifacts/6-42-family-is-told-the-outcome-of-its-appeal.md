@@ -275,7 +275,8 @@ Claim texts live in `apps/jobs/src/scheduler/` with a sibling template registry 
 
 - 2026-12-29 (create-story): story written from the code and the rulings; no test run.
 - 2026-12-29 (validate): checked against the code, the rulings and the other branches; no test run.
-- 2026-12-29 (dev, Task 0): stacked on 13.9's tip `46cbe454b` (PR #437 open). BigDev's answers are `2026-12-29-711` (DL1–DL15 as proposed, DL7's gap to `deferred-work.md`, PQ2's A and PQ1's B as the interim, the text waits for Row 69 and row `6-41`). The Panel note is `trustee-panel-routing-note-2026-12-29-6-42-who-gets-the-answer-text.md`, SENT from `ec22c0ba1`, ⛔ ruled.
+- 2026-12-29 (dev, Task 0): stacked on 13.9's tip `46cbe454b` (PR #437 open). BigDev's answers are `2026-12-29-711` (DL1–DL15 as proposed, DL7's gap to `deferred-work.md`, PQ2's A and PQ1's B as the interim, the text waits for Row 69 and row `6-41`). The Panel note is `trustee-panel-routing-note-2026-12-29-6-42-who-gets-the-answer-text.md`, SENT from `ec22c0ba1`.
+- 2026-12-29 (dev): the Panel RULED that note the same day, `2026-12-29-712` (Trustee-ratified, DR + KB): PQ1 = **B**, PQ2 = **A**. Both are what DL5 and DL6 build; no question is open.
 
 ### File List
 

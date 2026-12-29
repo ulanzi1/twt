@@ -55,7 +55,7 @@ The Panel allowed it on 29 December (`-722` Q2 A): AC11.
 | PQ1 | Which officers see the list and record the answer | **B:** the Pariwar Admin, the Super Admin, AND the District Admins of the WORKER's current district. The three keys are confirmed. Widens `-522` F3 A for this list only |
 | PQ2 | May that officer see the person's full number | **A:** yes, one press at a time, each recorded, only while the question is open (AC11) |
 | PQ3 | What the worker is told after the officer looked | **A:** *"The Trust has looked into this."*, ⛔ what was found |
-| PQ4 | Is the person told; is it in their data download | **A:** no message; the download shows the date and whether the Trust reached them, ⛔ the worker's name. ⚠ Where it is built: Task 0.6, OPEN |
+| PQ4 | Is the person told; is it in their data download | **A:** no message; the download shows the date and whether the Trust reached them, ⛔ the worker's name. Built here: AC12 |
 | PQ5 | Does an unreachable person ever stop counting for the worker (FR-53's second half) | **A:** never. That half of FR-53 will not be built |
 | QE1–QE8 | How it is built | all A |
 
@@ -128,10 +128,13 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
    `events_log` stream are byte-identical (live test). (b) A source fence pins the EXACT files under `apps/*/src` and `packages/*/src` that name the store, and fails any under
    `payment/`, `attribution-code/`, `pool/`, `validity-cache/`, `member/`, commission or signup code — so Story 13.5 cannot read it.
 10. **AC10 — governance.** The author-commit is committed ALONE before code; the Panel note ALONE; roster Row 83 `field-worker-reach-checks-live`: **(a)** PQ1–PQ5 answered (done) and every
-    build they need has a row (Task 0.6); **(b)** the keys confirmed (done); **(c)** Row 64's legs for `13-3b` met (the same switch shows the list). No jobs login, no Row 26 line: this story has ⛔ sweep.
+    build they need has a row (done: this one); **(b)** the keys confirmed (done); **(c)** Row 64's legs for `13-3b` met (the same switch shows the list). ⛔ sweep, but the data download runs on the jobs login: a dated line at Row 26 when Task 6a is built.
 11. **AC11 (PQ2 A) — the number, one press at a time.** `POST …/field-workers/:fieldWorkerId/reach-checks/:checkId/mobile`, gated as AC8, with its own key `member.reveal_mobile_for_reach_check` returns the
     full number only while the check is `open` AND listed (AC7, re-judged under `lockAndReadDeathReport`). The audit line is PERSISTED before the number is returned
     (cannot be written ⇒ 503, ⛔ number), names actor, member and time, ⛔ the number. Copy the identity check's reveal (F8), ⛔ its key.
+12. **AC12 (PQ4 A) — the person's data download.** `profile.json` gains ONE required key, `reachChecks`: a list, oldest first, of every check about the member, each strict
+    `{ askedOn: day, answer: 'reached' | 'not_reached' | 'closed_other' | 'not_yet' | 'taken_back', answeredOn: day | null }` (IST days; `answeredOn` only with one of the three officer answers). An open check is
+    `not_yet`; one the worker took back is `taken_back`, because the Trust still holds it. ⛔ The worker's name, id or code; ⛔ the officer's name or id; ⛔ that the number was shown. Empty when there is none.
 
 ## Invariants
 
@@ -153,13 +156,13 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
   - [x] 0.3 (`2026-12-29-721`) Author-commit, ALONE. It names the FR-53 variance (the "disable attribution" arm ⛔ built).
   - [x] 0.4 (SENT and RULED 2026-12-29, `-722`) The Panel note from `trustee-panel-routing-note-TEMPLATE.md` (PQ1–PQ5), ALONE. BigDev sends it. ⛔ record it as sent before they say so.
   - [x] 0.5 (Row 83; `13.6a-D1`–`D5`) Records: the roster row; a dated line on Row 64 and Row 48 (i); epics 13.6a and PRD FR-53 annotations (⛔ rewrite); a `deferred-work.md` item per thing left (below).
-  - [ ] 0.6 ⭐ OPEN, BigDev's: is PQ4 A (the line in the person's data download) built in this story, or in a row of its own? Row 83 (a) waits on it.
+  - [x] 0.6 PQ4 A is built HERE (BigDev, *"A"*, 2026-12-29; `-721` dated line): AC12, Task 6a.
 - [ ] **Task 1 — the store (AC1, AC3, AC8; I6)**
   - [ ] 1.1 Migration (hand-written, ⛔ `db:generate`): `UNIQUE (pariwar_id, attribution_id)` on `member_attribution`, then `field_worker_reach_checks` — `check_id` uuid PK, `pariwar_id`,
         `field_worker_id`, `attribution_id`, `status` text (`open|withdrawn|checked`), `asked_at` default `clock_timestamp()`, `withdrawn_at`, `checked_at`, `checked_by`, `checked_by_display`, `outcome` text.
         Two COMPOSITE FKs led by `pariwar_id` (a single-column FK check bypasses RLS), `ON DELETE NO ACTION`. CHECKs: the tuples; the column shape per status. Partial UNIQUE
         `(pariwar_id, attribution_id) WHERE status = 'open'`. Index `(pariwar_id, status, asked_at DESC, check_id DESC)` and `(pariwar_id, attribution_id, asked_at DESC)`.
-        Guard trigger from **0247's** body (⛔ 0246's), clock rule included; no-delete and no-truncate triggers. GRANT SELECT, INSERT, UPDATE to `twt_app`; ENABLE + FORCE RLS; three policies.
+        Guard trigger from **0247's** body (⛔ 0246's), clock rule included; no-delete and no-truncate triggers. GRANT SELECT, INSERT, UPDATE to `twt_app` and SELECT to `twt_service` (Task 6a); ENABLE + FORCE RLS; three policies.
         ⭐ Every stamp (`asked_at`, `withdrawn_at`, `checked_at`) is `clock_timestamp()`, and the clock rule compares with `clock_timestamp()`, ⛔ 0247's `now()` (F15).
   - [ ] 1.2 `schema/field_worker_reach_checks.ts`, `policies/field-worker-reach-checks-rls.ts`, both barrels; the policy-regression spec beside the 13.6 one.
 - [ ] **Task 2 — the domain (AC2, AC4, AC6–AC8; I3)**
@@ -189,6 +192,10 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
 - [ ] **Task 5 — the officer's page (AC6–AC8)**: `ReachChecksPage.tsx`, its route, `client.ts` / `hooks.ts` (`gcTime: 0`, ⛔ focus refetch), the `DistrictPicker` as on `SignalsPage.tsx`, `FieldWorkerNav` (the link is shown to ALL officers; ask for its count ONLY after the patterns count
       has succeeded, which means a Pariwar-level reader; a District Admin sees the plain link, because a refused count would write an `authz.denied` line on every page they open), `i18n-en.ts`.
 - [ ] **Task 6 — the number (AC11; ruled, `-722` Q2 A).** The death lock FIRST (F8), then the worker's row `FOR SHARE` and its district, then the check: open and listed. The key joins Task 2.4's bump, held by the same officers.
+- [ ] **Task 6a — the data download (AC12).** `readMemberReachChecks` in `data-export/assemble.ts`, its own function like `readMemberDesignations`, by the member's `attribution_id`; the key in `ProfileSection` (`contracts/src/data-export/data-export.ts`) in the
+      SAME change (strict: one without the other fails every export); `EXPORT_SCHEMA_VERSION` stays 1, as for `designations` and `inviteLink`. The migration (Task 1.1) also GRANTs SELECT to `twt_service`, which runs
+      the export. Add `data-export/assemble.ts` to AC9 (b)'s pinned files. Tests: the shape of `member-designations.spec.ts`, its jobs-login leg included (exactly this read as `twt_service`); all five answers; a planted
+      worker's and officer's name found nowhere in the file. Fixtures in `apps/jobs/tests/data-export.test.ts` and the contracts tests need the new key.
 - [ ] **Task 7 — tests and passes**
   - [ ] 7.1 Live: every AC2 refusal writes nothing; two concurrent asks for one person ⇒ one row; the 26th ask; close racing take-back; another worker's and another Pariwar's line (as `twt_app`, ⛔ superuser: RLS
         proves nothing there); name window at 4 months ± 1 day; AC7 with each of the three facts, each PAIRED with a listed control; AC9 (a).
@@ -224,7 +231,7 @@ who cannot be reached; ⛔ conflict. The privacy policy (EN) does not name field
   the classification, ⛔ the whole locked form.
 - **F10 — cursor.** `encodeFieldWorkerCursor` (as 13.6 re-keyed it) fits; carry the exact `asked_at::text`, ⛔ a JS `Date` (it drops microseconds).
 - **F11 — erasure and download.** `anonymizeMember` keeps `member_attribution`, so a check survives an erasure as ids and dates with no name: nothing to scrub. Add one line to the header lists of `anonymize.ts` and
-  `data-export/assemble.ts` saying so and naming PQ4. PQ4 is ruled A, so the download gains a line (where: Task 0.6); its contract is strict, so the key and the contract go in one change.
+  `data-export/assemble.ts` saying so and naming `-722` Q4 A (AC12).
 - **F12 — test teardown.** Specs run teardown with `session_replication_role = 'replica'`, so cascades do not fire: any spec that creates a check must delete it by Pariwar, before `member_attribution`.
 
 - **F13 — a person who disowned the worker (Story 13.9, `-709` Q12 A).** *"This wasn't me"* after Continue writes `member_attribution_disowned`; the worker's list and counts and the officers' "Members brought in"
@@ -300,3 +307,4 @@ say "check" or "ask", never "report".
 | v1.3 | 2026-12-29 | The Panel note is SENT (BigDev: *"note sent"*), ⛔ ruled. Task 0 is done; the build can start on the defaults. |
 | v1.4 | 2026-12-29 | The Hindi of the worker's screens is approved by BigDev: "है" added to `reach_ask`, `reach_asked` and `reach_take_back`, new words for `reach_limit`, the rest as drafted. |
 | v1.5 | 2026-12-29 | The Panel RULED (`2026-12-29-722`: Q1 B, Q2 A, Q3 A, Q4 A, Q5 A). District Admins of the worker's district also look: AC6, AC8, AC11 and Tasks 2.4, 3.3, 5, 6 amended, Task 3.5 folded in, 7.1b added. The number is built here. FR-53's credit arm is ruled out. OPEN: Task 0.6 (where PQ4 A is built). |
+| v1.6 | 2026-12-29 | PQ4 A is built in this story (BigDev, *"A"*): AC12 and Task 6a added, the jobs login's read grant, AC10's "no jobs login" corrected. Task 0 has nothing open. |

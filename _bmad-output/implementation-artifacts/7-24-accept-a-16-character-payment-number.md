@@ -4,7 +4,7 @@ baseline_commit: 3dc7b5ffe
 
 # Story 7.24: Accept a 16-character payment number `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 <!--
 v1.0 (2026-12-29) - CREATED by bmad-create-story 7.24 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-24-16-character-number,
@@ -211,7 +211,7 @@ confirms a case on a line with a 16-character number records the LINE's number, 
 - [x] **Task 10 - Records.** FR-28 in `prds/prd-TWT-2026-05-22/prd.md`, `epics.md` (its line and Story 7.24) and `ux-design-specification.md` (its *UTR self-attest* step also says that
       the box is the only thing on the screen after the UPI app: DL4 changes that); ADR-0033 addendum; `staff-bank-statement-list.md` if a word
       changes; `deferred-work.md`; the ledger. Row 81 (j) gets its MET line only at landing.
-- [x] **Task 11 - Full checks** (green 2026-12-29), then a PR (⏳ not opened: BigDev, "do not open PR"; nothing is pushed): `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on :5433.
+- [x] **Task 11 - Full checks** (green 2026-12-29), then a PR (⏳ not opened: BigDev, "do not open PR"; nothing is pushed. Opened and landed later the same day: PR #439): `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on :5433.
 
 ### Review Findings
 
@@ -419,3 +419,4 @@ Claude Opus 5.6 (claude-opus-5-6)
 | 2026-12-29 | 1.2 | DL1 to DL6 answered, all A, W1 to W5 as written (`2026-12-29-713`). |
 | 2026-12-29 | 2.0 | Built: Tasks 0 to 11. One rule and one saved form; the reader `table@2`; the number box for everyone who can pay; the fee screens say what is wrong. Emulator, browsers, all 16 real samples and the full checks done. Status review; no PR opened. |
 | 2026-12-29 | 2.1 | Code review: a bank's id is no longer saved on a NEFT or UPI line; two doors got tests; one UX paragraph. AC7 has one accepted exception (a PDF goes to staff). Two PDF fixes tried and taken out. Status stays review until landed. |
+| 2026-12-29 | 2.2 | LANDED on `main` by fast-forward (PR #439, `f0a37611a..0d429b347`, `scripts/land.sh 439`): `review` -> `done`. PR run `52512538213` 53/53 on attempt 1; `main`'s run `52515320535` 53/53 on attempt 1. Every "not pushed" line above is as written then. Row 81 (j) met. |

@@ -5354,6 +5354,8 @@ So that opening a family's bank statement cannot harm the Trust's computers.
 ### Story 7.24: Accept a 16-Character Payment Number `[CORRECTIVE]`
 
 > Added 2026-12-27 by Decision `2026-12-27-677` (row 7-24). Required before the first real drive (Row 81 (j)). The full acceptance criteria are written by its own create-story. It amends FR-28, which allowed 12 digits or 22 characters only. **Built 2026-12-29** (`2026-12-29-713`): one rule and one saved form on every door; the statement reader takes a 16-character number only where the payment says NEFT; the number box is on the payment screen with or without a UPI ID. The story file holds the acceptance criteria.
+>
+> ⭐ *Dated note, 2026-12-29:* **LANDED** (PR #439). Changed by the code review: a bank's own id is never saved on a NEFT or UPI line, and a PDF with such an id beside a NEFT payment goes to staff (BigDev accepted). Row 81 (j) is met.
 
 As a member who paid by NEFT,
 I want to enter the 16-character number my bank gave me,

@@ -3,10 +3,10 @@
 // The four parts, each filled in or still needed, in any order; a part opens on its own screen. And Stop, which asks once. Once the person has
 // pressed Continue, nothing here can be opened or stopped: it says so. ⛔ What a part holds, ever (I5).
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useT } from '@twt/i18n/react'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { FieldButton, RegistrationFrame } from '../../../../components/field-worker/RegistrationFrame'
@@ -29,6 +29,13 @@ export default function RegistrationScreen() {
   const [error, setError] = useState<string | null>(null)
   const [errors, setErrors] = useState(0)
   const left = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(() => {
     if (errors > 0 && error !== null) announce(t(error))
@@ -37,6 +44,15 @@ export default function RegistrationScreen() {
     if (stopping) announce(t('registration.stop_confirm'))
   }, [stopping])
   const loading = line === null && !gone && !failed
+  // Spoken only while this screen is in front (a part opened over it says its own), and ⛔ again when Stop's answer has just said the same words.
+  const accepted = line?.state === 'accepted'
+  const saidByStop = error === 'registration.error_accepted'
+  useFocusEffect(
+    useCallback(() => {
+      if (accepted && !saidByStop) announce(t('registration.error_accepted'))
+      // deps: the two facts — ⛔ `t`
+    }, [accepted, saidByStop]),
+  )
   useEffect(() => {
     if (loading) announce(tCommon('loading'))
     else if (failed) announce(t('error_generic'))
@@ -49,6 +65,8 @@ export default function RegistrationScreen() {
       if ((await write('stop', { draftId }, (key) => fieldWorkerApi.stopRegistration(draftId, key))) === undefined) return
       left.current = true
       announce(t('registration.stopped_done'))
+      // The worker pressed Back meanwhile: they have left, ⛔ take them one screen further.
+      if (!mounted.current) return
       if (router.canGoBack()) router.back()
       else router.replace(LIST)
     } catch (err) {
@@ -64,7 +82,7 @@ export default function RegistrationScreen() {
   const open = line !== null && line.state === 'undecided'
 
   return (
-    <RegistrationFrame title={name ?? t('registration.start_title')} backTo={LIST} testID="field-worker-registration">
+    <RegistrationFrame title={name ?? t('registrations.title')} backTo={LIST} testID="field-worker-registration">
       {loading ? <Spinner accessibilityLabel={tCommon('loading')} testID="field-worker-registration-loading" /> : null}
       {failed ? (
         <YStack gap="$3">

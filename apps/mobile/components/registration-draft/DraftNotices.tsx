@@ -5,7 +5,7 @@
 //   · `FilledInBy` — the mark on a step whose fields came from the worker.
 // Decided on ⇒ "This wasn't me" itself. Not yet ⇒ one button to the first screen, where both choices are.
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
 
 import { useT } from '@twt/i18n/react'
@@ -20,10 +20,19 @@ export const NOT_ME_HREF = '/(signup)/not-me'
 
 const lineKey = (draft: LiveDraft): string => (draft.status === 'accepted' ? 'started_for_you.title' : 'started_for_you.line_open')
 
-export function DraftLine() {
+export function DraftLine({ step }: { readonly step?: string } = {}) {
   const t = useT()
   const router = useRouter()
-  const { data } = useRegistrationDraftQuery()
+  const { data, refetch } = useRegistrationDraftQuery()
+  // Each further step asks again while no draft is shown: the one read may have failed, or the worker may have started one meanwhile, and some
+  // steps read nothing themselves (AC6, AC8). ⛔ A read cancelled under a step that is waiting for it.
+  const live = isLive(data)
+  const lastStep = useRef(step)
+  useEffect(() => {
+    if (lastStep.current === step) return
+    lastStep.current = step
+    if (!live) void refetch({ cancelRefetch: false })
+  }, [step])
   if (!isLive(data)) return null
   const accepted = data.status === 'accepted'
   return (

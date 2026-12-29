@@ -57,6 +57,10 @@ export default function StartedForYouScreen() {
     if (readFailed) announce(t('started_for_you.read_failed'))
   }, [readFailed])
 
+  useEffect(() => {
+    if (acts.busy) announce(t('started_for_you.working'))
+  }, [acts.busy])
+
   async function onContinue(): Promise<void> {
     const { accepted, failed: lost } = await acts.accept()
     if (!acts.mounted.current) return
@@ -68,7 +72,7 @@ export default function StartedForYouScreen() {
     const outcome = await acts.dismiss()
     if (!acts.mounted.current) return
     if (outcome === 'failed') setFailed((n) => n + 1)
-    else await goOn()
+    else if (outcome !== 'changed') await goOn()
   }
 
   const frame = (children: React.ReactNode) => (

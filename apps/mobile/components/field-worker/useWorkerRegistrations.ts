@@ -34,7 +34,16 @@ export function useWorkerRegistrations() {
  * One line of it. A registration started long ago may sit on a later page: the pages are asked for until it is found or there are no more
  * (then `gone`). `line` is `null` until then.
  */
-export function useWorkerRegistration(draftId: string | null): { readonly line: RegistrationDraftLine | null; readonly gone: boolean; readonly failed: boolean; readonly retry: () => void } {
+export function useWorkerRegistration(draftId: string | null): {
+  readonly line: RegistrationDraftLine | null
+  readonly gone: boolean
+  readonly failed: boolean
+  /** The list is being asked for now: what `line` says may be about to change. */
+  readonly reading: boolean
+  /** The last read failed and none is running: `line`, if any, is an older answer. */
+  readonly readFailed: boolean
+  readonly retry: () => void
+} {
   const { query, lines } = useWorkerRegistrations()
   const line = lines?.find((l) => l.draftId === draftId) ?? null
   const looking = line === null && lines !== null && query.hasNextPage && !query.isFetching && !query.isError
@@ -46,6 +55,8 @@ export function useWorkerRegistration(draftId: string | null): { readonly line: 
     line,
     gone: draftId === null || (lines !== null && line === null && !query.hasNextPage && !query.isFetching && !query.isError),
     failed: line === null && query.isError,
+    reading: query.isFetching,
+    readFailed: query.isError && !query.isFetching,
     retry: () => void query.refetch(),
   }
 }

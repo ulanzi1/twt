@@ -26,6 +26,10 @@ export function RefuseRegistration({ draft, onNo, onDone }: { readonly draft: Li
     // deps: once on arrival — ⛔ `t`
   }, [])
 
+  useEffect(() => {
+    if (busy) announce(t('started_for_you.working'))
+  }, [busy])
+
   if (outcome === 'deleted' || outcome === 'nothing_to_delete') {
     return (
       <YStack gap="$4" testID="registration-draft-refused">

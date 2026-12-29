@@ -654,6 +654,24 @@ describe('Story 3.16 — the documents flow’s own failures (R10)', () => {
     expect(mock.back).toHaveLength(0) // the handler is only on the review
   })
 
+  // Story 13.9, code review — what a field worker typed goes with the draft; only what the person typed stays.
+  it('the filled-in text goes while the review is open: the person’s edit stays, the emptied field is asked for again', async () => {
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    const flow = (initialDetails?: { name: string; dob: string; note: ReactNode }) =>
+      createElement(LocaleProvider, { initialLocale: 'en' } as never, createElement(IdentityDocumentsFlow, { onUseTypedRoute: vi.fn(), onSubmitted: vi.fn(), api: api() as never, statusRetryDelaysMs: [0, 0], initialDetails }))
+    const view = render(flow({ name: 'Sunita Devi', dob: '05-04-1980', note: null }))
+    await settle()
+    fireEvent.change(screen.getByLabelText(en['kyc.manual_name']!), { target: { value: 'Sunita Kumari' } })
+    fireEvent.click(screen.getByTestId('identity-documents-details-continue'))
+    await settle()
+    expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.review_title']!)
+    view.rerender(flow(undefined))
+    await settle()
+    expect(screen.getByLabelText(en['kyc.manual_name']!)).toHaveValue('Sunita Kumari')
+    expect(screen.getByLabelText(en['kyc.manual_dob']!)).toHaveValue('')
+    expect(mock.submit).not.toHaveBeenCalled()
+  })
+
   it('a stale details problem is cleared when the person edits the field it was about', async () => {
     mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
     renderFlow()

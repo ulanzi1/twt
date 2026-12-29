@@ -583,3 +583,128 @@ describe('signing in, and the phone’s disk (AC6, AC17)', () => {
     expect(kept()).toEqual({ mutations: [], queries: [] })
   })
 })
+
+// Code review, 2026-12-29 (chunk C) — the faults the first round of screen tests did not see.
+describe('an act is over only when the draft has been read again', () => {
+  it('Continue: the buttons stay off and "Please wait" is spoken until then; "This wasn’t me" cannot open meanwhile', async () => {
+    let late!: (d: MemberRegistrationDraft) => void
+    api.registrationDraft.mockResolvedValueOnce(undecided()).mockReturnValue(new Promise((r) => (late = r)))
+    api.acceptRegistrationDraft.mockResolvedValue({ result: 'accepted' })
+    show(createElement(FirstScreen))
+    await settle()
+    press('registration-draft-continue')
+    await settle()
+    expect(screen.getByTestId('registration-draft-continue')).toBeDisabled()
+    expect(screen.getByTestId('registration-draft-not-me-cta')).toBeDisabled()
+    expect(mock.announce).toHaveBeenCalledWith(w('working'))
+    await act(async () => late(accepted()))
+    await settle()
+    expect(mock.replace.mock.calls).toEqual([['/(signup)/tc']])
+  })
+
+  it('Continue answered "stopped" and the screen cannot be read: said as not done, ⛔ gone on as accepted', async () => {
+    api.registrationDraft.mockResolvedValueOnce(undecided()).mockRejectedValue(new TypeError('Network request failed'))
+    api.acceptRegistrationDraft.mockResolvedValue({ result: 'stopped' })
+    show(createElement(FirstScreen))
+    await settle()
+    press('registration-draft-continue')
+    await settle()
+    expect(mock.replace).not.toHaveBeenCalled()
+    expect(document.body).toHaveTextContent(w('act_failed'))
+  })
+
+  it('"This wasn’t me": "Please wait" is spoken while it runs', async () => {
+    api.registrationDraft.mockResolvedValue(undecided())
+    api.refuseRegistrationDraft.mockReturnValue(new Promise(() => undefined))
+    show(createElement(NotMe))
+    await settle()
+    press('registration-draft-ask-yes')
+    await settle()
+    expect(mock.announce).toHaveBeenCalledWith(w('working'))
+  })
+
+  it('"Join by myself" after the worker restarted it: the live draft is shown, ⛔ "This did not work"', async () => {
+    api.registrationDraft.mockResolvedValueOnce(stopped()).mockResolvedValue(undecided())
+    api.dismissRegistrationDraft.mockRejectedValue(new ApiError(409, 'registration_draft.not_stopped', 'x'))
+    show(createElement(FirstScreen))
+    await settle()
+    press('registration-draft-join-myself')
+    await settle()
+    expect(screen.getByTestId('registration-draft-continue')).toBeEnabled()
+    expect(document.body).not.toHaveTextContent(w('act_failed'))
+    expect(mock.replace).not.toHaveBeenCalled()
+  })
+})
+
+describe('after "This wasn’t me" only what the person typed stays', () => {
+  it('the typed identity step: an edited name stays, the worker’s date of birth goes with the draft', async () => {
+    api.registrationDraft.mockResolvedValue(accepted({ personName: 'Sunita Devi', dateOfBirth: '1980-04-05' }))
+    show(createElement(Kyc))
+    await settle()
+    fireEvent.click(byLabel('kyc.manual_cta'))
+    fireEvent.change(byLabel('kyc.manual_name'), { target: { value: 'Sunita Kumari' } })
+    act(() => void client.setQueryData(memberRegistrationDraftKey('p-1', 'm-1'), GONE))
+    await settle()
+    expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['Sunita Kumari', ''])
+    expect(screen.queryByTestId('registration-draft-filled-by')).toBeNull()
+  })
+})
+
+describe('the filled-in workplace', () => {
+  const wp = (key: string) => t(key, undefined, { locale: 'en', namespace: 'workplace' })
+  const tap = (label: string) => fireEvent.click(screen.getByText(label, { selector: 'button, button *' }))
+  const date = () => (document.querySelector('input') as HTMLInputElement).value
+
+  it('a date never crosses between "started" and "retired", however the person goes back and forth; a step chosen anew is unmarked', async () => {
+    api.registrationDraft.mockResolvedValue(accepted({ workplace: { request: { choice: 'retired', district: 'Patna', startedOn: '2020-03-31' }, summary: null } }))
+    show(createElement(Workplace))
+    await settle()
+    expect(date()).toBe('31-03-2020')
+    tap(wp('back'))
+    tap(wp('not_listed'))
+    // Both fields are empty and the person's to type.
+    expect(screen.queryByTestId('registration-draft-filled-by')).toBeNull()
+    fireEvent.change(screen.getByLabelText(wp('typed_name_label')), { target: { value: 'Made Up School' } })
+    tap(wp('continue'))
+    expect(date()).toBe('')
+    fireEvent.change(document.querySelector('input')!, { target: { value: '01-06-2015' } })
+    tap(wp('back'))
+    tap(wp('back'))
+    tap(wp('retired'))
+    expect(date()).toBe('')
+  })
+
+  it('the typed workplace the worker filled in is marked while it stands, and no longer once the person retypes it (AC9)', async () => {
+    api.registrationDraft.mockResolvedValue(accepted({ workplace: { request: { choice: 'not_listed', district: 'Patna', typedName: 'Made Up School', startedOn: '2015-06-01' }, summary: null } }))
+    show(createElement(Workplace))
+    await settle()
+    expect(date()).toBe('01-06-2015')
+    tap(wp('back'))
+    expect(document.body).toHaveTextContent(w('filled_by', { name: NAME }))
+    fireEvent.change(screen.getByLabelText(wp('typed_name_label')), { target: { value: 'Another School' } })
+    expect(screen.queryByTestId('registration-draft-filled-by')).toBeNull()
+  })
+
+  it('a choice that is not on the list any more opens the list unmarked (AC9)', async () => {
+    api.registrationDraft.mockResolvedValue(accepted({ workplace: { request: { choice: 'district_only', district: 'Patna' }, summary: null } }))
+    show(createElement(Workplace))
+    await settle()
+    expect(screen.getByTestId('workplace-prefill-changed')).toBeInTheDocument()
+    expect(screen.queryByTestId('registration-draft-filled-by')).toBeNull()
+  })
+})
+
+describe('a step that reads nothing itself still asks', () => {
+  it('the first read failed: the next step reads again, and the line with "This wasn’t me" appears', async () => {
+    api.registrationDraft.mockRejectedValueOnce(new TypeError('Network request failed')).mockResolvedValue(accepted())
+    mock.segments = ['(signup)', 'tc']
+    const tree = () => createElement(QueryClientProvider, { client }, createElement(LocaleProvider, { initialLocale: 'en' } as never, createElement(Layout)))
+    const view = render(tree())
+    await settle()
+    expect(screen.queryByTestId('registration-draft-line')).toBeNull()
+    mock.segments = ['(signup)', 'medical']
+    view.rerender(tree())
+    await settle()
+    expect(screen.getByTestId('registration-draft-line')).toBeInTheDocument()
+  })
+})

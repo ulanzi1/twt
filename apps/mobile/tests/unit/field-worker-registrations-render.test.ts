@@ -10,7 +10,7 @@
 //   · nothing of it reaches the phone's storage: the REAL dehydrate options over a loaded list and a failed save.
 // jsdom cannot prove focus, layout at font 2.0 or TalkBack: the emulator pass does (Task 14).
 import '@testing-library/jest-dom/vitest'
-import { createElement, type ReactNode } from 'react'
+import { createElement, useEffect, type ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { dehydrate, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { RegistrationDraftLine } from '@twt/contracts'
@@ -54,6 +54,7 @@ vi.mock('../../components/known-people/known-people-cache', () => ({ invalidateK
 vi.mock('expo-router', () => ({
   useRouter: () => ({ back: mock.back, replace: mock.replace, push: mock.push, canGoBack: () => true }),
   useLocalSearchParams: () => mock.params,
+  useFocusEffect: (fn: () => void) => useEffect(fn, [fn]),
 }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 vi.mock('@tamagui/lucide-icons-2', () => ({ CheckCircle: () => null, Circle: () => null }))
@@ -437,5 +438,140 @@ describe('one part (AC3; I5)', () => {
     expect(kept).not.toContain('Person A')
     expect(kept).not.toContain('1980')
     expect(JSON.parse(kept)).toEqual({ mutations: [], queries: [] })
+  })
+})
+
+// Code review, 2026-12-29 (chunk C) — the faults the first round of screen tests did not see.
+describe('presses and answers that cross', () => {
+  async function open(section: string) {
+    mock.params = { draftId: id(1), section }
+    const view = show(SectionScreen)
+    await settle()
+    return view
+  }
+  const late = <T,>() => {
+    let resolve!: (v: T) => void
+    let reject!: (e: unknown) => void
+    const promise = new Promise<T>((a, b) => ((resolve = a), (reject = b)))
+    return { promise, resolve, reject }
+  }
+
+  it('a second tap on Save says nothing is saved; the one write’s own answer does', async () => {
+    const one = late<typeof answer>()
+    mock.saveRegistrationSection.mockReturnValue(one.promise)
+    await open('details')
+    type('field-worker-registration-dob', '05-04-1980')
+    const button = screen.getByTestId('field-worker-registration-save')
+    act(() => {
+      fireEvent.click(button)
+      fireEvent.click(button)
+    })
+    await settle()
+    expect(mock.saveRegistrationSection).toHaveBeenCalledTimes(1)
+    expect(said(fw('registration.saved'))).toBe(0)
+    expect(mock.back).not.toHaveBeenCalled()
+    await act(async () => one.reject(new TypeError('Network request failed')))
+    await settle()
+    expect(said(fw('registration.saved'))).toBe(0)
+    expect(screen.getByTestId('field-worker-registration-error')).toBeInTheDocument()
+  })
+
+  it('every part says it is saving', async () => {
+    mock.saveRegistrationSection.mockReturnValue(late<typeof answer>().promise)
+    await open('designation')
+    type('designation-field', 'Head Teacher')
+    press('designation-continue')
+    await settle()
+    expect(said(fw('registration.saving'))).toBe(1)
+  })
+
+  it('Stop answered after the worker has left the screen takes them nowhere', async () => {
+    const one = late<object>()
+    mock.stopRegistration.mockReturnValue(one.promise)
+    mock.params = { draftId: id(1) }
+    const view = show(DraftScreen)
+    await settle()
+    press('field-worker-registration-stop')
+    press('field-worker-registration-stop-yes')
+    await settle()
+    expect(mock.stopRegistration).toHaveBeenCalledTimes(1)
+    view.unmount()
+    await act(async () => one.resolve({}))
+    await settle()
+    expect(mock.back).not.toHaveBeenCalled()
+  })
+
+  it('a workplace saved after the worker has left the part takes them nowhere', async () => {
+    const one = late<typeof answer>()
+    mock.saveRegistrationSection.mockReturnValue(one.promise)
+    const view = await open('workplace')
+    fireEvent.click(screen.getByLabelText('Patna'))
+    fireEvent.click(screen.getByLabelText(fw('registration_workplace.retired')))
+    fireEvent.change(screen.getByLabelText(fw('registration_workplace.retired_label')), { target: { value: '31-03-2020' } })
+    fireEvent.click(screen.getByLabelText(fw('registration.save')))
+    await settle()
+    expect(mock.saveRegistrationSection).toHaveBeenCalledTimes(1)
+    view.unmount()
+    await act(async () => one.resolve(answer))
+    await settle()
+    expect(mock.back).not.toHaveBeenCalled()
+  })
+
+  it('"Show more" is off while the list is being read again', async () => {
+    mock.registrations.mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c1' }).mockReturnValue(late().promise)
+    show(ListScreen)
+    await settle()
+    expect(screen.getByTestId('field-worker-registrations-more')).toBeEnabled()
+    act(() => void client.invalidateQueries())
+    await settle()
+    expect(screen.getByTestId('field-worker-registrations-more')).toBeDisabled()
+  })
+
+  it('a part opens on the list as read NOW: an older name is never offered to be saved again', async () => {
+    mock.params = { draftId: id(1), section: 'details' }
+    const one = late<{ items: RegistrationDraftLine[]; nextCursor: null }>()
+    mock.registrations.mockReturnValue(one.promise)
+    client = new QueryClient()
+    client.setQueryData(['field-worker', 'w-1', 'registrations'], { pages: [{ items: [line(1, { personName: 'Old Name' })], nextCursor: null }], pageParams: [null] })
+    render(createElement(QueryClientProvider, { client }, createElement(LocaleProvider, { initialLocale: 'en' } as never, createElement(SectionScreen))))
+    await settle()
+    expect(screen.queryByTestId('field-worker-registration-name')).toBeNull()
+    await act(async () => one.resolve({ items: [line(1, { personName: 'New Name' })], nextCursor: null }))
+    await settle()
+    expect(screen.getByTestId('field-worker-registration-name')).toHaveValue('New Name')
+  })
+
+  it.each([
+    ['accepted', 'registration.error_accepted'],
+    ['stopped', 'registration.error_gone'],
+  ] as const)('a part of a registration that is %s says so aloud', async (state, key) => {
+    mock.registrations.mockResolvedValue({ items: [line(1, { state, text: null, ...(state === 'stopped' ? { personName: null } : {}) })], nextCursor: null })
+    await open('details')
+    expect(said(fw(key))).toBe(1)
+  })
+
+  it('the registration itself says aloud that the person has it, and is not headed "Start"', async () => {
+    mock.registrations.mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null })
+    mock.params = { draftId: id(1) }
+    show(DraftScreen)
+    await settle()
+    expect(said(fw('registration.error_accepted'))).toBe(1)
+    cleanup()
+    // Stop's own answer says it; the line that then appears does not say it again.
+    mock.announce.mockClear()
+    mock.registrations.mockReset().mockResolvedValueOnce({ items: [line(1)], nextCursor: null }).mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null })
+    mock.stopRegistration.mockRejectedValue(apiError(409, 'registration_draft.already_accepted'))
+    show(DraftScreen)
+    await settle()
+    press('field-worker-registration-stop')
+    press('field-worker-registration-stop-yes')
+    await settle()
+    expect(screen.getByTestId('field-worker-registration-accepted')).toBeInTheDocument()
+    expect(said(fw('registration.error_accepted'))).toBe(1)
+    cleanup()
+    mock.registrations.mockResolvedValue({ items: [], nextCursor: null })
+    show(DraftScreen)
+    await settle()
+    expect(document.body).not.toHaveTextContent(fw('registration.start_title'))
   })
 })

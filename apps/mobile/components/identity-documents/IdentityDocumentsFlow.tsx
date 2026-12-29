@@ -110,10 +110,15 @@ export function IdentityDocumentsFlow({
   const { locale } = useLocale()
   const [step, setStep] = useState<DocumentsStep>('loading')
   const [held, setHeld] = useState<IdentityDocumentKind[]>([])
-  // `null` — the person has typed nothing: what a field worker typed stands in, if anything.
-  const [typed, setDetails] = useState<{ name: string; dob: string } | null>(null)
+  // What the person has typed, FIELD BY FIELD: an untouched one shows what a field worker typed, if anything, and empties with it.
+  const [typed, setTyped] = useState<{ name?: string; dob?: string }>({})
   const offered = resend ? undefined : initialDetails
-  const details = typed ?? { name: offered?.name ?? '', dob: offered?.dob ?? '' }
+  const details = { name: typed.name ?? offered?.name ?? '', dob: typed.dob ?? offered?.dob ?? '' }
+  const setDetails = (next: { name: string; dob: string }): void =>
+    setTyped((x) => ({ ...x, ...(next.name === details.name ? {} : { name: next.name }), ...(next.dob === details.dob ? {} : { dob: next.dob }) }))
+  // Story 13.9 — the worker's text can go while the review is open ("This wasn't me", left by the phone's Back): an emptied field is asked for
+  // again, ⛔ sent empty.
+  const emptiedOnReview = !resend && step === 'review' && (details.name.trim() === '' || details.dob.trim() === '')
   // A Submit is in flight (patch review F5): Back is then ⛔ a path to a second Submit with a corrected name that the first one
   // beat — the answer to the second would be "already past this step", and the first one's name would stand, unannounced.
   const submitting = useRef(false)
@@ -121,6 +126,9 @@ export function IdentityDocumentsFlow({
   // them would let a corrected name lose to the slow first request — answered `not_pending`, read as success, the old name stored and
   // nobody told. So Back stays put until the server has answered once; the same details are retried.
   const submitUnknown = useRef(false)
+  useEffect(() => {
+    if (emptiedOnReview && !submitting.current) setStep('details')
+  }, [emptiedOnReview])
 
   useEffect(() => {
     let alive = true
@@ -207,7 +215,7 @@ export function IdentityDocumentsFlow({
     )
   }
   if (step === 'details' && !resend) {
-    return <DetailsStep name={details.name} dob={details.dob} onChange={setDetails} onContinue={() => setStep('review')} note={offered?.note} />
+    return <DetailsStep name={details.name} dob={details.dob} onChange={setDetails} onContinue={() => setStep('review')} note={typed.name === undefined || typed.dob === undefined ? offered?.note : undefined} />
   }
   if (resend) {
     return (

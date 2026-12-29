@@ -21,9 +21,10 @@
 // `3.19b-D2`). Card (b) is UNCHANGED: it is ⛔ a fee card and ⛔ named by `-620` (and a standing report cannot meet it — the claim
 // door refuses `pending-kyc` / `pending-fee`). The gate (inside `useFeeHomeCards`) is called BEFORE `useJoiningNextStepQuery` (its focus effect registers first).
 
+import { useCallback, useRef } from 'react'
 import type { MemberJoiningNextStep } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { Button, Text, YStack } from 'tamagui'
 
 import { useOpenDraftOr } from '../registration-draft/useRegistrationDraft'
@@ -54,6 +55,16 @@ export function JoiningFeeHomeCard() {
   const { feeLater } = useFeeHomeCards()
   const next = useJoiningNextStepQuery()
   const openDraftOr = useOpenDraftOr()
+  // Story 13.9 — whether Home is still in front when the draft read before a press ends.
+  const here = useRef(true)
+  useFocusEffect(
+    useCallback(() => {
+      here.current = true
+      return () => {
+        here.current = false
+      }
+    }, []),
+  )
   // R1: a cached destination may precede completed identity. Never offer it while refreshing, after a failure, or before
   // this observer has received an answer (including a persisted-cache cold start paused offline).
   const nextStep = next.isError || next.fetchStatus !== 'idle' || !next.isFetchedAfterMount ? undefined : next.data?.nextStep
@@ -82,7 +93,7 @@ export function JoiningFeeHomeCard() {
         accessibilityHint={hint}
         height={48}
         // Story 13.9 (AC6) — a registration a worker started, still undecided, is shown before any other step of joining.
-        onPress={() => (card === 'finish_joining' ? void openDraftOr(href) : router.push(href))}
+        onPress={() => (card === 'finish_joining' ? void openDraftOr(href, () => here.current) : router.push(href))}
         testID={`${prefix}-card-cta`}
       >
         {cta}

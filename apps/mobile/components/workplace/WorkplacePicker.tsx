@@ -129,8 +129,18 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel, port, initial,
   // Story 13.9 — where to open waits for the districts' answer; `noLongerFits` — the drafted choice is not on the list any more.
   const [opened, setOpened] = useState(initial === undefined)
   const [noLongerFits, setNoLongerFits] = useState(false)
+  const [openedWith, setOpenedWith] = useState<ReturnType<typeof openingFor> | null>(null)
   // ONE key per ANSWER: a retry of the same answer replays; a changed answer is a new save.
   const keyRef = useRef<{ body: string; key: string } | null>(null)
+  // Story 13.9 — what the date now in the field MEANS (a retirement, or a start): it follows each choice, ⛔ the filled-in answer alone.
+  const dateIsRetirement = useRef(initial !== undefined && initialRetired(initial))
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   const searchKind = answer.kind === 'school' || answer.kind === 'office' ? answer.kind : null
   const search = useWorkplaceSearchQuery(phase === 'search' ? answer.district : null, phase === 'search' ? searchKind : null, debouncedQuery, port?.reads)
@@ -163,7 +173,8 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel, port, initial,
     try {
       if (port) {
         await port.save(body, keyRef.current.key)
-        onSaved()
+        // Left meanwhile (the phone's Back): ⛔ move them again.
+        if (mounted.current) onSaved()
         return
       }
       await memberAuth.lifeEventsUpdatePosting(body, { idempotencyKey: keyRef.current.key })
@@ -246,11 +257,24 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel, port, initial,
     setFreeDistrict(o.freeDistrict)
     setFreeRetired(o.freeRetired)
     setNoLongerFits(o.noLongerFits)
+    setOpenedWith(o)
     return null
   }
+  // Story 13.9 (AC9) — "Filled in by" only where what is on the screen IS what was filled in: ⛔ over fields the person emptied, chose again or
+  // typed, and ⛔ over a list that opened with nothing chosen. Without `initial` the `note` is the caller's own line (a worker's) and always shows.
+  const filledHere = (): boolean => {
+    if (initial === undefined || openedWith === null) return true
+    const was = openedWith.answer
+    if (phase === 'kind') return was.kind !== null && answer.kind === was.kind
+    if (phase === 'typed') return was.typedName !== '' && answer.typedName === was.typedName
+    if (phase === 'date') return was.dateText !== '' && answer.dateText === was.dateText
+    if (!districts.data.hasList) return openedWith.freeDistrict !== '' && freeDistrict === openedWith.freeDistrict
+    return was.district !== null && answer.district === was.district
+  }
+  const mark = filledHere() ? (note ?? null) : null
   const lead = (
     <>
-      {note ?? null}
+      {mark}
       {noLongerFits ? <AnnouncedText text={t('prefill_no_longer_listed')} testID="workplace-prefill-changed" /> : null}
     </>
   )
@@ -360,12 +384,12 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel, port, initial,
       { kind: 'retired', key: 'retired', next: 'date' },
     ]
     // Story 13.9 — a filled-in date is the day they STARTED, or the day they RETIRED: it never crosses from one question to the other.
-    const dateStillMeans = (kind: WorkplaceAnswerKind): boolean => initial === undefined || (kind === 'retired') === initialRetired(initial)
+    const dateStillMeans = (kind: WorkplaceAnswerKind): boolean => initial === undefined || (kind === 'retired') === dateIsRetirement.current
     const prompt = t('kind_prompt', { district: answer.district ?? '' })
     return (
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
         <YStack gap="$3" px="$6" py="$6" bg="$background">
-          {note ?? null}
+          {mark}
           <H2 accessibilityRole="header">{prompt}</H2>
           {/* ⛔ `accessible`, ⛔ a label (see the district group) — the H2 is the group's name. */}
           <YStack gap="$2" accessibilityRole="radiogroup">
@@ -381,7 +405,9 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel, port, initial,
                 py="$3"
                 onPress={() => {
                   setQuery('')
-                  choose({ kind: o.kind, workplace: null, typedName: '', typedPlace: '', ...(dateStillMeans(o.kind) ? {} : { dateText: '' }) }, o.next)
+                  const keep = dateStillMeans(o.kind)
+                  dateIsRetirement.current = o.kind === 'retired'
+                  choose({ kind: o.kind, workplace: null, typedName: '', typedPlace: '', ...(keep ? {} : { dateText: '' }) }, o.next)
                 }}
               >
                 {t(o.key)}
@@ -515,6 +541,7 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel, port, initial,
     return (
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <YStack gap="$3" px="$6" py="$6" bg="$background">
+          {mark}
           <H2 accessibilityRole="header">{t('not_listed')}</H2>
           <Text>{t('typed_name_label')}</Text>
           <Input
@@ -560,7 +587,7 @@ export function WorkplacePicker({ submitLabel, onSaved, onCancel, port, initial,
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <YStack gap="$3" px="$6" py="$6" bg="$background">
-        {note ?? null}
+        {mark}
         <Text color="$colorPress">{t('chosen_label')}</Text>
         <Text fontWeight="600" accessibilityRole="text">
           {chosen}

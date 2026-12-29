@@ -745,3 +745,25 @@ describe('Story 3.19b (AC4, AC6) — card (a) hidden while a death report stands
     expect(client.getQueryState(KEY())?.status).toBe('success')
   })
 })
+
+// Story 13.9, code review 2026-12-29 — the card reads the draft before it opens anything, for up to 5 s.
+describe('"Continue joining" answered after the person has left Home', () => {
+  it.each([
+    ['still on Home: the step opens', false, 1],
+    ['gone elsewhere meanwhile: nothing is opened over them', true, 0],
+  ])('%s', async (_t, leaves, opened) => {
+    mock.status.mockResolvedValue(st({ paid: false, lockInEntered: false, outstanding: [] }))
+    mock.lockIn.mockResolvedValue({ state: 'pending-fee', lockIn: null })
+    mock.next.mockResolvedValue({ nextStep: 'nominees' })
+    let answer!: (d: { status: 'none' }) => void
+    app(createElement(JoiningFeeHomeCard))
+    const cta = await screen.findByTestId('finish_joining-card-cta')
+    mock.draft.mockReturnValue(new Promise((r) => (answer = r)))
+    fireEvent.click(cta)
+    await waitFor(() => expect(mock.draft).toHaveBeenCalled())
+    if (leaves) for (const e of mock.effects) e.blur()
+    answer({ status: 'none' })
+    await new Promise((r) => setTimeout(r, 25))
+    expect(mock.push).toHaveBeenCalledTimes(opened)
+  })
+})

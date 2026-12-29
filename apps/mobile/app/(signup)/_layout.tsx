@@ -58,7 +58,7 @@ export default function SignupLayout() {
       ) : null}
       {/* Story 13.9 (AC8, I16) — every STEP, the ones nobody fills in for you included, until Submit; ⛔ the first screen and `not-me`
           (not wizard steps): they are the question itself. */}
-      {idx >= 0 ? <DraftLine /> : null}
+      {idx >= 0 ? <DraftLine step={current} /> : null}
       <Stack screenOptions={{ headerShown: false }} />
     </YStack>
   )

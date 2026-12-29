@@ -93,8 +93,9 @@ export default function KycScreen() {
   } | null>(null)
 
   // Manual-form fields.
-  // Story 13.9 (AC9) — `null`: the person has typed in neither field, and what a field worker typed stands in, if anything. DigiLocker ignores both.
-  const [typed, setTyped] = useState<{ name: string; dob: string } | null>(null)
+  // Story 13.9 (AC9) — what the person has typed, FIELD BY FIELD; a field they have not touched shows what a field worker typed, if anything, and
+  // empties with it ("This wasn't me"). DigiLocker ignores both.
+  const [typed, setTyped] = useState<{ name?: string; dob?: string }>({})
   const { draft } = useStepDraft()
   const drafted =
     draft !== null && draft.contents.personName !== null
@@ -104,8 +105,8 @@ export default function KycScreen() {
           note: <FilledInBy name={draft.workerName} />,
         }
       : undefined
-  const name = typed?.name ?? drafted?.name ?? ''
-  const dob = typed?.dob ?? drafted?.dob ?? ''
+  const name = typed.name ?? drafted?.name ?? ''
+  const dob = typed.dob ?? drafted?.dob ?? ''
 
   // On mount: read the FR-58C seam (manualFallbackEnabled) so the choose screen knows
   // whether to offer manual or show the hard-mandatory copy block (AC3).
@@ -347,10 +348,10 @@ export default function KycScreen() {
             setStep('documents')
           }}
         />
-        {drafted?.note ?? null}
+        {typed.name === undefined || typed.dob === undefined ? (drafted?.note ?? null) : null}
         <Input
           value={name}
-          onChangeText={(v) => setTyped({ name: v, dob })}
+          onChangeText={(v) => setTyped((x) => ({ ...x, name: v }))}
           placeholder={t('kyc.manual_name')}
           height={48}
           maxLength={200}
@@ -371,7 +372,7 @@ export default function KycScreen() {
         ) : null}
         <Input
           value={dob}
-          onChangeText={(v) => setTyped({ name, dob: v })}
+          onChangeText={(v) => setTyped((x) => ({ ...x, dob: v }))}
           placeholder={t('kyc.manual_dob')}
           height={48}
           accessibilityLabel={t('kyc.manual_dob')}

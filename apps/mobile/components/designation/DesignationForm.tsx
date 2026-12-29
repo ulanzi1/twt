@@ -125,6 +125,8 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status, port, dr
 
   function onChange(v: string): void {
     touched.current = true
+    // What is in the field is now the person's, ⛔ the worker's (AC9).
+    setFromDraft(false)
     setError(null)
     latest.current = v
     setValue(v)

@@ -7,7 +7,8 @@
 //   · `useDraftActs` — Continue, "This wasn't me", "Join by myself". After each one that ends the draft, `{ status: 'none' }` is WRITTEN (a read in
 //     flight is cancelled first, or it would put the old answer back): the signup layout stays mounted across steps, so removing it is not enough.
 
-import { useCallback, useEffect, useRef } from 'react'
+import { ApiError } from '@twt/api-client'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { MemberRegistrationDraft } from '@twt/contracts'
@@ -73,16 +74,18 @@ export async function nextJoiningHref(): Promise<Href> {
 }
 
 /** Go to a screen of joining: the first screen while there is something to decide (asked now, at most 5 s), else `href`. One press at a time. */
-export function useOpenDraftOr(): (href: Href) => Promise<void> {
+export function useOpenDraftOr(): (href: Href, stillHere?: () => boolean) => Promise<void> {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { session } = useSession()
   const opening = useRef(false)
-  return async (href) => {
+  return async (href, stillHere) => {
     if (opening.current) return
     opening.current = true
     try {
       const draft = await queryClient.fetchQuery(optionsFor(session?.pariwarId, session?.memberId)).catch(() => undefined)
+      // The person went elsewhere while the read ran (up to 5 s): ⛔ open a screen over where they are.
+      if (stillHere?.() === false) return
       router.push(isToDecide(draft) ? STARTED_FOR_YOU_HREF : href)
     } finally {
       opening.current = false
@@ -107,7 +110,8 @@ export function useDraftGone(): () => Promise<void> {
   return useCallback(() => writeDraftGone(queryClient, session?.pariwarId, session?.memberId), [queryClient, session?.pariwarId, session?.memberId])
 }
 
-export type RefusalOutcome = 'deleted' | 'nothing_to_delete' | 'failed'
+/** `changed` — "Join by myself" met a draft that is live again (the worker restarted it): the read shows it, ⛔ a failure. */
+export type RefusalOutcome = 'deleted' | 'nothing_to_delete' | 'changed' | 'failed'
 
 export function useDraftActs() {
   const queryClient = useQueryClient()
@@ -122,6 +126,16 @@ export function useDraftActs() {
   }, [])
   const mutation = useMutation({ ...MEMBER_REGISTRATION_DRAFT_MUTATION_OPTIONS, mutationFn: (run: () => Promise<unknown>) => withTimeout(run(), CALL_TIMEOUT_MS) })
   const act = <R>(run: () => Promise<R>): Promise<R> => mutation.mutateAsync(run) as Promise<R>
+  // An act is not over when its call answers: the re-read after it still runs, and the buttons stay off until it has.
+  const [settling, setSettling] = useState(false)
+  async function whole<R>(run: () => Promise<R>): Promise<R> {
+    setSettling(true)
+    try {
+      return await run()
+    } finally {
+      if (mounted.current) setSettling(false)
+    }
+  }
   /** Ask again NOW — a read already in flight may have been answered before the act, so it is dropped first. `undefined` when it cannot be read. */
   async function reread(): Promise<MemberRegistrationDraft | undefined> {
     const options = optionsFor(session?.pariwarId, session?.memberId)
@@ -133,15 +147,17 @@ export function useDraftActs() {
    * Continue. A lost or late answer is ⛔ a failure: the draft is read again, and an accepted one IS the success. `{ accepted: true }` ⇒ the draft
    * has been read again too, so the first step opens filled in.
    */
-  async function accept(): Promise<{ readonly accepted: boolean; readonly failed: boolean }> {
+  async function acceptOnce(): Promise<{ readonly accepted: boolean; readonly failed: boolean }> {
     let failed = false
+    let stopped = false
     try {
-      await act(() => memberAuth.acceptRegistrationDraft())
+      stopped = (await act(() => memberAuth.acceptRegistrationDraft()))?.result === 'stopped'
     } catch {
       failed = true
     }
     const now = await reread()
-    if (now === undefined) return { accepted: !failed, failed }
+    // Stopped, and the screen that says so cannot be read: said as not done, so the next press asks again.
+    if (now === undefined) return { accepted: !failed && !stopped, failed: failed || stopped }
     // `none`: it ran out, or was sent already — nothing to decide, so joining goes on.
     const over = now.status === 'accepted' || now.status === 'none'
     return { accepted: over, failed: failed && !over }
@@ -152,18 +168,19 @@ export function useDraftActs() {
       const { result } = await act(run)
       await gone()
       return result
-    } catch {
+    } catch (err) {
       const now = await reread()
-      return now?.status === 'none' ? 'deleted' : 'failed'
+      if (now?.status === 'none') return 'deleted'
+      return err instanceof ApiError && err.code === 'registration_draft.not_stopped' && now !== undefined ? 'changed' : 'failed'
     }
   }
 
   return {
-    busy: mutation.isPending,
+    busy: mutation.isPending || settling,
     mounted,
     reread,
-    accept,
-    refuse: () => end(() => memberAuth.refuseRegistrationDraft()),
-    dismiss: () => end(() => memberAuth.dismissRegistrationDraft()),
+    accept: () => whole(acceptOnce),
+    refuse: () => whole(() => end(() => memberAuth.refuseRegistrationDraft())),
+    dismiss: () => whole(() => end(() => memberAuth.dismissRegistrationDraft())),
   }
 }

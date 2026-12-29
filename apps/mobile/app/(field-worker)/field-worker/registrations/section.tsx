@@ -44,24 +44,29 @@ export default function RegistrationSectionScreen() {
   const t = useFieldWorkerT()
   const tCommon = useT()
   const params = parseSectionParams(useLocalSearchParams())
-  const { line, gone, failed, retry } = useWorkerRegistration(params?.draftId ?? null)
-  // The form is mounted ONCE, on the first answer, and stays: the list is re-read after every write, and a worker half-way through a form must not
-  // lose it because the person pressed Continue meanwhile — the save says so instead.
+  const { line, gone, reading, readFailed, retry } = useWorkerRegistration(params?.draftId ?? null)
+  // The form is mounted ONCE, on the first answer that is NOT being asked for again (a part just saved, a name just corrected: the older answer
+  // would put the old name back on the next save), and stays: the list is re-read after every write, and a worker half-way through a form must
+  // not lose it because the person pressed Continue meanwhile — the save says so instead.
   const first = useRef<RegistrationDraftLine | null>(null)
-  if (first.current === null && line !== null) first.current = line
+  if (first.current === null && line !== null && !reading && !readFailed) first.current = line
   const draft = first.current
+  const failed = draft === null && readFailed
   const loading = draft === null && !gone && !failed && params !== null
+  const state = draft?.state ?? null
   useEffect(() => {
     if (loading) announce(tCommon('loading'))
-    else if (failed && draft === null) announce(t('error_generic'))
+    else if (failed) announce(t('error_generic'))
     else if (gone && draft === null) announce(t('registration.error_gone'))
-  }, [loading, failed, gone])
+    else if (state === 'stopped') announce(t('registration.error_gone'))
+    else if (state === 'accepted') announce(t('registration.error_accepted'))
+  }, [loading, failed, gone, state])
 
   if (params === null || draft === null || draft.state !== 'undecided') {
     return (
       <RegistrationFrame title={params === null ? t('registration.start_title') : t(`registration.${params.section}`)} backTo={LIST} testID="field-worker-registration-section">
         {loading ? <Spinner accessibilityLabel={tCommon('loading')} /> : null}
-        {failed && draft === null ? (
+        {failed ? (
           <YStack gap="$3">
             <Paragraph testID="field-worker-registration-failed">{t('error_generic')}</Paragraph>
             <FieldButton label={t('retry')} onPress={retry} testID="field-worker-registration-retry" />
@@ -87,8 +92,14 @@ function Section({ draft, section }: { readonly draft: RegistrationDraftLine; re
 
   /** The forms' own `Idempotency-Key` is not used: the write keeps ONE key per payload itself (`useRegistrationWrite`). */
   async function save<S extends keyof RegistrationSectionBodies>(s: S, body: RegistrationSectionBodies[S]): Promise<void> {
-    await write(s, body, (key) => fieldWorkerApi.saveRegistrationSection(draft.draftId, s, body, key))
+    const answer = await write(s, body, (key) => fieldWorkerApi.saveRegistrationSection(draft.draftId, s, body, key))
+    // `undefined`: a second press while the first is out. It has saved NOTHING, so it never answers: the first press's own answer says what happened.
+    if (answer === undefined) await new Promise<never>(() => undefined)
   }
+  // Every part says it is saving, not only the one with its own line.
+  useEffect(() => {
+    if (busy) announce(t('registration.saving'))
+  }, [busy])
   function saved(): void {
     announce(t('registration.saved'))
     if (router.canGoBack()) router.back()
@@ -209,9 +220,6 @@ function DetailsForm({
     if (error !== null) announce(error)
     // Keyed on the presses and on the line appearing — ⛔ `t`.
   }, [asked, error !== null])
-  useEffect(() => {
-    if (busy) announce(t('registration.saving'))
-  }, [busy])
 
   function submit(): void {
     setAsked((n) => n + 1)

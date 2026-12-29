@@ -146,7 +146,7 @@ export default function FieldWorkerRegistrationsScreen() {
           ))}
           {query.isFetchNextPageError ? <Paragraph testID="field-worker-registrations-more-error">{t('registrations.more_failed')}</Paragraph> : null}
           {lines !== null && query.hasNextPage ? (
-            <FieldButton label={query.isFetchNextPageError ? t('retry') : t('registrations.more')} disabled={query.isFetchingNextPage} onPress={showMore} testID="field-worker-registrations-more" />
+            <FieldButton label={query.isFetchNextPageError ? t('retry') : t('registrations.more')} disabled={query.isFetching} onPress={showMore} testID="field-worker-registrations-more" />
           ) : null}
         </>
       )}

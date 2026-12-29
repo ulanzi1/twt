@@ -21,6 +21,7 @@ import {
   type FieldWorkerClient,
   type FieldWorkerHome,
   type FieldWorkerPeoplePage,
+  type FieldWorkerReachCheckResult,
   type FieldWorkerSession,
   type FieldWorkerVisitFields,
   type FieldWorkerVisitItem,
@@ -94,6 +95,12 @@ export const fieldWorkerApi = {
   me: (): Promise<FieldWorkerHome> => workerCall((c) => c.me()),
   /** Story 13.3b — one page of the people who entered the worker's code (`cursor` = the previous page's `nextCursor`). */
   people: (cursor?: string): Promise<FieldWorkerPeoplePage> => workerCall((c) => c.people(cursor)),
+  /**
+   * Story 13.6a — tell the Trust that one of these people cannot be reached, and take it back. One key per press, resent after an unknown outcome. ⛔ Queued:
+   * a plain call, never a mutation the persister could hold.
+   */
+  askReachCheck: (attributionId: string, key: string): Promise<FieldWorkerReachCheckResult> => workerCall((c) => c.askReachCheck(attributionId, key)),
+  withdrawReachCheck: (attributionId: string, key: string): Promise<FieldWorkerReachCheckResult> => workerCall((c) => c.withdrawReachCheck(attributionId, key)),
   /** Story 13.3c — one page of one view of the worker's own visits. */
   visits: (view: FieldWorkerVisitView, cursor?: string): Promise<FieldWorkerVisitsPageResult> => workerCall((c) => c.visits(view, cursor)),
   /**

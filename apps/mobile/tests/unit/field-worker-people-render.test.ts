@@ -26,6 +26,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mock = vi.hoisted(() => ({
   store: new Map<string, string>(),
   people: vi.fn(),
+  askReachCheck: vi.fn(),
+  withdrawReachCheck: vi.fn(),
   announce: vi.fn(),
   back: vi.fn(),
   replace: vi.fn(),
@@ -44,7 +46,7 @@ vi.mock('../../lib/mmkv', () => ({
 }))
 vi.mock('../../lib/announce', () => ({ announce: mock.announce }))
 vi.mock('../../lib/worker-session-context', () => ({ useWorkerSession: () => ({ workerSession: mock.workerSession }) }))
-vi.mock('../../lib/field-worker-api', () => ({ fieldWorkerApi: { people: mock.people } }))
+vi.mock('../../lib/field-worker-api', () => ({ fieldWorkerApi: { people: mock.people, askReachCheck: mock.askReachCheck, withdrawReachCheck: mock.withdrawReachCheck } }))
 vi.mock('expo-router', () => ({ useRouter: () => ({ back: mock.back, replace: mock.replace, canGoBack: () => mock.canGoBack }) }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 vi.mock('@tamagui/lucide-icons-2', async () => {
@@ -83,6 +85,7 @@ vi.mock('tamagui', async () => {
 })
 
 const { ApiError } = await import('@twt/api-client')
+const { CallTimeoutError } = await import('../../lib/with-timeout')
 const { PEER_REQUEST_DEHYDRATE_OPTIONS } = await import('../../components/peer-request/peer-request-cache')
 const { default: PeopleScreen } = await import('../../app/(field-worker)/field-worker/people')
 
@@ -115,6 +118,8 @@ type Line = {
   fee: 'paid' | 'not_paid' | 'not_paid_optional'
   feeDaysLeft: number | null
   removed: boolean
+  /** Story 13.6a — the worker's own ask about this person. */
+  reach: { state: 'none' | 'asked' | 'looked_into'; askedOn: string | null; mayAsk: boolean }
 }
 const line = (n: number, over: Partial<Line> = {}): Line => ({
   attributionId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
@@ -129,6 +134,7 @@ const line = (n: number, over: Partial<Line> = {}): Line => ({
   fee: 'not_paid',
   feeDaysLeft: null,
   removed: false,
+  reach: { state: 'none', askedOn: null, mayAsk: false },
   ...over,
 })
 
@@ -152,6 +158,8 @@ const writeCopy = (writtenAt: Date, items: Line[]) => mock.store.set('field-work
 beforeEach(() => {
   mock.store.clear()
   mock.people.mockReset()
+  mock.askReachCheck.mockReset()
+  mock.withdrawReachCheck.mockReset()
   mock.announce.mockClear()
   mock.back.mockClear()
   mock.replace.mockClear()
@@ -738,5 +746,200 @@ describe('nothing money (AC14; I10)', () => {
     await settle()
     expect(screen.getByTestId('field-worker-person-2')).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/₹|commission|earned|payment|credit|qualified/i)
+  })
+})
+
+// Story 13.6a (Task 7.2, 7.4; AC4, AC5; F6, F7, F9; I3) — "Cannot reach this person" on the screen, with the REAL words, query cache and offline copy.
+describe('cannot reach this person (Story 13.6a)', () => {
+  const mayAsk = { state: 'none', askedOn: null, mayAsk: true } as const
+  const asked = { state: 'asked', askedOn: '2026-12-20', mayAsk: false } as const
+  const joined = (n: number, over: Partial<Line> = {}): Line => line(n, { joinedOn: '2026-12-01', reach: mayAsk, ...over })
+  const at = (i: number, what: string) => screen.queryByTestId(`field-worker-person-${i}-reach-${what}`)
+  const press = (i: number, what: string) => fireEvent.click(at(i, what)!)
+  const said = () => mock.announce.mock.calls.map((c) => c[0] as string)
+  const page = (items: Line[], nextCursor: string | null = null) => ({ items, nextCursor })
+  const savedCopy = () => JSON.parse(mock.store.get('field-worker-people:w-1')!) as { writtenAt: string; items: Line[] }
+  const answer = (l: Line, reach: Line['reach']) => ({ attributionId: l.attributionId, reach })
+  const refusal = (status: number, code: string) => new ApiError(status, code, 'x')
+
+  it.each(['hi', 'en'] as const)('[%s] asks first, in place, naming the person; "No" sends nothing; "Yes" sends ONE ask, and the line then says so with the day — ⛔ a refetch; the saved copy follows with its ORIGINAL stamp', async (locale) => {
+    const me = joined(1, { name: 'Sita Devi' })
+    mock.people.mockResolvedValueOnce(page([me, line(2)]))
+    mock.askReachCheck.mockResolvedValueOnce(answer(me, asked))
+    renderIn(locale)
+    await settle()
+    const stamp = savedCopy().writtenAt
+    expect(at(0, 'ask')).toHaveTextContent(fw('people.reach_ask', locale))
+    // F6 — heard without the row, so it carries the name.
+    expect(at(0, 'ask')).toHaveAttribute('aria-label', `${fw('people.reach_ask', locale)}, Sita Devi`)
+    expect(screen.queryByTestId('field-worker-person-1-reach')).toBeNull() // may not be asked about: nothing at all
+    press(0, 'ask')
+    const question = fw('people.reach_confirm', locale, { name: 'Sita Devi' })
+    expect(at(0, 'confirm')).toHaveTextContent(question)
+    expect(said()).toContain(question)
+    press(0, 'no')
+    expect(at(0, 'confirm')).toBeNull()
+    expect(mock.askReachCheck).not.toHaveBeenCalled()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    expect(mock.askReachCheck).toHaveBeenCalledTimes(1)
+    expect(mock.askReachCheck).toHaveBeenCalledWith(me.attributionId, expect.stringMatching(/^[0-9a-f-]{36}$/))
+    const day = locale === 'hi' ? '20 दिसंबर 2026' : '20 December 2026'
+    expect(at(0, 'said')).toHaveTextContent(fw('people.reach_asked', locale, { date: day }))
+    expect(said()).toContain(fw('people.reach_asked', locale, { date: day }))
+    expect(at(0, 'ask')).toBeNull()
+    expect(at(0, 'take-back')).toHaveTextContent(fw('people.reach_take_back', locale))
+    expect(mock.people).toHaveBeenCalledTimes(1)
+    expect(savedCopy()).toEqual({ writtenAt: stamp, items: [{ ...me, reach: asked }, line(2)] })
+  })
+
+  it('takes it back in one press; an answered person says only that the Trust looked, and may be asked about again', async () => {
+    const me = joined(1, { reach: asked })
+    const looked = joined(2, { reach: { state: 'looked_into', askedOn: '2026-12-10', mayAsk: true } })
+    mock.people.mockResolvedValueOnce(page([me, looked]))
+    mock.withdrawReachCheck.mockResolvedValueOnce(answer(me, mayAsk))
+    renderIn('en')
+    await settle()
+    expect(at(1, 'said')!.textContent).toBe('The Trust has looked into this.')
+    expect(at(1, 'ask')).not.toBeNull()
+    press(0, 'take-back')
+    await settle()
+    expect(mock.withdrawReachCheck).toHaveBeenCalledWith(me.attributionId, expect.any(String))
+    expect(at(0, 'said')).toBeNull()
+    expect(at(0, 'ask')).not.toBeNull()
+    expect(said()).toContain('Saved.')
+  })
+
+  it('a second press while the first is in flight sends nothing — on that person, on another, or on "Show more"', async () => {
+    const [a, b] = [joined(1), joined(2, { reach: asked })]
+    mock.people.mockResolvedValueOnce(page([a, b], 'next'))
+    let done!: (v: unknown) => void
+    mock.askReachCheck.mockReturnValueOnce(new Promise((r) => (done = r)))
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    const yes = at(0, 'yes')!
+    fireEvent.click(yes)
+    fireEvent.click(yes)
+    await tick()
+    expect(at(0, 'sending')).toHaveTextContent('Saving…')
+    press(1, 'take-back')
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await tick()
+    expect(mock.askReachCheck).toHaveBeenCalledTimes(1)
+    expect(mock.withdrawReachCheck).not.toHaveBeenCalled()
+    expect(mock.people).toHaveBeenCalledTimes(1)
+    done(answer(a, asked))
+    await settle()
+    expect(at(0, 'take-back')).toBeEnabled()
+  })
+
+  it.each([
+    ['a timeout', () => new CallTimeoutError(), 'We could not tell if this was saved. Check your network and press Try again.'],
+    ['no network', () => new TypeError('Network request failed'), 'We could not tell if this was saved. Check your network and press Try again.'],
+    ['a 503', () => refusal(503, 'service_unavailable'), 'The service is busy. Please try again in a little while.'],
+    ['a 429', () => refusal(429, 'rate_limited'), 'The service is busy. Please try again in a little while.'],
+    ['its first try still running', () => refusal(409, 'field_worker.idempotency_in_progress'), 'The service is busy. Please try again in a little while.'],
+  ])('%s ⇒ its words, ⛔ "failed"; "Try again" resends the SAME key; the list is ⛔ refetched', async (_name, error, words) => {
+    const me = joined(1)
+    mock.people.mockResolvedValueOnce(page([me]))
+    mock.askReachCheck.mockRejectedValueOnce(error()).mockRejectedValueOnce(error()).mockResolvedValueOnce(answer(me, asked))
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    expect(at(0, 'failure')!.textContent).toBe(words)
+    expect(at(0, 'yes')).toBeNull()
+    expect(screen.queryByTestId('field-worker-people-reach-changed')).toBeNull()
+    press(0, 'retry')
+    await settle()
+    expect(said().filter((x) => x === words)).toHaveLength(2) // a second identical failure is said again
+    press(0, 'retry')
+    await settle()
+    const keys = mock.askReachCheck.mock.calls.map((c) => c[1] as string)
+    expect(keys).toHaveLength(3)
+    expect(new Set(keys).size).toBe(1)
+    expect(at(0, 'failure')).toBeNull()
+    expect(at(0, 'take-back')).not.toBeNull()
+    expect(mock.people).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['already open (told from another phone)', refusal(409, 'field_worker.reach_check_already_open'), { reach: asked }],
+    ['no longer allowed (removed since)', refusal(409, 'field_worker.reach_check_not_allowed'), { reach: { state: 'none', askedOn: null, mayAsk: false }, removed: true }],
+  ] as const)('%s ⇒ the list is refetched, and the words are STILL on screen once it has reloaded and the button is gone; announced', async (_name, error, after) => {
+    const [me, other] = [joined(1), joined(2)]
+    mock.people.mockResolvedValueOnce(page([me, other])).mockResolvedValueOnce(page([{ ...me, ...after }, other]))
+    mock.askReachCheck.mockRejectedValueOnce(error)
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    expect(mock.people).toHaveBeenCalledTimes(2)
+    expect(at(0, 'ask')).toBeNull()
+    expect(at(0, 'retry')).toBeNull()
+    const words = 'This was not done, because something has changed. Please look at the list again.'
+    expect(screen.getByTestId('field-worker-people-reach-changed').textContent).toBe(words)
+    expect(said().filter((x) => x === words)).toHaveLength(1)
+    press(1, 'ask')
+    mock.askReachCheck.mockResolvedValueOnce(answer(other, asked))
+    press(1, 'yes')
+    await settle()
+    expect(screen.queryByTestId('field-worker-people-reach-changed')).toBeNull() // the next press clears them
+  })
+
+  it('the person is gone from the list (404) ⇒ the words stand above it', async () => {
+    const [me, other] = [joined(1), joined(2)]
+    mock.people.mockResolvedValueOnce(page([me, other])).mockResolvedValueOnce(page([other]))
+    mock.askReachCheck.mockRejectedValueOnce(refusal(404, 'field_worker.person_not_found'))
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    const words = screen.getByTestId('field-worker-people-reach-changed')
+    expect(screen.getByTestId('field-worker-people-list')).not.toContainElement(words)
+  })
+
+  it('the list was switched off meanwhile ⇒ the page’s own line, ⛔ "something has changed"; the 25 ⇒ its own words, the button back, a NEW key next time', async () => {
+    const me = joined(1)
+    mock.people.mockResolvedValueOnce(page([me])).mockRejectedValueOnce(refusal(404, 'field_worker.people_unavailable'))
+    mock.askReachCheck.mockRejectedValueOnce(refusal(422, 'field_worker.reach_check_limit')).mockRejectedValueOnce(refusal(404, 'field_worker.people_unavailable'))
+    renderIn('en')
+    await settle()
+    press(0, 'ask')
+    press(0, 'yes')
+    await settle()
+    expect(at(0, 'failure')!.textContent).toBe('You have told the Trust about 25 people who are still being looked into. Please wait.')
+    expect(mock.people).toHaveBeenCalledTimes(1)
+    press(0, 'ask')
+    expect(at(0, 'failure')).toBeNull()
+    press(0, 'yes')
+    await settle()
+    const keys = mock.askReachCheck.mock.calls.map((c) => c[1] as string)
+    expect(new Set(keys).size).toBe(2)
+    expect(screen.getByTestId('field-worker-people-unavailable')).toBeInTheDocument()
+    expect(screen.queryByTestId('field-worker-people-reach-changed')).toBeNull()
+  })
+
+  it('OFFLINE: what was told is shown on the copy’s own IST day with ⛔ button; the next IST day the name goes, and every trace with it (I3)', async () => {
+    const copy = [joined(1, { reach: asked }), joined(2)]
+    vi.useFakeTimers({ now: new Date('2026-12-21T10:00:00+05:30'), toFake: ['Date'] })
+    writeCopy(new Date('2026-12-21T09:00:00+05:30'), copy)
+    mock.people.mockRejectedValue(new TypeError('Network request failed'))
+    renderIn('en')
+    await settle()
+    expect(at(0, 'said')).toHaveTextContent('You told the Trust on 20 December 2026 that you cannot reach them')
+    expect(screen.getByTestId('field-worker-people-list').querySelectorAll('button')).toHaveLength(0)
+    cleanup()
+    vi.setSystemTime(new Date('2026-12-22T00:00:30+05:30'))
+    renderIn('en')
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0')).toBeInTheDocument() // the line stays
+    expect(screen.queryByTestId('field-worker-person-0-reach')).toBeNull()
+    expect(document.body.textContent).not.toContain('20 December')
   })
 })

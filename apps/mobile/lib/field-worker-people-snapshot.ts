@@ -16,7 +16,7 @@
 //
 // The rules:
 //   · ONE key per worker, `field-worker-people:<fieldWorkerId>`; the value `{ writtenAt, items }` — PAGE 1 only (no cursor: offline shows
-//     no "Show more"), each line COPIED FIELD BY FIELD (the strict line's eleven fields — Story 13.3f's checklist and DL8's `removed`; extra keys dropped; a copy
+//     no "Show more"), each line COPIED FIELD BY FIELD (the strict line's thirteen fields — Story 13.3f's checklist, DL8's `removed`, 3.20's designation and 13.6a's `reach`; extra keys dropped; a copy
 //     saved by the 13.3b build has the old fields and reads as malformed, so it is cleared — accepted, the phone is not live);
 //   · ⭐ `removed` (DL8, `-581`) is copied as it was written and is ⛔ aged: for up to 24 h a person restored after the copy still reads "no
 //     longer a member", and a person removed after it still shows a countdown — the same inherent staleness as an erasure after the copy
@@ -38,12 +38,14 @@
 //     copy was stamped and 1 after it (the 24 h TTL and the negative-age guard bound `d` to 0 or 1); below 0 ⇒ `null`, so the line shows
 //     the fee's plain words. Residual, recorded beside I11's: a stamp past the server's IST midnight shows one day more until the phone's
 //     next midnight;
+//   · ⭐ Story 13.6a (I3) — `reach` (what the worker told the Trust about this person, and when) is copied with the line and DROPPED WITH THE NAME, in the same
+//     rule: a line the phone shows without a name must not say on which day the worker asked about it. A nameless line is never SAVED with one either;
 //   · cleared at every `forgetWorker` site (sign-out, a refusal, a lost session, a different worker — and, when no worker id is known,
 //     EVERY copy), on its own expiry, on a 404 `field_worker.people_unavailable`, and whenever `/me` answers `counts: null` (the list is
 //     off).
 
 import type { FieldWorkerPersonLine } from '@twt/api-client'
-import { FIELD_WORKER_SELF_FEE_WINDOW_DAYS, FIELD_WORKER_SELF_IDENTITY_STEPS } from '@twt/contracts'
+import { FIELD_WORKER_SELF_FEE_WINDOW_DAYS, FIELD_WORKER_SELF_IDENTITY_STEPS, FIELD_WORKER_SELF_REACH_STATES } from '@twt/contracts'
 
 import type { SyncStorage } from './field-worker-snapshot'
 import { mmkvStorage } from './mmkv'
@@ -76,6 +78,20 @@ const stepOrNull = (v: unknown): v is boolean | null => v === null || typeof v =
 const daysLeftOrNull = (v: unknown): v is number | null =>
   v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= FIELD_WORKER_SELF_FEE_WINDOW_DAYS)
 
+const REACH_STATES = new Set<string>(FIELD_WORKER_SELF_REACH_STATES)
+/** Story 13.6a — what every line without a name carries (I3). */
+const NO_REACH: FieldWorkerPersonLine['reach'] = { state: 'none', askedOn: null, mayAsk: false }
+
+/** `reach`, copied field by field; off-shape (a copy written before Story 13.6a has none) ⇒ `null` — the copy is cleared, as a 13.3b copy was. */
+function reachOf(v: unknown): FieldWorkerPersonLine['reach'] | null {
+  if (typeof v !== 'object' || v === null) return null
+  const { state, askedOn, mayAsk } = v as Record<string, unknown>
+  if (typeof state !== 'string' || !REACH_STATES.has(state)) return null
+  if (askedOn !== null && (typeof askedOn !== 'string' || !DAY.test(askedOn))) return null
+  if (typeof mayAsk !== 'boolean') return null
+  return { state: state as FieldWorkerPersonLine['reach']['state'], askedOn, mayAsk }
+}
+
 /** One line copied field by field; anything off-shape ⇒ `null` (the whole copy is then malformed). */
 function lineOf(v: unknown): FieldWorkerPersonLine | null {
   if (typeof v !== 'object' || v === null) return null
@@ -91,6 +107,8 @@ function lineOf(v: unknown): FieldWorkerPersonLine | null {
   if (!daysLeftOrNull(feeDaysLeft)) return null
   // 13.3f DL8 (`-581` C) — a copy written before the removed-person line has no `removed`: it is cleared (as a 13.3b copy was).
   if (typeof r.removed !== 'boolean') return null
+  const reach = reachOf(r.reach)
+  if (reach === null) return null
   return {
     attributionId: r.attributionId,
     name: r.name as string | null,
@@ -104,6 +122,7 @@ function lineOf(v: unknown): FieldWorkerPersonLine | null {
     fee: r.fee as FieldWorkerPersonLine['fee'],
     feeDaysLeft,
     removed: r.removed,
+    reach: r.name === null ? NO_REACH : reach,
   }
 }
 
@@ -185,7 +204,7 @@ export function readFieldWorkerPeopleSnapshot(
   return {
     writtenAt: s.writtenAt,
     items: (items as FieldWorkerPersonLine[]).map((l) =>
-      sameIstDay ? l : { ...l, name: null, feeDaysLeft: countdownOf(l.feeDaysLeft, false) },
+      sameIstDay ? l : { ...l, name: null, reach: NO_REACH, feeDaysLeft: countdownOf(l.feeDaysLeft, false) },
     ),
   }
 }

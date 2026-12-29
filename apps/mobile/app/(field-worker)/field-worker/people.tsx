@@ -24,12 +24,17 @@
 // (`isFetchNextPageError`) KEEPS the live pages and says so beside them, with a retry — announced on EVERY failure; it never swaps in the
 // copy. 404 `field_worker.people_unavailable` (the list is off in this Pariwar) on ANY page: a neutral line and the way back, the list
 // withdrawn and the copy cleared.
+// ⭐ Story 13.6a (AC5; F6; I3) — under each row, OUTSIDE its one unit, `PersonReach`: "Cannot reach this person", which asks first, and "I have reached them
+// now". One press at a time over the whole list (`flight`), and ⛔ while a page is loading: a "Show more" that began before the answer would write its older
+// copy of the pages over the updated line. After a 2xx the cached line is UPDATED (⛔ a refetch: an audit line and up to 25 decrypts per loaded page), which
+// also re-saves the offline copy with page 1's own stamp. When the server knows better (a 409, a 404) the list is refetched and the words for it are held HERE,
+// under that person's line or, when the line is gone, above the list: words inside the row would vanish with its button. ⛔ A button on the offline copy.
 // Every state is ANNOUNCED through `lib/announce.ts` only (loading, empty, error, offline, unavailable, "Try again", "Show more"'s result),
 // keyed on state — ⛔ on `t` (a fresh closure each render, TR8). "Try again" from the offline copy KEEPS the copy on screen while it
 // retries (a v5 `refetch()` with no data puts the query back to `pending` — the home's `retryingOffline` recipe) and says so; the list
 // going OFF also writes `counts: null` into the home's cached `/me`, so Back shows no counts for a list that is gone (code review round 4). Touch targets `FIELD_TOUCH_TARGET`; the buttons grow with their text (the D1 recipe).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppState, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -40,10 +45,12 @@ import { useLocale, useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, H1, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
 
+import { PersonReach } from '../../../components/field-worker/PersonReach'
 import { announce } from '../../../lib/announce'
 import { fieldWorkerApi } from '../../../lib/field-worker-api'
 import { useFieldWorkerT } from '../../../lib/field-worker-i18n'
 import { formatJoinedOn } from '../../../lib/field-worker-people-format'
+import { reachFailure, withReach, type CachedPeople, type ReachAct, type ReachOutcome } from '../../../lib/field-worker-reach'
 import {
   clearFieldWorkerPeopleSnapshot,
   fieldWorkerPeopleQueryKey,
@@ -122,9 +129,6 @@ function PersonRow({ line, index, t, locale }: { line: FieldWorkerPersonLine; in
   return (
     <YStack
       gap="$2"
-      py="$3"
-      borderBottomWidth={1}
-      borderColor="$borderColor"
       accessible
       accessibilityRole="text"
       accessibilityLabel={personRowLabel(line, t, locale)}
@@ -176,6 +180,13 @@ export default function FieldWorkerPeopleScreen() {
   // A "Try again" pressed while the offline copy is showing (code review round 4): a v5 `refetch()` on a query with NO data resets it to
   // `pending` (query-core `fetchState`), so without this the copy would vanish behind a bare spinner for the whole retry.
   const [retryingOffline, setRetryingOffline] = useState(false)
+  // Story 13.6a — one press at a time (the ref: two taps in one frame), and the person whose press found the list out of date (`n` counts, so a second one is
+  // said again). ⛔ In the row: the refetch that follows takes its button away.
+  const flight = useRef(false)
+  const changes = useRef(0)
+  const [acting, setActing] = useState(false)
+  const [changed, setChanged] = useState<{ readonly attributionId: string; readonly n: number } | null>(null)
+  const scroll = useRef<ScrollView>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setTick((n) => n + 1), msUntilNextIstMidnight(new Date()))
@@ -281,6 +292,38 @@ export default function FieldWorkerPeopleScreen() {
     if (moreLoaded > 0) announce(t('people.more_loaded'))
   }, [moreLoaded])
 
+  // The person whose line is gone (or lost its name) is not there to stand under: the words go above the list, and the list scrolls to them.
+  const changedLineShown = changed !== null && lines.some((l) => l.attributionId === changed.attributionId)
+  const changedAbove = changed !== null && !changedLineShown && !unavailable
+  useEffect(() => {
+    if (changed !== null) announce(t('people.reach_changed'))
+    // Keyed on the press that found it — ⛔ `t`.
+  }, [changed?.n])
+  useEffect(() => {
+    if (changedAbove) scroll.current?.scrollTo?.({ y: 0, animated: false })
+  }, [changedAbove])
+
+  /** Story 13.6a — one act on one person (`PersonReach` holds its key). */
+  async function actOnReach(attributionId: string, act: ReachAct, key: string): Promise<ReachOutcome> {
+    if (flight.current || fieldWorkerId === null) return { failure: { line: 'busy', keepKey: true } }
+    flight.current = true
+    setActing(true)
+    setChanged(null)
+    try {
+      const answer = await (act === 'ask' ? fieldWorkerApi.askReachCheck(attributionId, key) : fieldWorkerApi.withdrawReachCheck(attributionId, key))
+      queryClient.setQueryData<CachedPeople>(fieldWorkerPeopleQueryKey(fieldWorkerId), (old) => withReach(old, attributionId, answer.reach))
+      return { reach: answer.reach }
+    } catch (err) {
+      const failure = reachFailure(err)
+      if (failure.line === 'changed') setChanged({ attributionId, n: (changes.current += 1) })
+      if (failure.line === 'changed' || failure.line === 'unavailable') void people.refetch()
+      return { failure }
+    } finally {
+      flight.current = false
+      setActing(false)
+    }
+  }
+
   function goBack(): void {
     if (router.canGoBack()) router.back()
     else router.replace('/(field-worker)/field-worker')
@@ -296,6 +339,8 @@ export default function FieldWorkerPeopleScreen() {
   }
 
   function showMore(): void {
+    if (flight.current) return
+    setChanged(null)
     void people.fetchNextPage({ cancelRefetch: false }).then((r) => {
       if (!r.isFetchNextPageError && !r.isError) setMoreLoaded((n) => n + 1)
       else setMoreFailures((n) => n + 1)
@@ -303,7 +348,7 @@ export default function FieldWorkerPeopleScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+    <ScrollView ref={scroll} contentContainerStyle={{ flexGrow: 1 }}>
       <YStack flex={1} gap="$4" px="$5" pt={insets.top + 24} pb={insets.bottom + 24} bg="$background" testID="field-worker-people">
         <Button
           chromeless
@@ -353,10 +398,16 @@ export default function FieldWorkerPeopleScreen() {
 
         {liveEmpty || copyEmpty ? <Paragraph testID="field-worker-people-empty">{t('people.empty')}</Paragraph> : null}
 
+        {changedAbove ? <Paragraph testID="field-worker-people-reach-changed">{t('people.reach_changed')}</Paragraph> : null}
         {lines.length > 0 ? (
           <YStack testID="field-worker-people-list">
             {lines.map((line, i) => (
-              <PersonRow key={line.attributionId} line={line} index={i} t={t} locale={locale} />
+              <YStack key={line.attributionId} gap="$2" py="$3" borderBottomWidth={1} borderColor="$borderColor">
+                <PersonRow line={line} index={i} t={t} locale={locale} />
+                {/* The page's words, under the line they are about — ⛔ in `PersonReach`, which may show nothing once the list has reloaded. */}
+                {changed?.attributionId === line.attributionId ? <Paragraph testID="field-worker-people-reach-changed">{t('people.reach_changed')}</Paragraph> : null}
+                <PersonReach line={line} index={i} t={t} locale={locale} live={pages !== undefined} busy={acting || people.isFetching} onAct={actOnReach} />
+              </YStack>
             ))}
           </YStack>
         ) : null}
@@ -368,9 +419,9 @@ export default function FieldWorkerPeopleScreen() {
             minH={FIELD_TOUCH_TARGET}
             py="$2"
             noTextWrap
-            disabled={people.isFetchingNextPage}
+            disabled={people.isFetchingNextPage || acting}
             accessibilityRole="button"
-            accessibilityState={{ disabled: people.isFetchingNextPage }}
+            accessibilityState={{ disabled: people.isFetchingNextPage || acting }}
             onPress={showMore}
             testID="field-worker-people-more"
           >

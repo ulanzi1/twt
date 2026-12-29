@@ -45,4 +45,16 @@ describe('the people page routes (Story 13.3b)', () => {
     expect(row).toMatch(/accessible\s+accessibilityRole="text"\s+accessibilityLabel=\{personRowLabel\(line, t, locale\)\}/)
     expect((row.match(/\baccessible\b/g) ?? []).length).toBe(1)
   })
+
+  // Story 13.6a (F6) — a button INSIDE that one unit cannot be reached with TalkBack: it is the row's sibling, and is itself no part of one.
+  it('"Cannot reach this person" is mounted beside the row, ⛔ inside it; no container around the pair, or in it, is `accessible`', () => {
+    const row = people.slice(people.indexOf('function PersonRow('), people.indexOf('export default function'))
+    expect(row).not.toContain('PersonReach')
+    const list = people.slice(people.indexOf('testID="field-worker-people-list"'), people.indexOf('{moreFailed ?'))
+    expect(list).toMatch(/<PersonRow [^>]*\/>[\s\S]*<PersonReach /)
+    expect(list).not.toMatch(/\baccessible\b/)
+    const reach = readFileSync(join(APP, '../components/field-worker/PersonReach.tsx'), 'utf8').replace(/^\/\/.*$/gm, '')
+    expect(reach).toContain('accessibilityLabel={`${words}, ${name}`}')
+    expect(reach).not.toMatch(/\baccessible\b(?!R|L|S)/)
+  })
 })

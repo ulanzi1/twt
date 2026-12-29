@@ -26,11 +26,13 @@ const line = (over: Record<string, unknown> = {}) => ({
   fee: 'not_paid_optional',
   feeDaysLeft: 12,
   removed: false,
+  reach: { state: 'none', askedOn: null, mayAsk: true },
   ...over,
 })
+const NO_REACH = { state: 'none', askedOn: null, mayAsk: false }
 
 describe('the people offline copy (Story 13.3b)', () => {
-  it('its own key per worker; the twelve fields only (Story 3.20 — `designationGiven`) (a phone, a member id, an old first-contribution step dropped)', () => {
+  it('its own key per worker; the thirteen fields only (Story 13.6a — `reach`) (a phone, a member id, an old first-contribution step dropped)', () => {
     const { map, storage } = memory()
     const at = new Date('2026-12-08T10:00:00+05:30')
     p.writeFieldWorkerPeopleSnapshot('w-1', [line({ mobile: '9876543210', memberId: 'm', firstContribution: true })] as never, at, storage)
@@ -44,7 +46,7 @@ describe('the people offline copy (Story 13.3b)', () => {
     const removed = line({ removed: true, feeDaysLeft: null })
     p.writeFieldWorkerPeopleSnapshot('w-1', [removed] as never, new Date('2026-12-08T10:00:00+05:30'), storage)
     expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-08T11:00:00+05:30'), storage)?.items[0]).toEqual(removed)
-    expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-09T00:00:01+05:30'), storage)?.items[0]).toEqual({ ...removed, name: null })
+    expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-09T00:00:01+05:30'), storage)?.items[0]).toEqual({ ...removed, name: null, reach: NO_REACH })
   })
 
   it('I11 — names on the SAME IST day; the NEXT IST day the lines stay WITHOUT names (the day and the steps)', () => {
@@ -52,7 +54,16 @@ describe('the people offline copy (Story 13.3b)', () => {
     p.writeFieldWorkerPeopleSnapshot('w-1', [line()] as never, new Date('2026-12-08T23:50:00+05:30'), storage)
     expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-08T23:59:59+05:30'), storage)?.items[0]?.name).toBe('Sita Devi')
     const next = p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-09T00:00:01+05:30'), storage)
-    expect(next?.items[0]).toEqual({ ...line(), name: null, feeDaysLeft: 11 })
+    expect(next?.items[0]).toEqual({ ...line(), name: null, reach: NO_REACH, feeDaysLeft: 11 })
+  })
+
+  it('13.6a I3 — `reach` round-trips on the copy’s own IST day and is dropped WITH the name the next; a nameless line is never SAVED with one', () => {
+    const { map, storage } = memory()
+    const asked = { state: 'asked', askedOn: '2026-12-07', mayAsk: false }
+    p.writeFieldWorkerPeopleSnapshot('w-1', [line({ reach: { ...asked, outcome: 'reached' } }), line({ name: null, reach: asked })] as never, new Date('2026-12-08T10:00:00+05:30'), storage)
+    expect(JSON.parse(map.get('field-worker-people:w-1')!).items.map((i: { reach: unknown }) => i.reach)).toEqual([asked, NO_REACH]) // an extra key is dropped too
+    expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-08T23:59:59+05:30'), storage)?.items[0]?.reach).toEqual(asked)
+    expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-09T00:00:01+05:30'), storage)?.items[0]).toMatchObject({ name: null, reach: NO_REACH })
   })
 
   it('I11 — the day is IST, ⛔ UTC: 04:00 IST (22:30 UTC the day before) and 23:00 IST the same IST day keep the names', () => {
@@ -90,6 +101,10 @@ describe('the people offline copy (Story 13.3b)', () => {
     // Story 13.3f DL8 (`-581` C) — a copy saved by the build BEFORE the removed-person line has no `removed`: cleared (accepted: not live).
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ removed: undefined })] })],
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ removed: 'yes' })] })],
+    // Story 13.6a — a copy saved by the build BEFORE the reach line has none: cleared (accepted: not live); and off-shape ones.
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ reach: undefined })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ reach: { state: 'reached', askedOn: null, mayAsk: false } })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ reach: { state: 'asked', askedOn: 'yesterday', mayAsk: false } })] })],
     // Story 3.20 (`-633` Q5 A) — a copy saved BEFORE the designation line has no `designationGiven`: cleared (accepted: not live).
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ designationGiven: undefined })] })],
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ designationGiven: 'yes' })] })],

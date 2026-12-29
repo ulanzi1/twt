@@ -4,7 +4,7 @@ baseline_commit: 3dc7b5ffe
 
 # Story 7.24: Accept a 16-character payment number `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-29) - CREATED by bmad-create-story 7.24 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-24-16-character-number,
@@ -150,8 +150,8 @@ confirms a case on a line with a 16-character number records the LINE's number, 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before code**
-  - [ ] 0.1 `git fetch origin` and **rebase: `main` HAS moved** (13.9's commits are on it: `openapi/v1.yaml`, `common.json`, `(signup)/payment.tsx`, `contracts/src/index.ts` and
+- [x] **Task 0 - Before code**
+  - [x] 0.1 `git fetch origin` and **rebase: `main` HAS moved** (13.9's commits are on it: `openapi/v1.yaml`, `common.json`, `(signup)/payment.tsx`, `contracts/src/index.ts` and
         `fee-optional-payment-step.test.ts` changed). 6.42's branch is built on 13.9 and not on `main` yet. Read those files again after the rebase.
   - [x] 0.2 DL1 to DL6 answered by BigDev, all A, and recorded as `2026-12-29-713`, committed alone, before any code.
 - [ ] **Task 1 - The rule (AC1, AC9)**

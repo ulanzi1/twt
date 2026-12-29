@@ -14,7 +14,7 @@
 
 import type { MembershipCheckGateStatus, MembershipCheckPreviewResponse } from '@twt/contracts';
 import { MEMBERSHIP_CHECK_IDENTITY_REASONS } from '@twt/contracts';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 
 import { DocumentPreview } from './DocumentPreview.js';
@@ -61,6 +61,8 @@ export interface MembershipCheckControlProps {
   processing?: boolean;
   error?: string | null;
   recorded?: boolean;
+  /** ⭐ Story 6.39d — the form for a payment reference from the family (the route owns its write). Shown under the lapse. */
+  renewalReference?: ReactNode;
 }
 
 /** Fill `{key}` slots with VALUES — a replacer function, so a value's `$&` / `$'` is never read as a pattern (code review 2026-11-27). */
@@ -79,6 +81,12 @@ export function membershipCheckGateWords(gate: MembershipCheckGateStatus): strin
   return t.approveBlocked[gate.reason ?? 'not_checked'] ?? t.approveBlocked.not_checked!;
 }
 
+/** ⭐ Story 6.39d — the RECORDED check says the membership had lapsed: the second round of T6a, and what the family's payment reference can be entered against. */
+export function liveCheckSaysLapsed(preview: MembershipCheckPreviewResponse | undefined): boolean {
+  const recorded = preview?.live_check?.lapse_outcome ?? null;
+  return recorded !== null && recorded !== 'not_lapsed';
+}
+
 export function MembershipCheckControl(props: MembershipCheckControlProps): ReactElement {
   const { gate, preview, open } = props;
   const [judgment, setJudgment] = useState<IdentityJudgment | null>(null);
@@ -87,8 +95,8 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
   const [incomplete, setIncomplete] = useState(false);
 
   // ⭐ A different certificate review, or a different live check, is a different judgement: start again.
-  // Story 6.39a — a different bank-date record too (the comparison it feeds changed).
-  const fingerprint = `${preview?.expected_live_review_id ?? '-'}|${preview?.live_check?.check_id ?? '-'}|${preview?.fee_bank_date?.record_id ?? '-'}|${open ? 'open' : 'closed'}`;
+  // Story 6.39a — a different bank-date record too (the comparison it feeds changed); ⭐ Story 6.39d — of either fee.
+  const fingerprint = `${preview?.expected_live_review_id ?? '-'}|${preview?.live_check?.check_id ?? '-'}|${(preview?.fee_bank_date ?? preview?.renewal_bank_date)?.record_id ?? '-'}|${open ? 'open' : 'closed'}`;
   useEffect(() => {
     setJudgment(null);
     setReason(null);
@@ -124,6 +132,7 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
     // ⭐ Story 6.39c (AC2) — likewise a record of fees and lapses that cannot answer (`lapse_unreadable`).
     preview.lapse_found !== false;
   const outcomeWords = submitted ? t.submitOutcome : t.feeOutcome;
+  const recordedCheckSaysLapsed = liveCheckSaysLapsed(preview);
 
   async function submit(): Promise<void> {
     if (!ready || !recordable) {
@@ -272,20 +281,41 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
                   {t.lapseUnreadable}
                 </p>
               ) : preview.lapse_outcome !== null ? (
-                <p className="text-sm font-medium" data-testid="membership-check-lapse" data-outcome={preview.lapse_outcome}>
+                <p className="text-sm font-medium" data-testid="membership-check-lapse" data-outcome={preview.lapse_outcome} data-source={preview.lapse_date_source}>
                   {preview.lapsed_on === null || preview.days_from_lapse_to_death === null
-                    ? t.lapseOutcome.not_lapsed
+                    ? preview.lapse_recorded_on !== null && preview.renewal_bank_date !== null
+                      ? fill(t.lapseLiftedByBank, {
+                          lapsed: preview.lapse_recorded_on,
+                          date: preview.renewal_bank_date.bank_credit_date,
+                          name: preview.renewal_bank_date.recorded_by_display,
+                        })
+                      : t.lapseOutcome.not_lapsed
                     : fill(preview.days_from_lapse_to_death === 1 ? t.lapseOutcome.lapsed_one_day : t.lapseOutcome.lapsed, {
                         date: preview.lapsed_on,
                         days: String(preview.days_from_lapse_to_death),
                       })}
                 </p>
               ) : null}
-              {preview.lapse_blocks_approval === true ? (
-                <p className="text-sm" data-testid="membership-check-lapse-note">
-                  {t.lapseNote}
+              {/* ⭐ Story 6.39d (T5a, T5b) — the bank's date was considered and the lapse still stands. */}
+              {preview.lapsed_on !== null && preview.renewal_bank_date !== null && preview.date_of_death !== null ? (
+                <p className="text-sm" data-testid="membership-check-lapse-bank-date">
+                  {fill(preview.renewal_bank_date.bank_credit_date >= preview.date_of_death ? t.lapseBankDateTooLate : t.lapseBankDateRanOut, {
+                    lapsed: preview.lapsed_on,
+                    date: preview.renewal_bank_date.bank_credit_date,
+                    name: preview.renewal_bank_date.recorded_by_display,
+                  })}
                 </p>
               ) : null}
+              {/* ⭐ Story 6.39d (T6, T6a) — a yearly fee was entered after the lapse and its bank date is not recorded: the finance officer looks before anyone
+                  refuses. When the RECORDED check already says lapsed, a new one recorded too early cannot be sent back a second time. */}
+              {preview.lapse_blocks_approval === true ? (
+                <p className="text-sm" data-testid="membership-check-lapse-note">
+                  {preview.renewal_entered_on === null || preview.renewal_bank_date !== null
+                    ? t.lapseNote
+                    : fill(recordedCheckSaysLapsed ? t.lapseFeeEnteredSecondRoundNote : t.lapseFeeEnteredNote, { date: preview.renewal_entered_on })}
+                </p>
+              ) : null}
+              {props.renewalReference}
               {preview.lapse_exception_allowed_on !== null ? (
                 <p className="text-sm" data-testid="membership-check-lapse-exception">
                   {fill(t.lapseExceptionAllowed, { date: preview.lapse_exception_allowed_on })}

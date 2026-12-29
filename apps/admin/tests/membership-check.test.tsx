@@ -36,6 +36,7 @@ const getSession = vi.fn();
 const getVerifierConsole = vi.fn();
 const getMembershipCheckPreview = vi.fn();
 const postMembershipCheck = vi.fn();
+const postRenewalReference = vi.fn();
 vi.mock('../src/api/client.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -44,6 +45,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
     getVerifierConsole: (p: string, c: string) => getVerifierConsole(p, c),
     getMembershipCheckPreview: (p: string, c: string) => getMembershipCheckPreview(p, c),
     postMembershipCheck: (p: string, c: string, b: unknown) => postMembershipCheck(p, c, b),
+    postRenewalReference: (p: string, c: string, b: unknown) => postRenewalReference(p, c, b),
   };
 });
 
@@ -79,7 +81,7 @@ const DL12 = {
 } as const;
 
 /** Story 6.39a (DL7 — `2026-11-27-510`, approved word for word) — the new wait reason's sentence, the same on every surface. */
-const BANK_WAIT = "The finance officer recorded the bank's date for the joining fee — check again.";
+const BANK_WAIT = "The finance officer recorded the bank's date for a fee — check again.";
 
 /** ⭐ Story 6.39b (DL10 — `2026-12-01-535` item 2, approved word for word). Pinned HERE as literals (a reword fails this test). */
 const DL10 = {
@@ -150,6 +152,11 @@ const preview = (over: Partial<MembershipCheckPreviewResponse> = {}): Membership
   days_from_lapse_to_death: null,
   lapse_blocks_approval: false,
   lapse_exception_allowed_on: null,
+  // Story 6.39d — the app's own records answered; ⛔ a yearly fee.
+  lapse_date_source: 'recorded',
+  renewal_bank_date: null,
+  renewal_entered_on: null,
+  lapse_recorded_on: null,
   ...over,
 });
 
@@ -1115,6 +1122,53 @@ describe('<VerifierConsoleRoute> — the membership check (DL10, DL12)', () => {
     );
   });
 
+  it("⭐ 6.39d — a re-check sends the YEARLY fee's bank record too (F6: a console that sent `null` would be refused for ever)", async () => {
+    const BANK_RECORD = '00000000-0000-4000-8000-0000000000b2';
+    getMembershipCheckPreview.mockResolvedValue(
+      preview({
+        lapse_date_source: 'bank',
+        lapse_recorded_on: '2026-01-05',
+        renewal_bank_date: { record_id: BANK_RECORD, bank_credit_date: '2025-12-30', reason_code: 'other', recorded_by_display: 'Meera', recorded_at: '2026-06-01T05:30:00.000Z' },
+      }),
+    );
+    postMembershipCheck.mockRejectedValue(new ApiError(409, 'membership_check.stale', 'x'));
+    await mount(gate());
+    fireEvent.click(screen.getByTestId('membership-check-disclosure'));
+    await screen.findByTestId('membership-check-form');
+    fireEvent.click(screen.getByTestId('membership-check-identity-confirmed'));
+    fireEvent.click(screen.getByTestId('membership-check-submit'));
+    await waitFor(() => expect(postMembershipCheck).toHaveBeenCalledTimes(1));
+    expect((postMembershipCheck.mock.calls[0]![2] as { expected_fee_bank_date_id: unknown }).expected_fee_bank_date_id).toBe(BANK_RECORD);
+  });
+
+  it('⭐ 6.39d — the form for a payment reference: against the RECORDED check that says lapsed; ⛔ before one is recorded, ⛔ outside the window, ⛔ when the lapse does not hold the claim', async () => {
+    const recorded = (lapse_outcome: 'not_lapsed' | 'lapsed_within_90_days') =>
+      ({
+        check_id: CHECK, fee_outcome: 'before_death', joining_wait_outcome: 'wait_completed', lapse_outcome, identity_required: true, identity_outcome: 'confirmed',
+        identity_reason: null, has_note: false, decided_by_display: 'Anita', decided_at: '2026-05-09T05:30:00.000Z',
+      }) as const;
+    const lapsed = { lapse_outcome: 'lapsed_within_90_days', lapsed_on: '2026-03-22', days_from_lapse_to_death: 40, lapse_blocks_approval: true } as const;
+    const shown = async (over: Partial<MembershipCheckPreviewResponse>) => {
+      cleanup();
+      qc.clear();
+      getMembershipCheckPreview.mockResolvedValue(preview(over));
+      await mount(gate());
+      fireEvent.click(screen.getByTestId('membership-check-disclosure'));
+      await screen.findByTestId('membership-check-body');
+      return screen.queryByTestId('renewal-reference') !== null;
+    };
+    expect(await shown({ ...lapsed, live_check: null })).toBe(false);
+    expect(await shown({ ...lapsed, live_check: recorded('not_lapsed') })).toBe(false);
+    expect(await shown({ ...lapsed, live_check: recorded('lapsed_within_90_days'), window_open: false })).toBe(false);
+    expect(await shown({ live_check: recorded('lapsed_within_90_days') })).toBe(false);
+    expect(await shown({ ...lapsed, live_check: recorded('lapsed_within_90_days') })).toBe(true);
+    postRenewalReference.mockResolvedValue({ claim_case_id: CLAIM, entered_on: '2026-05-08', new_entry: true, next: 'bank_check' });
+    fireEvent.change(screen.getByTestId('renewal-reference-input'), { target: { value: '123456789012' } });
+    fireEvent.click(screen.getByTestId('renewal-reference-submit'));
+    expect((await screen.findByTestId('renewal-reference-saved')).textContent).toBe("Saved. The finance officer can now look for it on the Trust's bank statement.");
+    expect(postRenewalReference).toHaveBeenCalledWith(PARIWAR, CLAIM, expect.objectContaining({ payment_reference: '123456789012', expected_live_check_id: CHECK }));
+  });
+
   it('⭐ a STALE 409 says so in words (`role="alert"`) AND refetches the preview and the console packet', async () => {
     postMembershipCheck.mockRejectedValue(new ApiError(409, 'membership_check.stale', 'server words'));
     await mount(gate());
@@ -1183,5 +1237,82 @@ describe('<VerifierConsoleRoute> — the membership check (DL10, DL12)', () => {
     expect(getMembershipCheckPreview).not.toHaveBeenCalledWith(PARIWAR, CLAIM_2);
     // ⭐ The previous claim's decrypted preview is FORGOTTEN (the A→B→A posture), ⛔ kept for a silent return.
     expect(qc.getQueryData(['membership-check', PARIWAR, CLAIM])).toBeUndefined();
+  });
+});
+
+// Story 6.39d (AC3; T5, T5a, T5b, T6, T6a — `2026-12-29-718` item 4) — each line in its own state AND absent in the others.
+describe("Story 6.39d — the bank's date for a yearly fee, on the check", () => {
+  const WORDS = {
+    lifted:
+      "Membership: not lapsed on the day of death. The app recorded a lapse on 2026-01-05, but the Trust's bank statement shows the yearly fee arrived on 2025-12-30 (recorded by Meera).",
+    tooLate:
+      "The Trust's bank statement shows the yearly fee arrived on 2026-05-01 (recorded by Meera). The lapse still stands: the money came on or after the day of death.",
+    ranOut:
+      "The Trust's bank statement shows the yearly fee arrived on 2024-12-30 (recorded by Meera). The year it paid for, and the three months after it, ended before the death. The 90 days for an exception are counted from 2026-03-22.",
+    entered:
+      "A yearly fee was entered on 2026-05-08, after the lapse. Record this check. Then ask the finance officer to look for it on the Trust's bank statement before anyone refuses the claim.",
+    enteredAgain:
+      "A yearly fee was entered on 2026-05-08, after the lapse. Ask the finance officer to look for it on the Trust's bank statement first. Record this check again only after they have looked.",
+  };
+  const record = (bank_credit_date: string) => ({
+    record_id: '00000000-0000-4000-8000-0000000000bd', bank_credit_date, reason_code: 'recorded_by_family_after_death' as const, recorded_by_display: 'Meera', recorded_at: '2026-06-01T05:30:00.000Z',
+  });
+  const lapsed = (over: Partial<MembershipCheckPreviewResponse> = {}) =>
+    preview({ lapse_outcome: 'lapsed_within_90_days', lapsed_on: '2026-03-22', days_from_lapse_to_death: 40, lapse_blocks_approval: true, ...over });
+  const liveCheck = (lapse_outcome: 'not_lapsed' | 'lapsed_within_90_days' | 'lapsed_over_90_days' | null) =>
+    ({
+      check_id: '00000000-0000-4000-8000-0000000000cc', fee_outcome: 'before_death', joining_wait_outcome: 'wait_completed', lapse_outcome, identity_required: false, identity_outcome: 'not_required',
+      identity_reason: null, has_note: false, decided_by_display: 'Anita', decided_at: '2026-05-09T05:30:00.000Z',
+    }) as const;
+  const note = () => screen.queryByTestId('membership-check-lapse-note')?.textContent ?? null;
+  const bankLine = () => screen.queryByTestId('membership-check-lapse-bank-date')?.textContent ?? null;
+
+  it("T5 — the bank's date lifted the lapse; ⛔ in a plain \"not lapsed\", also when a record exists that changed nothing", () => {
+    renderControl({ preview: preview({ lapse_date_source: 'bank', lapse_recorded_on: '2026-01-05', renewal_bank_date: record('2025-12-30') }) });
+    expect(screen.getByTestId('membership-check-lapse').textContent).toBe(WORDS.lifted);
+    expect([note(), bankLine()]).toEqual([null, null]);
+    cleanup();
+    renderControl({ preview: preview({ renewal_bank_date: record('2025-12-30') }) });
+    expect(screen.getByTestId('membership-check-lapse').textContent).toBe('Membership: not lapsed on the day of death.');
+    expect(bankLine()).toBeNull();
+  });
+
+  it("T5a / T5b — chosen by the bank date against the day of death, ⛔ by what the answer rests on; today's note comes back once a bank date was considered", () => {
+    renderControl({ preview: lapsed({ renewal_bank_date: record('2026-05-01'), renewal_entered_on: '2026-05-08' }) }); // ON the day of death
+    expect(bankLine()).toBe(WORDS.tooLate);
+    expect(note()).toBe(LAPSE.note);
+    cleanup();
+    // The paid time ran out before the RECORDED lapse: the source is still `recorded`, and the line is T5b.
+    renderControl({ preview: lapsed({ renewal_bank_date: record('2024-12-30'), renewal_entered_on: '2026-05-08', lapse_date_source: 'recorded' }) });
+    expect(bankLine()).toBe(WORDS.ranOut);
+    expect(note()).toBe(LAPSE.note);
+    cleanup();
+    // The bank moved the day: the same line, and the day and days above it are the moved ones.
+    renderControl({ preview: lapsed({ renewal_bank_date: record('2024-12-30'), lapse_date_source: 'bank', lapse_recorded_on: '2025-04-12' }) });
+    expect(bankLine()).toBe(WORDS.ranOut);
+    expect(screen.getByTestId('membership-check-lapse').textContent).toBe('Membership: lapsed on 2026-03-22, 40 days before the death.');
+  });
+
+  it('T6 / T6a — a fee entered after the lapse, no bank date yet: the first round says record then ask, the second says ask first; each REPLACES the note that would have the claim refused', () => {
+    for (const recorded of [null, liveCheck('not_lapsed'), liveCheck(null)]) {
+      renderControl({ preview: lapsed({ renewal_entered_on: '2026-05-08', live_check: recorded }) });
+      expect(note()).toBe(WORDS.entered);
+      cleanup();
+    }
+    for (const recorded of [liveCheck('lapsed_within_90_days'), liveCheck('lapsed_over_90_days')]) {
+      renderControl({ preview: lapsed({ renewal_entered_on: '2026-05-08', live_check: recorded }) });
+      expect(note()).toBe(WORDS.enteredAgain);
+      cleanup();
+    }
+    renderControl({ preview: lapsed({ live_check: liveCheck('lapsed_within_90_days') }) }); // nothing entered
+    expect(note()).toBe(LAPSE.note);
+    cleanup();
+    renderControl({ preview: lapsed({ renewal_entered_on: '2026-05-08', lapse_blocks_approval: false, lapse_exception_allowed_on: '2026-06-02' }) });
+    expect(note()).toBeNull();
+  });
+
+  it('the form for a payment reference is the route\'s: shown where it is given, inside the lapse part; ⛔ otherwise', () => {
+    renderControl({ preview: lapsed(), renewalReference: <p data-testid="slot">form</p> });
+    expect(screen.getByTestId('membership-check-lapse-note').nextElementSibling).toBe(screen.getByTestId('slot'));
   });
 });

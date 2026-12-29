@@ -3339,6 +3339,36 @@ export function usePostFeeBankDate(pariwarId: string) {
   });
 }
 
+// ── Story 6.39d — staff enter the payment reference the family gives for a yearly fee ────────────────────────────
+
+/** The refusals that say what is on screen has moved on — the check and the case are read again. */
+export const RENEWAL_REFERENCE_RELOAD_CODES: ReadonlySet<string> = new Set([
+  'renewal_reference.not_held',
+  'renewal_reference.check_changed',
+  'renewal_reference.concurrent',
+  'renewal_reference.not_found',
+]);
+
+/**
+ * The entry. A success, a refusal that says the page is old, and an UNKNOWN outcome (a 5xx, a dropped request: it may have been stored) read the check, the
+ * trustee's case, the finance officer's list and the District Admin's queue again. ⛔ On any other refusal: it proves nothing, and the first two reads are audited.
+ */
+export function usePostRenewalReference(pariwarId: string, claimCaseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Parameters<typeof api.postRenewalReference>[2]) => api.postRenewalReference(pariwarId, claimCaseId, body),
+    onSettled: (_data, error) => {
+      if (error instanceof ApiError && error.status < 500 && !RENEWAL_REFERENCE_RELOAD_CODES.has(error.code)) return;
+      void qc.invalidateQueries({ queryKey: membershipCheckKey(pariwarId, claimCaseId) });
+      void qc.invalidateQueries({ queryKey: lapseCaseKey(pariwarId, claimCaseId) });
+      void qc.invalidateQueries({ queryKey: feeBankDatesKey(pariwarId) });
+      void qc.invalidateQueries({ queryKey: claimsUnderCorrectionKey(pariwarId) });
+    },
+    // ⛔ The reference kept in the mutation cache once the outcome is shown.
+    gcTime: 0,
+  });
+}
+
 // ── The Super Admin's WARNING-REASON LIST (Story 6.23a, NW17) ──────────────────────────────────────────────────
 export const approvalWarningReasonsKey = (pariwarId: string) => ['approval-warning-reasons', pariwarId] as const;
 

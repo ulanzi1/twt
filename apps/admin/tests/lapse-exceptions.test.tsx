@@ -32,6 +32,7 @@ const getLapseCases = vi.fn();
 const getLapseCase = vi.fn();
 const getLapseClaimantNumber = vi.fn();
 const decideLapseException = vi.fn();
+const postRenewalReference = vi.fn();
 const requestStepUp = vi.fn();
 const verifyStepUp = vi.fn();
 vi.mock('../src/api/client.js', async (importOriginal) => ({
@@ -42,6 +43,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => ({
   getLapseCase: (p: string, c: string) => getLapseCase(p, c),
   getLapseClaimantNumber: (p: string, c: string) => getLapseClaimantNumber(p, c),
   decideLapseException: (p: string, c: string, b: unknown) => decideLapseException(p, c, b),
+  postRenewalReference: (p: string, c: string, b: unknown) => postRenewalReference(p, c, b),
   requestStepUp: (c: string) => requestStepUp(c),
   verifyStepUp: (o: string) => verifyStepUp(o),
 }));
@@ -62,6 +64,9 @@ const caseOf = (over: Partial<LapseExceptionCaseResponse> = {}): LapseExceptionC
   date_of_death: '2026-06-15',
   lapsed_on: '2026-05-16',
   days_from_lapse_to_death: 30,
+  renewal_bank_date: null,
+  renewal_entered_on: null,
+  can_enter_renewal_reference: false,
   claimant_name: { state: 'readable', value: 'Sita Devi' },
   claimant_number: 'available',
   counted_decision: null,
@@ -75,7 +80,7 @@ const stepUpRequired = () => new ApiError(403, 'auth.step_up_required', 'x');
 beforeEach(() => {
   cleanup();
   params = { pariwarId: PARIWAR };
-  for (const f of [getLapseCases, getLapseCase, getLapseClaimantNumber, decideLapseException, requestStepUp, verifyStepUp]) f.mockReset();
+  for (const f of [getLapseCases, getLapseCase, getLapseClaimantNumber, decideLapseException, postRenewalReference, requestStepUp, verifyStepUp]) f.mockReset();
   getLapseCases.mockImplementation(async (_p: string, list: string) =>
     list === 'waiting' ? { waiting: [waitingRow(CLAIM)], decided: null, next_cursor: null } : { waiting: null, decided: [decidedRow], next_cursor: null },
   );
@@ -412,5 +417,67 @@ describe('a reload, a closed claim and focus (code review)', () => {
     expect(screen.queryByTestId('lapse-step-up')).toBeNull();
     expect(screen.getByTestId('lapse-submit')).not.toBeDisabled();
     expect(decideLapseException).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Story 6.39d (AC3, AC5; T5b, T7, T8a, T9, T9a — `2026-12-29-718` item 4).
+describe('Story 6.39d — a yearly fee entered after the lapse', () => {
+  const T9 =
+    "A yearly fee was entered on 2026-06-20, after the lapse. If the family says it was paid before the death, send the membership check back. The finance officer can then look for it on the Trust's bank statement.";
+  const T9A =
+    "A yearly fee was entered on 2026-06-20, after the lapse. If the family says it was paid before the death, ask the finance officer to look for it on the Trust's bank statement before you decide.";
+  const T5B =
+    "The Trust's bank statement shows the yearly fee arrived on 2025-01-04 (recorded by Meera). The year it paid for, and the three months after it, ended before the death. The 90 days for an exception are counted from 2026-05-16.";
+  const record = (bank_credit_date: string) => ({ record_id: CHECK, bank_credit_date, reason_code: 'other' as const, recorded_by_display: 'Meera', recorded_at: AT });
+  const line = () => screen.queryByTestId('lapse-case-fee-entered')?.textContent ?? null;
+  const bank = () => screen.queryByTestId('lapse-case-bank-date')?.textContent ?? null;
+  const showCase = async (over: Partial<LapseExceptionCaseResponse>) => {
+    cleanup();
+    getLapseCase.mockResolvedValue(caseOf(over));
+    await openCase();
+  };
+
+  it('T9 while the appeal waits, T9a once it is spent; ⛔ with nothing entered, with a bank date recorded, or for a viewer who is not offered the act', async () => {
+    const entered = { renewal_entered_on: '2026-06-20' };
+    await showCase(entered);
+    expect(line()).toBe(T9);
+    await showCase({ ...entered, way: 'after_appeal', outcomes: ['allowed', 'refused'] });
+    expect(line()).toBe(T9A);
+    for (const over of [
+      {},
+      { ...entered, renewal_bank_date: record('2025-01-04') },
+      { ...entered, outcomes: [], viewer_had_a_part: true }, // ⛔ told to send back what they may not
+      { ...entered, outcomes: [], appeal_flow_live: false },
+      { ...entered, way: null, outcomes: [] },
+    ] as const) {
+      await showCase(over as Partial<LapseExceptionCaseResponse>);
+      expect(line(), JSON.stringify(over)).toBeNull();
+    }
+  });
+
+  it("T5b beside the check's own day; ⛔ for money that came on the day of death or later, ⛔ without a record", async () => {
+    await showCase({ renewal_bank_date: record('2025-01-04'), renewal_entered_on: '2026-06-20' });
+    expect(bank()).toBe(T5B);
+    await showCase({ renewal_bank_date: record('2026-06-15'), renewal_entered_on: '2026-06-20' });
+    expect(bank()).toBeNull();
+    await showCase({});
+    expect(bank()).toBeNull();
+  });
+
+  it('⭐ the form only where the server says so; saving says T8a, reads the case again, and keeps a decision half written', async () => {
+    await showCase({});
+    expect(screen.queryByTestId('renewal-reference')).toBeNull();
+    await showCase({ can_enter_renewal_reference: true });
+    type('lapse-reasons', 'Half a sentence');
+    getLapseCase.mockResolvedValue(caseOf({ can_enter_renewal_reference: true, renewal_entered_on: '2026-06-20' }));
+    postRenewalReference.mockResolvedValue({ claim_case_id: CLAIM, entered_on: '2026-06-20', new_entry: true, next: 'send_back' });
+    type('renewal-reference-input', '123456789012');
+    click('renewal-reference-submit');
+    expect((await screen.findByTestId('renewal-reference-saved')).textContent).toBe(
+      "Saved. Now send the membership check back, so that the finance officer can look for it on the Trust's bank statement.",
+    );
+    expect(postRenewalReference).toHaveBeenCalledWith(PARIWAR, CLAIM, { request_id: expect.any(String) as unknown, payment_reference: '123456789012', expected_live_check_id: CHECK });
+    await waitFor(() => expect(line()).toBe(T9));
+    expect(screen.getByTestId('lapse-reasons')).toHaveValue('Half a sentence');
   });
 });

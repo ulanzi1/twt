@@ -79,11 +79,14 @@ const DEATH = '2026-05-01';
 
 // ── DL11 — the words BigDev approved word for word (`2026-11-27-510`). ─────────────────────────────────────────
 const DL11 = {
-  heading: 'Joining fees to check against the bank statement',
+  heading: 'Fees to check against the bank statement', // Story 6.39d — T1, T2, T3, T11 (`2026-12-29-718` item 4)
   intro:
     "These claims are held because the joining fee was recorded on or after the date of death. If the Trust's bank statement shows the payment arrived earlier, record the date it arrived.",
-  nav: 'Joining fee bank dates',
-  empty: 'No claim is held on its joining fee.',
+  nav: 'Fee bank dates',
+  empty: 'No claim is held on a fee.',
+  renewals: 'Yearly fees entered after the membership had lapsed',
+  renewalsIntro:
+    "These claims are held because the app shows the membership had lapsed before the death. A yearly fee was entered later. If the Trust's bank statement shows the money arrived earlier than it was entered, record the date it arrived.",
   cut: 'Only the longest-held claims are shown.',
   second: 'Bank dates already recorded on claims whose check now passes',
   noAccess: 'You do not have permission to record bank dates.',
@@ -100,13 +103,14 @@ const DL11 = {
   todaysNote: 'No drive can open for this claim. Record the check, then deny the claim with the reason "Fee paid, or Submit pressed, after the death".',
   bankChanged: "The finance officer recorded the bank's date since you opened this check. It has been reloaded — check again.",
   samePerson: "You recorded the bank's date on this claim, so another person must record this check.",
-  bankWait: "The finance officer recorded the bank's date for the joining fee — check again.",
+  bankWait: "The finance officer recorded the bank's date for a fee — check again.",
   // ⭐ Code review 2026-11-27 — EVERY approved page string pinned as a literal (⛔ the copy file checked against itself).
   refused: {
     reference_mismatch: 'This reference does not match the payment recorded for the member. Check that you have the right line on the statement.',
     before_joining: 'That date is before the member joined. Check the date on the statement.',
     in_future: 'That date is in the future.',
-    not_held: 'This claim is not held on its joining fee.',
+    not_held: 'This claim is not held on a fee.',
+    same_person: "You entered this payment reference, so another person must record the bank's date.",
     window_closed: 'A bank date can no longer be recorded on this claim.',
     stale: 'This claim changed since you opened it. It has been reloaded — check again.',
     not_found: 'This claim could not be found. Reload the page.',
@@ -149,9 +153,11 @@ const DL11 = {
 const row = (over: Partial<FeeBankDateListRow> = {}): FeeBankDateListRow => ({
   claim_case_id: CLAIM,
   latest_posting_district: 'Patna',
+  payment_kind: 'joining',
   recorded_fee_date: '2026-05-10',
   amount_inr: 110,
   reference_last4: '9012',
+  earlier_reference_last4: [],
   fee_date_source: 'recorded',
   expected_live_check_id: CHECK,
   expected_live_record_id: null,
@@ -160,8 +166,10 @@ const row = (over: Partial<FeeBankDateListRow> = {}): FeeBankDateListRow => ({
 });
 const list = (over: Partial<FeeBankDateListResponse> = {}): FeeBankDateListResponse => ({
   held: [row()],
+  held_renewals: [],
   recorded: [],
   held_truncated: false,
+  held_renewals_truncated: false,
   recorded_truncated: false,
   ...over,
 });
@@ -269,6 +277,48 @@ describe('the finance officer’s page (DL10, DL11)', () => {
     expect(within(second).getByTestId('fee-bank-date-row-live')).toHaveTextContent('2026-04-28');
     expect(within(second).getByTestId('fee-bank-date-row-live')).toHaveTextContent('Meera');
     expect(within(second).getByTestId('fee-bank-dates-recorded-truncated')).toHaveTextContent(DL11.cut);
+  });
+
+  // ── Story 6.39d (AC2; T1, T2, T3) ──────────────────────────────────────────────────────────────────────────────────
+  it('⭐ 6.39d — the section of YEARLY fees: its own heading and words, every entry\'s last four; ⛔ the joining-fee words and ⛔ "no claim is held" while only it has rows', async () => {
+    expect([t.renewalsHeading, t.renewalsIntro]).toEqual([DL11.renewals, DL11.renewalsIntro]);
+    const yearly = row({ payment_kind: 'renewal', reference_last4: '9012', earlier_reference_last4: ['3456', '7890'] });
+    getFeeBankDates.mockResolvedValueOnce(list({ held: [], held_renewals: [yearly], held_renewals_truncated: true }));
+    wrap(<FeeBankDatesRoute />);
+    const section = await screen.findByTestId('fee-bank-dates-renewals');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent(DL11.renewals);
+    expect(section).toHaveTextContent(DL11.renewalsIntro);
+    expect(within(section).getByTestId('fee-bank-date-row-line').textContent).toBe('Recorded on 2026-05-10 · ₹110 · reference ending 9012 · reference ending 3456 · reference ending 7890');
+    expect(within(section).getByTestId('fee-bank-dates-renewals-truncated')).toHaveTextContent(DL11.cut);
+    expect(screen.queryByText(DL11.intro)).toBeNull();
+    expect(screen.queryByTestId('fee-bank-dates-empty')).toBeNull();
+    cleanup();
+    // Both kinds: each with its own words. And with none, as before: the joining-fee words and the empty line, ⛔ the new section.
+    getFeeBankDates.mockResolvedValueOnce(list({ held_renewals: [row({ claim_case_id: CLAIM_2, payment_kind: 'renewal' })] }));
+    wrap(<FeeBankDatesRoute />);
+    expect(await screen.findByText(DL11.intro)).toBeInTheDocument();
+    expect(screen.getByText(DL11.renewalsIntro)).toBeInTheDocument();
+    cleanup();
+    getFeeBankDates.mockResolvedValueOnce(list({ held: [] }));
+    wrap(<FeeBankDatesRoute />);
+    expect(await screen.findByText(DL11.intro)).toBeInTheDocument();
+    expect(screen.queryByTestId('fee-bank-dates-renewals')).toBeNull();
+  });
+
+  it('⭐ 6.39d — a yearly fee is recorded with the SAME form; `same_person` is said under it, which stays open; a row that moves section closes the form with the reload line', async () => {
+    const yearly = row({ payment_kind: 'renewal' });
+    getFeeBankDates.mockResolvedValue(list({ held: [], held_renewals: [yearly] }));
+    postFeeBankDate.mockRejectedValueOnce(new ApiError(409, 'fee_bank_date.same_person', 'x'));
+    wrap(<FeeBankDatesRoute />);
+    const form = await openForm();
+    fill(form, VALID);
+    fireEvent.click(within(form).getByTestId('fee-bank-date-submit'));
+    expect(await screen.findByTestId('fee-bank-date-refused')).toHaveTextContent(DL11.refused.same_person);
+    expect(screen.getByTestId(`fee-bank-date-form-${CLAIM}`)).toBeInTheDocument();
+    expect(postFeeBankDate).toHaveBeenCalledTimes(1);
+    act(() => lastClient.setQueryData(feeBankDatesKey(PARIWAR), list({ held: [], held_renewals: [], recorded: [yearly] })));
+    await waitFor(() => expect(screen.queryByTestId(`fee-bank-date-form-${CLAIM}`)).toBeNull());
+    expect(screen.getByTestId('fee-bank-date-refused')).toHaveTextContent(DL11.stale);
   });
 
   it('the nav link — inside a Pariwar context', async () => {
@@ -966,6 +1016,7 @@ describe('the District Admin’s console — the new lines (DL7, DL11)', () => {
     // Story 6.39b (DL7) — a fee after the death is within the wait too, but the FEE blocks (N5): ⛔ the wait note.
     joining_wait_found: true, joining_wait_days: 15, joining_wait_last_day: '2026-05-24', joining_wait_outcome: 'within_wait', wait_blocks_approval: false,
     lapse_found: true, lapse_outcome: 'not_lapsed', lapsed_on: null, days_from_lapse_to_death: null, lapse_blocks_approval: false, lapse_exception_allowed_on: null, // Story 6.39c
+    lapse_date_source: 'recorded', renewal_bank_date: null, renewal_entered_on: null, lapse_recorded_on: null, // Story 6.39d
     ...over,
   });
   /** K1-P (`-513` item 1): the approved line, word for word, DIRECTLY under the outcome line and before the comparison sentence. */

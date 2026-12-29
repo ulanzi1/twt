@@ -432,6 +432,8 @@ import {
   FeeBankDateListResponse,
   type FeeBankDateRequest,
   FeeBankDateWriteResponse,
+  type RenewalReferenceRequest,
+  RenewalReferenceResponse,
   type DeathCertificateReviewRequest,
   ClaimDocumentUploadResponse,
   RecordNomineeBankResponse,
@@ -2526,6 +2528,11 @@ export function getLapseCases(pariwarId: string, list: 'waiting' | 'decided', cu
 /** GET one case — names, both dates and every decision's reasons. Audited. */
 export function getLapseCase(pariwarId: string, claimCaseId: string) {
   return apiFetch(`${claimBase(pariwarId, claimCaseId)}/lapse-exception`, LapseExceptionCaseResponse);
+}
+
+/** Story 6.39d — POST the payment reference the family gives for a yearly fee; `request_id` is kept for a plain retry, which answers with the first result. */
+export function postRenewalReference(pariwarId: string, claimCaseId: string, body: RenewalReferenceRequest) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/renewal-reference`, RenewalReferenceResponse, { method: 'POST', body: JSON.stringify(body) });
 }
 
 /** GET the claimant's number, behind its step-up. Audited. */

@@ -721,6 +721,7 @@ describe('<CorrectionChasePanel> — a recorded delivery survives the refetch th
     late_warning_awaiting_reason: false,
     recheck_after_finding: false,
     lapse_recheck: false,
+  lapse_recheck_fee_entered: false, // Story 6.39d
     late_warning_uncovered_count: 0,
   });
 

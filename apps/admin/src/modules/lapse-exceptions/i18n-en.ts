@@ -66,6 +66,15 @@ export const lapseExceptionsEn = {
       allowed: (name: string, at: string) => `A trustee already allowed an exception for this lapse on an earlier claim (${name}, ${at}).`,
       refused: (name: string, at: string) => `A trustee already refused an exception for this lapse (${name}, ${at}). It cannot be allowed now.`,
     },
+    // ⭐ Story 6.39d (T5b, T9, T9a — `2026-12-29-718` item 4, approved word for word) — a yearly fee and the bank's date for it.
+    bankDateRanOut: (date: string, name: string, lapsed: string) =>
+      `The Trust's bank statement shows the yearly fee arrived on ${date} (recorded by ${name}). The year it paid for, and the three months after it, ended before the death. The 90 days for an exception are counted from ${lapsed}.`,
+    feeEntered: {
+      appeal: (date: string) =>
+        `A yearly fee was entered on ${date}, after the lapse. If the family says it was paid before the death, send the membership check back. The finance officer can then look for it on the Trust's bank statement.`,
+      after_appeal: (date: string) =>
+        `A yearly fee was entered on ${date}, after the lapse. If the family says it was paid before the death, ask the finance officer to look for it on the Trust's bank statement before you decide.`,
+    },
     decisionsHeading: 'Decisions on this claim',
     reason: 'Reason',
     reasons: 'Reasons written',

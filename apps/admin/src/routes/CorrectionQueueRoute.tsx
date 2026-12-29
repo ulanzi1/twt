@@ -266,6 +266,8 @@ function CorrectionQueueView(): ReactElement {
               {item.lapse_recheck ? (
                 <p role="status" className="mt-2 text-xs" data-testid="queue-lapse-recheck-line">
                   {t.correctionQueue.lapseRecheckLine}
+                  {/* ⭐ Story 6.39d (T12) — a check recorded before the finance officer has looked says lapsed again, and cannot be sent back twice. */}
+                  {item.lapse_recheck_fee_entered ? <> {t.correctionQueue.lapseRecheckFeeEnteredLine}</> : null}
                 </p>
               ) : null}
 

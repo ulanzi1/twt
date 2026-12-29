@@ -61,9 +61,11 @@ import { NomineeFindingPanel } from '../modules/nominee-finding/NomineeFindingPa
 import { nomineeFindingApprovalMessage } from '../modules/nominee-finding/wait-words.js';
 import {
   MembershipCheckControl,
+  liveCheckSaysLapsed,
   type MembershipCheckDocument,
   type MembershipCheckSubmit,
 } from '../modules/claim-verification/MembershipCheckControl.js';
+import { RenewalReferenceForm } from '../modules/renewal-reference/index.js';
 
 export { nomineeCorrectionErrorMessage, nomineeDeterminationErrorMessage, nomineeDeterminationRequiredMessage };
 import {
@@ -510,8 +512,8 @@ export function VerifierConsoleRoute(): ReactElement {
     const expected = membershipPreviewQ.data?.expected_live_review_id;
     if (!expected) return false;
     const expectedLiveCheckId = membershipPreviewQ.data?.live_check?.check_id ?? null;
-    // Story 6.39a (DL6) — and the bank-date record the preview showed (`null` = none).
-    const expectedFeeBankDateId = membershipPreviewQ.data?.fee_bank_date?.record_id ?? null;
+    // Story 6.39a (DL6) — and the bank-date record the preview showed (`null` = none); ⭐ Story 6.39d — of either fee (a claim has one live record).
+    const expectedFeeBankDateId = (membershipPreviewQ.data?.fee_bank_date ?? membershipPreviewQ.data?.renewal_bank_date)?.record_id ?? null;
     return recordMembershipCheck
       .mutateAsync({
         expected_live_review_id: expected,
@@ -750,6 +752,19 @@ export function VerifierConsoleRoute(): ReactElement {
                   processing={recordMembershipCheck.isPending}
                   error={recordMembershipCheck.error ? membershipCheckErrorMessage(recordMembershipCheck.error) : null}
                   recorded={recordMembershipCheck.isSuccess}
+                  renewalReference={
+                    // Story 6.39d (T7) — while the RECORDED check holds the claim on the lapse; the server asks the same again.
+                    <RenewalReferenceForm
+                      pariwarId={pariwarId}
+                      claimCaseId={claimCaseId}
+                      membershipCheckId={membershipPreviewQ.data?.live_check?.check_id ?? null}
+                      canEnter={
+                        membershipPreviewQ.data?.window_open === true &&
+                        membershipPreviewQ.data.lapse_blocks_approval === true &&
+                        liveCheckSaysLapsed(membershipPreviewQ.data)
+                      }
+                    />
+                  }
                 />
               </section>
             ) : null}

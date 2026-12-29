@@ -103,6 +103,7 @@ const ITEM: Item = {
   late_warning_awaiting_reason: false,
   recheck_after_finding: false,
   lapse_recheck: false,
+  lapse_recheck_fee_entered: false, // Story 6.39d
   late_warning_uncovered_count: 0,
 };
 
@@ -649,6 +650,18 @@ describe('<CorrectionQueueRoute> — nominees WITHOUT a rank (D30) are told apar
 
 // ── Story 6.23b (EA10; AC10) — the District Admin is TOLD a claim waits for their late reason ─────────────────────────
 describe('<CorrectionQueueRoute> — a trustee sent the membership check back (Story 6.39c, DL8a; S16)', () => {
+  it('⭐ Story 6.39d (T12) — with a yearly fee entered after the lapse the same line says to wait for the finance officer; ⛔ otherwise', async () => {
+    const base = { ...ITEM, returned_at: null, returned_by_actor_display: null, return_note: null, sent_back_by_check: false, lapse_recheck: true };
+    const asked = 'A trustee asked for a new membership check: the dates may be wrong. Open the claim and record the check again.';
+    setup([{ ...base, lapse_recheck_fee_entered: true }]);
+    expect((await screen.findByTestId('queue-lapse-recheck-line')).textContent).toBe(
+      `${asked} A yearly fee was entered after the lapse. Ask the finance officer to look for it on the Trust's bank statement before you record the check.`,
+    );
+    cleanup();
+    setup([base]);
+    expect((await screen.findByTestId('queue-lapse-recheck-line')).textContent).toBe(asked);
+  });
+
   it('⭐ the approved line and the open-the-claim action — ⛔ chase, ⛔ closure; any other row has ⛔ line', async () => {
     setup([{ ...ITEM, returned_at: null, returned_by_actor_display: null, return_note: null, sent_back_by_check: false, lapse_recheck: true }]);
     expect((await screen.findByTestId('queue-lapse-recheck-line')).textContent).toBe(

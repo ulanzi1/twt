@@ -440,6 +440,9 @@ export const verifierConsoleEn = {
     badgeAccountsMissing: 'bank details not yet given',
     // ⭐ Story 6.39c (S16; DL8a) — a trustee sent the membership check back.
     lapseRecheckLine: 'A trustee asked for a new membership check: the dates may be wrong. Open the claim and record the check again.',
+    // ⭐ Story 6.39d (T12 — `2026-12-29-718` item 4, approved word for word) — added to the line above.
+    lapseRecheckFeeEnteredLine:
+      "A yearly fee was entered after the lapse. Ask the finance officer to look for it on the Trust's bank statement before you record the check.",
     returnedBy: 'Returned by',
     note: 'Their note',
     open: 'Open the claim',
@@ -977,9 +980,9 @@ export const verifierConsoleEn = {
     approveBlocked: {
       not_checked: 'Membership check needed before approval.',
       stale: 'The certificate changed since the membership check — check again.',
-      // Story 6.39a (DL7 — `2026-11-27-510`, approved word for word). ⚠ ⛔ compile-enforced (a `Record<string,string>`): the
+      // Story 6.39a (DL7); ⭐ Story 6.39d (T4 — `2026-12-29-718` item 4, approved word for word): true for either fee. ⚠ ⛔ compile-enforced (a `Record<string,string>`): the
       // `toEqual` pins in `membership-check.test.tsx` enforce it — a miss would read as `not_checked`.
-      bank_date_recorded: "The finance officer recorded the bank's date for the joining fee — check again.",
+      bank_date_recorded: "The finance officer recorded the bank's date for a fee — check again.",
       identity_not_confirmed: "The person's identity has not been confirmed.",
       fee_after_death:
         // Story 3.17 (DL11 items 4-5; `-524` item 9, amending `-474` item 3 / `-472` DL12).
@@ -1000,9 +1003,9 @@ export const verifierConsoleEn = {
     finalVoteGate: {
       not_checked: 'Membership check needed before approval.',
       stale: 'The certificate changed since the membership check — check again.',
-      // Story 6.39a (DL7 — `2026-11-27-510`, approved word for word). ⚠ ⛔ compile-enforced (a `Record<string,string>`): the
+      // Story 6.39a (DL7); ⭐ Story 6.39d (T4 — `2026-12-29-718` item 4, approved word for word): true for either fee. ⚠ ⛔ compile-enforced (a `Record<string,string>`): the
       // `toEqual` pins in `membership-check.test.tsx` enforce it — a miss would read as `not_checked`.
-      bank_date_recorded: "The finance officer recorded the bank's date for the joining fee — check again.",
+      bank_date_recorded: "The finance officer recorded the bank's date for a fee — check again.",
       identity_not_confirmed: "The person's identity has not been confirmed.",
       fee_after_death:
         // Story 3.17 (DL11 items 4-5).
@@ -1020,9 +1023,9 @@ export const verifierConsoleEn = {
     r9Gate: {
       not_checked: 'Membership check needed before approval.',
       stale: 'The certificate changed since the membership check — check again.',
-      // Story 6.39a (DL7 — `2026-11-27-510`, approved word for word). ⚠ ⛔ compile-enforced (a `Record<string,string>`): the
+      // Story 6.39a (DL7); ⭐ Story 6.39d (T4 — `2026-12-29-718` item 4, approved word for word): true for either fee. ⚠ ⛔ compile-enforced (a `Record<string,string>`): the
       // `toEqual` pins in `membership-check.test.tsx` enforce it — a miss would read as `not_checked`.
-      bank_date_recorded: "The finance officer recorded the bank's date for the joining fee — check again.",
+      bank_date_recorded: "The finance officer recorded the bank's date for a fee — check again.",
       identity_not_confirmed: "The person's identity has not been confirmed.",
       // Story 3.17 (DL11 item 5).
       fee_after_death:
@@ -1095,6 +1098,19 @@ export const verifierConsoleEn = {
     // Shown ONLY when `lapse_blocks_approval` — the server's word, after the fee and the wait.
     lapseNote:
       'The system works this out from the member\'s record. You cannot change the result. Record the check; the claim then cannot be approved, and the first approver or the final voter can refuse it with the reason "Membership lapsed before the death".',
+    // ⭐ Story 6.39d (T5, T5a, T5b, T6, T6a — `2026-12-29-718` item 4, approved word for word): the bank's date for a yearly fee. `{…}` are VALUES the SERVER gave.
+    // Which of the two "it does not help" lines shows is decided by the bank date against the day of death, ⛔ by what the answer rests on.
+    lapseLiftedByBank:
+      "Membership: not lapsed on the day of death. The app recorded a lapse on {lapsed}, but the Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}).",
+    lapseBankDateTooLate:
+      "The Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}). The lapse still stands: the money came on or after the day of death.",
+    lapseBankDateRanOut:
+      "The Trust's bank statement shows the yearly fee arrived on {date} (recorded by {name}). The year it paid for, and the three months after it, ended before the death. The 90 days for an exception are counted from {lapsed}.",
+    // A yearly fee was entered after the lapse and nobody has recorded its bank date: these REPLACE `lapseNote`, whose words would have the claim refused first.
+    lapseFeeEnteredNote:
+      "A yearly fee was entered on {date}, after the lapse. Record this check. Then ask the finance officer to look for it on the Trust's bank statement before anyone refuses the claim.",
+    lapseFeeEnteredSecondRoundNote:
+      "A yearly fee was entered on {date}, after the lapse. Ask the finance officer to look for it on the Trust's bank statement first. Record this check again only after they have looked.",
     lapseUnreadable: "The member's record of fees and lapses could not be read. Please tell the Super Admin.",
     lapseExceptionAllowed: 'A trustee allowed an exception on {date}. The lapse no longer stops this claim.',
     // The identity half — the details on record. DL12 for the first two routes.

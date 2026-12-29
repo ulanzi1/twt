@@ -1,4 +1,4 @@
-// The finance officer's "Joining fee bank dates" page — Story 6.39a (DL10; AC12). ONE route:
+// The finance officer's "Fee bank dates" page — Story 6.39a (DL10; AC12), ⭐ Story 6.39d. ONE route:
 //   · /p/$pariwarId/fee-bank-dates — `claim.record_fee_bank_date`; linked from the admin nav inside a Pariwar context only
 //     (UNGATED there — the server's 403 is the boundary).
 // ⭐ The certificate-reminders page's states (6.19d): the session gate (an expired session goes to sign-in), the list's OWN
@@ -39,8 +39,10 @@ function FeeBankDatesView(): ReactElement {
           key={pariwarId}
           pariwarId={pariwarId}
           held={q.data.held}
+          heldRenewals={q.data.held_renewals}
           recorded={q.data.recorded}
           heldTruncated={q.data.held_truncated}
+          heldRenewalsTruncated={q.data.held_renewals_truncated}
           recordedTruncated={q.data.recorded_truncated}
         />
       </>
@@ -51,7 +53,6 @@ function FeeBankDatesView(): ReactElement {
       <h1 id="fee-bank-dates-heading" className="text-lg font-semibold">
         {t.heading}
       </h1>
-      <p className="mt-1 text-sm text-slate-600">{t.intro}</p>
       {body}
     </main>
   );

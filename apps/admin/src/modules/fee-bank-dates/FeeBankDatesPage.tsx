@@ -3,8 +3,9 @@
 // `2026-11-21-473` Q2 B: *"Staff may use the bank's date when the Trust's own bank statement shows the money arrived before
 // the death; they record that they did, with a reason, and it is audited."* Built `2026-11-27-510`; the page's lost-write line
 // `2026-11-27-512` D2.
-//   · TWO sections (DL10): the claims the recorded check holds on its joining fee, and — only when non-empty, under its own
-//     heading — those with a recorded bank date whose check now passes (listed so a wrong date can be corrected).
+//   · THREE sections (DL10): the claims the recorded check holds on its joining fee; ⭐ Story 6.39d — those it holds on a lapse, with a yearly fee entered after it;
+//     and those with a recorded bank date whose check now passes (listed so a wrong date can be corrected). The last two only when non-empty, each under its own
+//     heading. A yearly fee the family entered more than once shows the last four of every entry: any of them may be the one on the statement.
 //   · Each row shows the RECORDED date, the amount and the reference's LAST FOUR only (DL3: the typed reference is a real
 //     check, ⛔ a copy from the screen). ⛔ A name, ⛔ the date of death, ⛔ the check's outcome (N2).
 //   · The form: the reference AS THE STATEMENT SHOWS IT, the date the money arrived, a reason, a note — every field
@@ -339,7 +340,10 @@ function Row({ pariwarId, row, open, locked, onOpen, onOutcome, onBusyChange, on
   return (
     <li className="flex flex-col gap-1 border-b py-2" data-testid={`fee-bank-date-row-${row.claim_case_id}`}>
       <p id={lineId} className="text-sm" data-testid="fee-bank-date-row-line">
-        {fill(t.row, { date: row.recorded_fee_date, amount: String(row.amount_inr), last4: row.reference_last4 })}
+        {[
+          fill(t.row, { date: row.recorded_fee_date, amount: String(row.amount_inr), last4: row.reference_last4 }),
+          ...row.earlier_reference_last4.map((last4) => fill(REFERENCE_ENDING, { last4 })),
+        ].join(' · ')}
       </p>
       {row.latest_posting_district ? (
         <p className="text-xs">
@@ -386,17 +390,20 @@ function Row({ pariwarId, row, open, locked, onOpen, onOutcome, onBusyChange, on
 export interface FeeBankDatesListProps {
   pariwarId: string;
   held: readonly FeeBankDateListRow[];
+  heldRenewals: readonly FeeBankDateListRow[];
   recorded: readonly FeeBankDateListRow[];
   heldTruncated: boolean;
+  heldRenewalsTruncated: boolean;
   recordedTruncated: boolean;
 }
+type Section = 'held' | 'held_renewals' | 'recorded';
 
 /** DL11's approved `stale` line as the outcome line for `claimCaseId` — a reload changed or moved the open row. */
 function staleNotice(claimCaseId: string, referenceLast4: string, prev: FeeBankDateNotice | null): FeeBankDateNotice {
   return { claimCaseId, referenceLast4, kind: 'refused', text: t.refused['stale']!, seq: (prev?.seq ?? 0) + 1 };
 }
 
-/** The two sections (DL10). ONE form open at a time; ONE outcome line for the page. */
+/** The three sections (DL10). ONE form open at a time; ONE outcome line for the page. */
 export function FeeBankDatesList(props: FeeBankDatesListProps): ReactElement {
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -406,14 +413,25 @@ export function FeeBankDatesList(props: FeeBankDatesListProps): ReactElement {
   // focus refetch while the officer reads the step-up code; another actor's commit) could move or drop the row, and a moved row
   // is a NEW component (two lists) — its form would unmount and take the write's answer, the held step-up and the typed fields
   // with it, with ⛔ word. The fresh list renders once the outcome is shown.
-  const [frozen, setFrozen] = useState<Pick<FeeBankDatesListProps, 'held' | 'recorded' | 'heldTruncated' | 'recordedTruncated'> | null>(null);
+  const [frozen, setFrozen] = useState<Omit<FeeBankDatesListProps, 'pariwarId'> | null>(null);
   useEffect(() => {
     setFrozen((prev) =>
-      busy ? (prev ?? { held: props.held, recorded: props.recorded, heldTruncated: props.heldTruncated, recordedTruncated: props.recordedTruncated }) : null,
+      busy
+        ? (prev ?? {
+            held: props.held,
+            heldRenewals: props.heldRenewals,
+            recorded: props.recorded,
+            heldTruncated: props.heldTruncated,
+            heldRenewalsTruncated: props.heldRenewalsTruncated,
+            recordedTruncated: props.recordedTruncated,
+          })
+        : null,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot is taken when `busy` turns on, ⛔ on each new list
   }, [busy]);
   const held = frozen?.held ?? props.held;
+  const heldRenewals = frozen?.heldRenewals ?? props.heldRenewals;
+  const heldRenewalsTruncated = frozen?.heldRenewalsTruncated ?? props.heldRenewalsTruncated;
   const recorded = frozen?.recorded ?? props.recorded;
   const heldTruncated = frozen?.heldTruncated ?? props.heldTruncated;
   const recordedTruncated = frozen?.recordedTruncated ?? props.recordedTruncated;
@@ -429,11 +447,11 @@ export function FeeBankDatesList(props: FeeBankDatesListProps): ReactElement {
   // review 2026-11-27. Closing says so: an outcome line already shown stays; a form closed with ⛔ outcome (a reload while the
   // officer was typing) gets DL11's approved `stale` line — "This claim changed since you opened it. It has been reloaded —
   // check again." — the very case it names (code review round 2).
-  const heldIds = held.map((r) => r.claim_case_id);
-  const sectionOf = (id: string): 'held' | 'recorded' | null =>
-    heldIds.includes(id) ? 'held' : recorded.some((r) => r.claim_case_id === id) ? 'recorded' : null;
+  const has = (rows: readonly FeeBankDateListRow[], id: string): boolean => rows.some((r) => r.claim_case_id === id);
+  const sectionOf = (id: string): Section | null =>
+    has(held, id) ? 'held' : has(heldRenewals, id) ? 'held_renewals' : has(recorded, id) ? 'recorded' : null;
   const openSection = openFor === null ? null : sectionOf(openFor);
-  const openedIn = useRef<'held' | 'recorded' | null>(null);
+  const openedIn = useRef<Section | null>(null);
   const openedLast4 = useRef('');
   useEffect(() => {
     if (openFor === null) {
@@ -455,7 +473,7 @@ export function FeeBankDatesList(props: FeeBankDatesListProps): ReactElement {
   };
   const open = (id: string | null) => {
     openedIn.current = null; // set by the effect for the row now open
-    openedLast4.current = [...held, ...recorded].find((r) => r.claim_case_id === id)?.reference_last4 ?? '';
+    openedLast4.current = [...held, ...heldRenewals, ...recorded].find((r) => r.claim_case_id === id)?.reference_last4 ?? '';
     setOpenFor(id);
     if (id !== null) setNotice(null);
     // ⭐ K5 — the officer CLOSED the form: its refusal line is retired with it. Left up, the effect below would hand the focus to
@@ -507,10 +525,14 @@ export function FeeBankDatesList(props: FeeBankDatesListProps): ReactElement {
     <div className="flex flex-col gap-4" data-testid="fee-bank-dates-list">
       {noticeInRow ? null : noticeNode}
       <section aria-labelledby="fee-bank-dates-heading" data-testid="fee-bank-dates-held">
+        {/* About the JOINING fee: ⛔ shown when only yearly fees are held. ⭐ Story 6.39d — nor is "No claim is held on a fee", which would then be untrue. */}
+        {held.length > 0 || heldRenewals.length === 0 ? <p className="mb-2 text-sm text-slate-600">{t.intro}</p> : null}
         {held.length === 0 ? (
-          <p role="status" data-testid="fee-bank-dates-empty">
-            {t.empty}
-          </p>
+          heldRenewals.length === 0 ? (
+            <p role="status" data-testid="fee-bank-dates-empty">
+              {t.empty}
+            </p>
+          ) : null
         ) : (
           <ul>{held.map(rowOf)}</ul>
         )}
@@ -520,6 +542,20 @@ export function FeeBankDatesList(props: FeeBankDatesListProps): ReactElement {
           </p>
         ) : null}
       </section>
+      {heldRenewals.length > 0 ? (
+        <section aria-labelledby="fee-bank-dates-renewals-heading" data-testid="fee-bank-dates-renewals">
+          <h2 id="fee-bank-dates-renewals-heading" className="text-base font-semibold">
+            {t.renewalsHeading}
+          </h2>
+          <p className="mb-2 text-sm text-slate-600">{t.renewalsIntro}</p>
+          <ul>{heldRenewals.map(rowOf)}</ul>
+          {heldRenewalsTruncated ? (
+            <p role="status" className="text-xs" data-testid="fee-bank-dates-renewals-truncated">
+              {t.truncated}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
       {recorded.length > 0 ? (
         <section aria-labelledby="fee-bank-dates-recorded-heading" data-testid="fee-bank-dates-recorded">
           <h2 id="fee-bank-dates-recorded-heading" className="text-base font-semibold">

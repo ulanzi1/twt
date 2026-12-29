@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client.js';
 import { useDecideLapseException, useLapseCase, useLapseClaimantNumber } from '../../api/hooks.js';
 import { newUuid } from '../../api/new-uuid.js';
+import { RenewalReferenceForm } from '../renewal-reference/index.js';
 import { StepUpPanel, holdKey, needsStepUp, type PendingWrite } from '../workplaces/StepUpPanel.js';
 import { lapseExceptionsEn as t } from './i18n-en.js';
 
@@ -86,6 +87,8 @@ export function LapseCase({ pariwarId, claimCaseId, onClose, onDecided }: { pari
             </p>
           ) : null}
           <CaseFacts c={c} />
+          {/* ⭐ Story 6.39d (T7) — outside the keyed form below: saving a reference must not lose a decision half written. */}
+          <RenewalReferenceForm pariwarId={pariwarId} claimCaseId={claimCaseId} membershipCheckId={c.membership_check_id} canEnter={c.can_enter_renewal_reference} />
           {/* The form is keyed by the check it answers: a reloaded case with another check starts a FRESH form, with a fresh id. */}
           <CaseActs key={`${c.membership_check_id ?? '-'}|${c.outcomes.join(',')}`} pariwarId={pariwarId} c={c} stale={query.isFetching || query.isRefetchError} onDecided={onDecided} onError={setActError} />
           <CaseDecisions c={c} />
@@ -119,6 +122,19 @@ function CaseFacts({ c }: { c: LapseExceptionCaseResponse }): ReactElement {
       {c.lapse_outcome !== null ? (
         <p className="text-sm font-medium" data-testid="lapse-case-outcome" data-outcome={c.lapse_outcome}>
           {t.waiting.outcome[c.lapse_outcome]}
+        </p>
+      ) : null}
+      {/* ⭐ Story 6.39d (T5b) — the check rests on the bank's date, and the 90 days run from the day shown above. */}
+      {c.renewal_bank_date !== null && c.lapsed_on !== null && c.date_of_death !== null && c.renewal_bank_date.bank_credit_date < c.date_of_death ? (
+        <p className="text-sm" data-testid="lapse-case-bank-date">
+          {t.case.bankDateRanOut(c.renewal_bank_date.bank_credit_date, c.renewal_bank_date.recorded_by_display, c.lapsed_on)}
+        </p>
+      ) : null}
+      {/* ⭐ Story 6.39d (T9, T9a) — a yearly fee was entered after the lapse and no bank date is recorded for it. ⛔ An act this viewer is not offered: T9 only with
+          "send the check back" among the answers, T9a only while something can be decided. */}
+      {c.renewal_entered_on !== null && c.renewal_bank_date === null && c.way !== null && (c.way === 'appeal' ? c.outcomes.includes('check_again') : c.outcomes.length > 0) ? (
+        <p className="text-sm" data-testid="lapse-case-fee-entered">
+          {t.case.feeEntered[c.way](c.renewal_entered_on)}
         </p>
       ) : null}
       {c.counted_decision !== null && c.way !== null ? (

@@ -620,7 +620,7 @@ describe('AC3 — the helpline writes it down', () => {
     expect(screen.getByTestId(id('text'))).toHaveValue('');
     expect(document.body.textContent).not.toContain('अस्पताल');
     expect(screen.queryByTestId(`${CODE}-field`)).toBeNull();
-    type(id('text'), 'one more thing');
+    type(id('text'), 'वे अस्पताल में थे'); // the same words told again are another entry
     await saveWith('654321');
     expect(client.saveHelplineAppealWords.mock.calls[3]![2].statement_id).not.toBe(bodies[0]!.statement_id);
   });

@@ -83,7 +83,6 @@ function PaperForm({ pariwarId, claimCaseId, name }: { pariwarId: string; claimC
     try {
       paperId.current ??= newUuid();
       await takeIn({ paperId: paperId.current, file });
-      paperId.current = null;
       setFile(null);
       if (inputRef.current !== null) inputRef.current.value = '';
       setSaved((n) => n + 1);

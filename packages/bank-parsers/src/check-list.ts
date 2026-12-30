@@ -17,8 +17,9 @@ import { cellText, type Side, type SideText } from './cells.js';
 import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber, saysChannel, saysNeft, withoutLineBreaks } from './payment-number.js';
 import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
 import { StatementReaderBusyError } from './open-file.js';
-import { openStatement, rowsOfFile, withinTime } from './read-file.js';
+import { rowsOfFile, withStatement, withinTime, type StatementOpening } from './read-file.js';
 import type { Columns } from './columns.js';
+import type { Work } from './turns.js';
 
 /** One line of the list. `number` as {@link savedPaymentNumber} gives it. */
 export interface ListedDeposit {
@@ -45,8 +46,11 @@ export interface FileDays {
 }
 
 export type ListCheck =
-  /** The file proves nothing: a person must compare. `locked`: none of the passwords opens it. `fault`: the class of an error of OURS, to be logged. */
-  | { readonly outcome: 'not_proved'; readonly reason: NotProvedReason | 'locked' | 'no_text'; readonly password: string | null; readonly fault?: string }
+  /**
+   * The file proves nothing: a person must compare. `locked`: none of the passwords opens it. `fault`: the class of an error of OURS, to be logged.
+   * `outOfTime`: only the time ran out, the opening's or our own, so the same check may finish another time. ⛔ Not every `limits` (Story 7.27, AC4).
+   */
+  | { readonly outcome: 'not_proved'; readonly reason: NotProvedReason | 'locked' | 'no_text'; readonly password: string | null; readonly fault?: string; readonly outOfTime?: true }
   /** The file proves its deposits, and they are not the list's. */
   | {
       readonly outcome: 'disagrees';
@@ -86,33 +90,42 @@ interface Deposit {
  * ⚠ Throws `StatementReaderBusyError` when nothing is known about the file: no thread came free, or the limits ended the try before a locked file was
  * open. ⛔ The second is never "not proved": the list would be saved unchecked, though the file may well prove every line of it.
  */
-export async function checkListAgainstFile({ bytes, context, passwords, lines, entered }: CheckListInput): Promise<ListCheck> {
-  const file = await openStatement(bytes, passwords);
+export async function checkListAgainstFile({ bytes, passwords, ...asked }: CheckListInput): Promise<ListCheck> {
+  return withStatement(bytes, passwords, (file) => checkOpened(file, asked));
+}
+
+async function checkOpened(file: StatementOpening, { context, lines, entered }: Omit<CheckListInput, 'bytes' | 'passwords'>): Promise<ListCheck> {
   if (file.outcome === 'locked') return { outcome: 'not_proved', reason: 'locked', password: null };
   if (file.outcome === 'not_opened') throw new StatementReaderBusyError();
   if (file.outcome === 'refused') return { outcome: 'not_proved', reason: 'no_text', password: null }; // stored before Story 7.19
   const { password } = file;
-  if (file.outcome === 'limits') return { outcome: 'not_proved', reason: 'limits', password };
+  if (file.outcome === 'limits') return { outcome: 'not_proved', reason: 'limits', password, ...(file.outOfTime ? { outOfTime: true } : {}) };
 
-  const checked = withinTime(file.deadline, (inTime) => {
-    const table = rowsOfFile(file, inTime, { keepNear: true });
-    if (!table.ok) return table;
-    const proved = proveTable(table.rows, context, { loose: table.loose, inTime });
-    return proved.ok ? { ok: true as const, ...compare(proved.lines, proved.columns, context, lines, entered, inTime) } : proved;
-  });
+  const checked = await withinTime(
+    (function* () {
+      const table = yield* rowsOfFile(file, { keepNear: true });
+      if (!table.ok) return table;
+      const proved = yield* proveTable(table.rows, context, { loose: table.loose });
+      return proved.ok ? { ok: true as const, ...(yield* compare(proved.lines, proved.columns, context, lines, entered)) } : proved;
+    })(),
+  );
   if (checked.ok) return { ...checked.answer, password };
-  return { outcome: 'not_proved', reason: checked.reason, password, ...('fault' in checked && checked.fault !== undefined ? { fault: checked.fault } : {}) };
+  return {
+    outcome: 'not_proved', reason: checked.reason, password,
+    ...('fault' in checked && checked.fault !== undefined ? { fault: checked.fault } : {}), ...('outOfTime' in checked && checked.outOfTime ? { outOfTime: true } : {}),
+  };
 }
 
 type Answer = Omit<Extract<ListCheck, { outcome: 'disagrees' }>, 'password'> | Omit<Extract<ListCheck, { outcome: 'agrees' }>, 'password'>;
 
-function depositOf(line: Line, columns: Columns): Deposit {
+function* depositOf(line: Line, columns: Columns): Work<Deposit> {
   const cells = line.row.cells.map(cellText);
   const references = columns.reference.map((i) => cells[i]!);
   const all = cells.join(' ');
   const found = findPaymentNumber(references, textIn(line.row, columns.narration), all);
   const own = new Set(cells.flatMap((cell) => [...numbersPrinted(cell)]));
   if (found.kind === 'found') own.add(found.number); // its place says so, a mobile's shape or not
+  yield; // here and at the end: the text next to a file's last payment may be its whole foot
   const printed = new Set([...own, ...numbersAround(line.row.near ?? '')]);
   // ⛔ Not `own.size`: any 22 letters and digits would do there, or a bank's own 16-character id beside a UPI payment, and a deposit without a number
   // would raise a doubt for nothing. `unsure` counts: the line shows a number, and a person has said whose it is.
@@ -124,7 +137,10 @@ function depositOf(line: Line, columns: Columns): Deposit {
   const { sides } = line.row;
   const on = (side: Side): ReadonlySet<string> =>
     reach !== printed || sides === undefined ? reach : new Set([...own, ...numbersAround([sides[side].narration, ...sides[side].references].join('\n \n'))]);
-  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach, above: on('above'), below: on('below') };
+  yield;
+  const above = on('above');
+  yield;
+  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach, above, below: on('below') };
 }
 
 /**
@@ -139,13 +155,17 @@ const CHARGE =
  * digits that open the next one (a branch code, a phone-number address) and is lost. ⛔ Not {@link numbersAround}: any 22 letters and digits would do
  * there, part of an address too. `line`: see {@link numbersIn}.
  */
-function showsOnALine({ narration, references }: SideText, line: string): boolean {
+function* showsOnALine({ narration, references }: SideText, line: string): Work<boolean> {
   // ⛔ Asked once: a side may hold a file's whole foot, and asking all of it again for each of its lines takes the square of its length.
   const said = saysNeft(line) ? 'NEFT' : '';
-  return [narration, ...references].some((text) => {
+  for (const text of [narration, ...references]) {
     const lines = text.split(/\r?\n/);
-    return lines.some((l, i) => numbersIn(l, said).length > 0 || (i > 0 && numbersIn(withoutLineBreaks(`${lines[i - 1]!}\n${l}`), said).length > 0));
-  });
+    for (const [i, l] of lines.entries()) {
+      if (i % 256 === 255) yield;
+      if (numbersIn(l, said).length > 0 || (i > 0 && numbersIn(withoutLineBreaks(`${lines[i - 1]!}\n${l}`), said).length > 0)) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -155,20 +175,20 @@ function showsOnALine({ narration, references }: SideText, line: string): boolea
  * Two things would count on the RIGHT side only, and are left out (Story 7.28, F10): a bank's charge, which names a channel and has no number (money OUT
  * only: a member's remark may say "fee"); and what stands outside the first and the last payment, the file's head or its legend.
  */
-export function paymentsWithoutNumber(proved: readonly Line[], columns: Columns, side: Side, inTime: () => void = () => undefined): number {
+export function* paymentsWithoutNumber(proved: readonly Line[], columns: Columns, side: Side): Work<number> {
   let count = 0;
-  proved.forEach((line, i) => {
-    if (i % 64 === 0) inTime();
+  for (const [i, line] of proved.entries()) {
+    if (i % 64 === 0) yield;
     const text = line.row.sides?.[side];
-    if (text === undefined) return;
+    if (text === undefined) continue;
     const cells = line.row.cells.map(cellText);
     const own = cells.join(' ');
     const all = [own, text.narration, ...text.references].join(' ');
     const isAtEnd = i === 0 || i === proved.length - 1;
-    if (!saysChannel(isAtEnd ? own : all) || (line.change < 0 && CHARGE.test(own))) return;
+    if (!saysChannel(isAtEnd ? own : all) || (line.change < 0 && CHARGE.test(own))) continue;
     const isNone = (references: readonly string[], narration: string, said: string): boolean => findPaymentNumber(references, narration, said).kind === 'none';
-    if (isNone(columns.reference.map((c) => cells[c]!), textIn(line.row, columns.narration), own) && isNone(text.references, text.narration, all) && !showsOnALine(text, all)) count += 1;
-  });
+    if (isNone(columns.reference.map((c) => cells[c]!), textIn(line.row, columns.narration), own) && isNone(text.references, text.narration, all) && !(yield* showsOnALine(text, all))) count += 1;
+  }
   return count;
 }
 
@@ -184,14 +204,16 @@ function grouped<T extends { readonly date: string; readonly paise: number }>(it
   return groups;
 }
 
-function compare(proved: readonly Line[], columns: Columns, context: ReadingContext, lines: readonly ListedDeposit[], entered: readonly string[], inTime: () => void): { readonly answer: Answer } {
-  const deposits = proved.flatMap((line, i): Deposit[] => {
-    if (i % 64 === 0) inTime();
-    return line.change > 0 && !line.reversed && isInWindow(line.date.iso, context.window) ? [depositOf(line, columns)] : [];
-  });
+function* compare(proved: readonly Line[], columns: Columns, context: ReadingContext, lines: readonly ListedDeposit[], entered: readonly string[]): Work<{ readonly answer: Answer }> {
+  const deposits: Deposit[] = [];
+  for (const [i, line] of proved.entries()) {
+    if (i % 64 === 0) yield;
+    if (line.change > 0 && !line.reversed && isInWindow(line.date.iso, context.window)) deposits.push(yield* depositOf(line, columns));
+  }
 
   // (1) Dates and amounts, each as often as it stands there. The balance proves them, so there is no way round this.
   const [listed, printed] = [grouped(lines), grouped(deposits)];
+  yield;
   const missing = [...printed].flatMap(([key, ds]) => ds.slice(listed.get(key)?.length ?? 0).map((d) => ({ date: deposits[d]!.date, paise: deposits[d]!.paise })));
   const added = [...listed].flatMap(([key, ls]) => ls.slice(printed.get(key)?.length ?? 0)).sort((a, b) => a - b);
   if (missing.length > 0 || added.length > 0) return { answer: { outcome: 'disagrees', missing, added } };
@@ -201,13 +223,14 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
   const lineOf = new Map<number, number>(); // of each deposit
   for (const [key, ds] of printed) {
     const ls = listed.get(key)!;
-    const pairs = pairOff(ds, ls, deposits, lines, inTime);
+    const pairs = yield* pairOff(ds, ls, deposits, lines);
     const taken = new Set(pairs.values());
     for (const [d, l] of pairs) lineOf.set(d, l);
     const unpaired = ds.filter((d) => !pairs.has(d));
     for (const l of ls) {
       const { number, date } = lines[l]!;
       if (number === null || taken.has(l)) continue;
+      yield; // each such line asks all the deposits of its day and amount
       // Printed at a deposit of this date and amount, whose own line says another number.
       const differs = ds.some((d) => deposits[d]!.printed.has(number) && !deposits[d]!.reach.has(number));
       doubts.push({ code: differs ? 'number_differs' : 'number_not_beside', line: l, date });
@@ -223,6 +246,7 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
   }
 
   // (3) A number that a member entered, printed at one of these deposits, and on no line of the list: a neighbour's was taken in its place.
+  yield;
   const inList = new Set(lines.flatMap((l) => l.number ?? []));
   const leftOut = new Set(entered.flatMap((n) => savedPaymentNumber(n) ?? []).filter((n) => !inList.has(n)));
   if (leftOut.size > 0) {
@@ -243,6 +267,7 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
   }
 
   // (4) One number on two lines.
+  yield;
   const holders = new Map<string, number[]>();
   lines.forEach(({ number }, l) => {
     if (number !== null) addTo(holders, number, l);
@@ -252,16 +277,21 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
   // (5) All the numbers may come from the wrong side: the side that fits the list better leaves more payments without a number than the other one.
   // Not asked when every deposit's own line binds it: the two sides are then the same set.
   if (deposits.some((d) => d.above !== d.below)) {
-    const pairsOn = (side: Side): number => [...printed].reduce((n, [key, ds]) => n + pairOff(ds, listed.get(key)!, deposits, lines, inTime, side).size, 0);
-    const [above, below] = [pairsOn('above'), pairsOn('below')];
+    const pairsOn = function* (side: Side): Work<number> {
+      let pairs = 0;
+      for (const [key, ds] of printed) pairs += (yield* pairOff(ds, listed.get(key)!, deposits, lines, side)).size;
+      return pairs;
+    };
+    const [above, below] = [yield* pairsOn('above'), yield* pairsOn('below')];
     if (above !== below) {
       const [taken, other] = above > below ? (['above', 'below'] as const) : (['below', 'above'] as const);
-      const without = (side: Side): number => paymentsWithoutNumber(proved, columns, side, inTime);
-      if (without(taken) > without(other)) doubts.push({ code: 'number_other_side', line: null, date: lines[0]!.date });
+      if ((yield* paymentsWithoutNumber(proved, columns, taken)) > (yield* paymentsWithoutNumber(proved, columns, other))) doubts.push({ code: 'number_other_side', line: null, date: lines[0]!.date });
     }
   }
 
+  yield;
   const days = proved.map((l) => l.date.iso).sort();
+  yield;
   doubts.sort((a, b) => (a.line ?? lines.length) - (b.line ?? lines.length) || LIST_DOUBTS.indexOf(a.code) - LIST_DOUBTS.indexOf(b.code));
   return { answer: { outcome: 'agrees', doubts, days: days.length === 0 ? null : { from: days[0]!, to: days[days.length - 1]! } } };
 }
@@ -273,9 +303,7 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
  *
  * `by`: which of a deposit's sets of numbers it may take from.
  */
-function pairOff(
-  ds: readonly number[], ls: readonly number[], deposits: readonly Deposit[], lines: readonly ListedDeposit[], inTime: () => void, by: 'reach' | Side = 'reach',
-): Map<number, number> {
+function* pairOff(ds: readonly number[], ls: readonly number[], deposits: readonly Deposit[], lines: readonly ListedDeposit[], by: 'reach' | Side = 'reach'): Work<Map<number, number>> {
   const withNumber = new Map<string, number[]>();
   for (const l of ls) {
     const { number } = lines[l]!;
@@ -284,7 +312,6 @@ function pairOff(
   const lineOf = new Map<number, number>();
   const depositOfLine = new Map<number, number>();
   const widen = (root: number): void => {
-    inTime();
     // A search in widening circles for a line that is still free, over the lines already taken. Each number is asked once.
     const cameFrom = new Map<number, number>(); // line → the deposit that reached it
     const asked = new Set<string>();
@@ -314,6 +341,12 @@ function pairOff(
       l = d === root ? null : before;
     }
   };
-  for (const hasOwn of [true, false]) for (const d of ds) if (deposits[d]!.hasOwn === hasOwn) widen(d);
+  for (const hasOwn of [true, false]) {
+    for (const d of ds) {
+      if (deposits[d]!.hasOwn !== hasOwn) continue;
+      yield;
+      widen(d);
+    }
+  }
   return lineOf;
 }

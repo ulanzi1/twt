@@ -195,7 +195,7 @@ export function numbersAfterChannel(text: string): ReadonlySet<string> {
 /**
  * {@link numbersPrinted} for the text NEXT TO a payment, which holds the lines of several payments one under the other: each two that follow one
  * another are read together too. ⛔ Not only as one run: a number's tail, the next number and the following tail make one long word, and every one is
- * lost. Only the two halves at the break can add anything, so only they are looked at: this runs for every deposit, inside the check's two seconds.
+ * lost. Only the two halves at the break can add anything, so only they are looked at: this runs for every deposit, on the server's own thread.
  */
 export function numbersAround(text: string): ReadonlySet<string> {
   const lines = text.split(/\r?\n/);

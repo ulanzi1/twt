@@ -7,6 +7,7 @@ import { paymentsWithoutNumber } from '../src/check-list.js';
 import { numbersPrinted } from '../src/payment-number.js';
 import { withNear, type RowWithText } from '../src/pdf-rows.js';
 import type { Line } from '../src/prove.js';
+import { atOnce } from '../src/turns.js';
 import {
   CSV_HEADINGS, PAYMENTS, WRAPS_ABOVE, WRAPS_BELOW, csv, csvFile, csvRows, excelRows, lockExcel, lockOldExcel, pdf, pdfFile, pdfPages, pdfWithoutHeadings, utf8, workbook,
   type Payment, type PdfShape, type Placed,
@@ -432,7 +433,7 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
   };
 
   it('what is a bank’s charge: glued, or as a word; ⛔ never part of another word', () => {
-    const counts = (text: string, change?: number): boolean => paymentsWithoutNumber([lineOf('CASH'), lineOf(text, change), lineOf('CASH')], COLUMNS, 'above') === 1;
+    const counts = (text: string, change?: number): boolean => atOnce(paymentsWithoutNumber([lineOf('CASH'), lineOf(text, change), lineOf('CASH')], COLUMNS, 'above')) === 1;
     const charges = [
       'NEFT CHARGES', 'NEFTCHARGES', 'NEFTCHG 01', 'NEFT CHGS', 'IMPS CHRG', 'UPI FEE', 'RTGS FEES', 'NEFT GST', 'SGST ON NEFT TXN', 'CGST @9% IMPS', 'IGST NEFT', 'UPI UTGST',
       'NEFT COMM', 'IMPS COMMN', 'IMPS COMMISSION/01', 'NEFT SVC TAX', 'NEFT CHGSINCLGST', 'IMPS CHGSGST', 'IMPSCHGSDEC', 'UPI CHGES', 'UPI CHGBK', 'NEFT SIGNATURECHG',
@@ -448,7 +449,7 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
       const side = { narration, references: [] };
       return { ...line, row: { ...line.row, sides: { above: side, below: side } } };
     };
-    const counted = (line: Line): number => paymentsWithoutNumber([lineOf('CASH'), line, lineOf('CASH')], COLUMNS, 'below');
+    const counted = (line: Line): number => atOnce(paymentsWithoutNumber([lineOf('CASH'), line, lineOf('CASH')], COLUMNS, 'below'));
     // Its own line shows a 16-character word, a number or a bank's id, though the text on the side glues more digits to it.
     expect(counted(withSide('UPI ABCDE12345678901', 'UPI ABCDE12345678901\n34/X'))).toBe(0);
     // The same word off its line is shown there too.
@@ -461,7 +462,7 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
 
   it('the first and the last payment of the file: only their own line can name the channel', () => {
     const [plain, outer] = [lineOf('CASH'), lineOf('CASH', 1_000, 'UPI - Unified Payments Interface')];
-    const count = (...lines: Line[]): number => paymentsWithoutNumber(lines, COLUMNS, 'above');
+    const count = (...lines: Line[]): number => atOnce(paymentsWithoutNumber(lines, COLUMNS, 'above'));
     expect(count(outer, plain, plain)).toBe(0);
     expect(count(plain, outer, plain)).toBe(1); // in the middle it does
     expect(count(plain, plain, outer)).toBe(0);
@@ -469,7 +470,7 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
 
   it('the text of each side holds the payment’s own, in printed order; the references stay apart; `near` is what it was', () => {
     const row = (isPayment: boolean, ...text: string[]): RowWithText => ({ row: { cells: [] }, isPayment, text });
-    const [, payment] = withNear([row(false, 'up', 'more', 'R1'), row(true, 'own 5123456', '', ''), row(false, '78901/X', '', 'R2')], 2);
+    const [, payment] = atOnce(withNear([row(false, 'up', 'more', 'R1'), row(true, 'own 5123456', '', ''), row(false, '78901/X', '', 'R2')], 2));
     expect(payment).toEqual({
       cells: [], near: 'up\nown 5123456\n78901/X\n \nmore\n \nR1\nR2',
       sides: { above: { narration: 'up\nown 5123456 more', references: ['R1'] }, below: { narration: 'own 5123456\n78901/X', references: ['R2'] } },

@@ -149,7 +149,8 @@ jobs:
             filters: --filter=@twt/domain
           - shard: jobs + contracts
             filters: --filter=@twt/jobs --filter=@twt/contracts
-          # Not the heaviest, but its tests measure real time (a thread that must start within 3 seconds, a check that may take 2).
+          # Not the heaviest, but its tests opened files under time limits (a thread that must start within 3 seconds, a check that may take 2; since
+          # Story 7.27 they have 10 and 20).
           # Beside three other packages it lost that race three times over two runs, two different tests (2026-12-28, 11b.18-CR-W5).
           - shard: bank-parsers
             filters: --filter=@twt/bank-parsers

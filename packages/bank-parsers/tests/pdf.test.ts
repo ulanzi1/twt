@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readStatementFile, type StatementFileReading } from '../src/index.js';
 import { pdfRows, type PdfPage } from '../src/pdf-rows.js';
+import { atOnce } from '../src/turns.js';
 import { PAYMENTS, WRAPS_ABOVE, WRAPS_BELOW, balances, csvFile, csvRows, dMonY, pdf, pdfFile, pdfPages, pdfWithoutHeadings, type Payment, type PdfShape, type Placed } from './support/files.js';
 
 const CONTEXT = { bankName: 'Example Bank', addedOn: '2026-12-31', window: { startInclusive: '2026-12-01', endInclusive: '2026-12-31' } };
@@ -129,7 +130,7 @@ describe('on which side does the wrapped text stand? Only the reference column c
   it('⛔ the side on which no number is missing: one odd deposit must not move every number by one line', () => {
     // Text below; the FIRST deposit shows no number (F2's odd line). Moved by one line, every other deposit would have one: another member's.
     const odd: Payment[] = MANY.slice(0, 5).map((p, i) => (i === 4 ? { ...p, text: 'UPI/CR/NO NUMBER HERE' } : p));
-    const rows = pdfRows(asRead(pdfPages(odd, { wrap })));
+    const rows = atOnce(pdfRows(asRead(pdfPages(odd, { wrap }))));
     expect(rows).toEqual({ ok: false, reason: 'ambiguous' }); // the page's last text has no number: nothing shows the side
   });
 
@@ -142,7 +143,7 @@ describe('on which side does the wrapped text stand? Only the reference column c
   it('two pages that disagree', () => {
     const [below] = pdfPages(MANY.slice(0, 4), WRAPS_BELOW);
     const [above] = pdfPages(MANY.slice(0, 4), WRAPS_ABOVE);
-    expect(pdfRows(asRead([below!, above!]))).toEqual({ ok: false, reason: 'ambiguous' });
+    expect(atOnce(pdfRows(asRead([below!, above!])))).toEqual({ ok: false, reason: 'ambiguous' });
   });
 
   it('⛔ a reference that shows the side does not silence a number at the end of a page that says the opposite', async () => {
@@ -169,7 +170,7 @@ describe('on which side does the wrapped text stand? Only the reference column c
     const row = (y: number, date: string, balance: string): Placed[] => [{ x: 40, y, text: date }, { x: 671.2, y, text: '500.00' }, { x: 751.6, y, text: balance }];
     const headings = pdfPages([PAYMENTS[0]!], WRAPS_BELOW)[0]!.filter((w) => w.y === 775);
     const page = [...headings, ...row(700, '02-12-2026', '1,500.00'), { x: 300, y: 694.5, text: '512345678901' }, ...row(687, '03-12-2026', '2,000.00')];
-    expect(pdfRows(asRead([page]))).toEqual({ ok: false, reason: 'ambiguous' });
+    expect(atOnce(pdfRows(asRead([page])))).toEqual({ ok: false, reason: 'ambiguous' });
   });
 
   it('text off its line with no number in it needs no side; a deposit beside it that names a channel is still asked for a number', async () => {
@@ -188,7 +189,7 @@ describe('on which side does the wrapped text stand? Only the reference column c
     const text = first.findIndex((w) => w.text.startsWith(/\d{12}/.exec(MANY[1]!.text)![0]));
     first.splice(text, 1);
     second.push({ x: 130, y: 760, text: 'SBIN526010123456 MEMBER B' });
-    const rows = pdfRows(asRead([first, second]));
+    const rows = atOnce(pdfRows(asRead([first, second])));
     if (!rows.ok) throw new Error(rows.reason);
     expect(rows.rows.map((r) => String(r.cells[1] ?? '')).find((t) => t.includes('SBIN526010123456'))).toBe('UPI/CR/\nSBIN526010123456 MEMBER B');
   });
@@ -228,21 +229,21 @@ describe('second code review of 2026-12-27: a number never moves to another paym
 
   it('⛔ a footer number under the last payment is the only sign: it does not choose the side', () => {
     const footer: Placed = { x: 300, y: 618, text: 'A/c No 999988887777' };
-    expect(pdfRows(asRead([[...above(), footer]]))).toEqual({ ok: false, reason: 'ambiguous' });
+    expect(atOnce(pdfRows(asRead([[...above(), footer]])))).toEqual({ ok: false, reason: 'ambiguous' });
     // Without it the page shows no sign at all, and nothing is guessed either.
-    expect(pdfRows(asRead([above()]))).toEqual({ ok: false, reason: 'ambiguous' });
+    expect(atOnce(pdfRows(asRead([above()])))).toEqual({ ok: false, reason: 'ambiguous' });
   });
 
   it('⛔ a text that runs over the page break is the only sign: it does not choose the side', () => {
     const first = [...above(), over(616, 'UPI/512345678903/CHAM')];
     const second = [...head(), ...row(700, '04-12-2026', '500.00', '2,600.00', 'BY TRANSFER')];
-    expect(pdfRows(asRead([first, second]))).toEqual({ ok: false, reason: 'ambiguous' });
+    expect(atOnce(pdfRows(asRead([first, second])))).toEqual({ ok: false, reason: 'ambiguous' });
   });
 
   it('⛔ a footer number where every number stands on its own line: the file is not read', () => {
     const page = [...head(), ...row(700, '01-12-2026', '500.00', '1,500.00', 'UPI/512345678901/ASHA'), ...row(685, '02-12-2026', '100.00', '1,600.00', 'CASH')];
-    expect(pdfRows(asRead([[...page, { x: 300, y: 670, text: 'A/c No 999988887777' }]]))).toEqual({ ok: false, reason: 'ambiguous' });
-    expect(pdfRows(asRead([page])).ok).toBe(true);
+    expect(atOnce(pdfRows(asRead([[...page, { x: 300, y: 670, text: 'A/c No 999988887777' }]])))).toEqual({ ok: false, reason: 'ambiguous' });
+    expect(atOnce(pdfRows(asRead([page]))).ok).toBe(true);
   });
 
   /** A number broken in the middle, over two lines of its text. */
@@ -285,7 +286,7 @@ describe('second code review of 2026-12-27: a number never moves to another paym
       ...entry(725, '03-12-2026', 'BY TRANSFER-', '', '700.00', '2,200.00'), { x: 300, y: 715, text: 'IMPS/512345678902/SITA' },
       ...entry(700, '03-12-2026', 'SERVICE CHARGE', '512345678902', '5.00', '2,205.00'),
     ];
-    expect(pdfRows(asRead([page]))).toEqual({ ok: false, reason: 'ambiguous' });
+    expect(atOnce(pdfRows(asRead([page])))).toEqual({ ok: false, reason: 'ambiguous' });
   });
 
   it('⛔ a page without headings whose payments start with a transaction id is not cut away as the page head', async () => {

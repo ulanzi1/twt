@@ -15,7 +15,7 @@ export const OPEN_FILE_LIMITS = Object.freeze({
   /** The wait for a free thread and the reading together. */
   totalMs: 30_000,
   memoryBytes: 256 * 1024 * 1024,
-  /** Threads at once, in one process. */
+  /** Files in hand at once, in one process: being opened, or open and our own work on them not done ({@link inPlace}). */
   atOnce: 2,
   rows: 100_000,
   cellChars: 64 * 1024,
@@ -29,8 +29,11 @@ export const OPEN_FILE_LIMITS = Object.freeze({
   /** Words of a PDF: on one page (the fullest real one had 505), and in all. */
   pageWords: 5_000,
   words: 200_000,
-  /** Our own work on what came back. It runs on the SERVER's thread, so it is short: a real statement takes a few hundredths of a second. */
-  proofMs: 2_000,
+  /**
+   * Our own work on what came back, by the clock, from the moment the file is open. It runs on the SERVER's thread in short turns (`turns.ts`), so most
+   * of it is waiting when the server is busy; a real statement takes a few hundredths of a second (Story 7.27, `2026-12-30-743`).
+   */
+  proofMs: 20_000,
 });
 /** How often the thread's memory is asked for. */
 const MEMORY_CHECK_MS = 50;
@@ -48,8 +51,11 @@ export type OpenedFile =
   | { readonly outcome: 'locked' }
   /** A locked file that holds something other than a workbook. */
   | { readonly outcome: 'not_excel' }
-  /** Too long, too large, too much inside, or the library could not open it. `opened`: only AFTER it was open, and by which password if it was locked. */
-  | { readonly outcome: 'limits'; readonly opened?: { readonly passwordIndex: number | null } };
+  /**
+   * Too long, too large, too much inside, or the library could not open it. `opened`: only AFTER it was open, and by which password if it was locked.
+   * `outOfTime`: the TIME ended it, and nothing else did: the same file may finish another time.
+   */
+  | { readonly outcome: 'limits'; readonly opened?: { readonly passwordIndex: number | null }; readonly outOfTime?: true };
 
 export type OpenFileInput = { readonly passwords: readonly string[] } & (
   | { readonly kind: 'text'; readonly text: string }
@@ -104,21 +110,31 @@ interface OpenNotice {
 /** Since Node 22.16 (`.nvmrc`, `engines`); `@types/node` may not know it. */
 type WithHeapStatistics = Worker & { getHeapStatistics?(): Promise<{ used_heap_size: number; external_memory: number }> };
 
-/** `file` and `timeMs` are for tests only: a thread that hangs, and less time to wait for it. */
+/**
+ * Do this in one of the {@link OPEN_FILE_LIMITS.atOnce} places. ⭐ The caller keeps it until its work on the open file is done: four of the largest files
+ * took about 700 MB when only the opening was counted (Story 7.27). ⛔ Never one inside another: they would wait for each other.
+ */
+export async function inPlace<T>(untilMs: number, work: () => Promise<T>): Promise<T> {
+  await takeTurn(untilMs);
+  try {
+    return await work();
+  } finally {
+    endTurn();
+  }
+}
+
+/** `hasPlace`: the caller is {@link inPlace} already. `file` and `timeMs` are for tests only: a thread that hangs, and less time to wait for it. */
 export async function openFile(
   input: OpenFileInput,
   {
     deadline = Date.now() + OPEN_FILE_LIMITS.totalMs,
+    hasPlace = false,
     file = new URL('./open-file.worker.mjs', import.meta.url),
     timeMs = OPEN_FILE_LIMITS.timeMs,
-  }: { readonly deadline?: number; readonly file?: URL; readonly timeMs?: number } = {},
+  }: { readonly deadline?: number; readonly hasPlace?: boolean; readonly file?: URL; readonly timeMs?: number } = {},
 ): Promise<OpenedFile> {
-  await takeTurn(deadline - timeMs); // a turn that leaves no time to read is no turn
-  try {
-    return await run(input, file, timeMs);
-  } finally {
-    endTurn();
-  }
+  const read = (): Promise<OpenedFile> => run(input, file, timeMs);
+  return hasPlace ? read() : inPlace(deadline - timeMs, read); // a turn that leaves no time to read is no turn
 }
 
 async function run(input: OpenFileInput, file: URL, timeMs: number): Promise<OpenedFile> {
@@ -144,15 +160,17 @@ async function run(input: OpenFileInput, file: URL, timeMs: number): Promise<Ope
   try {
     return await new Promise<OpenedFile>((resolve) => {
       let opened: OpenNotice['open'] | undefined;
-      const stop = (): void => resolve({ outcome: 'limits', ...(opened ? { opened } : {}) });
+      const stop = (why: { readonly outOfTime?: true } = {}): void => resolve({ outcome: 'limits', ...(opened ? { opened } : {}), ...why });
       worker.on('message', (message: OpenedFile | OpenNotice) => {
         if ('open' in message) opened = message.open;
         else if (message.outcome === 'limits') stop();
         else resolve(message);
       });
-      worker.once('error', stop); // a crash, or V8's own memory limit
-      worker.once('exit', stop); // after a message this changes nothing
-      timer = setTimeout(stop, timeMs);
+      // A crash, or V8's own memory limit. ⛔ Not the end yet: when the server is busy the error overtakes "it is open" (42 times in 300); `exit` always
+      // follows, and what the thread had said comes before it.
+      worker.once('error', () => undefined);
+      worker.once('exit', () => stop()); // after a message this changes nothing. ⛔ Not `stop` itself: it would be given the exit code
+      timer = setTimeout(() => stop({ outOfTime: true }), timeMs);
       // ⛔ `resourceLimits` alone: V8 does not count byte arrays, and a 598 KB PDF unpacked to 565 MB of them (F18).
       memory = setInterval(() => {
         worker.getHeapStatistics!().then(

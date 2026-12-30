@@ -11,6 +11,7 @@ import { rowsWithoutHeadings } from './pdf-without-headings.js';
 import { cellText, parseDate, parseMoney, type SideText, type TableRow } from './cells.js';
 import { columnsOfRow, type Columns } from './columns.js';
 import { findPaymentNumber, holdsPaymentNumber, inReferences, numbersIn, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
+import type { Work } from './turns.js';
 
 /** One word and its place; `y` grows upwards, `h` is the letter height. */
 export interface PlacedWord {
@@ -34,11 +35,13 @@ const PRINTED_AS_MONEY = /^(?:\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+\.\d{1,2})(?
 const AMOUNT_WORD_IN_TEXT = /(?:^|\s)(?:\d{1,3}(?:,\d{2,3})*|\d{1,5})(?:\.\d{1,2})?(?:cr|dr)?(?:\s|$)/i;
 
 /** Is there a statement to read at all? One page must show a date AND an amount with two decimals; a scan shows neither, nonsense text too (AC2). */
-export function hasReadableText(pages: readonly PdfPage[]): boolean {
-  return pages.some(({ words }) => {
+export function* hasReadableText(pages: readonly PdfPage[]): Work<boolean> {
+  for (const { words } of pages) {
+    yield;
     const text = words.map((w) => w.text).join(' ');
-    return DATE_IN_TEXT.test(text) && AMOUNT_IN_TEXT.test(text);
-  });
+    if (DATE_IN_TEXT.test(text) && AMOUNT_IN_TEXT.test(text)) return true;
+  }
+  return false;
 }
 
 export interface TextLine {
@@ -132,16 +135,23 @@ function headingAt(lines: readonly TextLine[], at: number): { readonly heading: 
  * Where one column ends and the next begins: between the middles of two neighbouring headings, the widest strip that the fewest words
  * cross. ⛔ Halfway between the headings: a text column's words start far to the left of its heading.
  */
-function bordersOf(cells: readonly HeadingCell[], words: readonly PlacedWord[]): number[] {
-  return cells.slice(1).map((right, i) => {
+function* bordersOf(cells: readonly HeadingCell[], words: readonly PlacedWord[]): Work<number[]> {
+  const borders: number[] = [];
+  for (const [i, right] of cells.slice(1).entries()) {
+    yield;
     const from = (cells[i]!.x0 + cells[i]!.x1) / 2;
     const to = (right.x0 + right.x1) / 2;
     const near = words.filter((w) => w.x1 > from && w.x0 < to);
+    yield; // each of these parts may take a turn by itself: a file may hold 200,000 words
     const edges = [...new Set([from, to, ...near.flatMap((w) => [w.x0, w.x1]).filter((x) => x > from && x < to)])].sort((a, b) => a - b);
     // How many words cross each strip: those that have started by its left edge, less those that have ended. ⛔ Not by asking every word again for
     // every strip: a stranger's file may hold hundreds of thousands of them.
+    yield;
     const wide = near.filter((w) => w.x1 > w.x0);
-    const [starts, ends] = [wide.map((w) => w.x0).sort((a, b) => a - b), wide.map((w) => w.x1).sort((a, b) => a - b)];
+    const starts = wide.map((w) => w.x0).sort((a, b) => a - b);
+    yield;
+    const ends = wide.map((w) => w.x1).sort((a, b) => a - b);
+    yield;
     let [started, ended] = [0, 0];
     const strips = edges.slice(1).map((x1, e) => {
       const x0 = edges[e]!;
@@ -163,8 +173,9 @@ function bordersOf(cells: readonly HeadingCell[], words: readonly PlacedWord[]):
     const between = gaps.filter((g) => g.x0 > from && g.x1 < to && g.x1 - g.x0 >= 1.2 * (near[0]?.h ?? 0));
     const candidates = between.length > 0 ? between : gaps;
     const best = candidates.reduce((a, b) => (b.x1 - b.x0 > a.x1 - a.x0 ? b : a), candidates[0] ?? { x0: from, x1: to });
-    return (best.x0 + best.x1) / 2;
-  });
+    borders.push((best.x0 + best.x1) / 2);
+  }
+  return borders;
 }
 
 interface PlacedLine extends TextLine {
@@ -258,10 +269,11 @@ export interface RowWithText {
  *
  * `narrations`: how many of the text columns, the first ones, are narration; the others are references. It is asked for `sides` alone (Story 7.28).
  */
-export function withNear(rows: readonly RowWithText[], narrations: number): TableRow[] {
+export function* withNear(rows: readonly RowWithText[], narrations: number): Work<TableRow[]> {
   const before: RowWithText[][] = []; // the lines above each payment, back to the one before
   let run: RowWithText[] = [];
-  for (const item of rows) {
+  for (const [i, item] of rows.entries()) {
+    if (i % 256 === 0) yield;
     if (item.isPayment) {
       before.push(run);
       run = [];
@@ -271,8 +283,13 @@ export function withNear(rows: readonly RowWithText[], narrations: number): Tabl
   }
   before.push(run);
   let at = 0;
-  return rows.map((item) => {
-    if (!item.isPayment) return item.row;
+  const out: TableRow[] = [];
+  for (const [i, item] of rows.entries()) {
+    if (i % 64 === 0) yield;
+    if (!item.isPayment) {
+      out.push(item.row);
+      continue;
+    }
     const [above, below] = [before[at]!, before[at + 1]!];
     at += 1;
     const textsOf = (lines: readonly RowWithText[]): string[] => item.text!.map((_, c) => lines.map((l) => l.text![c]!).filter((t) => t !== '').join('\n'));
@@ -280,22 +297,23 @@ export function withNear(rows: readonly RowWithText[], narrations: number): Tabl
       const texts = textsOf(lines);
       return { narration: texts.slice(0, narrations).filter((t) => t !== '').join(' '), references: texts.slice(narrations) };
     };
-    return { ...item.row, near: textsOf([...above, item, ...below]).join('\n \n'), sides: { above: side([...above, item]), below: side([item, ...below]) } };
-  });
+    out.push({ ...item.row, near: textsOf([...above, item, ...below]).join('\n \n'), sides: { above: side([...above, item]), below: side([item, ...below]) } });
+  }
+  return out;
 }
 
 /**
- * The words of a PDF as rows: the lines above the headings, the headings once, then one row for each payment and each other line. `inTime` throws
- * when the reading has taken too long. `keepNear`: for the check of a list, see {@link withNear}; text off a payment's line then refuses nothing.
+ * The words of a PDF as rows: the lines above the headings, the headings once, then one row for each payment and each other line.
+ * `keepNear`: for the check of a list, see {@link withNear}; text off a payment's line then refuses nothing.
  */
-export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => undefined, { keepNear = false }: { readonly keepNear?: boolean } = {}): PdfRows {
+export function* pdfRows(pages: readonly PdfPage[], { keepNear = false }: { readonly keepNear?: boolean } = {}): Work<PdfRows> {
   // (1) Each page's lines, and where its headings are. A page without headings goes on with the last ones.
   let current = null as Heading | null;
   const before: TextLine[] = [];
   let head: ReadonlySet<string> | null = null; // what stood above the first headings
   const parts: Part[] = [];
   for (const [p, page] of pages.entries()) {
-    inTime();
+    yield;
     const lines = linesOf(page, p);
     let at = 0;
     let start: number | null = null; // below the last headings on THIS page
@@ -304,6 +322,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
       if (found === 'ambiguous') return { ok: false, reason: 'ambiguous' };
       if (found === null) {
         at += 1;
+        if (at % 64 === 0) yield;
         continue;
       }
       if (current !== null && headingText(current) !== headingText(found.heading)) return { ok: false, reason: 'ambiguous' }; // a second table
@@ -328,14 +347,17 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     head ??= new Set(before.map(furnitureKey));
     parts.push({ page: p, heading: current, lines: lines.slice(start ?? endOfPageHead(lines, head)) });
   }
-  if (current === null) return rowsWithoutHeadings(pages.map(linesOf), inTime, { keepNear });
+  if (current === null) return yield* rowsWithoutHeadings(pages, { keepNear });
 
   // (2) Page heads and footers: the same words at the same height on EVERY page. ⛔ On two pages is not enough: rows stand at fixed heights,
   // and a family's statement names the same payer again and again. A line that names a channel or a number is never dropped.
   const seen = new Map<string, Set<number>>();
-  for (const l of parts.flatMap((part) => part.lines)) {
-    const key = furnitureKey(l);
-    seen.set(key, (seen.get(key) ?? new Set()).add(l.page));
+  for (const { lines } of parts) {
+    yield;
+    for (const l of lines) {
+      const key = furnitureKey(l);
+      seen.set(key, (seen.get(key) ?? new Set()).add(l.page));
+    }
   }
   const pageCount = new Set(parts.map((part) => part.page)).size;
   const isFurniture = (l: TextLine): boolean =>
@@ -350,14 +372,16 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   const placeKey = (h: Heading): string => h.cells.map((c) => Math.round(c.x0 / 4)).join(',');
   for (const key of new Set(parts.map((part) => placeKey(part.heading)))) {
     const own = parts.filter((part) => placeKey(part.heading) === key);
-    inTime();
     const { heading } = own[0]!;
     const isPayment = (l: TextLine): boolean => isPaymentUnder(heading, l);
-    const words = own.flatMap(({ lines }) => {
-      const end = lines.length - [...lines].reverse().findIndex(isPayment);
-      return lines.some(isPayment) ? lines.slice(0, end).flatMap((l) => l.words) : [];
-    });
-    borders.set(key, bordersOf(heading.cells, words));
+    const words: PlacedWord[] = [];
+    for (const { lines } of own) {
+      yield;
+      let end = lines.length;
+      while (end > 0 && !isPayment(lines[end - 1]!)) end -= 1;
+      for (const l of lines.slice(0, end)) for (const w of l.words) words.push(w);
+    }
+    borders.set(key, yield* bordersOf(heading.cells, words));
   }
   const { columns } = current;
   const width = current.cells.length;
@@ -378,9 +402,18 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
       money: amountColumns.some((i) => /\.\d{2}/.test(cells[i]!) && parseMoney(cells[i]).kind !== 'unreadable'),
     };
   };
-  const placed = parts.map(({ heading, lines }) =>
-    lines.map((l) => place(l, borders.get(placeKey(heading))!)).filter((l) => l.dated || l.money || !isFurniture(l)),
-  );
+  const placed: PlacedLine[][] = [];
+  for (const { heading, lines } of parts) {
+    yield;
+    const edges = borders.get(placeKey(heading))!;
+    const own: PlacedLine[] = [];
+    for (const [i, l] of lines.entries()) {
+      if (i % 256 === 255) yield;
+      const line = place(l, edges);
+      if (line.dated || line.money || !isFurniture(line)) own.push(line);
+    }
+    placed.push(own);
+  }
 
   // (4) Every payment with the text around it, part by part.
   const textIn = (l: PlacedLine): string => textColumns.map((i) => l.cells[i]!).filter((t) => t !== '').join(' ');
@@ -421,7 +454,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   const echoes = { above: false, below: false };
   let numberOffItsLine = false;
   for (const lines of placed) {
-    inTime();
+    yield;
     const paymentOf = new Map(lines.filter((l) => l.dated).map((line): [PlacedLine, Payment] => [line, { line, above: [], beside: [], below: [], overPage: [] }]));
     const payments = [...paymentOf.values()];
     const owned = new Set<PlacedLine>(paymentOf.keys());
@@ -438,7 +471,8 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
         owned.add(line);
       }
     }
-    payments.forEach((payment, i) => {
+    for (const [i, payment] of payments.entries()) {
+      if (i % 64 === 63) yield;
       const at = indexOf.get(payment.line)!;
       const block = (step: 1 | -1): PlacedLine[] => {
         const taken: PlacedLine[] = [];
@@ -457,19 +491,20 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
       };
       for (const l of block(-1)) payment.above.push(l);
       for (const l of block(1)) payment.below.push(l);
-      if (keepNear) return; // whose text it is, nobody asks here
+      if (keepNear) continue; // whose text it is, nobody asks here
       const [above, below, own] = [numbersBeside(payment.line, payment.above, 'above'), numbersBeside(payment.line, payment.below, 'below'), new Set(ownNumbers(payment))];
       if (above.some((n) => own.has(n))) echoes.above = true;
       if (below.some((n) => own.has(n))) echoes.below = true;
       if (above.length > 0 || below.length > 0) numberOffItsLine = true;
       if (i === 0 && above.length > 0) ends.push({ side: 'above', numbers: above, at: payment });
       if (i === payments.length - 1 && below.length > 0) ends.push({ side: 'below', numbers: below, at: payment });
-    });
+    }
     for (const l of lines) {
       if (l.dated) items.push(paymentOf.get(l)!);
       else if (!owned.has(l)) items.push(l);
     }
   }
+  yield;
   const payments = items.filter((item) => 'line' in item);
   const side = sideOf();
   if (side === 'ambiguous') return { ok: false, reason: 'ambiguous' };
@@ -505,7 +540,8 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     else next.overPage.push(...payment.below);
   });
   if (side !== null) {
-    for (const payment of payments) {
+    for (const [i, payment] of payments.entries()) {
+      if (i % 64 === 0) yield;
       const wrapped = side === 'above' ? payment.above : payment.below;
       if (!isOwn(payment, numbersBeside(payment.line, wrapped, side)) || !isOwn(payment, numbersIn(payment.overPage.map(textIn).join(' '), allOf([payment.line, ...payment.overPage])))) {
         return { ok: false, reason: 'ambiguous' };
@@ -527,24 +563,33 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   });
   const isBetween = (page: number, i: number): boolean => i > (reach.get(page)?.first ?? i) && i < (reach.get(page)?.last ?? i);
   const isOrphan = (item: Payment | PlacedLine, i: number): item is PlacedLine => !('line' in item) && !wrapped.has(item) && isBetween(item.page, i);
-  const lost = !keepNear && items.some((item, i) => {
-    if (!isOrphan(item, i)) return false;
-    if (holdsPaymentNumber(textIn(item))) return true;
-    const next = items[i + 1]; // one broken over this line and the next
-    return next !== undefined && isOrphan(next, i + 1) && numberOf([item, next]) !== null;
-  });
-  if (lost) return { ok: false, reason: 'ambiguous' };
+  if (!keepNear) {
+    for (const [i, item] of items.entries()) {
+      if (i % 64 === 0) yield;
+      if (!isOrphan(item, i)) continue;
+      const next = items[i + 1]; // one broken over this line and the next
+      const isLost = holdsPaymentNumber(textIn(item)) || (next !== undefined && isOrphan(next, i + 1) && numberOf([item, next]) !== null);
+      if (isLost) return { ok: false, reason: 'ambiguous' };
+    }
+  }
   const joinedIn = (which: readonly number[], of: readonly PlacedLine[]): string => of.map((l) => which.map((i) => l.cells[i]!).filter((t) => t !== '').join(' ')).filter((t) => t !== '').join('\n');
   if (keepNear) {
     const texts = (of: readonly PlacedLine[]): string[] => [columns.narration, columns.reference].map((which) => joinedIn(which, of));
-    const placedRows = items.map((item): RowWithText => {
-      if (!('line' in item)) return { row: { cells: item.cells }, isPayment: false, text: item.money || isPageFoot(item) ? null : texts([item]) };
+    const placedRows: RowWithText[] = [];
+    for (const [i, item] of items.entries()) {
+      if (i % 256 === 0) yield;
+      if (!('line' in item)) {
+        placedRows.push({ row: { cells: item.cells }, isPayment: false, text: item.money || isPageFoot(item) ? null : texts([item]) });
+        continue;
+      }
       const own = [...item.beside, item.line].sort((a, b) => b.y - a.y);
-      return { row: { cells: item.line.cells.map((cell, i) => (textColumns.includes(i) ? joinedIn([i], own) : cell)) }, isPayment: true, text: texts(own) };
-    });
-    return { ok: true, rows: [...rows, ...withNear(placedRows, 1)] };
+      placedRows.push({ row: { cells: item.line.cells.map((cell, c) => (textColumns.includes(c) ? joinedIn([c], own) : cell)) }, isPayment: true, text: texts(own) });
+    }
+    for (const row of yield* withNear(placedRows, 1)) rows.push(row);
+    return { ok: true, rows };
   }
-  for (const item of items) {
+  for (const [i, item] of items.entries()) {
+    if (i % 256 === 0) yield;
     if (!('line' in item)) {
       if (!wrapped.has(item)) rows.push({ cells: item.cells });
       continue;

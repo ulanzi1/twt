@@ -16,7 +16,7 @@ const answer = "import { parentPort } from 'node:worker_threads';";
 describe('the limited thread', () => {
   it('a thread that never ends is ended', async () => {
     const from = Date.now();
-    expect(await openFile(text, { file: code('while (true) {}'), timeMs: 400 })).toEqual({ outcome: 'limits' });
+    expect(await openFile(text, { file: code('while (true) {}'), timeMs: 400 })).toEqual({ outcome: 'limits', outOfTime: true });
     expect(Date.now() - from).toBeLessThan(5_000);
   });
 
@@ -28,10 +28,26 @@ describe('the limited thread', () => {
   it('an end after the lock was open says so, and by which password; an end before it does not', async () => {
     const open = `${answer} parentPort.postMessage({ open: { passwordIndex: 1 } });`;
     const opened = { outcome: 'limits', opened: { passwordIndex: 1 } };
-    expect(await openFile(text, { file: code(`${open} while (true) {}`), timeMs: 3_000 })).toEqual(opened); // long enough for a thread to start on a slow machine
+    expect(await openFile(text, { file: code(`${open} while (true) {}`), timeMs: OPEN_FILE_LIMITS.timeMs })).toEqual({ ...opened, outOfTime: true }); // the full time: a thread may start slowly on a full machine
     expect(await openFile(text, { file: code(`${open} throw new Error('x')`) })).toEqual(opened);
     expect(await openFile(text, { file: code(`${open} parentPort.postMessage({ outcome: 'limits' });`) })).toEqual(opened);
-    expect(await openFile(text, { file: code(`${answer} while (true) {}`), timeMs: 400 })).toEqual({ outcome: 'limits' });
+    expect(await openFile(text, { file: code(`${answer} while (true) {}`), timeMs: 400 })).toEqual({ outcome: 'limits', outOfTime: true });
+  }, 30_000);
+
+  it('⭐ a crash right after the lock was open, on a busy server: the crash does not overtake what the thread said before it', async () => {
+    const file = code(`${answer} parentPort.postMessage({ open: { passwordIndex: 1 } }); throw new Error('x')`);
+    const seen = new Set<string>();
+    for (let i = 0; i < 150; i += 1) {
+      let done = false;
+      const got = openFile(text, { file }).finally(() => (done = true));
+      while (!done) {
+        const until = performance.now() + (i % 30) / 4; // the server's own work, a little longer each time
+        while (performance.now() < until);
+        await new Promise((r) => setImmediate(r));
+      }
+      seen.add(JSON.stringify(await got));
+    }
+    expect([...seen]).toEqual([JSON.stringify({ outcome: 'limits', opened: { passwordIndex: 1 } })]);
   });
 
   it('⛔ on a Node that cannot tell a thread’s memory: an error, no reading, and the server lives on', async () => {

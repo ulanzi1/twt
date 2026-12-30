@@ -12,6 +12,7 @@ import { cellText, daysBetween, parseBalance, parseDate, parseMoney, type Cell, 
 import { columnsOfRow, findHeading, type Columns } from './columns.js';
 import { deriveEntryType, extractSenderName, extractVpa, type BankParseResult, type RejectedRow } from './words.js';
 import { findPaymentNumber, holdsPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
+import type { Work } from './turns.js';
 
 type BankStatementEntry = bankStatement.BankStatementEntry;
 type BankEntryType = bankStatement.BankEntryType;
@@ -87,19 +88,28 @@ const looksLikeMoney = (cell: Cell | undefined): boolean => parseMoney(cell).kin
  * stands under one of its own headings that speaks of money, and no row names a channel or carries a payment number. A blank row and three short
  * words prove nothing: a payment line that slipped by one column can follow them.
  */
-function otherTables(rows: readonly TableRow[], lines: readonly Line[]): ReadonlySet<number> {
+function* otherTables(rows: readonly TableRow[], lines: readonly Line[]): Work<ReadonlySet<number>> {
   const theirs = new Set<number>();
   for (let at = (lines[lines.length - 1]?.rowIndex ?? rows.length) + 2; at < rows.length; at += 1) {
+    if (at % 256 === 0) yield;
     if (!isBlank(rows[at - 1]!)) continue;
     const headings = rows[at]!.cells.map((c) => cellText(c).trim());
     const words = headings.filter((t) => t !== '');
     if (words.length < 3 || !words.every((t) => !/\d/.test(t) && t.length <= 40)) continue;
     let end = at + 1;
-    while (end < rows.length && !isBlank(rows[end]!)) end += 1;
-    const isTheirs = rows.slice(at + 1, end).every((row) => {
+    while (end < rows.length && !isBlank(rows[end]!)) {
+      end += 1;
+      if (end % 256 === 0) yield;
+    }
+    const isInTable = (row: TableRow): boolean => {
       const text = row.cells.map(cellText).join(' ');
       return !saysChannel(text) && !holdsPaymentNumber(text) && row.cells.every((c, i) => !looksLikeMoney(c) || MONEY_HEADING.test(headings[i] ?? ''));
-    });
+    };
+    let isTheirs = true;
+    for (let i = at + 1; i < end && isTheirs; i += 1) {
+      if (i % 256 === 0) yield;
+      isTheirs = isInTable(rows[i]!);
+    }
     if (isTheirs) for (let i = at; i < end; i += 1) theirs.add(i);
     at = end;
   }
@@ -115,9 +125,10 @@ const WHOLE_BALANCE = /^(?:[\s|:=]|as\s+(?:on|of|at)\b|\bis\b|₹|\brs\b\.?|\bin
 const DECIMAL_BALANCE = /(?<![\d.,])[-−(]?\d[\d,]*\.\d{2,3}\)?(?![\d.])\s?(?:\(?(?:cr|dr)\b\)?)?/i;
 
 /** The balances these rows print after a word such as "Opening balance". */
-function printedBalances(rows: readonly TableRow[], word: RegExp): number[] {
+function* printedBalances(rows: readonly TableRow[], word: RegExp): Work<number[]> {
   const found: number[] = [];
-  for (const { cells } of rows) {
+  for (const [i, { cells }] of rows.entries()) {
+    if (i % 256 === 0) yield;
     const text = cells.map((c) => (typeof c === 'number' ? c.toFixed(2) : cellText(c))).join(' | ');
     const at = word.exec(text);
     if (!at) continue;
@@ -229,8 +240,6 @@ function typeOf(line: Line, narration: string, number: PaymentNumber): BankEntry
 interface ProveOptions {
   /** A PDF, where the words of a footer can fall under any column. There an amount without a date counts only when it is printed with decimals. */
   readonly loose?: boolean;
-  /** Throws when the reading has taken too long. */
-  readonly inTime?: () => void;
 }
 export type ProvedTable =
   | { readonly ok: true; readonly lines: readonly Line[]; readonly columns: Columns; readonly rejected: RejectedRow[] }
@@ -247,7 +256,7 @@ export const isInWindow = (iso: string, { startInclusive, endInclusive }: Readin
  * Every rule of AC5 but the one about payment numbers: what the ARITHMETIC proves about a table that has a heading row. {@link readTable} asks the
  * numbers too; the check of a list (Story 7.17) has a person's list say which number is whose.
  */
-export function proveTable(rows: readonly TableRow[], context: ReadingContext, { loose = false, inTime = () => undefined }: ProveOptions = {}): ProvedTable {
+export function* proveTable(rows: readonly TableRow[], context: ReadingContext, { loose = false }: ProveOptions = {}): Work<ProvedTable> {
   const no = (reason: NotProvedReason): ProvedTable => ({ ok: false, reason });
   const heading = findHeading(rows);
   if (heading === null) return no('no_headings');
@@ -263,7 +272,7 @@ export function proveTable(rows: readonly TableRow[], context: ReadingContext, {
 
   for (let rowIndex = headingIndex + 1; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex]!;
-    if (rowIndex % 256 === 0) inTime();
+    if (rowIndex % 256 === 0) yield;
     if (isBlank(row)) continue;
     if (columnsOfRow(row) !== null) {
       if (said(row) === said(rows[headingIndex]!)) continue; // repeated on the next page
@@ -310,15 +319,15 @@ export function proveTable(rows: readonly TableRow[], context: ReadingContext, {
   // Rule 3: an amount below the headings that no line took.
   const isDebit = (l: Line): boolean => (l.reversed ? l.change > 0 : l.change < 0);
   const totals: Totals = lines.reduce((t, l) => (isDebit(l) ? { ...t, debit: t.debit - l.change } : { ...t, credit: t.credit + l.change }), { debit: 0, credit: 0 });
-  const theirs = otherTables(rows, lines);
+  const theirs = yield* otherTables(rows, lines);
   const ours = undated.filter(({ rowIndex }) => !theirs.has(rowIndex)).map(({ row }) => row);
   // ⛔ The payments' own rows: a note may say "Opening balance".
   const printing = [...rows.slice(0, headingIndex), ...balanceRows, ...ours];
-  const opening = printedBalances(printing, OPENING);
-  const closing = printedBalances(printing, CLOSING);
+  const opening = yield* printedBalances(printing, OPENING);
+  const closing = yield* printedBalances(printing, CLOSING);
   const printed = new Set([...opening, ...closing].map(Math.abs));
-  inTime();
-  for (const row of ours) {
+  for (const [i, row] of ours.entries()) {
+    if (i % 256 === 0) yield;
     const found = moneyColumns(columns).flatMap((column): MoneyAt[] => {
       const money = parseMoney(row.cells[column]);
       if (money.kind === 'nil' || (loose && (money.kind !== 'amount' || !/\.\d{2}/.test(cellText(row.cells[column]))))) return [];
@@ -331,22 +340,23 @@ export function proveTable(rows: readonly TableRow[], context: ReadingContext, {
     if (!isTotals(row, found, columns, totals) && !isBalance && !isSummary(row, lines, columns, totals)) return no('line_unread');
   }
 
+  yield;
   if (lines.length > 0 && !balancesFollow(lines, opening, closing)) return no('balance');
+  yield;
   if (lines.length > 0 && !datesHold(lines, context.addedOn)) return no('dates');
   return { ok: true, lines, columns, rejected };
 }
 
 /** Read a table, and accept it only when every rule of AC5 holds, the payment numbers' too. A table with no payment line reads as no entries. */
-export function readTable(rows: readonly TableRow[], context: ReadingContext, options: ProveOptions = {}): TableReading {
-  const proved = proveTable(rows, context, options);
+export function* readTable(rows: readonly TableRow[], context: ReadingContext, options: ProveOptions = {}): Work<TableReading> {
+  const proved = yield* proveTable(rows, context, options);
   if (!proved.ok) return proved;
   const { lines, columns, rejected } = proved;
-  const inTime = options.inTime ?? (() => undefined);
   const no = (reason: NotProvedReason): TableReading => ({ ok: false, reason });
 
   const entries: BankStatementEntry[] = [];
   for (const [i, line] of lines.entries()) {
-    if (i % 256 === 0) inTime();
+    if (i % 256 === 0) yield;
     if (line.change === 0) continue; // counted above as set aside
     const printed = textIn(line.row, columns.narration);
     const narration = withoutLineBreaks(printed);

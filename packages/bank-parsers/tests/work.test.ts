@@ -1,6 +1,7 @@
 // What a file may cost the SERVER after its thread has ended — Story 7.19 (AC10; code review of 2026-12-27). The headings, the proof and the
 // payment numbers run on the server's own thread, on what a stranger sent. Measured before the fix: an amount of 2,000 blanks took 5 seconds and grew with
-// the cube of its length (days, at the longest cell); the other cells 2 to 7 seconds each. The PDF cases are ceilings: they were not that slow.
+// the cube of its length (days, at the longest cell); the line breaks and the address that never ends 2 to 7 seconds each. The date, the address that never
+// starts and the PDF cases were never slow: they are ceilings.
 import { describe, expect, it } from 'vitest';
 
 import { checkListAgainstFile, type ListedDeposit } from '../src/index.js';
@@ -9,15 +10,23 @@ import { OPEN_FILE_LIMITS } from '../src/open-file.js';
 import { withoutLineBreaks } from '../src/payment-number.js';
 import { pdfRows, type PdfPage, type PlacedWord } from '../src/pdf-rows.js';
 import { readTable } from '../src/prove.js';
+import { atOnce } from '../src/turns.js';
 import { extractVpa } from '../src/words.js';
 import { csvFile, csvRows, pdfFile, pdfPages, WRAPS_BELOW, type Payment } from './support/files.js';
 
 const LONG = OPEN_FILE_LIMITS.cellChars;
-function ms(work: () => unknown): number {
-  const from = performance.now();
+/** The PROCESSOR's time, ⛔ the clock: what this process waited for on a busy machine is not counted (Story 7.27, AC7). */
+function cpuMs(work: () => unknown): number {
+  const from = process.cpuUsage();
   work();
-  return performance.now() - from;
+  const { user, system } = process.cpuUsage(from);
+  return (user + system) / 1000;
 }
+/**
+ * Backstops, ⛔ speed budgets. On a quiet machine the cells take 14 thousandths of a second at most and the balances 153; the code they are here for took 2
+ * to 7 seconds, so ⛔ never 2 seconds or more.
+ */
+const [CELL_MS, BALANCES_MS] = [1_000, 1_500];
 
 describe('the longest cell a file may hold', () => {
   it.each<[string, () => unknown]>([
@@ -29,7 +38,7 @@ describe('the longest cell a file may hold', () => {
     ['an address that never ends', () => extractVpa(`${'a.'.repeat(LONG / 2 - 1)}@`)],
     ['an address that never starts', () => extractVpa('a@'.repeat(LONG / 2))],
   ])('%s', (_name, work) => {
-    expect(ms(work)).toBeLessThan(200);
+    expect(cpuMs(work)).toBeLessThan(CELL_MS);
   });
 
   it('the address is still found where it was', () => {
@@ -49,7 +58,7 @@ describe('a file that prints its balances a great many times', () => {
       ...Array.from({ length: 50_000 }, () => ({ cells: ['Closing Balance 2.00'] })),
     ];
     let outcome: unknown;
-    expect(ms(() => (outcome = readTable(rows, { bankName: 'X', addedOn: '2026-12-31', window: {} })))).toBeLessThan(1_500);
+    expect(cpuMs(() => (outcome = atOnce(readTable(rows, { bankName: 'X', addedOn: '2026-12-31', window: {} }))))).toBeLessThan(BALANCES_MS);
     expect(outcome).toMatchObject({ ok: true });
   });
 });
@@ -84,7 +93,7 @@ describe('the largest PDF the thread may hand over', () => {
     ['headings and more headings', (i) => headings().map((w) => ({ ...w, y: 700 - i * 40 }))],
   ])('%s', (_name, perPage) => {
     const pages = pagesOf(perPage);
-    expect(ms(() => pdfRows(pages))).toBeLessThan(PDF_CEILING_MS);
+    expect(cpuMs(() => atOnce(pdfRows(pages)))).toBeLessThan(PDF_CEILING_MS);
   }, 2 * PDF_CEILING_MS);
 
   it('no headings at all: payments one below the other, a text and a gap of its own size after each', () => {
@@ -97,7 +106,7 @@ describe('the largest PDF the thread may hand over', () => {
       }
       return { words };
     });
-    expect(ms(() => pdfRows(pages))).toBeLessThan(PDF_CEILING_MS);
+    expect(cpuMs(() => atOnce(pdfRows(pages)))).toBeLessThan(PDF_CEILING_MS);
   }, 2 * PDF_CEILING_MS);
 });
 
@@ -117,9 +126,9 @@ describe('the check of a list (Story 7.17): 5,000 deposits, all of one day and o
     ['one number five thousand times', payments.map(() => line(7)), 10_000],
   ])('%s', async (_name, lines, doubts) => {
     const got = await check(lines);
-    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 2 seconds
+    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 20 seconds
     expect(got.doubts).toHaveLength(doubts);
-  }, 30_000);
+  }, 60_000); // the opening may take 10 seconds and our own work 20
 });
 
 describe('the check of a list (Story 7.28): 5,000 payments, and every number taken from the wrong side', () => {
@@ -137,9 +146,9 @@ describe('the check of a list (Story 7.28): 5,000 payments, and every number tak
     ['the wrong side', listWith((i) => (i > 0 && isMember(i - 1) ? upi(i - 1) : null)), ['number_other_side']],
   ])('%s', async (_name, lines, doubts) => {
     const got = await checkListAgainstFile({ bytes: file, lines, entered: [], context: { bankName: 'X', addedOn: '2026-12-31', window: {} } });
-    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 2 seconds
+    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 20 seconds
     expect(got.doubts.map((d) => d.code)).toEqual(doubts);
-  }, 30_000);
+  }, 60_000); // the opening may take 10 seconds and our own work 20
 });
 
 describe('the check of a list (Story 7.28): a file with a very long foot', () => {
@@ -152,7 +161,7 @@ describe('the check of a list (Story 7.28): a file with a very long foot', () =>
     const bytes = csvFile([rows[0]!, off(`${a}/MEMBER`), rows[1]!, off(`${b}/MEMBER`), rows[2]!, ...Array.from({ length: 20_000 }, () => off('terms and conditions apply'))]);
     const lines = payments.map((p, i): ListedDeposit => ({ date: p.date, paise: 50_000, number: [a, b, null][i]! }));
     const got = await checkListAgainstFile({ bytes, lines, entered: [], context: { bankName: 'X', addedOn: '2026-12-31', window: {} } });
-    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 2 seconds
+    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 20 seconds
     expect(got.doubts).toEqual([]);
   }, 60_000);
 });

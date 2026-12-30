@@ -3,8 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StatementReaderBusyError, checkListAgainstFile, readStatementFile, statementPasswordFor } from '../src/index.js';
-import { openFile, type OpenedFile } from '../src/open-file.js';
-import { CSV_HEADINGS, csvFile, excelRows, lockExcel, pdf, workbook } from './support/files.js';
+import { OPEN_FILE_LIMITS, openFile, type OpenedFile } from '../src/open-file.js';
+import { CSV_HEADINGS, csvFile, csvRows, excelRows, lockExcel, pdf, workbook } from './support/files.js';
 
 vi.mock('../src/open-file.js', async (load) => ({ ...(await load<typeof import('../src/open-file.js')>()), openFile: vi.fn() }));
 const thread = vi.mocked(openFile);
@@ -52,11 +52,62 @@ describe('a limit, and a locked file', () => {
   it('our own work on what came back ends in time too', async () => {
     const rows = Array.from({ length: 60_000 }, (_, i) => ['01/12/2026', `UPI/CR/${512_345_600_000 + i}/RAM`, '', '', '1.00', `${i + 1}.00`]);
     let now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 5)); // five thousandths of a second at every look
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 100)); // a tenth of a second at every look
     try {
       expect(await read(csvFile([]), [{ outcome: 'opened', tables: [{ name: ',', rows: [CSV_HEADINGS, ...rows] }] }])).toEqual({ outcome: 'not_proved', reason: 'limits', password: null });
     } finally {
       clock.mockRestore();
     }
+  });
+
+  it('⭐ Story 7.27: our own work has its whole time, however long the opening took', async () => {
+    let late = 0;
+    const real = Date.now.bind(Date);
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + late);
+    try {
+      thread.mockImplementationOnce(async () => {
+        late += OPEN_FILE_LIMITS.totalMs + 1; // it ended at its last moment
+        return { outcome: 'opened', tables: [{ name: ',', rows: [CSV_HEADINGS, ...csvRows()] }] };
+      });
+      expect(await read(csvFile([]), [])).toMatchObject({ outcome: 'read' });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+
+describe('⭐ Story 7.27: the check of a list says when only the TIME ran out, and never else', () => {
+  const check = (bytes: Uint8Array, answer: OpenedFile) => {
+    thread.mockResolvedValueOnce(answer);
+    return checkListAgainstFile({ bytes, context, lines: [], entered: [] });
+  };
+  const rows = [CSV_HEADINGS, ...Array.from({ length: 60_000 }, (_, i) => ['01/12/2026', `UPI/CR/${512_345_600_000 + i}/RAM`, '', '', '1.00', `${i + 1}.00`])];
+  const limits = { outcome: 'not_proved', reason: 'limits', password: null };
+
+  it('the thread’s time, and our own', async () => {
+    expect(await check(book, { outcome: 'limits', outOfTime: true })).toEqual({ ...limits, outOfTime: true });
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 100));
+    try {
+      expect(await check(csvFile([]), { outcome: 'opened', tables: [{ name: ',', rows }] })).toEqual({ ...limits, outOfTime: true });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('⛔ not a file that is damaged or too large, and not a fault of ours: neither ever finishes', async () => {
+    const got = await check(book, { outcome: 'limits', opened: { passwordIndex: null } });
+    expect(got).toEqual(limits);
+    expect(got).not.toHaveProperty('outOfTime');
+    const hostile = { get date(): string { throw new TypeError('the cell said 500.00'); } };
+    const fault = await check(csvFile([]), { outcome: 'opened', tables: [{ name: ',', rows: [CSV_HEADINGS, [hostile, 'x', '', '', '1.00', '1.00']] }] });
+    expect(fault).toEqual({ ...limits, fault: 'TypeError' });
+    expect(fault).not.toHaveProperty('outOfTime');
+  });
+
+  it('⛔ the reading of a family’s file does not say it: its answers stay as they were', async () => {
+    const got = await read(book, [{ outcome: 'limits', outOfTime: true }]);
+    expect(got).toEqual({ outcome: 'not_proved', reason: 'limits', password: null });
+    expect(got).not.toHaveProperty('outOfTime');
   });
 });

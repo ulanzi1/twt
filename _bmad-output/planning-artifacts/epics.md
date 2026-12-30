@@ -5424,6 +5424,7 @@ So that I can send the statement myself, weeks after the claim was filed.
 
 > Added 2026-12-27 by Decision `2026-12-27-691` (row 7-26; from `-690`). Required before the first real drive (Row 81 (l)). The full acceptance criteria are written by its own create-story.
 > Story 7.17 checks the list and does not need this program to be built; without it staff would make the lists by hand.
+> ⭐ 2026-12-30: story file created, validated, and rewritten on BigDev's answers (v1.2; Decision `2026-12-30-739`): a Windows app on each office computer, copied there by BigDev. The app is developed later, separately, on a Windows machine; the server's new doubt does not wait for it.
 
 As a member of the Trust's staff,
 I want a program on the office computer to make the list of payments from a bank's file,
@@ -10099,6 +10100,25 @@ So that v1 launches with explicit substrate-pivot pathways documented for the ar
 > ⚠ **POINTER 2026-12-18 (Story 14.7a code review; the pointer above is kept):** the 14.7-CR1-W4 ruling it waits on is IN — [`-610`](../../.decision-log.md#decision-2026-12-18-610) (option A: no lawyer needed, on Mumbai / 30 days / no names, mobiles or Aadhaar); what the sink stores is [`-611`](../../.decision-log.md#decision-2026-12-18-611) (logger lines only; a host line with no `logClass` is stored nowhere). (g) stays OPEN for the landing, the apply and BigDev's recorded lines (`-608` item 2).
 >
 > ⭐ **2026-12-18 — Story 14.7a LANDED** on `main` by fast-forward (PR #404, `29d4fa50..684ff9ee`, fast-forward, 29 commits, SHAs unchanged; merged 2026-12-18 19:11:54Z (2026-12-19 00:41 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `50361818830`, 43/43 on its second run (the first, run `50355105437` on `9da7f9d5`, failed ONLY `friction-budget` — the AC-4 gate flagged the `apps/public` files the story touched; fixed by the `684ff9ee` disposition block, ⛔ a code change; `integration-tests` and `test` were green on both); `main` run `50368674744` on the landed tip: 43/43 on its first attempt; `code-escrow-mirror` red on that push (run `50368674739`), as on every push to `main`; `scripts/land.sh 404` run by the session on BigDev's instruction (*"land it"*) after a dry run of all five checks. Merge ≠ go-live. Row 72 leg (g) stays OPEN: the sink is AUTHORED, ⛔ applied; evidence per `-608` item 2 is BigDev's.
+
+### Story 14.8: The Admin Site Loads at Its Deployed Address `[CORRECTIVE]`
+
+> Added 2026-12-30 by Decision `2026-12-30-739` item 8 (row 14-8; found while validating Story 7.26). Before the first deployment. The full acceptance criteria are written by its own create-story.
+> `infra/dokploy/compose.yaml` sends only addresses that start with `/admin` to the admin server, and nothing takes that prefix off. The site asks for `/login`, `/assets/`, `/p/<id>/…` and others; `/p/` goes to the public site. Read in the files, not tried on a server.
+
+As the Trust's staff,
+I want the admin site to open at its real address,
+So that the first deployment does not end in a blank page.
+
+**Acceptance Criteria:**
+
+**Given** the deployment's own routing file and the built admin site
+**When** a member of staff opens the site, signs in, opens a page of a Pariwar and reloads it
+**Then** every page, script and style comes from the admin server, and the public site's `/p/` addresses still reach the public site
+
+**Given** a new page is added to the admin site
+**When** its address would not reach the admin server
+**Then** a test fails
 
 ---
 

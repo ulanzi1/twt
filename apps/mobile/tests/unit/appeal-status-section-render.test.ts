@@ -50,6 +50,8 @@ vi.mock('react-native', async () => {
       },
     },
     ScrollView: ({ children }: { children?: React.ReactNode }) => createElement('div', { 'data-testid': 'screen-scroll' }, children),
+    View: ({ children }: { children?: React.ReactNode }) => createElement('div', null, children), // Story 6.43
+    KeyboardAvoidingView: ({ children }: { children?: React.ReactNode }) => createElement('div', null, children),
   }
 })
 vi.mock('tamagui', async () => {

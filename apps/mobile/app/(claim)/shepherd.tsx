@@ -16,10 +16,12 @@
 // closure for no response — a live claim shows this screen exactly as before. This is how a refused family reaches
 // the card: from Home (the claim ENTRY routes a `denied` claim to the wizard, `-249` §2 — ⛔ changed). The stack sits
 // in a ScrollView: at font 2.0 the card would push its button and "back to home" off screen. Since Story 6.43 the card has a text box:
-// `keyboardShouldPersistTaps`, or the first press on "Send" would only close the keyboard.
+// `keyboardShouldPersistTaps`, or the first press on "Send" would only close the keyboard; and `KeyboardAvoidingView`, or the keyboard covers the box (seen on the
+// emulator: the window does ⛔ shrink). It counts from the top of the WINDOW, so it is told where
+// this screen starts, below the status bar AND the header (`measureInWindow` leaves the first out on Android).
 
-import { useCallback, useRef } from 'react'
-import { ScrollView } from 'react-native'
+import { useCallback, useRef, useState } from 'react'
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
 
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { Button, H2, Paragraph, YStack } from 'tamagui'
@@ -50,7 +52,12 @@ export default function ShepherdScreen(): React.ReactElement {
     }, [refetchCertificate]),
   )
 
+  const screenRef = useRef<View>(null)
+  const [top, setTop] = useState(0)
+
   return (
+    <View ref={screenRef} style={{ flex: 1 }} onLayout={() => screenRef.current?.measure((_x, _y, _w, _h, _pageX, pageY) => setTop(pageY))}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top} style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <YStack flex={1} p="$4" gap="$4" pt="$6">
         <H2>{t('shepherd.screen_title')}</H2>
@@ -77,5 +84,7 @@ export default function ShepherdScreen(): React.ReactElement {
         </Button>
       </YStack>
     </ScrollView>
+    </KeyboardAvoidingView>
+    </View>
   )
 }

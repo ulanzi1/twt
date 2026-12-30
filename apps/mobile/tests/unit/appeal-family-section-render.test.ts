@@ -36,6 +36,8 @@ vi.mock('react-native', async () => {
   return {
     Platform: { OS: 'android' },
     AppState: { addEventListener: () => ({ remove: () => undefined }) },
+    View: ({ children }: { children?: React.ReactNode }) => createElement('div', null, children),
+    KeyboardAvoidingView: ({ children, behavior }: { children?: React.ReactNode; behavior?: string }) => createElement('div', { 'data-testid': 'keyboard-room', 'data-behavior': behavior }, children),
     ScrollView: ({ children, keyboardShouldPersistTaps }: { children?: React.ReactNode; keyboardShouldPersistTaps?: string }) =>
       createElement('div', { 'data-testid': 'screen-scroll', 'data-taps': keyboardShouldPersistTaps }, children),
   }
@@ -192,6 +194,9 @@ describe('AC1 — when the two boxes stand', () => {
   it('the first press on "Send" is a press, ⛔ only the end of typing', async () => {
     await show()
     expect(screen.getByTestId('screen-scroll').getAttribute('data-taps')).toBe('handled')
+    // …and the keyboard makes room: the box is inside what moves (that it does move, the emulator showed).
+    expect(screen.getByTestId('keyboard-room').getAttribute('data-behavior')).toBe('padding')
+    expect(screen.getByTestId('keyboard-room').contains(box())).toBe(true)
   })
 })
 

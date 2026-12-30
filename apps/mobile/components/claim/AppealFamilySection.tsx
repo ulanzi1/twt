@@ -154,6 +154,7 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
       accessibilityLabel={label}
       accessibilityState={{ disabled: off }}
       disabled={off}
+      opacity={off ? 0.5 : 1}
       onPress={onPress}
       testID={testID}
     >
@@ -165,6 +166,7 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
   const full = <Paragraph testID="appeal-add-full">{t('appeal.add_full')}</Paragraph>
   const waiting = busy !== null || picker.picking
 
+  // ⛔ `size="$2"` on the two quiet lines: at font 2.0 its line height cuts the tops off Hindi vowel signs (seen on the emulator).
   return (
     <YStack gap="$4" testID="appeal-family">
       {family.may_send_words ? (
@@ -178,7 +180,7 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
             numberOfLines={5}
             testID="appeal-words-input"
           />
-          <Paragraph size="$2" opacity={0.7}>
+          <Paragraph opacity={0.7}>
             {t('appeal.words_limit', { max: APPEAL_WORDS_MAX_CHARS })}
           </Paragraph>
           {button('appeal-words-send', t('appeal.words_send'), blank || waiting, () => void onSendWords())}
@@ -198,7 +200,7 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
 
       {family.may_send_words && family.may_send_paper ? null : full}
       {family.last_sent_at === null ? null : (
-        <Paragraph size="$2" opacity={0.7} testID="appeal-last-sent">
+        <Paragraph opacity={0.7} testID="appeal-last-sent">
           {t('appeal.last_sent', { date: formatWithdrawalDate(family.last_sent_at, locale) })}
         </Paragraph>
       )}

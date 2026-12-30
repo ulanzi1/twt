@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31c (STORY 7.29 BUILT by bmad-dev-story 7.29 on story/7-29-members-are-told-of-a-poll, story v1.3: row ready-for-dev -> in-progress; it goes to review once BigDev has looked at the pop-up (Task 7). A lost or half-sent poll notice is found every 15 minutes and finished, never sent twice, in the member's language, only as an app notification; the pop-up asks once per poll. Full ci:local 44 of 45 at e60396888; the red one, lint, fixed in 6b5970b81 and green at 081e7f7a5. Emulator pass done; TalkBack not run. New items 7.29-D1 to D3. main is 43 commits ahead, not rebased. Not pushed, not live.)
 # last_updated: 2026-12-30bv (bq to bu are on other branches) (STORY 7.29 VALIDATED by bmad-create-story validate 7.29, v1.2; read only, nothing run. BigDev: a poll is told to a member personally only by an app notification, never by WhatsApp, Telegram or SMS (`2026-12-30-744`, committed alone, 8975cfa53). ROW 5-16 ADDED, backlog: the official channels say that a poll is open. Row 7-29 stays ready-for-dev. No code. Records only.)
 # last_updated: 2026-12-30bp (STORY 7.29 v1.1: BigDev answered DL1 to DL10 and the member words, all as proposed (`2026-12-30-741`, committed alone). TWO ROWS ADDED, backlog: 5-15 (the app receives push messages; wanted before go-live) and 10-31 (a news post is never lost). Row 7-29 stays ready-for-dev. Records only.)
 # last_updated: 2026-12-30bo (STORY 7.29 CREATED by bmad-create-story on story/7-29-members-are-told-of-a-poll, own worktree, at a5c28288e: row 7-29 backlog -> ready-for-dev, v1.0. DL1 to DL10 and the member words are PROPOSED, not answered. Found by reading: the marks that say who was told last 24 hours, so a repeated check would tell everyone again; news has the same gap and a scheduled post can stay unpublished; the app never registers for push, so no phone receives any. No code, nothing run. Records only.)
@@ -23989,7 +23990,7 @@ development_status:
   # No Panel question, no migration. Found: news has the same gap; the app never registers for push. ⛔ No code before Task 0.
   # Same day (ledger `2026-12-30bp`): DL1 to DL10 and the words ANSWERED, all as proposed (`2026-12-30-741`), v1.1. Rows 10-31 and 5-15 added.
   # Same day (ledger `2026-12-30bv`): VALIDATED, v1.2. By `2026-12-30-744` a poll is told personally only by an app notification; row 5-16 added for the official channels. Stays ready-for-dev.
-  7-29-members-are-told-of-a-poll: ready-for-dev
+  7-29-members-are-told-of-a-poll: in-progress
   epic-7-retrospective: done
 
   # ==========================================================================

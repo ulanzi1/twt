@@ -5651,6 +5651,8 @@ So that the trustees decide knowing what members think.
 > **2026-12-30: story file created** (v1.0, ready-for-dev). Its build decisions DL1 to DL10 and the member words are answered, all as proposed (`2026-12-30-741`). Found: news has the same gap, and a worse one (a scheduled post can stay unpublished): Story 10.31. No phone receives push messages today, because the app never registers for them: Story 5.15.
 >
 > **2026-12-30: validated** (v1.2). `2026-12-30-744`: a member is told of a poll personally only by an app notification, never by a personal WhatsApp, Telegram or SMS message. The Trust's official channels post that a poll is open: Story 5.16.
+>
+> **2026-12-31: built; BigDev's look at the pop-up and the code review are open** (branch `story/7-29-members-are-told-of-a-poll`, not landed). Until Story 5.15 is built no phone receives the message; the pop-up works by itself.
 
 As a member,
 I want to learn that a poll is open even when the first message fails, in my own language,

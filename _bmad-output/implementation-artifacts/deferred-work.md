@@ -4,11 +4,20 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: dev-story of 7-29-members-are-told-of-a-poll.md (2026-12-31, `2026-12-30-741`, `-744`; built, ⛔ landed)
+
+- **7.29-D1 — a large Pariwar: members with a phone are sent to one after another.** Not measured. A run stops after 10 minutes and the next check goes on, so a long audience takes many checks. ⭐ Trigger: a Pariwar with more than about 10,000 registered phones, or the first measured run over an hour.
+- **7.29-D2 — on Android, anything that pauses the app counts as leaving it** (a link opened from outside; by the same mechanism probably a system permission question, ⛔ tried). The next pop-up can then come although the member did not close the app. Never twice for one poll. ⭐ Trigger: members who say it comes too often.
+- **7.29-D3 — TalkBack was not run on the pop-up** (`-568`: it does not block). Open: whether its heading is read twice, by the window and by the announcement; if so, take the announcement out. ⭐ Trigger: the next TalkBack pass on the app.
+
+---
+
 ## Deferred from: dev-story of 7-22-polls-approved-by-a-trustee-with-results-members-see.md (2026-12-30, `2026-12-30-730`; built, ⛔ landed)
 
 - **7.22-D1 — written answers are left out for now (BigDev, DL1), and their code stays unused**: reading them, `free_text` in the questionnaire, "Show written answers", and the code for several questions in one poll. It still serves polls from before 7.22. ⭐ Trigger: BigDev asks for written answers, or says they never come (then remove it).
 - **7.22-D2 — the message that a poll has opened is in English only** (known since 10.5, the same dispatch as news). ⭐ Trigger: the story that gives news and polls a Hindi message.
   - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
+  - 2026-12-31 — **FIXED on branch** `story/7-29-members-are-told-of-a-poll`, not landed. For polls only: news is row `10-31`.
 - **7.22-D3 — whether the app says that the trustees decided.** Panel note sent 2026-12-30, ⛔ ruled. Built meanwhile: "Our decision" and no line that names who. ⭐ Trigger: the ruling.
 - **7.22-D4 — one staff sentence is not among the words BigDev approved** (`survey.refused.noConnection`, when the answer to a press is lost): *"We could not reach the server, so we do not know whether this was saved. Look at the poll again before you try once more."* ⭐ Trigger: BigDev's answer.
   - 2026-12-30 — **CLOSED: approved as built** (BigDev, *"yes"*; `-730`, fourth dated line).
@@ -18221,8 +18230,10 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **The poll notice can be lost for good.** If the enqueue after an approval fails, or the process dies between the COMMIT and the send, members are never told and nothing re-sends; on an unknown COMMIT outcome the act's audit lines are lost too, and the retry is refused by the poll's state. Since Story 10.15 (best-effort notice).
   - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
+  - 2026-12-31 — **FIXED on branch** `story/7-29-members-are-told-of-a-poll`, not landed. For polls only: news is row `10-31`.
 - **A poll notice job that dies part-way** never reaches the members it had already claimed (claims held 24 h; the retry skips them). Since Story 10.15; 7.22 widens the audience to everyone who has joined.
   - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
+  - 2026-12-31 — **FIXED on branch** `story/7-29-members-are-told-of-a-poll`, not landed. For polls only: news is row `10-31`.
 - **A poll's `response_threshold` above 2,147,483,647** passes the contract and fails in Postgres as a 500. Since Story 10.15.
   - 2026-12-30 — **FIXED on branch** `fix/7-22-followups`, not landed (follow-ups of 7.22, `-740`): the contract refuses it.
 - **Polls console: typed text is lost without warning** on leaving the draft, or when another person sends or decides the poll (Story 7.22 Task 7.4 asks that it be kept; needs a design).

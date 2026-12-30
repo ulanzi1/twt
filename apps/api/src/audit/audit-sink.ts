@@ -892,6 +892,13 @@ export type AuthAuditEventType =
   | 'admin_reconciliation.statements_read'
   | 'admin_reconciliation.statement_set_aside'
   | 'admin_reconciliation.statement_set_aside_rejected'
+  // Story 7.16 — withdrawing a statement. Context: statement_event_id, pool_id, reason codes, a COUNT.
+  //   statement_withdrawn          — a reviewer withdrew a statement (reconciliation.statement-withdrawn).
+  //   statement_withdraw_rejected  — that act was refused, with the reason.
+  //   statement_withdrawal_read    — how many confirmed payments it would leave without a statement was asked.
+  | 'admin_reconciliation.statement_withdrawn'
+  | 'admin_reconciliation.statement_withdraw_rejected'
+  | 'admin_reconciliation.statement_withdrawal_read'
   // Story 7.17 — a list that staff add for a statement the system could not read. Context: statement_event_id, pool_id, counts, codes. ⛔ A line, a payment
   // number, a password, a stored file's key, a name.
   //   statement_file_opened              — a stored file's link was made (one line per opening, written BEFORE the link); `password_shown`: true or false; code `password_unavailable`: not to be had just now.

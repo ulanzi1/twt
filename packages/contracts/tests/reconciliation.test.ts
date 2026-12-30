@@ -11,6 +11,9 @@ import {
   BankStatementFallbackReason,
   STATEMENT_SET_ASIDE_REASON_CODES,
   STATEMENT_STATUSES,
+  STATEMENT_WITHDRAW_REASON_CODES,
+  StatementWithdrawRequest,
+  StatementWithdrawalCount,
   MISSING_STATEMENTS,
   AcceptTranscriptionRequest,
   CloseTranscriptionRequest,
@@ -137,6 +140,14 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
   it('LOCKSTEP: a statement’s statuses are the domain’s, in the same order (Story 7.14)', () => {
     expect(STATEMENT_STATUSES).toEqual(reconciliation.STATEMENT_STATUSES);
     expect(MISSING_STATEMENTS).toEqual(reconciliation.MISSING_STATEMENTS);
+  });
+
+  it('LOCKSTEP: the reasons for withdrawing a statement are the domain’s, in the same order (Story 7.16); no free text, and a count is a number only', () => {
+    expect(STATEMENT_WITHDRAW_REASON_CODES).toEqual(reconciliation.STATEMENT_WITHDRAW_REASON_CODES);
+    for (const reason_code of STATEMENT_WITHDRAW_REASON_CODES) expect(StatementWithdrawRequest.safeParse({ reason_code }).success).toBe(true);
+    for (const bad of [{}, { reason_code: 'file_unreadable' }, { reason_code: 'other_drive', note: 'Ramesh' }]) expect(StatementWithdrawRequest.safeParse(bad).success).toBe(false);
+    expect(StatementWithdrawalCount.safeParse({ confirmed_payments: 0 }).success).toBe(true);
+    for (const bad of [{ confirmed_payments: -1 }, { confirmed_payments: 1, members: [] }]) expect(StatementWithdrawalCount.safeParse(bad).success).toBe(false);
   });
 
   it('LOCKSTEP: a list for a statement — why it waits, what is in doubt, why it is sent back or closed, and its size (Story 7.17)', () => {

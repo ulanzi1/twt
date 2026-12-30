@@ -1,5 +1,5 @@
 // The Bank statements page's list — Story 7.14 (AC1; DL1). Every drive that takes statements, what is missing on it, and what became of
-// each of its files. Read by the helpline (who adds a statement) and by a reviewer (who sets one aside).
+// each of its files. Read by the helpline (who adds a statement) and by a reviewer (who sets one aside, or withdraws one).
 //
 // ⛔ Never `spawned` (it would disclose an approval early, `-196`), ⛔ never `settled` (finished). ⛔ Never returned: an account number, an
 // IFSC, a holder's name, a stored file's key, a payment number or a statement line.
@@ -24,6 +24,7 @@ import {
   RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE,
   RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
 } from './events.js';
 import { listFamilyBanks, type FamilyBank } from './family-banks-read.js';
@@ -67,6 +68,8 @@ export interface DriveStatement {
   readonly fromList: { readonly coversFrom: string; readonly coversTo: string } | null;
   /** Story 7.17 (AC9) — on a `closed_by_staff` statement only. */
   readonly closedByStaff: { readonly reasonCode: string; readonly at: Date; readonly actorId: string | null } | null;
+  /** Story 7.16 — on a `withdrawn` statement only. */
+  readonly withdrawn: { readonly reasonCode: string; readonly at: Date; readonly actorId: string | null } | null;
 }
 
 /** Where a file that waits for a person stands (Story 7.17). ⛔ A line, a payment number or an actor id. */
@@ -164,6 +167,7 @@ export async function listStatementDrives(
   const about = (type: string) => new Map(events.flatMap((e) => (e.eventType === type && e.statementEventId ? [[e.statementEventId, e] as const] : [])));
   const setAsideOf = about(RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE);
   const closedOf = about(RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE);
+  const withdrawnOf = about(RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE);
   // Each upload has a stored file of its own, and its request names it.
   const requestOf = new Map(
     events.flatMap((e) => (e.eventType === RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE && e.objectKey ? [[`${e.streamId}|${e.objectKey}`, e] as const] : [])),
@@ -188,6 +192,7 @@ export async function listStatementDrives(
     const failedAt = facts.failures.get(u.statementEventId) ?? [];
     const aside = setAsideOf.get(u.statementEventId);
     const closed = closedOf.get(u.statementEventId);
+    const withdrawal = facts.withdrawals.get(u.statementEventId);
     const fromList = facts.transcribed.get(u.statementEventId);
     const list = statementsOf.get(u.poolId) ?? [];
     list.unshift({
@@ -208,6 +213,7 @@ export async function listStatementDrives(
       handReading: status === 'needs_transcription' ? handReadingOf(u) : null,
       fromList: fromList ? { coversFrom: fromList.coversFrom, coversTo: fromList.coversTo } : null,
       closedByStaff: status === 'closed_by_staff' && closed ? { reasonCode: closed.reasonCode ?? '', at: closed.occurredAt, actorId: closed.actorId } : null,
+      withdrawn: withdrawal ? { reasonCode: withdrawal.reasonCode, at: withdrawal.at, actorId: withdrawnOf.get(u.statementEventId)?.actorId ?? null } : null,
     });
     statementsOf.set(u.poolId, list);
   }

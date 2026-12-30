@@ -30,6 +30,7 @@ import {
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
 } from './events.js';
 import type { MatcherAttestation } from './matcher.js';
+import { findWithdrawnLines } from './withdrawn-lines-read.js';
 
 /** The cycle's alert (the contribution-window anchor). The matcher works `live` and `closed` alerts (Story 7.12, DL3). */
 export interface CycleAlert {
@@ -386,6 +387,9 @@ export function verdictKey(poolId: string, memberId: string, reason?: string): s
  * member — never a red-after-green); `mismatched` drives mismatch dedup keyed on `(pool, member, reason)` — a
  * member already flagged for THIS reason is not re-flagged every tick, but a NEW reason (e.g. a later tick's
  * `amount_mismatch` after an earlier `wrong_pool`) re-emits. Tenant-scoped. Malformed rows are dropped.
+ *
+ * ⭐ Story 7.16 (F8) — a mismatch on a line of a WITHDRAWN statement is ⛔ among them. Its readers no longer count it, so if it still silenced the matcher, a
+ * real mismatch with the same reason on a good line would never be recorded.
  */
 export async function listExistingVerdictKeys(
   db: Db,
@@ -397,6 +401,7 @@ export async function listExistingVerdictKeys(
       poolId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_POOL_KEY}`,
       memberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
       reason: sql<string | null>`${eventsLog.payload} ->> 'reason'`,
+      mismatchLineId: sql<string | null>`${eventsLog.payload} ->> 'bankStatementEntryId'`, // a mismatch's own; a confirmation's is in its provenance
     })
     .from(eventsLog)
     .where(
@@ -408,13 +413,14 @@ export async function listExistingVerdictKeys(
     );
   const confirmed = new Set<string>();
   const mismatched = new Set<string>();
+  const withdrawnLines = await findWithdrawnLines(db, { pariwarId, lineIds: rows.map((r) => r.mismatchLineId) });
   for (const r of rows) {
     if (typeof r.poolId !== 'string' || typeof r.memberId !== 'string' || r.poolId.length === 0 || r.memberId.length === 0) {
       continue;
     }
     if (r.eventType === CONFIRMED_EVENT_TYPE) {
       confirmed.add(verdictKey(r.poolId, r.memberId));
-    } else if (typeof r.reason === 'string' && r.reason.length > 0) {
+    } else if (typeof r.reason === 'string' && r.reason.length > 0 && !withdrawnLines.has(r.mismatchLineId ?? '')) {
       mismatched.add(verdictKey(r.poolId, r.memberId, r.reason));
     }
   }

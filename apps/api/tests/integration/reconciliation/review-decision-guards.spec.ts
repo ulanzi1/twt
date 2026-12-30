@@ -59,9 +59,9 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
       for (const [entryId, number] of [[line.held, utr], [line.again, utr], [line.own, own], [line.blank, null], [line.neft, neft]]) {
         await c.query(
           `INSERT INTO bank_statement_entries
-             (entry_id, pariwar_id, pool_id, statement_event_id, claim_case_id, bank_code, transaction_id_utr, amount, transaction_date, entry_type, parser_version)
-           SELECT $1, pariwar_id, pool_id, $2, claim_case_id, 'sbi', $3, 50000, '2026-07-10', 'credit', 'sbi@1' FROM pools WHERE pool_id = $4`,
-          [entryId, randomUUID(), number, w.poolId],
+             (entry_id, pariwar_id, pool_id, statement_event_id, claim_case_id, bank_code, transaction_id_utr, amount, transaction_date, entry_type, parser_version, created_at)
+           SELECT $1, pariwar_id, pool_id, $2, claim_case_id, 'sbi', $3, 50000, '2026-07-10', 'credit', 'sbi@1', now() + $5::interval FROM pools WHERE pool_id = $4`,
+          [entryId, randomUUID(), number, w.poolId, entryId === line.again ? '1 day' : '0'],
         );
       }
       await c.query('COMMIT');
@@ -95,15 +95,15 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
   const pick = (entryId: string) => ({ reason_code: 'statement_matched_manually', bank_statement_entry_id: entryId });
   const REJECT = { reason_code: 'no_statement_entry', rationale: 'No line in the statement.' };
 
-  it('one deposit: 409 on the held line and on its copy in a later statement, nothing written; 201 once the holder is reversed', async () => {
+  it('one deposit: 409 on the held line, and its copy in a later statement is not offered (Story 7.16); nothing written; 201 once the holder is reversed', async () => {
     const w = await world();
     const confirm = await trustee(w, 'confirm');
-    for (const entryId of [w.line.held, w.line.again]) {
-      const refused = await confirm(w.member, pick(entryId));
-      expect(refused.statusCode, refused.body).toBe(409);
-      expect(refused.body).toContain('reconciliation_review.payment_already_confirmed');
-      for (const secret of [w.utr, w.holder]) expect(refused.body).not.toContain(secret);
-    }
+    const refused = await confirm(w.member, pick(w.line.held));
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.body).toContain('reconciliation_review.payment_already_confirmed');
+    for (const secret of [w.utr, w.holder]) expect(refused.body).not.toContain(secret);
+    const copy = await confirm(w.member, pick(w.line.again));
+    expect([copy.statusCode, copy.body.includes('reconciliation_review.invalid_bank_entry')], copy.body).toEqual([400, true]);
     expect((await decisions(w)).map((d) => d.member)).toEqual([w.holder]);
 
     const reversed = await (await trustee(w, 'reverse'))(w.holder, {

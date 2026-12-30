@@ -210,7 +210,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.12 — payment decisions and settling ta
       expect(await settling).toMatchObject({ poolsSettled: 1, alertSettled: true });
       await settle.client.query('COMMIT');
     });
-    expect(await inTx((c) => claimMatcherVerdict(c, { pariwarId, alertId: cycle.alertId, poolId, memberId: p.memberId }))).toBe('pool_settled');
+    expect(await inTx((c) => claimMatcherVerdict(c, { pariwarId, alertId: cycle.alertId, poolId, memberId: p.memberId, lineId: randomUUID() }))).toBe('pool_settled');
   }, 20_000);
 
   it('P2 — two members, one UTR, at the same moment: the second waits, then is refused; freed by a reversal, it is accepted', async () => {
@@ -262,7 +262,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.12 — payment decisions and settling ta
 
   it('P4 — the matcher asks under the same lock: write on an open drive, never on a confirmed payment or a settled drive', async () => {
     const { cycle, poolId, p } = await readyCycle();
-    const ask = (c: pg.PoolClient, memberId: string) => claimMatcherVerdict(c, { pariwarId, alertId: cycle.alertId, poolId, memberId });
+    const ask = (c: pg.PoolClient, memberId: string) => claimMatcherVerdict(c, { pariwarId, alertId: cycle.alertId, poolId, memberId, lineId: randomUUID() });
     expect(await inTx((c) => ask(c, randomUUID()))).toBe('write');
     expect(await inTx((c) => ask(c, p.memberId))).toBe('already_confirmed');
     await withTwo(async (settle, matcher) => {
@@ -273,7 +273,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.12 — payment decisions and settling ta
       expect(await asking).toBe('pool_settled');
     });
     await expect(
-      inTx((c) => claimMatcherVerdict(c, { pariwarId, alertId: cycle.alertId, poolId: randomUUID() as PoolId, memberId: p.memberId })),
+      inTx((c) => claimMatcherVerdict(c, { pariwarId, alertId: cycle.alertId, poolId: randomUUID() as PoolId, memberId: p.memberId, lineId: randomUUID() })),
     ).rejects.toThrow(/no pool/);
   }, 20_000);
 

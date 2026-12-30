@@ -40,6 +40,9 @@ export * from './statement-drives-read.js';
 // Story 7.12 (DL10), Story 7.14 — what became of a statement: read, failed, set aside. ⛔ In matcher-write.ts, which exports exactly the
 // two verdict emitters.
 export * from './statement-read-write.js';
+// Story 7.16 — a reviewer withdraws a statement that should not have been in the drive; and what had rested on it.
+export * from './statement-withdraw-write.js';
+export * from './withdrawn-lines-read.js';
 // Story 7.17 — the lists that staff add for a statement the system could not read: sent, accepted, sent back; a request closed without one.
 export * from './statement-transcription-write.js';
 export * from './statement-transcription-read.js';

@@ -23,6 +23,7 @@
 import { z } from 'zod';
 
 import { FamilyBank, MissingStatement } from './statement-drives.js';
+import { StatementWithdrawReasonCode } from './statement-withdraw.js';
 
 /** The four trustee actions (value-aligned with the domain `RECONCILIATION_REVIEW_OUTCOMES`). */
 export const RECONCILIATION_REVIEW_OUTCOMES = ['confirm', 'reject', 'recover', 'reverse'] as const;
@@ -136,7 +137,10 @@ export const ReconciliationQueueRow = z
     alert_id: z.string().uuid().nullable(),
     /** The contributing member the case concerns; null for a pool-level case (transcription/takeover). */
     member_id: z.string().uuid().nullable(),
-    /** The machine mismatch reason for a red case; null for the other case types. */
+    /**
+     * The machine mismatch reason for a red case; null for the other case types. ⭐ Story 7.16: `statement_withdrawn` is a CONFIRMED payment whose only bank
+     * statement was withdrawn: a person reverses it, or adds the statement that shows it.
+     */
     mismatch_reason: z.string().nullable(),
     /** The derived reconciliation-tail deadline (calendar-aware); null when not yet derivable. */
     deadline_at: z.string().datetime().nullable(),
@@ -268,6 +272,10 @@ export const ReconciliationCaseDetail = z
     hand_read_statements: z
       .array(z.object({ bank_code: z.string().nullable(), covers_from: z.string(), covers_to: z.string(), starts_late: z.boolean() }).strict())
       .optional(),
+    /** Story 7.16 (AC9) — on a member's case that waits for a person: the statements withdrawn from this drive, oldest first. A fact; it blocks nothing. */
+    withdrawn_statements: z.array(z.object({ at: z.string().datetime(), reason_code: StatementWithdrawReasonCode }).strict()).optional(),
+    /** Story 7.16 (AC9) — a statement from after the close has been read and none is left unread; `null` while the drive is open. */
+    statements_checked: z.boolean().nullable().optional(),
   })
   .strict();
 export type ReconciliationCaseDetail = z.output<typeof ReconciliationCaseDetail>;

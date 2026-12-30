@@ -29,6 +29,9 @@ import {
   StatementDrivesResponse,
   StatementSetAsideRequest,
   StatementSetAsideResponse,
+  StatementWithdrawRequest,
+  StatementWithdrawResponse,
+  StatementWithdrawalCount,
   TranscriptionDecisionResponse,
   TranscriptionQuery,
   TranscriptionResponse,
@@ -57,9 +60,10 @@ const RECONCILIATION_TAG = 'reconciliation';
 
 /** Story 6.3 claim-filing permission key (catalog) — REUSED for the staff path (Decision D4, no new key). */
 const CLAIM_FILE_KEY = 'claim.file';
-/** Story 7.14 (DL2) — the reviewer's key: who may set a statement aside. Unchanged; ⛔ a new key. */
+/** Story 7.14 (DL2) — the reviewer's key: who may set a statement aside, and withdraw one (Story 7.16, DL1). Unchanged; ⛔ a new key. */
 const RECONCILIATION_REVIEW_KEY = 'reconciliation.review';
 const STATEMENT_SET_ASIDE_STEP_UP_CONTEXT = 'statement_set_aside';
+const STATEMENT_WITHDRAW_STEP_UP_CONTEXT = 'statement_withdraw';
 /** Story 7.17 — a step-up for each act on a statement the system could not read. */
 const STATEMENT_FILE_OPEN_STEP_UP_CONTEXT = 'statement_file_open';
 const STATEMENT_HAND_READING_STEP_UP_CONTEXT = 'statement_hand_reading';
@@ -245,6 +249,13 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
     },
   );
 
+  /** An accepted list is matched like an uploaded file, and after a withdrawal another statement may hold a payment: the matcher is told once the answer is sent. */
+  const answer = <T>(request: FastifyRequest, { body, cycleId }: { readonly body: T } & MatchTarget): T => {
+    const pariwarId = request.requestContext.pariwarId;
+    if (cycleId !== null && pariwarId) pendingMatchEnqueue.set(request, { cycleId, pariwarId });
+    return body;
+  };
+
   // ── The Bank statements page (Story 7.14) ───────────────────────────────────────────
   // AC1 — either key opens the list: the helpline adds a statement, a reviewer sets one aside (DL1, DL2).
   r.get(
@@ -271,14 +282,33 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
     drives.postSetAside,
   );
 
-  // ── A statement the system could not read (Story 7.17) ─────────────────────────────
-  /** An accepted list is matched like an uploaded file: the matcher is told once the answer is sent. */
-  const answer = <T>(request: FastifyRequest, { body, cycleId }: { readonly body: T } & MatchTarget): T => {
-    const pariwarId = request.requestContext.pariwarId;
-    if (cycleId !== null && pariwarId) pendingMatchEnqueue.set(request, { cycleId, pariwarId });
-    return body;
-  };
+  // Story 7.16 (AC2) — a reviewer takes back a statement that should not have been in the drive. ⛔ Undo (DL7): the file is added again.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/withdraw',
+    {
+      schema: { params: StatementParam, body: StatementWithdrawRequest, response: { 201: StatementWithdrawResponse }, tags: [RECONCILIATION_TAG] },
+      preHandler: [
+        adminSession,
+        scope,
+        requirePermissionHook(deps, RECONCILIATION_REVIEW_KEY, { dimension: 'pariwar' }),
+        requireStepUp(deps, STATEMENT_WITHDRAW_STEP_UP_CONTEXT),
+      ],
+      onResponse: [firePendingMatchEnqueue],
+    },
+    async (request: FastifyRequest, reply): Promise<StatementWithdrawResponse> => answer(request, await drives.postWithdraw(request, reply)),
+  );
 
+  // AC3 — what it would leave behind, for the confirm step. A number, and no step-up.
+  r.get(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/withdrawal',
+    {
+      schema: { params: StatementParam, response: { 200: StatementWithdrawalCount }, tags: [RECONCILIATION_TAG] },
+      preHandler: [adminSession, scope, requirePermissionHook(deps, RECONCILIATION_REVIEW_KEY, { dimension: 'pariwar' })],
+    },
+    drives.getWithdrawal,
+  );
+
+  // ── A statement the system could not read (Story 7.17) ─────────────────────────────
   // AC2 — download the bank's file. A POST, so that no error, focus or return to the page opens it again by itself: one audit line per opening.
   r.post(
     '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/open',

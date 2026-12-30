@@ -3,6 +3,8 @@
 // Staff now choose the drive, so the mistake is possible. Until 7.14 a bank line's saved id had no drive in it: the lines stayed with the
 // first drive, adding the file to the right one saved nothing, and its members were told "wrong pool" for good.
 //
+// Story 7.16 — … and taken back again: see the last tests; the whole journey is `apps/api/tests/integration/reconciliation/statement-withdraw-end-to-end.spec.ts`.
+//
 // Own-committing, under a fresh Pariwar; membership, never global counts.
 
 import { randomUUID } from 'node:crypto';
@@ -32,7 +34,7 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
   beforeAll(async () => {
     created = createDb(DATABASE_URL!, { ssl: false, max: 6 });
     pool = created.pool;
-    cohort = await seedPoolCohort(pool, { scale: 3, n: 2, cycleCount: 5, pariwarId, committedAt: new Date() });
+    cohort = await seedPoolCohort(pool, { scale: 3, n: 2, cycleCount: 6, pariwarId, committedAt: new Date() });
   }, 60_000);
 
   afterAll(async () => {
@@ -184,9 +186,9 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
     ]);
   }, 60_000);
 
-  // ⛔ NOT FIXED BY 7.14 — pinned so nobody reads it as fixed. Row `7-16-withdraw-a-statement-added-to-the-wrong-drive` owns it: nothing in a
-  // file says whose account it is (F10), so a member of A who paid B's family by mistake is confirmed in A while B's file sits in A too.
-  it('NOT FIXED (row 7-16): a member of A who paid B’s family is confirmed in A while B’s file sits in A', async () => {
+  // ⛔ The system cannot find a wrong file by itself: nothing in one says whose account it is (F10), so a member of A who paid B's family by mistake is
+  // confirmed in A for as long as B's file sits in A too. A PERSON notices, and withdraws it (Story 7.16, the next test).
+  it('without a withdrawal: a member of A who paid B’s family is confirmed in A while B’s file sits in A', async () => {
     const cycle = cohort.cycles[3]!;
     const { alertId, a, b } = await openTwoDrives(cycle);
     await enterUtr(alertId, a, cohort.memberIds[0]!, '820000000031');
@@ -195,6 +197,35 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
     await addTo(b, bytes);
     await match(cycle);
     expect(await confirmed(alertId)).toEqual([{ pool: a.poolId, member: cohort.memberIds[0]! }]);
+  }, 60_000);
+
+  it('⭐ Story 7.16 — withdrawn from A: its lines match nobody any more, there or in B; the confirmation it gave stands until a person decides; added again, it works again', async () => {
+    const cycle = cohort.cycles[5]!;
+    const { alertId, a, b } = await openTwoDrives(cycle);
+    const [m1, m2, m3] = [cohort.memberIds[0]!, cohort.memberIds[1]!, cohort.memberIds[2]!];
+    await enterUtr(alertId, a, m1, '820000000051');
+    await enterUtr(alertId, b, m2, '820000000052');
+    const bytes = await statement(['820000000051', '820000000052', '820000000053']);
+    await addTo(a, bytes);
+    await match(cycle);
+    expect((await verdicts(alertId)).map((v) => [v.pool, v.reason])).toEqual(expect.arrayContaining([[a.poolId, null], [b.poolId, 'wrong_pool']]));
+
+    const { rows } = await pool.query<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded'`, [a.poolId]);
+    const withdrawn = await withPariwarScope(pool, pariwarId, (_db, client) =>
+      reconciliation.withdrawStatement(client, { pariwarId: pariwar, statementEventId: rows[0]!.id, reasonCode: 'other_drive', actorId: randomUUID(), now: new Date() }),
+    );
+    expect(withdrawn).toEqual({ outcome: 'withdrawn', poolId: a.poolId, cycleId: cycle.cycleId });
+    await enterUtr(alertId, a, m3, '820000000053');
+    const before = await verdicts(alertId);
+    await match(cycle);
+    expect(await verdicts(alertId)).toEqual(before); // nothing new, and nothing taken back
+    expect(await confirmed(alertId)).toEqual([{ pool: a.poolId, member: m1 }]);
+
+    await addTo(b, bytes); // to the right drive
+    await match(cycle);
+    expect(await confirmed(alertId)).toEqual(expect.arrayContaining([{ pool: a.poolId, member: m1 }, { pool: b.poolId, member: m2 }]));
+    // F8 — the SAME reason is said again when a line that counts shows it: m3's number is in B's file, which is now in B.
+    expect((await verdicts(alertId)).filter((v) => v.member === m3)).toEqual([{ type: 'contribution.reconciliation-mismatch', pool: a.poolId, member: m3, reason: 'wrong_pool' }]);
   }, 60_000);
 
   // Story 7.19 (code review): the files the five old readers accepted, still waiting when today's reader takes over (ADR-0033).

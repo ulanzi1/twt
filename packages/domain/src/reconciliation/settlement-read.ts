@@ -8,8 +8,10 @@
 //   (c) at least one statement uploaded AT OR AFTER the close has been READ by the matcher (with rows), and ⛔ readable statement of the
 //       pool, whenever uploaded, is still unread (`-652`, second dated line) — except one a person has SET ASIDE after it kept failing
 //       (its third dated line, Story 7.14), which holds nothing and ⛔ counts as the late statement either. A statement read from a LIST
-//       that staff added counts only when it reaches the drive's last day (Story 7.17, DL7; `2026-12-27-691`);
-//   (d) every member who entered a UTR for the pool has a live confirmation or a standing rejection.
+//       that staff added counts only when it reaches the drive's last day (Story 7.17, DL7; `2026-12-27-691`). ⛔ Nor one a reviewer has
+//       WITHDRAWN (Story 7.16): it holds nothing and counts for nothing;
+//   (d) every member who entered a UTR for the pool has a live confirmation or a standing rejection — and a confirmation whose only statement was
+//       withdrawn is ⛔ resolved until a person has looked at it (Story 7.16, `2026-12-30-729` DL2).
 //
 // ⛔ NEVER computed from the review queue: its `takeover` and `manual_transcription` rows do not mean "a payment is unresolved", so
 // "the queue is empty" is ⛔ the test. ⛔ NOR from `listPendingMatchMembersForPool`: that one answers "should we remind?" — it stops at
@@ -40,8 +42,15 @@ import {
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
   RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE,
   RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
 } from './events.js';
+import {
+  CONFIRMATION_LINE_COLUMNS,
+  findConfirmationsWithoutStatement,
+  type ConfirmationsWithoutStatement,
+  type StatementWithdrawal,
+} from './withdrawn-lines-read.js';
 
 // ── Is this payment resolved? ─────────────────────────────────────────────────
 
@@ -63,16 +72,20 @@ export interface PaymentEvent {
  *   · `rejected`  — no live confirmation, and a trustee's rejection that is NEWER than the last reversal. RESOLVED.
  *   · `reversed`  — a trustee walked its confirmation back and nothing has been decided since. ⛔ Resolved: the member reads "is being
  *                   re-checked by our team". A rejection from BEFORE the reversal does ⛔ count — it was about an earlier question.
+ *   · `statement_withdrawn` — it has a live confirmation, but every one rests on a statement that has been withdrawn, and no other statement of the drive
+ *                   shows the payment (Story 7.16, AC5). ⛔ Resolved: a person decides. ⭐ Until then nothing changes for the member, who reads "confirmed".
  *   · `open`      — none of these.
  */
-export type PaymentResolution = 'confirmed' | 'rejected' | 'reversed' | 'open';
+export type PaymentResolution = 'confirmed' | 'rejected' | 'reversed' | 'statement_withdrawn' | 'open';
 
 export interface PaymentState {
   readonly poolId: string;
   readonly memberId: string;
   readonly resolution: PaymentResolution;
-  /** The first live confirmation's event id — what a trustee's reversal names. `null` unless `confirmed`. */
+  /** The first live confirmation's event id — what a trustee's reversal names. `null` unless `confirmed` or `statement_withdrawn`. */
   readonly liveConfirmedEventId: string | null;
+  /** On `statement_withdrawn` only: the latest withdrawal of a statement that showed the payment. */
+  readonly statementWithdrawnAt: Date | null;
   /** When the confirmation was last walked back; `null` if it never was. */
   readonly lastReversedAt: Date | null;
 }
@@ -88,8 +101,11 @@ export function isPaymentResolved(state: Pick<PaymentState, 'resolution'> | unde
 /**
  * Fold alert-stream events into one {@link PaymentState} per `(pool, member)` that has a confirmation or a rejection. A payment with
  * neither is absent, which reads as `open`. PURE; the order of `events` does not matter.
+ *
+ * `withoutStatement`: the confirmations whose statement was withdrawn, from {@link findConfirmationsWithoutStatement}. REQUIRED, so that a reader which
+ * forgets it does not compile: settling, the list and the case must agree (Story 7.16).
  */
-export function foldPaymentStates(events: Iterable<PaymentEvent>): ReadonlyMap<string, PaymentState> {
+export function foldPaymentStates(events: Iterable<PaymentEvent>, withoutStatement: ConfirmationsWithoutStatement): ReadonlyMap<string, PaymentState> {
   const confirmations = new Map<string, string[]>();
   const ownerOfConfirmation = new Map<string, string>();
   const lastRejection = new Map<string, number>();
@@ -131,8 +147,12 @@ export function foldPaymentStates(events: Iterable<PaymentEvent>): ReadonlyMap<s
   for (const [key, { poolId, memberId }] of parts) {
     const reversal = lastReversal.get(key);
     const rejection = lastRejection.get(key);
-    const resolution: PaymentResolution = hasLiveConfirmation(confirmations.get(key) ?? [], reversedIds)
-      ? 'confirmed'
+    const live = (confirmations.get(key) ?? []).filter((id) => !reversedIds.has(id));
+    const lost = live.length > 0 && live.every((id) => withoutStatement.has(id)); // one that still has a statement is enough
+    const resolution: PaymentResolution = hasLiveConfirmation(live, reversedIds)
+      ? lost
+        ? 'statement_withdrawn'
+        : 'confirmed'
       : rejection !== undefined && rejection > (reversal?.version ?? 0)
         ? 'rejected'
         : reversal !== undefined
@@ -142,7 +162,8 @@ export function foldPaymentStates(events: Iterable<PaymentEvent>): ReadonlyMap<s
       poolId,
       memberId,
       resolution,
-      liveConfirmedEventId: confirmations.get(key)?.find((id) => !reversedIds.has(id)) ?? null,
+      liveConfirmedEventId: live[0] ?? null,
+      statementWithdrawnAt: lost ? live.map((id) => withoutStatement.get(id)!).reduce((a, b) => (b > a ? b : a)) : null,
       lastReversedAt: reversal?.at ?? null,
     });
   }
@@ -160,7 +181,7 @@ export interface UploadedStatement {
   readonly readable: boolean;
 }
 
-/** What has happened to the uploaded statements since: read (with rows, or `empty`), or set aside by a person. */
+/** What has happened to the uploaded statements since: read (with rows, or `empty`), set aside by a person, or withdrawn by one. */
 export interface ReadStatements {
   readonly withRows: ReadonlySet<string>;
   readonly empty: ReadonlySet<string>;
@@ -171,17 +192,19 @@ export interface ReadStatements {
    * lines match, it answers its request, and it holds the drive until it is read. REQUIRED, for the same reason.
    */
   readonly stopsBeforeClose: ReadonlySet<string>;
+  /** Story 7.16 (AC4) — withdrawn by a person: it holds nothing and counts for nothing, read or not. REQUIRED, for the same reason. */
+  readonly withdrawn: ReadonlySet<string>;
 }
 
-/** The matcher can read it, and it has ⛔ been dealt with: not read, not `empty`, not set aside. The ONE meaning of "unread". */
+/** The matcher can read it, and it has ⛔ been dealt with: not read, not `empty`, not set aside, not withdrawn. The ONE meaning of "unread". */
 function isUnread(u: Pick<UploadedStatement, 'statementEventId' | 'readable'>, read: ReadStatements): boolean {
   const id = u.statementEventId;
-  return u.readable && !read.withRows.has(id) && !read.empty.has(id) && !read.setAside.has(id);
+  return u.readable && !read.withRows.has(id) && !read.empty.has(id) && !read.setAside.has(id) && !read.withdrawn.has(id);
 }
 
-/** Read, with rows, and ⛔ set aside — a file set aside never counts, even if a read event for it exists. */
+/** Read, with rows, and ⛔ set aside and ⛔ withdrawn — such a file never counts, even if a read event for it exists. */
 function countsAsRead(statementEventId: string, read: ReadStatements): boolean {
-  return read.withRows.has(statementEventId) && !read.setAside.has(statementEventId);
+  return read.withRows.has(statementEventId) && !read.setAside.has(statementEventId) && !read.withdrawn.has(statementEventId);
 }
 
 /**
@@ -223,6 +246,7 @@ export const STATEMENT_EVENT_TYPES = [
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
   RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE,
   RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE,
 ] as const;
 
 /** One pool-stream event about a statement. Any other event type is ignored, so a wider scan can be passed as it is. */
@@ -248,8 +272,12 @@ export interface StatementEvent {
   readonly coversClose?: string | null;
   readonly coversDrive?: string | null;
   readonly lineCount?: string | null;
-  /** On a set-aside or a closed request. */
+  /** On a set-aside, a closed request or a withdrawal. */
   readonly reasonCode?: string | null;
+  /** On a request closed because the file was read in ANOTHER statement: which one (Story 7.17; read since Story 7.16, F11). */
+  readonly readStatementEventId?: string | null;
+  /** On a withdrawal (Story 7.16). */
+  readonly withdrawnAt?: string | null;
 }
 
 /** The columns of a {@link StatementEvent}, for any reader of the pool stream. */
@@ -270,6 +298,8 @@ export const STATEMENT_EVENT_COLUMNS = {
   coversDrive: sql<string | null>`${eventsLog.payload} ->> 'coversDrive'`,
   lineCount: sql<string | null>`${eventsLog.payload} ->> 'lineCount'`,
   reasonCode: sql<string | null>`${eventsLog.payload} ->> 'reasonCode'`,
+  readStatementEventId: sql<string | null>`${eventsLog.payload} ->> 'readStatementEventId'`,
+  withdrawnAt: sql<string | null>`${eventsLog.payload} ->> 'withdrawnAt'`,
 } as const;
 
 export interface FoldedStatement extends UploadedStatement {
@@ -298,15 +328,23 @@ export interface StatementFacts {
   readonly transcribed: ReadonlyMap<string, TranscribedStatement>;
   /** Story 7.17 (DL9) — a reviewer closed its request without a list: statement → the reason code. */
   readonly closedByStaff: ReadonlyMap<string, string>;
+  /** Of those, the ones closed because the file was read in another statement: statement → that other one. */
+  readonly readInAnother: ReadonlyMap<string, string>;
+  /** Story 7.16 — the statements a reviewer withdrew. */
+  readonly withdrawals: ReadonlyMap<string, StatementWithdrawal>;
 }
 
 /** Fold pool-stream events into {@link StatementFacts}. PURE; the order of `events` does not matter. */
 export function foldStatementFacts(events: Iterable<StatementEvent>): StatementFacts {
   const found: FoldedStatement[] = [];
-  const read = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), stopsBeforeClose: new Set<string>() };
+  const read = {
+    withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), stopsBeforeClose: new Set<string>(), withdrawn: new Set<string>(),
+  };
   const failures = new Map<string, Date[]>();
   const transcribed = new Map<string, TranscribedStatement>();
   const closedByStaff = new Map<string, string>();
+  const readInAnother = new Map<string, string>();
+  const withdrawals = new Map<string, StatementWithdrawal>();
   for (const e of events) {
     if (e.eventType === RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE) {
       found.push({
@@ -329,13 +367,17 @@ export function foldStatementFacts(events: Iterable<StatementEvent>): StatementF
       if (e.coversClose !== 'true') read.stopsBeforeClose.add(e.statementEventId);
     } else if (e.eventType === RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE) {
       closedByStaff.set(e.statementEventId, e.reasonCode ?? '');
+      if (e.readStatementEventId) readInAnother.set(e.statementEventId, e.readStatementEventId);
+    } else if (e.eventType === RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE) {
+      read.withdrawn.add(e.statementEventId);
+      withdrawals.set(e.statementEventId, { poolId: e.streamId, at: e.withdrawnAt ? new Date(e.withdrawnAt) : e.occurredAt, reasonCode: e.reasonCode ?? '' });
     }
   }
   // Once every event is seen, ⛔ as the upload goes by: the order of `events` does not matter.
   const uploads = found.map((u) => (transcribed.has(u.statementEventId) ? { ...u, readable: true } : u));
   uploads.sort((a, b) => (a.poolId < b.poolId ? -1 : a.poolId > b.poolId ? 1 : a.version - b.version));
   for (const at of failures.values()) at.sort((a, b) => a.getTime() - b.getTime());
-  return { uploads, read, failures, transcribed, closedByStaff };
+  return { uploads, read, failures, transcribed, closedByStaff, readInAnother, withdrawals };
 }
 
 /**
@@ -348,8 +390,11 @@ export function hasStatementFailed(failedAt: Iterable<Date>): boolean {
   return days.size >= 2;
 }
 
-/** `closed_by_staff`: a reviewer closed its request without a list (Story 7.17). It holds nothing and never counts as the late statement. */
-export const STATEMENT_STATUSES = ['set_aside', 'read', 'empty', 'closed_by_staff', 'needs_transcription', 'failed', 'waiting'] as const;
+/**
+ * `closed_by_staff`: a reviewer closed its request without a list (Story 7.17). It holds nothing and never counts as the late statement. `withdrawn`: a reviewer
+ * took it back (Story 7.16). ⚠ FIRST, and for people: what holds a drive and what counts is `isUnread` and `countsAsRead`.
+ */
+export const STATEMENT_STATUSES = ['withdrawn', 'set_aside', 'read', 'empty', 'closed_by_staff', 'needs_transcription', 'failed', 'waiting'] as const;
 export type StatementStatus = (typeof STATEMENT_STATUSES)[number];
 
 /**
@@ -362,6 +407,7 @@ export function statementStatus(
   savedRows: ReadonlySet<string>,
 ): StatementStatus {
   const id = u.statementEventId;
+  if (facts.read.withdrawn.has(id)) return 'withdrawn';
   if (facts.read.setAside.has(id)) return 'set_aside';
   if (facts.read.withRows.has(id)) return 'read';
   if (facts.read.empty.has(id)) return 'empty';
@@ -440,7 +486,7 @@ export interface TranscriptionRequest {
 
 /**
  * Is this request still open? The ONE answer, for the review list, the case detail and the Bank statements page (Story 7.17, AC10). PURE.
- *   · Its OWN file, found by the stored file's key, was dealt with: a list for it was accepted, or a reviewer closed it.
+ *   · Its OWN file, found by the stored file's key, was dealt with: a list for it was accepted, or a reviewer closed it or withdrew the file.
  *   · Or a LATER statement answers it, by {@link isTranscriptionAnswered}. ⭐ A file cannot do that for its own request: the request stands after it.
  */
 export function isTranscriptionRequestOpen(
@@ -449,8 +495,18 @@ export function isTranscriptionRequestOpen(
   mayAnswer?: (statementEventId: string) => boolean,
 ): boolean {
   const own = objectKey === null ? undefined : facts.uploads.find((u) => u.poolId === poolId && u.objectKey === objectKey);
-  if (own && (facts.transcribed.has(own.statementEventId) || facts.closedByStaff.has(own.statementEventId))) return false;
+  if (own && (facts.transcribed.has(own.statementEventId) || facts.closedByStaff.has(own.statementEventId) || facts.read.withdrawn.has(own.statementEventId))) return false;
   return !isTranscriptionAnswered(poolId, version, facts, mayAnswer);
+}
+
+/**
+ * Closed without a list, and its deposits are still unchecked: whoever decides a member's payment is warned (Story 7.17, DL9). ⛔ Not after "it is no bank
+ * statement", nor after "read in another statement" — unless THAT one has been withdrawn since (Story 7.16, F11). PURE.
+ */
+export function isClosedUnread(statementEventId: string, facts: Pick<StatementFacts, 'read' | 'closedByStaff' | 'readInAnother'>): boolean {
+  const reason = facts.closedByStaff.get(statementEventId);
+  if (reason === 'cannot_be_read' || reason === 'stored_file_missing') return true;
+  return reason === 'read_in_another_statement' && facts.read.withdrawn.has(facts.readInAnother.get(statementEventId) ?? '');
 }
 
 /** Of these statements, the ones with rows saved in the database. A save is all or nothing. Tenant-scoped. */
@@ -510,7 +566,7 @@ export async function readPoolSettlement(
     return verdicts;
   }
 
-  const { uploads, read } = foldStatementFacts(
+  const { uploads, read, withdrawals } = foldStatementFacts(
     await db
       .select(STATEMENT_EVENT_COLUMNS)
       .from(eventsLog)
@@ -534,6 +590,7 @@ export async function readPoolSettlement(
       poolId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_POOL_KEY}`,
       memberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
       reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
+      ...CONFIRMATION_LINE_COLUMNS,
     })
     .from(eventsLog)
     .where(
@@ -549,7 +606,8 @@ export async function readPoolSettlement(
       ),
     )
     .orderBy(asc(eventsLog.eventVersion));
-  const states = foldPaymentStates(paymentRows);
+  const withoutStatement = await findConfirmationsWithoutStatement(db, { pariwarId: input.pariwarId, withdrawn: withdrawals, events: paymentRows });
+  const states = foldPaymentStates(paymentRows, withoutStatement);
   const unresolvedPools = new Set<string>();
   for (const r of paymentRows) {
     if (r.eventType !== CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE || !r.poolId || !r.memberId) continue;

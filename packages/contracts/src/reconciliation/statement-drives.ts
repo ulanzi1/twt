@@ -10,10 +10,11 @@
 import { z } from 'zod';
 
 import { StatementSetAsideReasonCode } from './statement-set-aside.js';
+import { StatementWithdrawReasonCode } from './statement-withdraw.js';
 import { StatementDays, TranscriptionCloseReasonCode, TranscriptionSendBackReason, TranscriptionWait } from './statement-transcription.js';
 
 /** What became of one uploaded statement, in the order the first match wins. */
-export const STATEMENT_STATUSES = ['set_aside', 'read', 'empty', 'closed_by_staff', 'needs_transcription', 'failed', 'waiting'] as const;
+export const STATEMENT_STATUSES = ['withdrawn', 'set_aside', 'read', 'empty', 'closed_by_staff', 'needs_transcription', 'failed', 'waiting'] as const;
 export const StatementStatus = z.enum(STATEMENT_STATUSES);
 export type StatementStatus = z.output<typeof StatementStatus>;
 
@@ -78,6 +79,11 @@ export const DriveStatement = z
       .object({ reason_code: TranscriptionCloseReasonCode, at: z.string().datetime(), by: z.string().nullable() })
       .strict()
       .nullable(),
+    /** Story 7.16 — on a statement that a reviewer withdrew. `by` as above. */
+    withdrawn: z
+      .object({ reason_code: StatementWithdrawReasonCode, at: z.string().datetime(), by: z.string().nullable() })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type DriveStatement = z.output<typeof DriveStatement>;
@@ -116,6 +122,8 @@ export const StatementDrivesResponse = z
     /** Story 7.17 — whether they may open a waiting file and add a list, and check one or close a request. */
     can_add_list: z.boolean(),
     can_check: z.boolean(),
+    /** Story 7.16 — whether they may withdraw one. */
+    can_withdraw: z.boolean(),
   })
   .strict();
 export type StatementDrivesResponse = z.output<typeof StatementDrivesResponse>;

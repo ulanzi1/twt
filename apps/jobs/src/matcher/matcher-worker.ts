@@ -21,6 +21,8 @@
 //             person can set aside a file that keeps failing. A file set aside is never fetched; nor is one whose rows are already saved.
 //             Story 7.17: a file the upload could not prove (`parsed: false`) waits for a person and is skipped, UNTIL a list for it is accepted: then
 //             its lines are saved, so it is never fetched, and Phase 5 marks it read. With no deposits in it too: a checked statement is ⛔ `empty`.
+//             Story 7.16: a statement a reviewer has WITHDRAWN is never fetched, saved, marked read or matched. The withdrawal may come while this run is
+//             under way: the save asks again under the lock, and so does every verdict (Phase 4), about the statement its LINE is in.
 //   Phase 3 — load the cycle's persisted entries (cross-pool, for wrong-pool detection) and run `matchPool`
 //             per pool. ⛔ A pool already `settled` gets no new verdict; its rows still count for the others' wrong-pool check.
 //   Phase 4 — EMIT each verdict, guarded by the three-layer monotonic invariant (AC5): the keyed-store claim
@@ -28,7 +30,7 @@
 //             red-after-green), and the append-only events_log (a direct un-confirm fails at the DB).
 //             ⭐ Phase 1 is a SNAPSHOT, taken before the files are fetched. What it decided is asked again in the verdict's own
 //             transaction, under the payment-decision lock (Story 7.12, code review round 1): is the pool settled, is this member
-//             confirmed, does another member's confirmation hold this deposit, is the alert still live?
+//             confirmed, does another member's confirmation hold this deposit, is the alert still live, has the line's statement been withdrawn?
 //
 //   Phase 5 — record `reconciliation.statement-read` for each statement this run FINISHED with (Story 7.12, DL10): rows saved,
 //             and every verdict of that pool written or already there. A read statement is never fetched again. A file that yields
@@ -238,6 +240,7 @@ export async function runReconciliationMatch(
     }
     const readStatementIds = await reconciliation.listReadStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const setAsideIds = await reconciliation.listSetAsideStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
+    const withdrawnIds = await reconciliation.listWithdrawnStatements(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const transcribedIds = await reconciliation.listTranscribedStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const savedStatementIds = await reconciliation.listStatementsWithSavedRows(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const attestations = await reconciliation.listAlertAttestations(db, { pariwarId, alertId: alert.alertId });
@@ -253,6 +256,7 @@ export async function runReconciliationMatch(
       uploadsByPool,
       readStatementIds,
       setAsideIds,
+      withdrawnIds,
       transcribedIds,
       savedStatementIds,
       attestations,
@@ -295,6 +299,7 @@ export async function runReconciliationMatch(
       if (!up.parsed && !isTranscribed) continue; // it waits for a person, and has nothing to match.
       if (ctx.readStatementIds.has(up.statementEventId)) continue; // finished with already — its saved rows are matched below.
       if (ctx.setAsideIds.has(up.statementEventId)) continue; // a person decided: never fetched again (Story 7.14).
+      if (ctx.withdrawnIds.has(up.statementEventId)) continue; // … or took it back (Story 7.16).
       if (isTranscribed || ctx.savedStatementIds.has(up.statementEventId)) {
         // Its rows are saved (a save is all or nothing) and only a verdict was missing: ⛔ fetch it again. If the stored file were lost
         // meanwhile, a good statement could never be finished with (Story 7.14, F7).
@@ -364,7 +369,7 @@ export async function runReconciliationMatch(
         reading.entries,
       );
       try {
-        // Set aside since Phase 1, while this file was being fetched and read? Then nothing of it is saved (asked under the lock).
+        // Set aside or withdrawn since Phase 1, while this file was being fetched and read? Then nothing of it is saved (asked under the lock).
         const saved = await withPariwarScope(deps.pool, pariwarIdStr, (_db, client) =>
           reconciliation.persistStatementEntriesUnlessSetAside(client, {
             pariwarId, alertId: ctx.alertId, poolId: p.poolId, statementEventId: up.statementEventId, rows,
@@ -417,6 +422,15 @@ export async function runReconciliationMatch(
   const confirmedUtrs = new Map(ctx.confirmedUtrs);
   /** Pools with a verdict this run could not write (or could not know): their statements are ⛔ marked as read. */
   const unfinishedPools = new Set<string>();
+  /**
+   * Story 7.16 (AC7) — the line's statement was withdrawn after this run loaded its lines. ⛔ A fault, so no alarm. ⛔ `recordResult`, which would hold the claim:
+   * it is RELEASED, and the drive's statements are not marked read, so that the next run decides about this member afresh, without that line.
+   */
+  const leaveToNextRun = async (key: string, poolId: string): Promise<void> => {
+    await store.release(key).catch(() => undefined);
+    unfinishedPools.add(poolId);
+    noop += 1;
+  };
 
   for (const p of ctx.pools) {
     if (p.currentState === 'settled') continue; // finished (DL12) — no new verdict.
@@ -462,7 +476,7 @@ export async function runReconciliationMatch(
         // member, since Phase 1. The deposit's owner is asked by the writer itself.
         const verdict = await withPariwarScope(deps.pool, pariwarIdStr, async (_db, client) => {
           const allowed = await reconciliation.claimMatcherVerdict(client, {
-            pariwarId, alertId: ctx.alertId, poolId: p.poolId, memberId: c.memberId,
+            pariwarId, alertId: ctx.alertId, poolId: p.poolId, memberId: c.memberId, lineId: c.entryId,
           });
           if (allowed !== 'write') return allowed;
           await reconciliation.appendConfirmedContribution(client, {
@@ -484,6 +498,10 @@ export async function runReconciliationMatch(
           });
           return allowed;
         });
+        if (verdict === 'statement_withdrawn') {
+          await leaveToNextRun(key, p.poolId);
+          continue;
+        }
         if (verdict !== 'write') {
           await store.recordResult(key, { skipped: verdict }).catch(() => undefined);
           noop += 1;
@@ -562,7 +580,7 @@ export async function runReconciliationMatch(
         // The same questions, in the same way: ⛔ a red on a settled drive, ⛔ a red after a green another run has just written.
         const verdict = await withPariwarScope(deps.pool, pariwarIdStr, async (db, client) => {
           const allowed = await reconciliation.claimMatcherVerdict(client, {
-            pariwarId, alertId: ctx.alertId, poolId: p.poolId, memberId: m.memberId,
+            pariwarId, alertId: ctx.alertId, poolId: p.poolId, memberId: m.memberId, lineId: entryId,
           });
           if (allowed !== 'write') return allowed;
           await reconciliation.appendReconciliationMismatch(client, {
@@ -593,6 +611,10 @@ export async function runReconciliationMatch(
           });
           return (await alertDomain.isAlertLive(db, { pariwarId, alertId: ctx.alertId })) ? 'written_live' : 'written';
         });
+        if (verdict === 'statement_withdrawn') {
+          await leaveToNextRun(key, p.poolId);
+          continue;
+        }
         if (verdict === 'pool_settled' || verdict === 'already_confirmed') {
           await store.recordResult(key, { skipped: verdict }).catch(() => undefined);
           noop += 1;

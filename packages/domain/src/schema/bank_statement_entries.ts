@@ -9,9 +9,9 @@
 //
 // ── Idempotent on the deterministic entry_id (D4) ─────────────────────────────
 // `entry_id` is a UUIDv5 of the row's identifying content (Story 9.2 `deriveBankStatementEntryId`), so a
-// re-parse of the same blob reproduces identical ids: the persist path is an `ON CONFLICT (entry_id) DO
-// NOTHING` upsert — a re-run / overlapping-statement re-upload never duplicates a row (the replay-identity
-// spine, AC4). The entries are therefore IMMUTABLE derivations (no UPDATE path); DELETE is granted for
+// re-parse of the same upload reproduces identical ids: the persist path is an `ON CONFLICT (entry_id) DO
+// NOTHING` upsert — a re-run never duplicates a row (the replay-identity spine, AC4). ⭐ Story 7.16: each STATEMENT keeps all its own lines, so a deposit that
+// several statements show has a row in each; `listEntriesForPools` gives it once. The entries are therefore IMMUTABLE derivations (no UPDATE path); DELETE is granted for
 // RTBF / hygiene only.
 //
 // ── Tier-1-adjacent PII posture (ADR-0034) — minimize the plaintext footprint ─
@@ -41,7 +41,7 @@ import type { BankStatementEntryId, ClaimId, PariwarId, PoolId } from '../ids/in
 export const bankStatementEntries = pgTable(
   'bank_statement_entries',
   {
-    // The deterministic UUIDv5 id of this line FOR THIS DRIVE (Story 7.14 `deriveStatementLineId`, over the parser's own id) — NOT DB-defaulted, so a
+    // The deterministic UUIDv5 id of this line FOR THIS STATEMENT of this drive (`deriveStatementLineId`, Stories 7.14 and 7.16, over the parser's own id) — NOT DB-defaulted, so a
     // re-parse reproduces it and the upsert is idempotent. The `bank_statement_entry_id` idempotency-key
     // component (Story 9.4 keyed-store claim).
     entryId: uuid('entry_id').primaryKey().$type<BankStatementEntryId>(),

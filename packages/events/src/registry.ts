@@ -702,6 +702,12 @@ export const EVENT_TYPE_REGISTRY = {
       'A reviewer closed a request to staff without a list (Story 7.17; 2026-12-27-691 DL9). On the POOL stream; actor_id is the reviewer. The file holds nothing and NEVER counts as the statement from after the close. Payload poolId + statementEventId + reasonCode (one of four) + readStatementEventId (with read_in_another_statement only) + closedAt, NO PII, no free text.',
     schema: reconciliation.ReconciliationTranscriptionClosedPayloadSchema,
   },
+  'reconciliation.statement-withdrawn': {
+    type: 'reconciliation.statement-withdrawn',
+    description:
+      'A reviewer withdrew a bank statement that should not have been in the drive (Story 7.16; 2026-12-30-729). On the POOL stream; actor_id is the reviewer. It counts for nothing from then on; its saved lines stay. NO confirmation is taken back by it: one that rested on it goes to a person. Payload poolId + statementEventId + reasonCode (one of three) + withdrawnAt, NO PII, no free text.',
+    schema: reconciliation.ReconciliationStatementWithdrawnPayloadSchema,
+  },
   // ── Story 9.8 (Decision D1) — the trustee REJECT verdict ─────────────────────────────────────────────
   // The human-triage reject outcome, appended on the ALERT stream (Decision D2). A NEW reconciliation.*
   // type DELIBERATELY (NOT contribution.invalid): a fourth contribution.* type would trip Story 8.10's

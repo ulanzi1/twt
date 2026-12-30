@@ -28,6 +28,7 @@ import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE,
 } from '../reconciliation/events.js';
+import { findWithdrawnLines } from '../reconciliation/withdrawn-lines-read.js';
 import { eventsLog } from '../schema/events_log.js';
 import type { ContributionMismatchReason } from './events.js';
 import { ContributionMismatchReasonSchema } from './events.js';
@@ -113,6 +114,7 @@ export async function resolveMemberSelfVerifyState(
       // NaN into the throwing direction helper.
       depositedAmountPaise: sql<number | null>`(${eventsLog.payload} ->> 'depositedAmountPaise')::int`,
       expectedAmountPaise: sql<number | null>`(${eventsLog.payload} ->> 'expectedAmountPaise')::int`,
+      mismatchLineId: sql<string | null>`${eventsLog.payload} ->> 'bankStatementEntryId'`,
     })
     .from(eventsLog)
     .where(
@@ -145,6 +147,11 @@ export async function resolveMemberSelfVerifyState(
   let latestDepositedPaise: number | null = null;
   let latestExpectedPaise: number | null = null;
 
+  // Story 7.16 (AC6) — a mismatch on a line of a statement that has been WITHDRAWN does not count: the member reads what they read before it.
+  const withdrawnLines = await findWithdrawnLines(db, {
+    pariwarId, lineIds: rows.flatMap((r) => (r.eventType === CONTRIBUTION_MISMATCH_EVENT_TYPE ? [r.mismatchLineId] : [])),
+  });
+
   // Rows are newest-first, so the FIRST mismatch reason we see is the latest (occurred_at DESC).
   for (const r of rows) {
     switch (r.eventType) {
@@ -157,6 +164,7 @@ export async function resolveMemberSelfVerifyState(
         }
         break;
       case CONTRIBUTION_MISMATCH_EVENT_TYPE: {
+        if (withdrawnLines.has(r.mismatchLineId ?? '')) break;
         mismatchExists = true;
         if (latestReason === null) {
           const parsed = ContributionMismatchReasonSchema.safeParse(r.reason);

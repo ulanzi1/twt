@@ -1,9 +1,18 @@
-// The Bank statements page — Story 7.14 (AC1, AC4). The list of drives with their statements, and setting one aside.
+// The Bank statements page — Story 7.14 (AC1, AC4), Story 7.16 (AC2, AC3). The list of drives with their statements, setting one aside, and withdrawing one.
 //
-// The set-aside follows the 6.11 attributed-decision template: the actor's display name FIRST (none ⇒ 409, nothing written), its own
+// Both acts follow the 6.11 attributed-decision template: the actor's display name FIRST (none ⇒ 409, nothing written), its own
 // transaction, and the audit line after the commit; every refusal is audited too. ⛔ In an audit line: a name, a file's key.
 
-import { CYCLE_WINDOW_DAYS, type StatementDrivesQuery, type StatementDrivesResponse, type StatementSetAsideRequest, type StatementSetAsideResponse } from '@twt/contracts';
+import {
+  CYCLE_WINDOW_DAYS,
+  type StatementDrivesQuery,
+  type StatementDrivesResponse,
+  type StatementSetAsideRequest,
+  type StatementSetAsideResponse,
+  type StatementWithdrawRequest,
+  type StatementWithdrawResponse,
+  type StatementWithdrawalCount,
+} from '@twt/contracts';
 import { ids, pool as poolDomain, reconciliation } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -15,19 +24,31 @@ import { decryptKycField } from '../kyc/kyc-crypto.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { holdsPermission } from '../rbac/index.js';
 import { LIST_ADD_KEY, LIST_CHECK_KEY } from './statement-list.policy.js';
+import type { MatchTarget } from './statement-lists.handlers.js';
 
 /** What each refusal says to the person. The code is `reconciliation.statement_<reason>`. */
 const REFUSALS: Readonly<Record<reconciliation.StatementSetAsideRefusal, string>> = {
   already_set_aside: 'This statement has already been set aside',
+  withdrawn: 'This statement has been withdrawn, so it cannot be set aside',
   already_read: 'This statement has been read, so it cannot be set aside',
   drive_settled: 'This drive has been verified, so its statements can no longer change',
   rows_saved: 'The payments in this statement are already saved, so it cannot be set aside',
   not_failed: 'This statement has not failed on two different days, so it cannot be set aside yet',
 };
 
+/** … and to the person who would withdraw it (Story 7.16). */
+const WITHDRAW_REFUSALS: Readonly<Record<reconciliation.StatementWithdrawRefusal, string>> = {
+  already_withdrawn: 'This statement has already been withdrawn',
+  no_longer_counts: 'This statement no longer counts already, so there is nothing to withdraw',
+  drive_settled: REFUSALS.drive_settled,
+  list_waits: 'A list for this file waits for a second person. Send it back first',
+  not_from_list: 'This statement was not read from a list',
+};
+
 export function createStatementDrivesHandlers(deps: AppDeps) {
   const mayUpload = holdsPermission('claim.file', { dimension: 'pariwar' });
-  const maySetAside = holdsPermission('reconciliation.review', { dimension: 'pariwar' });
+  /** To set a statement aside and to withdraw one: the same office does both (Story 7.16, DL1). */
+  const mayReview = holdsPermission('reconciliation.review', { dimension: 'pariwar' });
   const mayAddList = holdsPermission(LIST_ADD_KEY, { dimension: 'pariwar' });
   const mayCheck = holdsPermission(LIST_CHECK_KEY, { dimension: 'pariwar' });
 
@@ -51,9 +72,9 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
       // shows its new name, and a name no longer found shows as "a member of staff". Re-examine if a set-aside is ever disputed, or a staff
       // account can be renamed or removed.
       // The same for a request closed without a list (Story 7.17). ⭐ Who sent or checked a list IS saved with it: that name decides who may check.
-      const people = [...new Set(drives.flatMap((d) => d.statements.flatMap((s) => s.setAside?.actorId ?? s.closedByStaff?.actorId ?? [])))];
+      const people = [...new Set(drives.flatMap((d) => d.statements.flatMap((s) => s.withdrawn?.actorId ?? s.setAside?.actorId ?? s.closedByStaff?.actorId ?? [])))];
       const nameOf = new Map(await Promise.all(people.map(async (id) => [id, await getDisplayName(deps.pool, id)] as const)));
-      const [canUpload, canSetAside, canAddList, canCheck] = [await mayUpload(request), await maySetAside(request), await mayAddList(request), await mayCheck(request)];
+      const [canUpload, canReview, canAddList, canCheck] = [await mayUpload(request), await mayReview(request), await mayAddList(request), await mayCheck(request)];
 
       // The days of the drives with a file that waits for a list: asked once for each cycle, and a Pariwar has a handful.
       const cycles = [...new Set(drives.flatMap((d) => (d.alertId !== null && d.statements.some((s) => s.handReading !== null) ? [d.alertId] : [])))];
@@ -108,14 +129,20 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
                 at: s.closedByStaff.at.toISOString(),
                 by: s.closedByStaff.actorId === null ? null : (nameOf.get(s.closedByStaff.actorId) ?? null),
               },
+              withdrawn: s.withdrawn && {
+                reason_code: reconciliation.StatementWithdrawReasonCode.parse(s.withdrawn.reasonCode),
+                at: s.withdrawn.at.toISOString(),
+                by: s.withdrawn.actorId === null ? null : (nameOf.get(s.withdrawn.actorId) ?? null),
+              },
             })),
           })),
         ),
         truncated,
         can_upload: canUpload,
-        can_set_aside: canSetAside,
+        can_set_aside: canReview,
         can_add_list: canAddList,
         can_check: canCheck,
+        can_withdraw: canReview,
       };
       emitAuthAudit(deps, request, 'admin_reconciliation.statements_read', { actorId, pariwarId, context: { row_count: drives.length } });
       return response;
@@ -161,6 +188,64 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
       return {
         statement_event_id: statementEventId, pool_id: result.poolId, reason_code: reasonCode, set_aside_at: now.toISOString(), actor_display: actorDisplay,
       };
+    },
+
+    /** Story 7.16 (AC2) — ⛔ no confirmation is taken back here: one that rested on the statement goes to a person. */
+    async postWithdraw(request: FastifyRequest, reply: FastifyReply): Promise<{ readonly body: StatementWithdrawResponse } & MatchTarget> {
+      const { actorId, pariwarId } = actorOf(request);
+      const statementEventId = (request.params as { statementEventId: string }).statementEventId.toLowerCase();
+      const { reason_code: reasonCode } = request.body as StatementWithdrawRequest;
+      const refuse = (reason: string, err: Error): never => {
+        emitAuthAudit(deps, request, 'admin_reconciliation.statement_withdraw_rejected', {
+          actorId, pariwarId, context: { statement_event_id: statementEventId, reason_code: reasonCode, reason },
+        });
+        throw err;
+      };
+      const actorDisplay = await getDisplayName(deps.pool, actorId);
+      if (actorDisplay === null) return refuse('display_name_missing', new AdminDisplayNameMissingError(actorId));
+
+      const now = deps.clock();
+      const scopeTx = await openScopeTx(deps, pariwarId);
+      let result: reconciliation.StatementWithdrawResult;
+      try {
+        result = await reconciliation.withdrawStatement(scopeTx.client, { pariwarId, statementEventId, reasonCode, actorId, now });
+      } catch (err) {
+        await closeScopeTx(scopeTx, false);
+        if (err instanceof poolDomain.PoolLifecycleAppendRetryExhaustedError) {
+          return refuse('stream_busy', new ConflictError('This drive is busy — reload and try again', 'reconciliation.statement_busy'));
+        }
+        throw err;
+      }
+      await closeScopeTx(scopeTx, result.outcome === 'withdrawn');
+      if (result.outcome === 'not_found') {
+        return refuse('not_found', new NotFoundError('No such statement', 'reconciliation.statement_not_found'));
+      }
+      if (result.outcome === 'refused') {
+        return refuse(result.reason, new ConflictError(WITHDRAW_REFUSALS[result.reason], `reconciliation.statement_${result.reason}`));
+      }
+      emitAuthAudit(deps, request, 'admin_reconciliation.statement_withdrawn', {
+        actorId, pariwarId, context: { statement_event_id: statementEventId, pool_id: result.poolId, reason_code: reasonCode },
+      });
+      void reply.status(201);
+      return {
+        body: { statement_event_id: statementEventId, pool_id: result.poolId, reason_code: reasonCode, withdrawn_at: now.toISOString(), actor_display: actorDisplay },
+        cycleId: result.cycleId,
+      };
+    },
+
+    /** Story 7.16 (AC3) — how many confirmed payments it would leave without a statement. ⛔ Which members. */
+    async getWithdrawal(request: FastifyRequest): Promise<StatementWithdrawalCount> {
+      const { actorId, pariwarId } = actorOf(request);
+      const { tx } = request.scopeTx!;
+      const statementEventId = (request.params as { statementEventId: string }).statementEventId.toLowerCase();
+      const statement = await reconciliation.findStoredStatement(tx, { pariwarId, statementEventId });
+      if (statement === null) throw new NotFoundError('No such statement', 'reconciliation.statement_not_found');
+      const { alertId, poolId } = statement;
+      const confirmed = await reconciliation.countConfirmationsLosingStatement(tx, { pariwarId, alertId, poolId, statementEventId, now: deps.clock() });
+      emitAuthAudit(deps, request, 'admin_reconciliation.statement_withdrawal_read', {
+        actorId, pariwarId, context: { statement_event_id: statementEventId, pool_id: poolId, confirmed_payments: confirmed },
+      });
+      return { confirmed_payments: confirmed };
     },
   };
 

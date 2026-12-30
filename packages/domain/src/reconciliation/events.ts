@@ -228,8 +228,8 @@ export type ReconciliationContributionRejectedPayload = z.infer<
  * fetched, its rows are saved, and every verdict of that pool is written. Or, with `empty`, its file was fetched and yielded no rows.
  * On the POOL stream, one per statement (a read with rows may follow an `empty` one).
  *
- * ⭐ WHY AN EVENT. An upload's `parsed: true` says only that the API could read the file, and saved bank rows cannot say it either (a
- * re-uploaded file adds none — `ON CONFLICT DO NOTHING`). A drive may be marked checked only once a statement uploaded after its close
+ * ⭐ WHY AN EVENT. An upload's `parsed: true` says only that the API could read the file, and saved bank rows cannot say it either (a file
+ * may have none, and rows are saved before every verdict is written). A drive may be marked checked only once a statement uploaded after its close
  * has been read, so "read" needs its own honest signal. Producer: the matcher worker, at the END of a run (`statement-read-write.ts`).
  *
  * ⛔ No member data. `.strict()`.
@@ -350,6 +350,30 @@ export const ReconciliationTranscriptionClosedPayloadSchema = z
   });
 export type ReconciliationTranscriptionClosedPayload = z.infer<typeof ReconciliationTranscriptionClosedPayloadSchema>;
 
+/**
+ * Why a person withdrew a statement (Story 7.16, DL6): another drive's; not from this family's account; read from a list with a wrong line. Fixed reasons,
+ * ⛔ free text: the log is permanent, and free text can carry names. Mirrored in `@twt/contracts`, pinned by its lockstep test.
+ */
+export const STATEMENT_WITHDRAW_REASON_CODES = ['other_drive', 'not_family_account', 'list_line_wrong'] as const;
+export const StatementWithdrawReasonCode = z.enum(STATEMENT_WITHDRAW_REASON_CODES);
+export type StatementWithdrawReasonCode = z.output<typeof StatementWithdrawReasonCode>;
+
+/**
+ * `reconciliation.statement-withdrawn` payload (Story 7.16, AC2) — a reviewer took back a statement that should not have been in this drive. On the POOL
+ * stream; `actor_id` is the person. From here on it counts for nothing and none of its lines is matched, but its saved lines STAY: they say what a
+ * confirmation rested on. ⛔ Undo: the file is added again, as a new statement. ⛔ It takes no confirmation back (ADR-0035). ⛔ Setting aside, which is for a
+ * file that FAILED. `.strict()`.
+ */
+export const ReconciliationStatementWithdrawnPayloadSchema = z
+  .object({
+    poolId: z.string().uuid(),
+    statementEventId: z.string().uuid(),
+    reasonCode: StatementWithdrawReasonCode,
+    withdrawnAt: z.string().datetime(),
+  })
+  .strict();
+export type ReconciliationStatementWithdrawnPayload = z.infer<typeof ReconciliationStatementWithdrawnPayloadSchema>;
+
 // ── The reconciliation-event vocabulary + the type→schema map (single source) ─────────────────────────
 
 export const RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE = 'reconciliation.statement-uploaded' as const;
@@ -375,6 +399,8 @@ export const RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE = 'reconciliation.sta
 export const RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE = 'reconciliation.statement-transcribed' as const;
 /** Story 7.17 (AC9) — a reviewer closed a request to staff without a list. */
 export const RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE = 'reconciliation.transcription-closed' as const;
+/** Story 7.16 (AC2) — a reviewer withdrew a statement. */
+export const RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE = 'reconciliation.statement-withdrawn' as const;
 
 export const RECONCILIATION_EVENT_TYPES = [
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
@@ -387,6 +413,7 @@ export const RECONCILIATION_EVENT_TYPES = [
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
   RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE,
   RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE,
 ] as const;
 
 /** The dotted `reconciliation.*` event-type literal union (Story 9.3 lands the first two). */
@@ -410,4 +437,5 @@ export const RECONCILIATION_EVENT_PAYLOAD_SCHEMAS = {
   [RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE]: ReconciliationStatementSetAsidePayloadSchema,
   [RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE]: ReconciliationStatementTranscribedPayloadSchema,
   [RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE]: ReconciliationTranscriptionClosedPayloadSchema,
+  [RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE]: ReconciliationStatementWithdrawnPayloadSchema,
 } as const satisfies Record<ReconciliationEventType, z.ZodTypeAny>;

@@ -48,6 +48,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db.js';
 import type { AlertId, MemberId, PariwarId, PoolId } from '../ids/index.js';
 import { RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE } from '../reconciliation/events.js';
+import { findWithdrawnLines } from '../reconciliation/withdrawn-lines-read.js';
 import { alerts, type AlertLifecycleState } from '../schema/alerts.js';
 import { eventsLog } from '../schema/events_log.js';
 import {
@@ -159,6 +160,23 @@ export interface MemberContributionHistoryEntry {
   readonly status: ContributionStatus;
 }
 
+/** The statement line a mismatch names; `null` on any other event, whose payload holds its line elsewhere. */
+const MISMATCH_LINE_ID = sql<string | null>`${eventsLog.payload} ->> 'bankStatementEntryId'`;
+
+/**
+ * Does this mismatch still count (Story 7.16, AC6)? Not when the line it names is in a statement that has been WITHDRAWN: the statement should never have been
+ * there, so the member reads what they read before it. Asked only when there is a mismatch at all. ⭐ For every reader below: they must agree.
+ */
+async function mismatchesThatCount(
+  db: Db,
+  pariwarId: PariwarId,
+  rows: readonly { readonly eventType: string; readonly mismatchLineId: string | null }[],
+): Promise<(row: { readonly mismatchLineId: string | null }) => boolean> {
+  const lineIds = rows.flatMap((r) => (r.eventType === CONTRIBUTION_MISMATCH_EVENT_TYPE ? [r.mismatchLineId] : []));
+  const withdrawn = await findWithdrawnLines(db, { pariwarId, lineIds });
+  return (row) => !withdrawn.has(row.mismatchLineId ?? '');
+}
+
 /** A raw attested-contribution row before status derivation (internal). */
 interface RawAttestedRow {
   readonly contributionId: string;
@@ -212,6 +230,7 @@ export async function getMemberAttestedContribution(
       eventType: eventsLog.eventType,
       eventId: eventsLog.eventId,
       reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
+      mismatchLineId: MISMATCH_LINE_ID,
     })
     .from(eventsLog)
     .where(
@@ -230,9 +249,10 @@ export async function getMemberAttestedContribution(
   const confirmedEventIds: string[] = [];
   const reversedConfirmedEventIds = new Set<string>();
   let mismatch = false;
+  const counts = await mismatchesThatCount(db, pariwarId, verdictRows);
   for (const v of verdictRows) {
     if (v.eventType === CONFIRMED_EVENT_TYPE) confirmedEventIds.push(v.eventId);
-    else if (v.eventType === CONTRIBUTION_MISMATCH_EVENT_TYPE) mismatch = true;
+    else if (v.eventType === CONTRIBUTION_MISMATCH_EVENT_TYPE) mismatch ||= counts(v);
     else if (typeof v.reversedConfirmedEventId === 'string' && v.reversedConfirmedEventId.length > 0) {
       reversedConfirmedEventIds.add(v.reversedConfirmedEventId);
     }
@@ -330,6 +350,7 @@ export async function listMemberContributionHistory(
       eventId: eventsLog.eventId,
       poolId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_POOL_KEY}`,
       reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
+      mismatchLineId: MISMATCH_LINE_ID,
     })
     .from(eventsLog)
     .where(
@@ -346,6 +367,7 @@ export async function listMemberContributionHistory(
     // Same defensive bound as query (1) — a pathological/corrupt event log must not produce an unbounded
     // verdict set. The reversedConfirmedEventId is globally unique, so the reversal set needs no pool key.
     .limit(500);
+  const counts = await mismatchesThatCount(db, pariwarId, verdictRows);
   for (const v of verdictRows) {
     if (v.eventType === RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE) {
       if (typeof v.reversedConfirmedEventId === 'string' && v.reversedConfirmedEventId.length > 0) {
@@ -358,7 +380,7 @@ export async function listMemberContributionHistory(
       const ids = confirmedEventIdsByPool.get(v.poolId);
       if (ids) ids.push(v.eventId);
       else confirmedEventIdsByPool.set(v.poolId, [v.eventId]);
-    } else if (v.eventType === CONTRIBUTION_MISMATCH_EVENT_TYPE) {
+    } else if (v.eventType === CONTRIBUTION_MISMATCH_EVENT_TYPE && counts(v)) {
       mismatchPoolIds.add(v.poolId);
     }
   }
@@ -495,6 +517,7 @@ export async function listPendingMatchMembersForPool(
       eventId: eventsLog.eventId,
       memberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
       reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
+      mismatchLineId: MISMATCH_LINE_ID,
     })
     .from(eventsLog)
     .where(
@@ -513,6 +536,7 @@ export async function listPendingMatchMembersForPool(
   const confirmedEventIdsByMember = new Map<string, string[]>();
   const reversedConfirmedEventIds = new Set<string>();
   const mismatchMemberIds = new Set<string>();
+  const counts = await mismatchesThatCount(db, pariwarId, verdictRows);
   for (const v of verdictRows) {
     if (v.eventType === RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE) {
       if (typeof v.reversedConfirmedEventId === 'string' && v.reversedConfirmedEventId.length > 0) {
@@ -525,7 +549,7 @@ export async function listPendingMatchMembersForPool(
       const ids = confirmedEventIdsByMember.get(v.memberId);
       if (ids) ids.push(v.eventId);
       else confirmedEventIdsByMember.set(v.memberId, [v.eventId]);
-    } else {
+    } else if (counts(v)) {
       mismatchMemberIds.add(v.memberId);
     }
   }

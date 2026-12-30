@@ -27,6 +27,7 @@ import { bindScopedDb } from '../db.js';
 import type { AlertId, PariwarId, PoolId } from '../ids/index.js';
 import { pools } from '../schema/pools.js';
 import { hasConfirmedContribution } from './matcher-reads.js';
+import { findWithdrawnLines } from './withdrawn-lines-read.js';
 
 /** Take the alert's payment-decision lock for the rest of the caller's transaction. ⭐ Read what decides the write AFTER this. */
 export async function lockPaymentDecisions(client: pg.PoolClient, alertId: AlertId): Promise<void> {
@@ -47,18 +48,33 @@ export class PaymentAlreadyConfirmedError extends Error {
   }
 }
 
-/** May the matcher write its verdict? `pool_settled`: the drive is finished (DL12). `already_confirmed`: never a second verdict on it. */
-export type MatcherVerdictClaim = 'write' | 'pool_settled' | 'already_confirmed';
+/**
+ * The deposit is a line of a statement that has been WITHDRAWN since it was picked (Story 7.16, AC7): by the matcher when its run began, or by a trustee when
+ * the page was opened. Nothing was written. ⛔ The line and the member are ⛔ in the message: it reaches logs.
+ */
+export class DepositWithdrawnError extends Error {
+  constructor(readonly alertId: AlertId) {
+    super(`[payment-decision] the deposit is in a statement that has been withdrawn (alert ${alertId})`);
+    this.name = 'DepositWithdrawnError';
+  }
+}
+
+/**
+ * May the matcher write its verdict? `pool_settled`: the drive is finished (DL12). `already_confirmed`: never a second verdict on it. `statement_withdrawn`:
+ * the line it rests on is in a withdrawn statement (Story 7.16) — ⛔ final: the next run decides afresh, without that line.
+ */
+export type MatcherVerdictClaim = 'write' | 'pool_settled' | 'already_confirmed' | 'statement_withdrawn';
 
 /**
  * The matcher's last question before it writes: takes the lock, then reads the drive and the member's payment AGAIN. A run reads its
  * pools before it fetches files, and the drive can settle meanwhile. ⛔ For a trustee's decision: that one may follow settling (DL12).
+ * `lineId`: the line the verdict rests on. ⚠ `poolId` is the MEMBER's drive, and a `wrong_pool` line is in another one: its statement is asked in its own.
  *
  * @throws Error when the pool does not exist in this Pariwar.
  */
 export async function claimMatcherVerdict(
   client: pg.PoolClient,
-  input: { readonly pariwarId: PariwarId; readonly alertId: AlertId; readonly poolId: PoolId; readonly memberId: string },
+  input: { readonly pariwarId: PariwarId; readonly alertId: AlertId; readonly poolId: PoolId; readonly memberId: string; readonly lineId: string },
 ): Promise<MatcherVerdictClaim> {
   await lockPaymentDecisions(client, input.alertId);
   const db = bindScopedDb(client);
@@ -68,5 +84,6 @@ export async function claimMatcherVerdict(
     .where(and(eq(pools.pariwarId, input.pariwarId), eq(pools.poolId, input.poolId)));
   if (!pool) throw new Error(`[claimMatcherVerdict] no pool ${input.poolId} in this Pariwar`);
   if (pool.state === 'settled') return 'pool_settled';
-  return (await hasConfirmedContribution(db, input)) ? 'already_confirmed' : 'write';
+  if (await hasConfirmedContribution(db, input)) return 'already_confirmed';
+  return (await findWithdrawnLines(db, { pariwarId: input.pariwarId, lineIds: [input.lineId] })).size > 0 ? 'statement_withdrawn' : 'write';
 }

@@ -251,6 +251,9 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
         banks_read_since_close: detail.banksReadSinceClose === null ? null : [...detail.banksReadSinceClose],
         // Story 7.17 (AC8) — which days a statement read from a list covers.
         hand_read_statements: detail.handReadStatements.map((s) => ({ bank_code: s.bankCode, covers_from: s.coversFrom, covers_to: s.coversTo, starts_late: s.startsLate })),
+        // Story 7.16 (AC9) — which statements were withdrawn from this drive, and whether its statement from after the close has been read.
+        withdrawn_statements: detail.withdrawnStatements.map((w) => ({ at: w.at.toISOString(), reason_code: reconciliation.StatementWithdrawReasonCode.parse(w.reasonCode) })),
+        statements_checked: detail.statementsChecked,
       };
     },
 
@@ -304,6 +307,10 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
       }
       const line = detail.bankEntries.find((e) => e.entryId === body.bank_statement_entry_id);
       if (line === undefined) {
+        // Story 7.16 (AC7) — the ordinary late press: the page was opened before the statement was withdrawn, and the line has left the list since.
+        const lineIds = [body.bank_statement_entry_id.toLowerCase()];
+        const withdrawnFrom = (await reconciliation.findWithdrawnLines(request.scopeTx!.tx, { pariwarId: ctx.pariwarId, lineIds })).get(lineIds[0]!);
+        if (withdrawnFrom === detail.poolId) auditedReject(request, ctx, caseKey, 'confirm', body.reason_code, depositWithdrawn());
         auditedReject(
           request,
           ctx,
@@ -612,6 +619,11 @@ function noOpenCase(): ConflictError {
   return new ConflictError('There is no open case for this member in this drive', 'reconciliation_review.no_open_case');
 }
 
+/** Story 7.16 (AC7) — the same answer for a press after the withdrawal and for one that ran beside it. */
+function depositWithdrawn(): ConflictError {
+  return new ConflictError('That deposit is in a statement that has been withdrawn. Reload and choose again.', 'reconciliation_review.statement_withdrawn');
+}
+
 function actionResponse(
   caseKey: string,
   outcome: ReconciliationActionResponse['outcome'],
@@ -632,11 +644,12 @@ function actionResponse(
   };
 }
 
-/** Map a domain write error (a busy stream, a deposit already used) to a dignified 409; rethrow the rest. */
+/** Map a domain write error (a busy stream, a deposit already used or withdrawn) to a dignified 409; rethrow the rest. */
 function translateWriteError(err: unknown): never {
   if (err instanceof reconciliation.ReconciliationReviewAppendRetryExhaustedError) {
     throw new ConflictError('This case is busy — reload and try again', 'reconciliation_review.stream_busy');
   }
+  if (err instanceof reconciliation.DepositWithdrawnError) throw depositWithdrawn();
   // Story 7.12 (DL11) — one deposit confirms one member in a cycle, for a trustee too. If the other one is the mistake, it is reversed first.
   if (err instanceof reconciliation.PaymentAlreadyConfirmedError) {
     throw new ConflictError(

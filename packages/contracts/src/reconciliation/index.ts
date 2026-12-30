@@ -20,6 +20,8 @@ export * from './self-verify-screenshot-storage.js';
 export * from './reconciliation-review.js';
 // Story 7.14 — why a person set a statement aside (three fixed codes, in lockstep with @twt/domain).
 export * from './statement-set-aside.js';
+// Story 7.16 — a reviewer withdraws a statement that should not have been in the drive (three fixed codes, in lockstep with @twt/domain).
+export * from './statement-withdraw.js';
 // Story 7.14 — the Bank statements page: the drives with their statements, and setting one aside.
 export * from './statement-drives.js';
 // Story 7.17 — a list that staff add for a statement the system could not read: opening the file, the list, the second person, closing the request.

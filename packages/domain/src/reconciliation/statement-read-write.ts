@@ -4,6 +4,7 @@
 //   · `appendStatementReadFailed` — the matcher: "I tried it and could not read it", at most once per Indian day;
 //   · `setStatementAside`         — a PERSON: "it keeps failing; it no longer holds the drive".
 // And, beside them, `persistStatementEntriesUnlessSetAside`: the matcher saves a file's ROWS only while nobody has set that file aside.
+// ⛔ None of them does anything to a statement that a reviewer has WITHDRAWN (Story 7.16, `statement-withdraw-write.ts`): each asks.
 //
 // ── Kept OUT of matcher-write.ts (the 9.4 monotonic-invariant fence) ─────────────────────────────
 // matcher-write.ts exports EXACTLY the two verdict emitters, and a structural test pins that. These are ⛔ verdicts: they say nothing
@@ -49,6 +50,7 @@ import {
   statementStatus,
   type StatementFacts,
 } from './settlement-read.js';
+import { listWithdrawnStatements } from './withdrawn-lines-read.js';
 
 /** The stream's head, then what has happened to this ONE statement — in that order (see the header). For the writers of this folder. */
 export async function readStatementOnStream(
@@ -85,7 +87,7 @@ function assertSamePool(payloadPoolId: string, poolId: PoolId): void {
 /**
  * Append `reconciliation.statement-read` on the pool stream, once per statement. Returns `false` when the statement already has one
  * (re-checked on every attempt) — except that a read WITH rows may follow an `empty` one — or when a person has SET IT ASIDE (Story 7.14,
- * AC5). ⛔ The caller calls this ONLY at the end of a run that saved the statement's rows and wrote, or found, every verdict of its pool;
+ * AC5) or WITHDRAWN it (Story 7.16). ⛔ The caller calls this ONLY at the end of a run that saved the statement's rows and wrote, or found, every verdict of its pool;
  * or, `empty`, for a file that yielded no rows.
  */
 export async function appendStatementRead(
@@ -99,7 +101,7 @@ export async function appendStatementRead(
   return withStreamVersionRetry(client, input.poolId, async () => {
     const { head, facts } = await readStatementOnStream(db, { ...input, statementEventId: id });
     // A read WITH rows may follow an `empty` one (a later parser saw them); nothing follows a read with rows.
-    if (facts.read.setAside.has(id) || facts.read.withRows.has(id) || (payload.empty && facts.read.empty.has(id))) return false;
+    if (facts.read.withdrawn.has(id) || facts.read.setAside.has(id) || facts.read.withRows.has(id) || (payload.empty && facts.read.empty.has(id))) return false;
     await db.insert(eventsLog).values({
       streamId: input.poolId,
       eventType: RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
@@ -115,7 +117,7 @@ export async function appendStatementRead(
 /**
  * Append `reconciliation.statement-read-failed` (Story 7.14, AC3): the matcher tried this statement and could not fetch, parse or save it.
  * Returns `false`, writing nothing, when it already has a failure on the same INDIAN day (of `failedAt`, ⛔ `occurred_at`), or has been
- * read or set aside meanwhile. Asked again on every attempt.
+ * read, set aside or withdrawn meanwhile. Asked again on every attempt.
  */
 export async function appendStatementReadFailed(
   client: pg.PoolClient,
@@ -128,7 +130,7 @@ export async function appendStatementReadFailed(
   const day = istDateOf(new Date(payload.failedAt));
   return withStreamVersionRetry(client, input.poolId, async () => {
     const { head, facts } = await readStatementOnStream(db, { ...input, statementEventId: id });
-    if (facts.read.setAside.has(id) || facts.read.withRows.has(id) || facts.read.empty.has(id)) return false;
+    if (facts.read.withdrawn.has(id) || facts.read.setAside.has(id) || facts.read.withRows.has(id) || facts.read.empty.has(id)) return false;
     if ((facts.failures.get(id) ?? []).some((at) => istDateOf(at) === day)) return false;
     await db.insert(eventsLog).values({
       streamId: input.poolId,
@@ -143,10 +145,10 @@ export async function appendStatementReadFailed(
 }
 
 /**
- * Save one statement's rows, UNLESS a person has set it aside: `null`, and nothing saved (Story 7.14, code review P1). The matcher reads the
- * set-aside list once, when its run starts, so it asks again here, under the lock {@link setStatementAside} decides under, in the save's OWN
+ * Save one statement's rows, UNLESS a person has set it aside or withdrawn it (Story 7.16, AC7): `null`, and nothing saved (Story 7.14, code review P1). The matcher reads the
+ * two lists once, when its run starts, so it asks again here, under the lock {@link setStatementAside} decides under, in the save's OWN
  * transaction. Whoever is first wins: a set-aside first, and the rows are never saved; the rows first, and the set-aside is refused
- * `rows_saved`.
+ * `rows_saved`. A withdrawal may follow the rows: they stay, and nobody matches them.
  */
 export async function persistStatementEntriesUnlessSetAside(
   client: pg.PoolClient,
@@ -162,11 +164,12 @@ export async function persistStatementEntriesUnlessSetAside(
   const db = bindScopedDb(client);
   const setAside = await listSetAsideStatementEventIds(db, { pariwarId: input.pariwarId, poolIds: [input.poolId] });
   if (setAside.has(input.statementEventId)) return null;
+  if ((await listWithdrawnStatements(db, { pariwarId: input.pariwarId, poolIds: [input.poolId] })).has(input.statementEventId)) return null;
   return persistStatementEntries(db, input.rows);
 }
 
 /** Why a statement cannot be set aside. */
-export type StatementSetAsideRefusal = 'already_set_aside' | 'already_read' | 'drive_settled' | 'rows_saved' | 'not_failed';
+export type StatementSetAsideRefusal = 'already_set_aside' | 'withdrawn' | 'already_read' | 'drive_settled' | 'rows_saved' | 'not_failed';
 
 export type StatementSetAsideResult =
   | { readonly outcome: 'set_aside'; readonly poolId: PoolId }
@@ -215,6 +218,7 @@ export async function setStatementAside(
     const refused = (reason: StatementSetAsideRefusal): StatementSetAsideResult => ({ outcome: 'refused', poolId, reason });
     // First, so that a lost answer asked again hears "already set aside", even if the drive has settled on it since.
     if (facts.read.setAside.has(statementEventId)) return refused('already_set_aside');
+    if (facts.read.withdrawn.has(statementEventId)) return refused('withdrawn');
     if (facts.read.withRows.has(statementEventId) || facts.read.empty.has(statementEventId)) return refused('already_read');
     const [pool] = await db
       .select({ state: pools.currentState })

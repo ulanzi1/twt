@@ -207,8 +207,8 @@ describe('Task 2 — mapParsedEntriesToRows', () => {
       [entry],
     );
     expect(row).toMatchObject({
-      // Story 7.14 (AC8) — the saved id has the drive in it. A FROZEN vector: changing it would save every stored file's lines twice.
-      entryId: 'dd65744c-740b-5015-86ae-394c19672e00',
+      // Stories 7.14 (AC8), 7.16 (AC1) — the saved id has the drive and the statement in it. A FROZEN vector: changing it would save every stored file's lines twice.
+      entryId: '7c666261-b792-5040-ac80-09b0898ae539',
       poolId: '00000000-0000-4000-8000-0000000000a1',
       transactionIdUtr: '100000000001',
       amount: 100_000,
@@ -222,11 +222,13 @@ describe('Task 2 — mapParsedEntriesToRows', () => {
     expect(deriveListLineId('00000000-0000-4000-8000-000000000001' as never, '00000000-0000-4000-8000-000000000002', 0)).toBe('6ed79043-b54c-58bc-85da-8c28155ba03b');
   });
 
-  it('⭐ Story 7.14 (AC8) — the same line saved for two drives has two ids; for one drive, always the same one', () => {
-    const id = (poolId: string, entryId = entry.entry_id) => deriveStatementLineId(poolId as never, entryId);
+  it('⭐ Stories 7.14 (AC8), 7.16 (AC1) — the same line saved for two drives, or for two statements of one, has two ids; for one statement, always the same one', () => {
+    const id = (poolId: string, entryId = entry.entry_id, statementId = '00000000-0000-4000-8000-0000000000f6') => deriveStatementLineId(poolId as never, statementId, entryId);
     const [a, b] = ['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b2'];
     expect(id(a)).toBe(id(a));
     expect(id(a)).not.toBe(id(b));
+    expect(id(a)).not.toBe(id(a, entry.entry_id, '00000000-0000-4000-8000-0000000000f7'));
+    expect(id(a)).not.toBe('dd65744c-740b-5015-86ae-394c19672e00'); // what it was before the statement was in it
     expect(id(a)).not.toBe(id(a, '00000000-0000-4000-8000-0000000000d5'));
     expect(id(a)).not.toBe(entry.entry_id);
     expect(id(a)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);

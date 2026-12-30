@@ -351,7 +351,8 @@ describe('Story 14.6 — DL8 (ii): the back-prove inputs’ writers are exactly 
     expect(eventsWrites).toContain('packages/domain/src/member/project.ts#projectMemberState#insert:events_log');
     // Story 7.12's append site, reviewed 2026-12-26: it names six columns and ⛔ `occurredAt` — the database stamps it.
     expect(eventsWrites).toContain('packages/domain/src/reconciliation/statement-read-write.ts#appendStatementRead#insert:events_log');
-    expect(eventsWrites.length).toBe(29); // 24 at the pin + 7.12's one + 7.14's two (a failed and a set-aside statement) + 7.17's two (an accepted list, a closed request) — a new append site is reviewed for a supplied occurred_at here
+    expect(eventsWrites).toContain('packages/domain/src/reconciliation/statement-withdraw-write.ts#withdrawStatement#insert:events_log');
+    expect(eventsWrites.length).toBe(30); // 24 at the pin + 7.12's one + 7.14's two (a failed and a set-aside statement) + 7.17's two (an accepted list, a closed request) + 7.16's one (a withdrawn statement) — a new append site is reviewed for a supplied occurred_at here
   });
 });
 

@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, persistUnlessSetAsideMock, listEntriesForPoolsMock, claimMatcherVerdictMock, isAlertLiveMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, appendStatementReadFailedMock, listSetAsideMock, listTranscribedMock, listSavedMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
+const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, persistUnlessSetAsideMock, listEntriesForPoolsMock, claimMatcherVerdictMock, isAlertLiveMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, appendStatementReadFailedMock, listSetAsideMock, listWithdrawnMock, listTranscribedMock, listSavedMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
   vi.hoisted(() => ({
     withPariwarScopeMock: vi.fn(),
     getCycleAlertMock: vi.fn(),
@@ -32,6 +32,7 @@ const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolSta
     appendStatementReadMock: vi.fn(),
     appendStatementReadFailedMock: vi.fn(),
     listSetAsideMock: vi.fn(),
+    listWithdrawnMock: vi.fn(),
     listTranscribedMock: vi.fn(),
     listSavedMock: vi.fn(),
     createKeyedStoreMock: vi.fn(),
@@ -66,6 +67,7 @@ vi.mock('@twt/domain', async (importOriginal) => {
       appendStatementRead: appendStatementReadMock,
       appendStatementReadFailed: appendStatementReadFailedMock,
       listSetAsideStatementEventIds: listSetAsideMock,
+      listWithdrawnStatements: listWithdrawnMock,
       listTranscribedStatementEventIds: listTranscribedMock,
       listStatementsWithSavedRows: listSavedMock,
     },
@@ -147,6 +149,7 @@ beforeEach(() => {
   appendStatementReadMock.mockResolvedValue(true);
   appendStatementReadFailedMock.mockResolvedValue(true);
   listSetAsideMock.mockResolvedValue(new Set<string>());
+  listWithdrawnMock.mockResolvedValue(new Map<string, unknown>());
   listTranscribedMock.mockResolvedValue(new Set<string>());
   listSavedMock.mockResolvedValue(new Set<string>());
 });
@@ -566,6 +569,22 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
       }
     }
 
+    for (const kind of ['confirm', 'mismatch'] as const) {
+      it(`Story 7.16 (AC7) — ${kind}, its line's statement withdrawn meanwhile: nothing written or pushed, the claim is FREED, the statement stays unread, and no alarm`, async () => {
+        arrange(kind);
+        claimMatcherVerdictMock.mockResolvedValue('statement_withdrawn');
+        const push = vi.fn().mockResolvedValue(undefined);
+        const onAlarm = vi.fn();
+        const store = fakeStore();
+        createKeyedStoreMock.mockReturnValue(store);
+        const result = await runReconciliationMatch(baseDeps({ enqueueConfirmedNotify: push, enqueueMismatchNotify: push, onAlarm }), envelope());
+        expect(result).toMatchObject({ confirmed: 0, mismatched: 0, noop: 1, statementsRead: 0 });
+        expect(claimMatcherVerdictMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ lineId: 'e1' }));
+        for (const f of [appendConfirmedMock, appendMismatchMock, push, onAlarm, store.recordResult]) expect(f).not.toHaveBeenCalled();
+        expect(store.release).toHaveBeenCalledTimes(1);
+      });
+    }
+
     it('P2 — the UTR was confirmed for someone else meanwhile: no alarm, the claim is freed, the statement stays unread, later pools see the owner', async () => {
       listCyclePoolsMock.mockResolvedValue([
         { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001', currentState: 'closed' },
@@ -793,6 +812,16 @@ describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', (
   it('AC5 — a file SET ASIDE is never asked of storage, and never recorded as read', async () => {
     listPoolStatementUploadsMock.mockResolvedValue([up('aside')]);
     listSetAsideMock.mockResolvedValue(new Set(['aside']));
+    await runReconciliationMatch(deps(), envelope());
+    expect(getBytesMock).not.toHaveBeenCalled();
+    expect(readIds()).toEqual([]);
+  });
+
+  it('Story 7.16 (AC4) — a WITHDRAWN one is never asked of storage, and never recorded as read, though its rows are saved', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('fresh'), up('saved'), up('listed')]);
+    listWithdrawnMock.mockResolvedValue(new Map(['fresh', 'saved', 'listed'].map((id) => [id, {}])));
+    listSavedMock.mockResolvedValue(new Set(['saved']));
+    listTranscribedMock.mockResolvedValue(new Set(['listed']));
     await runReconciliationMatch(deps(), envelope());
     expect(getBytesMock).not.toHaveBeenCalled();
     expect(readIds()).toEqual([]);

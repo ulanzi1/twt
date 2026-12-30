@@ -6,16 +6,25 @@
 // this module is transport-free + parser-free — it maps the Story 9.2 `BankStatementEntry` shape to rows
 // and reads them back as the pure-matcher `MatcherEntry` projection.
 //
-// ── The saved id has the DRIVE in it (Story 7.14, AC8) ─────────────────────────────
-// A parser's `entry_id` says which line of which file, ⛔ which drive. Used as the primary key it left a file's lines with the FIRST drive
-// it was added to: adding the same file to the right drive saved nothing, though it still counted as read. So the saved id is derived from
-// the drive AND the parser's id ({@link deriveStatementLineId}). The parsers and their golden files are unchanged.
+// ── The saved id has the DRIVE and the STATEMENT in it (Story 7.14, AC8; Story 7.16, AC1) ─────────────────────────────
+// A parser's `entry_id` says which line of which file, ⛔ which drive and ⛔ which upload. Used as the primary key it left a file's lines with the
+// FIRST drive it was added to (7.14). With the drive alone in it, lines that two statements of one drive share were saved once, under the first: withdraw
+// that one, and the second had lost them; and the same file added again saved nothing at all, though it counted as read (7.16, F1 and F2). So the
+// saved id is derived from the drive, the statement's event id AND the parser's id ({@link deriveStatementLineId}): every statement has ALL its own
+// lines. The parsers and their golden files are unchanged.
+//
+// ── One deposit, several copies ─────────────────────────────────────────────
+// Families send a file every few days, each holding the earlier days again, so one deposit may be saved once per statement.
+// {@link listEntriesForPools} — the ONE reader of lines, for the matcher and for a trustee — gives it once.
 //
 // ── Idempotent on the deterministic entry_id (AC4) ────────────────────────────
-// `persistStatementEntries` is an `ON CONFLICT (entry_id) DO NOTHING` upsert. A re-parse of the same blob
+// `persistStatementEntries` is an `ON CONFLICT (entry_id) DO NOTHING` upsert. A re-parse of the same upload
 // reproduces identical `entry_id`s (Story 9.2 `deriveBankStatementEntryId`), so a re-run — a redelivered
-// cron/enqueue, an overlapping-statement re-upload — never duplicates a row. The entries are IMMUTABLE
+// cron/enqueue — never duplicates a row. ⚠ A second UPLOAD of the same file is another statement, and does add its rows. The entries are IMMUTABLE
 // derivations (no UPDATE path); the durable authority is the encrypted blob + the statement-uploaded event.
+//
+// ── A withdrawn statement's lines STAY (Story 7.16) ─────────────────────────────
+// No reader of deposits sees them, but `withdrawn-lines-read.ts` finds out through them what a confirmation or a mismatch rested on. ⛔ Never delete them.
 //
 // ── Minimal Tier-1-adjacent footprint (ADR-0034) ─────────────────────────────
 // The map deliberately DROPS the high-cardinality free-text PII the parser also produces (`sender_name`,
@@ -25,7 +34,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import { bankStatementEntryId, type BankStatementEntryId, type ClaimId, type PariwarId, type PoolId } from '../ids/index.js';
@@ -35,6 +44,7 @@ import {
   type BankStatementEntryInsertRow,
 } from '../schema/bank_statement_entries.js';
 import type { MatcherEntry } from './matcher.js';
+import { listWithdrawnStatements } from './withdrawn-lines-read.js';
 
 /** The provenance context a batch of parsed entries is persisted under (from the statement-uploaded event). */
 export interface StatementEntryProvenance {
@@ -55,9 +65,12 @@ export const LIST_LINE_NAMESPACE = 'b2a4c7d9-0717-5e3f-8c61-9f27d04a5b18';
 /** The reader's version on a line of a list: nobody's parser read it. */
 export const LIST_PARSER_VERSION = 'list@1';
 
-/** The id one parsed line is saved under for ONE drive: UUIDv5 over `<pool id>|<parser's entry id>`. Deterministic (Story 7.14, AC8). */
-export function deriveStatementLineId(poolId: PoolId, parsedEntryId: string): BankStatementEntryId {
-  return uuidV5(STATEMENT_LINE_NAMESPACE, `${poolId}|${parsedEntryId}`);
+/**
+ * The id one parsed line is saved under for ONE statement of ONE drive: UUIDv5 over `<pool id>|<statement event id>|<parser's entry id>`. Deterministic.
+ * ⭐ Until Story 7.16 the statement was not in it. The name has another shape now, so no id from before can come out again.
+ */
+export function deriveStatementLineId(poolId: PoolId, statementEventId: string, parsedEntryId: string): BankStatementEntryId {
+  return uuidV5(STATEMENT_LINE_NAMESPACE, `${poolId}|${statementEventId}|${parsedEntryId}`);
 }
 
 /** The id of one line of a list: from the drive, the statement and the line's place, for two lines may say the same (Story 7.17, AC6). */
@@ -87,7 +100,7 @@ export function mapParsedEntriesToRows(
   entries: readonly BankStatementEntry[],
 ): BankStatementEntryInsertRow[] {
   return entries.map((e) => ({
-    entryId: deriveStatementLineId(provenance.poolId, e.entry_id),
+    entryId: deriveStatementLineId(provenance.poolId, provenance.statementEventId, e.entry_id),
     pariwarId: provenance.pariwarId,
     poolId: provenance.poolId,
     statementEventId: provenance.statementEventId,
@@ -131,42 +144,43 @@ export async function persistStatementEntries(
 }
 
 /**
- * Load the persisted entries for a set of pools (the matcher's per-cycle candidate set), projected to the
- * pure-matcher `MatcherEntry` shape. The worker passes the WHOLE cycle's pool ids so wrong-pool detection
- * sees cross-pool deposits (AC6). Ordered by `entry_id` for a stable, replay-deterministic set (the matcher
- * re-sorts regardless, but a deterministic read keeps logs/debugging sane). Tenant-scoped (RLS + the explicit
- * `pariwar_id` predicate). No user-controlled `.limit()` (bounded by the cycle's uploaded statements).
+ * The deposits and other lines of a set of pools: the matcher's per-cycle candidate set, and a trustee's list for one drive. The worker passes the WHOLE
+ * cycle's pool ids so wrong-pool detection sees cross-pool deposits (AC6). Ordered by `entry_id` for a stable, replay-deterministic set (the matcher
+ * re-sorts regardless). Tenant-scoped (RLS + the explicit `pariwar_id` predicate). No user-controlled `.limit()` (bounded by the cycle's uploaded statements).
+ *
+ * ⛔ No line of a WITHDRAWN statement (Story 7.16, AC4). Left out BEFORE copies are merged: a copy in a good statement must survive.
+ *
+ * ⭐ One deposit ONCE (Story 7.16, AC1): of the lines of ONE drive with the same number, amount, day and type, the one saved FIRST. ⛔ The lowest id: ids are
+ * random, so the shown one would change when a copy arrives, and a page left open could no longer confirm it. A line with NO number is never merged: everybody
+ * pays the same amount, and two such lines may be two people. In SQL, so that the copies never reach Node.
  */
 export async function listEntriesForPools(
   db: Db,
   { pariwarId, poolIds }: { readonly pariwarId: PariwarId; readonly poolIds: readonly PoolId[] },
 ): Promise<MatcherEntry[]> {
   if (poolIds.length === 0) return [];
+  const withdrawn = [...(await listWithdrawnStatements(db, { pariwarId, poolIds })).keys()];
+  const e = bankStatementEntries;
+  const deposit = sql`COALESCE(NULLIF(${e.transactionIdUtr}, ''), ${e.entryId}::text)`;
+  const day = sql`left(${e.transactionDate}, 10)`;
   const rows = await db
-    .select({
-      entryId: bankStatementEntries.entryId,
-      poolId: bankStatementEntries.poolId,
-      transactionIdUtr: bankStatementEntries.transactionIdUtr,
-      amount: bankStatementEntries.amount,
-      transactionDate: bankStatementEntries.transactionDate,
-      senderVpa: bankStatementEntries.senderVpa,
-      entryType: bankStatementEntries.entryType,
+    .selectDistinctOn([e.poolId, deposit, e.amount, day, e.entryType], {
+      entryId: e.entryId,
+      poolId: e.poolId,
+      transactionIdUtr: e.transactionIdUtr,
+      amount: e.amount,
+      transactionDate: e.transactionDate,
+      senderVpa: e.senderVpa,
+      entryType: e.entryType,
     })
-    .from(bankStatementEntries)
+    .from(e)
     .where(
       and(
-        eq(bankStatementEntries.pariwarId, pariwarId),
-        inArray(bankStatementEntries.poolId, [...poolIds]),
+        eq(e.pariwarId, pariwarId),
+        inArray(e.poolId, [...poolIds]),
+        ...(withdrawn.length === 0 ? [] : [notInArray(e.statementEventId, withdrawn)]),
       ),
     )
-    .orderBy(bankStatementEntries.entryId);
-  return rows.map((r) => ({
-    entryId: r.entryId,
-    poolId: r.poolId,
-    transactionIdUtr: r.transactionIdUtr,
-    amount: r.amount,
-    transactionDate: r.transactionDate,
-    senderVpa: r.senderVpa,
-    entryType: r.entryType,
-  }));
+    .orderBy(e.poolId, deposit, e.amount, day, e.entryType, asc(e.createdAt), asc(e.entryId));
+  return rows.sort((a, b) => (a.entryId < b.entryId ? -1 : a.entryId > b.entryId ? 1 : 0));
 }

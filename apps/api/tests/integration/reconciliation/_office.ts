@@ -37,8 +37,19 @@ export async function officeWorker(app: TestApp, webauthn: FakeWebAuthnProvider,
     accept: (id: string, version: string, payload: Record<string, unknown> = {}) => post('statement_hand_check', id, `transcriptions/${version}/accept`, payload),
     sendBack: (id: string, version: string, reason = 'line_wrong') => post('statement_hand_check', id, `transcriptions/${version}/send-back`, { reason }),
     closeRequest: (id: string, payload: Record<string, unknown>) => post('statement_request_close', id, 'close-request', payload),
+    withdraw: (id: string, reason = 'other_drive') => post('statement_withdraw', id, 'withdraw', { reason_code: reason }),
+    withdrawal: (id: string) => client.inject({ method: 'GET', url: at(id, 'withdrawal') }),
+    queue: () => client.inject({ method: 'GET', url: `/api/v1/p/${pariwarId}/admin/reconciliation-review/queue?limit=200` }),
     drives: () => client.inject({ method: 'GET', url: `/api/v1/p/${pariwarId}/admin/reconciliation/drives` }),
     caseOf: (caseKey: string) => client.inject({ method: 'GET', url: `/api/v1/p/${pariwarId}/admin/reconciliation-review/cases/${encodeURIComponent(caseKey)}` }),
+    reverse: async (caseKey: string, confirmedEventId: string) => {
+      await confirm('reconciliation_review_reverse');
+      return client.inject({ method: 'POST', url: `/api/v1/p/${pariwarId}/admin/reconciliation-review/cases/${encodeURIComponent(caseKey)}/reverse`, payload: { reason_code: 'confirmed_in_error', rationale: 'Confirmed on another family’s statement', reversed_confirmed_event_id: confirmedEventId } });
+    },
+    confirmOn: async (caseKey: string, entryId: string) => {
+      await confirm('reconciliation_review_confirm');
+      return client.inject({ method: 'POST', url: `/api/v1/p/${pariwarId}/admin/reconciliation-review/cases/${encodeURIComponent(caseKey)}/confirm`, payload: { reason_code: 'statement_matched_manually', bank_statement_entry_id: entryId } });
+    },
     reject: async (caseKey: string) => {
       await confirm('reconciliation_review_reject');
       return client.inject({ method: 'POST', url: `/api/v1/p/${pariwarId}/admin/reconciliation-review/cases/${encodeURIComponent(caseKey)}/reject`, payload: { reason_code: 'no_statement_entry', rationale: 'No payment with this number in the bank’s statement' } });

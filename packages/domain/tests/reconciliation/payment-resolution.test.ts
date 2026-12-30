@@ -36,7 +36,7 @@ function stream(...steps: ('confirm' | 'reject' | `reverse:${string}` | 'mismatc
     reversedConfirmedEventId: step.startsWith('reverse:') ? step.slice(8) : null,
   }));
 }
-const stateOf = (events: PaymentEvent[]) => foldPaymentStates(events).get(paymentKey('P', 'M'));
+const stateOf = (events: PaymentEvent[], lost: Record<string, Date> = {}) => foldPaymentStates(events, new Map(Object.entries(lost))).get(paymentKey('P', 'M'));
 
 describe('foldPaymentStates', () => {
   const cases: [string, ReturnType<typeof stream>, string, boolean][] = [
@@ -73,13 +73,29 @@ describe('foldPaymentStates', () => {
   it('a reversal reaches only the payment whose confirmation it names', () => {
     const mine = stream('confirm');
     const theirs = stream('confirm', 'reverse:x').map((e) => ({ ...e, memberId: 'N', eventId: e.eventId === 'c1' ? 'x' : 'r', eventVersion: e.eventVersion + 10 }));
-    const states = foldPaymentStates([...mine, ...theirs]);
+    const states = foldPaymentStates([...mine, ...theirs], new Map());
     expect(states.get(paymentKey('P', 'M'))?.resolution).toBe('confirmed');
     expect(states.get(paymentKey('P', 'N'))?.resolution).toBe('reversed');
   });
 });
 
-const none = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), stopsBeforeClose: new Set<string>() };
+describe('Story 7.16 — a confirmation whose statement was withdrawn', () => {
+  const [early, late] = [new Date('2026-08-01T00:00:00Z'), new Date('2026-08-02T00:00:00Z')];
+  it('is not resolved, keeps its reversal target, and says since when', () => {
+    const state = stateOf(stream('confirm'), { c1: early });
+    expect(state).toMatchObject({ resolution: 'statement_withdrawn', liveConfirmedEventId: 'c1', statementWithdrawnAt: early });
+    expect(isPaymentResolved(state)).toBe(false);
+  });
+  it('one live confirmation that still has a statement is enough; a reversed one does not matter', () => {
+    expect(stateOf(stream('confirm', 'confirm'), { c1: early })).toMatchObject({ resolution: 'confirmed', statementWithdrawnAt: null });
+    expect(stateOf(stream('confirm', 'confirm'), { c1: early, c2: late })).toMatchObject({ resolution: 'statement_withdrawn', statementWithdrawnAt: late });
+    expect(stateOf(stream('confirm', 'reverse:c1'), { c1: early })).toMatchObject({ resolution: 'reversed', statementWithdrawnAt: null });
+    expect(stateOf(stream('confirm', 'reverse:c1', 'reject'), { c1: early })?.resolution).toBe('rejected');
+    expect(stateOf(stream('reject', 'confirm'), { c1: early })?.resolution).toBe('statement_withdrawn');
+  });
+});
+
+const none = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), stopsBeforeClose: new Set<string>(), withdrawn: new Set<string>() };
 
 describe('poolsWithLateStatementRead', () => {
   const closedAt = new Date('2026-07-30T18:00:00Z');
@@ -107,6 +123,15 @@ describe('poolsWithLateStatementRead', () => {
     expect([...got]).toEqual(['P2']);
   });
 
+  it('⭐ Story 7.16 — a WITHDRAWN one never counts, though it was read', () => {
+    const got = poolsWithLateStatementRead(
+      [upload('taken-back', 'P1', '2026-08-01T00:00:00Z'), upload('good', 'P2', '2026-08-01T00:00:00Z')],
+      { ...none, withRows: new Set(['taken-back', 'good']), withdrawn: new Set(['taken-back']) },
+      closedAt,
+    );
+    expect([...got]).toEqual(['P2']);
+  });
+
   it('⭐ Story 7.17 — one read from a list that stops before the last day never counts', () => {
     const got = poolsWithLateStatementRead(
       [upload('short', 'P1', '2026-08-01T00:00:00Z'), upload('whole', 'P2', '2026-08-01T00:00:00Z')],
@@ -119,10 +144,10 @@ describe('poolsWithLateStatementRead', () => {
 
 describe('poolsWithUnreadStatement (code review round 2)', () => {
   const upload = (statementEventId: string, poolId: string, readable = true) => ({ statementEventId, poolId, uploadedAt: new Date(0), readable });
-  it('holds a pool for any READABLE statement that is neither read, nor read as empty, nor set aside — whenever it was uploaded', () => {
+  it('holds a pool for any READABLE statement that is neither read, nor read as empty, nor set aside, nor withdrawn — whenever it was uploaded', () => {
     const got = poolsWithUnreadStatement(
-      [upload('read', 'P1'), upload('empty', 'P2'), upload('waiting', 'P3'), upload('transcribe', 'P4', false), upload('aside', 'P5')],
-      { withRows: new Set(['read']), empty: new Set(['empty']), setAside: new Set(['aside']), stopsBeforeClose: new Set() },
+      [upload('read', 'P1'), upload('empty', 'P2'), upload('waiting', 'P3'), upload('transcribe', 'P4', false), upload('aside', 'P5'), upload('withdrawn', 'P6')],
+      { withRows: new Set(['read']), empty: new Set(['empty']), setAside: new Set(['aside']), stopsBeforeClose: new Set(), withdrawn: new Set(['withdrawn']) },
     );
     expect([...got]).toEqual(['P3']);
   });
@@ -172,6 +197,17 @@ describe('one statement’s story: foldStatementFacts, statementStatus, missingS
     expect(statusIn([upload('s'), about('read', 's', { empty: 'true' }), about('read', 's')], 's')).toBe('read');
     expect(statusIn([upload('s'), ...failedTwice('s'), about('set-aside', 's')], 's')).toBe('set_aside');
     expect(statusIn([upload('s'), about('read', 's'), about('set-aside', 's')], 's')).toBe('set_aside');
+  });
+
+  it('⭐ Story 7.16 — `withdrawn` comes before every other, and holds nothing', () => {
+    const gone = (id: string) => ({ ...about('read', id), eventType: 'reconciliation.statement-withdrawn', reasonCode: 'other_drive', withdrawnAt: '2026-08-03T06:00:00.000Z' });
+    for (const before of [[], failedTwice('s'), [about('read', 's')], [about('read', 's', { empty: 'true' })]]) expect(statusIn([upload('s'), ...before, gone('s')], 's')).toBe('withdrawn');
+    expect(statusIn([upload('s', { parsed: 'false' }), gone('s')], 's')).toBe('withdrawn');
+    const facts = foldStatementFacts([upload('s'), gone('s')]);
+    expect(facts.withdrawals.get('s')).toEqual({ poolId: P, at: new Date('2026-08-03T06:00:00.000Z'), reasonCode: 'other_drive' });
+    expect(statementsWithFailedDays(foldStatementFacts([upload('s'), ...failedTwice('s'), gone('s')]))).toEqual([]);
+    expect(missing([upload('late'), about('read', 'late'), gone('late')])).toBe('after_close');
+    expect(missing([upload('late'), ...failedTwice('late'), gone('late')])).toBe('after_close');
   });
 
   it('F7 — a file whose rows are SAVED is waiting, never failed, whatever failed later', () => {

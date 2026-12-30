@@ -1,6 +1,6 @@
 # Runbook: adding a list for a bank statement the system could not read
 
-For the helpline, the finance officer and the Pariwar Admin. Story 7.17 (`2026-12-27-690`, `-691`, `2026-12-28-692`).
+For the helpline, the finance officer and the Pariwar Admin. Stories 7.17 (`2026-12-27-690`, `-691`, `2026-12-28-692`) and 7.16 (`2026-12-30-729`).
 
 A family sent its bank's own file, and the system could not be sure that it read it. The family was told: *"someone from our team will read it for you within a day or two."* Nobody types
 the statement in. A program on an office computer makes a list of the deposits, you add the list, and the system checks it against the bank's own file.
@@ -77,8 +77,12 @@ You are asked only when the system has a doubt, or when it cannot prove the file
 
 ## 3. Rollback procedure
 
-- **A list that waits:** the second person sends it back, and a new one is added.
-- **A list that was accepted:** ⛔ it cannot be taken back yet (row `7-16`). Tell the Pariwar Admin the same day which line is wrong. A member it concerns is decided by hand.
+- **A list that waits:** the second person sends it back, and a new one is added. The statement cannot be withdrawn while a list waits.
+- **A list that was accepted, and a line in it is wrong:** tell the finance officer or the Pariwar Admin the same day which line. They withdraw the whole statement, and the file is added again with a correct list. ⛔ One line alone cannot be changed.
+  1. **Bank statements** → the drive → the statement → **Withdraw this statement** → *Its list has a wrong line*.
+  2. The number of confirmed payments that rest on it may be large here. That is normal: the payments that the correct list shows will need no decision.
+  3. **Add the same file again**, and add the correct list.
+  4. Only a payment that the correct list does not show stays on the **Reconciliation review** list, as *Confirmed on a withdrawn statement*. The finance officer or the Pariwar Admin decides about it.
 - **A request that was closed:** not to be undone. Add the file again as a new statement.
 
 ## 4. Verification checks

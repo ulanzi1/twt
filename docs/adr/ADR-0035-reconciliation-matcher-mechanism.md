@@ -273,6 +273,19 @@ A file the system cannot prove is no longer skipped for ever. Staff add a list o
   Its lines match all the same. The first day is shown to the trustee and blocks nothing. ⚠ A statement the system reads by itself has no such test yet (row `7-18`).
 - **Requests are answered one by one:** by their own file's list, by a reviewer, or by a later statement as before; ⛔ a list with no deposits answers no other file's request.
 
+### Addendum (Story 7.16, 2026-12-30) — a statement that a reviewer withdraws
+
+Author-commit, Decision [`2026-12-30-729`](../../.decision-log.md#decision-2026-12-30-729). Nothing the Panel ratified changes: ⛔ **the matcher still takes no confirmation back**, and neither does a withdrawal. This closes the *"Not repaired"* of the 7.14 addendum, by a person's act: nothing in a file says whose account it is, so the system still cannot find a wrong one by itself.
+
+- **One event on the pool stream.** `reconciliation.statement-withdrawn`, with one of three fixed reasons, by a reviewer (`reconciliation.review`), once per statement; ⛔ after the drive is Verified. From then on the statement holds nothing, counts for nothing, and gives no line to the matcher or to a trustee.
+  ⛔ It is not setting aside, which is for a file that failed. ⛔ Undo: the file is added again.
+- **The saved line id has the statement in it too.** `entry_id` is UUIDv5 over the pool id, the statement's event id and the parser's id. This replaces item 2 of the 7.14 addendum, under which lines that two statements of one drive share were saved once, under the first: withdraw that one and the other had lost them, and the same file added again saved nothing.
+  Every statement now has all its own lines. `listEntriesForPools` gives one deposit once: same drive, number, amount, day and type, the one saved first; a line with no number is never merged.
+- **A withdrawn statement's lines stay in the table.** Through them the system finds what had rested on the statement (`withdrawn-lines-read.ts`).
+- **A confirmed payment that no other statement of the drive shows** goes on the review list, reason `statement_withdrawn`, at once. It is not resolved, so the drive is not Verified; and nothing changes for the member until a trustee reverses it by the ratified path, or a statement that shows it is added. "Shows it": the same number and amount, as money in. A number that the member typed proves nothing.
+- **A mismatch on a withdrawn line stops counting** for every reader, and no longer silences the matcher. ⭐ Its statement is asked for in the LINE's own drive: a `wrong_pool` line is by definition not in the member's.
+- **Asked again under the payment-decision lock.** Before any verdict, and before a trustee's confirm, the line's statement is asked once more. The matcher then writes nothing, frees its claim, marks nothing of that drive as read, and the next run decides afresh.
+
 ## Governance principles
 
 ### Decision-support scope: what is automated, and what is never auto-resolved
@@ -415,6 +428,7 @@ resilience port are ratified as shipped.
 
 | Date | Change | Author | Notes |
 |---|---|---|---|
+| 2026-12-30 | Addendum (Story 7.16) | BigDev (Solo Builder) | A reviewer withdraws a statement; the statement in the saved line id; confirmed payments that lost their statement go to a trustee. Decision `2026-12-30-729`. |
 | 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | Lines from a list that staff added; the system's check; two events; the days covered. Decisions `2026-12-27-690`, `-691`, `2026-12-28-692` to `-694`. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The matcher reads with the upload's own inputs; the second proof; locked files. Decision `2026-12-27-681`. |
 | 2026-12-26 | Addendum (Story 7.14) | BigDev (Solo Builder) | Failed and set-aside files; the drive in the saved line id; own drive first; saved rows never refetched; a reading must prove itself. `.decision-log.md` Decisions `2026-12-26-659`, `2026-12-26-663`. |

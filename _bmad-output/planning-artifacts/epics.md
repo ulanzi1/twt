@@ -5248,7 +5248,7 @@ So that it does not stand in for the right family's statement, or confirm a paym
 
 **Given** a payment already confirmed on that statement
 **When** the statement is withdrawn
-**Then** the payment is not changed silently (who decides it again, and how, is settled by this story's create-story)
+**Then** the payment is not changed silently: it goes to a reviewer, who reverses it, or it needs no decision once another statement of the drive shows it (`2026-12-30-729`)
 
 ---
 

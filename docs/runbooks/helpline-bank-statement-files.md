@@ -1,6 +1,6 @@
 # Runbook: helping a family send its bank statement file
 
-For the helpline. Story 7.19 (DL9). The family's app says *"If you have only a passbook or a printed statement, please call us. We will help you get the file."* This page is that help.
+For the helpline, and for the finance officer and the Pariwar Admin where it says so. Stories 7.19 (DL9) and 7.16. The family's app says *"If you have only a passbook or a printed statement, please call us. We will help you get the file."* This page is that help.
 
 ## 1. Prerequisites
 
@@ -22,7 +22,7 @@ For the helpline. Story 7.19 (DL9). The family's app says *"If you have only a p
 4. **They have the file: they send it in the app.** *Share your bank statement* → *Choose a file to share*.
 5. **The app asks for a password.** Many banks lock the file. The bank's own e-mail or message says what the password is, often a part of the name with the date of birth or the mobile number. **The family types it in the app.**
    - ⛔ **Never ask for the password, and do not listen to it or write it down.** The app tells the family that our staff never ask for it.
-6. **They have the file but cannot use the app.** They send it to the Trust's official address, and you add it: **Bank statements** → the drive → **Add a bank statement**. Check the name and the drive on the confirm step: a file added to the wrong drive cannot be taken back yet.
+6. **They have the file but cannot use the app.** They send it to the Trust's official address, and you add it: **Bank statements** → the drive → **Add a bank statement**. Check the name and the drive on the confirm step: you cannot take a file back yourself. If it was the wrong drive, see section 3.
    - ⛔ **Only the official Trust address.** Never your own phone, e-mail or WhatsApp. ⚠ **No such address exists yet** (roster Row 81 (h)): until it does, staff cannot receive a family's file.
    - **Delete your copy** once the page shows the statement, and empty it from any downloads folder (`2026-12-27-686`).
    - A **locked** file opens for staff only when this drive already has its password, from an earlier file the family sent in the app. If the page says the file is locked, the family sends it in the app, or asks the branch for a file without a password. ⛔ Never ask for the password.
@@ -42,7 +42,20 @@ For the helpline. Story 7.19 (DL9). The family's app says *"If you have only a p
 ## 3. Rollback procedure
 
 - **A wrong file for the right drive:** nothing to undo. Send or add the right one; both are read.
-- **A file added to the wrong drive:** it cannot be taken back from the screen yet (row `7-16`). Tell the Pariwar Admin the same day, with the drive's code, before anyone decides about that drive's payments.
+- **A file added to the wrong drive, or one that is not from this family's account:** tell the finance officer or the Pariwar Admin **the same day**, with the drive's code and the time the file was added. They withdraw it (below). Then add the file to the right drive, and the right file to this one.
+
+### Withdrawing a statement (the finance officer, the Pariwar Admin)
+
+⛔ This cannot be undone. If it was the right statement after all, add the same file again: everything comes back by itself.
+
+1. **Bank statements** → the drive → the statement → **Withdraw this statement**.
+2. **Choose why:** *It belongs to another drive*, or *It is not from this family's account*. (*Its list has a wrong line* is for a list that staff added: `staff-bank-statement-list.md`.)
+3. **Read the number.** It says how many confirmed payments rest on this statement alone. For another family's file it is close to none. ⚠ **A large number means stop:** this may be the right file. Open it and look at whose account it is.
+4. Confirm with a fresh code.
+5. **Payments confirmed on it** go on the **Reconciliation review** list, as *Confirmed on a withdrawn statement*. Nothing has changed for those members yet. The case says whether to wait for the right statement. If the right one shows the payment, the case goes away. If not, **Reverse** it, and then confirm it on another deposit or reject it.
+6. **Make sure the right statement is added.** Until then the drive cannot be Verified.
+
+⛔ **Before you reject anyone in a drive, check that its statement is this family's.** Once a drive is Verified its statements can no longer change, and a member who was rejected on the wrong file has no way back (`2026-12-30-729` item 12).
 
 ## 4. Verification checks
 
@@ -51,6 +64,7 @@ On **Bank statements**, under the drive:
 - *Waiting to be read*, then *Read*: done.
 - *Waiting for staff*: the file arrived, and the system was not sure of its reading. The family has nothing to do; staff add a list (`staff-bank-statement-list.md`). An Excel or CSV file from the bank is quicker, if the family can get one.
 - *Cannot be read*: ask the family for a fresh copy.
+- *Withdrawn*: a reviewer took it back; the line says who, when and why. It counts for nothing.
 - A drive that has closed still needs **one statement added after it closed**. The page says so.
 
 ## 5. Contact escalation list

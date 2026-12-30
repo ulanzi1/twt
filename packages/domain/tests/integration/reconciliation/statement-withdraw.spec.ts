@@ -437,20 +437,22 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
     it('DL3 — backed only by the same number AND amount, as money in, in the SAME drive; a number the member typed is never backed', async () => {
       const d = await drives();
       const [utr, other] = ['710000000081', '710000000082'];
-      const [m, typed] = [d.member(d.a, utr), d.member(d.a, other)];
-      const s = await d.statement(d.a, [{ utr }, { utr: null }]);
+      const [m, typed, unusable] = [d.member(d.a, utr), d.member(d.a, other), d.member(d.a, '710000000083')];
+      const s = await d.statement(d.a, [{ utr }, { utr: null }, { utr: 'CHQ 000123' }]);
       await inTx((c) => m.confirm(c, s.line()));
       await inTx((c) => typed.confirm(c, s.line(1), true));
+      await inTx((c) => unusable.confirm(c, s.line(2), true)); // the line shows something, but no payment number
+      await d.statement(d.a, [{ utr: 'CHQ 000123' }]); // … and so does another: that proves nothing
       await d.statement(d.b, [{ utr }]); // another drive's
       await d.statement(d.a, [{ utr, amount: 60_000 }]); // another amount
       await d.statement(d.a, [{ utr, type: 'reversal' }]); // not money in
       await d.statement(d.a, [{ utr: other }]); // the number the member TYPED, not the deposit's
-      expect(await d.count(d.a, s.id)).toBe(2);
+      expect(await d.count(d.a, s.id)).toBe(3);
       const copy = await d.statement(d.a, [{ utr, date: '2026-07-21' }]); // the bank may print another day
-      expect(await d.count(d.a, s.id)).toBe(1);
+      expect(await d.count(d.a, s.id)).toBe(2);
       await inTx((c) => withdraw(c, s.id));
       expect(await d.rowOf(m.key)).toBeUndefined();
-      expect(await d.rowOf(typed.key)).toMatchObject({ mismatchReason: 'statement_withdrawn' });
+      for (const { key } of [typed, unusable]) expect(await d.rowOf(key)).toMatchObject({ mismatchReason: 'statement_withdrawn' });
       expect(await d.count(d.a, copy.id)).toBe(1); // ⭐ two withdrawals: only the copy still backs the first member
     });
 

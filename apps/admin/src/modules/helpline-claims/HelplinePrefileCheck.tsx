@@ -14,6 +14,13 @@ import { usePrefileCheck } from '../../api/hooks.js';
 import { CallerCode, ReadAloud } from './CallerCode.js';
 import { familyLine, resolveEn } from './i18n-en.js';
 
+/** Why the check did not answer. */
+function failure(err: unknown): string {
+  if (!(err instanceof ApiError)) return 'helpline.code.checkFailed';
+  if (err.status === 429) return 'helpline.prefile.tooMany';
+  return err.code === HELPLINE_CODE_DATE_IN_FUTURE ? 'helpline.prefile.future' : 'helpline.code.checkFailed';
+}
+
 const PROBLEM_LINE: Readonly<Record<PrefileProblem, string>> = {
   joining_fee: 'prefile_helpline.joining_fee',
   joining_wait: 'prefile_helpline.joining_wait',
@@ -64,15 +71,19 @@ export function HelplinePrefileCheck({ pariwarId, memberId, memberName }: { pari
       const answer = await calls.check(day);
       if (run.current === mine) setChecked({ run: mine, date: day, needsChecking: answer.needs_checking, codeUseful: answer.code_useful });
     } catch (err) {
-      if (run.current === mine) setError(resolveEn(err instanceof ApiError && err.code === HELPLINE_CODE_DATE_IN_FUTURE ? 'helpline.prefile.future' : 'helpline.code.checkFailed'));
+      if (run.current === mine) setError(resolveEn(failure(err)));
     } finally {
       if (run.current === mine) setBusy(false);
     }
   }
 
+  // A result with a line to read is ⛔ asked again for the same date: asking takes the line away (with any code box, and the code the caller holds), and each
+  // ask counts against the member's limit.
+  const onScreen = checked !== null && checked.needsChecking;
+
   const onSubmit = (e: FormEvent): void => {
     e.preventDefault();
-    if (date !== '' && !busy) void check(date);
+    if (date !== '' && !busy && !onScreen) void check(date);
   };
 
   return (
@@ -92,7 +103,7 @@ export function HelplinePrefileCheck({ pariwarId, memberId, memberName }: { pari
           }}
           data-testid="helpline-prefile-date"
         />
-        <button type="submit" className="rounded border px-3 py-1 aria-disabled:opacity-50" aria-disabled={date === '' || busy} data-testid="helpline-prefile-check">
+        <button type="submit" className="rounded border px-3 py-1 aria-disabled:opacity-50" aria-disabled={date === '' || busy || onScreen} data-testid="helpline-prefile-check">
           {resolveEn(busy ? 'helpline.code.checking' : 'helpline.prefile.check')}
         </button>
       </form>
@@ -101,13 +112,19 @@ export function HelplinePrefileCheck({ pariwarId, memberId, memberName }: { pari
           {error}
         </p>
       ) : null}
-      {checked !== null ? (
-        <>
-          <p role="status" data-testid="helpline-prefile-result">
+      {/* ⭐ ALWAYS in the page, so the result is spoken. */}
+      <p role="status" className={checked === null ? 'sr-only' : undefined}>
+        {checked !== null ? (
+          <span data-testid="helpline-prefile-result">
             {resolveEn('helpline.prefile.checked', { date: inWords(checked.date) })}
             {checked.needsChecking ? null : ` ${resolveEn('helpline.prefile.nothing')}`}
-          </p>
-          {checked.needsChecking ? <ReadAloud lines={[familyLine('prefile_helpline.general')]} testId="helpline-prefile-general" /> : null}
+          </span>
+        ) : null}
+      </p>
+      {checked !== null ? (
+        <>
+          {/* The line to read out: move there, as a correct code does. */}
+          {checked.needsChecking ? <ReadAloud lines={[familyLine('prefile_helpline.general')]} testId="helpline-prefile-general" focus /> : null}
           {told !== null && memberName !== null ? (
             <ReadAloud lines={[familyLine(PROBLEM_LINE[told], { member: memberName }), familyLine('prefile_helpline.always')]} testId="helpline-prefile-told" focus />
           ) : null}

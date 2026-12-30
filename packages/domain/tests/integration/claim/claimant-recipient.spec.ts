@@ -164,7 +164,7 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the claimant now on file (live DB)
 describe.skipIf(!hasDatabase)('Story 6.41 — the nominee before filing (live DB)', { timeout: 60_000 }, () => {
   setupLiveDb();
 
-  it('the newest rank-1 version, number and `who` from ONE row; ⭐ declared again ⇒ another `who`', async () => {
+  it('the declared nominee’s number, `who` the newest rank-1 version; ⭐ declared again ⇒ another `who`', async () => {
     const { client, tx } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const mid = randomUUID();
@@ -175,6 +175,26 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the nominee before filing (live DB
     const two = await versionsOf(mid);
     expect(two.get('1:2')).not.toBe(one.get('1:1'));
     expect(await prefile(mid)).toEqual({ who: two.get('1:2'), mobileCiphertext: 'enc:v1:again' });
+  });
+
+  it('⭐ an OLDER declaration’s entry corrected after a later one: the number stays the app’s own, `who` is the newest version', async () => {
+    const { client, tx } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    const mid = randomUUID();
+    await seedNomineeDeclaration(tx, PARIWAR_A, mid, { nominees: [{}] });
+    await seedNomineeDeclaration(tx, PARIWAR_A, mid, { nominees: [{ mobileCiphertext: 'enc:v1:again' }], declaredAt: LATER });
+    const older = (await versionsOf(mid)).get('1:1')!;
+    const [entry] = await tx.select().from(schema.memberNomineeVersions).where(eq(schema.memberNomineeVersions.versionId, older as never));
+    // What `nominee-correction-persist.ts` writes for a version that is ⛔ the head: the next number, and `member_nominees` untouched.
+    const [fixed] = await tx
+      .insert(schema.memberNomineeVersions)
+      .values({
+        memberId: entry!.memberId, pariwarId: A, rank: 1, versionNo: 3, declarationId: randomUUID(), kind: 'declared', source: 'correction',
+        nameCiphertext: 'enc:v1:older-fixed', relationship: entry!.relationship, mobileCiphertext: 'enc:v1:older-number', addressCiphertext: null, splitPct: entry!.splitPct,
+        recordedAt: new Date(), effectiveAt: entry!.effectiveAt, correctsVersionId: entry!.versionId,
+      })
+      .returning();
+    expect(await prefile(mid)).toEqual({ who: fixed!.versionId, mobileCiphertext: 'enc:v1:again' });
   });
 
   it('⛔ version at all ⇒ the declared nominee, `who` = `latest`; ⛔ nominee ⇒ nobody', async () => {

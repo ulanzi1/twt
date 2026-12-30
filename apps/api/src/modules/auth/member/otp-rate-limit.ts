@@ -35,10 +35,12 @@ const GLOBAL_CAP_MULTIPLIER = 200;
  * `otpPerPhoneMax` per `otpPerPhoneWindowMs`; an independent global budget (the
  * `__global__` row) is the bulk-attack tripwire. Both increment atomically via the
  * Postgres bucket table (correct across concurrent requests + replicas).
+ * `countGlobal: false` — a route that sends nothing and checks no code must ⛔ spend the budget every login shares.
  */
 function makeOtpSendThrottle(
   deps: AppDeps,
   keyOf: (request: FastifyRequest) => string,
+  { countGlobal = true }: { readonly countGlobal?: boolean } = {},
 ): preHandlerHookHandler {
   const windowMs = deps.config.otpPerPhoneWindowMs;
   const perPhoneMax = deps.config.otpPerPhoneMax;
@@ -66,18 +68,20 @@ function makeOtpSendThrottle(
            RETURNING count`,
         [phoneKey, bucket, expiresAt],
       ),
-      deps.pool.query<{ count: number }>(
-        `INSERT INTO otp_rate_buckets (phone_key, bucket_epoch, count, expires_at)
-           VALUES ($1, $2, 1, $3)
-           ON CONFLICT (phone_key, bucket_epoch) DO UPDATE
-             SET count = otp_rate_buckets.count + 1
-           RETURNING count`,
-        [GLOBAL_KEY, bucket, expiresAt],
-      ),
+      countGlobal
+        ? deps.pool.query<{ count: number }>(
+            `INSERT INTO otp_rate_buckets (phone_key, bucket_epoch, count, expires_at)
+               VALUES ($1, $2, 1, $3)
+               ON CONFLICT (phone_key, bucket_epoch) DO UPDATE
+                 SET count = otp_rate_buckets.count + 1
+               RETURNING count`,
+            [GLOBAL_KEY, bucket, expiresAt],
+          )
+        : null,
     ]);
 
     const phoneCount = phoneRow.rows[0]?.count ?? 1;
-    const globalCount = globalRow.rows[0]?.count ?? 1;
+    const globalCount = globalRow === null ? 0 : (globalRow.rows[0]?.count ?? 1);
 
     const overPhone = phoneCount > perPhoneMax;
     const overGlobal = globalCount > globalMax;
@@ -157,10 +161,14 @@ export function memberClaimHandoverVerifyThrottle(deps: AppDeps): preHandlerHook
   });
 }
 
-/** The claim or member id in the path, LOWER-CASED as the code's own key is: another spelling of the same id must ⛔ get a fresh budget. */
+/**
+ * The Pariwar and the claim or member in the path, LOWER-CASED as the code's own key is: another spelling of the same id must ⛔ get a fresh budget. The
+ * Pariwar is part of it: the throttle runs before the handler's 404, and staff of one Pariwar must ⛔ use up another's.
+ */
 function helplineSubjectOf(request: FastifyRequest): string {
-  const { claimCaseId, memberId } = request.params as { claimCaseId?: string; memberId?: string };
-  return claimCaseId !== undefined ? `claim:${claimCaseId.toLowerCase()}` : `member:${(memberId ?? request.ip).toLowerCase()}`;
+  const { pariwarId, claimCaseId, memberId } = request.params as { pariwarId: string; claimCaseId?: string; memberId?: string };
+  const subject = claimCaseId !== undefined ? `claim:${claimCaseId}` : `member:${memberId ?? request.ip}`;
+  return `${pariwarId}:${subject}`.toLowerCase();
 }
 
 /** Story 6.41 (DL14) — the helpline's code: `otpPerPhoneMax` texts per window for ONE claim (or, before filing, one member), whoever the operator is. */
@@ -171,4 +179,12 @@ export function helplineCodeSendThrottle(deps: AppDeps): preHandlerHookHandler {
 /** …and the same number of tries, in a bucket of their own (`memberClaimHandoverVerifyThrottle` says why a resend must ⛔ buy more guesses). */
 export function helplineCodeVerifyThrottle(deps: AppDeps): preHandlerHookHandler {
   return makeOtpSendThrottle(deps, (request) => `helpline-code-verify:${helplineSubjectOf(request)}`);
+}
+
+/**
+ * The check before filing: as many for ONE member per window as texts. It sends nothing, but it answers per date, and a caller who has the operator try date
+ * after date could work out which problem the records show (`2026-12-28-698` item 3: the general line ⛔ says which).
+ */
+export function helplineCheckThrottle(deps: AppDeps): preHandlerHookHandler {
+  return makeOtpSendThrottle(deps, (request) => `helpline-check:${helplineSubjectOf(request)}`, { countGlobal: false });
 }

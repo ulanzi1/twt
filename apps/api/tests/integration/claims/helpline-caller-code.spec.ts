@@ -23,6 +23,7 @@ vi.mock('@twt/domain', async (importActual) => {
 
 import { HELPLINE_CODE_TTL_MS } from '../../../src/modules/claims/helpline-caller-code.js';
 import { StepUpDeliveryError } from '../../../src/modules/auth/shared/step-up-delivery.js';
+import { hashOtp, hmacOtpAuditCorrelation } from '../../../src/modules/auth/shared/otp.js';
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { encryptClaimContactField } from '../../../src/modules/claims/claim-contact-crypto.js';
 import { encryptNomineeField } from '../../../src/modules/nominee/nominee-crypto.js';
@@ -47,10 +48,11 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
     realClock = h.deps.clock;
     realDeliver = h.td.stepUpDelivery.deliver;
   });
-  afterEach(() => {
+  afterEach(async () => {
     (h.deps as { clock: () => Date }).clock = realClock;
     h.td.stepUpDelivery.deliver = realDeliver;
     between.run = null;
+    await giveBack();
   });
   afterAll(async () => {
     await l.cleanUp();
@@ -64,7 +66,24 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
   const prefileUrl = (w: World, act: '' | '/code' | '/verify' = '') => `/api/v1/p/${w.pariwarId}/admin/members/${w.memberId}/prefile-check${act}`;
   const list = async (op: Staff, w: World) => (await h.get(op, `/api/v1/p/${w.pariwarId}/admin/members/${w.memberId}/appeals`)).json() as { claims: Json[] };
   const wrong = (code: string) => (code === '000000' ? '000001' : '000000');
-  const clearThrottle = () => h.td.pool.query(`DELETE FROM otp_rate_buckets WHERE phone_key LIKE 'helpline-code%'`);
+  /** The limits count in fixed windows: hold the clock still, so a leg cannot straddle two. `afterEach` puts the real one back. */
+  const stillClock = () => {
+    const now = new Date();
+    (h.deps as { clock: () => Date }).clock = () => now;
+  };
+  /**
+   * Clear this file's throttle rows, and give what they counted back to the `__global__` counter. That is ONE row for every spec file on the database (1000 a
+   * window): this file's sends and tries, on top of the others', took a whole-suite run over it — 429 in files that never heard of the helpline (2026-12-30,
+   * 1081 in one window). A later window only this file opened (a leg that moves the clock forward) goes, so no other file's give-back lands in it.
+   */
+  const giveBack = async () => {
+    await h.td.pool.query(
+      `WITH mine AS (DELETE FROM otp_rate_buckets WHERE phone_key LIKE 'helpline-code%' RETURNING bucket_epoch, count),
+            spent AS (SELECT bucket_epoch, sum(count)::int AS n FROM mine GROUP BY bucket_epoch)
+       UPDATE otp_rate_buckets g SET count = g.count - spent.n FROM spent WHERE g.phone_key = '__global__' AND g.bucket_epoch = spent.bucket_epoch`,
+    );
+    await h.td.pool.query(`DELETE FROM otp_rate_buckets WHERE phone_key = '__global__' AND count <= 0 AND bucket_epoch > $1`, [Math.floor(Date.now() / h.deps.config.otpPerPhoneWindowMs)]);
+  };
   const elevations = async (w: World) => (await h.td.pool.query('SELECT 1 FROM member_step_up_elevations WHERE member_id = $1', [w.memberId])).rowCount;
   const audits = (type: string, subject: string) => h.td.auditSink.ofType(`helpline_claim.${type}`).filter((e) => e.resourceLocator === subject);
   async function ok<T = Json>(res: Promise<{ statusCode: number; body: string; json(): unknown }>): Promise<T> {
@@ -158,7 +177,7 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
       await ok(send(op, w));
       const code = sent().at(-1)!.code;
       for (let i = 0; i < 5; i += 1) expect(await ok(verify(op, w, wrong(code)))).toEqual({ verified: false });
-      await clearThrottle(); // the throttle would answer 429 first: it is the code itself that is asked here
+      await giveBack(); // the throttle would answer 429 first: it is the code itself that is asked here
       expect(await ok(verify(op, w, code))).toEqual({ verified: false });
     });
 
@@ -283,7 +302,7 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
           expect(errCode(res)).toBe('helpline_code.nothing_to_tell');
         }
         expect(sent().length).toBe(n);
-        await clearThrottle();
+        await giveBack();
       };
       await nothing(op, checking);
 
@@ -359,9 +378,17 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
         expect(await ok(check(op, w, day))).toEqual({ needs_checking: false, code_useful: false });
         const n = sent().length;
         expect(errCode(await code(op, w, day))).toBe('helpline_code.nothing_to_tell');
-        expect(errCode(await check2(op, w, '123456', day))).toBe('helpline_code.nothing_to_tell');
+        expect(await ok(check2(op, w, '123456', day))).toEqual({ verified: false });
         expect(sent().length).toBe(n);
       }
+    });
+
+    it('⭐ before a correct code, verify says the SAME for a date with a problem and one without; after it, "nothing to tell"', async () => {
+      const { w, op } = await unfiled();
+      await ok(code(op, w));
+      const c = sent().at(-1)!.code;
+      for (const day of [l.DEATH, l.before(20)]) expect(await ok(check2(op, w, wrong(c), day))).toEqual({ verified: false });
+      expect(errCode(await check2(op, w, c, l.before(20)))).toBe('helpline_code.nothing_to_tell');
     });
 
     it('DL11 — joined by Submit after the day of death ⇒ the general line only, ⛔ code', async () => {
@@ -389,6 +416,35 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
       expect(sent().at(-1)).toMatchObject({ resolvedMobile: CORRECTED });
     });
 
+    it('DL14 before filing — five sends and five tries for one member', async () => {
+      stillClock();
+      const { w, op } = await unfiled();
+      for (let i = 0; i < 5; i += 1) await ok(code(op, w));
+      expect((await code(op, w)).statusCode).toBe(429);
+      const c = sent().at(-1)!.code;
+      for (let i = 0; i < 4; i += 1) await ok(check2(op, w, wrong(c)));
+      expect(await ok(check2(op, w, c))).toMatchObject({ verified: true });
+      expect((await check2(op, w, c)).statusCode).toBe(429);
+    });
+
+    it('⭐ five checks of the records for one member, then 429; ⛔ counted in the budget the logins share', async () => {
+      stillClock();
+      const { w, op } = await unfiled();
+      // ⛔ The shared row's VALUE: every spec file on the database writes it. What THIS app writes while checking.
+      const queries = vi.spyOn(h.deps.pool, 'query');
+      const counted = () => queries.mock.calls.map((call) => String((call as unknown[])[1] instanceof Array ? ((call as unknown[])[1] as unknown[])[0] : ''));
+      try {
+        for (const day of [l.DEATH, l.before(1), l.before(2), l.before(3), l.before(4)]) await ok(check(op, w, day));
+        expect((await check(op, w, l.before(5))).statusCode).toBe(429);
+        expect(counted().filter((key) => key.startsWith('helpline-check:'))).toHaveLength(6);
+        expect(counted()).not.toContain('__global__');
+      } finally {
+        queries.mockRestore();
+      }
+      const another = await unfiled();
+      await ok(check(another.op, another.w));
+    });
+
     it('the date: ⛔ after today in India, ⛔ an unreal one, ⛔ missing; today is allowed', async () => {
       const { w, op } = await unfiled();
       const today = cycleCalendar.istDateOf(new Date());
@@ -400,18 +456,74 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
     });
   });
 
+  describe('the death’s hold: a finding takes the same key exclusively', () => {
+    it.each(['send', 'verify'] as const)('⭐ %s waits until the holder lets go', async (act) => {
+      const { w, op } = await refused();
+      await ok(send(op, w));
+      const code = sent().at(-1)!.code;
+      const n = sent().length;
+      const key = claim.intakeAdvisoryLockKey(w.pariwarId, w.memberId).toString();
+      const holder = await h.td.pool.connect();
+      let held = false;
+      try {
+        const pid = (await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+        await holder.query('SELECT pg_advisory_lock($1)', [key]);
+        held = true;
+        let answered = false;
+        const pending = (act === 'send' ? send(op, w) : verify(op, w, code)).then((res) => {
+          answered = true;
+          return res;
+        });
+        // Scoped to OUR holder: another spec's lock waiters do not count.
+        await vi.waitFor(
+          async () => {
+            const waiting = await h.td.pool.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid]);
+            expect(waiting.rowCount).toBeGreaterThan(0);
+          },
+          { timeout: 10_000, interval: 50 },
+        );
+        expect(answered).toBe(false);
+        expect(sent().length).toBe(n);
+        await holder.query('SELECT pg_advisory_unlock($1)', [key]);
+        held = false;
+        expect(await ok(pending)).toMatchObject(act === 'send' ? { sent: true } : { verified: true });
+      } finally {
+        if (held) await holder.query('SELECT pg_advisory_unlock($1)', [key]);
+        holder.release();
+      }
+    });
+  });
+
   describe('who may, how often, and what fails', () => {
     it('another Pariwar’s claim or member ⇒ 404; staff without `claim.file` ⇒ 403', async () => {
       const { w } = await refused();
       const elsewhere = await l.world(LAPSED);
       const op = await h.staff(elsewhere, ['helpline_operator']);
       const mixed: World = { ...w, pariwarId: elsewhere.pariwarId };
-      for (const res of [await send(op, mixed), await verify(op, mixed, '123456'), await h.post(op, prefileUrl(mixed), { date_of_death: l.DEATH })]) expect(res.statusCode, res.body).toBe(404);
+      // All five routes.
+      const all = async (who: Staff, at: World) => [
+        await send(who, at),
+        await verify(who, at, '123456'),
+        await h.post(who, prefileUrl(at), { date_of_death: l.DEATH }),
+        await h.post(who, prefileUrl(at, '/code'), { date_of_death: l.DEATH, locale: 'hi' }),
+        await h.post(who, prefileUrl(at, '/verify'), { date_of_death: l.DEATH, code: '123456' }),
+      ];
+      for (const res of await all(op, mixed)) expect(res.statusCode, res.body).toBe(404);
       const fo = await h.staff(w, ['finance_officer']);
-      for (const res of [await send(fo, w), await verify(fo, w, '123456'), await h.post(fo, prefileUrl(w), { date_of_death: l.DEATH })]) expect(res.statusCode, res.body).toBe(403);
+      for (const res of await all(fo, w)) expect(res.statusCode, res.body).toBe(403);
+    });
+
+    it('⭐ another Pariwar’s staff, asking with this claim’s id, use up ⛔ none of its five', async () => {
+      stillClock();
+      const { w, op } = await refused();
+      const elsewhere = await l.world(LAPSED);
+      const other = await h.staff(elsewhere, ['helpline_operator']);
+      for (let i = 0; i < 5; i += 1) expect((await send(other, { ...w, pariwarId: elsewhere.pariwarId })).statusCode).toBe(404);
+      expect(await ok(send(op, w))).toMatchObject({ sent: true });
     });
 
     it('DL14 — five sends, five tries, each on its own count; another spelling of the id is the same claim', async () => {
+      stillClock();
       const { w, op } = await refused();
       for (let i = 0; i < 5; i += 1) await ok(send(op, w));
       expect((await send(op, w)).statusCode).toBe(429);
@@ -448,12 +560,20 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the helpline code (live DB)', { ti
       const p = await l.world(LAPSED);
       await forceClaimState(h.td, p.claimCaseId, 'closed');
       const op2 = await h.staff(p, ['helpline_operator']);
-      const mark = h.td.auditSink.events.length;
       await ok(h.post(op2, prefileUrl(p), { date_of_death: l.DEATH }));
       await ok(h.post(op2, prefileUrl(p, '/code'), { date_of_death: l.DEATH, locale: 'hi' }));
       const second = sent().at(-1)!.code;
       await ok(h.post(op2, prefileUrl(p, '/verify'), { date_of_death: l.DEATH, code: second }));
-      const events = [...h.td.auditSink.events.slice(from), ...h.td.auditSink.events.slice(mark)].filter((e) => e.type.startsWith('helpline_claim.'));
+      const events = h.td.auditSink.events.slice(from).filter((e) => e.type.startsWith('helpline_claim.'));
+      // AC10 — every code line carries the keyed tag of the code it is about.
+      const tag = (c: string) => hmacOtpAuditCorrelation(hashOtp(c), h.deps.config.auditOtpCorrelationKey);
+      expect(events.filter((e) => e.type.includes('caller_code')).map((e) => [e.type.split('.')[1], (e.context as { otp_audit_tag?: string }).otp_audit_tag])).toEqual([
+        ['caller_code_sent', tag(code)],
+        ['caller_code_refused', tag(code)],
+        ['caller_code_accepted', tag(code)],
+        ['caller_code_sent', tag(second)],
+        ['caller_code_accepted', tag(second)],
+      ]);
       expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['caller_code_sent', 'caller_code_refused', 'caller_code_accepted', 'prefile_records_checked'].map((t) => `helpline_claim.${t}`)));
       for (const text of [JSON.stringify(events), log.slice(logged).join('')]) {
         for (const secret of [code, second]) expect(text).not.toMatch(new RegExp(`(?<![0-9a-f])${secret}(?![0-9a-f])`));

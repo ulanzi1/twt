@@ -45,7 +45,7 @@ import { z } from 'zod';
 
 import type { AppDeps } from '../../context.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
-import { helplineCodeSendThrottle, helplineCodeVerifyThrottle } from '../auth/member/otp-rate-limit.js';
+import { helplineCheckThrottle, helplineCodeSendThrottle, helplineCodeVerifyThrottle } from '../auth/member/otp-rate-limit.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
@@ -250,6 +250,7 @@ export function registerHelplineClaimsRoutes(app: FastifyInstance, deps: AppDeps
   // the date of death must ⛔ stand in a URL.
   const sendThrottle = helplineCodeSendThrottle(deps);
   const verifyThrottle = helplineCodeVerifyThrottle(deps);
+  const checkThrottle = helplineCheckThrottle(deps);
   r.post(
     '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/refusal-reason/code',
     {
@@ -266,12 +267,12 @@ export function registerHelplineClaimsRoutes(app: FastifyInstance, deps: AppDeps
     },
     callerCode.verifyRefusalReasonCode,
   );
-  // ⛔ Throttled: it sends nothing and checks no code, and an operator corrects a mistyped date here.
+  // Throttled too: it sends nothing and checks no code, but it answers for whatever date is asked (code review 2026-12-30).
   r.post(
     '/api/v1/p/:pariwarId/admin/members/:memberId/prefile-check',
     {
       schema: { params: HelplineCallerCodeMemberParam, body: PrefileCheckRequest, response: { 200: PrefileCheckResponse }, tags: [HELPLINE_CLAIM_TAG] },
-      preHandler: [adminSession, scope, canFileClaim],
+      preHandler: [adminSession, scope, canFileClaim, checkThrottle],
     },
     callerCode.checkBeforeFiling,
   );

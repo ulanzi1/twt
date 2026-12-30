@@ -234,6 +234,10 @@ const EN: Record<string, string> = {
   'helpline.prefile.checked': 'Checked for a death on {date}.',
   'helpline.prefile.nothing': 'There is nothing to read out. You can file now.',
   'helpline.prefile.future': 'The date of death is after today. Check it with the caller.',
+  // Story 6.41, code review 2026-12-30.
+  'helpline.prefile.tooMany': 'Too many checks for this member. Wait 15 minutes, then try again.',
+  'helpline.code.changed': 'This request has changed.',
+  'helpline.code.sentAgain': 'A new code was sent. Only the new one works.',
   // ⭐ Story 6.22 (DL5, DL10 (ii)) — the helpline FLAGS a claim that may be about a member who is alive.
   'helpline.fraud.heading': 'Someone says this member is alive',
   'helpline.fraud.intro':

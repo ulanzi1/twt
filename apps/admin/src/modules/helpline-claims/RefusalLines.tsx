@@ -56,7 +56,18 @@ function linesFor(claim: Claim, told: Told | null): readonly SpokenLine[] {
   return keys.map((key) => familyLine(key));
 }
 
-export function RefusalLines({ pariwarId, memberId, claim }: { pariwarId: string; memberId: string; claim: Claim }): ReactElement {
+export function RefusalLines({
+  pariwarId,
+  memberId,
+  claim,
+  onChanged,
+}: {
+  pariwarId: string;
+  memberId: string;
+  claim: Claim;
+  /** The server said there is nothing for a code to open: the card says why the box went (this row may go too). */
+  onChanged: () => void;
+}): ReactElement {
   const id = claim.claim_case_id;
   const calls = useRefusalReasonCode(pariwarId, memberId, id);
   const [told, setTold] = useState<Told | null>(null);
@@ -83,7 +94,10 @@ export function RefusalLines({ pariwarId, memberId, claim }: { pariwarId: string
             if (answer.claim_state !== claim.claim_state) calls.stale();
             return true;
           }}
-          onStale={calls.stale}
+          onStale={() => {
+            onChanged();
+            calls.stale();
+          }}
         />
       ) : null}
     </>

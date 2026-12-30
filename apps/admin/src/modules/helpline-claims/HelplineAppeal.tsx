@@ -58,6 +58,13 @@ export function HelplineAppeal({
     memberRef.current = memberId;
     setFilingOutcomes({});
   }, [memberId]);
+  // Story 6.41 — counts the times a code found nothing to open any more. Said on the CARD, ⛔ on the claim's row: the re-read can take the row away.
+  const [changes, setChanges] = useState(0);
+  const changedRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => setChanges(0), [memberId, ready]);
+  useEffect(() => {
+    if (changes > 0) changedRef.current?.focus();
+  }, [changes]);
 
   const readError = (
     <div role="alert" className="text-sm" data-testid="helpline-appeal-error">
@@ -92,28 +99,31 @@ export function HelplineAppeal({
     body = (
       <ul className="flex flex-col gap-3">
         {claims.map((c) => {
-          const readBack =
-            c.appeal_until === null
-              ? null
-              : c.eligibility === 'time_limit_passed'
-                ? appealReadBack('ended', c.appeal_until)
-                : c.eligibility === 'can_appeal'
-                  ? appealReadBack('until', c.appeal_until)
-                  : null;
           const outcome = filingOutcomes[c.claim_case_id];
           const filingThis = outcome?.outcome === 'pending';
           // Held disabled once filed, through the window before the list's refetch moves this claim off `can_appeal`
           // — and stays that way even after a LATER claim is filed (the per-claim outcome map, not `file.isSuccess`).
           const filedThis = outcome?.outcome === 'success';
+          // Story 6.41 — filed from this screen and the list not yet read again (or it cannot be): the request is under appeal, at its first stage, and
+          // everything the row SAYS follows. The button and its refusal keep the list's own answer.
+          const shown: typeof c = filedThis && c.eligibility === 'can_appeal' ? { ...c, eligibility: 'under_appeal', claim_state: 'appeal_stage_1' } : c;
+          const readBack =
+            shown.appeal_until === null
+              ? null
+              : shown.eligibility === 'time_limit_passed'
+                ? appealReadBack('ended', shown.appeal_until)
+                : shown.eligibility === 'can_appeal'
+                  ? appealReadBack('until', shown.appeal_until)
+                  : null;
           return (
             <li key={c.claim_case_id} className="flex flex-col gap-1 text-sm" data-testid={`helpline-appeal-claim-${c.claim_case_id}`}>
               <span className="font-medium">
                 {certificateClaimOption(
-                  closedClaimStateLabel(c.closed_holder_refused, c.claim_state, c.closed_member_alive),
+                  closedClaimStateLabel(shown.closed_holder_refused, shown.claim_state, shown.closed_member_alive),
                   formatIst(c.created_at),
                 )}
               </span>
-              <span data-testid={`helpline-appeal-state-${c.claim_case_id}`}>{resolveEn(`helpline.appeal.state.${c.eligibility}`)}</span>
+              <span data-testid={`helpline-appeal-state-${c.claim_case_id}`}>{resolveEn(`helpline.appeal.state.${shown.eligibility}`)}</span>
               {readBack ? (
                 <div className="rounded bg-gray-50 p-2" data-testid={`helpline-appeal-readback-${c.claim_case_id}`}>
                   <p className="text-xs text-gray-600">{resolveEn('helpline.appeal.readBack')}</p>
@@ -122,7 +132,7 @@ export function HelplineAppeal({
                 </div>
               ) : null}
               {/* ⭐ Story 6.41 — keyed by the claim: what was told for one claim ⛔ outlives it on screen. */}
-              <RefusalLines key={c.claim_case_id} pariwarId={pariwarId} memberId={listQ.data.member_id} claim={c} />
+              <RefusalLines key={c.claim_case_id} pariwarId={pariwarId} memberId={listQ.data.member_id} claim={shown} onChanged={() => setChanges((n) => n + 1)} />
               {c.eligibility === 'can_appeal' ? (
                 <button
                   type="button"
@@ -170,6 +180,10 @@ export function HelplineAppeal({
       <h2 className="text-sm font-semibold">{resolveEn('helpline.appeal.heading')}</h2>
       {/* Story 6.41 — a failed REFRESH keeps the list: the operator may be reading a reason out, and it would need another code. */}
       {ready && listQ.isError && listQ.data !== undefined ? readError : null}
+      {/* Always in the page, so it is spoken. */}
+      <p ref={changedRef} tabIndex={-1} role="status" className={changes > 0 ? 'text-sm' : 'sr-only'}>
+        {changes > 0 ? resolveEn('helpline.code.changed') : null}
+      </p>
       {body}
     </section>
   );

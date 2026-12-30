@@ -2,7 +2,7 @@
 // The api client module is mocked; the real hooks, components and `t()` run. The words are asserted against the catalogue, in English AND Hindi.
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -190,6 +190,8 @@ describe('after a refusal', () => {
     fireEvent.change(screen.getByLabelText('Language of the text'), { target: { value: 'en' } });
     fireEvent.click(screen.getByTestId(`${CODE}-send`));
     await waitFor(() => expect(mocked.sendRefusalReasonCode).toHaveBeenLastCalledWith(P, C1, 'en'));
+    // ⭐ A second send changes the words, so it is spoken.
+    await waitFor(() => expect(screen.getByTestId(`${CODE}-sent`)).toHaveTextContent('A new code was sent. Only the new one works. Sent to the number ending 1111.'));
   });
 
   it.each([
@@ -214,6 +216,68 @@ describe('after a refusal', () => {
     expect(screen.queryByTestId(`${CODE}-note`)).toBeNull();
   });
 
+  it.each(['helpline_code.send_failed', 'helpline_code.not_available'])('⭐ a resend that fails (%s) takes the dead code’s box away', async (errorCode) => {
+    await show(row(C1));
+    fireEvent.click(screen.getByTestId(`${CODE}-send`));
+    await screen.findByTestId(`${CODE}-field`);
+    mocked.sendRefusalReasonCode.mockRejectedValue(new ApiError(503, errorCode, 'RAW'));
+    fireEvent.click(screen.getByTestId(`${CODE}-send`));
+    await screen.findByTestId(`${CODE}-note`);
+    expect(screen.queryByTestId(`${CODE}-field`)).toBeNull();
+    expect(screen.queryByTestId(`${CODE}-sent`)).toBeNull();
+  });
+
+  it('a resend stopped by the limit leaves the earlier code usable, and ⛔ says a new one was sent', async () => {
+    await show(row(C1));
+    fireEvent.click(screen.getByTestId(`${CODE}-send`));
+    await screen.findByTestId(`${CODE}-field`);
+    fireEvent.click(screen.getByTestId(`${CODE}-send`));
+    await waitFor(() => expect(screen.getByTestId(`${CODE}-sent`)).toHaveTextContent('A new code was sent.'));
+    mocked.sendRefusalReasonCode.mockRejectedValue(new ApiError(429, 'rate_limit.exceeded', 'RAW'));
+    fireEvent.click(screen.getByTestId(`${CODE}-send`));
+    await screen.findByTestId(`${CODE}-note`);
+    expect(screen.getByTestId(`${CODE}-field`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${CODE}-sent`)).not.toHaveTextContent('A new code was sent.');
+  });
+
+  it('⭐ filed, and the list cannot be read again ⇒ the lines are the appeal’s, ⛔ "you can ask us again"', async () => {
+    told('membership_had_lapsed');
+    await show(row(C1));
+    await readBack();
+    await waitFor(() => expectLines(LINES, words('appeal.refused_lapsed')));
+    mocked.getHelplineAppealClaims.mockRejectedValue(new Error('network down'));
+    mocked.initiateAppealOnBehalf.mockResolvedValue({ appeal_id: B, claim_case_id: C1, current_stage: '1', status: 'open', initiated_on_behalf: true, claim_state: 'appeal_stage_1' });
+    fireEvent.click(screen.getByTestId(`helpline-appeal-file-${C1}`));
+    await screen.findByTestId('helpline-appeal-error');
+    expectLines(LINES, words('appeal.reason_lapsed'), words('appeal.status_stage1'));
+    // …and the row's own two lines say the same.
+    expect(screen.getByTestId(`helpline-appeal-state-${C1}`)).toHaveTextContent(resolveEn('helpline.appeal.state.under_appeal'));
+    expect(screen.getByTestId(`helpline-appeal-claim-${C1}`)).not.toHaveTextContent('Refused');
+  });
+
+  it('⭐ offline, a send is tried at once (⛔ held to become a second text later)', async () => {
+    await show(row(C1));
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(screen.getByTestId(`${CODE}-send`));
+      await waitFor(() => expect(mocked.sendRefusalReasonCode).toHaveBeenCalledTimes(1));
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('⭐ what a code opened is ⛔ kept in the client’s cache once the card is gone', async () => {
+    told('membership_had_lapsed');
+    mocked.getHelplineAppealClaims.mockResolvedValue({ member_id: A, claims: [row(C1)] });
+    const client = createQueryClient();
+    const view = render(<QueryClientProvider client={client}><HelplineAppeal pariwarId={P} memberId={A} identityConfirmed={true} /></QueryClientProvider>);
+    await screen.findByTestId(CODE);
+    await readBack();
+    await waitFor(() => expectLines(LINES, words('appeal.refused_lapsed')));
+    view.unmount();
+    await waitFor(() => expect(client.getMutationCache().getAll()).toHaveLength(0));
+  });
+
   it('AC3, AC8 — a wrong code: words, ⛔ reason, and the appeal can still be filed; six digits are asked for before a call', async () => {
     mocked.verifyRefusalReasonCode.mockResolvedValue({ verified: false });
     await show(row(C1));
@@ -236,6 +300,30 @@ describe('after a refusal', () => {
     mocked.getHelplineAppealClaims.mockResolvedValue({ member_id: A, claims: [row(C1, { eligibility: 'already_appealed' })] });
     fireEvent.click(screen.getByTestId(`${CODE}-send`));
     await waitFor(() => expectLines(LINES, words('appeal.upheld_final'), words('appeal.external_remedy')));
+    // ⭐ …and says why the box went, with the focus there.
+    const said = screen.getByText('This request has changed.');
+    expect(said).toHaveAttribute('role', 'status');
+    expect(said).toHaveFocus();
+  });
+
+  it('⭐ the claim leaves the list on the re-read ⇒ the words stay, with the focus', async () => {
+    await show(row(C1));
+    mocked.sendRefusalReasonCode.mockRejectedValue(new ApiError(409, 'helpline_code.nothing_to_tell', 'RAW'));
+    mocked.getHelplineAppealClaims.mockResolvedValue({ member_id: A, claims: [] });
+    fireEvent.click(screen.getByTestId(`${CODE}-send`));
+    await screen.findByTestId('helpline-appeal-none');
+    expect(screen.getByText('This request has changed.')).toHaveFocus();
+  });
+
+  it('⭐ a refusal on suspicion filed, and the list cannot be read again ⇒ ⛔ "can be appealed until"', async () => {
+    await show(row(C1, { appeal_until: '2026-12-30' }));
+    expect(screen.getByTestId(`helpline-appeal-readback-${C1}`)).toBeInTheDocument();
+    mocked.getHelplineAppealClaims.mockRejectedValue(new Error('network down'));
+    mocked.initiateAppealOnBehalf.mockResolvedValue({ appeal_id: B, claim_case_id: C1, current_stage: '1', status: 'open', initiated_on_behalf: true, claim_state: 'appeal_stage_1' });
+    fireEvent.click(screen.getByTestId(`helpline-appeal-file-${C1}`));
+    await screen.findByTestId('helpline-appeal-error');
+    expect(screen.queryByTestId(`helpline-appeal-readback-${C1}`)).toBeNull();
+    expectLines(LINES, words('appeal.status_stage1'));
   });
 
   it('two presses at once send ONE text', async () => {
@@ -275,6 +363,17 @@ describe('after a refusal', () => {
     view.rerender(at(B));
     await screen.findByTestId(`helpline-appeal-lines-${C2}`);
     await check.settle({ verified: true, refusal_reason: 'membership_had_lapsed', claim_state: 'denied' });
+    // …and a SEND still on its way.
+    const send = held<HelplineCodeSendResponse>();
+    mocked.sendRefusalReasonCode.mockReturnValueOnce(send.promise);
+    fireEvent.click(screen.getByTestId(`helpline-appeal-code-${C2}-send`));
+    view.rerender(at(A));
+    await screen.findByTestId(LINES);
+    await send.settle(SENT);
+    expect(screen.queryByTestId(`${CODE}-sent`)).toBeNull();
+    view.rerender(at(B));
+    await screen.findByTestId(`helpline-appeal-lines-${C2}`);
+    expect(screen.queryByTestId(`helpline-appeal-code-${C2}-sent`)).toBeNull();
     expectLines(`helpline-appeal-lines-${C2}`, words('appeal_helpline.short_line'));
     view.rerender(at(A));
     await screen.findByTestId(LINES);
@@ -386,6 +485,62 @@ describe('before filing', () => {
     expect(screen.queryByTestId('helpline-prefile-told')).toBeNull();
   });
 
+  it('⭐ the result is spoken (its region is there before it) and the focus goes to the line to read', async () => {
+    mocked.checkBeforeFiling.mockResolvedValue(needs());
+    show();
+    const region = screen.getByTestId('helpline-prefile').querySelector('[role="status"]')!;
+    expect(region).toBeEmptyDOMElement();
+    check('2026-06-15');
+    await waitFor(() => expect(region).toHaveTextContent('Checked for a death on 15 June 2026.'));
+    expect(screen.getByTestId('helpline-prefile-general')).toHaveFocus();
+  });
+
+  it('⭐ "Check our records" again for the same date takes ⛔ nothing away', async () => {
+    mocked.checkBeforeFiling.mockResolvedValue(needs());
+    mocked.verifyPrefileCode.mockResolvedValue({ verified: true, problem: 'lapse' });
+    show();
+    check('2026-06-15');
+    await readBack();
+    await screen.findByTestId('helpline-prefile-told');
+    fireEvent.click(screen.getByTestId('helpline-prefile-check'));
+    expect(screen.getByTestId('helpline-prefile-told')).toBeInTheDocument();
+    expect(mocked.checkBeforeFiling).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['⛔ code worth sending', false, NAME],
+    ['⛔ name on record', true, null],
+  ] as const)('⭐ the general line alone (%s) is ⛔ asked for again either', async (_l, codeUseful, memberName) => {
+    mocked.checkBeforeFiling.mockResolvedValue(needs(codeUseful));
+    show(memberName);
+    check('2026-06-15');
+    await screen.findByTestId('helpline-prefile-general');
+    fireEvent.click(screen.getByTestId('helpline-prefile-check'));
+    expect(screen.getByTestId('helpline-prefile-general')).toBeInTheDocument();
+    expect(mocked.checkBeforeFiling).toHaveBeenCalledTimes(1);
+  });
+
+  it('⭐ a late "nothing to tell" for the OLD date asks ⛔ again and leaves the new date’s result', async () => {
+    mocked.checkBeforeFiling.mockResolvedValue(needs());
+    let refuse!: (err: unknown) => void;
+    mocked.sendPrefileCode.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+    show();
+    check('2026-06-15');
+    fireEvent.click(await screen.findByTestId('helpline-prefile-code-send'));
+    check('2026-06-14');
+    await waitFor(() => expect(screen.getByTestId('helpline-prefile-result')).toHaveTextContent('14 June 2026'));
+    await act(async () => { refuse(new ApiError(409, 'helpline_code.nothing_to_tell', 'RAW')); });
+    expect(mocked.checkBeforeFiling.mock.calls.map((c) => c[2])).toEqual(['2026-06-15', '2026-06-14']);
+    expect(screen.getByTestId('helpline-prefile-result')).toHaveTextContent('14 June 2026');
+  });
+
+  it('too many checks ⇒ wait, ⛔ "try again"', async () => {
+    mocked.checkBeforeFiling.mockRejectedValue(new ApiError(429, 'rate_limit.exceeded', 'RAW'));
+    show();
+    check('2026-06-15');
+    expect(await screen.findByTestId('helpline-prefile-error')).toHaveTextContent('Too many checks for this member. Wait 15 minutes, then try again.');
+  });
+
   it('a date after today is said, ⛔ sent; the check failing is said; a request filed meanwhile ⇒ the records are asked again', async () => {
     show();
     check('2999-01-01');
@@ -424,6 +579,12 @@ describe('⭐ AC8 — on the page: ⛔ part of filing', () => {
     await user.selectOptions(screen.getByTestId('helpline-relationship'), 'spouse');
     // ⛔ check yet: filing is already possible.
     expect(screen.getByTestId('helpline-submit-intake')).toBeEnabled();
+    // The read-back taken back: the box goes, and what was typed with it.
+    fireEvent.change(screen.getByTestId('helpline-prefile-date'), { target: { value: '2026-06-01' } });
+    await user.click(screen.getByTestId('readback-confirm-identity'));
+    expect(screen.queryByTestId('helpline-prefile')).toBeNull();
+    await user.click(screen.getByTestId('readback-confirm-identity'));
+    expect(screen.getByTestId('helpline-prefile-date')).toHaveValue('');
     const box = within(screen.getByTestId('helpline-prefile'));
     fireEvent.change(box.getByTestId('helpline-prefile-date'), { target: { value: '2026-06-15' } });
     await user.click(box.getByTestId('helpline-prefile-check'));

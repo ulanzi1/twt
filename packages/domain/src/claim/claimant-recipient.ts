@@ -84,8 +84,9 @@ export interface PrefileNominee {
 /**
  * ⭐ Story 6.41 (`2026-12-28-698` item 3) — the nominee the helpline's code goes to BEFORE a request is filed: the app's own answer
  * (`resolveClaimNomineeRecipient` — ⛔ a second rule), read by VERSION ID. `null` — nobody can be reached.
- * ⚠ `latest` names ⛔ version (F15), so the newest rank-1 version is read ONCE and serves for both the number and `who`: a nominee declared again meanwhile
- * is another version, and the code dies. A member with ⛔ version at all (declared before versions existed) falls back to the `member_nominees` row, `who` = `latest`.
+ * ⚠ `latest` names ⛔ version (F15). The NUMBER is the `member_nominees` row, as the app's own send reads it: a correction of an older declaration's entry
+ * takes the next `version_no` but leaves that row alone. `who` is the newest rank-1 version, read FIRST: a declaration landing between the two reads then
+ * leaves an old `who` beside a new number, and the second look refuses it. A member with ⛔ version at all (declared before versions existed): `latest`.
  */
 export async function readPrefileNominee(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<PrefileNominee | null> {
   const recipient = await resolveClaimNomineeRecipient(db, pariwarId, memberId);
@@ -97,12 +98,11 @@ export async function readPrefileNominee(db: Db, pariwarId: PariwarId, memberId:
     return { mobileCiphertext: version.mobileCiphertext ?? null, who: recipient.versionId };
   }
   const [newest] = await db
-    .select({ versionId: memberNomineeVersions.versionId, mobileCiphertext: memberNomineeVersions.mobileCiphertext })
+    .select({ versionId: memberNomineeVersions.versionId })
     .from(memberNomineeVersions)
     .where(and(eq(memberNomineeVersions.pariwarId, pariwarId), eq(memberNomineeVersions.memberId, memberId), eq(memberNomineeVersions.rank, 1)))
     .orderBy(desc(memberNomineeVersions.versionNo))
     .limit(1);
-  if (newest) return { mobileCiphertext: newest.mobileCiphertext ?? null, who: newest.versionId };
   const primary = (await getMemberNominees(db, pariwarId, memberId))[0];
-  return primary ? { mobileCiphertext: primary.mobileCiphertext, who: 'latest' } : null;
+  return primary ? { mobileCiphertext: primary.mobileCiphertext, who: newest?.versionId ?? 'latest' } : null;
 }

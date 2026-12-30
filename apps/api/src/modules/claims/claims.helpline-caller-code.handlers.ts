@@ -130,9 +130,11 @@ export function createHelplineCallerCodeHandlers(deps: AppDeps) {
       const { scopeTx } = scopeOf(request);
       const body = request.body as PrefileVerifyRequest;
       const { pariwarId, memberId, outlook } = await outlookOf(request, scopeTx, body.date_of_death);
+      // ⭐ The code FIRST: before a correct one the answer is the same whatever the records show for this date — else any six digits would say, date after date,
+      // whether there is a problem, past the check's own limit (code review 2026-12-30).
+      if (!(await verify(request, scopeTx, prefilePurpose(pariwarId, memberId), `member:${memberId}`, body.code))) return { verified: false };
       // A request filed, or refused, since the code went out: there is nothing left to read out before filing.
       if (outlook.kind !== 'needs_checking' || outlook.problem === null) throw nothingToTell();
-      if (!(await verify(request, scopeTx, prefilePurpose(pariwarId, memberId), `member:${memberId}`, body.code))) return { verified: false };
       return { verified: true, problem: outlook.problem };
     },
   };

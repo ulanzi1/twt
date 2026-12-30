@@ -6,7 +6,7 @@
 // ⛔ The full number, ⛔ a raw refusal code.
 
 import type { HelplineCodeLocale, HelplineCodeSendResponse } from '@twt/contracts';
-import { HELPLINE_CODE_NOTHING_TO_TELL, HELPLINE_CODE_NOT_AVAILABLE } from '@twt/contracts';
+import { HELPLINE_CODE_NOTHING_TO_TELL, HELPLINE_CODE_NOT_AVAILABLE, HELPLINE_CODE_SEND_FAILED } from '@twt/contracts';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
 
 import { ApiError } from '../../api/client.js';
@@ -53,8 +53,19 @@ export function CallerCode({ purpose, intro, testId, send, verify, onStale }: Ca
   const [code, setCode] = useState('');
   const [note, setNote] = useState<Note | null>(null);
   const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
+  // TRUE only right after a send that replaced an earlier code: a resend that FAILS must ⛔ say a new one was sent.
+  const [resent, setResent] = useState(false);
+  const sentBefore = useRef(false);
   // A ref beside the state: two presses in one tick both read the old state.
   const running = useRef(false);
+  // FALSE once this box is gone (another date, claim or member): a late "nothing to tell" must ⛔ make the parent ask again.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   async function run(what: 'send' | 'verify', act: () => Promise<Note | null>): Promise<void> {
     if (running.current) return;
@@ -64,8 +75,13 @@ export function CallerCode({ purpose, intro, testId, send, verify, onStale }: Ca
     try {
       setNote(await act());
     } catch (err) {
-      if (err instanceof ApiError && err.code === HELPLINE_CODE_NOTHING_TO_TELL) onStale();
-      else setNote({ role: 'alert', text: failure(what, err) });
+      if (err instanceof ApiError && err.code === HELPLINE_CODE_NOTHING_TO_TELL) {
+        if (alive.current) onStale();
+      } else {
+        // The server ends the earlier code before it tries to send the new one: ⛔ leave "Sent to…" and a box for a dead code.
+        if (what === 'send' && err instanceof ApiError && (err.code === HELPLINE_CODE_NOT_AVAILABLE || err.code === HELPLINE_CODE_SEND_FAILED)) setLast4(null);
+        setNote({ role: 'alert', text: failure(what, err) });
+      }
     } finally {
       running.current = false;
       setBusy(null);
@@ -80,9 +96,14 @@ export function CallerCode({ purpose, intro, testId, send, verify, onStale }: Ca
 
   const onSend = (): Promise<void> =>
     run('send', async () => {
+      setResent(false);
       const answer = await send(locale);
       setCode('');
       setLast4(answer.sent ? (answer.mobile_masked ?? '').slice(-4) : null);
+      if (answer.sent) {
+        setResent(sentBefore.current);
+        sentBefore.current = true;
+      }
       return answer.sent ? null : { role: 'alert', text: resolveEn(`helpline.code.nobody.${purpose}`) };
     });
 
@@ -109,11 +130,17 @@ export function CallerCode({ purpose, intro, testId, send, verify, onStale }: Ca
           {resolveEn(busy === 'send' ? 'helpline.code.sending' : last4 === null ? 'helpline.code.send' : 'helpline.code.sendAgain')}
         </button>
       </div>
+      {/* ⭐ ALWAYS in the page: a status region that arrives already filled is often not spoken. Emptied while a send runs, so a new code is spoken too. */}
+      <p role="status" className={last4 === null ? 'sr-only' : undefined}>
+        {last4 !== null && busy !== 'send' ? (
+          <span data-testid={`${testId}-sent`}>
+            {resent ? `${resolveEn('helpline.code.sentAgain')} ` : ''}
+            {resolveEn('helpline.code.sent', { last4 })}
+          </span>
+        ) : null}
+      </p>
       {last4 !== null ? (
         <>
-          <p role="status" data-testid={`${testId}-sent`}>
-            {resolveEn('helpline.code.sent', { last4 })}
-          </p>
           <form className="flex flex-wrap items-center gap-2" onSubmit={onVerify} noValidate>
             <label htmlFor={`${id}-code`}>{resolveEn('helpline.code.field')}</label>
             <input

@@ -46,6 +46,7 @@ function BankStatementsView(): ReactElement {
             truncated={q.data.truncated}
             canUpload={q.data.can_upload}
             canSetAside={q.data.can_set_aside}
+            canWithdraw={q.data.can_withdraw}
             canAddList={q.data.can_add_list}
             canCheck={q.data.can_check}
           />

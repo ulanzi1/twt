@@ -8,14 +8,14 @@ vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ pariwarId: 'p' }),
   Link: (p: { children: ReactNode; to: string; 'data-testid'?: string }) => <a href={p.to} data-testid={p['data-testid']}>{p.children}</a>,
 }));
-const state = vi.hoisted(() => ({ detail: {} as Record<string, unknown>, rows: [] as Record<string, unknown>[], reject: vi.fn() }));
+const state = vi.hoisted(() => ({ detail: {} as Record<string, unknown>, rows: [] as Record<string, unknown>[], reject: vi.fn(), reverse: vi.fn() }));
 vi.mock('../src/api/hooks.js', () => {
   const idle = { mutate: vi.fn(), reset: vi.fn() };
   return {
     useSession: () => ({ isLoading: false, isError: false, data: {} }),
     useReconciliationQueue: () => ({ isLoading: false, isError: false, data: { rows: state.rows, truncated: false } }),
     useReconciliationCase: () => ({ isLoading: false, isError: false, data: state.detail }),
-    useReconciliationActions: () => ({ confirm: idle, reject: { mutate: state.reject }, recover: idle, reverse: idle }),
+    useReconciliationActions: () => ({ confirm: idle, reject: { mutate: state.reject }, recover: idle, reverse: { mutate: state.reverse } }),
     useRequestStepUp: () => idle,
     useVerifyStepUp: () => idle,
     useSahyogTotals: () => ({ isLoading: true }),
@@ -34,8 +34,9 @@ function mount(over: Record<string, unknown> = {}, row: Record<string, unknown> 
     case_key: KEY, case_type: 'mismatch', status: 'open', member_id: 'member', member: null, attestation: null, deadline_at: null, bank_entries: [], screenshot_url: null, confirmed_event_id: null,
     unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, family_banks: [SBI], banks_read_since_close: null, ...over,
   };
-  render(<ReconciliationReviewRoute />);
+  const view = render(<ReconciliationReviewRoute />);
   fireEvent.click(screen.getByTestId(`recon-queue-row-${KEY}`));
+  return { again: (next: Record<string, unknown>) => ((state.detail = { ...state.detail, ...next }), view.rerender(<ReconciliationReviewRoute />)) };
 }
 afterEach(cleanup);
 
@@ -130,5 +131,67 @@ describe('Story 7.17 (AC8) — a statement read from a list that staff added', (
     cleanup();
     mount({}, { case_type: 'manual_transcription' });
     expect(screen.getByTestId(`recon-open-statements-${KEY}`).getAttribute('href')).toBe('/p/$pariwarId/bank-statements');
+  });
+});
+
+describe('Story 7.16 (AC5, AC9) — a payment confirmed on a statement that was withdrawn', () => {
+  const lost = { status: 'confirmed', mismatch_reason: 'statement_withdrawn', confirmed_event_id: 'c1', statements_checked: null };
+  const FIRST = 'This payment was confirmed on a bank statement that has been withdrawn, and no other statement of this drive shows it.';
+  it.each([
+    ['the drive is open', null, 'The drive is still open. Unless you know that the payment went to another family, wait for the statement from after the close.'],
+    ['closed, its statement not read yet', false, 'This drive still needs a statement from after the close, or has one that has not been read yet. Wait for it: the payment may be in it.'],
+    ['closed, its statement read', true, "This drive's statement from after the close has been read, and the payment is not in it."],
+  ])('%s: why it is here and whether to wait, in words, above the actions and heard with the button', (_name, statements_checked, words) => {
+    mount({ ...lost, statements_checked }, { mismatch_reason: 'statement_withdrawn' });
+    expect(screen.getByTestId(`recon-queue-row-${KEY}`).textContent).toContain('Confirmed on a withdrawn statement');
+    const said = screen.getByTestId('recon-lost-statement');
+    expect([...said.querySelectorAll('p')].map((p) => p.textContent)).toEqual([FIRST, words]);
+    expect(said.compareDocumentPosition(screen.getByTestId('recon-actions')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('recon-submit').getAttribute('aria-describedby')).toBe(said.id);
+  });
+
+  it('offers Reverse alone, chosen; it names the confirmation', () => {
+    mount(lost);
+    expect(screen.getAllByRole('tab').map((b) => [b.textContent, b.getAttribute('aria-selected')])).toEqual([['Reverse', 'true']]);
+    fireEvent.change(screen.getByTestId('recon-reason-select'), { target: { value: 'confirmed_in_error' } });
+    fireEvent.change(screen.getByTestId('recon-rationale'), { target: { value: 'another family’s statement' } });
+    fireEvent.click(screen.getByTestId('recon-submit'));
+    expect(state.reverse).toHaveBeenCalledWith({ caseKey: KEY, body: expect.objectContaining({ reversed_confirmed_event_id: 'c1' }) }, expect.anything());
+  });
+
+  it('⭐ once reversed, the SAME case offers every action at once, and keeps nothing that was typed', () => {
+    const { again } = mount(lost);
+    fireEvent.change(screen.getByTestId('recon-rationale'), { target: { value: 'another family’s statement' } });
+    again({ status: 'open', mismatch_reason: null, confirmed_event_id: null });
+    expect(screen.getAllByRole('tab').map((b) => [b.textContent, b.getAttribute('aria-selected')])).toEqual([['Confirm', 'true'], ['Reject', 'false'], ['Facilitate recovery', 'false'], ['Reverse', 'false']]);
+    expect((screen.getByTestId('recon-rationale') as HTMLTextAreaElement).value).toBe('');
+    expect(screen.queryByTestId('recon-lost-statement')).toBeNull();
+  });
+
+  it('it has the warnings, the banks line and the list lines that an open case has', () => {
+    mount({ ...lost, statements_checked: true, unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, banks_read_since_close: ['sbi'], hand_read_statements: [{ bank_code: 'sbi', covers_from: '2026-12-01', covers_to: '2026-12-15', starts_late: false }] });
+    for (const id of ['recon-statement-warning', 'recon-family-banks', 'recon-hand-read']) expect(screen.getByTestId(id)).toBeTruthy();
+    expect(screen.getByTestId('recon-submit').getAttribute('aria-describedby')).toBe('recon-lost-statement recon-statement-warning');
+  });
+
+  it('an ordinary confirmed payment is not one of these: every action, no words', () => {
+    mount({ ...lost, mismatch_reason: null, banks_read_since_close: [] });
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    for (const id of ['recon-lost-statement', 'recon-statement-facts']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('W11 — every open member’s case of the drive says what was withdrawn, when and why: a fact, not a warning; ⛔ a decided or a pool-level one', () => {
+    const withdrawn_statements = [{ at: '2026-12-22T20:00:00.000Z', reason_code: 'other_drive' }, { at: '2026-12-24T06:00:00.000Z', reason_code: 'list_line_wrong' }];
+    mount({ withdrawn_statements });
+    expect(screen.getAllByTestId('recon-withdrawn-statement').map((p) => p.textContent)).toEqual([
+      'A bank statement was withdrawn from this drive on 23 Dec 2026: It belongs to another drive.',
+      'A bank statement was withdrawn from this drive on 24 Dec 2026: Its list has a wrong line.',
+    ]);
+    expect(screen.getByTestId('recon-submit').getAttribute('aria-describedby')).toBeNull();
+    for (const over of [{ status: 'rejected' }, { member_id: null }]) {
+      cleanup();
+      mount({ withdrawn_statements, ...over });
+      expect(screen.queryByTestId('recon-withdrawn-statement')).toBeNull();
+    }
   });
 });

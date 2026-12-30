@@ -34,7 +34,7 @@ import {
   useSession,
   useVerifyStepUp,
 } from '../api/hooks.js';
-import { bankOf, bankStatementsEn, dayOnly } from '../modules/bank-statements/index.js';
+import { bankOf, bankStatementsEn, day, dayOnly } from '../modules/bank-statements/index.js';
 import { SahyogTotalsStrip } from '../modules/sahyog-totals/SahyogTotalsStrip.js';
 
 /** English admin-chrome labels (the reason-code machine tokens rendered human-readable). */
@@ -59,6 +59,7 @@ const t = {
     awaiting_correction: 'Awaiting correction',
     confirmed_in_error: 'Confirmed in error',
     duplicate: 'Duplicate',
+    statement_withdrawn: 'Confirmed on a withdrawn statement',
     other: 'Other (rationale required)',
   } as Record<string, string>,
   actions: { confirm: 'Confirm', reject: 'Reject', recover: 'Facilitate recovery', reverse: 'Reverse' },
@@ -84,6 +85,14 @@ const t = {
   handRead: (bank: string | null, from: string, to: string) =>
     `A statement ${bank === null ? '' : `from ${bank} `}was read from a list that staff added. It covers ${from} to ${to}.`,
   startsLate: (from: string) => `It does not show payments made before ${from}.`,
+  // Story 7.16 (AC9) — a confirmed payment that lost its statement: why it is here, and whether to wait. The words are answered ones (`2026-12-30-729`, W9 to W11).
+  lostStatement: 'This payment was confirmed on a bank statement that has been withdrawn, and no other statement of this drive shows it.',
+  lostWhile: {
+    open: 'The drive is still open. Unless you know that the payment went to another family, wait for the statement from after the close.',
+    waiting: "This drive still needs a statement from after the close, or has one that has not been read yet. Wait for it: the payment may be in it.",
+    checked: "This drive's statement from after the close has been read, and the payment is not in it.",
+  },
+  withdrawn: (date: string, reason: string) => `A bank statement was withdrawn from this drive on ${date}: ${reason}.`,
   noAccounts: 'No bank account is recorded for the family.',
   banksRead: (banks: string) => `Statements read since the drive closed: ${banks}.`,
   noBanksRead: 'No statement has been read since the drive closed.',
@@ -133,11 +142,17 @@ function ReconReasonDropdown({
 }
 
 const WARNING_ID = 'recon-statement-warning';
+const LOST_STATEMENT_ID = 'recon-lost-statement';
 
-/** Does this case have a statement warning? Only an OPEN member case: a decided one has nothing left to warn about. */
+/** Story 7.16 (AC5) — confirmed, and the statement it was confirmed on has been withdrawn. ⭐ Its status is still `confirmed`: nothing has changed for the member. */
+const hasLostStatement = (d: ReconciliationCaseDetail): boolean => d.status === 'confirmed' && d.mismatch_reason === 'statement_withdrawn';
+/** A member's case that a person must still decide: what else may hold the payment is worth saying. */
+const isUndecided = (d: ReconciliationCaseDetail): boolean => d.member_id !== null && (d.status === 'open' || hasLostStatement(d));
+
+/** Does this case have a statement warning? Only one that is not decided: a decided one has nothing left to warn about. */
 function warningsOf(d: ReconciliationCaseDetail): string[] {
   const u = d.unchecked_statements;
-  if (d.member_id === null || d.status !== 'open' || u === undefined) return [];
+  if (!isUndecided(d) || u === undefined) return [];
   return [
     ...(u.set_aside > 0 ? [t.unchecked.set_aside] : []),
     ...(u.empty > 0 ? [t.unchecked.empty] : []),
@@ -151,9 +166,10 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
   const warnings = warningsOf(d);
   const banks = d.family_banks ?? [];
   const read = d.banks_read_since_close ?? null; // null while the drive is open
-  const showBanks = d.member_id !== null && d.status === 'open' && read !== null;
-  const handRead = d.member_id !== null && d.status === 'open' ? (d.hand_read_statements ?? []) : [];
-  if (warnings.length === 0 && !showBanks && handRead.length === 0) return null;
+  const showBanks = isUndecided(d) && read !== null;
+  const handRead = isUndecided(d) ? (d.hand_read_statements ?? []) : [];
+  const withdrawn = isUndecided(d) ? (d.withdrawn_statements ?? []) : [];
+  if (warnings.length === 0 && !showBanks && handRead.length === 0 && withdrawn.length === 0) return null;
   const names = banks.map((b) => (b.branch ? `${b.bank_name} (${b.branch})` : b.bank_name)).join('; ');
   const same = new Set(banks.map((b) => b.bank_name.trim().toLowerCase())).size < banks.length;
   return (
@@ -172,6 +188,11 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
           {s.starts_late ? ` ${t.startsLate(dayOnly(s.covers_from))}` : ''}
         </p>
       ))}
+      {withdrawn.map((w, i) => (
+        <p key={`${i}|${w.at}`} data-testid="recon-withdrawn-statement">
+          {t.withdrawn(day(w.at), bankStatementsEn.withdraw.reasons[w.reason_code])}
+        </p>
+      ))}
       {showBanks ? (
         <p data-testid="recon-family-banks">
           {banks.length === 0 ? t.noAccounts : t.accounts(banks.length, names)}{' '}
@@ -185,13 +206,29 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
   );
 }
 
+/** Story 7.16 (AC9) — why a confirmed payment is on the list, and whether to wait before reversing it. */
+function LostStatement({ detail: d }: { detail: ReconciliationCaseDetail }): ReactElement | null {
+  if (!hasLostStatement(d)) return null;
+  const checked = d.statements_checked ?? null; // null while the drive is open
+  return (
+    <div id={LOST_STATEMENT_ID} className="flex flex-col gap-1 rounded border p-2 text-sm font-medium" data-testid="recon-lost-statement">
+      <p>{t.lostStatement}</p>
+      <p>{checked === null ? t.lostWhile.open : checked ? t.lostWhile.checked : t.lostWhile.waiting}</p>
+    </div>
+  );
+}
+
+const ALL_ACTIONS = ['confirm', 'reject', 'recover', 'reverse'] as const;
+
 /** The four-action panel with the step-up client loop (submit → 403 → OTP → re-submit). */
 function CaseActions({ pariwarId, detail }: { pariwarId: string; detail: ReconciliationCaseDetail }): ReactElement {
   const actions = useReconciliationActions(pariwarId);
   const requestStepUp = useRequestStepUp();
   const verifyStepUp = useVerifyStepUp();
 
-  const [outcome, setOutcome] = useState<ReconciliationReviewOutcome>('confirm');
+  // Story 7.16 (AC5) — a confirmed payment that lost its statement can only be reversed: the other three would answer "already resolved".
+  const offered: readonly ReconciliationReviewOutcome[] = hasLostStatement(detail) ? ['reverse'] : ALL_ACTIONS;
+  const [outcome, setOutcome] = useState<ReconciliationReviewOutcome>(offered[0]!);
   const [reasonCode, setReasonCode] = useState<ReconciliationReviewReasonCode | ''>('');
   const [rationale, setRationale] = useState('');
   const [bankEntryId, setBankEntryId] = useState('');
@@ -201,7 +238,8 @@ function CaseActions({ pariwarId, detail }: { pariwarId: string; detail: Reconci
 
   const stepUpContext = `reconciliation_review_${outcome}`;
   // Story 7.14 (AC7) — a screen reader hears the warning on the button that acts.
-  const described = warningsOf(detail).length > 0 ? { 'aria-describedby': WARNING_ID } : {};
+  const heard = [...(hasLostStatement(detail) ? [LOST_STATEMENT_ID] : []), ...(warningsOf(detail).length > 0 ? [WARNING_ID] : [])];
+  const described = heard.length > 0 ? { 'aria-describedby': heard.join(' ') } : {};
 
   const submit = (): void => {
     setErrText(undefined);
@@ -268,7 +306,7 @@ function CaseActions({ pariwarId, detail }: { pariwarId: string; detail: Reconci
   return (
     <section aria-label="Actions" className="flex flex-col gap-2 border-t pt-3" data-testid="recon-actions">
       <div className="flex gap-2" role="tablist" aria-label="Action">
-        {(['confirm', 'reject', 'recover', 'reverse'] as const).map((o) => (
+        {offered.map((o) => (
           <button
             key={o}
             type="button"
@@ -403,10 +441,12 @@ function CaseDetailPanel({ pariwarId, caseKey }: { pariwarId: string; caseKey: s
         <img src={d.screenshot_url} alt="Member payment screenshot" className="max-w-xs rounded border" data-testid="recon-screenshot" />
       ) : null}
 
+      <LostStatement detail={d} />
       <StatementFacts detail={d} />
       {/* Keyed on case_key: a stale bank-entry id / rationale / reason code selected for a PRIOR case must
-          never survive a switch to a different case (React only resets local state on a key change). */}
-      <CaseActions key={d.case_key} pariwarId={pariwarId} detail={d} />
+          never survive a switch to a different case (React only resets local state on a key change). And on whether the payment has
+          lost its statement (Story 7.16): once it is reversed, the SAME case is decided again, with every action. */}
+      <CaseActions key={`${d.case_key}|${String(hasLostStatement(d))}`} pariwarId={pariwarId} detail={d} />
     </div>
   );
 }

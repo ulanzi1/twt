@@ -1,4 +1,4 @@
-// Story 7.14 (AC1, AC2, AC4) — the Bank statements page. The network is the only thing faked (`api/client.js`, function by function).
+// Story 7.14 (AC1, AC2, AC4), Story 7.16 (AC8) — the Bank statements page. The network is the only thing faked (`api/client.js`, function by function).
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -12,13 +12,13 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useParams: () => ({ pariwarId: PARIWAR }),
 }));
-const api = { getStatementDrives: vi.fn(), addStatement: vi.fn(), setStatementAside: vi.fn(), requestStepUp: vi.fn(), verifyStepUp: vi.fn() };
+const api = { getStatementDrives: vi.fn(), addStatement: vi.fn(), setStatementAside: vi.fn(), withdrawStatement: vi.fn(), getStatementWithdrawal: vi.fn(), requestStepUp: vi.fn(), verifyStepUp: vi.fn() };
 vi.mock('../src/api/client.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     getSession: async () => ({ userId: 'u', nationalGrants: [] }),
-    ...Object.fromEntries(['getStatementDrives', 'addStatement', 'setStatementAside', 'requestStepUp', 'verifyStepUp'].map((k) => [k, (...a: unknown[]) => (api as Record<string, (...x: unknown[]) => unknown>)[k]!(...a)])),
+    ...Object.fromEntries(['getStatementDrives', 'addStatement', 'setStatementAside', 'withdrawStatement', 'getStatementWithdrawal', 'requestStepUp', 'verifyStepUp'].map((k) => [k, (...a: unknown[]) => (api as Record<string, (...x: unknown[]) => unknown>)[k]!(...a)])),
   };
 });
 
@@ -32,14 +32,14 @@ const BAD = '44444444-4444-4444-8444-444444444444';
 
 const statement = (over: Partial<StatementDrive['statements'][number]> = {}): StatementDrive['statements'][number] => ({
   statement_event_id: BAD, uploaded_at: '2026-12-20T06:00:00.000Z', uploaded_by: 'family', bank_code: 'sbi', rows_read: 4, status: 'failed',
-  failures: { first_at: '2026-12-21T06:00:00.000Z', last_at: '2026-12-22T06:00:00.000Z' }, set_aside: null, hand_reading: null, from_list: null, closed_by_staff: null, ...over,
+  failures: { first_at: '2026-12-21T06:00:00.000Z', last_at: '2026-12-22T06:00:00.000Z' }, set_aside: null, hand_reading: null, from_list: null, closed_by_staff: null, withdrawn: null, ...over,
 });
 const drive = (over: Partial<StatementDrive> = {}): StatementDrive => ({
   pool_id: POOL, claim_case_id: CLAIM, pool_canonical_identifier: 'P-2026-12-001', deceased_name: 'Shanti Devi', state: 'closed', closed_at: '2026-12-15T06:00:00.000Z',
   family_banks: [{ bank_name: 'State Bank of India', branch: 'Gaya' }, { bank_name: 'Uttar Bihar Gramin Bank', branch: null }],
   banks: ['State Bank of India', 'Uttar Bihar Gramin Bank'], missing_statement: 'failed', statements: [statement()], ...over,
 });
-const answer = (over: Partial<StatementDrivesResponse> = {}): StatementDrivesResponse => ({ drives: [drive()], truncated: false, can_upload: true, can_set_aside: true, can_add_list: true, can_check: true, ...over });
+const answer = (over: Partial<StatementDrivesResponse> = {}): StatementDrivesResponse => ({ drives: [drive()], truncated: false, can_upload: true, can_set_aside: true, can_add_list: true, can_check: true, can_withdraw: true, ...over });
 const csv = (name = 'statement.csv') => new File(['x'], name, { type: 'text/csv' });
 const stepUp = () => new ApiError(403, 'auth.step_up_required', 'x');
 
@@ -82,6 +82,7 @@ beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
   navigate.mockReset();
   api.getStatementDrives.mockResolvedValue(answer());
+  api.getStatementWithdrawal.mockResolvedValue({ confirmed_payments: 0 });
   api.requestStepUp.mockResolvedValue({});
   api.verifyStepUp.mockResolvedValue({});
 });
@@ -135,6 +136,15 @@ describe('the list (AC1)', () => {
     expect(screen.queryByTestId('set-aside-open') !== null).toBe(can_set_aside);
   });
 
+  it('Story 7.16 — who withdrew it and why comes FIRST, before the deposits of the list it was read from', async () => {
+    const s = statement({ status: 'withdrawn', failures: null, from_list: { from: '2026-12-01', to: '2026-12-15' }, withdrawn: { reason_code: 'list_line_wrong', at: '2026-12-23T06:00:00.000Z', by: 'Bina' } });
+    api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ statements: [s, { ...s, statement_event_id: '9', withdrawn: { ...s.withdrawn!, by: null } }] })] }));
+    mount();
+    expect((await screen.findByTestId(`statement-${BAD}`)).textContent).toMatch(/— WithdrawnIts list has a wrong line\. Withdrawn on 23 Dec 2026, .* by Bina\.$/);
+    expect(screen.getByTestId('statement-9').textContent).toMatch(/by a member of staff\.$/);
+    expect(screen.queryByTestId('withdraw-open')).toBeNull();
+  });
+
   it('no drive, no name, no access, and an outage each have their own words', async () => {
     api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ deceased_name: null, state: 'live', closed_at: null, missing_statement: null, statements: [], family_banks: [] })] }));
     mount();
@@ -178,7 +188,7 @@ describe('adding a statement (AC2)', () => {
     const file = csv('STATEMENT.CSV');
     await toConfirm(file);
     const words = screen.getByTestId('add-statement-confirm');
-    expect(words.textContent).toMatch(/^Add this file to Shanti Devi’s drive \(P-2026-12-001\), as a statement from Uttar Bihar Gramin Bank\?/);
+    expect(words.textContent).toMatch(/^Add this file to Shanti Devi’s drive \(P-2026-12-001\), as a statement from Uttar Bihar Gramin Bank\? If it turns out to be the wrong drive, the finance officer or the Pariwar Admin must withdraw it\.$/);
     expect(document.activeElement).toBe(words);
     expect(api.addStatement).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('add-statement-submit'));
@@ -190,7 +200,7 @@ describe('adding a statement (AC2)', () => {
 
   it.each([
     [['State Bank of India'], 'State Bank of India', /as a statement from State Bank of India\?/],
-    [[], null, /^Add this file to Shanti Devi’s drive \(P-2026-12-001\)\? A file/],
+    [[], null, /^Add this file to Shanti Devi’s drive \(P-2026-12-001\)\? If it turns out to be the wrong drive, the finance officer or the Pariwar Admin must withdraw it\.$/],
   ])('Story 7.19 (AC7) — with one bank or none the bank is not asked; the one in the confirmed sentence is sent, so that the server can refuse it: %j', async (banks, sent, words) => {
     api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ banks })] }));
     api.addStatement.mockResolvedValue({ outcome: 'parsed', summary: { rows_parsed: 1, rows_rejected: 0 } });
@@ -300,6 +310,7 @@ describe('setting one aside (AC4)', () => {
     ['drive_settled', /verified meanwhile/],
     ['not_found', /could not be found/],
     ['busy', /busy just now\. Nothing was changed/],
+    ['withdrawn', /has been withdrawn meanwhile/],
   ])('the refusal %s has its own words', async (reason, words) => {
     api.setStatementAside.mockRejectedValue(new ApiError(reason === 'not_found' ? 404 : 409, `reconciliation.statement_${reason}`, 'RAW'));
     mount();
@@ -348,5 +359,168 @@ describe('setting one aside (AC4)', () => {
     expect(document.activeElement).toBe(screen.getByTestId('bank-statements-notice'));
     expect(api.addStatement).not.toHaveBeenCalled();
     expect(api.setStatementAside).not.toHaveBeenCalled();
+  });
+});
+
+describe('withdrawing one (Story 7.16, AC8)', () => {
+  const read = (over: Partial<StatementDrive['statements'][number]> = {}) => statement({ status: 'read', failures: null, ...over });
+  const show = (...statements: StatementDrive['statements'][number][]) => api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ statements })] }));
+  const open = async () => fireEvent.click(await screen.findByTestId('withdraw-open'));
+  const submit = () => screen.getByTestId('withdraw-submit') as HTMLButtonElement;
+  const usable = () => waitFor(() => expect(submit().disabled).toBe(false));
+  const choose = (reason: string) => fireEvent.click(screen.getByTestId(`withdraw-reason-${reason}`));
+  async function toWithdraw(reason = 'other_drive') {
+    await open();
+    choose(reason);
+    await usable();
+    fireEvent.click(submit());
+  }
+  const ALWAYS = 'This cannot be undone. The statement will no longer count for this drive, and its payments will no longer be matched.';
+  const DRIVE = ' If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add the same file again.';
+  const LIST = ' Then add the same file again, with a correct list.';
+  const LARGE = ' If this number is large, check again that this is the wrong statement.';
+
+  it('the button is on every statement that still counts for something, also a failed one beside the other button, and only for who may', async () => {
+    const all = (['read', 'empty', 'waiting', 'failed', 'needs_transcription', 'set_aside', 'closed_by_staff', 'withdrawn'] as const).map((status) =>
+      statement({ statement_event_id: status, status, failures: null, ...(status === 'withdrawn' ? { withdrawn: { reason_code: 'other_drive', at: '2026-12-23T06:00:00.000Z', by: null } } : {}) }),
+    );
+    show(...all);
+    mount();
+    await screen.findByTestId(`drive-row-${POOL}`);
+    const has = (id: string) => within(screen.getByTestId(`statement-${id}`)).queryByTestId('withdraw-open') !== null;
+    expect(all.map((s) => s.status).filter((s) => has(s))).toEqual(['read', 'empty', 'waiting', 'failed', 'needs_transcription']);
+    expect(within(screen.getByTestId('statement-failed')).getByTestId('set-aside-open')).toBeTruthy();
+    cleanup();
+    api.getStatementDrives.mockResolvedValue(answer({ can_withdraw: false }));
+    mount();
+    await screen.findByTestId(`drive-row-${POOL}`);
+    expect(screen.queryByTestId('withdraw-open')).toBeNull();
+  });
+
+  it.each([
+    [0, 'No confirmed payment rests on this statement alone.', '', ''],
+    [1, '1 confirmed payment rests on this statement alone. The finance officer or the Pariwar Admin must decide about it, unless a statement added later shows it.', '', ' Payments that the correct list shows will need no decision.'],
+    [240, '240 confirmed payments rest on this statement alone. The finance officer or the Pariwar Admin must decide about each one, unless a statement added later shows it.', LARGE, ' Payments that the correct list shows will need no decision.'],
+  ])('%s confirmed payments: the words by count and by reason, exactly', async (confirmed_payments, base, forDrive, forList) => {
+    api.getStatementWithdrawal.mockResolvedValue({ confirmed_payments });
+    show(read({ from_list: { from: '2026-12-01', to: '2026-12-15' } }));
+    mount();
+    await open();
+    await usable();
+    const words = () => [screen.getByTestId('withdraw-count').textContent, screen.getByTestId('withdraw-consequence').textContent];
+    expect(words()).toEqual([base, ALWAYS]); // what depends on the reason waits for one
+    for (const reason of ['other_drive', 'not_family_account']) {
+      choose(reason);
+      expect(words()).toEqual([base + forDrive, ALWAYS + DRIVE]);
+    }
+    choose('list_line_wrong');
+    expect(words()).toEqual([base + forList, ALWAYS + LIST]);
+    expect(api.getStatementWithdrawal).toHaveBeenCalledWith(PARIWAR, BAD);
+  });
+
+  it('needs a reason; the one about a list is offered only for a statement read from one; the focus starts on the first', async () => {
+    show(read());
+    mount();
+    await open();
+    expect(screen.getByRole('radiogroup', { name: 'Why is it being withdrawn?' })).toBeTruthy();
+    expect(screen.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['It belongs to another drive', 'It is not from this family’s account']);
+    expect(document.activeElement).toBe(screen.getByTestId('withdraw-reason-other_drive'));
+    await usable();
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe('Choose a reason.');
+    expect(api.withdrawStatement).not.toHaveBeenCalled();
+  });
+
+  it('⭐ while the number loads, or when it cannot be had, nothing can be sent; and it is asked again at every opening', async () => {
+    let give: (v: unknown) => void = () => undefined;
+    api.getStatementWithdrawal.mockReturnValueOnce(new Promise((resolve) => (give = resolve)));
+    show(read());
+    mount();
+    await open();
+    choose('other_drive');
+    expect([submit().disabled, screen.getByTestId('withdraw-count').textContent]).toEqual([true, 'Loading…']);
+    await act(async () => give({ confirmed_payments: 7 }));
+    await usable();
+    expect(screen.getByTestId('withdraw-count').textContent).toMatch(/^7 confirmed/);
+    fireEvent.click(screen.getByText('Close'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('withdraw-open')));
+    api.getStatementWithdrawal.mockReturnValueOnce(new Promise(() => undefined));
+    await open();
+    expect(screen.getByTestId('withdraw-count').textContent).toBe('Loading…'); // ⛔ the 7 of before
+    fireEvent.click(screen.getByText('Close'));
+    api.getStatementWithdrawal.mockRejectedValue(new Error('down'));
+    await open();
+    await waitFor(() => expect(screen.getByTestId('withdraw-count').textContent).toBe('We could not count the confirmed payments that rest on it. Close this and try again.'));
+    choose('other_drive');
+    expect(submit().disabled).toBe(true);
+    fireEvent.click(submit());
+    expect(api.withdrawStatement).not.toHaveBeenCalled();
+    expect(api.getStatementWithdrawal).toHaveBeenCalledTimes(3);
+  });
+
+  it('holds for a step-up of its own, repeats the SAME act after the code, says so with the focus on it, and reloads', async () => {
+    api.withdrawStatement.mockRejectedValueOnce(stepUp()).mockResolvedValue({});
+    show(read());
+    mount();
+    await toWithdraw('not_family_account');
+    await passStepUp();
+    expect((await notice()).textContent).toBe('The statement has been withdrawn.');
+    expect(document.activeElement).toBe(await notice());
+    expect(api.requestStepUp).toHaveBeenCalledWith('statement_withdraw');
+    expect(api.withdrawStatement.mock.calls).toEqual([[PARIWAR, BAD, 'not_family_account'], [PARIWAR, BAD, 'not_family_account']]);
+    await waitFor(() => expect(api.getStatementDrives).toHaveBeenCalledTimes(2));
+  });
+
+  it('a lost answer, then "already withdrawn": reloads, and is not an error', async () => {
+    api.withdrawStatement.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValue(new ApiError(409, 'reconciliation.statement_already_withdrawn', 'x'));
+    show(read());
+    mount();
+    await toWithdraw();
+    expect((await notice()).textContent).toBe('The connection was lost, so the statement may have been withdrawn. The list has been reloaded.');
+    await waitFor(() => expect(api.getStatementDrives).toHaveBeenCalledTimes(2));
+    await toWithdraw();
+    await waitFor(async () => expect((await notice()).getAttribute('role')).toBe('status'));
+    expect((await notice()).textContent).toBe('The statement has been withdrawn.');
+  });
+
+  it.each([
+    ['reconciliation.statement_drive_settled', 'This drive has been verified meanwhile, so its statements can no longer change.'],
+    ['reconciliation.statement_no_longer_counts', 'This statement no longer counts already, so there is nothing to withdraw.'],
+    ['reconciliation.statement_list_waits', 'A list for this file waits for a second person. Send it back first.'],
+    ['reconciliation.statement_not_from_list', 'This statement was not read from a list.'],
+    ['reconciliation.statement_not_found', 'This statement could not be found.'],
+    ['reconciliation.statement_busy', 'This drive is busy just now. Nothing was changed. Try again in a few minutes.'],
+    ['admin.display_name_missing', 'Your account has no display name. Please ask the Super Admin to add one.'],
+  ])('the refusal %s has its own words', async (code, words) => {
+    api.withdrawStatement.mockRejectedValue(new ApiError(409, code, 'RAW'));
+    show(read());
+    mount();
+    await toWithdraw();
+    expect([(await notice()).getAttribute('role'), (await notice()).textContent]).toEqual(['alert', words]);
+  });
+
+  it.each([
+    ['it was withdrawn by someone else', [read({ status: 'withdrawn', withdrawn: { reason_code: 'other_drive', at: '2026-12-23T06:00:00.000Z', by: 'Bina' } })]],
+    ['its drive is verified', []],
+  ])('an open, idle form whose statement can no longer be withdrawn closes and says so: %s', async (_name, statements) => {
+    show(read());
+    mount();
+    await open();
+    show(...statements);
+    await reload();
+    expect((await notice()).textContent).toBe(GONE);
+    expect(screen.queryByTestId('withdraw-form')).toBeNull();
+  });
+
+  it('while it is held, a reload that takes the permission away does not close the form, and no other form opens', async () => {
+    api.withdrawStatement.mockRejectedValue(stepUp());
+    mount(); // a FAILED statement: both buttons
+    await toWithdraw();
+    await screen.findByTestId('bank-statements-step-up');
+    expect((screen.getByTestId('set-aside-open') as HTMLButtonElement).disabled).toBe(true);
+    api.getStatementDrives.mockResolvedValue(answer({ can_withdraw: false }));
+    await reload();
+    expect(screen.getByTestId('withdraw-form')).toBeTruthy();
+    expect(screen.queryByTestId('bank-statements-notice')).toBeNull();
   });
 });

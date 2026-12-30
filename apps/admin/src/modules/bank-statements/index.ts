@@ -2,5 +2,5 @@
 export { StatementDrivesList } from './StatementDrivesList.js';
 // Story 7.17 — the page of one statement that the system could not read.
 export { StatementFile } from './StatementFile.js';
-export { bankOf, dayOnly } from './words.js';
+export { bankOf, day, dayOnly } from './words.js';
 export { bankStatementsEn } from './i18n-en.js';

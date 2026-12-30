@@ -1,7 +1,7 @@
 // Story 7.19 (AC7, AC13) — what the staff page's upload puts on the wire: the confirmed bank by its name, the file and nothing else in the body.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { acceptStatementList, addStatement, closeStatementRequest, getStatementList, openStatement, sendBackStatementList, sendStatementList } from '../src/api/client';
+import { acceptStatementList, addStatement, closeStatementRequest, getStatementList, openStatement, sendBackStatementList, sendStatementList, getStatementWithdrawal, withdrawStatement } from '../src/api/client';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,6 +33,7 @@ describe('a statement the system could not read (Story 7.17): what each call put
     const all = [
       openStatement('p', 's'), sendStatementList('p', 's', list), getStatementList('p', 's', null), getStatementList('p', 's', 0),
       acceptStatementList('p', 's', 't', {}), sendBackStatementList('p', 's', 't', 'line_wrong'), closeStatementRequest('p', 's', { reason_code: 'cannot_be_read' }),
+      withdrawStatement('p', 's', 'other_drive'), getStatementWithdrawal('p', 's'),
     ];
     await Promise.allSettled(all);
     expect(calls).toEqual([
@@ -43,6 +44,8 @@ describe('a statement the system could not read (Story 7.17): what each call put
       ['POST', 'transcriptions/t/accept', {}],
       ['POST', 'transcriptions/t/send-back', { reason: 'line_wrong' }],
       ['POST', 'close-request', { reason_code: 'cannot_be_read' }],
+      ['POST', 'withdraw', { reason_code: 'other_drive' }],
+      ['GET', 'withdrawal', undefined],
     ]);
   });
 });

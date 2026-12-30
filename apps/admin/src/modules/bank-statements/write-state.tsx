@@ -1,8 +1,21 @@
 // What every write on the Bank statements pages shares — Story 7.14, moved here by Story 7.17: the lock while it is in flight or held, the step-up, the focus.
 
+import type { StatementDrive } from '@twt/contracts';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { holdKey, StepUpPanel, type PendingWrite } from '../workplaces/StepUpPanel.js';
+
+/** What an act on the list came to. A write's answer always closes the form: the list on screen may no longer be true. */
+export type OnOutcome = (kind: 'done' | 'refused', text: string) => void;
+
+/** What every form of the list is given. */
+export interface FormProps {
+  readonly pariwarId: string;
+  readonly drive: StatementDrive;
+  readonly onClose: () => void;
+  readonly onOutcome: OnOutcome;
+  readonly onBusyChange: (busy: boolean) => void;
+}
 
 /** The in-flight / held state the forms share: the lock, the step-up hold, and where the focus goes. */
 export function useWrite(onBusyChange: (busy: boolean) => void) {

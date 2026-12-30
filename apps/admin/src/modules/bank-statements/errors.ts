@@ -26,6 +26,7 @@ function outcomeOf(err: unknown, refused: Readonly<Record<string, string>>, lost
 
 export const uploadOutcome = (err: unknown): WriteOutcome => outcomeOf(err, t.add.refused, t.add.lost);
 export const setAsideOutcome = (err: unknown): WriteOutcome => outcomeOf(err, t.setAside.refused, t.setAside.lost);
+export const withdrawOutcome = (err: unknown): WriteOutcome => outcomeOf(err, t.withdraw.refused, t.withdraw.lost);
 const any = t.handReading.refused;
 export const openOutcome = (err: unknown): WriteOutcome => outcomeOf(err, any, t.handReading.openLost);
 export const listOutcome = (err: unknown): WriteOutcome => outcomeOf(err, { ...any, ...t.handReading.list.refused }, t.handReading.list.lost);
@@ -37,3 +38,5 @@ export const isAlreadyDone = (err: unknown): boolean =>
 
 /** A lost answer asked again hears this: the statement IS set aside, so it is ⛔ shown as an error (AC4). */
 export const isAlreadySetAside = (err: unknown): boolean => err instanceof ApiError && err.code === 'reconciliation.statement_already_set_aside';
+/** … and this, after withdrawing it (Story 7.16, AC8). */
+export const isAlreadyWithdrawn = (err: unknown): boolean => err instanceof ApiError && err.code === 'reconciliation.statement_already_withdrawn';

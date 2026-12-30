@@ -1,10 +1,11 @@
-// The Bank statements page's list — Story 7.14 (AC1, AC2, AC4; DL1, DL2).
+// The Bank statements page's list — Story 7.14 (AC1, AC2, AC4; DL1, DL2), Story 7.16 (AC8).
 //
 //   · The helpline ADDS a statement: the bank only when the family has accounts at two (Story 7.19), the file, then a confirm step that
-//     NAMES the person, the drive and the bank. Which files are taken is the SERVER's to say, from their bytes. A file cannot yet be
-//     taken back from a wrong drive (row 7-16), so the confirm step is the only guard.
+//     NAMES the person, the drive and the bank. Which files are taken is the SERVER's to say, from their bytes. They cannot take a file back
+//     from a wrong drive themselves: a reviewer must, so the confirm step names who.
 //   · A reviewer SETS ASIDE a statement that cannot be read: a reason, and the consequence in words. ⛔ Undo.
-//   Each button shows only to those who may use it (`canUpload`, `canSetAside`); each route checks its own key.
+//   · A reviewer WITHDRAWS one that should not be in this drive, or whose list has a wrong line (`WithdrawStatement.tsx`). ⛔ Undo.
+//   Each button shows only to those who may use it (`canUpload`, `canSetAside`, `canWithdraw`); each route checks its own key.
 //   · A 403 `auth.step_up_required` HOLDS the write and the shared `StepUpPanel` re-sends the SAME file or reason.
 //   · ONE form open at a time. While a write is in flight or held, the form is locked, no other opens, and the list on screen is FROZEN: a
 //     reload in that time could unmount the form and take the write's answer with it.
@@ -29,24 +30,15 @@ import { isAlreadySetAside, setAsideOutcome, uploadOutcome } from './errors.js';
 import { bankStatementsEn as t, fill } from './i18n-en.js';
 import { handReadingWords } from './StatementFile.js';
 import { bankOf, day, dayOnly, fmt, nameOf } from './words.js';
-import { Held, useWrite } from './write-state.js';
+import { WithdrawForm, isWithdrawable } from './WithdrawStatement.js';
+import { Held, useWrite, type FormProps, type OnOutcome } from './write-state.js';
 
-type Open = { readonly kind: 'add'; readonly poolId: string } | { readonly kind: 'set-aside'; readonly statementId: string } | null;
+type Open = { readonly kind: 'add'; readonly poolId: string } | { readonly kind: 'set-aside' | 'withdraw'; readonly statementId: string } | null;
 interface Notice {
   readonly kind: 'done' | 'refused';
   readonly text: string;
   /** Bumped per notice, so the same words a second time are announced again. */
   readonly seq: number;
-}
-/** A write's answer. It always closes the form: the list on screen may no longer be true. */
-type OnOutcome = (kind: Notice['kind'], text: string) => void;
-
-interface FormProps {
-  readonly pariwarId: string;
-  readonly drive: StatementDrive;
-  readonly onClose: () => void;
-  readonly onOutcome: OnOutcome;
-  readonly onBusyChange: (busy: boolean) => void;
 }
 
 /** What the file window offers first. ⛔ A check: a phone's file may have any name, and the server decides from the bytes. */
@@ -278,6 +270,8 @@ function SetAsideForm({ pariwarId, drive, statement, onClose, onOutcome, onBusyC
 
 /** What happened to a statement, beyond its status word. */
 function detailOf(s: DriveStatement): string | null {
+  // FIRST: one read from a list would otherwise still show its deposits, and not who withdrew it.
+  if (s.withdrawn !== null) return fill(t.withdrawnBy, { reason: t.withdraw.reasons[s.withdrawn.reason_code], date: fmt(s.withdrawn.at), who: s.withdrawn.by ?? t.someone });
   if (s.hand_reading !== null) return handReadingWords(s).join(' ');
   if (s.closed_by_staff !== null) {
     return fill(t.closedBy, { reason: t.handReading.close.reasons[s.closed_by_staff.reason_code], date: fmt(s.closed_by_staff.at), who: s.closed_by_staff.by ?? t.someone });
@@ -300,6 +294,8 @@ export interface StatementDrivesListProps {
   readonly truncated: boolean;
   readonly canUpload: boolean;
   readonly canSetAside: boolean;
+  /** Story 7.16. */
+  readonly canWithdraw: boolean;
   /** Story 7.17 — either opens the page of a file that waits for staff. */
   readonly canAddList: boolean;
   readonly canCheck: boolean;
@@ -312,19 +308,21 @@ export function StatementDrivesList(props: StatementDrivesListProps): ReactEleme
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   // Frozen WITH who may do what: a button flag turning off mid-write would unmount the form just the same.
-  const [frozen, setFrozen] = useState<Pick<StatementDrivesListProps, 'drives' | 'canUpload' | 'canSetAside'> | null>(null);
+  const [frozen, setFrozen] = useState<Pick<StatementDrivesListProps, 'drives' | 'canUpload' | 'canSetAside' | 'canWithdraw'> | null>(null);
   useEffect(() => {
-    setFrozen((prev) => (busy ? (prev ?? { drives: props.drives, canUpload: props.canUpload, canSetAside: props.canSetAside }) : null));
+    setFrozen((prev) => (busy ? (prev ?? { drives: props.drives, canUpload: props.canUpload, canSetAside: props.canSetAside, canWithdraw: props.canWithdraw }) : null));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot is taken when `busy` turns on, not on each new list
   }, [busy]);
-  const { drives, canUpload, canSetAside } = frozen ?? props;
+  const { drives, canUpload, canSetAside, canWithdraw } = frozen ?? props;
 
   // Is the open form still on the list shown? A frozen list keeps it there while its write is in flight or held.
+  const mayStillSetAside = (s: DriveStatement): boolean => canSetAside && s.status === 'failed';
+  const mayStillWithdraw = (s: DriveStatement): boolean => canWithdraw && isWithdrawable(s);
+  const holds = (statementId: string, may: (s: DriveStatement) => boolean): boolean =>
+    drives.some((d) => d.statements.some((s) => s.statement_event_id === statementId && may(s)));
   const gone =
     open !== null &&
-    (open.kind === 'add'
-      ? !canUpload || !drives.some((d) => d.pool_id === open.poolId)
-      : !canSetAside || !drives.some((d) => d.statements.some((s) => s.statement_event_id === open.statementId && s.status === 'failed')));
+    (open.kind === 'add' ? !canUpload || !drives.some((d) => d.pool_id === open.poolId) : !holds(open.statementId, open.kind === 'withdraw' ? mayStillWithdraw : mayStillSetAside));
   useEffect(() => {
     if (!gone) return;
     setOpen(null);
@@ -407,7 +405,7 @@ export function StatementDrivesList(props: StatementDrivesListProps): ReactEleme
                         {t.handReading.open}
                       </Link>
                     ) : null}
-                    {canSetAside && s.status === 'failed' ? (
+                    {mayStillSetAside(s) ? (
                       open?.kind === 'set-aside' && open.statementId === key ? (
                         <SetAsideForm pariwarId={pariwarId} drive={d} statement={s} onClose={closeForm(key)} onOutcome={onOutcome} onBusyChange={setBusy} />
                       ) : (
@@ -421,6 +419,23 @@ export function StatementDrivesList(props: StatementDrivesListProps): ReactEleme
                           data-testid="set-aside-open"
                         >
                           {t.setAside.open}
+                        </button>
+                      )
+                    ) : null}
+                    {mayStillWithdraw(s) ? (
+                      open?.kind === 'withdraw' && open.statementId === key ? (
+                        <WithdrawForm pariwarId={pariwarId} drive={d} statement={s} onClose={closeForm(`withdraw|${key}`)} onOutcome={onOutcome} onBusyChange={setBusy} />
+                      ) : (
+                        <button
+                          ref={opener(`withdraw|${key}`)}
+                          type="button"
+                          className="w-fit underline"
+                          disabled={busy}
+                          aria-describedby={`statement-${key}`}
+                          onClick={() => show({ kind: 'withdraw', statementId: key })}
+                          data-testid="withdraw-open"
+                        >
+                          {t.withdraw.open}
                         </button>
                       )
                     ) : null}

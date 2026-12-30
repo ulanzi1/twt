@@ -41,14 +41,14 @@ const hand = (over: Partial<HandReading> = {}): HandReading => ({
 const sent = (over: Partial<NonNullable<HandReading['sent']>> = {}) => ({ at: '2026-12-21T06:00:00.000Z', by: 'Asha', line_count: 2, waits_for: 'numbers' as const, ...over });
 const statement = (over: Partial<DriveStatement> = {}): DriveStatement => ({
   statement_event_id: ID, uploaded_at: '2026-12-20T06:00:00.000Z', uploaded_by: 'family', bank_code: 'Axis Bank', rows_read: 0, status: 'needs_transcription', failures: null, set_aside: null,
-  hand_reading: hand(), from_list: null, closed_by_staff: null, ...over,
+  hand_reading: hand(), from_list: null, closed_by_staff: null, withdrawn: null, ...over,
 });
 const answer = (over: Partial<StatementDrivesResponse> = {}, statements: DriveStatement[] = [statement()], drive: Partial<StatementDrive> = {}): StatementDrivesResponse => ({
   drives: [{
     pool_id: '22222222-2222-4222-8222-222222222222', claim_case_id: '33333333-3333-4333-8333-333333333333', pool_canonical_identifier: 'P-2026-12-001', deceased_name: 'Shanti Devi', state: 'closed',
     closed_at: '2026-12-15T06:00:00.000Z', family_banks: [], banks: [], missing_statement: 'by_hand', statements, ...drive,
   }],
-  truncated: false, can_upload: true, can_set_aside: true, can_add_list: true, can_check: true, ...over,
+  truncated: false, can_upload: true, can_set_aside: true, can_add_list: true, can_check: true, can_withdraw: true, ...over,
 });
 const opened = (over: Partial<OpenStatementResponse> = {}): OpenStatementResponse => ({
   url: 'https://files.example/x', file_name: 'statement-P-2026-12-001.pdf', expires_at: new Date(Date.now() + 300_000).toISOString(), days: { from: '2026-12-01', to: '2026-12-15' }, locked: false, password: null, password_unavailable: false, ...over,

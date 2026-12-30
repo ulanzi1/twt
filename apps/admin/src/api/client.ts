@@ -481,6 +481,9 @@ import {
   StatementDrivesResponse,
   StatementSetAsideResponse,
   type StatementSetAsideReasonCode,
+  StatementWithdrawResponse,
+  StatementWithdrawalCount,
+  type StatementWithdrawReasonCode,
   CloseTranscriptionResponse,
   OpenStatementResponse,
   SendStatementListResponse,
@@ -3017,6 +3020,16 @@ export function setStatementAside(pariwarId: string, statementEventId: string, r
 
 const statementBase = (pariwarId: string, statementEventId: string): string =>
   `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/reconciliation/statements/${encodeURIComponent(statementEventId)}`;
+
+/** POST: withdraw a statement that should not have been in the drive (Story 7.16). Step-up `statement_withdraw`. */
+export function withdrawStatement(pariwarId: string, statementEventId: string, reasonCode: StatementWithdrawReasonCode): Promise<StatementWithdrawResponse> {
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/withdraw`, StatementWithdrawResponse, { method: 'POST', body: JSON.stringify({ reason_code: reasonCode }) });
+}
+
+/** GET how many confirmed payments that would leave without a statement. No step-up. */
+export function getStatementWithdrawal(pariwarId: string, statementEventId: string): Promise<StatementWithdrawalCount> {
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/withdrawal`, StatementWithdrawalCount);
+}
 
 /** POST: a link to download the bank's file, and its password when it is locked. ⛔ A GET: each call is one line in the audit. Step-up `statement_file_open`. */
 export function openStatement(pariwarId: string, statementEventId: string): Promise<OpenStatementResponse> {

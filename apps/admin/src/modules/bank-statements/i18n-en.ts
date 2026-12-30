@@ -2,9 +2,10 @@
 //
 // ⚠ `microcopy.yaml` scans all of `apps/admin/src/**`, comments and test ids included.
 // Story 7.17 added `handReading`: a statement the system could not read. ⛔ It never says that a member entered a number to whoever sends a list.
+// Story 7.16 added `withdraw`: its words are answered ones (`2026-12-30-729`, W1 to W12), ⛔ to be polished here.
 // `{name}`, `{drive}`, `{bank}`, `{date}` … are VALUES, filled by `fill`.
 
-import type { DriveStatement, ListDoubt, MissingStatement, TranscriptionCloseReasonCode, TranscriptionSendBackReason, TranscriptionWait } from '@twt/contracts';
+import type { DriveStatement, ListDoubt, MissingStatement, StatementWithdrawReasonCode, TranscriptionCloseReasonCode, TranscriptionSendBackReason, TranscriptionWait } from '@twt/contracts';
 
 export const bankStatementsEn = {
   nav: 'Bank statements',
@@ -38,6 +39,7 @@ export const bankStatementsEn = {
   byFamily: 'the family',
   byStaff: 'staff',
   status: {
+    withdrawn: 'Withdrawn',
     set_aside: 'Set aside',
     read: 'Read',
     empty: 'Opened, but no payments could be read from it',
@@ -53,6 +55,7 @@ export const bankStatementsEn = {
   failedOnce: 'It could not be read on {first}. It will be tried again.',
   failedTwice: 'It could not be read on {first}, and again on {last}.',
   setAsideBy: '{reason}. Set aside on {date} by {who}.',
+  withdrawnBy: '{reason}. Withdrawn on {date} by {who}.',
   someone: 'a member of staff',
   /** Statements from before Story 7.19 name their bank by one of these codes; later ones by its own name. */
   bankNotRecorded: 'Bank not entered',
@@ -71,8 +74,8 @@ export const bankStatementsEn = {
     choose: 'Choose a bank…',
     file: 'The statement file (Excel, CSV, text or PDF)',
     next: 'Continue',
-    confirm: 'Add this file to {name}’s drive ({drive}), as a statement from {bank}? A file added to the wrong drive cannot be taken back yet.',
-    confirmNoBank: 'Add this file to {name}’s drive ({drive})? A file added to the wrong drive cannot be taken back yet.',
+    confirm: 'Add this file to {name}’s drive ({drive}), as a statement from {bank}? If it turns out to be the wrong drive, the finance officer or the Pariwar Admin must withdraw it.',
+    confirmNoBank: 'Add this file to {name}’s drive ({drive})? If it turns out to be the wrong drive, the finance officer or the Pariwar Admin must withdraw it.',
     submit: 'Add the statement',
     sending: 'Adding the statement…',
     prompts: {
@@ -114,6 +117,7 @@ export const bankStatementsEn = {
     refused: {
       'reconciliation.statement_not_failed': 'This statement has not failed on two different days, so it cannot be set aside yet.',
       'reconciliation.statement_already_read': 'This statement has been read meanwhile, so it cannot be set aside.',
+      'reconciliation.statement_withdrawn': 'This statement has been withdrawn meanwhile, so it cannot be set aside.',
       'reconciliation.statement_rows_saved': 'The payments in this statement are already saved, so it cannot be set aside.',
       'reconciliation.statement_drive_settled': 'This drive has been verified meanwhile, so its statements can no longer change.',
       'reconciliation.statement_not_found': 'This statement could not be found.',
@@ -121,6 +125,37 @@ export const bankStatementsEn = {
       'admin.display_name_missing': 'Your account has no display name. Please ask the Super Admin to add one.',
     } as Record<string, string>,
     lost: 'The connection was lost, so the statement may have been set aside. The list has been reloaded.',
+  },
+  withdraw: {
+    open: 'Withdraw this statement',
+    legend: 'Why is it being withdrawn?',
+    reasons: {
+      other_drive: 'It belongs to another drive',
+      not_family_account: 'It is not from this family’s account',
+      list_line_wrong: 'Its list has a wrong line',
+    } satisfies Record<StatementWithdrawReasonCode, string>,
+    confirm: 'This cannot be undone. The statement will no longer count for this drive, and its payments will no longer be matched.',
+    confirmDrive: 'If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add the same file again.',
+    confirmList: 'Then add the same file again, with a correct list.',
+    count: {
+      none: 'No confirmed payment rests on this statement alone.',
+      one: '1 confirmed payment rests on this statement alone. The finance officer or the Pariwar Admin must decide about it, unless a statement added later shows it.',
+      more: '{count} confirmed payments rest on this statement alone. The finance officer or the Pariwar Admin must decide about each one, unless a statement added later shows it.',
+      large: 'If this number is large, check again that this is the wrong statement.',
+      correctList: 'Payments that the correct list shows will need no decision.',
+      failed: 'We could not count the confirmed payments that rest on it. Close this and try again.',
+    },
+    done: 'The statement has been withdrawn.',
+    refused: {
+      'reconciliation.statement_no_longer_counts': 'This statement no longer counts already, so there is nothing to withdraw.',
+      'reconciliation.statement_list_waits': 'A list for this file waits for a second person. Send it back first.',
+      'reconciliation.statement_not_from_list': 'This statement was not read from a list.',
+      'reconciliation.statement_drive_settled': 'This drive has been verified meanwhile, so its statements can no longer change.',
+      'reconciliation.statement_not_found': 'This statement could not be found.',
+      'reconciliation.statement_busy': 'This drive is busy just now. Nothing was changed. Try again in a few minutes.',
+      'admin.display_name_missing': 'Your account has no display name. Please ask the Super Admin to add one.',
+    } as Record<string, string>,
+    lost: 'The connection was lost, so the statement may have been withdrawn. The list has been reloaded.',
   },
   handReading: {
     open: 'Open this file',

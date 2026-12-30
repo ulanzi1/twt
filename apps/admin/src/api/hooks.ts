@@ -1906,6 +1906,31 @@ export function useSetStatementAside(pariwarId: string) {
   });
 }
 
+/** Story 7.16 (AC8). */
+export function useWithdrawStatement(pariwarId: string) {
+  const changed = useStatementsChanged(pariwarId);
+  return useMutation({
+    mutationFn: (v: { statementEventId: string; reasonCode: import('@twt/contracts').StatementWithdrawReasonCode }) =>
+      api.withdrawStatement(pariwarId, v.statementEventId, v.reasonCode),
+    onSuccess: changed,
+    onError: (err) => (isStepUp(err) ? undefined : changed()),
+  });
+}
+
+/**
+ * How many confirmed payments would be left without a statement. ⛔ Served from an earlier opening of the form: `opening` is in the key. Asked once for each
+ * opening, so that the number does not change under the eyes of whoever is deciding.
+ */
+export function useStatementWithdrawal(pariwarId: string, statementEventId: string, opening: number) {
+  return useQuery({
+    queryKey: ['statement-withdrawal', pariwarId, statementEventId, opening],
+    queryFn: () => api.getStatementWithdrawal(pariwarId, statementEventId),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
 // ── A statement the system could not read (Story 7.17) ──
 export const statementListKey = (pariwarId: string, statementEventId: string) => ['statement-list', pariwarId, statementEventId] as const;
 

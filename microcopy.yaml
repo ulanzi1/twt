@@ -739,6 +739,13 @@ allow:
     reason: >-
       Story 13.1c staff/admin reason label for ending a registration made in error (registered_in_error). Not member copy and
       not about money given outside the app — the out-of-band-blame frame does not apply.
+  # Story 7.16 (decision `2026-12-30-729` item 14, W4 — the wording is the decision's, "use them exactly") — the REVIEWER's confirm step before they withdraw
+  # a bank statement. As above: the arm is for MEMBER copy that would call a gift an error; here the slip is the reviewer's own, on a staff console. ONE file, the EXACT phrase.
+  - file: apps/admin/src/modules/bank-statements/i18n-en.ts
+    pattern: 'If you withdraw a right one by mistake, add the same file again'
+    reason: >-
+      Story 7.16 staff/admin confirm sentence for withdrawing a bank statement (2026-12-30-729, W4). Not member copy and not about
+      money given outside the app — the out-of-band-blame frame does not apply.
   # Story 13.1d (decision `2026-11-08-460` item 4 — the wording is the decision's, on BigDev's "recommended") — the OFFICER's line for
   # the count of members a field worker has brought in, which cannot be computed before Story 13.8 resolves a member's code to a
   # worker. The out-of-band-blame rule's "not counted" arm exists for MEMBER copy that would call a contribution "not counted"; here

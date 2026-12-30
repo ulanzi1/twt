@@ -4,7 +4,7 @@ baseline_commit: a5c28288e
 
 # Story 7.27: The Check of a Long List Does Not Run Out of Time `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 **Decided:** the row (`2026-12-28-706` item 4); no second person when every check passes (`2026-12-28-692` Q2 A). DL1 to DL4, all as proposed (BigDev, `2026-12-30-743`). Nothing is open. No question for the Panel: how our own server does its work, and two staff sentences.
 

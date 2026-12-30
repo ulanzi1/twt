@@ -18161,6 +18161,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Seen at the landing of 6.39d (2026-12-30) — flaky tests on GitHub's runners
 
 - **`apps/mobile/tests/unit/registration-draft-render.test.ts` fails on GitHub, a different test each time** (3 of 5 runs of `test (rest)` across PR #441 and its landing; 7 of 7 green on a 16-core Linux server, once with every core busy). Timing inside the tests is the likely cause, not proven. Owner: NONE. Trigger: the next landing it holds up.
+  *(2026-12-30, `2026-12-30-733`)* Owner: BigDev, row `13-10`.
 - **`ground-inspection-questionnaire-concurrency.spec.ts` can leak an unhandled rejection** (`GroundInspectionNotActiveError`), which fails the domain integration job with all 720 spec files passing (once, run `52597816992` attempt 1). Owner: NONE. Trigger: seen again.
 - Also once each on the PR run `52593085317`: `field-worker-registrations-render.test.ts` and `bank-parsers` `open-file.test.ts` (a time limit under load).
 
@@ -18184,6 +18185,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: landing of 6-41-helpline-words-for-a-refused-claim.md (2026-12-30)
 
 - **6.41-CR-W5 — random CI failures in other stories' tests, seen while landing. Test flakes, NOT fixed, no owner.** (1) `apps/api` `medical/medical-disclose.spec.ts`: asserts the stored ciphertext does not contain `ckd`; random base64 can. (2) `packages/domain` `reconciliation/statement-drives-read.spec.ts`: two seeded pools drew the same identifier — ⛔ new: it is `11b.18-CR-W8` (`seedPool` names a pool with 3 random characters), seen again. (3) `apps/mobile` `field-worker-people-render`, `field-worker-visits-render` and `registration-draft-render`: an element not found in time, a different pair on each of two runs.
+  *(2026-12-30, `2026-12-30-733`)* Item (3), the mobile tests: owner BigDev, row `13-10`. Items (1) and (2) are as above.
 
 ## Deferred from: code review of 7-16-withdraw-a-statement-added-to-the-wrong-drive.md (2026-12-30)
 
@@ -18193,3 +18195,4 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Seen at the landing of 7.16 (2026-12-30) — the mobile screen tests again
 
 - **Three of five attempts of `test (rest)` failed, a different set of tests each time** (PR run `52712109981` attempts 1 and 2, `main`'s run `52719704396` attempt 1; attempts 3 and 2 passed): `registration-draft-render.test.ts`, `field-worker-registrations-render.test.ts`, `field-worker-screens-render.test.ts`. 7.16 changes no mobile file; the same suite passed on the branch locally. Already seen at the landings of 6.39d and 6.41; it now costs reruns on most landings. Owner: NONE.
+  *(2026-12-30, `2026-12-30-733`)* Owner: BigDev, row `13-10`.

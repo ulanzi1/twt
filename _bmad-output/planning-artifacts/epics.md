@@ -9847,6 +9847,20 @@ or retakes them; unused photos are deleted with the draft. **Go-live also needs*
 >
 > ⭐ **RULED (2026-11-17, decision `2026-11-17-465` Q1 B, Trustee-ratified).** The window is now ruled: a signup on an ended worker's code is **held, and credited if the ending is undone — by mistake or on appeal**; PRD FR-85 annotated. The cost the Panel accepted: holding credits for every ended worker's code *"for as long as the ending could be undone (with no time limit, for ever)"*. NOT ruled: how long the hold lasts after the Panel refuses an appeal (Q6 B — then only a new Panel decision undoes it). Annotation only; nothing above is edited.
 
+### Story 13.10: The Mobile Screen Tests Stop Failing at Random `[CORRECTIVE]`
+
+> Added 2026-12-30 by Decision `2026-12-30-733` (row 13-10; owner BigDev; from `6.41-CR-W5` and the landings of 6.39d and 7.16). The five files: `registration-draft-render`, `field-worker-registrations-render`, `field-worker-screens-render`, `field-worker-people-render`, `field-worker-visits-render`.
+
+As the person who lands the stories,
+I want a red run to mean that something is broken,
+So that nobody runs a job again and again until it happens to pass.
+
+**Acceptance Criteria:**
+
+**Given** the five files, on a machine as loaded as GitHub's runner
+**When** they are run many times
+**Then** every run passes, each cause is named, and no test asserts less than it did
+
 ## Epic 14: Disaster Handling, DPO Readiness & Future-Benefit Hooks (Durghatana Sahayata)
 
 When a mass-casualty event hits, trustees mark a disaster window; the alert engine throttles claim spawn over months; member-comms framing de-emphasizes urgency (without suspending governance); per-pool amount is NOT raised reactively. DPO + breach-reporting readiness lands at MeitY SDF threshold. Forward-compat hooks for Durghatana Sahayata are verified, not built.

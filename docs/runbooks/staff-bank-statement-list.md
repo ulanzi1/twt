@@ -61,7 +61,7 @@ You are asked only when the system has a doubt, or when it cannot prove the file
 1. **Open the file** yourself.
 2. *The balances in this file do not prove it:* **count the deposits first**, in the days that the page names. Money paid in, not withdrawals. The list is shown when your count is the same. Then compare every line.
 3. *The system is not sure about a payment number:* look at the marked lines first.
-   - *Many payment numbers may stand on the wrong payment:* no line is marked. Look in the bank's file on which side of its line a payment's text stands, above or below. If the list took the other side, send it back with *A line is wrong*.
+   - *Many payment numbers may stand on the wrong payment:* this marks no line by itself. Look in the bank's file on which side of its line a payment's text stands, above or below. If the list took the other side, send it back with *A line is wrong*.
 4. *Staff entered these days:* check that the bank printed them.
 5. **Accept the list**, or **Send it back** and say what is wrong. You do not correct a line yourself.
 6. **Delete the bank's file.**

@@ -10,7 +10,7 @@ import { withoutLineBreaks } from '../src/payment-number.js';
 import { pdfRows, type PdfPage, type PlacedWord } from '../src/pdf-rows.js';
 import { readTable } from '../src/prove.js';
 import { extractVpa } from '../src/words.js';
-import { pdfFile, pdfPages, WRAPS_BELOW, type Payment } from './support/files.js';
+import { csvFile, csvRows, pdfFile, pdfPages, WRAPS_BELOW, type Payment } from './support/files.js';
 
 const LONG = OPEN_FILE_LIMITS.cellChars;
 function ms(work: () => unknown): number {
@@ -140,4 +140,19 @@ describe('the check of a list (Story 7.28): 5,000 payments, and every number tak
     if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 2 seconds
     expect(got.doubts.map((d) => d.code)).toEqual(doubts);
   }, 30_000);
+});
+
+describe('the check of a list (Story 7.28): a file with a very long foot', () => {
+  // The foot is the text below the last payment: the count reads it line by line, and asks "NEFT?" of all of it once, not once for each line.
+  it('20,000 rows of words under the last payment: it answers', async () => {
+    const payments: Payment[] = ['BY UPI CR', 'BY UPI CR', 'BY UPI CR'].map((text, i) => ({ date: `2026-12-0${i + 2}`, text, amount: 500 }));
+    const [a, b] = ['500000000001', '500000000002'];
+    const rows = csvRows(payments);
+    const off = (text: string): string[] => ['', text, '', '', '', ''];
+    const bytes = csvFile([rows[0]!, off(`${a}/MEMBER`), rows[1]!, off(`${b}/MEMBER`), rows[2]!, ...Array.from({ length: 20_000 }, () => off('terms and conditions apply'))]);
+    const lines = payments.map((p, i): ListedDeposit => ({ date: p.date, paise: 50_000, number: [a, b, null][i]! }));
+    const got = await checkListAgainstFile({ bytes, lines, entered: [], context: { bankName: 'X', addedOn: '2026-12-31', window: {} } });
+    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 2 seconds
+    expect(got.doubts).toEqual([]);
+  }, 60_000);
 });

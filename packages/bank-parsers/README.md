@@ -98,10 +98,11 @@ number, and a neighbour's number does stand "next to it". So there is one more d
    Payments of one day and one amount are one group: a neighbour's number inside it does no harm, and is no sign.
 2. `paymentsWithoutNumber` counts, for each side, the payments of the whole file (money out too) that name UPI, IMPS, NEFT or RTGS and show no number. More on the list's side than on
    the other: the doubt. ⛔ No threshold and no percentage.
-3. Two conditions, without which a RIGHT list is doubted and its wrong twin passes: **a bank's own charge is not counted** (money out that says CHARGE, CHG, FEE, GST or COMM: it names a
-   channel and never has a number), and **the first and the last payment count only when their own line names the channel** (outside them stands the file's head, or its legend).
+3. Two conditions, without which a RIGHT list is doubted and its wrong twin passes: **a bank's own charge is not counted** (money out that says CHARGE or CHRG, or CHG or CHGS where no letter stands before it, none after it, or a channel word is glued before it, as in `NEFTCHG` or `CHGSINCLGST`,
+   or, as a word, FEE, FEES, GST, CGST, SGST, IGST, UTGST, TAX, COMM, COMMN or COMMISSION: such a line names a channel and never has a number. A word that starts
+   `RECH` or `DISCH`, and a name such as SACHGUPTA, are no charge), and **the first and the last payment count only when their own line names the channel** (outside them stands the file's head, or its legend).
 
-**⚠ A second line of defence, ⛔ a proof.** On BigDev's samples no right list was doubted, neither whole nor in any run of 10 to 120 payments cut from them, and the three whole lists of the wrong
+**⚠ A second line of defence, ⛔ a proof.** On BigDev's samples no right list was doubted, neither whole nor in any run of 10, 20, 40, 80 or 120 payments cut from them, and the three whole lists of the wrong
 side were. But of the runs whose wrong-side list puts a number on a day and amount that does not have it, this many showed nothing:
 
 | Payments in the run | 10 | 20 | 40 | 80 | 120 |
@@ -114,7 +115,9 @@ side were. But of the runs whose wrong-side list puts a number on a day and amou
 A bank that prints the channel only in the text that wraps passes mostly unseen.
 
 - **⛔ The sign never chooses a side,** for the reader or for a person (`2026-12-27-689`). The answer, the log and the audit line say no number, no count and no side.
-- **A few numbers from the other side, or numbers that are only lost, are no doubt of this kind** (`-739`, DL1 and DL2).
+- **One payment is enough to raise it** (`-739`, third dated line). So a right list can wait for a second person: where a deposit's own line names no channel, one other line that names one and
+  shows no number (a cashback, a reversal, money in from somebody called Upinder) does it. And ONE number taken from a neighbour can raise it, in a file laid out so that this is the only difference.
+  Usually a few numbers from the other side change nothing, and numbers that are only lost are no doubt of this kind (DL1, DL2).
 - A change to this rule is tried on the made-up lines of `tests/check-list.test.ts` too: the samples hold no one-line charge.
 
 ## Libraries (pinned exactly; ADR-0033)

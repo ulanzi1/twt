@@ -44,7 +44,7 @@ const SMALL_WORDS = 'CR|DR|C|D|IN|OUT|INW|INWARD|OUTWARD|CREDIT|DEBIT|P2A|P2M|P2
 const AFTER_CHANNEL = new RegExp(String.raw`${CHANNEL}[^A-Za-z0-9]+(?:(?:${SMALL_WORDS})[^A-Za-z0-9]+)*([A-Za-z0-9]{12,22})(?![A-Za-z0-9@])`, 'gi');
 
 /** Does the text say NEFT? Only there is a 16-character word a payment number. */
-const saysNeft = (text: string): boolean => /(?<![A-Za-z@])NEFT/i.test(text);
+export const saysNeft = (text: string): boolean => /(?<![A-Za-z@])NEFT/i.test(text);
 
 /** Does the text say that the money came by UPI, IMPS, NEFT or RTGS? Such a deposit must show a number (DL2). */
 export function saysChannel(text: string): boolean {

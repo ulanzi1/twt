@@ -13,8 +13,8 @@
 
 import { schema } from '@twt/domain';
 
-import { cellText, type Side } from './cells.js';
-import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber, saysChannel } from './payment-number.js';
+import { cellText, type Side, type SideText } from './cells.js';
+import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber, saysChannel, saysNeft, withoutLineBreaks } from './payment-number.js';
 import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
 import { StatementReaderBusyError } from './open-file.js';
 import { openStatement, rowsOfFile, withinTime } from './read-file.js';
@@ -127,8 +127,26 @@ function depositOf(line: Line, columns: Columns): Deposit {
   return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach, above: on('above'), below: on('below') };
 }
 
-/** What a bank's own charge says (glued too: `NEFTCHG`). The short ones only as words: a name may hold them. */
-const CHARGE = /CHARGE|CHRG|CHG|(?<![A-Za-z])(?:FEES?|GST|COMM(?:ISSION)?)(?![A-Za-z])/i;
+/**
+ * What a bank's own charge says: `CHARGE`, `CHRG` and `CHG`, glued too (`NEFTCHG`, `CHGSINCLGST`), but no word that starts `RECH…` or `DISCH…`, and
+ * no `CHG` with letters on both sides, as in a name. The short words, the taxes and the commission only as words: a name may hold them.
+ */
+const CHARGE =
+  /(?<!(?<![A-Za-z])(?:RE|DIS))(?:CHARGE|CHRG|(?<![A-Za-z])CHG|(?<=NEFT|IMPS|RTGS|UPI)CHG|CHGS?(?![A-Za-z]))|(?<![A-Za-z])(?:FEES?|(?:[CSI]|UT)?GST|TAX|COMMN?|COMMISSION)(?![A-Za-z])/i;
+
+/**
+ * Does one line of a side's text, or two that follow one another, show a number? ⛔ Not only the text as one: a number that ends its line runs into the
+ * digits that open the next one (a branch code, a phone-number address) and is lost. ⛔ Not {@link numbersAround}: any 22 letters and digits would do
+ * there, part of an address too. `line`: see {@link numbersIn}.
+ */
+function showsOnALine({ narration, references }: SideText, line: string): boolean {
+  // ⛔ Asked once: a side may hold a file's whole foot, and asking all of it again for each of its lines takes the square of its length.
+  const said = saysNeft(line) ? 'NEFT' : '';
+  return [narration, ...references].some((text) => {
+    const lines = text.split(/\r?\n/);
+    return lines.some((l, i) => numbersIn(l, said).length > 0 || (i > 0 && numbersIn(withoutLineBreaks(`${lines[i - 1]!}\n${l}`), said).length > 0));
+  });
+}
 
 /**
  * If every text of the file stood on this side: how many of its payments, money out too, name UPI, IMPS, NEFT or RTGS and show no number? On the side
@@ -149,7 +167,7 @@ export function paymentsWithoutNumber(proved: readonly Line[], columns: Columns,
     const isAtEnd = i === 0 || i === proved.length - 1;
     if (!saysChannel(isAtEnd ? own : all) || (line.change < 0 && CHARGE.test(own))) return;
     const isNone = (references: readonly string[], narration: string, said: string): boolean => findPaymentNumber(references, narration, said).kind === 'none';
-    if (isNone(columns.reference.map((c) => cells[c]!), textIn(line.row, columns.narration), own) && isNone(text.references, text.narration, all)) count += 1;
+    if (isNone(columns.reference.map((c) => cells[c]!), textIn(line.row, columns.narration), own) && isNone(text.references, text.narration, all) && !showsOnALine(text, all)) count += 1;
   });
   return count;
 }

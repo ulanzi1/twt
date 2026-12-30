@@ -345,8 +345,8 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
     expect(await codes(bytes, wrongSide(oneDay, side))).toEqual([]);
   });
 
-  it('a CSV with the number on the row under its payment: the right list, and the row above', async () => {
-    const rows = csvRows(ON_LINE.map((p) => ({ ...p, text: p.text.split('|')[0]! }))).flatMap((row, i) => {
+  it.each(['', ' 0123'])('a CSV with the number on the row under its payment (own row ends "%s"): the right list, and the row above', async (end) => {
+    const rows = csvRows(ON_LINE.map((p) => ({ ...p, text: p.text.split('|')[0]! + (p.text.includes('|') ? end : '') }))).flatMap((row, i) => {
       const off = ON_LINE[i]!.text.split('|')[1];
       return off === undefined ? [row] : [row, ['', off, '', '', '', '']];
     });
@@ -354,6 +354,31 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
     await isUnread(bytes);
     expect(await codes(bytes, listOf(ON_LINE))).toEqual([]);
     expect(await codes(bytes, wrongSide(ON_LINE, 'below'))).toEqual(['number_other_side']);
+  });
+
+  // Joined into one text, a number that touches a digit on the next line is lost in one long run: the sides are read as the pairing reads them.
+  it.each([
+    ['above', 'the dated line starts with a branch code', (i: number) => `0123 BY UPI CR|REF/${upi(i)}`],
+    ['below', 'the dated line ends with a branch code', (i: number) => `BY UPI CR BR 0123|${upi(i)}/MEMBER`],
+  ] as const)('⛔ text %s, %s: a number that touches a digit is still a number', async (side, _what, text) => {
+    const payments = shapeOf(text);
+    const bytes = pdfFile(payments, SIDES[side]);
+    await isUnread(bytes);
+    expect(await codes(bytes, listOf(payments))).toEqual([]);
+    expect(await codes(bytes, wrongSide(payments, side))).toEqual(['number_other_side']);
+  });
+
+  // ⛔ Any 22 letters and digits are no payment number: part of an address, or a bank's own id, must not count as a number shown.
+  it.each(BOTH)('text %s, every dated line holds a 22-character word: the wrong side is still seen', async (side) => {
+    const payments = shapeOf((i) => `BY UPI CR BR paytmqr28100505abc0101|${upi(i)}/MEMBER`);
+    const bytes = pdfFile(payments, SIDES[side]);
+    expect(await codes(bytes, listOf(payments))).toEqual([]);
+    expect(await codes(bytes, wrongSide(payments, side))).toEqual(['number_other_side']);
+  });
+
+  it('⛔ text above, the dated line a phone-number address: the right list has no doubt', async () => {
+    const payments = shapeOf((i) => `9876543210@ybl|BY UPI CR/${upi(i)}`);
+    expect(await codes(pdfFile(payments, SIDES.above), listOf(payments))).toEqual([]);
   });
 
   it('⛔ a bank whose texts stand on both sides (SBI’s shape): numbers from both sides are no sign', async () => {
@@ -376,7 +401,7 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
     expect(await codes(pdfFile(ON_LINE, SIDES.below), corrected)).toEqual(['number_twice', 'number_twice', 'number_other_side']);
   });
 
-  it('a file whose numbers all stand on their lines is not asked', async () => {
+  it('a file whose numbers all stand on their lines has no doubt', async () => {
     const payments = ON_LINE.map((p, i) => ({ ...p, text: i === 6 ? 'BY UPI CR NO NUMBER' : p.text.replace('|', ' ') }));
     const bytes = pdfFile(payments, { perPage: 28, wrap: (t) => ({ lines: [t], on: 0 }) });
     await isUnread(bytes);
@@ -399,19 +424,47 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
     expect(await codes(pdfFile(payments, SIDES[side]), wrongSide(payments, side))).toEqual(['number_other_side']);
   });
 
-  it('what is a bank’s charge: glued, or as a word; ⛔ never part of a shop’s name', () => {
-    const columns = { date: 0, narration: [1], reference: [], debit: 2, credit: 3, balance: 4 };
-    const lineOf = (text: string, change = -1_000): Line =>
-      ({ rowIndex: 0, row: { cells: ['', text, '', '', ''], sides: { above: { narration: text, references: [] }, below: { narration: text, references: [] } } }, date: { iso: day(2), monthFirst: null }, written: true, change, reversed: false, balance: 0 });
-    const counts = (text: string, change?: number): boolean => paymentsWithoutNumber([lineOf('CASH'), lineOf(text, change), lineOf('CASH')], columns, 'above') === 1;
-    for (const text of ['NEFT CHARGES', 'NEFTCHG 01', 'IMPS CHRG', 'UPI FEE', 'RTGS FEES', 'NEFT GST', 'NEFT COMM', 'IMPS COMMISSION/01']) expect([text, counts(text), counts(text, 1_000)]).toEqual([text, false, true]);
-    for (const text of ['UPI DR COFFEE HOUSE', 'UPI DR COMMUNITY HALL', 'NEFT DR GSTAR']) expect([text, counts(text)]).toEqual([text, true]);
+  const COLUMNS = { date: 0, narration: [1], reference: [], debit: 2, credit: 3, balance: 4 };
+  /** A proved line; `off`: what stands off it, on either side. */
+  const lineOf = (text: string, change = -1_000, off = ''): Line => {
+    const side = { narration: off ? `${off}\n${text}` : text, references: [] };
+    return { rowIndex: 0, row: { cells: ['', text, '', '', ''], sides: { above: side, below: side } }, date: { iso: day(2), monthFirst: null }, written: true, change, reversed: false, balance: 0 };
+  };
+
+  it('what is a bank’s charge: glued, or as a word; ⛔ never part of another word', () => {
+    const counts = (text: string, change?: number): boolean => paymentsWithoutNumber([lineOf('CASH'), lineOf(text, change), lineOf('CASH')], COLUMNS, 'above') === 1;
+    const charges = [
+      'NEFT CHARGES', 'NEFTCHARGES', 'NEFTCHG 01', 'NEFT CHGS', 'IMPS CHRG', 'UPI FEE', 'RTGS FEES', 'NEFT GST', 'SGST ON NEFT TXN', 'CGST @9% IMPS', 'IGST NEFT', 'UPI UTGST',
+      'NEFT COMM', 'IMPS COMMN', 'IMPS COMMISSION/01', 'NEFT SVC TAX', 'NEFT CHGSINCLGST', 'IMPS CHGSGST', 'IMPSCHGSDEC', 'UPI CHGES', 'UPI CHGBK', 'NEFT SIGNATURECHG',
+      'IMPS FAILURECHG', 'NEFT FAILURECHARGES',
+    ];
+    for (const text of charges) expect([text, counts(text), counts(text, 1_000)]).toEqual([text, false, true]);
+    const others = ['UPI DR COFFEE HOUSE', 'UPI DR COMMUNITY HALL', 'NEFT DR GSTAR', 'UPI DR MOBILE RECHARGE', 'UPI DR RECHG', 'UPI DR DISCHARGE SUMMARY', 'UPI DR SACHGUPTA', 'NEFT DR TAXI'];
+    for (const text of others) expect([text, counts(text)]).toEqual([text, true]);
     expect(counts('CASH')).toBe(false); // names no channel
     expect(counts(`UPI DR ${upi(1)}`)).toBe(false);
-    // Its own line shows a number, though the text on the side glues more digits to it.
-    const glued = lineOf(`NEFT ${upi(1)}`);
-    const both = { narration: `NEFT ${upi(1)}\n34/X`, references: [] };
-    expect(paymentsWithoutNumber([lineOf('CASH'), { ...glued, row: { ...glued.row, sides: { above: both, below: both } } }, lineOf('CASH')], columns, 'below')).toBe(0);
+    const withSide = (own: string, narration: string): Line => {
+      const line = lineOf(own);
+      const side = { narration, references: [] };
+      return { ...line, row: { ...line.row, sides: { above: side, below: side } } };
+    };
+    const counted = (line: Line): number => paymentsWithoutNumber([lineOf('CASH'), line, lineOf('CASH')], COLUMNS, 'below');
+    // Its own line shows a 16-character word, a number or a bank's id, though the text on the side glues more digits to it.
+    expect(counted(withSide('UPI ABCDE12345678901', 'UPI ABCDE12345678901\n34/X'))).toBe(0);
+    // The same word off its line is shown there too.
+    expect(counted(withSide('UPI DR', 'UPI DR\nABCDE12345678901'))).toBe(0);
+    // Broken over two lines, and the line after it starts with a digit.
+    expect(counted(withSide('UPI DR', 'UPI DR/5123456\n70001\n9876543210@ybl'))).toBe(0);
+    // A 16-character NEFT number on a line of its own, which joined to the next is lost: the line says NEFT.
+    expect(counted(withSide('NEFT DR', 'NEFT DR\nABCDE12345678901\n34/X'))).toBe(0);
+  });
+
+  it('the first and the last payment of the file: only their own line can name the channel', () => {
+    const [plain, outer] = [lineOf('CASH'), lineOf('CASH', 1_000, 'UPI - Unified Payments Interface')];
+    const count = (...lines: Line[]): number => paymentsWithoutNumber(lines, COLUMNS, 'above');
+    expect(count(outer, plain, plain)).toBe(0);
+    expect(count(plain, outer, plain)).toBe(1); // in the middle it does
+    expect(count(plain, plain, outer)).toBe(0);
   });
 
   it('the text of each side holds the payment’s own, in printed order; the references stay apart; `near` is what it was', () => {
@@ -436,6 +489,8 @@ describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Sto
       ['three charges, each between two members', (p) => ({ payments: at(at(at(p, 20, 'NEFTCHG 01'), 14, 'IMPS CHG'), 8, 'NEFT CHARGES') })],
       ['a charge at the end of the file', (p, side) => ({ payments: side === 'below' ? [...p, out('NEFT CHARGES', day(28))] : [out('NEFT CHARGES', day(1)), ...p] })],
       ['a cash line, and a legend that names the channels', (p) => ({ payments: cash(p), footer: LEGEND })],
+      ['one tax line in the middle', (p) => ({ payments: at(p, 14, 'SGST ON NEFT TXN') })],
+      ['one commission line in the middle', (p) => ({ payments: at(p, 14, 'IMPS COMMN') })],
     ];
     it.each(FILES.flatMap(([name, make]) => BOTH.map((side) => [name, side, make] as const)))('%s, text %s', async (_name, side, make) => {
       for (const members of [ON_LINE, OFF_LINE]) {

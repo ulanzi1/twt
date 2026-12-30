@@ -453,8 +453,13 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     // Two deposits of two different amounts (this drive's only day is today): of one day AND one amount, either way would confirm both members.
     const two = (await j.payments([[0, 'BY UPI CR/712345678901/RAMESH KUMAR/SBIN', 501], [0, 'BY UPI CR/712345678902/SITA DEVI/PUNB', 500]])) as [Payment, Payment];
     const below: PdfShape = { wrap: (t) => ({ lines: [t.slice(0, t.indexOf('/')), t.slice(t.indexOf('/') + 1)], on: 0 }) };
-    const file = (): Uint8Array => pdfFile(two, below);
-    const id = await unread(file());
+    // With numbers that no member entered, this doubt stands alone.
+    const nobodys = (await j.payments([[0, 'BY UPI CR/712345678911/MEENA KUMARI/SBIN', 501], [0, 'BY UPI CR/712345678912/GITA DEVI/PUNB', 500]])) as [Payment, Payment];
+    const aloneId = await unread(pdfFile(nobodys, below));
+    const [c, e] = nobodys.map((p): Line => ({ date: p.date, amount_paise: p.amount * 100, payment_number: /\d{12}/.exec(p.text)![0] })) as [Line, Line];
+    const alone = await helpline.send(aloneId, { lines: [{ ...c, payment_number: null }, { ...e, payment_number: c.payment_number }] });
+    expect(SendStatementListResponse.parse(alone.json())).toEqual({ outcome: 'doubts', doubts: [{ code: 'number_other_side', line: null, date: c.date }] });
+    const id = await unread(pdfFile(two, below));
     const [a, b] = two.map((p): Line => ({ date: p.date, amount_paise: p.amount * 100, payment_number: /\d{12}/.exec(p.text)![0] })) as [Line, Line];
     const wrong = [{ ...a, payment_number: null }, { ...b, payment_number: a.payment_number }]; // each the number of the payment above it
     const res = await helpline.send(id, { lines: wrong });

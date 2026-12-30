@@ -3,12 +3,9 @@
 // Extracted from `(claim)/document.tsx` so BOTH it and the new `(claim)/certificate-replacement.tsx`
 // use ONE upload path — never a second copy. The PURE error→outcome mapping lives in
 // `death-certificate-upload-outcome.ts` (tested in node, BW-C1); this hook is the thin React
-// wrapper around it plus the native picker calls and the in-flight marker write.
+// wrapper around it plus the in-flight marker write. The native picker calls are `use-paper-picker.ts` (Story 6.43, its second user).
 
 import { useCallback, useRef, useState } from 'react'
-
-import * as DocumentPicker from 'expo-document-picker'
-import * as ImagePicker from 'expo-image-picker'
 
 import type { MemberDeathCertificateStatusResponse } from '@twt/contracts'
 
@@ -18,13 +15,9 @@ import {
   type DeathCertificateUploadOutcome,
 } from './death-certificate-upload-outcome'
 import { writeCertificatePendingMarker } from './filed-claim'
+import { type PaperPick, type PickedFile, usePaperPicker } from './use-paper-picker'
 
-/** The RN file descriptor FormData accepts for a multipart upload (the document.tsx precedent). */
-export interface PickedFile {
-  uri: string
-  name: string
-  type: string
-}
+export type { PickedFile }
 
 export interface DeathCertificateUploadState {
   readonly phase: 'idle' | 'uploading' | 'done'
@@ -62,7 +55,7 @@ export function useDeathCertificateUpload(
     permissionNeeded: false,
   })
   const [lastPicker, setLastPicker] = useState<'photo' | 'file' | null>(null)
-  const [picking, setPicking] = useState(false)
+  const { picking, pickPhoto: openCamera, pickFile: openFiles } = usePaperPicker('death-certificate')
   const pickedFileRef = useRef<PickedFile | null>(null)
 
   const doUpload = useCallback(
@@ -91,52 +84,27 @@ export function useDeathCertificateUpload(
     [claimCaseId, writeContext],
   )
 
-  /** Run a native picker; a THROWING picker (no camera, "picking in progress", …) is a dignified
-   *  generic failure — ⛔ never an unhandled rejection with nothing on screen. */
-  const runPicker = useCallback(async (open: () => Promise<PickedFile | null | 'denied'>): Promise<boolean> => {
-    setPicking(true)
-    let picked: PickedFile | null | 'denied'
-    try {
-      picked = await open()
-    } catch {
-      setState({ phase: 'done', outcome: { kind: 'generic_failure' }, permissionNeeded: false })
-      return false
-    } finally {
-      setPicking(false)
-    }
-    if (picked === 'denied') {
-      setState({ phase: 'done', outcome: null, permissionNeeded: true })
-      return false
-    }
-    if (picked === null) return false
-    await doUpload(picked)
-    return true
-  }, [doUpload])
+  /** What the picker gave ⇒ the state the screens draw, or the upload. */
+  const use = useCallback(
+    async (pick: PaperPick): Promise<boolean> => {
+      if (pick.kind === 'failed') setState({ phase: 'done', outcome: { kind: 'generic_failure' }, permissionNeeded: false })
+      if (pick.kind === 'denied') setState({ phase: 'done', outcome: null, permissionNeeded: true })
+      if (pick.kind !== 'picked') return false
+      await doUpload(pick.file)
+      return true
+    },
+    [doUpload],
+  )
 
   const pickPhoto = useCallback(async (): Promise<boolean> => {
     setLastPicker('photo')
-    return runPicker(async () => {
-      const perm = await ImagePicker.requestCameraPermissionsAsync()
-      if (!perm.granted) return 'denied'
-      const res = await ImagePicker.launchCameraAsync({ quality: 0.8 })
-      if (res.canceled || !res.assets[0]) return null
-      const a = res.assets[0]
-      return { uri: a.uri, name: a.fileName ?? `death-certificate-${Date.now()}.jpg`, type: a.mimeType ?? 'image/jpeg' }
-    })
-  }, [runPicker])
+    return use(await openCamera())
+  }, [openCamera, use])
 
   const pickFile = useCallback(async (): Promise<boolean> => {
     setLastPicker('file')
-    return runPicker(async () => {
-      const res = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'image/jpeg', 'image/png'],
-        copyToCacheDirectory: true,
-      })
-      if (res.canceled || !res.assets[0]) return null
-      const a = res.assets[0]
-      return { uri: a.uri, name: a.name ?? `death-certificate-${Date.now()}.pdf`, type: a.mimeType ?? 'application/pdf' }
-    })
-  }, [runPicker])
+    return use(await openFiles())
+  }, [openFiles, use])
 
   const retryWithPickedFile = useCallback(async (): Promise<void> => {
     // ⛔ Never make the family pick again — the SAME file, re-sent after a successful step-up verify.

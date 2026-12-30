@@ -312,5 +312,17 @@
   "prefile_helpline.joining_fee": "Our records do not show that {member}'s joining fee reached us before they died.",
   "prefile_helpline.joining_wait": "Our records show that the waiting period after joining was not over when {member} died.",
   "prefile_helpline.lapse": "Our records show that {member}'s membership had lapsed before they died, because the membership fee was not paid.",
-  "prefile_helpline.always": "Our records may be wrong, and our officers will check them. You can still file this request now, and we ask you to do so."
+  "prefile_helpline.always": "Our records may be wrong, and our officers will check them. You can still file this request now, and we ask you to do so.",
+  "$comment.appeal_family": "Story 6.43. appeal.tell_why and appeal.send_paper are the Panel's own words, byte for byte (`2026-12-28-699` items 3 and 4, Q3 A and Q4 A, Trustee-ratified; a test pins them): shown on the family's appeal card for as long as its review is open, below the stage line. appeal.tell_why is also read to the caller by the helpline; appeal.send_paper is NOT, because 'send it here' is true in the app only. The other nine are the author's, approved by BigDev with their Hindi (`2026-12-30-734` item 13): labels and outcomes that promise nothing.",
+  "appeal.tell_why": "If you wish, tell us why you think this was a mistake. You do not have to.",
+  "appeal.send_paper": "If you have a paper that may help, you can send it here. Please do not send an Aadhaar card.",
+  "appeal.words_send": "Send",
+  "appeal.words_limit": "Up to {max} characters.",
+  "appeal.words_received": "We have received what you wrote.",
+  "appeal.paper_received": "We have received the paper.",
+  "appeal.last_sent": "You last sent something on {date}.",
+  "appeal.add_failed": "This did not go through. Please try again, or call us.",
+  "appeal.paper_not_readable": "We could not open this file. Please send a photo or a PDF.",
+  "appeal.paper_too_large": "This file is too large. Please send a smaller one.",
+  "appeal.add_full": "We cannot take more here. If there is more to tell us, please call us."
 }

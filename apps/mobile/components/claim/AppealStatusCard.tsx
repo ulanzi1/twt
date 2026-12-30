@@ -30,9 +30,11 @@ export interface AppealStatusCardProps {
   filing?: boolean
   /** ⭐ Story 6.40 (DL5) — the ask failed and a re-read did ⛔ show it filed: `appeal.file_error` under the button. */
   fileError?: boolean
+  /** ⭐ Story 6.43 (AC1) — the family's two boxes, between the stage line and the helpline button. The container decides when. */
+  family?: React.ReactNode
 }
 
-export function AppealStatusCard({ status, onFileAppeal, filing, fileError }: AppealStatusCardProps): React.ReactElement {
+export function AppealStatusCard({ status, onFileAppeal, filing, fileError, family }: AppealStatusCardProps): React.ReactElement {
   const t = useClaimT()
   const view = deriveAppealView(status)
 
@@ -80,6 +82,8 @@ export function AppealStatusCard({ status, onFileAppeal, filing, fileError }: Ap
       {view.statusKey ? (
         <Paragraph testID="appeal-status-line">{t(view.statusKey)}</Paragraph>
       ) : null}
+
+      {family}
 
       {view.showReversed ? <Paragraph testID="appeal-reversed">{t('appeal.reversed')}</Paragraph> : null}
 

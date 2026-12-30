@@ -15,7 +15,8 @@
 // <AppealStatusSection> BELOW the certificate notice: it renders only for a refused claim, an appeal journey, or a
 // closure for no response — a live claim shows this screen exactly as before. This is how a refused family reaches
 // the card: from Home (the claim ENTRY routes a `denied` claim to the wizard, `-249` §2 — ⛔ changed). The stack sits
-// in a ScrollView: at font 2.0 the card would push its button and "back to home" off screen.
+// in a ScrollView: at font 2.0 the card would push its button and "back to home" off screen. Since Story 6.43 the card has a text box:
+// `keyboardShouldPersistTaps`, or the first press on "Send" would only close the keyboard.
 
 import { useCallback, useRef } from 'react'
 import { ScrollView } from 'react-native'
@@ -50,7 +51,7 @@ export default function ShepherdScreen(): React.ReactElement {
   )
 
   return (
-    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <YStack flex={1} p="$4" gap="$4" pt="$6">
         <H2>{t('shepherd.screen_title')}</H2>
         {claimCaseId ? (

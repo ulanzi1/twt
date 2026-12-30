@@ -6,6 +6,8 @@
 
 /** A call that never settles must not freeze the screen: the api-client transport has no timeout. */
 export const CALL_TIMEOUT_MS = 15_000
+/** A paper of up to 10 MB on a slow phone: 15 seconds would abandon most of them half-way (Story 6.43, Task 4.3). */
+export const UPLOAD_TIMEOUT_MS = 120_000
 
 /**
  * The call was ABANDONED, not aborted (code review round 2, C1): the request is still running and may yet commit. A caller that must

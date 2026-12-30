@@ -235,6 +235,9 @@ import {
   type MemberAppealStatusResponse as MemberAppealStatusResult,
   InitiateAppealResponse,
   type InitiateAppealResponse as InitiateAppealResult,
+  AppealFamilyAddedResponse,
+  type AppealFamilyAddedResponse as AppealFamilyAddedResult,
+  type MemberAppealWordsRequest,
   type OcrDocumentType,
   PeerRequestByLinkResponse,
   PeerRequestDetailResponse,
@@ -1740,6 +1743,19 @@ export function createMemberClaimClient(opts: MemberAuthClientOptions) {
      */
     initiateAppeal(claimCaseId: string): Promise<InitiateAppealResult> {
       return call(`${CLAIMS_BASE}/${encodeURIComponent(claimCaseId)}/appeal`, InitiateAppealResponse, {}, true);
+    },
+
+    /**
+     * ⭐ Story 6.43 (AC2; session; auth) — why the family asks, in its own words, while its review is open. `statement_id` is made by the phone: the same press
+     * repeated is saved once (200, `replayed`). `ApiError` 409 `appeal.review_finished` (the review ended meanwhile) or `appeal.family_full`.
+     */
+    sendAppealWords(claimCaseId: string, input: MemberAppealWordsRequest): Promise<AppealFamilyAddedResult> {
+      return call(`${CLAIMS_BASE}/${encodeURIComponent(claimCaseId)}/appeal/words`, AppealFamilyAddedResponse, input, true);
+    },
+
+    /** ⭐ Story 6.43 (AC2, AC9) — ONE paper, multipart: a photo or a PDF up to 10 MB. As above, by `paperId`; 415 `appeal.paper_not_readable`, 413 `appeal.paper_too_large`. */
+    sendAppealPaper(claimCaseId: string, paperId: string, form: FormData): Promise<AppealFamilyAddedResult> {
+      return callMultipart(`${CLAIMS_BASE}/${encodeURIComponent(claimCaseId)}/appeal/papers?paper_id=${encodeURIComponent(paperId)}`, AppealFamilyAddedResponse, form);
     },
   };
 }

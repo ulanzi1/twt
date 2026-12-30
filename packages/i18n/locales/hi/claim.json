@@ -312,5 +312,17 @@
   "prefile_helpline.joining_fee": "हमारे रिकॉर्ड में यह नहीं दिखता कि {member} का सदस्य बनने का शुल्क उनकी मृत्यु से पहले हमें मिला था।",
   "prefile_helpline.joining_wait": "हमारे रिकॉर्ड के अनुसार, {member} की मृत्यु के समय सदस्य बनने के बाद की प्रतीक्षा अवधि पूरी नहीं हुई थी।",
   "prefile_helpline.lapse": "हमारे रिकॉर्ड के अनुसार, सदस्यता शुल्क न देने के कारण {member} की सदस्यता उनकी मृत्यु से पहले समाप्त हो चुकी थी।",
-  "prefile_helpline.always": "हमारे रिकॉर्ड में भूल हो सकती है, और हमारे अधिकारी इसकी जाँच करेंगे। आप यह अनुरोध अभी भी दर्ज कर सकते हैं, और हमारा आग्रह है कि आप इसे दर्ज करें।"
+  "prefile_helpline.always": "हमारे रिकॉर्ड में भूल हो सकती है, और हमारे अधिकारी इसकी जाँच करेंगे। आप यह अनुरोध अभी भी दर्ज कर सकते हैं, और हमारा आग्रह है कि आप इसे दर्ज करें।",
+  "$comment.appeal_family": "Story 6.43. appeal.tell_why and appeal.send_paper are the Panel's own words, byte for byte (`2026-12-28-699` items 3 and 4, Q3 A and Q4 A, Trustee-ratified; a test pins them): shown on the family's appeal card for as long as its review is open, below the stage line. appeal.tell_why is also read to the caller by the helpline; appeal.send_paper is NOT, because 'send it here' is true in the app only. The other nine are the author's, approved by BigDev with their Hindi (`2026-12-30-734` item 13): labels and outcomes that promise nothing.",
+  "appeal.tell_why": "यदि आप चाहें, तो हमें बताएँ कि आपको ऐसा क्यों लगता है कि यह भूल थी। यह बताना ज़रूरी नहीं है।",
+  "appeal.send_paper": "यदि आपके पास कोई ऐसा कागज़ है जिससे मदद मिल सकती है, तो आप उसे यहाँ भेज सकते हैं। कृपया आधार कार्ड न भेजें।",
+  "appeal.words_send": "भेजें",
+  "appeal.words_limit": "अधिकतम {max} अक्षर।",
+  "appeal.words_received": "आपने जो लिखा है, वह हमें मिल गया है।",
+  "appeal.paper_received": "कागज़ हमें मिल गया है।",
+  "appeal.last_sent": "आपने पिछली बार {date} को कुछ भेजा था।",
+  "appeal.add_failed": "यह नहीं भेजा जा सका। कृपया फिर से कोशिश करें, या हमें कॉल करें।",
+  "appeal.paper_not_readable": "हम यह फ़ाइल नहीं खोल सके। कृपया फ़ोटो या PDF भेजें।",
+  "appeal.paper_too_large": "यह फ़ाइल बहुत बड़ी है। कृपया छोटी फ़ाइल भेजें।",
+  "appeal.add_full": "यहाँ इससे अधिक नहीं भेजा जा सकता। यदि कुछ और बताना हो, तो कृपया हमें कॉल करें।"
 }

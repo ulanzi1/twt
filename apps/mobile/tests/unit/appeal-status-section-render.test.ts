@@ -64,6 +64,7 @@ vi.mock('tamagui', async () => {
     XStack: container,
     YStack: container,
     Spinner: () => null,
+    TextArea: () => null, // Story 6.43
     // Forwards `disabled`, `accessibilityState` (as `aria-disabled`) and `testID` — the precedent mocks forward neither (G12).
     Button: (p: { children?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string; accessibilityLabel?: string; accessibilityState?: { disabled?: boolean } }) =>
       createElement(
@@ -99,6 +100,8 @@ vi.mock('expo-router', () => ({
   },
 }))
 vi.mock('expo-linking', () => ({ openURL: vi.fn() }))
+vi.mock('expo-image-picker', () => ({}))
+vi.mock('expo-document-picker', () => ({}))
 vi.mock('../../components/common/CallHelplineCTA', async () => {
   const { createElement } = await import('react')
   return { CallHelplineCTA: ({ label }: { label?: string }) => createElement('button', { 'data-testid': 'helpline-cta' }, label ?? 'helpline') }
@@ -156,6 +159,7 @@ const status = (over: Partial<MemberAppealStatusResponse> = {}): MemberAppealSta
   closed_no_response: false,
   refusal_reason: null,
   being_reviewed_again: false,
+  family: null, // ⭐ Story 6.43 — the two boxes have their own file, `appeal-family-section-render.test.ts`
   ...over,
 })
 const OPEN = status({ claim_state: 'appeal_stage_1', can_initiate: false, appeal_status: 'open', current_stage: '1' })

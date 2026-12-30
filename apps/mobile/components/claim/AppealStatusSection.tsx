@@ -13,6 +13,7 @@
 //   a closure), ⛔ error line and ⛔ announcement.
 // · Its mutation has its OWN key (⛔ the peer-request constant spread — `clearPeerRequestsCache` would remove it) and is never
 //   persisted (`meta.persist: false`; `gcTime: 0`).
+// · ⭐ Story 6.43 — while the review is open, the family may say why and send a paper: <AppealFamilySection>, which keeps its own state across this card's re-reads.
 
 import { useRef, useState } from 'react'
 
@@ -25,6 +26,7 @@ import { claimApi } from '../../lib/claim-api'
 import { useClaimT } from '../../lib/claim-i18n'
 import { useSession } from '../../lib/session-context'
 import { CALL_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
+import { AppealFamilySection } from './AppealFamilySection'
 import { AppealStatusCard } from './AppealStatusCard'
 import { memberAppealStatusKey } from './member-appeal-status-cache'
 import { appealStatusToRender, hasAppealSomethingToSay, useMemberAppealStatusQuery } from './useMemberAppealStatusQuery'
@@ -90,6 +92,8 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
           appeal_status: filed.status,
           current_stage: filed.current_stage,
           appeal_exhausted: filed.status === 'upheld_final',
+          // ⭐ Story 6.43 (DL1) — the boxes come with the review, also when the next GET fails: a new one holds nothing yet.
+          family: filed.status === 'open' ? { may_send_words: true, may_send_paper: true, last_sent_at: null } : null,
         }))
         if (confirmed === undefined) return
         announceOpenAppeal(confirmed)
@@ -114,5 +118,19 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
     })()
   }
 
-  return <AppealStatusCard status={status} onFileAppeal={onFileAppeal} filing={filing} fileError={fileError} />
+  /** ⭐ Story 6.43 — what the server says NOW about the two boxes; `undefined` when it could ⛔ be asked (the card keeps its last good read). */
+  const rereadFamily = async (): Promise<MemberAppealStatusResponse['family'] | undefined> => {
+    const r = await refetch({ cancelRefetch: true })
+    return r.status === 'success' ? r.data.family : undefined
+  }
+
+  return (
+    <AppealStatusCard
+      status={status}
+      onFileAppeal={onFileAppeal}
+      filing={filing}
+      fileError={fileError}
+      family={status.family === null ? null : <AppealFamilySection key={claimCaseId} claimCaseId={claimCaseId} family={status.family} reread={rereadFamily} />}
+    />
+  )
 }

@@ -237,7 +237,8 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
 
     const connect = h.deps.pool.connect.bind(h.deps.pool);
     let commits = 0;
-    (h.deps.pool as { connect: unknown }).connect = async () => {
+    (h.deps.pool as { connect: unknown }).connect = async (cb?: Parameters<typeof connect>[0]) => {
+      if (cb !== undefined) return connect(cb);
       const client = await connect();
       const query = client.query.bind(client);
       (client as { query: unknown }).query = async (...args: Parameters<typeof query>) => {
@@ -630,7 +631,8 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
 
     // The visit cannot be read: the page says neither, and the rest still opens (the failed statement is a real one, inside the request's own transaction).
     const connect = h.deps.pool.connect.bind(h.deps.pool);
-    (h.deps.pool as { connect: unknown }).connect = async () => {
+    (h.deps.pool as { connect: unknown }).connect = async (cb?: Parameters<typeof connect>[0]) => {
+      if (cb !== undefined) return connect(cb); // `pool.query`'s own way in
       const client = await connect();
       const query = client.query.bind(client) as (...a: unknown[]) => unknown;
       (client as { query: unknown }).query = (...args: unknown[]) => {

@@ -3,7 +3,7 @@ baseline_commit: 106c281e8
 ---
 # Story 6.43: A Family Can Say Why It Asks for a Review, and Send a Paper
 
-Status: review
+Status: done
 
 <!-- v1.0 - 2026-12-30 by bmad-create-story. Worktree `.claude/worktrees/6-43-family-says-why`, branch `story/6-43-family-says-why-it-appeals-and-can-send-a-paper`
 (its upstream is origin/main: push with an explicit refspec), on `main` = `106c281e8` (7.16 and row 13-10 have landed). Read from the code; NO tests were run. DL1-DL23 are APPROVED (`2026-12-30-734`, `-735`).
@@ -678,3 +678,4 @@ The branch was rebased from `106c281e8` onto `a5c28288e` after the review, befor
 | 2026-12-30 | 2.4 | Code review, chunk 4 of 4 (the app): AC2 changed by BigDev (a lost answer is sent once more, ⛔ guessed from the card's date) and 11 fixes; 6.43-D5 deferred. All four chunks reviewed; the fixes of chunk 4 not yet read by another, the emulator pass and the full run not yet done. Stays `review` |
 | 2026-12-30 | 2.5 | Code review DONE: the chunk 4 fixes read by another (and the fixes of that reading), the emulator pass (one fault found and fixed: a paper's second send), the full run. Every finding fixed, decided or deferred (6.43-D4, D5). Stays `review` until it lands; next is the rebase onto `main` |
 | 2026-12-30 | 2.6 | Rebased onto `main` for the pull request (the id table above). Conflicts: the decision log, the friction budget, `deferred-work.md`, the migration journal and `ids/index.ts`, each two sides adding their own entry; both kept |
+| 2026-12-31 | 3.0 | PR #450 LANDED on main by fast-forward, `a5c28288e..316dc4e7f`, 42 commits, `scripts/land.sh 450`; PR run `52814055081` 53/53 on attempt 1; `main`'s run `52816805397` 53/53 on attempt 1. `code-escrow-mirror` red as on every push (unset secret). Row done. ⚠ Not live: nothing is deployed; the go-live items stand |

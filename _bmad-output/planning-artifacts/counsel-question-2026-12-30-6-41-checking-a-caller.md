@@ -1,6 +1,7 @@
 # Questions for counsel — checking who is calling the helpline by PAN or by four digits of Aadhaar
 
-**From:** BigDev (Solo Builder), for the Trust · **Prepared:** 2026-12-30 (Story 6.41, Task 0.5) · **Status:** WRITTEN; ⛔ sent.
+**From:** BigDev (Solo Builder), for the Trust · **Prepared:** 2026-12-30 (Story 6.41, Task 0.5) · **Status:** SENT, recorded 2026-12-30 (BigDev: *"counsel note sent"*); ⛔ answered.
+Not recorded: the channel, the time, and whether the text sent equals this file as committed at `8a8ddd6e0`. This status was added AFTER the send. The questions are frozen from here; a change is a follow-up.
 
 ## The situation, in brief
 

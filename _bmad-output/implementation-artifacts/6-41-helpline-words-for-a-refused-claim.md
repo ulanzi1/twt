@@ -362,7 +362,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
   and *"Code the caller reads out"*.
 - **Owed:** the code review, then ONE full `ci:local`; the landing; the Panel's answers (PQ1, PQ3); templates 31 and 32.
 - 2026-12-30 (after the build): the seven wordings above are APPROVED as built (`2026-12-30-727`; ⛔ code change). The Panel note (PQ1 to PQ3) is SENT by BigDev, ⛔ ruled. The counsel question is ⛔ recorded as sent. Checked again on `248d7ee6f`: 208 unit tests of this story, the API's types, lint of the API folders it touches and the wording gate, all green.
-- 2026-12-30 (after the build): the Panel RULED PQ1 A, PQ2 A, PQ3 A (`2026-12-30-728`, DR + KB). PQ1 A and PQ3 A are what is built: ⛔ change in behaviour, three code comments now cite the ruling. PQ2 A goes to row `6-46`. Still owed: the code review, then ONE full `ci:local`; the landing; templates 31 and 32.
+- 2026-12-30 (after the build): the Panel RULED PQ1 A, PQ2 A, PQ3 A (`2026-12-30-728`, DR + KB). PQ1 A and PQ3 A are what is built: ⛔ change in behaviour, three code comments now cite the ruling. PQ2 A goes to row `6-46`. The counsel question is SENT by BigDev the same day, ⛔ answered; it is ⛔ a condition for this story. Still owed: the code review, then ONE full `ci:local`; the landing; templates 31 and 32.
 
 ### File List
 

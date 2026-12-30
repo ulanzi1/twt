@@ -4851,6 +4851,8 @@ As a family that filed by phone, I want the helpline to tell me why the claim wa
 
 > ⭐ *Dated note, 2026-12-30:* **built** on its story branch ([`-726`](../../.decision-log.md#decision-2026-12-30-726); story file `6-41-helpline-words-for-a-refused-claim.md`). A code to the claimant's own phone, then the reason; the reason stays during a review, in the app and on the phone; before filing, words only when our records show a problem. ⛔ PAN or Aadhaar check yet (row `6-22e`). What the operator says about an approved or closed request is Story 6.46.
 
+> ⭐ **2026-12-30 — Story 6.41 LANDED.** PR #443 LANDED on main by fast-forward, `c329403c9..5dbc27719`, 24 commits; PR run `52700038087` 53/53 on attempt 2 (attempt 1: two mobile tests of other stories); main's run `52703665127` 53/53 on attempt 2 (attempt 1: three jobs, each a random failure in another story's test, `6.41-CR-W5`). ⚠ Not live: DLT templates 31 and 32 are not registered (roster Row 60).
+
 **The Panel's:** who may hear the reason on the phone (Q1); the reason while a review is going on (Q2); the words before filing (Q3). **To settle at create-story:** how the operator checks the claimant without seeing more than needed, a claim with no claimant on record, and the audit of each reason told.
 
 ### Story 6.42: A Family Is Told the Outcome of Its Appeal `[SURFACE]`

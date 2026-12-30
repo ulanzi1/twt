@@ -3,7 +3,7 @@ baseline_commit: f0a37611a
 ---
 # Story 6.41: The Helpline Can Tell a Family Why Its Request Was Refused, and Prepare One Whose Records Show a Problem
 
-Status: review
+Status: done
 
 <!-- v1.1 - 2026-12-29, validated (reading only; the wording check was run on the new lines). v1.0 the same day by bmad-create-story. Worktree `.claude/worktrees/6-41-helpline-words`, branch `story/6-41-helpline-words-for-a-refused-claim`
 (no upstream set: push with an explicit refspec), on `main` = `f0a37611a`. Read from the code; NO tests were run. DL1-DL16 are PROPOSED, not committed.
@@ -415,6 +415,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
 - 2026-12-30 (after the build): the seven wordings above are APPROVED as built (`2026-12-30-727`; ⛔ code change). The Panel note (PQ1 to PQ3) is SENT by BigDev, ⛔ ruled. The counsel question is ⛔ recorded as sent. Checked again on `248d7ee6f`: 208 unit tests of this story, the API's types, lint of the API folders it touches and the wording gate, all green.
 - 2026-12-30 (after the build): the Panel RULED PQ1 A, PQ2 A, PQ3 A (`2026-12-30-728`, DR + KB). PQ1 A and PQ3 A are what is built: ⛔ change in behaviour, three code comments now cite the ruling. PQ2 A goes to row `6-46`. The counsel question is SENT by BigDev the same day, ⛔ answered; it is ⛔ a condition for this story. Still owed: the code review, then ONE full `ci:local`; the landing; templates 31 and 32.
 - 2026-12-30 (code review): two chunks, then the fix diff; see *Review Findings*. Completion note (2) above (`prefile-check` without a throttle) is superseded: it now allows 5 checks per member in 15 minutes, counted apart from the budget the logins share (BigDev, review decision, option 1).
+- **Landed (2026-12-30):** PR #443 LANDED on main by fast-forward, `c329403c9..5dbc27719`, 24 commits; PR run `52700038087` 53/53 on attempt 2 (attempt 1: two mobile tests of other stories); main's run `52703665127` 53/53 on attempt 2 (attempt 1: three jobs, each a random failure in another story's test, `6.41-CR-W5`). Earlier lines here that say "not pushed", "not landed" or `review` are what was true then. ⚠ Not live: templates 31 and 32 are ⛔ registered (roster Row 60).
 
 ### File List
 
@@ -483,6 +484,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-30 | 3.0 | DONE: PR #443 landed on main by fast-forward (`5dbc27719`). |
 | 2026-12-30 | 2.3 | Code review (two chunks and the fix diff): 21 fixes applied (the last five after an adversarial review), 4 deferred (`6.41-CR-W1` to `W4`); the check before filing is limited to 5 per member in 15 minutes; the limit and nine staff sentences recorded as `-731`; the full run found the helpline spec using up the shared code budget, fixed, and the API suite then green. Status stays `review` until it lands |
 | 2026-12-30 | 2.2 | The Panel ruled PQ1 A, PQ2 A, PQ3 A (`-728`): the build stands as it is; three comments cite the ruling. Status stays `review` |
 | 2026-12-30 | 2.1 | Records only: the seven staff wordings approved as built (`-727`); the Panel note sent, ⛔ ruled. Status stays `review` |

@@ -255,7 +255,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 ### Completion Notes List
 
 - **Full `ci:local`** on the test server at `e60396888`: 44 of 45. Red: `lint` (unused names in one app test), fixed in `6b5970b81`. After it only app files changed (that test, and the pop-up's heading). At the last code commit `081e7f7a5`: lint and typecheck of every package 42 of 42, all 4,380 app tests, and the microcopy, survey-advisory, friction and i18n gates green. ⚠ The whole run was not repeated there.
-- `main` moved by 43 commits while this was built. Not rebased yet: do it before the code review or the landing, and run the full gate again.
+- **Rebased onto main `4de35a6e2`** (2026-12-31; Story 6.43, 43 commits; no poll code in them). The commit ids above are from before it: `e60396888` is now `32d5d377f`, `6b5970b81` is `521555945`, `081e7f7a5` is `7e78f3d4f`. Ten commits before and after, each with the same changed lines. Run on the result: build, migration 0273, lint and typecheck 42 of 42, unit tests 39 of 39 packages, this story's live-database suites (domain 132, jobs 392 with news and contribution messages, API 28), six root gates. ⛔ Not run on it: the full `ci:local`; that comes once, after the code review.
 - No phone receives the message until row `5-15` is built. Until then the pop-up is what tells members.
 - The jobs login still needs the right to read `members` and `member_device_tokens` (roster Row 26). The check says so with one alarm each time if it cannot read across Pariwars.
 
@@ -307,3 +307,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-30 | 1.2 | Validated (`bmad-create-story validate 7.29`; read only, nothing run). By `-744` a poll is told personally only by an app notification; WhatsApp, Telegram and SMS go, and the official channels get row `5-16`. Fixed: a settings fault no longer marks everyone told; the job itself stops at a finished poll; a mark is given back only for codes that prove nothing was sent; one shared turn for the pop-up, for each member; the tests that go red are named; two CI gates added. ACs 9 to 15 are now 10 to 16 |
 | 2026-12-31 | 1.3 | Built (`bmad-dev-story 7.29`). Tasks 1 to 6 and 8 done; Task 7 waits for BigDev's look. Found by the emulator and fixed: the heading was cut off in Hindi. New items `7.29-D1` to `D3` |
 | 2026-12-31 | 1.4 | BigDev looked at the pop-up: *"yes"*. Task 7 done; status review |
+| 2026-12-31 | 1.5 | Rebased onto main `4de35a6e2`; checks green on the result. Records only |

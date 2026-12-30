@@ -4,7 +4,7 @@ baseline_commit: c329403c9
 
 # Story 7.22: Polls on the Trust's choices, approved by a trustee, with results members can see `[GOVERNANCE / SURFACE]`
 
-Status: review
+Status: done
 
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 7.22 at c329403c9 (= origin/main, fetched), worktree .claude/worktrees/7-22-polls,
@@ -627,3 +627,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code.
 | 2026-12-30 | 2.0 | **Built, in review.** Tasks 0 to 12. Rebased onto main `5dbc27719`; full run 45 of 45. Browser and emulator passes done; two faults found by them fixed with tests. Not pushed. |
 | 2026-12-30 | 2.1 | The staff sentence added during the build is approved as built (BigDev; fourth dated line on `-730`). |
 | 2026-12-30 | 2.2 | **Code review done** (`bmad-code-review`, four chunks and an adversarial review of all the fixes). 32 fixes and M18; `-730` fifth to seventh dated lines; full `ci:local` 45 of 45; emulator pass. |
+| 2026-12-30 | 3.0 | PR #446 LANDED on main by fast-forward, `6fbbd973d..98db8d1e4`, 34 commits, `scripts/land.sh 446`; PR run `52752798147` 53/53 on attempt 1; `main`'s run `52755722809` 53/53 on attempt 2 (attempt 1: `test (rest)`, the `platform-adapters` GCS `getBytes` test hit its 5 s limit; 7.22 changes no file of that package). `code-escrow-mirror` red as on every push (unset secret). Row done. Not live: nothing is deployed. Earlier lines that say "not pushed" are from before. |

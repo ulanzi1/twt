@@ -18226,3 +18226,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **Polls (app): a vote request that stalls has no time limit**, so "Sending…" stays until the member goes back (since 10.15; React Native `fetch` sets none).
 - **Polls (app): the Panchayat way in reads only when it is drawn**, not on return to the app, so its number can be old (since 10.15).
 - **A 7.16 console test can fail on a busy machine** (`apps/admin/tests/bank-statements.test.tsx`, *"holds for a step-up of its own…"*): it asks where the focus is without waiting for it to move. Seen once on 2026-12-30 in a run of every package at once; passed 4 of 4 alone and in the full run after. Not this story's; a `waitFor` on that line would fix it.
+
+## Seen at the landing of 7.22 (2026-12-30) — the storage adapter's time limit again
+
+- **`packages/platform-adapters` `identity-document-storage/adapters.test.ts`, GCS `getBytes`: `Test timed out in 5000ms`** on `main`'s run `52755722809` attempt 1; attempt 2 passed, as did the PR run at the same commit. Seen before (2026-12-02, 2026-12-17). Owner: NONE.

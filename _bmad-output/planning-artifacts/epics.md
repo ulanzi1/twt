@@ -5522,6 +5522,8 @@ So that no one person decides alone what every member is asked to pay.
 > Added 2026-12-26 by BigDev (`2026-12-26-671`). **RULED `2026-12-27-674` (S1 A to S5 A).** **S4 as amended by `2026-12-27-675`: every member who has joined may vote, fee paid or not.** Nothing is waiting for the Panel. Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll decides nothing stands.
 >
 > **2026-12-30: BUILT, in review, ⛔ landed** (`2026-12-30-730`). Single choice or multiple choice; no written answers for now. One Panel note is sent and not ruled (does the app say that the trustees decided?); it blocks nothing.
+>
+> ⭐ **2026-12-30 — Story 7.22 LANDED.** PR #446 LANDED on main by fast-forward, `6fbbd973d..98db8d1e4`, 34 commits, `scripts/land.sh 446`; PR run `52752798147` 53/53 on attempt 1; `main`'s run `52755722809` 53/53 on attempt 2 (attempt 1: `test (rest)`, the `platform-adapters` GCS `getBytes` test hit its 5 s limit; 7.22 changes no file of that package). ⚠ Not live: nothing is deployed.
 
 As a member,
 I want to be asked about the choices the Trust faces, with what each would mean, and to see what others chose,

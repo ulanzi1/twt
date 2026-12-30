@@ -16,7 +16,7 @@
 // joins a response back to a member. If a "who answered" view is ever wanted it is a NEW story with a
 // new key and a DPDPA consent question attached, not a projection widened here.
 
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import { noStandingDeathReportSql } from '../claim/death-report.js';
 import type { Db } from '../db.js';
@@ -65,6 +65,8 @@ export async function getSurveyOrThrow(db: Db, pariwarId: PariwarId, surveyId: S
 export interface ListSurveysOptions {
   /** Filter by the STORED status. ⚠ The DERIVED display state is filtered in the caller — see below. */
   statuses?: readonly SurveyStatus[];
+  /** Among drafts: only those that wait for a trustee (`true`), or only those that do not. Stored, so filtered before the page is cut. */
+  sent?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -93,9 +95,11 @@ export async function listSurveysForPariwar(
     .select()
     .from(surveys)
     .where(
-      statuses && statuses.length > 0
-        ? and(eq(surveys.pariwarId, pariwarId), inArray(surveys.status, [...statuses]))
-        : eq(surveys.pariwarId, pariwarId),
+      and(
+        eq(surveys.pariwarId, pariwarId),
+        statuses && statuses.length > 0 ? inArray(surveys.status, [...statuses]) : undefined,
+        opts.sent === undefined ? undefined : opts.sent ? isNotNull(surveys.submittedAt) : isNull(surveys.submittedAt),
+      ),
     )
     .orderBy(desc(surveys.validFrom), desc(surveys.createdAt))
     .limit(clampLimit(opts.limit, { default: 30, cap: 200 }))

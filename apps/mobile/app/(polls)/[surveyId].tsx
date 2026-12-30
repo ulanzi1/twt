@@ -63,6 +63,8 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
   const [showMissing, setShowMissing] = useState(false)
   /** The server took this member's vote here. */
   const [voted, setVoted] = useState(false)
+  /** Their earlier vote stands, and what they ticked since was not counted (M18). */
+  const [notCounted, setNotCounted] = useState(false)
   /** From the press until the poll is loaded again: ⛔ no second press in between. */
   const [sending, setSending] = useState(false)
 
@@ -101,6 +103,11 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
       // The poll says what became of it. ⚠ `isSuccess`: after a failed read `data` is the OLD poll, which says "vote".
       const settled = now !== null && now.isSuccess && now.data.view !== 'to_vote'
       if (mounted.current && !settled) setNotice(t(voteErrorKey(err)))
+      // ⭐ M18: the result alone would let them think that this later choice counted.
+      if (mounted.current && settled && voteErrorKey(err) === 'not_counted') {
+        setNotCounted(true)
+        announce(t('not_counted'))
+      }
     } finally {
       if (mounted.current) setSending(false)
     }
@@ -238,7 +245,7 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
                 </Button>
               </>
             ) : (
-              <PollResult poll={survey} justVoted={voted} />
+              <PollResult poll={survey} justVoted={voted} notCounted={notCounted} />
             )}
           </>
         )}

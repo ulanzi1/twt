@@ -202,12 +202,23 @@ export async function runSurveyPublish(
 
   const failed: string[] = [];
   let inAppOnly = 0;
-  for (const memberId of claimed) {
+  let stoppedAfter: number | null = null;
+  for (const [sent, memberId] of claimed.entries()) {
     const key = surveyMemberKey(alertId, memberId);
     try {
-      const ctx = await withPariwarScope(deps.notify.pool, survey.pariwarId, (db) =>
-        resolveMemberDeliveryContext(db, deps.notify.encryption, survey.pariwarId, memberId, now),
-      );
+      const ctx = await withPariwarScope(deps.notify.pool, survey.pariwarId, async (db) => {
+        // ⭐ A trustee may stop the poll, or it may end, while the notice is going out (Story 7.22): asked again before each send. The words
+        // being sent may be the very mistake it is stopped for.
+        const current = await surveys.getSurvey(db, survey.pariwarId, survey.surveyId);
+        const at = (deps.now ?? (() => new Date()))();
+        if (current?.status !== 'published' || surveys.deriveSurveyDisplayState(current, at) === 'expired') return null;
+        return resolveMemberDeliveryContext(db, deps.notify.encryption, survey.pariwarId, memberId, now);
+      });
+      if (ctx === null) {
+        // ⚠ The claims of the rest stay: a stopped or ended poll is never announced again.
+        stoppedAfter = sent;
+        break;
+      }
       // Reuse the SHIPPED per-member dispatch core (`fanOutAlert`) — never re-implemented. ⚠ Unlike
       // 10.5 there is NO per-survey channel restriction: `surveys` has no `channels` column, because
       // FR-58 asks for a notification and not for a per-survey channel policy. Every resolved target
@@ -231,6 +242,9 @@ export async function runSurveyPublish(
       await store.release(key).catch(() => {});
       alarm(`[jobs] survey-publish: fan-out failed for member ${memberId} of survey ${survey.surveyId} — ${String(err)}`);
     }
+  }
+  if (stoppedAfter !== null) {
+    getLogger().info(`[jobs] survey-publish: survey ${survey.surveyId} was stopped or ended while its notice was going out; ${stoppedAfter} of ${claimed.length} sent`);
   }
   if (failed.length > 0) {
     // Best-effort broadcast (v1): a member whose fan-out failed is logged, NOT retried forever.

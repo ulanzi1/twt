@@ -2,12 +2,13 @@
 // voting, two trustees decide). (:live)
 //
 // What each act does is proven in the domain (`packages/domain/tests/integration/surveys/`); here: who the ROUTES let in, the codes and words of every
-// refusal, what is in the raw JSON, the audit lines, the order COMMIT → line → notice, and a vote whose COMMIT fails.
+// refusal, what is in the raw JSON, the audit lines, that the notice is queued after the COMMIT, and a vote whose COMMIT fails.
 //
 // ⚠ The people are signed in ONCE and get their role in a fresh Pariwar per test. Own-committing; cleaned in `afterAll`. A test that expects a refusal says
 // WHICH one.
 
 import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
 
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -209,10 +210,11 @@ describe.skipIf(!hasDatabase)('polls over HTTP', { timeout: 30_000 }, () => {
       // ⚠ The key is not the grant.
       expect(await standing('superAdmin')).toEqual([200, 200, 200, true, false, true, false]);
       expect((await standing('nobody')).slice(0, 3)).toEqual([403, 403, 403]);
-      // A trustee opening the page leaves no denial line.
-      await new Promise((r) => setTimeout(r, 150));
-      const denied = await td.pool.query(`SELECT actor_id FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE '%denied%'`, [p]);
-      expect(denied.rows.map((r: { actor_id: string }) => r.actor_id)).not.toContain(people.t1.userId);
+      // A trustee opening the page leaves no denial line. ⚠ Asked of the test's sink, where denials go: the table holds none here, so asking it passed
+      // whatever happened.
+      const denied = td.auditSink.ofType('authz.denied').map((e) => e.actorId);
+      expect(denied).toContain(people.nobody.userId);
+      expect(denied).not.toContain(people.t1.userId);
     });
 
     it('⭐⭐ a trustee cannot create, change, send, take back or discard: the key', async () => {
@@ -343,9 +345,9 @@ describe.skipIf(!hasDatabase)('polls over HTTP', { timeout: 30_000 }, () => {
       const idsOf = (b: Json) => (b['items'] as { survey_id: string }[]).map((s) => s.survey_id);
       expect(idsOf(await filtered('display_state=waiting'))).toEqual([wait]);
       expect(idsOf(await filtered('display_state=draft')).sort()).toEqual([...plain].sort());
+      // Chosen BEFORE the page is cut: it is on the first page, though its start date puts it last among all drafts.
       const first = await filtered('display_state=waiting&limit=2');
-      expect([idsOf(first), first['next_offset']]).toEqual([[], 2]);
-      expect(idsOf(await filtered('display_state=waiting&limit=2&offset=2'))).toEqual([wait]);
+      expect([idsOf(first), first['next_offset']]).toEqual([[wait], null]);
     });
 
     it('a person without a display name cannot act as a trustee', async () => {
@@ -353,7 +355,8 @@ describe.skipIf(!hasDatabase)('polls over HTTP', { timeout: 30_000 }, () => {
       const id = await waiting(p);
       await td.pool.query('UPDATE users SET display_name = NULL WHERE id = $1', [people.t2.userId]);
       try {
-        expect((await act('t2', p, id, 'approve', { submission: 1 })).status).toBe(409);
+        const refused = await act('t2', p, id, 'approve', { submission: 1 });
+        expect([refused.status, codeOf(refused)]).toEqual([409, 'admin.display_name_missing']);
         expect((await ok(call('t1', 'GET', base(p, `/${id}`))))['display_state']).toBe('waiting');
       } finally {
         await td.pool.query('UPDATE users SET display_name = $2 WHERE id = $1', [people.t2.userId, NAMES.t2]);
@@ -402,7 +405,7 @@ describe.skipIf(!hasDatabase)('polls over HTTP', { timeout: 30_000 }, () => {
       expect(viewIn(await asMember(m2, p), id)).toBe('voted');
     });
 
-    it('⭐⭐ a poll nobody approved, one that opens later, a person who has not joined, another Pariwar: a 404 with one and the same body', async () => {
+    it('⭐⭐ a poll nobody approved, one that opens later, a person who has not joined, another Pariwar: a 404 with one status and one code', async () => {
       const p = await pariwar();
       const m = await member(p);
       const shape = (r: Res) => [r.status, codeOf(r)];
@@ -435,8 +438,73 @@ describe.skipIf(!hasDatabase)('polls over HTTP', { timeout: 30_000 }, () => {
       const first = await vote(m, p, id, [A], key);
       expect(first.status).toBe(201);
       expect(await vote(m, p, id, [A], key)).toEqual(first);
-      const second = await vote(m, p, id, [B]);
+      const second = await vote(m, p, id, [A]);
       expect([second.status, codeOf(second)]).toEqual([409, 'survey.already_responded']);
+    });
+
+    it('⭐⭐ a changed choice after a lost answer is not answered "recorded": the first vote stands and it is said, however late the press (M18)', async () => {
+      const p = await pariwar();
+      const id = await open(p);
+      const m = await member(p);
+      const key = randomUUID();
+      expect((await vote(m, p, id, [A], key)).status).toBe(201);
+      const said = async () => {
+        const again = await vote(m, p, id, [B], key);
+        for (const tick of [A, B]) expect(again.raw).not.toContain(tick);
+        return [again.status, codeOf(again)];
+      };
+      const OTHER = [409, 'survey.other_vote_recorded'];
+      expect(await said()).toEqual(OTHER); // the replay is there
+      await td.pool.query(`UPDATE idempotency_keys SET expires_at = now() - interval '1 second' WHERE key LIKE $1`, [`%:${key}`]);
+      expect(await said()).toEqual(OTHER); // its time is up, not yet cleared away: the stored reply cannot be read
+      await td.pool.query('DELETE FROM idempotency_keys WHERE key LIKE $1', [`%:${key}`]);
+      expect(await said()).toEqual(OTHER); // cleared away: the press reaches the vote again
+      // ⛔ A new key learns nothing about the ticks, so nobody can guess how the member voted.
+      for (const tick of [A, B]) expect(codeOf(await vote(m, p, id, [tick]))).toBe('survey.already_responded');
+      const { rows } = await td.pool.query('SELECT option_ids::text AS ticks FROM survey_responses WHERE survey_id = $1', [id]);
+      expect(rows).toEqual([{ ticks: `{${A}}` }]);
+    });
+
+    it('⭐ one key sent to two polls is two votes: the key belongs to the poll', async () => {
+      const p = await pariwar();
+      const [one, two] = [await open(p), await open(p)];
+      const m = await member(p);
+      const key = randomUUID();
+      const sent = [await vote(m, p, one, [A], key), await vote(m, p, two, [A], key)];
+      expect(sent.map((r) => [r.status, r.body['survey_id']])).toEqual([[201, one], [201, two]]);
+    });
+
+    it('⭐ no option id in the log lines of a vote, a replay or a refusal (AC 7)', async () => {
+      const p = await pariwar();
+      const id = await open(p);
+      const m = await member(p);
+      const lines: string[] = [];
+      const logged = await buildServer(td.deps, { logStream: new Writable({ write: (chunk, _enc, done) => (lines.push(String(chunk)), done()) }) });
+      try {
+        const key = randomUUID();
+        const send = (tick: string) =>
+          logged.inject({
+            method: 'POST', url: `/api/v1/p/${p}/member/surveys/${id}/responses`, payload: { answers: [{ question_id: Q, selected_option_ids: [tick] }] },
+            headers: { authorization: `Bearer ${signAccessToken(logged, { memberId: m, pariwarId: p, deviceId: 'test-device' }, 15 * 60 * 1000)}`, origin: 'http://localhost:3001', 'x-turnstile-token': 'test-token', 'idempotency-key': key },
+          });
+        expect([(await send(A)).statusCode, (await send(A)).statusCode, (await send(B)).statusCode]).toEqual([201, 201, 409]);
+      } finally {
+        await logged.close();
+      }
+      const all = lines.join('');
+      expect(all).toContain(id); // the requests were logged
+      for (const tick of [A, B]) expect(all).not.toContain(tick);
+    });
+
+    it('⭐ a written text beside the ticks is refused (no written answers)', async () => {
+      const p = await pariwar();
+      const id = await open(p);
+      const m = await member(p);
+      const r = await app.inject({
+        method: 'POST', url: `/api/v1/p/${p}/member/surveys/${id}/responses`, payload: { answers: [{ question_id: Q, selected_option_ids: [A], answer_text: 'my own words' }] },
+        headers: { ...memberHeaders(m, p), 'x-turnstile-token': 'test-token', 'idempotency-key': randomUUID() },
+      });
+      expect([r.statusCode, codeOf({ status: r.statusCode, body: r.json() as Json, raw: r.body })]).toEqual([422, 'survey.answer_invalid']);
     });
 
     it('⭐⭐ stopped: gone for one who did not vote; one who did reads that it was stopped, ⛔ without its words', async () => {

@@ -293,6 +293,9 @@ export const surveyResponses = pgTable(
     // What was ticked, SORTED, so that the same ticks make the same group (`countVotes`). NULL on a row from before Story 7.22 (0272).
     optionIds: uuid('option_ids').array().$type<string[]>(),
 
+    // SHA-256 of the submission key the vote was cast with, so that only a repeat of THAT press can be told its ticks differ (M18). Never read out.
+    attemptHash: text('attempt_hash'),
+
     submittedAt: timestamp('submitted_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
   (t) => [

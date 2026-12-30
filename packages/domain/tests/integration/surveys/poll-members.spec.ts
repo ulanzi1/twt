@@ -226,6 +226,26 @@ describe.skipIf(!hasDatabase)('the result, and the decision', { timeout: 20_000 
     await expect(vote(ctx, s.surveyId, m, B)).rejects.toBeInstanceOf(SurveyAlreadyRespondedError);
   });
 
+  it('⭐⭐ a repeat of the SAME press says whether its ticks are the ones in, ⛔ never which; any other press says only that they voted (M18)', async () => {
+    const ctx = await start();
+    const s = await approvedPoll(ctx.tx, ctx.w, P, { questions: [question('multi_choice')] });
+    const m = await join(ctx);
+    const code = async (attempt: string | undefined, ...ticks: string[]) =>
+      recordResponse(ctx.tx, { pariwarId: P, surveyId: s.surveyId, memberId: m, answers: [{ question_id: QUESTION, selected_option_ids: ticks }], ...(attempt === undefined ? {} : { attempt }) }).then(
+        () => 'stored',
+        (e: { code: string }) => e.code,
+      );
+    const ALREADY = 'survey.already_responded';
+    const OTHER = 'survey.other_vote_recorded';
+    expect(await code('one', B, A)).toBe('stored');
+    // The same ticks in another order are the same vote. ⛔ Another key, or none, is told nothing about the ticks: nobody can guess how they voted.
+    expect([await code('one', A, B), await code('one', A), await code('two', A), await code(undefined, C)]).toEqual([ALREADY, OTHER, ALREADY, ALREADY]);
+    await endNow(ctx.client, P, s.surveyId);
+    expect([await code('one', A, B), await code('one', C), await code('two', C)]).toEqual(['survey.invalid_state', OTHER, 'survey.invalid_state']);
+    await stop(ctx.tx, { pariwarId: P, surveyId: s.surveyId, actorId: ctx.w.t1, actorDisplay: 'T', note: 'x' });
+    expect([await code('one', C), await code('two', C)]).toEqual(['survey.invalid_state', 'survey.invalid_state']);
+  });
+
   it('⭐⭐ decided: who voted sees the result and the decision; who did not, or joined later, the decision only (AC 11)', async () => {
     const ctx = await start();
     const s = await ownPoll(ctx.tx, ctx.client, P, ENDED);

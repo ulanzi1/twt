@@ -105,6 +105,7 @@ so that the trustees decide knowing what members think.
 | M15 | List, an open poll not voted in (`open_survey`) · its date, shown only while it is open (`closes_on`) | *"Vote"* · *"Vote until"* | *"मत दें"* · *"मतदान की अंतिम तिथि"* |
 | M16 | Nothing chosen (`unanswered_question`) | *"Please make a choice first."* | *"कृपया पहले कोई विकल्प चुनें।"* |
 | M17 | The poll answers 404 (new key) | *"This poll cannot be opened."* | *"यह मतसंग्रह नहीं खोला जा सकता।"* |
+| M18 | Above the result, when an answer was lost and the member then chose something else (`not_counted`; added at code review, `-730` sixth dated line) | *"Your vote had already been recorded, so this later choice was not counted. A vote cannot be changed."* | *"आपका मत पहले ही दर्ज हो चुका था, इसलिए बाद वाली पसंद नहीं गिनी गई। मत बदला नहीं जा सकता।"* |
 
 The list and loading texts, `choose_one` and `choose_any` stay. `write_answer` and `view_answered` are no longer used. ⚠ `list_error` says *"Pull down to try again"*: only the list can be pulled down, so the screen of one poll
 shows the `retry` button beside it.
@@ -163,7 +164,7 @@ the fee or not. I see what others chose, and two trustees decide and tell me why
 12. **A poll changes nothing by itself.** No other table, page or job reads a poll, its votes or its decision. An amount can still be set, and claims approved, with no poll.
 13. **The lines on every page (DL4 A).** Each trustee of the Pariwar sees S17: the first until a trustee acts on the poll, the second until a decision is entered, the third if somebody else entered it. The first is not shown to a trustee who wrote that poll. Nobody else sees them, a Super Admin included. A wrong or withdrawn state never shows.
 14. **The member's data download** lists each vote of that member: day, question, choice or choices. For a stopped poll: the day and "stopped", without its words or the choice, as M10. *(DL10 A)*
-15. **Two at once, or one twice.** Two approvals, an approval and a taking back, a stop and a decision, two decisions: exactly one of each pair succeeds and the other gets a plain refusal, never a 500. A vote and a stop: a vote that came first is kept but does not count; one that came second is refused. If the answer to a vote is lost, pressing again ends on the result, not on an error, and there is one vote.
+15. **Two at once, or one twice.** Two approvals, an approval and a taking back, a stop and a decision, two decisions: exactly one of each pair succeeds and the other gets a plain refusal, never a 500. A vote and a stop: a vote that came first is kept but does not count; one that came second is refused. If the answer to a vote is lost, pressing again ends on the result, not on an error, and there is one vote. If they had changed their choice before pressing again, the first vote stands and M18 says so.
 16. **A refusal shows what is there now.** Every refusal that means the page is out of date loads it again, and its words stay on the screen.
 17. **Audit.** Sending, taking back, sending back, approving, stopping, and entering, approving and withdrawing a decision each have their own line. No line holds the poll's words, a note, a reason or a choice.
 18. **The console leads there.** Inside a Pariwar the top menu has a link to the polls page. A trustee without `survey.manage` can open it and sees no form for writing.
@@ -243,9 +244,30 @@ Code review 2026-12-30 of `5dbc27719..d4edbe0ae`, in four chunks: A domain and m
 
 *Known, left:* a vote that hangs while a trustee waits now holds up the votes behind it · no test depends on the row locks any more, the queue stands in front of them · a save that changes nothing still writes a `survey.updated` audit line.
 
-Carried into later chunks: the member read returns whole rows (B) · the phone keeps one `Idempotency-Key` per screen and the server's key has no poll id (B, D) · the console line can ask for an approval that only a withdrawal can answer (C).
-
 Dismissed (11): five need a poll written before 0272, and the app is not in production; a repeated tick is refused by `validateAnswers`; votes and a racing stop written by direct SQL have no app path; the count on each view is the story's measured choice; refusal wording nits; the 0272 backfill follows earlier migrations.
+
+**Chunk B** (Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three returned):
+
+- [x] [Review][Decision] A lost answer, then a changed choice: is the member told that the FIRST choice stands? — **Yes** (BigDev, 2026-12-30): M18, both languages as approved (`-730` sixth dated line). Compared only for the key the vote was cast with, so nobody can guess how a member voted (seventh dated line): `survey_responses.attempt_hash` in 0272, `survey.other_vote_recorded`.
+- [x] [Review][Patch] MEDIUM: a poll stopped while the notice is going out is still pushed to the rest, with its words [apps/jobs/src/scheduler/survey-publish.ts:197]
+- [x] [Review][Patch] MEDIUM: nothing tests that the notice is delayed to the opening; dropping `startAfter` leaves every test green [apps/api/src/modules/surveys/queue.ts:48]
+- [x] [Review][Patch] MEDIUM: nothing tests the mapping of 0272's refusals; a race could become a 500 unseen [apps/api/src/modules/surveys/refusals.ts]
+- [x] [Review][Patch] LOW: the vote's `Idempotency-Key` on the server has no poll id, so one key on two polls answers the second with the first's result and records nothing [apps/api/src/modules/surveys/member-handlers.ts:193]
+- [x] [Review][Patch] LOW: a written text sent with a tick is stored and readable by the writer, against "no written answers" [packages/domain/src/surveys/validate.ts]
+- [x] [Review][Patch] LOW: the "waiting" and "draft" filters are applied after paging, so the page can say "No polls yet" while one is on the next [apps/api/src/modules/surveys/handlers.ts `list`]
+- [x] [Review][Patch] LOW: API tests claim more than they assert (order of COMMIT, line and notice; "one and the same body"; which 409), the story's "vote's log lines hold no option id" test is missing, and the denial-line check has no positive control [apps/api/tests/integration/surveys/surveys.spec.ts]
+- [x] [Review][Patch] LOW: stale words: the `singletonKey` comment says it dedups and the queue is `standard`; the OpenAPI text for creating a poll still says "at publish" [packages/queue/src/index.ts:338; packages/contracts/scripts/emit-openapi.ts]
+- [x] [Review][Defer] The notice, and on an unknown COMMIT the audit lines, can be lost for good: nothing re-sends [apps/api/src/modules/surveys/handlers.ts:232,388] — deferred, pre-existing
+- [x] [Review][Defer] A job that dies part-way never reaches the members it had already claimed [apps/jobs/src/scheduler/survey-publish.ts:197] — deferred, pre-existing
+- [x] [Review][Defer] A `response_threshold` above the database's integer gives a 500 [packages/contracts/src/surveys/dto.ts:162] — deferred, pre-existing
+
+*Fixed, each new test seen to fail without its fix:* the notice job asks the poll again before each send · tests for `startAfter` and for every message of 0272's triggers · the poll in the submission key · a written text beside ticks refused (`text_on_choice_question`) · `waiting`/`draft` chosen before paging · the API tests (the denial-line check asked a table that never holds those lines: it could not fail) · the two stale descriptions · M18. A second agent read the fix diff twice: its four points taken, and its follow-up's one (read the stored replay BEFORE comparing; that order has no test). Domain 252, API 51, jobs 25, mobile 57, admin 103 on a fresh PostgreSQL 16.16; typecheck, lint and the root gates clean; the full run is owed after chunk D. ⚠ 0272 changed: a database that already ran it must be recreated.
+
+Checked and clear: the member answers pick their fields one by one, so no staff id, note or stopped poll's words reach a member; another poll's decision cannot be acted on through this poll's address.
+
+Dismissed (11): three need a poll written before 0272; the result with one voter is the story's reading 7; the member list is filtered in SQL, so its offset is right; the waiting lines are capped at 500; the console words both writer refusals alike; refusal order and wording nits; a changed member list shape with no released app to break.
+
+Carried into later chunks: the console line can ask for an approval that only a withdrawal can answer (C).
 
 ## Dev Notes
 

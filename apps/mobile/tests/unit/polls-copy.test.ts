@@ -192,6 +192,7 @@ describe('which screen (Tasks 8.1 to 8.3)', () => {
   it('⭐ a vote that was not taken (M14); any conflict and a 404 say that the poll on screen is old', () => {
     expect(voteErrorKey(error(409, 'survey.already_responded'))).toBe('already_answered')
     expect(voteErrorKey(error(409, 'survey.invalid_state'))).toBe('closed_now')
+    expect(voteErrorKey(error(409, 'survey.other_vote_recorded'))).toBe('not_counted')
     for (const e of [error(409, 'survey.idempotency_in_progress'), error(500), new TypeError('Network request failed')]) expect(voteErrorKey(e)).toBe('submit_error')
     expect([error(409), error(404), error(422), error(500), new TypeError('x')].map(isPollStale)).toEqual([true, true, false, false, false])
   })

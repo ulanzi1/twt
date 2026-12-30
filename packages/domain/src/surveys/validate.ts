@@ -257,6 +257,10 @@ export function validateAnswers(questions: readonly SurveyQuestion[], answers: r
       continue;
     }
 
+    // ⛔ No written answers for now (`2026-12-30-730` DL1): a text sent beside the ticks would be stored, and the writer could read it.
+    if (answer.answer_text !== undefined) {
+      throw new SurveyAnswerInvalidError('text_on_choice_question', `question '${qid}' takes no written answer`, qid);
+    }
     const selected = answer.selected_option_ids;
     if (selected === undefined || selected.length === 0) {
       throw new SurveyAnswerInvalidError(

@@ -221,6 +221,12 @@ describe('validateAnswers', () => {
     expectViolation(() => validateAnswers(questions, answers), 'duplicate_answer', 'q2');
   });
 
+  it('⭐ rejects a written text sent beside the ticks of a choice question (no written answers, `-730` DL1)', () => {
+    const answers = fullAnswers();
+    answers[1] = { question_id: 'q2', selected_option_ids: ['a'], answer_text: 'my own words' };
+    expectViolation(() => validateAnswers(questions, answers), 'text_on_choice_question', 'q2');
+  });
+
   it('rejects options supplied for a free_text question', () => {
     const answers = fullAnswers();
     answers[2] = { question_id: 'q3', selected_option_ids: ['x'] };

@@ -12,7 +12,8 @@
 // ⭐ ONE trigger, one job shape (⛔ no `mode`, unlike NEWS_PUBLISH: a survey has no scheduled-publish TRANSITION). Since Story 7.22 the job STARTS AFTER the instant
 // the poll opens: sent at the approval, it told members of a poll they could not find yet. pg-boss keeps a delayed job from its start, so a far date is safe.
 //
-// `singletonKey = <surveyId>` dedups a re-enqueue. Redelivery safety comes from the WORKER's per-member idempotency claims, not from this key.
+// ⚠ `singletonKey = <surveyId>` only labels the job: the queue is `standard`, which de-duplicates nothing. A second approval is refused by the poll's
+// state, and redelivery safety is the WORKER's per-member idempotency claims.
 
 import {
   createQueueClient,

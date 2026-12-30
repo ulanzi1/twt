@@ -9,6 +9,7 @@
 --       without it was a discarded draft.
 --   (b) its guard trigger — one act at a time, by the person who may do it, moving only the columns of that act.
 --   (c) `survey_responses.option_ids` — what was ticked, sorted, so that the result is one GROUP BY. NULL on rows from before this story.
+--       `attempt_hash` — a fingerprint of the submission key the vote was cast with (M18). NULL on those rows too.
 --   (d) `survey_decisions` — what two trustees decided after a poll: one enters it, a DIFFERENT one approves it, any trustee withdraws it.
 --   (e) its guard trigger — a decision only after the poll has ended, and only by a trustee of that Pariwar.
 --   (f) reads for the service role: the lines on every console page, and the member's data download.
@@ -247,6 +248,7 @@ CREATE TRIGGER "surveys_guard" BEFORE INSERT OR UPDATE ON "surveys" FOR EACH ROW
 
 -- ── (c) what was ticked ──────────────────────────────────────────────────────────────────────────────────────────────
 ALTER TABLE "survey_responses" ADD COLUMN "option_ids" uuid[];--> statement-breakpoint
+ALTER TABLE "survey_responses" ADD COLUMN "attempt_hash" text;--> statement-breakpoint
 -- Covers the count without reading an answer. It has the two columns of 0109's index, so that one goes.
 CREATE INDEX "survey_responses_count_idx" ON "survey_responses" ("pariwar_id", "survey_id") INCLUDE ("option_ids");--> statement-breakpoint
 DROP INDEX "survey_responses_pariwar_survey_idx";--> statement-breakpoint

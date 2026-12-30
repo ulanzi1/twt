@@ -268,6 +268,7 @@ export const SURVEY_ANSWER_VIOLATIONS = [
   'multiple_options_on_single_choice',
   'no_options_selected',
   'options_on_free_text_question',
+  'text_on_choice_question',
   'free_text_missing',
   'free_text_too_long',
 ] as const;
@@ -313,6 +314,8 @@ export class SurveyAnswerInvalidError extends Error {
 
 /** Namespaced error code for a duplicate response (HTTP 409). */
 export const SURVEY_ALREADY_RESPONDED_CODE = 'survey.already_responded';
+/** Their vote is in, and these ticks are different ones (Story 7.22, M18). ⛔ It never says what the vote in was. */
+export const SURVEY_OTHER_VOTE_CODE = 'survey.other_vote_recorded';
 
 /**
  * Thrown when a member who has already answered submits again (LBD-6). → HTTP 409.
@@ -328,9 +331,13 @@ export const SURVEY_ALREADY_RESPONDED_CODE = 'survey.already_responded';
  */
 export class SurveyAlreadyRespondedError extends Error {
   public readonly name = 'SurveyAlreadyRespondedError';
-  public readonly code = SURVEY_ALREADY_RESPONDED_CODE;
-  public constructor(public readonly surveyId: string) {
+  public readonly code: string;
+  public constructor(
+    public readonly surveyId: string,
+    otherChoice = false,
+  ) {
     super(`a response to survey '${surveyId}' has already been recorded for this member`);
+    this.code = otherChoice ? SURVEY_OTHER_VOTE_CODE : SURVEY_ALREADY_RESPONDED_CODE;
   }
 
   public toErrorResponse(requestId: string): ErrorResponseShape {

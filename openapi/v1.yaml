@@ -23120,7 +23120,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
     post:
       summary: Create a survey draft
-      description: "Copy and questions may be incomplete on a draft; all four copy fields and at least one question become mandatory at publish. The window must be non-empty (422 otherwise — enforced again by a DB CHECK). The audience scope must be one that can resolve: `public` is REJECTED (422) because a survey has no unauthenticated respondent, and `role`/`cohort` are rejected because no member attribute exists to resolve them against."
+      description: "A draft may be incomplete; to be sent for approval it needs all four copy fields and one question whose every choice says what it would mean, in both languages. The window must be non-empty (422 otherwise — enforced again by a DB CHECK). A poll asks every member who has joined: the audience is `members-all` with no value, and every other scope is refused (422)."
       tags: *a123
       parameters:
         - schema:

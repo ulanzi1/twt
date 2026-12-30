@@ -150,7 +150,7 @@ describe.skipIf(!hasDatabase)('runSurveyPublish (live-DB :5433)', () => {
   });
 
   /** Insert one real `active` members row directly (the `seedMember` pattern, self-contained here). */
-  async function seedActiveMember(pariwarId: string, withMobile = false): Promise<string> {
+  async function seedActiveMember(pariwarId: string, withMobile = false, blindIndex = 'a'.repeat(64)): Promise<string> {
     const memberId = randomUUID();
     await withPariwarScope(created.pool, pariwarId, (db) =>
       db.insert(schema.members).values({
@@ -163,7 +163,7 @@ describe.skipIf(!hasDatabase)('runSurveyPublish (live-DB :5433)', () => {
     if (withMobile) {
       const mobileCiphertext = await encryption.encryptMobile('+919999999999', fullNotify.encryption);
       await withPariwarScope(created.pool, pariwarId, (db) => db.insert(schema.memberIdentities).values({
-        memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId), mobileCiphertext, mobileBlindIndex: 'a'.repeat(64),
+        memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId), mobileCiphertext, mobileBlindIndex: blindIndex,
       }));
     }
     return memberId;
@@ -296,6 +296,39 @@ describe.skipIf(!hasDatabase)('runSurveyPublish (live-DB :5433)', () => {
     expect(redelivery.memberCount).toBe(1);
     // And the recorded result is untouched: the redelivery never re-sent, so it never re-recorded.
     expect(await store.getResult(key)).toEqual({ delivered: true });
+  });
+
+  it('⭐⭐ a poll stopped while its notice is going out is not sent to the rest (Story 7.22)', async () => {
+    const p = randomUUID();
+    const two = [await seedActiveMember(p, true, 'b'.repeat(64)), await seedActiveMember(p, true, 'c'.repeat(64))];
+    const surveyId = await seedSurvey(p, 'published');
+    // A trustee stops the poll during the first member's send: the first use of the key service there.
+    let stopped: Promise<unknown> | null = null;
+    const stopOnce = () =>
+      (stopped ??= created.pool.query(`UPDATE surveys SET status = 'closed', closed_at = $2, closed_by_actor_id = $3, closed_by_display = 'T', closed_note = 'x' WHERE survey_id = $1`, [surveyId, NOW, TRUSTEE]));
+    const kms = new Proxy(FAKE_KMS, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? async (...args: unknown[]) => (await stopOnce(), (value as (...a: unknown[]) => unknown).apply(target, args)) : value;
+      },
+    });
+    await runSurveyPublish({ notify: { ...fullNotify, encryption: { ...fullNotify.encryption, kms } }, now: () => NOW }, { surveyId }, p);
+    const store = idempotency.createKeyedStore(created.pool);
+    const sent = await Promise.all(two.map((m) => store.getResult(`survey.publish:${deriveSurveyAlertId(surveyId)}:${m}`)));
+    expect(stopped).not.toBeNull();
+    expect(sent.filter((r) => r !== null)).toHaveLength(1);
+  });
+
+  it('⭐ nor is one that ENDS while its notice is going out', async () => {
+    const p = randomUUID();
+    const two = [await seedActiveMember(p, true, 'd'.repeat(64)), await seedActiveMember(p, true, 'e'.repeat(64))];
+    const surveyId = await seedSurvey(p, 'published');
+    // The job's start and the first send are before the end; the second send is after it.
+    let asked = 0;
+    await runSurveyPublish({ notify: fullNotify, now: () => (++asked <= 2 ? NOW : WINDOW_UNTIL) }, { surveyId }, p);
+    const store = idempotency.createKeyedStore(created.pool);
+    const sent = await Promise.all(two.map((m) => store.getResult(`survey.publish:${deriveSurveyAlertId(surveyId)}:${m}`)));
+    expect(sent.filter((r) => r !== null)).toHaveLength(1);
   });
 
   it('R4 — persists the SMS non-send reason and retains the terminal result on redelivery', async () => {

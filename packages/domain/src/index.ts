@@ -451,6 +451,7 @@ export {
   SURVEY_ANSWER_INVALID_CODE,
   SurveyAlreadyRespondedError,
   SURVEY_ALREADY_RESPONDED_CODE,
+  SURVEY_OTHER_VOTE_CODE,
   SurveyAudienceUnsupportedError,
   SURVEY_AUDIENCE_UNSUPPORTED_CODE,
   SurveyActRefusedError,

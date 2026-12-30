@@ -9,13 +9,18 @@ import type { MemberSurveyResponse } from '@twt/contracts'
 import { usePollT } from '../../lib/poll-i18n'
 import { decisionLines, resultLines, selectQuestionText } from './copy'
 
-export function PollResult({ poll, justVoted }: { poll: MemberSurveyResponse; justVoted: boolean }): React.ReactElement {
+export function PollResult({ poll, justVoted, notCounted }: { poll: MemberSurveyResponse; justVoted: boolean; notCounted: boolean }): React.ReactElement {
   const t = usePollT()
   const { locale } = useLocale()
   const question = poll.questions[0]
   const decision = decisionLines(poll, locale)
   return (
     <YStack gap="$4">
+      {notCounted && (
+        <Text fontSize="$4" fontWeight="500" color="$color" accessibilityRole="alert">
+          {t('not_counted')}
+        </Text>
+      )}
       {justVoted && (
         <Text fontSize="$4" fontWeight="500" color="$color">
           {t('submitted')}

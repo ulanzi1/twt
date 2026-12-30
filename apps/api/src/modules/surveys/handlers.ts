@@ -271,6 +271,7 @@ export function createSurveyHandlers(deps: AppDeps) {
       const offset = Math.max(0, Number(q.offset ?? 0) || 0);
       const rows = await surveysDomain.listSurveysForPariwar(tx, ctx.pariwarId, {
         ...(q.display_state ? { statuses: DISPLAY_STATE_TO_STATUSES[q.display_state] } : {}),
+        ...(q.display_state === 'waiting' || q.display_state === 'draft' ? { sent: q.display_state === 'waiting' } : {}),
         limit: limit + 1,
         offset,
       });

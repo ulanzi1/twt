@@ -133,6 +133,7 @@ export function pollScreen(q: { data: { view: MemberPollView } | undefined; erro
  */
 export function voteErrorKey(error: unknown): string {
   if (error instanceof ApiError && error.code === 'survey.already_responded') return 'already_answered'
+  if (error instanceof ApiError && error.code === 'survey.other_vote_recorded') return 'not_counted'
   if (error instanceof ApiError && error.code === 'survey.invalid_state') return 'closed_now'
   return 'submit_error'
 }

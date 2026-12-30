@@ -201,6 +201,27 @@ describe('a vote whose answer was lost, or that was not taken (AC 15, M12, M14)'
     expect(new Set(keys).size).toBe(1)
   })
 
+  it.each(['hi', 'en'] as const)('⭐⭐ %s: the first answer is lost and they choose again: the first vote stands, and they are told (M18)', async (locale) => {
+    mock.locale = locale
+    mock.submitResponse.mockRejectedValueOnce(new TypeError('Network request failed'))
+    open()
+    fireEvent.click(await screen.findByRole('radio', { name: locale === 'hi' ? /^दो/ : /^Two/ }))
+    press(w('submit'))
+    await screen.findByRole('alert')
+    fireEvent.click(choice(locale === 'hi' ? /^तीन/ : /^Three/))
+    mock.submitResponse.mockImplementation(() => {
+      mock.get.mockResolvedValue(poll({ view: 'voted', result: RESULT }))
+      return conflict('survey.other_vote_recorded')
+    })
+    press(w('submit'))
+    await screen.findByText(locale === 'hi' ? 'दो: 67%' : 'Two: 67%')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      locale === 'hi' ? 'आपका मत पहले ही दर्ज हो चुका था, इसलिए बाद वाली पसंद नहीं गिनी गई। मत बदला नहीं जा सकता।' : 'Your vote had already been recorded, so this later choice was not counted. A vote cannot be changed.',
+    )
+    expect(mock.announce).toHaveBeenCalledWith(w('not_counted'))
+    expect(text()).not.toContain(w('submitted'))
+  })
+
   it.each([
     ['survey.already_responded', 'आप इस मतसंग्रह में पहले ही मत दे चुके हैं।'],
     ['survey.invalid_state', 'इस मतसंग्रह में अब मत नहीं दिया जा सकता।'],

@@ -32,6 +32,7 @@
 // `tone_review.signoff` audit-sink emission — this module owns only the durable row state (the
 // banners / news-blog / niyamavali domain/api split).
 
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -441,6 +442,8 @@ export interface RecordResponseInput {
   surveyId: SurveyId;
   memberId: MemberId;
   answers: SurveyAnswer[];
+  /** The key of this press (the API's `Idempotency-Key`). ⚠ Without it a second vote is never told that its ticks differ (`hasOtherVote`). */
+  attempt?: string;
 }
 
 /**
@@ -482,6 +485,8 @@ export async function recordResponse(db: Db, input: RecordResponseInput): Promis
   // Approved, but it has never been open: members have not seen it. ⚠ Also one that was stopped before its start.
   if (survey.validFrom > (survey.closedAt ?? at)) throw new SurveyNotFoundError(input.pariwarId, input.surveyId);
   if (!isSurveyOpen(survey, at)) {
+    // Their vote is in and they now tick something else (an answer was lost): say that, rather than "not open".
+    if (await hasOtherVote(db, input)) throw new SurveyAlreadyRespondedError(input.surveyId, true);
     throw new SurveyStateError(input.surveyId, survey.status, 'this survey is not open for responses at this time');
   }
 
@@ -495,14 +500,40 @@ export async function recordResponse(db: Db, input: RecordResponseInput): Promis
       memberId: input.memberId,
       answers: input.answers,
       // SORTED, so that the same ticks make the same group in `countVotes`.
-      optionIds: input.answers.flatMap((a) => a.selected_option_ids ?? []).sort(),
+      optionIds: tickedBy(input.answers),
+      attemptHash: input.attempt === undefined ? null : hashOfAttempt(input.attempt),
       submittedAt: at,
     })
     .onConflictDoNothing()
     .returning();
   const row = inserted[0];
-  if (!row) throw new SurveyAlreadyRespondedError(input.surveyId);
+  // ⚠ A vote that raced this one has committed by now: the insert waited for it.
+  if (!row) throw new SurveyAlreadyRespondedError(input.surveyId, await hasOtherVote(db, input));
   return row;
+}
+
+/** The ticks of a vote as they are stored: lower case, sorted. */
+const tickedBy = (answers: readonly SurveyAnswer[]): string[] => answers.flatMap((a) => a.selected_option_ids ?? []).map((id) => id.toLowerCase()).sort();
+
+const hashOfAttempt = (attempt: string): string => createHash('sha256').update(attempt).digest('hex');
+
+/**
+ * Was this member's vote cast by THIS press (the same key), and did it tick something ELSE than this? A member whose first answer was lost and who
+ * then changed their choice is told that the first vote stands (Story 7.22, M18).
+ *
+ * ⛔ THE KEY IS THE GUARD. Yes-or-no about any press would let whoever holds the member's session guess how they voted, and no screen shows that:
+ * phones are shared. Only the screen that cast the vote has its key. ⚠ Not of a stopped poll, whose votes do not count.
+ */
+export async function hasOtherVote(db: Db, input: RecordResponseInput): Promise<boolean> {
+  if (input.attempt === undefined) return false;
+  const [row] = await db
+    .select({ optionIds: surveyResponses.optionIds, attemptHash: surveyResponses.attemptHash, status: surveys.status })
+    .from(surveyResponses)
+    .innerJoin(surveys, and(eq(surveys.pariwarId, surveyResponses.pariwarId), eq(surveys.surveyId, surveyResponses.surveyId)))
+    .where(and(eq(surveyResponses.pariwarId, input.pariwarId), eq(surveyResponses.surveyId, input.surveyId), eq(surveyResponses.memberId, input.memberId)))
+    .limit(1);
+  if (row === undefined || row.status === 'closed' || row.attemptHash !== hashOfAttempt(input.attempt)) return false;
+  return !isDeepStrictEqual(row.optionIds ?? [], tickedBy(input.answers));
 }
 
 /** Has this member joined, and not left (`SURVEY_VOTER_STATES`)? The one check behind the list, one poll and the vote. */

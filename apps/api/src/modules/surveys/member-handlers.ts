@@ -190,10 +190,16 @@ export function createMemberSurveyHandlers(deps: AppDeps) {
       // (2) Idempotency claim — the first DB touch. A replay with the SAME key returns the original
       // 201 result instead of reaching the domain and 409-ing on the composite PK.
       const idempotencyKey = requireIdempotencyKey(request);
-      const idemKey = `survey.member_response_submit:${pariwarIdStr}:${memberIdStr}:${idempotencyKey}`;
+      // ⚠ The poll is part of the key: one key sent to two polls must not answer the second with the first's vote.
+      const vote = { pariwarId: ids.pariwarId(pariwarIdStr), surveyId: ids.surveyId(surveyIdStr), memberId: ids.memberId(memberIdStr), answers: body.answers, attempt: idempotencyKey };
+      const idemKey = `survey.member_response_submit:${pariwarIdStr}:${memberIdStr}:${vote.surveyId}:${idempotencyKey}`;
       const claimOutcome = await idempotencyStore.claim(idemKey, SURVEY_SUBMIT_IDEMPOTENCY_TTL_SECONDS);
       if (claimOutcome === 'already_claimed') {
+        // ⭐ The same key with OTHER ticks is a member who changed their choice after a lost answer: the first vote stands, and they are told (M18).
+        // ⚠ Asked whether or not a replay is stored: it may be gone (expired, or never recorded) while the vote is in. ⚠ And asked AFTER the replay is
+        // read: a replay means the vote has committed, so the question cannot come too early for it (the first press may still be on its way).
         const stored = await idempotencyStore.getResult(idemKey);
+        if (await reading(pariwarIdStr, (tx) => surveysDomain.hasOtherVote(tx, vote))) throw new surveysDomain.SurveyAlreadyRespondedError(vote.surveyId, true);
         const replay = stored === null ? null : SubmitSurveyResponseResultSchema.safeParse(stored);
         if (replay?.success) {
           void reply.status(201);
@@ -225,12 +231,7 @@ export function createMemberSurveyHandlers(deps: AppDeps) {
         let ok = false;
         let result: SubmitSurveyResponseResult;
         try {
-          const row = await surveysDomain.recordResponse(scopeTx.tx, {
-            pariwarId: ids.pariwarId(pariwarIdStr),
-            surveyId: ids.surveyId(surveyIdStr),
-            memberId: ids.memberId(memberIdStr),
-            answers: body.answers,
-          });
+          const row = await surveysDomain.recordResponse(scopeTx.tx, vote);
           ok = true;
           // ⛔ The recorded result carries NO choice — a replay returns the acknowledgement, not the vote (AC 7).
           result = { survey_id: row.surveyId, submitted_at: row.submittedAt.toISOString() };

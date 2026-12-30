@@ -4,7 +4,7 @@ baseline_commit: a5c28288e
 
 # Story 7.29: Members Are Told of a Poll `[CORRECTIVE / SURFACE]`
 
-Status: in-progress
+Status: review
 
 **Decided:** DL1 to DL10 and the words W1 to W5 (BigDev, `2026-12-30-741`), as amended by `2026-12-30-744`: **a poll is told to a member personally only by an app notification, never by WhatsApp, Telegram or SMS.** Nothing is open. No question for the Trustee Panel (see "Why no Panel question").
 
@@ -159,7 +159,7 @@ Nobody is owed or shown anything different. The people asked are those the Panel
   - [x] 6.2 `scripts/survey-advisory-invariant/check.ts`: add `survey-notice-sweep.ts`, `apps/mobile/lib/poll-prompt-memory.ts` and `apps/mobile/app/(tabs)/_layout.tsx` to `SCAN_PATHS`. The gate does not see a file that is not listed.
   - [x] 6.3 `friction-budget.md`: a heading `**Story 7.29 disposition (…):**` that says what the pop-up asks of a member and why no row, or a new row. Without either, CI refuses a change under `apps/mobile`. The gate reads committed history.
   - [x] 6.4 Lint and typecheck over the whole repository, then the root gates (`microcopy:test`, survey-advisory, openapi determinism, i18n parity, friction budget).
-- [ ] **Task 7: emulator pass** (Pixel, seeded API): the pop-up in Hindi and English, font 2.0, TalkBack, Android back, cold start, sign-out and in, a second member. BigDev looks first. TalkBack does not block landing (`-568`).
+- [x] **Task 7: emulator pass** (Pixel, seeded API): the pop-up in Hindi and English, font 2.0, TalkBack, Android back, cold start, sign-out and in, a second member. BigDev looks first. TalkBack does not block landing (`-568`).
 - [x] **Task 8: records.** `epics.md` 7.29; `deferred-work.md`: close "The notice … can be lost for good", "A job that dies part-way …" and 7.22-D2 for polls only; add the new items below. Sprint row and ledger.
 
 ## Tests
@@ -249,6 +249,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 
 - **Mutants, on the test server.** The job: 19, all killed (`survey-notice-live`, `survey-publish`). The pop-up, its memory and the poll's page: 23, all killed. Two were not at first: a redundant check, removed, and legs that waited too short a time to test anything, repaired. ⚠ Not mutated: the domain reads, the check itself and the API field.
 - **Emulator pass** (Pixel_9, the installed dev client, JS from this branch; the API and a throwaway database on the test server). Seen: right after sign-in, the poll that ends first, W1 to W4 exact; Android's back; the next poll after leaving and returning; none on Shradhanjali, then one on Panchayat; "Vote now", a vote, and none on going back; none after a cold start; a second member asked right after the first signed out, and the first not asked again; the phone holds ids only; font 2.0 in Hindi and English, nothing cut; none with the death reported and a new poll open, one after the claim was taken away.
+- **BigDev looked** at the pop-up on the emulator (2026-12-31, Hindi, font 1.0). Asked "Is the pop-up fine as it is?": *"yes"*.
 - **Not run:** TalkBack (`-568`, `7.29-D3`); an iPhone. **Not seen on a phone:** the message itself (F1).
 
 ### Completion Notes List
@@ -305,3 +306,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-30 | 1.1 | Answered, all as proposed (`-741`). F11, DL7 and the policy sentence say plainly when the pop-up could reach a family, and what the rule cannot prevent. Rows 10-31 and 5-15 added |
 | 2026-12-30 | 1.2 | Validated (`bmad-create-story validate 7.29`; read only, nothing run). By `-744` a poll is told personally only by an app notification; WhatsApp, Telegram and SMS go, and the official channels get row `5-16`. Fixed: a settings fault no longer marks everyone told; the job itself stops at a finished poll; a mark is given back only for codes that prove nothing was sent; one shared turn for the pop-up, for each member; the tests that go red are named; two CI gates added. ACs 9 to 15 are now 10 to 16 |
 | 2026-12-31 | 1.3 | Built (`bmad-dev-story 7.29`). Tasks 1 to 6 and 8 done; Task 7 waits for BigDev's look. Found by the emulator and fixed: the heading was cut off in Hindi. New items `7.29-D1` to `D3` |
+| 2026-12-31 | 1.4 | BigDev looked at the pop-up: *"yes"*. Task 7 done; status review |

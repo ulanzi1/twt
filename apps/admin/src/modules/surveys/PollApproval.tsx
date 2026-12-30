@@ -15,6 +15,7 @@ export function PollApproval({ poll, busy, act }: { readonly poll: SurveyDetailR
   const { submission } = poll;
   const until = indiaDateTime(poll.valid_until);
   const opensNow = Date.parse(poll.valid_from) <= Date.now();
+  const ended = Date.parse(poll.valid_until) <= Date.now();
   const mayAnswer = poll.can_act && !poll.written_by_you;
   return (
     <div className="flex flex-col gap-3">
@@ -29,18 +30,25 @@ export function PollApproval({ poll, busy, act }: { readonly poll: SurveyDetailR
       {poll.can_act && poll.written_by_you && <p className="text-sm">{t('survey.refused.ownPoll')}</p>}
       {mayAnswer && (
         <>
-          <p className="text-sm">{t('survey.approve.check')}</p>
-          <div className="flex flex-wrap gap-3">
-            <AskFirst
-              about={`${submission}`}
-              primary
-              button={t('survey.approve.button')}
-              question={opensNow ? t('survey.approve.confirmNow', { until }) : t('survey.approve.confirm', { from: indiaDateTime(poll.valid_from), until })}
-              yes={t('survey.approve.yes')}
-              busy={busy}
-              onYes={() => act({ act: 'approve', body: { submission } })}
-            />
-          </div>
+          {/* The server refuses an approval now, so it is not offered; sending it back still is. */}
+          {ended ? (
+            <p className="text-sm">{t('survey.refused.endPassed')}</p>
+          ) : (
+            <>
+              <p className="text-sm">{t('survey.approve.check')}</p>
+              <div className="flex flex-wrap gap-3">
+                <AskFirst
+                  about={`${submission}`}
+                  primary
+                  button={t('survey.approve.button')}
+                  question={opensNow ? t('survey.approve.confirmNow', { until }) : t('survey.approve.confirm', { from: indiaDateTime(poll.valid_from), until })}
+                  yes={t('survey.approve.yes')}
+                  busy={busy}
+                  onYes={() => act({ act: 'approve', body: { submission } })}
+                />
+              </div>
+            </>
+          )}
           <div className="flex flex-col gap-2 border-t pt-3">
             <TextField label={t('survey.sendBack.field')} value={note} max={MAX_SURVEY_NOTE} long disabled={busy} onChange={setNote} testId="survey-send-back-note" />
             <button type="button" className={`w-fit ${SECONDARY}`} disabled={busy || note.trim() === ''} onClick={() => act({ act: 'send-back', body: { submission, note: note.trim() } })}>

@@ -10,6 +10,7 @@ import { type ReactElement, useEffect, useState } from 'react';
 
 import { useActOnSurvey, useSurveyAggregate, useSurveyFreeText } from '../../api/hooks.js';
 import { useFocusWhenGone } from '../../hooks/use-focus-when-gone.js';
+import { indiaDate } from '../pool-fixed-amount/local-datetime.js';
 import { pollErrorWords, pollStateLabel } from './derive.js';
 import { DraftForm } from './DraftForm.js';
 import { resolveEn as t } from './i18n-en.js';
@@ -38,7 +39,7 @@ export function PollPanel({ pariwarId, poll, justCreated = false, onCreated, onC
   const [freeTextQuestion, setFreeTextQuestion] = useState<string | null>(null);
 
   // A poll that was never shown to members has no votes: nothing is read for a draft.
-  const counted = poll !== null && poll.status !== 'draft' ? poll.survey_id : null;
+  const counted = poll !== null && poll.published_at !== null ? poll.survey_id : null;
   const aggregate = useSurveyAggregate(pariwarId, counted);
   const freeText = useSurveyFreeText(pariwarId, counted, freeTextQuestion);
 
@@ -65,14 +66,19 @@ export function PollPanel({ pariwarId, poll, justCreated = false, onCreated, onC
   };
 
   const isDraft = poll === null || poll.display_state === 'draft';
+  const waiting = poll?.decision && poll.decision.approved_at === null ? poll.decision : null;
+  // A saved poll may have no title yet: it is named by where it stands, ⛔ not as a new one.
+  const heading = poll === null ? t('survey.new') : (poll.title ?? poll.title_hi ?? pollStateLabel(poll));
   const ended = poll?.display_state === 'expired';
   const approved = poll?.status === 'published';
   return (
-    <section aria-label={poll?.title ?? t('survey.new')} className="mt-6 rounded border p-4" data-testid="survey-panel">
+    <section aria-label={heading} className="mt-6 rounded border p-4" data-testid="survey-panel">
       <div ref={messages} tabIndex={-1} data-testid="survey-messages">
-        <h2 className="text-lg font-semibold">{poll === null ? t('survey.new') : poll.title}</h2>
+        <h2 className="text-lg font-semibold">{heading}</h2>
         <p role="status" className="text-sm" data-testid="survey-state">
           {poll === null ? '' : pollStateLabel(poll)}
+          {/* Spoken with the state: entering a decision changes nothing above, and the line that says it waits is outside this live region. */}
+          {waiting !== null && <span className="sr-only"> {t('survey.decision.waiting', { name: waiting.entered_by_display, date: indiaDate(waiting.entered_at) })}</span>}
         </p>
         {refusal !== null && (
           <p role="alert" className="mt-2 rounded border-l-4 border-status-fail-border bg-status-fail-bg p-3 text-sm text-status-fail-fg" data-testid="survey-error">
@@ -89,6 +95,12 @@ export function PollPanel({ pariwarId, poll, justCreated = false, onCreated, onC
             act={act}
             onSaved={(row) => {
               if (poll === null) onCreated(row);
+              // The form is closed while it saves, so the focus is lost with it (or left on the closed button): it goes to where the poll says how it
+              // stands. ⚠ A person who has moved out of this panel is left where they are.
+              else {
+                const now = document.activeElement;
+                if (now === null || now === document.body || messages.current?.parentElement?.contains(now)) messages.current?.focus();
+              }
             }}
             onClose={onClose}
             onProblem={(p) => setRefusal(p === null ? null : { words: typeof p === 'string' ? p : pollErrorWords(p.error, true) })}

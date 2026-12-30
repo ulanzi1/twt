@@ -77,7 +77,8 @@ export function SurveysPage({ pariwarId }: SurveysPageProps): ReactElement {
           {t('survey.list.error')}
         </p>
       )}
-      {!surveys.isLoading && !surveys.isError && items.length === 0 && (
+      {/* ⚠ "No polls yet" is said of the whole list only: a filter or a later page can be empty while there are polls. */}
+      {!surveys.isLoading && !surveys.isError && items.length === 0 && stateFilter === '' && offset === 0 && (
         <p className="mt-3 text-sm" data-testid="surveys-list-empty">
           {t('survey.list.empty')}
         </p>
@@ -106,7 +107,8 @@ export function SurveysPage({ pariwarId }: SurveysPageProps): ReactElement {
       {open !== null && open !== 'new' && opened.data !== undefined && (
         <PollPanel key={open} pariwarId={pariwarId} poll={opened.data} justCreated={created === open} onCreated={() => undefined} onClose={() => setOpen(null)} />
       )}
-      {open !== null && open !== 'new' && opened.data === undefined && opened.isError && (
+      {/* Also over what was read before: a state and buttons that could not be read again may no longer be true. */}
+      {open !== null && open !== 'new' && opened.isError && (
         <p role="alert" className="mt-4 text-sm text-status-fail-fg">
           {t('survey.list.error')}
         </p>

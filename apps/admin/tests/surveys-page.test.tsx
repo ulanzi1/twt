@@ -79,7 +79,10 @@ beforeEach(() => {
   mocks.getSurveyAggregate.mockImplementation(async () => results(3, 1));
   mocks.getSurveysWaiting.mockResolvedValue({ items: [] });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const button = (name: string) => screen.getByRole('button', { name });
 const noButton = (name: string) => expect(screen.queryByRole('button', { name })).toBeNull();
@@ -105,6 +108,15 @@ describe('the page and its list', () => {
     expect(screen.getByTestId('surveys-advisory-notice')).toHaveTextContent('It decides nothing. After it ends two trustees decide');
     await user.selectOptions(screen.getByTestId('survey-state-filter'), 'waiting');
     await waitFor(() => expect(mocks.listSurveys).toHaveBeenLastCalledWith(PARIWAR, 'waiting', undefined, 0));
+    // ⛔ Not "No polls yet": there are two.
+    await waitFor(() => expect(within(screen.getByTestId('surveys-list')).queryAllByRole('listitem')).toEqual([]));
+    expect(screen.queryByTestId('surveys-list-empty')).toBeNull();
+    await user.selectOptions(screen.getByTestId('survey-state-filter'), '');
+    await waitFor(() => expect(within(screen.getByTestId('surveys-list')).getAllByRole('listitem')).toHaveLength(2));
+    stored = [];
+    cleanup();
+    mocks.listSurveys.mockResolvedValue({ items: [], next_offset: null, can_write: true, can_act: false });
+    renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
     expect(await screen.findByTestId('surveys-list-empty')).toHaveTextContent('No polls yet. Write the first one.');
   });
 
@@ -248,7 +260,7 @@ describe('writing a poll (AC 1, 2)', () => {
     const { user } = await openPoll();
     await user.type(screen.getByTestId('survey-field-title'), '!');
     await user.selectOptions(screen.getByTestId('survey-state-filter'), 'open');
-    await screen.findByTestId('surveys-list-empty');
+    await waitFor(() => expect(within(screen.getByTestId('surveys-list')).queryAllByRole('listitem')).toEqual([]));
     expect(screen.getByTestId('survey-field-title')).toHaveValue('Drives!');
     mocks.updateSurvey.mockImplementation(async (_p, _i, patch: object) => ({ ...stored[0], ...patch }));
     await user.click(screen.getByTestId('survey-save'));
@@ -261,6 +273,45 @@ describe('writing a poll (AC 1, 2)', () => {
     expect(screen.getByTestId('survey-returned')).toHaveTextContent('Sent back by Trustee $& One: Say what three costs.');
   });
 
+  it('⭐⭐ a draft saved without a question has no type yet: its fields and Save are there, ⛔ not hidden until a type is picked again', async () => {
+    const { user } = await openPoll({ questions: [] });
+    expect(screen.getByTestId('survey-field-title')).toHaveValue('Drives');
+    mocks.updateSurvey.mockImplementation(async (_p, _i, patch: { title: string }) => (change({ title: patch.title, updated_at: at(0) }), stored[0]));
+    await user.type(screen.getByTestId('survey-field-title'), '!');
+    await user.click(screen.getByTestId('survey-save'));
+    await waitFor(() => expect(mocks.updateSurvey).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('survey-messages')).toHaveFocus()); // the focus is not dropped by a save
+    // A question written with no type picked: it is the type that is asked for, ⛔ not the text that is there.
+    await user.type(screen.getByTestId('survey-question-text'), 'How many?');
+    await user.click(screen.getByTestId('survey-save'));
+    expect(said()).toBe('Type of poll');
+  });
+
+  it('⭐⭐ saved, and the read after it fails: the saved text stays in the form, the old one does not come back, and it is said', async () => {
+    const { user } = await openPoll();
+    mocks.updateSurvey.mockImplementation(async (_p, _i, patch: { title: string }) => ({ ...stored[0]!, title: patch.title, updated_at: at(0) }));
+    mocks.getSurvey.mockRejectedValue(new ApiError(502, 'internal', 'x'));
+    await user.type(screen.getByTestId('survey-field-title'), '!');
+    await user.click(screen.getByTestId('survey-save'));
+    expect(await screen.findByText('Could not load the polls. Try refreshing the page.')).toBeTruthy();
+    expect(screen.getByTestId('survey-field-title')).toHaveValue('Drives!');
+  });
+
+  it('⭐ a draft with no title is named by where it stands, ⛔ not as a new poll', async () => {
+    stored = [poll({ title: null, title_hi: null })];
+    const user = userEvent.setup();
+    renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    await user.click(await screen.findByRole('button', { name: ID }));
+    expect(within(await screen.findByTestId('survey-panel')).getByRole('heading', { level: 2 })).toHaveTextContent('Draft');
+  });
+
+  it('⭐ a discarded draft was never shown to members: no result is read for it', async () => {
+    await openPoll({ status: 'closed', display_state: 'closed', closed_at: at(0) });
+    expect(screen.getByTestId('survey-state')).toHaveTextContent('Discarded');
+    expect(mocks.getSurveyAggregate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('survey-results')).toBeNull();
+  });
+
   it('nothing is read of the result of a draft', async () => {
     await openPoll();
     expect(mocks.getSurveyAggregate).not.toHaveBeenCalled();
@@ -269,7 +320,11 @@ describe('writing a poll (AC 1, 2)', () => {
 });
 
 describe('a trustee answers a poll that waits (AC 2, 3)', () => {
+  /** ⚠ These two name their dates in words, so the page's clock is held before them: with the real one they fail once the dates pass. */
+  const before = () => vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-01T00:00:00.000Z'));
+
   it('⭐⭐ reads it in both languages, with its type and what each choice would mean; approves on the second press, naming what they read', async () => {
+    before();
     const from = '2027-02-01T04:30:00.000Z';
     const { user } = await openPoll({ ...TRUSTEE, ...WAITING, submission: 3, valid_from: from, valid_until: '2027-02-08T04:30:00.000Z' });
     expect(screen.getByText('Single choice: a member picks one')).toBeTruthy();
@@ -288,6 +343,8 @@ describe('a trustee answers a poll that waits (AC 2, 3)', () => {
     await user.click(button('Approve this poll'));
     let answer!: () => void;
     mocks.actOnSurvey.mockImplementation(() => new Promise((r) => (answer = () => (change({ ...OPEN, submission: 3 }), r(stored[0])))));
+    await user.type(screen.getByTestId('survey-send-back-note'), 'x'); // ⚠ with no note "Send it back" is closed anyway, and would prove nothing
+    expect(button('Send it back')).toBeEnabled();
     await user.click(button('Yes, approve'));
     for (const name of ['Yes, approve', 'Go back', 'Send it back']) expect(button(name)).toBeDisabled(); // closed while saving
     await act(async () => answer());
@@ -299,9 +356,17 @@ describe('a trustee answers a poll that waits (AC 2, 3)', () => {
   });
 
   it('⭐ when the start date has passed the question says "from now"', async () => {
-    const { user } = await openPoll({ ...TRUSTEE, ...WAITING, valid_until: '2027-02-08T04:30:00.000Z' });
+    before();
+    const { user } = await openPoll({ ...TRUSTEE, ...WAITING, valid_from: '2026-12-01T00:00:00.000Z', valid_until: '2027-02-08T04:30:00.000Z' });
     await user.click(button('Approve this poll'));
     expect(screen.getByRole('group', { name: 'Approve? Every member who has joined can vote from now until 8 Feb 2027, 10:00 am. Nothing can be changed afterwards.' })).toBeTruthy();
+  });
+
+  it('⭐ the end date has passed while it waited: ⛔ no Approve, the words say why, and it can still be sent back', async () => {
+    await openPoll({ ...TRUSTEE, ...WAITING, valid_until: at(-1000) });
+    noButton('Approve this poll');
+    expect(screen.getByText('The end date has passed. Send it back so that the writer can set a new one.')).toBeTruthy();
+    expect(screen.getByTestId('survey-send-back-note')).toBeTruthy();
   });
 
   it('⭐⭐ changed since they read it: refused, the new text is shown, the open question is gone, and the words stay (AC 3, 16)', async () => {
@@ -378,11 +443,14 @@ describe('two trustees decide (AC 9, 10)', () => {
     await user.click(screen.getByRole('radio', { name: 'Two' }));
     expect(screen.queryByLabelText(REASON)).toBeNull();
     await user.click(screen.getByRole('radio', { name: 'Three' })); // single choice: it moves
+    expect(button('Send to a second trustee')).toBeDisabled(); // the reason is owed and blank
     await user.type(screen.getByLabelText(REASON), 'Too few.');
     await user.type(screen.getByLabelText(REASON.replace('(English)', '(Hindi)')), 'कम है।');
     mocks.actOnSurvey.mockImplementation(async () => (change({ decision: decision({ entered_by_you: true }) }), stored[0]));
     await user.click(button('Send to a second trustee'));
-    await waitFor(() => expect(screen.getByText('Waiting for a second trustee. Entered by Trustee One on 29 Dec 2026.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Waiting for a second trustee. Entered by Trustee One on 29 Dec 2026.', { selector: 'p' })).toBeTruthy());
+    // Spoken too: it is inside the live region that says where the poll stands.
+    expect(screen.getByTestId('survey-state')).toHaveTextContent('Waiting for a second trustee. Entered by Trustee One on 29 Dec 2026.');
     expect(acts()).toEqual([{ act: 'decisions', body: { option_ids: [B], other: null, reason: { text: 'Too few.', text_hi: 'कम है।' } } }]);
     await waitFor(() => expect(screen.getByTestId('survey-messages')).toHaveFocus());
   });

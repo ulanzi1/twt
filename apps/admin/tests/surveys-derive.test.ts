@@ -110,6 +110,16 @@ describe('the words of a refusal (S13, S15, S16, S21)', () => {
     expect(said('authz.forbidden', true, 403)).toBe('Only the Pariwar Admin and the trustees of this Pariwar can open this page.');
   });
 
+  it('⭐⭐ the refusals that mean the page is out of date (AC 16): ⚠ named here, or removing one from the list would only remove its test case', () => {
+    expect([...SURVEY_STALE_PAGE_CODES].sort()).toEqual(
+      [
+        'authz.forbidden', 'survey.decided', 'survey.decision_exists', 'survey.decision_same_person', 'survey.decision_waiting', 'survey.end_passed', 'survey.first_trustee_left',
+        'survey.frozen_field', 'survey.invalid_state', 'survey.not_ended', 'survey.not_found', 'survey.not_trustee', 'survey.own_poll', 'survey.reason_not_owed',
+        'survey.reason_required', 'tone_review.required',
+      ].sort(),
+    );
+  });
+
   it('⭐ every code that reads the page again has words of its own', () => {
     for (const code of SURVEY_STALE_PAGE_CODES) expect(said(code), code).not.toBe('raw server text');
   });

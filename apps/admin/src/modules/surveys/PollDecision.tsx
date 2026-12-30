@@ -57,7 +57,7 @@ function DecisionForm({ poll, leading, busy, act }: Props): ReactElement {
   const optionIds = mode === 'other' ? null : picked;
   const asked = mode !== null && leading !== undefined && isReasonAsked(optionIds, leading);
   const filled = (s: { text: string; text_hi: string }): boolean => s.text.trim() !== '' && s.text_hi.trim() !== '';
-  const ready = leading !== undefined && (mode === 'choices' ? picked.length > 0 : mode === 'other' && filled(other));
+  const ready = leading !== undefined && (mode === 'choices' ? picked.length > 0 : mode === 'other' && filled(other)) && (!asked || filled(reason));
   const pick = (id: string, on: boolean): void => setPicked(single ? [id] : on ? [...picked, id] : picked.filter((x) => x !== id));
   const pair = (value: typeof other, set: (v: typeof other) => void, key: 'other' | 'reason', words: string): ReactElement => (
     <>

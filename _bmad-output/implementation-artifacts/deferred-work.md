@@ -18202,6 +18202,12 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **The poll notice can be lost for good.** If the enqueue after an approval fails, or the process dies between the COMMIT and the send, members are never told and nothing re-sends; on an unknown COMMIT outcome the act's audit lines are lost too, and the retry is refused by the poll's state. Since Story 10.15 (best-effort notice).
 - **A poll notice job that dies part-way** never reaches the members it had already claimed (claims held 24 h; the retry skips them). Since Story 10.15; 7.22 widens the audience to everyone who has joined.
 - **A poll's `response_threshold` above 2,147,483,647** passes the contract and fails in Postgres as a 500. Since Story 10.15.
+- **Polls console: typed text is lost without warning** on leaving the draft, or when another person sends or decides the poll (Story 7.22 Task 7.4 asks that it be kept; needs a design).
+- **Polls console: "Discard draft" acts on one press** (10.15's close had no second press either).
+- **Polls console: a lost answer on create** invites a second draft (no `Idempotency-Key` on create; since 10.15).
+- **Console: cached admin lists survive sign-out** for the next person on the same tab; only the banner keys are dropped (console-wide).
+- **Polls console: the form takes the browser's time zone**, the preview shows India time (since 10.15; matters only off IST).
+- **Polls: Save, Send and Discard take no version**, so two Pariwar Admins on one draft can overwrite each other, or send words one never saw. Deferred by BigDev 2026-12-30 (a trustee reads everything before approving); the refusal would reuse S16's *"This poll has changed since you opened it."*
 ## Deferred from: landing of 6-41-helpline-words-for-a-refused-claim.md (2026-12-30)
 
 - **6.41-CR-W5 — random CI failures in other stories' tests, seen while landing. Test flakes, NOT fixed, no owner.** (1) `apps/api` `medical/medical-disclose.spec.ts`: asserts the stored ciphertext does not contain `ckd`; random base64 can. (2) `packages/domain` `reconciliation/statement-drives-read.spec.ts`: two seeded pools drew the same identifier — ⛔ new: it is `11b.18-CR-W8` (`seedPool` names a pool with 3 random characters), seen again. (3) `apps/mobile` `field-worker-people-render`, `field-worker-visits-render` and `registration-draft-render`: an element not found in time, a different pair on each of two runs.

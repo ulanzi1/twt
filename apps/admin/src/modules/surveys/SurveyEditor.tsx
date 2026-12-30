@@ -47,9 +47,11 @@ export interface SurveyEditorProps {
   readonly editor: EditorState;
   readonly onChange: (next: EditorState) => void;
   readonly disabled: boolean;
+  /** A draft the server already has: its fields show even while it has no type. */
+  readonly stored: boolean;
 }
 
-export function SurveyEditor({ editor: e, onChange, disabled }: SurveyEditorProps): ReactElement {
+export function SurveyEditor({ editor: e, onChange, disabled, stored }: SurveyEditorProps): ReactElement {
   const set = (patch: Partial<EditorState>): void => onChange({ ...e, ...patch });
   const setChoice = (i: number, patch: Partial<EditorChoice>): void => set({ choices: e.choices.map((c, x) => (x === i ? { ...c, ...patch } : c)) });
   const date = (key: 'validFrom' | 'validUntil', testId: string): ReactElement => (
@@ -69,7 +71,8 @@ export function SurveyEditor({ editor: e, onChange, disabled }: SurveyEditorProp
           </label>
         ))}
       </fieldset>
-      {e.type !== null && (
+      {/* ⚠ Only a NEW poll waits for its type. A saved draft keeps the type on its question, so one saved without a question has none: its fields show. */}
+      {(stored || e.type !== null) && (
         <>
           <p className="text-sm">{t('survey.hint.never')}</p>
           <TextField label={t('survey.field.title')} value={e.title} max={TITLE_MAX} disabled={disabled} onChange={(title) => set({ title })} testId="survey-field-title" />

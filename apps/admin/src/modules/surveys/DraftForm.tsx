@@ -41,7 +41,8 @@ export function DraftForm({ pariwarId, poll, acting, act, onSaved, onClose, onPr
   };
   // Somebody else changed the draft since it was read, and nothing was typed here: show theirs, or a later save would silently undo it.
   // (State set during render, ⛔ not an effect: no render ever shows the old text as the current one.)
-  if (poll !== null && poll.updated_at !== readAt && !typed) show(poll);
+  // ⚠ Only a NEWER one: when the read after a save fails, the page still holds the poll from before it, and that must not come back over what was saved.
+  if (poll !== null && poll.updated_at > (readAt ?? '') && !typed) show(poll);
   const busy = create.isPending || update.isPending || acting;
 
   /** ⚠ `mutate`'s own callbacks, ⛔ not a promise: they are not called once the writer has left this form. */
@@ -71,9 +72,9 @@ export function DraftForm({ pariwarId, poll, acting, act, onSaved, onClose, onPr
           {t('survey.sendBack.returned', { name: poll.returned.by_display, note: poll.returned.note })}
         </p>
       )}
-      <SurveyEditor editor={editor} onChange={setEditor} disabled={busy} />
+      <SurveyEditor editor={editor} onChange={setEditor} disabled={busy} stored={poll !== null} />
       <div className="flex flex-wrap gap-3">
-        {editor.type !== null && (
+        {(poll !== null || editor.type !== null) && (
           <button type="button" className={poll === null ? PRIMARY : SECONDARY} disabled={busy} onClick={() => save(onSaved)} data-testid="survey-save">
             {t(poll === null ? 'survey.action.create' : 'survey.action.save')}
           </button>

@@ -269,6 +269,30 @@ Dismissed (11): three need a poll written before 0272; the result with one voter
 
 Carried into later chunks: the console line can ask for an approval that only a withdrawal can answer (C).
 
+**Chunk C** (Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three returned). Every staff string matches the story and `-730`.
+
+- [x] [Review][Defer] Two writers on one draft: Save, Send and Discard take no version, so one can overwrite the other or send words they never saw [apps/admin/src/modules/surveys/DraftForm.tsx:44] — deferred (BigDev, 2026-12-30): needs two admins at the same moment, and a trustee reads everything before approving
+- [x] [Review][Patch] MEDIUM: a test uses a fixed date and the real clock, and fails from 1 February 2027 [apps/admin/tests/surveys-page.test.tsx:273]
+- [x] [Review][Patch] MEDIUM: a saved draft with no question reopens with every field and Save hidden until a type is picked again [apps/admin/src/modules/surveys/SurveyEditor.tsx:72; derive.ts:142]
+- [x] [Review][Patch] MEDIUM: after a save whose re-read fails, the old text returns to the form, and Send sends words that are not on screen [apps/admin/src/modules/surveys/DraftForm.tsx:44]
+- [x] [Review][Patch] LOW: a failed re-read of the open poll is never said; the old state and buttons stay [apps/admin/src/modules/surveys/SurveysPage.tsx:106]
+- [x] [Review][Patch] LOW: a decision can be sent with the reason it owes left blank [apps/admin/src/modules/surveys/PollDecision.tsx:60]
+- [x] [Review][Patch] LOW: Approve is offered after the end date has passed, asking "from now until" a past time [apps/admin/src/modules/surveys/PollApproval.tsx:17]
+- [x] [Review][Patch] LOW: "No polls yet. Write the first one." is shown under a filter or on a later page [apps/admin/src/modules/surveys/SurveysPage.tsx:80]
+- [x] [Review][Patch] LOW: a discarded draft shows a Results section [apps/admin/src/modules/surveys/PollPanel.tsx:41]
+- [x] [Review][Patch] LOW: family 13(d): a decision entered or withdrawn is not announced, and focus falls after Save [apps/admin/src/modules/surveys/PollPanel.tsx:46]
+- [x] [Review][Patch] LOW: a draft with no title has an empty heading and is named "New poll" [apps/admin/src/modules/surveys/PollPanel.tsx:71]
+- [x] [Review][Patch] LOW: tests: the reload codes are checked against their own list; a "closed while saving" check proves nothing; no test of the act URLs [apps/admin/tests/]
+- [x] [Review][Defer] Typed text is lost without warning on leaving, or when another person moves the poll on (Task 7.4 asks that it be kept) [apps/admin/src/modules/surveys/PollPanel.tsx:84] — deferred: rare, needs a design
+- [x] [Review][Defer] "Discard draft" acts on one press [apps/admin/src/modules/surveys/DraftForm.tsx:86] — deferred, pre-existing
+- [x] [Review][Defer] A lost answer on create invites a second draft [apps/admin/src/api/hooks.ts] — deferred, pre-existing
+- [x] [Review][Defer] Cached admin lists survive sign-out for the next person on the tab [apps/admin/src/routes/RootLayout.tsx:77] — deferred, pre-existing, console-wide
+- [x] [Review][Defer] The form takes the browser's time zone; the preview and the question show India time [apps/admin/src/modules/surveys/derive.ts:131] — deferred, pre-existing
+
+*Fixed:* all eleven; each fix but the dated test seen to fail its test when undone (12 ways). A second agent read the fix diff: the date fix had planted an EARLIER one (the "from now" test would have failed from 2 January 2027) · a draft with no type now asks for "Type of poll", not for text that is there · an untitled poll is headed by its state line. Poll tests of the console (118) and the app (51) also pass with the clock set to January 2028. *Left:* the waiting sentence is on the page twice (once for a screen reader); no test that focus stays put when the person has left the panel.
+
+Dismissed (10): a send is meant to be dropped when the writer leaves mid-save; older drafts exist only in test data; a number box's handling of half-typed text; no id maker on plain HTTP, which the console is not served on; the line for a decision whose first trustee has left stays, or nobody would be told to withdraw it; kept buttons after a role is lost are refused by the server; the banner is as fresh as the other banners; no loading state; the same form error twice; the stopped line is two stored values with no sentence to approve.
+
 ## Dev Notes
 
 ### The tables

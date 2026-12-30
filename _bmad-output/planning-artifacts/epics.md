@@ -4883,7 +4883,7 @@ As a family that asked for support, I want to see in the app which step my reque
 
 ### Story 6.46: The Helpline Can Tell a Family That Its Request Was Approved or Closed `[SURFACE]`
 
-> ⚠ **Added 2026-12-30** — row `6-46-helpline-words-for-an-approved-or-closed-request` (`backlog`) minted by author-commit [`-726`](../../.decision-log.md#decision-2026-12-30-726) item 19, found writing Story 6.41. A stub: `bmad-create-story` writes it AFTER the Panel answers Q2 of `trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md`. The text of Story 6.42 is ⛔ switched on before it is `done` (roster Row 82 (e)).
+> ⚠ **Added 2026-12-30** — row `6-46-helpline-words-for-an-approved-or-closed-request` (`backlog`) minted by author-commit [`-726`](../../.decision-log.md#decision-2026-12-30-726) item 19, found writing Story 6.41. A stub: `bmad-create-story` writes it AFTER the Panel answers Q2 of `trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md` (SENT 2026-12-30, ⛔ ruled). The text of Story 6.42 is ⛔ switched on before it is `done` (roster Row 82 (e)).
 
 As a family that asked for support by phone, I want the helpline to tell me that my request was approved, or why it was closed, so that the text that told me to call leads to an answer.
 

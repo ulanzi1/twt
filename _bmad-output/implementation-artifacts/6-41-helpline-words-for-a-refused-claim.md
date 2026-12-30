@@ -361,6 +361,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
 - ⚠ **Seven staff wordings are ⛔ in `-726` item 18 and wait for BigDev:** *"To say what it is, send a code to the nominee."* · *"The code has six digits."* · *"Too many codes or tries for this request. Wait 15 minutes, then try again."* · *"That could not be checked just now. Try again."* · *"The date of death is after today. Check it with the caller."* · the labels *"Language of the text"*
   and *"Code the caller reads out"*.
 - **Owed:** the code review, then ONE full `ci:local`; the landing; the Panel's answers (PQ1, PQ3); templates 31 and 32.
+- 2026-12-30 (after the build): the seven wordings above are APPROVED as built (`2026-12-30-727`; ⛔ code change). The Panel note (PQ1 to PQ3) is SENT by BigDev, ⛔ ruled. The counsel question is ⛔ recorded as sent. Checked again on `248d7ee6f`: 208 unit tests of this story, the API's types, lint of the API folders it touches and the wording gate, all green.
 
 ### File List
 
@@ -429,6 +430,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-30 | 2.1 | Records only: the seven staff wordings approved as built (`-727`); the Panel note sent, ⛔ ruled. Status stays `review` |
 | 2026-12-30 | 2.0 | BUILT, Tasks 1 to 7; `in-progress` → `review`. Seen in two browsers and on the emulator. Differences from the tasks, and seven staff wordings that wait for BigDev, are in the completion notes. ⛔ Pushed; the full `ci:local` follows the code review |
 | 2026-12-30 | 1.2 | Dev-story started: `ready-for-dev` → `in-progress`. DL1–DL16, the text and the staff sentences approved (`-726`); PQ2 moved to row `6-46`; the Panel note and the counsel question written |
 | 2026-12-29 | 1.1 | Validated, 11 points applied. Nothing is read before filing when the death already has a refused request (DL10; PQ3 for the Panel); the code is tied to the newest nominee version; two 503 codes; the sixteen-row sheet test; DL9 says when the officer can answer otherwise; row `6-45` in PQ1; numbers; shared files; build after 6.39d. Status unchanged |

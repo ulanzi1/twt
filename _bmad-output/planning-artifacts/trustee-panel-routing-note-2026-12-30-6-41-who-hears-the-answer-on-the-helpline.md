@@ -1,6 +1,8 @@
 # Trustee Panel — three things the helpline may, or may not, tell a caller (three questions)
 
-> **Status: WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.41 under decision `2026-12-30-726` (author-commit). It follows your answers of 28 December (`2026-12-28-698`).
+> **Status: SENT 2026-12-30** (BigDev: *"panel note sent"*). Not recorded: the channel, the time, whether the text sent equals this file as committed at `a3bad7fef`, and whether BigDev read the new Hindi lines in question 2 first. ⛔ ruled yet. E4 was run again the same day, after the send, on `248d7ee6f`: every result as stated. This status line was added AFTER the send: it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.41 under decision `2026-12-30-726` (author-commit). It follows your answers of 28 December (`2026-12-28-698`).
 > **None of the three blocks the build.** Q1 and Q3 are built on the more cautious answer until you decide; Q2 is ⛔ built.
 > **Nothing is live.** The system is not in production.
 > **Before it is sent:** BigDev reads the two new Hindi lines in question 2, and the commands in E4 are run again on the tip it is sent from.

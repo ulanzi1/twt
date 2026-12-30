@@ -1,0 +1,434 @@
+---
+baseline_commit: 106c281e8
+---
+# Story 6.43: A Family Can Say Why It Asks for a Review, and Send a Paper
+
+Status: ready-for-dev
+
+<!-- v1.0 - 2026-12-30 by bmad-create-story. Worktree `.claude/worktrees/6-43-family-says-why`, branch `story/6-43-family-says-why-it-appeals-and-can-send-a-paper`
+(its upstream is origin/main: push with an explicit refspec), on `main` = `106c281e8` (7.16 and row 13-10 have landed). Read from the code; NO tests were run. DL1-DL21 are APPROVED (`2026-12-30-734`).
+v1.1 - 2026-12-30 by bmad-create-story validate: one pass, reading only.
+v1.2 - 2026-12-30: BigDev changed DL6, DL10, DL16 and DL18. 
+v1.3 - 2026-12-30: everything approved, the Hindi read (`-734`); the Panel note WRITTEN, ⛔ sent; the staff email is row `6-47`. Task 0.2 to 0.4 are done.
+
+NUMBERS (read 2026-12-30 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
+  - Decisions: `-734` is this story's. `main` ends at `-733`; 7.22 holds `-730`, 13.9a `-732`.
+  - Migrations: `main` ends at `0271`; `0272` is on the 7.22 branch. This story needs ONE: `0273`, with a `_journal.json` `when` later than 0272's.
+  - Permission keys: none added. DLT templates: none.
+  - Ledger: this file's creation is `2026-12-30ae`, its validation `2026-12-30af`, BigDev's changes `2026-12-30aj`, the approval and the note `2026-12-30ak`.
+
+Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key,
+never by line number. Line numbers into code rot too: re-locate by function name. -->
+
+## Story
+
+As **a family that asks for a refused request to be looked at again**,
+I want **to say why, and to send a paper that may help**,
+so that **the people who look again have something new to look at.**
+
+**In short.** While its review is open, a family may write a few words or send a paper in the app, tell the helpline, who writes it down once the person who made the request has read back a code, or give the paper itself to a District Admin.
+None of it is required. Only the people who decide the review, and those who vote on the request after it, can open it.
+
+**The question this story had to settle first** (`-699`, *Not covered*): who takes a paper when the District Admin is the one who refused? **Answer: a District Admin of the same district who did ⛔ refuse
+it.** One who approved it, or decided nothing, may take the paper. That fits both answers of the Panel, so it does ⛔ go back to them. A district with no such person is left over: PQ2.
+
+⛔ **Not changed:** who decides each step, how votes are counted, how a review is asked for (one press, no words needed), any claim state or event, any approved line.
+
+## The rulings (quote them, do not paraphrase)
+
+| Source | Words as put | Status |
+|---|---|---|
+| ⭐ `2026-12-28-699` item 3 (Q3 A) | *"**Yes, if it wants to,** in its own words, in the app or told to the helpline, who writes it down. Leaving it empty changes nothing."* | Trustee-ratified |
+| ⭐ `-699` item 4 (Q4 A) | *"**Yes:** a photo or a file in the app, or the paper itself to the District Admin."* Cost: *"… We must keep them safely, and settle with our lawyer for how long."* | Trustee-ratified |
+| ⭐ `-699` item 5 (Q5 A) | *"**Only the people who decide the review,** and those who vote on the request after it."* Cost: *"The person who first refused does not see what was said about the refusal."* | Trustee-ratified |
+| `-699`, told and not changed (⛔ a ratification) | *"the family may add to its words or papers until its review is finished"* | told |
+| `-699`, *Not covered* | *"The helpline operator who writes down what the family says hears it. Q3 A allows that; Q5 A gives the operator ⛔ later reading of it."* | recorded there |
+| `2026-12-26-656` item 4 | An appeal about a lapsed membership: *"One trustee, for all of it"*. The note (E1) counts that trustee as one of *"the people who decide the review"* | Trustee-ratified / note |
+| `2026-12-27-680` item 5 | This row; its date is BigDev's; ⛔ a condition for switching appeals on | author-commit |
+| `docs/appeal-procedural-fairness/README.md` §3 condition 4, §4 item 1 | Each district needs a second person for step 1. Whether steps 2 and 3 also exclude somebody who took part is counsel's open question | open |
+
+Note file: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-6-42-6-43-answer-and-review.md`.
+
+### The words
+
+**Ruled, byte for byte** (new keys in `packages/i18n/locales/{en,hi}/claim.json`):
+
+| Key | English | Hindi |
+|---|---|---|
+| `appeal.tell_why` | If you wish, tell us why you think this was a mistake. You do not have to. | यदि आप चाहें, तो हमें बताएँ कि आपको ऐसा क्यों लगता है कि यह भूल थी। यह बताना ज़रूरी नहीं है। |
+| `appeal.send_paper` | If you have a paper that may help, you can send it here. Please do not send an Aadhaar card. | यदि आपके पास कोई ऐसा कागज़ है जिससे मदद मिल सकती है, तो आप उसे यहाँ भेज सकते हैं। कृपया आधार कार्ड न भेजें। |
+
+**Ours, APPROVED** (`-734` item 13; labels and outcomes that promise nothing; the Hindi read by BigDev):
+
+| Key | English | Hindi |
+|---|---|---|
+| `appeal.words_send` | Send | भेजें |
+| `appeal.words_limit` | Up to {max} characters. | अधिकतम {max} अक्षर। |
+| `appeal.words_received` | We have received what you wrote. | आपने जो लिखा है, वह हमें मिल गया है। |
+| `appeal.paper_received` | We have received the paper. | कागज़ हमें मिल गया है। |
+| `appeal.last_sent` | You last sent something on {date}. | आपने पिछली बार {date} को कुछ भेजा था। |
+| `appeal.add_failed` | This did not go through. Please try again, or call us. | यह नहीं भेजा जा सका। कृपया फिर से कोशिश करें, या हमें कॉल करें। |
+| `appeal.paper_not_readable` | We could not open this file. Please send a photo or a PDF. | हम यह फ़ाइल नहीं खोल सके। कृपया फ़ोटो या PDF भेजें। |
+| `appeal.paper_too_large` | This file is too large. Please send a smaller one. | यह फ़ाइल बहुत बड़ी है। कृपया छोटी फ़ाइल भेजें। |
+| `appeal.add_full` | We cannot take more here. If there is more to tell us, please call us. | यहाँ इससे अधिक नहीं भेजा जा सकता। यदि कुछ और बताना हो, तो कृपया हमें कॉल करें। |
+
+Reused as they are: `document.pick_photo`, `document.pick_file`, `document.uploading`, `document.permission_needed`.
+
+## Policy meaning (AI-10-1)
+
+This story introduces and changes **no** predicate that gates a member's or a family's access to a benefit. A review is asked for, decided and voted on under the same rules as today, whether or not anything was sent.
+One new refusal (DL12) can only delay a **final no** until the family's words have been opened; it never delays a yes.
+In the family's words: *"If I ask for a review I may say why and send a paper, but I do not have to, and only the people who decide will read it."* ⛔ Checked against the Niyamavali: there is no benefit condition to check.
+
+## What is true today (read on `b527b6ad2`; 7.16, landed since, changes none of it; ⛔ run)
+
+**The review**
+- **F1** `initiateAppeal` takes no words: `InitiateAppealRequest = z.object({}).strict()`. The family's route needs only the session on the dead member's account; the helpline's needs `claim.file`. Asking is ⛔ blocked while appeals are switched off.
+- **F2** `claim_appeals` has one row per claim, ever. A review is finished when `status` leaves `open`: `reversed`, `upheld_final`, or `closed` (`endLiveProcesses`). Moving from step to step changes only `current_stage`.
+- **F3** Step 1 is `claim.appeal_review` at the dead member's district (District Admins). Steps 2 and 3 are `claim.appeal_vote` / `claim.appeal_final` at the Pariwar (Pariwar Admins). A lapse is `claim.decide_lapse_exception` plus a `trustee_panel` grant. A Super Admin holds every key.
+
+**Who could read**
+- **F4** ⭐ **A permission key cannot carry Q5 A.** `GET …/admin/claims/:id/appeal` opens for anybody with ONE of the three appeal keys, at any step, also after the end, and also for somebody who refused the claim. "Took part" stops a person from **deciding** step 1; it stops nobody from **reading**.
+- **F5** ⭐ **The person who first refused can decide and vote again.** A Pariwar Admin who refused at the final vote may sit on the step 2 panel, make the step 3 decision, and vote again after a won review: `voteOnFrozenClaim` and the R9 writers never compare the voter with an earlier decider. So Q5's rule and its cost line meet in one person: PQ1.
+- **F6** `isOriginalDecider` is wider than "refused": it also counts people who approved, routed or returned the claim, and after a won review it counts the NEW voter too. Used as a reading rule it would lock a voter out after voting; used to choose who takes a paper in, it would bar the District Admin who APPROVED the claim, whom Q4 A allows. A district usually has one District Admin, who has already decided the claim (appeal README §3 condition 4).
+- **F6a** A changed R9 vote leaves its first version behind: `castR9Vote` supersedes the old row and names it in `supersedes_vote_id`. A "deny" row can belong to somebody who in the end voted yes.
+- **F7** After a won review the claim is `reversed` and is decided on two pages that never mention the review: Cycle freeze (`voteOnFrozenClaim`, `cycle.freeze`) and R9 (`castR9Vote`, `claim.r9_vote`, panel members). An approval can be undone later (`undoFinalApproval`), which puts the claim back to a vote as `verifier_approved`.
+- **F8** The District Admin's claim page and its documents are open to `claim.verify`: every District Admin and verifier of the district, the refuser included. ⇒ ⛔ Put anything of this story there.
+
+**Papers**
+- **F9** `claim_documents` cannot hold them: one row per type, a new upload replaces the old, and it needs OCR facts. **The model is `claim_succession_proofs`** (6.22c, migration `0256`; `postPaper` / `getPaper` in `claims.succession.handlers.ts`): append-only, one row per file, the storage key encrypted, a client-made id so a retry is safe, one 120-second link per opening, each opening recorded.
+- **F10** Claim uploads trust the file type the phone states, and keep a photo's hidden location. `stripPhotoMetadata` (`apps/api/src/lib/photo-metadata.ts`) checks the real bytes and strips them, for JPEG and PNG. Nothing checks a PDF.
+- **F11** No page lets a District Admin take in a family's paper. Several District Admins can hold one district; `resolveShepherdCandidates` lists them, but only those with a phone number.
+- **F12** The Aadhaar Act bars the Trust from storing an Aadhaar number (s. 8A(4)(b); our reading). Story 3.16 has a "destroy this photo" act for that; claim papers have none.
+- **F13** Erasure (`anonymizeMember`) never runs on a death that has a claim. So papers and words are kept with ⛔ end until counsel says for how long, as roster Row 80 (d) already records for succession papers.
+- **F14** The app's document upload asks for a code sent to the nominee (`claim_handover`). Asking for a review does not.
+- **F15** ⭐ **The app opens a claim only on a phone where an app filing created or joined it** (`2026-12-15-593` Q1 A; `getFiledClaimCaseId`). *"Other helpline-filed claims remain reachable by phone only."* `claims.intake_channels` holds `member_app` exactly when an app filing created or joined the claim.
+- **F16** The appeal lists show claim numbers and no names. An appeal a trustee decides is on ⛔ list a District Admin sees, and its page shows them ⛔ name; it opens by claim number only.
+- **F17** Some closures hold the claim row and ⛔ the appeal key (`closeClaimIfDeathPaid` in self-mode).
+- **F18** 6.41's code (`helpline-caller-code.ts`): sent to the claimant on file (`readClaimantOnFile`), valid 5 minutes, one use, five sends and five tries in 15 minutes. Its text names no purpose (*"the code for your call with our helpline"*), so it serves here unchanged. It goes to nobody where there is no claimant on file, no usable number, or a claimant found to have taken part or ⛔ yet cleared. Its route for a reason also refuses every refusal on suspicion, whose reviews are asked for ONLY through the helpline. DLT templates 31 and 32 are ⛔ registered yet (roster Row 60).
+- **F19** The Trust holds ⛔ claimant's PAN or Aadhaar digits. They come with row `6-22e`, which counsel gates; the question about checking a caller with them was sent on 2026-12-30 and is not answered (`-698`; `deferred-work.md` `6.41-D1`).
+
+## Who may read (the one definition; AC4 to AC7)
+
+One pure function in the domain answers for every page. The reader may open the family's words and papers **now** when exactly one row holds:
+
+| Where the claim is | Who |
+|---|---|
+| Review open, step 1, not a trustee's | holds `claim.appeal_review` at the member's district AND took no part (`isOriginalDecider` is false): the people who can do step 1 |
+| Review open, step 2 | a member of the live panel who holds `claim.appeal_vote` |
+| Review open, step 3 | holds `claim.appeal_final` |
+| Review open, a trustee decides it (`trusteeDecidesAppeal`) | a trustee who may decide it (`lapseCaseViewerStanding` answers `may_decide`). ⛔ The three rows above |
+| Review won (`status = 'reversed'`), claim waiting for the final vote (`TRUSTEE_VOTABLE_STATES`, ⛔ routed to R9) | holds `cycle.freeze` |
+| Review won, a live R9 session with no result | a member of that session's panel |
+
+**And in every row:** the person did not refuse this claim before the review was asked for (`refusedBefore`, PQ1), and, while the review is open, appeals are switched on in the Pariwar.
+**Otherwise nobody reads:** not before, not after the last answer, not the helpline, not a verifier, not a District Admin who only took the paper in.
+
+`refusedBefore(claim, actor)`: before `claim_appeals.created_at`, that person
+- wrote a `claim_verifier_decisions` or `claim_state_trustee_decisions` row with `outcome = 'denied'` (any phase, superseded or not); or
+- sat in an R9 session that ended `denied` (`finalized_at` before the review; superseded or not) and their LAST vote in it was `deny`: a vote whose id ⛔ other row names in `supersedes_vote_id` (F6a). A cancelled session refused nothing.
+
+Compare ids with `isSameActorId`. The same function answers who may take a paper in (DL7).
+
+**A reader whose own ground visit on the claim is pending** still reads what the family sent (DL21): `hidden-reader-notes.ts` withholds STAFF notes, and these are the family's own words.
+
+## Build decisions: APPROVED (`2026-12-30-734`; all are the author's)
+
+| # | Decision | Why, and what it costs |
+|---|---|---|
+| DL1 | ⭐ **Asking stays one press. The two boxes appear after it,** on the same card, for as long as the review is open | One place for "say why", "send a paper" and "add more later"; a problem with the words can never stop the request. Cost: a family learns only after pressing that it may explain; one that leaves at once sees the boxes on its next visit. A family whose claim the app does not open (F15) has the helpline and the District Admin only |
+| DL2 | **Two new tables,** `claim_appeal_statements` and `claim_appeal_papers`, copied from `claim_succession_proofs`. Nothing is edited or replaced; more is added beside it | F9. Cost: a family cannot take back or correct what it sent, only add |
+| DL3 | **Up to 2,000 characters a time; 10 texts and 10 papers from the app, and 10 each from staff, per review.** JPEG, PNG or PDF, up to 10 MB | Room for a story, and a stop against flooding. Cost: someone may hit it; the line sends them to the helpline, whose count is separate |
+| DL4 | ⛔ **No code (OTP) in the app** for either | The request itself needs none (F14), and nothing sent here changes a decision by itself. Cost: whoever holds the member's phone can write. The page therefore says "from the app", ⛔ "from the claimant" |
+| DL5 | **The app never shows the words or papers back,** only that something was sent and when | A shared family phone. Cost: they cannot check what they wrote |
+| DL6 | ⭐ **The helpline writes it down only for the person who made the request, after a code to their phone** (F18), asked for at the end, when the words have been read back. **Once row `6-22e` holds a number, the operator also asks for the full PAN or the last 4 digits of Aadhaar,** the check of `-698` item 1. ⛔ An empty box for it today (F19). The operator can never open the words again | BigDev, 2026-12-30. A stranger cannot add words. Cost: a family whose number has changed, or whose claimant is not on file or not cleared, cannot tell us by phone, though it can still ASK for the review by phone. Nothing works here until the two texts are registered. The second check comes later, with `6-22e`. Narrower than `-699` Q3 A's words: PQ4 |
+| DL7 | ⭐ **A paper is taken in by a District Admin of the member's district who did ⛔ refuse the claim** (`refusedBefore` is false), at any step while the review is open. One who approved it may. The District Admin photographs or scans it on the appeal page and gives the paper back | Q4 A and Q5 A together. Cost: that person has seen the paper even if they never decide the review; Q4 A allows that, and they cannot open it later |
+| DL8 | **The helpline, a barred District Admin and a Super Admin are shown the names** of those who can take it. The app is offered as a way only for a claim the app can open (F15) | The family must know where to go. ⛔ Names of who refused |
+| DL9 | **One read, one rule, used by four pages** (Claim appeals, Lapse exceptions, Cycle freeze, R9). It opens only when pressed, and each opening is recorded | Four copies would drift. Cost: one more press |
+| DL10 | ⭐ **Whoever may open the appeal but not read the words is told whether something was sent, and when** (S24 or S7, under S4). **Whoever refused the claim always sees the same sentence (S5),** sent or not | BigDev, 2026-12-30: staff should not be left guessing. Only the refuser must not learn that the family wrote about them. Cost: a colleague can still tell them |
+| DL11 | **Reading ends with the last answer** | "Only the people who decide". Cost: if a decision is questioned later, in court for example, no page shows the words; an engineer must |
+| DL12 | ⭐ **A final no is refused while the family has sent something the decider has not opened** (409 `appeal.family_unread`): step 3 "the refusal stands", and a trustee's "refused" on a lapse. ⛔ For a yes, ⛔ for somebody who may not read | The family's only review must not end with its paper unread, including one that arrived a minute ago. "Opened" means the list, and each paper in it by its own link. Cost: one press for the list and one for each paper, and the server takes the page's word for which were opened. The final vote and R9 after a won review have ⛔ such a guard |
+| DL13 | **Photos: check the real bytes and strip location** (`stripPhotoMetadata`). **PDF: must begin with `%PDF-`** | F10. Cost: a photo may show sideways, because the "which way up" mark goes too |
+| DL14 | ⭐ **A reader can remove a paper that shows an Aadhaar number.** The file is deleted; the row stays, with who and when | F12. Cost: whoever decides the review can remove evidence; only for that one reason, by name, and it cannot be undone. Whether the family is told: PQ3 |
+| DL15 | **No virus scan,** as for every other claim paper today | Staff open files through a link, in a browser. Cost: known and shared with all claim uploads |
+| DL16 | **The Panel member who looks at a lapse after a spent appeal (`way: 'after_appeal'`) should see what the family sent earlier** | BigDev, 2026-12-30. That person neither decides the review nor votes after it, so it WIDENS `-699` Q5 A: the Panel's (PQ5). ⛔ Shown until it answers; then it is one more row in the access table. Cost until then: they must ask the family |
+| DL17 | **Kept until counsel says how long.** Erasure covers both tables, as for succession papers. ⛔ In the member's data download (claims are not in it today) | F13 |
+| DL18 | ⭐ **Staff are told: a mark, *"The family sent something on {date}"*,** on the appeal lists, the trustees' list, the final-vote card, the R9 case and the opened page. ⛔ For whoever refused the claim | BigDev, 2026-12-30. Cost: it is seen only by somebody who opens the page. **An email** needs its own table and job, and a new appeal sends none today either (`6.16a-D1`): row `6-47`, for both. ⛔ An email here |
+| DL19 | ⭐ **Before a paper is taken in, the page shows the dead member's name,** and the helpline passes the claim number on | F16: a District Admin could otherwise add a paper to another family's claim. The name is shown on a trustee's appeal too, where 6.16a shows none; that District Admin already sees it on the claim's own page. Cost: one more recorded reading. A family that walks in without a number needs a call to the helpline first. A paper added to the wrong claim can ⛔ be taken back by staff; an engineer must |
+| DL20 | **The boxes go when a trustee sends the membership check back,** though the app then still says a reviewer is looking (`being_reviewed_again`) | The review itself is finished then, and the claim waits for a new check. Cost: that family is told somebody is looking, and can add nothing; it can only call |
+| DL21 | **A reader with a pending ground visit of their own reads what the family sent** | The rule that hides staff notes from them is about neighbours' answers. Cost: they may read the family's side before their visit, where they would hear it anyway |
+
+### Staff sentences, APPROVED word for word (`-734` item 13; English)
+
+| # | Where | Words |
+|---|---|---|
+| S1 | heading | What the family told us |
+| S2 | before opening | The family may write to us or send papers during its review. Opening this is recorded. |
+| S3 | button | Open what the family sent |
+| S4 | may not read (every reason but S5, S6); S24 or S7 stands under it | What a family sends with its review is open only to the people who decide the review, and to those who vote on the request after it. |
+| S5 | refused before (at every step, always the same) | You refused this claim before, so you cannot open what the family may have sent with its review. |
+| S6 | switched off | This cannot be opened until appeals are switched on in this Pariwar. |
+| S7 | nothing | The family has not sent anything. |
+| S8 | an entry | Written in the app on {date} / Told by phone and written down by {name} on {date} |
+| S9 | a paper | Sent from the app on {date} / Taken in by {name} on {date} |
+| S10 | link | Open this paper / The link works for two minutes. |
+| S11 | removal | This paper shows an Aadhaar number / Remove it for good? The file is deleted and cannot be brought back. / Removed by {name} on {date}, because it showed an Aadhaar number. |
+| S12 | removal, file not yet deleted | The file could not be deleted yet. Press again. |
+| S13 | DL12 | The family has sent something you have not opened. Open it, and each paper in it, before you give a final no. |
+| S14 | taking a paper in | Take in a paper from the family / Take a photo or choose a file, then give the paper back. If it shows an Aadhaar number, cover the number first. You cannot open it here afterwards unless you decide this review. |
+| S15 | barred from taking it | You refused this claim before, so you cannot take this paper. It can be given to: {names}. |
+| S16 | nobody can | No District Admin of this district can take this paper. **Then, app can open the claim:** The family can send it in the app, on the phone where the request was made. **Else:** This request was not made in the app, so the family cannot send it there either. |
+| S17 | helpline | Read this to the caller, write down what they say, and read it back to them before you save. You cannot open it again. |
+| S18 | helpline, papers | **App can open the claim:** A paper can be sent in the app, on the phone where the request was made, or given to: {names}, District Admin. **Else:** A paper can be given to: {names}, District Admin. **Both:** Ask the caller not to send an Aadhaar card. Pass this claim number to the District Admin: {number}. |
+| S19 | saved | Saved. / The paper is saved. |
+| S20 | unsure | We could not tell whether this was saved. Press again: it is never saved twice. |
+| S21 | review ended | This review is finished, so nothing can be added. |
+| S22 | a Super Admin | Only a District Admin of this member's district can take this paper. It can be given to: {names}. |
+| S23 | before taking it in | Member who died: {name}. Check with the family that this is the right person. |
+| S24 | the mark, and under S4 | The family sent something on {date}. |
+| S25 | helpline, before writing | Only the person who made the request can tell us by phone. Before you start, check that they have their phone with them: you will send it a code at the end. |
+| S26 | helpline, no code can be sent | No code can be sent for this request, so nothing can be written down by phone. **Then, app can open the claim:** The family can write in the app, on the phone where the request was made. **Else:** This request was not made in the app, so the family cannot write there either. |
+| S27 | helpline, wrong code | That code is not right. Nothing was saved, and the words are still here. |
+
+S15 and S22 with nobody to name: their first sentence, then S16.
+
+## Questions for the Panel (none blocks the build)
+
+Put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md` (WRITTEN 2026-12-30, ⛔ sent). An answer is read against that file, ⛔ against the drafts below.
+
+**PQ1 — the person who first refused is later one of those who decide or vote. Do they read what the family sent?**
+**§0:** who reads what a family gives is the Panel's. `-699` item 5 gives them both answers: the option lets those who decide and vote read; its cost line says the first refuser does not.
+**The one fact:** the same Pariwar Admin may refuse a request, sit on the review panel, and vote on it again. Nothing stops that today, and whether it should is with our lawyer.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** (built meanwhile) | They may decide or vote, but do not read it. The page tells them so | The family can write freely about anyone who refused it | They decide without the family's side. Where there is only one Pariwar Admin, nobody at that step reads it |
+| **B** | They read it, because they decide | Whoever decides has everything before them | The person who refused reads what was said about the refusal |
+
+**Our suggestion: A.** It keeps what the family was promised. B is one condition removed; what has been read cannot be unread.
+
+**PQ2 — the only District Admin of the district is the one who refused. Who takes the paper itself?**
+**§0:** Q4 A names the District Admin; naming somebody else widens it.
+**The one fact:** a request made only by phone does not open in the app (your answer of 15 December), so for such a family the District Admin is the only way to send a paper. The first step of the review is then done by a Super Admin, who is usually far away.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** (built meanwhile) | Nobody. A family that made its request in the app sends a photo there | Nothing new to arrange | A family that made its request by phone, or no longer has that phone, has no way to send a paper |
+| **B** | Also the Super Admin who does that review | The paper can be posted or handed over | It may have to travel; someone else handles private papers |
+
+**Our suggestion: B.** That person decides the review, so it fits Q5 A. It is one more line in the list of who may take a paper.
+
+**PQ3 — we removed a paper because it showed an Aadhaar number. Do we tell the family?**
+**§0:** what a family is told is the Panel's.
+**The one fact:** we may not keep the number, so the file is gone, and the family thinks we are reading it.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | The app says so: *"We removed one paper because it showed an Aadhaar number. If it may help, please cover the number and send it again."* / *"हमने एक कागज़ हटा दिया है क्योंकि उस पर आधार नंबर दिख रहा था। यदि उससे मदद मिल सकती है, तो कृपया नंबर ढककर उसे फिर से भेजें।"* | They can send it again in time | They learn only when they open the app |
+| **B** (built meanwhile) | Nothing is said | — | They may wait for an answer on a paper nobody can read |
+
+**Our suggestion: A.** The answer already carries the count of removed papers (AC10), so it is one line on the card.
+
+**PQ4 — a family wants to tell the helpline why it asks for a review. From whom do we write it down?**
+**§0:** Q3 A lets "the family" tell the helpline; naming one person and asking for a check narrows it.
+**The one fact:** anybody can ask for the review by phone without a check, and nobody else's words can be told from the family's.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** (built meanwhile) | Only the person who made the request, after a code to their phone. Once we hold one, also their full PAN or the last 4 digits of Aadhaar | A stranger cannot write in the family's name | A family whose number has changed, or whose claimant staff have not cleared, cannot tell us by phone |
+| **B** | Any caller. The page says that the caller was not checked | Every family can speak | A stranger can add words, and the people who decide cannot be sure whose they are |
+
+**Our suggestion: A.** It is the check you chose for telling the reason (28 December).
+
+**PQ5 — a trustee looks at a lapse after the family's one review is used up. Do they see what the family sent in that review?**
+**§0:** Q5 A names who reads: those who decide the review, and those who vote after it. This trustee does neither.
+**The one fact:** you decided on 26 December that this trustee looks once, after asking the family. The family may already have written the answer.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | They see it, unless they refused the claim | The family need not say everything twice | One more person reads private words than the family was told |
+| **B** (built meanwhile) | They do not | — | They decide without a paper the Trust already holds |
+
+**Our suggestion: A.**
+
+## Acceptance Criteria
+
+1. **The app, review open.** The card shows `appeal.tell_why` with a text box and `appeal.send_paper` with the two pickers, below the stage line, at all three steps, whoever asked for the review (app or helpline). ⛔ Before a review is asked for, ⛔ once it is finished, ⛔ on a claim that only `being_reviewed_again` keeps at the stage line (DL20). Leaving both empty changes nothing.
+2. **Sending.** One press sends one text or one paper. While it runs the button is disabled with `accessibilityState`. On success: the received line, spoken once, and an empty box. On failure: `add_failed` (or the exact paper line), and **the text stays in the box**. The same press repeated after a lost answer is saved once (the same client-made id). A press that ran out of time is an unknown outcome: the card is read again first, and a later `last_sent_at` than before the press counts as received. A review that ended meanwhile (409 `appeal.review_finished`): the card is read again and shows the outcome.
+3. **The helpline.** On a claim `under_appeal` the operator sees S25, S17 with `appeal.tell_why` in both languages, a box, and S18 or S16. ⛔ `appeal.send_paper` on this page: it says "send it here", which is true in the app only. S16 and S18 offer the app only when `intake_channels` holds `member_app`. Saving needs the code: the page sends it to the claimant on file, and the words and the code go in one request. A wrong code saves nothing and keeps the words (S27). A claimant found to have taken part or not cleared, none on file, or no number: S26, and the server saves nothing. A refusal on suspicion works like any other. The same save repeated after a lost answer gives the first result without a new code. After saving, the text is gone from the page. ⛔ No response to `claim.file` ever carries a text, a paper, or how many there are.
+4. **Who can open it.** Exactly the table above, on all four pages, by the server. For each row: the person who may, one who holds the same key and may not, and a Super Admin (who follows the same table).
+5. **The first refuser (PQ1).** Somebody who refused at the district, on an escalation, at the final vote or in R9 gets S5 at every step, at the final vote and in R9, also after their own new vote. ⛔ A refuser: a person who approved, routed or returned the claim; an R9 member who changed a no to a yes; one who voted no in a session that was cancelled or ended in a yes.
+6. **Nothing leaks to the refuser.** For somebody who refused the claim, every answer (the family read, the case, both appeal lists, the trustees' list, the pending list, the R9 case) is byte-for-byte the same with nothing, one text, or ten papers sent: `family_sent_at` is `null`. Everybody else who may open those pages gets the date of the latest one, ⛔ a count, a word or a paper. The app and the helpline get ⛔ mark.
+7. **After the last answer** (`upheld_final`, `closed`, or a won review once the claim has been voted on or closed) nobody can open it. An approval that is undone opens it again for the voters.
+8. **Taking a paper in.** A District Admin of the member's district who did not refuse the claim can, at steps 1, 2 and 3 and on a lapse appeal, also one who approved it. The form shows the member's name first (S23). One who refused sees S15 with the others' names and is refused by the server (409 `appeal.paper_receiver_refused`). A Super Admin sees S22 (403 `appeal.not_a_paper_receiver`). A Pariwar Admin is shown ⛔ form, and opening an appeal writes ⛔ `authz.denied` line for them. Nobody to name ⇒ S16. No district on record ⇒ S16. An inactive or nameless account is ⛔ listed.
+9. **Papers.** Each opens by its own 120-second link, asked for one at a time, each recorded. A file whose bytes are not what it says, an empty one, or one over 10 MB is refused before anything is stored. A stored JPEG or PNG has no location in it. ⛔ The file's own name is kept or logged.
+10. **Removing.** A reader removes a paper for the one reason; the row shows S11, the file is deleted after the commit, and a failed deletion can be tried again (S12). A removed paper cannot be opened. The app's answer carries how many were removed; ⛔ a line in the app (PQ3).
+11. **A final no waits (DL12).** With a text or a paper unopened, or one that arrived after the reader last opened the list: step 3 "the refusal stands" and a trustee's "refused" answer 409 `appeal.family_unread`, nothing is written, S13 is shown and what the person typed stays. A removed paper need not be opened. A yes goes through. With nothing sent, or for somebody who may not read, it goes through.
+12. **Asking for a review is as before:** same route, same empty body, one press.
+13. **Nothing private escapes.** ⛔ The words, a storage key or a file name in a log, an audit context in the clear, a URL, an error or an event. Every opening, adding, taking in, removal and refusal has its own audit type.
+14. **Words.** The two ruled keys equal `-699` byte for byte in both languages.
+15. **Erasure.** `anonymizeMember` replaces every text and storage key, and the files are deleted after the commit.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 — Before any code** (all ACs)
+  - [ ] 0.1 `git fetch origin`; rebase; re-check the NUMBERS; `ListAgents` and the other worktrees. Files shared with open branches: Dev Notes.
+  - [x] 0.2 Put to BigDev in one message: DL1–DL21 with their costs (DL1, DL7, DL11, DL12, DL14, DL19, DL20 by name), the nine family labels in both languages, S1–S27, PQ1–PQ5. Answered 2026-12-30; DL6, DL10, DL16, DL18 changed.
+  - [x] 0.3 (`2026-12-30-734`) Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code. It says how the District Admin question of `-699` is settled (DL7).
+  - [x] 0.4 (written; ⛔ sent) Write one Panel note for PQ1–PQ5 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads the Hindi and sends it. The build does not wait.
+  - [ ] 0.5 Write the counsel question (`counsel-question-<date>-6-43-what-a-family-sends.md`): how long the words and papers may be kept and who deletes them; whether the family needs a notice when it writes about other people; whether an accidental Aadhaar card is handled rightly by DL14. Read the 6.22c counsel question first and refer to it, ⛔ ask twice.
+- [ ] **Task 1 — Storage** (AC9, AC10, AC15; DL2, DL3)
+  - [ ] 1.1 Migration `0273_claim-appeal-family.sql`, by hand from `0256`'s proofs table (⛔ `db:generate`), with its `_journal.json` entry.
+    - `claim_appeal_statements`: `statement_id` PK (client-made), `appeal_id` FK → `claim_appeals` cascade, `claim_case_id`, `pariwar_id`, `deceased_member_id`, `family_words_ciphertext`, `channel` (`member_app` | `helpline`), `recorded_by_actor_id`, `recorded_by_display` (NULL exactly for the app), `recorded_at` (`clock_timestamp()`).
+    - `claim_appeal_papers`: `paper_id` PK (client-made), the same five keys, `object_key_ciphertext`, `content_type` (three values), `size_bytes` > 0, `channel` (`member_app` | `district_admin`), `uploaded_by_actor_id`, `uploaded_by_display` (NULL exactly for the app), `uploaded_at`; and `removed_at`, `removed_by_actor_id`, `removed_by_display`, `removed_reason` (`aadhaar_number_visible`), `object_deleted_at`: the first four all or none, the last only with them.
+    - Grants: SELECT, INSERT; UPDATE only on the ciphertext columns and the five removal columns. ENABLE + FORCE RLS, three policies. Guards: a row is never edited or deleted; removal is one way; the scrub may replace a ciphertext; TRUNCATE refused.
+  - [ ] 1.2 `schema/claim_appeal_family.ts`, `policies/claim-appeal-family-rls.ts`, two branded ids, one field class `CLAIM_APPEAL_FAMILY_FIELD_CLASS` in `encryption/field-classes.ts`, and the three barrels. `CENSOR_KEYS` gains `familywords` (`objectkey` is there).
+  - [ ] 1.3 `anonymizeMember`: both tables, by `deceased_member_id`; return the paper keys still stored, and delete those objects after commit in both callers. Rename `deleteSuccessionPapersAfterErasure` to take the field class, ⛔ copy it. Move the two pinned counts in `rtbf-anonymize.test.ts`.
+- [ ] **Task 2 — Rules** (AC4 to AC8, AC11)
+  - [ ] 2.1 `packages/domain/src/claim/appeal-family.ts`: pure `familyAccess(facts)` ⇒ `readable` | `refused_before` | `switched_off` | `not_a_reader` | `no_appeal`, in the table's order. Unit-test the whole table. Order of the "no" answers: `no_appeal`, `refused_before`, `not_a_reader`, `switched_off`: a refuser gets S5 at every step, S6 only somebody who would otherwise read. PQ5's row is ⛔ in the table until the Panel answers.
+  - [ ] 2.2 `readFamilyAccessFacts(db, …)`: the state, the anchor, the live appeal panel, the live R9 session, `trusteeDecidesAppeal`, `getOriginalDeciderActorIds`, `lapseCaseViewerStanding`, and `refusedBefore`. Reuse `appealWork` for the step 1 to 3 rows (its `mayReview`, `onPanel`, `mayDecideFinal`); ⛔ a second copy of whose turn it is.
+  - [ ] 2.3 `addAppealStatement`, `addAppealPaper` (and 2.5's removal): the appeal's advisory lock (`appealAdvisoryLockKey`), then the claim row (`lockClaimCase`, `claim/read.ts`), then the anchor, the order of every appeal writer (F17); refuse unless `open` (`AppealReviewFinishedError`); count per channel; insert. The same id with the same claim and channel ⇒ the first result, `replayed`; the same id elsewhere ⇒ `id_conflict`. Answer a replay BEFORE the "finished" and "full" checks. ⛔ KMS or storage under the lock.
+  - [ ] 2.4 `listPaperReceivers(db, pariwarId, claim)`: active, named `district_admin` grants at the member's latest posting district, without those for whom `refusedBefore` is true. ⛔ `resolveShepherdCandidates`' phone filter; ⛔ `isOriginalDecider`. It is also the check inside `addAppealPaper` for the `district_admin` channel, under the lock, so the list and the act cannot disagree. Two refusals: one who refused the claim, and one who is no District Admin there.
+  - [ ] 2.4a `familySentAt(db, …)`: the latest `recorded_at` / `uploaded_at`, `null` for a refuser. For the lists, one set-based SQL fragment with `refusedBefore`'s SQL twin; pin the two against each other, as `appeal-list.spec.ts` does for "took part".
+  - [ ] 2.5 `removeAppealPaper` (one way) and `recordAppealPaperObjectDeleted`.
+  - [ ] 2.6 `familyUnread(sent, seen)`, pure: `seen` is `{ statements, openedPaperIds } | null`. Unread when the number of texts differs, or a paper that is ⛔ removed is not among the opened ids. `decideAppealStage3` (`upheld`) and `decideLapseException` (`refused`, on the open appeal) take `familySeen` and, **under their existing locks**, ask it when the actor's access is `readable`; else ⛔ checked. Run it after the replay check in the lapse writer.
+- [ ] **Task 3 — API** (AC2 to AC13)
+  - [ ] 3.1 Contracts in `packages/contracts/src/claims/appeal-family.ts`, `.strict()`; limits exported from there. `MemberAppealStatusResponse` gains `family`: `null` unless the review is open, else `{ may_send_words, may_send_paper, last_sent_at, papers_removed }`. `last_sent_at` counts only what came from the app. The stage 3 and lapse decision requests gain an OPTIONAL `family_seen: { statements, opened_paper_ids }` (at most 20 ids); absent reads as "opened nothing", so today's requests and tests stand. `AdminAppealCaseResponse.viewer` gains `may_see_paper_form`: holds `claim.appeal_review` at the district, and the review is open.
+  - [ ] 3.2 Routes, in `claims.appeal.routes.ts` with plain string paths:
+    - `POST /api/v1/member/claims/:claimCaseId/appeal/words` `{ statement_id, text }` · `POST …/appeal/papers?paper_id=` (multipart): `memberSession`; the claim's dead member is the session member, else 404; the existing per-member limit: `keyGenerator: perMemberKey`, `max: writeRateMax`, and `hook: 'preHandler'` (without it the key falls back to the address), as `claims.peer-request.member.routes.ts`.
+    - `POST …/admin/claims/:claimCaseId/appeal/family/words/code` `{ locale }` and `POST …/appeal/family/words` `{ statement_id, text, code }` ⇒ 200 `{ verified: false }` or 201: `claim.file`, with 6.41's throttle.
+      A third purpose beside 6.41's two, `appealWordsPurpose` (key `helpline-words:<claim>`, context `helpline_words`, `readClaimantOnFile`), so a code for a reason saves ⛔ words and the reverse. ⛔ Go through 6.41's `refusedClaim` (it bars refusals on suspicion): ask only that the review is open.
+      Order: encrypt → replay read → "open" and "full" → verify the code → insert, the last two in the REQUEST's own scope transaction (Trap 12).
+    - `GET …/appeal/family/receivers`: `claim.file` or `claim.appeal_review` at the district; `{ names, you: 'can' | 'refused' | 'not_a_district_admin', can_send_in_app, member_name }`. `member_name` only for a holder of the review key, else `null`. `no-store`, one audit line.
+    - `POST …/appeal/family/papers?paper_id=` (multipart): `claim.appeal_review` at the district.
+    - `GET …/appeal/family`: any of `claim.appeal_review` (district), `claim.appeal_vote`, `claim.appeal_final`, `cycle.freeze`, `claim.r9_vote`, `claim.decide_lapse_exception`, through `requireAnyPermissionHook`; then `familyAccess`. Anything but `readable` ⇒ 200 with that word, empty lists and `family_sent_at` (`null` for a refuser).
+    - `GET …/appeal/family/papers/:paperId` (one link) · `POST …/papers/:paperId/remove`: the same gate and rule; not `readable` ⇒ 403 `appeal.family_not_reader`.
+  - [ ] 3.3 Handlers in `claims.appeal-family.handlers.ts`, after `postPaper` / `getPaper`: check the file, seal the key, `put`, insert in its own transaction, and delete the object only where no row can exist. Object key: `pariwar/{p}/claim/{c}/appeal/{paper_id}/{randomUUID()}`. Decrypt with `toReadable`. `no-store` on every read.
+  - [ ] 3.4 One shared `readClaimPaperFile(request, refused)` for the file checks (type, size, empty, real bytes, strip), so the member's and the District Admin's uploads are one path. A photo `stripPhotoMetadata` refuses ⇒ 415 `appeal.paper_not_readable`.
+  - [ ] 3.5 Audit types (closed list in `audit-sink.ts`, and `audit-log-sink.test.ts`): `member_claim.appeal_words_added`, `member_claim.appeal_paper_added`, `helpline_claim.appeal_words_added` (the code itself uses 6.41's `helpline_claim.caller_code_*`), `admin_appeal.family_paper_taken_in`, `admin_appeal.paper_receivers_read`, `admin_appeal.family_read`, `admin_appeal.family_paper_read`, `admin_appeal.family_paper_removed`, `member_claim.appeal_family_rejected`, `admin_appeal.family_rejected`. Locator `claim:<id>` (over 128 characters it is dropped in silence).
+  - [ ] 3.6 `claim-adjudication-human-actor-invariant/check.ts`: the new admin routes match the 6.16 entry's first substring; raise its `expectedMethods` by 3 `get` and 4 `post`.
+- [ ] **Task 4 — The app** (AC1, AC2, AC12)
+  - [ ] 4.1 `AppealFamilySection.tsx`, drawn by `AppealStatusSection` between the stage line and the helpline button, only where `family` is not null.
+  - [ ] 4.2 Take the picker half out of `use-death-certificate-upload.ts` into `use-paper-picker.ts` (camera, file, permission, a picker that throws) and use it in both; the certificate screens behave as before.
+  - [ ] 4.3 Two mutations with their own keys, `networkMode: 'always'`, `gcTime: 0`, `meta.persist: false`, `withTimeout`: `CALL_TIMEOUT_MS` for words, but its own 120 seconds for a paper (15 seconds is too short for 10 MB on a slow phone). After a timeout, AC2's re-read first. The id is made when the text or file is first sent and kept until it is confirmed; changing the text makes a new one. ⛔ Write the text or a file path to disk.
+  - [ ] 4.4 The nine keys and the two ruled ones, both languages, with a `$comment.` naming `-699`. Count characters, ⛔ bytes, on both sides.
+  - [ ] 4.5 `friction-budget.md`: two optional boxes, no forced step.
+- [ ] **Task 5 — The staff pages** (AC3, AC4, AC6, AC8 to AC11)
+  - [ ] 5.1 `apps/admin/src/modules/appeal-family/`: `FamilyWords` (S1–S13, S24), `FamilySentMark` (S24), `TakeInPaper` (S14–S16, S19–S23), its own `i18n-en.ts`.
+  - [ ] 5.2 Mount `FamilyWords` in `AppealCase`, in `LapseCase` (open appeal only), in `PendingCaseCard` (Cycle freeze) and `R9CasePanel`. On the last two, only where the server says the claim's review was won: one boolean `after_won_appeal` on each case. ⛔ On the District Admin's claim page.
+  - [ ] 5.3 Mount `TakeInPaper` in `AppealCase` only where `viewer.may_see_paper_form` is true, also where S13 of 6.39c is shown (a trustee's appeal), because a District Admin can take a paper there too. It is one button; the receivers read (name, S15, S16, S22) runs on its press, ⛔ when the case opens.
+  - [ ] 5.2a `FamilySentMark` on both appeal lists, the trustees' waiting list, `PendingCaseCard` and `R9CasePanel`, from the `family_sent_at` each answer gains.
+  - [ ] 5.4 The read is audited: only on a press, ⛔ on focus, reconnect, retry or another page's save; `gcTime: 0`; add its key, and the receivers read's, to `AUDITED_ON_DEMAND_READ_PREFIXES`. Opened words stay on screen when the case refreshes, and go when the claim, the step or the reader's own act changes.
+  - [ ] 5.5 The final form and the trustee's form send `family_seen`: the number of texts shown, and the papers whose link came back (or that answered "can no longer be opened", so a broken file cannot block a decision for good). On 409 `appeal.family_unread` show S13, keep the form, and point to S3.
+  - [ ] 5.6 The helpline: the `appeal.tell_why` line (through `familyLine`, as `RefusalLines` does) and a box under a claim that is `under_appeal`, in its own component beside `RefusalLines`, ⛔ inside `HelplineAppeal`'s filing state. It empties on a change of member; a late answer for the last member never appears. The code goes through 6.41's `<CallerCode>`, whose `purpose` gains a third value; its `verify` sends the words with the code. S25 first; S26 when no code can be sent.
+- [ ] **Task 6 — Records**
+  - [ ] 6.1 `docs/appeal-procedural-fairness/README.md`: §1 gains what a family may send, who takes a paper in (any District Admin of the district who did not refuse), who reads it and the refuser rule; §4 gains the counsel question. ⛔ A new condition in §3.
+  - [ ] 6.2 Roster: one dated line on Row 80 (d) (the retention answer also covers these), ⛔ a new row. Row `6-22e` and `6.41-D1` gain a dated line: the PAN / Aadhaar check also guards the helpline's words here (DL6). The breach runbook's "Claims and deaths" list gains both tables. `epics.md`, `deferred-work.md`, ledger, the row.
+- [ ] **Task 7 — Proof** (all ACs): below. The full `ci:local` once, after the code review.
+
+## Tests
+
+- **Domain, pure:** the whole access table, each "no" word, and each row's near miss. `familyUnread`: list opened and a paper not; a paper added since; a removed one.
+- **Domain, live database, through the real writers** (⛔ legs that only append events): refuse at the district, on an escalation, at the final vote, in R9; ask for a review; at each step read as each person of AC4 and AC5; win it; read as the voter and as an R9 member; vote; read again (AC7); undo the approval; read again. An R9 member who changed a no to a yes before the refusal reads; a no in a cancelled session does not bar. The District Admin who approved a claim refused at the final vote takes a paper in; the one who refused cannot. A lapse appeal: the trustee reads, a District Admin does not; after a spent appeal the trustee does not (DL16).
+- **Races:** adding against the last decision, both ways round; adding against a closure that holds only the claim row; two adds at the limit; a paper that arrives between opening and a final no (AC11). Take each lock in the test's own second connection, ⛔ sleep.
+- **RLS and guards:** as `claim-nominee-investigation-succession-policy-regression.spec.ts`, as the application role: another Pariwar; every column that must not change; removal twice; DELETE; TRUNCATE.
+- **API, live, over HTTP:** AC6 by comparing whole bodies with nothing and with ten sent, for a refuser, and the mark's date for everybody else; the helpline's words with a right, a wrong, a spent and another purpose's code, no claimant, a claimant found or not cleared, a refusal on suspicion, and a save repeated; each role against each route; replay after a lost answer, also when the review ended or the limit was reached meanwhile; a PDF renamed `.jpg`; a JPEG with a location (stored bytes checked); storage that fails before, and a commit that fails after, the `put`; removal with a delete that fails, then again; ⛔ the words or the key in captured logs and audit lines. `authz.denied`: one line for somebody with none of the keys, none for a holder. Receivers: a claim filed by phone only, one the app joined, a Super Admin, a district with one District Admin who refused. The member limit counts per account, ⛔ per address.
+- **App:** the boxes at each step and ⛔ before, after, or when only being reviewed again; the text stays after a failure; one announcement; a second press; an offline press; an upload that runs out of time and was saved, and one that was not; Hindi at font 1.0 and 2.0 on the emulator. The certificate screens' tests pass unedited.
+- **Admin:** all four pages through rendered pages with the client mocked; S4, S5, S6 and S7; a late answer after a change of claim; the final no refused and then given; keyboard and focus. Seen in Chromium and WebKit, one whole journey: a family sends words and a paper, a District Admin takes in another, the refuser sees S5, the panel reads, the final no waits, the voter reads after a win.
+- **Turn each guard off once and see its test fail,** at least: each row of the table, `refusedBefore`, "before the review was asked for", the changed R9 vote, the switch, the receiver check, the open check, the limits, the replay order, DL12 on each of its two acts, the byte check, the strip. Say "proven red" only for those actually broken.
+- Run: `env -u DATABASE_URL` before any unscoped run; check the machine's load first; one heavy suite at a time. `turbo` lint, typecheck and test, `pnpm microcopy:check` and `microcopy:test`, and the OpenAPI determinism check before the PR.
+
+## Dev Notes
+
+### Do not
+- put words in `InitiateAppealRequest`, an event payload, `claim_appeals` or `claim_documents`;
+- use a permission key alone, or `isOriginalDecider`, as the reading rule after step 1, or `isOriginalDecider` to choose who takes a paper in (F4, F6);
+- bar anybody from deciding steps 2 or 3, or from voting: that is counsel's question. PQ1 is about reading only;
+- say or hint, to a person who REFUSED the claim, that something was sent;
+- put a PAN or Aadhaar box on the helpline page (DL6: it comes with `6-22e`);
+- add a permission key, a feature flag, an event type, a text message or a library.
+
+### Traps
+1. A District Admin of ANOTHER district has the key but not at this district: `request.decisionDistrict` (`resolveAppealDistrict`) must run before the gate. The Pariwar keys must still open a case with no district on record.
+2. `requireAnyPermissionHook` logs a refusal under the FIRST key: keep the review key first, as `requireAnyAppealAccess` does.
+3. While appeals are switched off `viewer.may_*` are all false, but `appealWork`'s own answers are not. Use the second, then the switch.
+4. `retireVoteAfterReversal` and `undoFinalApproval` supersede rows: `refusedBefore` reads superseded rows too, and goes by the date, so a voter's new "no" after the review does not count. A changed R9 vote is the exception: only the last one counts (F6a).
+5. `claims.updated` and `claim_appeals.updated_at` move; use `claim_appeals.created_at` for "before the review".
+6. An insert that fails in a transaction aborts it: put the replay read before the insert, and a savepoint around the insert.
+7. A multipart route reads its body in the handler. Check the session, the claim, "still open" and (staff) the receiver before reading the file, and again under the lock.
+8. The wording gate reads admin code, test ids and comments: "receipt", "report" and "invoice" fail. That is why the act is "take in", ⛔ "receipt".
+9. `accessibilityState` on a Tamagui button, and `height="auto"` with `noTextWrap`, as `AppealStatusCard` does.
+10. `AdminAppealCaseResponse`, `MemberAppealStatusResponse` and the pending and R9 cases are `.strict()`: every fixture needs the new field, and contracts tests are outside `tsc`.
+11. A comment holding two asterisks followed by a slash closes a block comment.
+12. 6.41's code check holds a shared key on the death until the REQUEST's transaction ends. An insert on a second connection would then wait for the claim row while a filing or a finding waits for that key, and neither ends. Same transaction, in the order: that key, the appeal key, the claim row.
+
+### Files
+
+| Change | Files |
+|---|---|
+| New | `packages/domain/migrations/0273_claim-appeal-family.sql` · `packages/domain/src/schema/claim_appeal_family.ts` · `…/policies/claim-appeal-family-rls.ts` · `…/claim/appeal-family.ts` · `packages/contracts/src/claims/appeal-family.ts` · `apps/api/src/modules/claims/claims.appeal-family.handlers.ts` · `apps/admin/src/modules/appeal-family/*` · `apps/mobile/components/claim/AppealFamilySection.tsx` · `apps/mobile/lib/use-paper-picker.ts` · tests |
+| Domain | `claim/{appeal-persist,lapse-exception-persist,index}.ts` · `member/anonymize.ts` · `encryption/{field-classes,index}.ts` · `ids/index.ts` · barrels |
+| API | `claims.appeal.{routes,handlers}.ts` · `helpline-caller-code.ts` · `claims.lapse-exception.handlers.ts` · `claims.cycle-freeze.handlers.ts` · `claims.r9-voting.handlers.ts` · `succession-paper-erasure.ts` · `rtbf/handlers.ts` · `member-data-rights/handlers.ts` · `audit/audit-sink.ts` |
+| Contracts, client | `claims/{appeal,lapse-exception,cycle-freeze,r9-voting,index}.ts` · `packages/api-client/src/index.ts` · `packages/i18n/locales/{en,hi}/claim.json` · `packages/logger/src/censor-keys.ts` |
+| Admin | `api/{client,hooks}.ts` · `claim-appeal/{AppealCase,AppealForms,words}` · `lapse-exceptions/LapseCase.tsx` · `cycle-freeze/PendingCaseCard.tsx` · `r9-voting/R9CasePanel.tsx` · `helpline-claims/{HelplineAppeal,CallerCode}.tsx` · `claim-appeal/AppealPage.tsx` · `lapse-exceptions/LapseExceptionsPage.tsx` |
+| App | `components/claim/{AppealStatusCard,AppealStatusSection}.tsx` · `lib/{claim-api,use-death-certificate-upload}.ts` |
+| Gate, docs | `scripts/claim-adjudication-human-actor-invariant/check.ts` · the appeal README · the roster · the breach runbook · `friction-budget.md` |
+
+**Current behaviour of the files changed, and what must keep working**
+- `appeal-persist.ts` `decideAppealStage3`: the reversal's extra locks come first, then the appeal key, then the claim row. DL12's check goes after the state check and writes nothing.
+- `lapse-exception-persist.ts` `decideLapseException`: seven ordered steps, named in its header. DL12's check belongs to step (5), on way 1 and `refused` only.
+- `AppealStatusSection.tsx`: one request per press, re-read after any failure, one announcement. The new section keeps its own state and must survive the card's re-reads: a refetch must not empty a half-written text.
+- `AppealCase.tsx`: forms are keyed by claim, step, panel and own vote. The opened words live beside them, ⛔ inside the key, or voting would close them.
+- `use-death-certificate-upload.ts`: the in-flight marker and the outcomes stay in it; only the pickers move.
+
+**Shared files (open branches, read 2026-12-30)**
+- **7.22:** admin `api/{client,hooks}.ts`, `openapi/v1.yaml`, `packages/api-client/src/index.ts`, `_journal.json`, `ids/`, `policies/` and `schema/index.ts`. It holds migration `0272`.
+- **7.16 has landed** (admin `api/{client,hooks}.ts`, `audit-sink.ts`): read those three on the new `main`. **13.9a:** none of these today (records only so far).
+- Row `6-44` (the word "request for support") and `6-46` will touch `claim.json` and the helpline page.
+
+No library is added or upgraded, so no version research was needed.
+
+### Go-live items for BigDev
+
+| # | What | Suggested |
+|---|---|---|
+| 1 | Counsel's answer on how long words and papers are kept, and who deletes them | The dated line on Row 80 (d); before the first family sends one in production |
+| 2 | PQ1 to PQ5 answered, and the code follows | The same line |
+| 2a | DLT templates 31 and 32 registered; until then the helpline can write nothing down | Already on roster Row 60 |
+| 3 | Real file storage for claim papers must exist in production | Already needed by death certificates; ⛔ a new item |
+
+### Previous work to read first
+`6-16a-…` (the appeal page, its four review lessons: what is offered, stale forms, audited reads, lost answers); `6-39c-…` (the trustee's page); `6-22c-…` task 5 (papers); `6-40-…` (the card and its mutation); `6-41-…` (the helpline card's reset rules).
+The commonest review finding in all five: a guard copied without its test.
+
+### Project Structure Notes
+Rules and reads live in `packages/domain/src/claim/`; decrypting and files in `apps/api`; staff copy in the module's `i18n-en.ts`; what a family reads in `claim.json`. No conflict with the unified structure.
+
+### References
+- `.decision-log.md`: `-699`, `-680` item 5, `-656` items 4 and 11, `-662`, `-592`, `-593` (what the app opens), `-649`, `-698` item 1 and `-726` (the code), `-728` Q1
+- `_bmad-output/planning-artifacts/epics.md` § Story 6.43; the routing note named above; PRD FR-43A
+- `docs/appeal-procedural-fairness/README.md`; roster Rows 59 (h), 80 (d), 82; `docs/runbooks/personal-data-breach-response.md`
+- `_bmad-output/planning-artifacts/counsel-question-2026-12-25-6-22c-proof-of-succession.md`
+- Code: named in F1 to F19, and in the access table
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- 2026-12-30 (create-story): Ultimate context engine analysis completed - comprehensive developer guide created. Written from the code and the rulings; no test run.
+- 2026-12-30 (create-story validate): 14 points, all applied (BigDev: "all"). One pass, reading only; no test run; no second reader.
+
+### File List
+
+## Change Log
+
+| Date | Version | What |
+|---|---|---|
+| 2026-12-30 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL18, nine family labels and S1–S21 proposed; PQ1–PQ3 are the Panel's and do not block |
+| 2026-12-30 | 1.1 | Validated, 14 points applied; stays `ready-for-dev`. A District Admin who approved the claim may take a paper in; the app is offered only for a claim it can open; a changed R9 vote is no refusal; a final no waits for every paper; the member's name before a paper is taken in; the helpline reads one ruled line, not two; claim row locked; longer upload time. DL19–DL21, S22, S23 new; PQ2 reworded; on `main` `ba93288ce` |
+| 2026-12-30 | 1.2 | BigDev's changes. DL6: the helpline writes only for the person who made the request, after a code, and with PAN / Aadhaar once `6-22e` holds one. DL10: only the refuser is kept from knowing that something was sent. DL16: the lapse trustee should see it, asked as PQ5, closed until answered. DL18: a mark on the staff pages; an email is open. PQ4, PQ5, S24–S27 new |
+| 2026-12-30 | 1.3 | DL1–DL21, S1–S27 and the family's labels APPROVED (`-734`), the Hindi read; the Panel note WRITTEN, ⛔ sent; the staff email is row `6-47`; on `main` `106c281e8`. Task 0.1 and 0.5 (the counsel question) are still to do |

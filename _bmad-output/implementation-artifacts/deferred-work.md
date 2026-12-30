@@ -18052,7 +18052,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 ## Deferred from: create-story and validation of 6-16a-claim-appeal-screen-staff-can-use (2026-12-27; `2026-12-27-680` item 7)
 
-- **6.16a-D1 — nothing tells staff that an appeal has arrived.** They see it only on the page and the Trustee worklist. A staff email on 6.25's pattern is the likely answer. Owner: BigDev. **Trigger:** the first appeal that waits past its days, or the next staff-email story.
+- **6.16a-D1 (2026-12-30, `-734` item 5: OWNED by row `6-47`; open until that row lands) — nothing tells staff that an appeal has arrived.** They see it only on the page and the Trustee worklist. A staff email on 6.25's pattern is the likely answer. Owner: BigDev. **Trigger:** the first appeal that waits past its days, or the next staff-email story.
 - **6.16a-D2 — a Pariwar Admin who decides steps 2 and 3 cannot open the claim's papers;** they have the notes 6-16a shows. Owner: BigDev. **Trigger:** after the first real appeals reach step 2.
 - **6.16a-D3 — no production code can set `pariwar_appeal_config.legal_review_status` to `cleared`,** and nobody is named to do it. Owner: BigDev. **Trigger:** counsel's answer.
 - **6.16a-D4 — the R9 panel is still chosen by typed ids.** Owner: BigDev. **Trigger:** the next story that changes how an R9 panel is opened.

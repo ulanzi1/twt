@@ -4873,6 +4873,8 @@ As a family that asked for a refused claim to be looked at again, I want to be t
 
 As a family that appeals, I want to say why and to send a new paper, so that the people who look again have something new to look at.
 
+> ⭐ *Dated note, 2026-12-30:* **story file written** (`bmad-create-story 6.43`, ledger `2026-12-30ae`): `_bmad-output/implementation-artifacts/6-43-family-says-why-it-appeals-and-can-send-a-paper.md` (v1.3, `ready-for-dev`; AC1–AC15 are there; validated the same day, ledger `2026-12-30af`, 14 points applied; then BigDev's changes to DL6, DL10, DL16, DL18, ledger `2026-12-30aj`). In brief, as APPROVED by BigDev ([`-734`](../../.decision-log.md#decision-2026-12-30-734)): asking stays one press, and two optional boxes appear after it while the review is open; the helpline writes down what the person who made the request says, after a code to their phone (and their PAN or last 4 Aadhaar digits once row `6-22e` holds one), and cannot open it again; staff see a mark when something was sent, except whoever refused the claim; a paper is taken in by a District Admin of the district who did ⛔ refuse the claim (one who approved it may), after seeing the member's name; the app is offered only for a claim it can open (`-593`); one server rule says who may read, on the four pages where the review is decided and the request voted on after it; a final no waits until every text and paper the family sent has been opened. Five Panel questions (a first refuser who later decides or votes; a district whose only District Admin refused; telling the family that a paper with an Aadhaar number was removed; whose words the helpline writes down; whether the trustee who looks at a lapse after a spent review sees them), ⛔ blocking the build: `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md`, WRITTEN, ⛔ sent. One migration. ⛔ Built yet.
+
 **The Panel's:** what the family is asked. **To settle at create-story:** the helpline's way of recording it, who may read it, its retention and erasure, and where a new paper is kept (`claim_documents` holds one row per type).
 
 ### Story 6.44: A Family Sees Where Its Request Stands, in the Word "Request for Support" `[SURFACE]`
@@ -4890,6 +4892,14 @@ As a family that asked for support, I want to see in the app which step my reque
 As a family that asked for support by phone, I want the helpline to tell me that my request was approved, or why it was closed, so that the text that told me to call leads to an answer.
 
 **Ruled ([`-728`](../../.decision-log.md#decision-2026-12-30-728) Q2 A):** only the person who made the request, after a code; the words for an approved and for a closed request. **To settle at create-story:** the code of Story 6.41 is reused; what a person found to have taken part, or not yet cleared, hears about such an answer (⛔ put to the Panel).
+
+### Story 6.47: Staff Are Emailed When a Family Asks for a Review, or Adds to It `[OPS]`
+
+> ⚠ **Added 2026-12-30** — row `6-47-staff-are-emailed-when-a-family-asks-for-a-review-or-adds-to-it` (`backlog`) minted by author-commit [`-734`](../../.decision-log.md#decision-2026-12-30-734) item 5. A stub: `bmad-create-story` writes it. It takes over `deferred-work.md` `6.16a-D1`. Its date is BigDev's.
+
+As a member of staff who decides a review, I want an email when one waits for me, or when the family has added something, so that no family waits because nobody opened the page.
+
+**To settle at create-story:** who is emailed at each step (⛔ about something a family sent: whoever refused the claim, Story 6.43 DL10); the words, with ⛔ name and ⛔ content; how often; the pattern is Story 6.25's (its own table and job), and in production it waits for what the other staff emails wait for (roster Rows 24, 26). Best after Story 6.43.
 
 ## Epic 7: Pool Engine & Cycle Spawn
 

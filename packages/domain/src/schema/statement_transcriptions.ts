@@ -33,7 +33,7 @@ export interface TranscribedLine {
 }
 
 /** In the order a person is told. The check that finds them: `@twt/bank-parsers`, `checkListAgainstFile`. */
-export const TRANSCRIPTION_DOUBTS = ['number_not_beside', 'number_differs', 'number_missing', 'number_left_out', 'number_twice'] as const;
+export const TRANSCRIPTION_DOUBTS = ['number_not_beside', 'number_differs', 'number_missing', 'number_left_out', 'number_twice', 'number_other_side'] as const;
 
 /** What the system was not sure of. `line`: its place in the list, from 0. ⛔ Never which number, nor that a member entered it. */
 export interface TranscriptionDoubt {

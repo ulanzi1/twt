@@ -44,6 +44,7 @@ vi.mock('@twt/domain', async (importOriginal) => {
   };
 });
 
+type Line = ReturnType<typeof listOf>[number];
 /** The payment numbers stand below their lines, and no reference column says whose they are: staff's. */
 const BELOW: PdfShape = { ...WRAPS_BELOW, refColumn: false };
 
@@ -432,7 +433,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     expect(mine).not.toHaveProperty('left_out_near');
     expect(TranscriptionResponse.parse((await helpline.list(id)).json()).lines![0]).toEqual(a); // no checking key
     const theirs = TranscriptionResponse.parse((await officer.list(id)).json());
-    expect(theirs).toMatchObject({ may_check: true, left_out_near: [today] });
+    expect(theirs).toMatchObject({ may_check: true, left_out_near: [today], numbers_other_side: false });
     expect(theirs.lines).toEqual([{ ...a, doubts: [], matches_a_member: true, amount_differs: false }, { ...b, payment_number: '712345678903', doubts: ['number_not_beside'], matches_a_member: false, amount_differs: false }]);
 
     expect(said(await both.accept(id, version))).toBe('409 list_is_sender');
@@ -446,6 +447,32 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     expect(said(await helpline.send(id, { lines: right() }))).toBe('200 accepted');
     expect(await versions(id)).toEqual(['sent_back', 'accepted']);
     expect(await statementOf(helpline, id)).toMatchObject({ status: 'waiting', rows_read: 2, from_list: { from: list[0]!.date, to: today }, hand_reading: null });
+  });
+
+  it('⭐ 7.28 — the numbers may stand on the wrong payments: said without a line; the second person is told so, the sender is not; nobody is told a number or a side', async () => {
+    // Two deposits of two different amounts (this drive's only day is today): of one day AND one amount, either way would confirm both members.
+    const two = (await j.payments([[0, 'BY UPI CR/712345678901/RAMESH KUMAR/SBIN', 501], [0, 'BY UPI CR/712345678902/SITA DEVI/PUNB', 500]])) as [Payment, Payment];
+    const below: PdfShape = { wrap: (t) => ({ lines: [t.slice(0, t.indexOf('/')), t.slice(t.indexOf('/') + 1)], on: 0 }) };
+    const file = (): Uint8Array => pdfFile(two, below);
+    const id = await unread(file());
+    const [a, b] = two.map((p): Line => ({ date: p.date, amount_paise: p.amount * 100, payment_number: /\d{12}/.exec(p.text)![0] })) as [Line, Line];
+    const wrong = [{ ...a, payment_number: null }, { ...b, payment_number: a.payment_number }]; // each the number of the payment above it
+    const res = await helpline.send(id, { lines: wrong });
+    expect(res.statusCode, res.body).toBe(200);
+    const other = { code: 'number_other_side', line: null, date: a.date };
+    expect(SendStatementListResponse.parse(res.json())).toEqual({ outcome: 'doubts', doubts: [{ code: 'number_left_out', line: null, date: b.date }, other] }); // a member entered b's
+    expect(res.body).not.toMatch(/7123456789|above|below/);
+    expect([await versions(id), await saved(id)]).toEqual([[], 0]);
+
+    const version = randomUUID();
+    expect((await both.send(id, { transcription_id: version, lines: wrong, second_person: true })).json()).toEqual({ outcome: 'waiting', transcription_id: version, line_count: 2, waits_for: 'numbers' });
+    for (const who of [both, helpline]) expect(TranscriptionResponse.parse((await who.list(id)).json())).not.toHaveProperty('numbers_other_side'); // the sender; no checking key
+    const theirs = TranscriptionResponse.parse((await officer.list(id)).json());
+    expect(theirs).toMatchObject({ may_check: true, numbers_other_side: true, left_out_near: [b.date] });
+    expect(theirs.lines!.map((l) => l.doubts)).toEqual([[], ['number_left_out']]); // ⛔ `number_other_side` beside no line
+    expect((await recorded(id)).join('|')).not.toMatch(/other_side|above|below/);
+    expect(said(await officer.sendBack(id, version))).toBe('200 sent_back');
+    expect(said(await helpline.send(id, { lines: [a, b] }))).toBe('200 accepted');
   });
 
   it('⭐ AC4, AC5 — a file that proves nothing: the days are needed, a second person counts first, and nothing says the right count before', async () => {

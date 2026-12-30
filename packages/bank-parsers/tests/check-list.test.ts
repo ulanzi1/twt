@@ -3,7 +3,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { checkListAgainstFile, readStatementFile, savedPaymentNumber, statementFileEnding, statementPasswordFor, type ListCheck, type ListedDeposit } from '../src/index.js';
+import { paymentsWithoutNumber } from '../src/check-list.js';
 import { numbersPrinted } from '../src/payment-number.js';
+import { withNear, type RowWithText } from '../src/pdf-rows.js';
+import type { Line } from '../src/prove.js';
 import {
   CSV_HEADINGS, PAYMENTS, WRAPS_ABOVE, WRAPS_BELOW, csv, csvFile, csvRows, excelRows, lockExcel, lockOldExcel, pdf, pdfFile, pdfPages, pdfWithoutHeadings, utf8, workbook,
   type Payment, type PdfShape, type Placed,
@@ -292,6 +295,157 @@ describe('the numbers', () => {
   it('two numbers left out at one deposit are one doubt', async () => {
     const at = list.findIndex((l) => l.number === upi(7));
     expect(await doubts(cell(list, at, { number: null }), [upi(6), upi(7)])).toEqual([`number_left_out@${at}`]);
+  });
+});
+
+describe('⭐ the list’s numbers may all stand on a neighbour’s payment (Story 7.28)', () => {
+  /** Every seventh payment has no number and names no channel. `|` parts what stands on a payment's own line from what stands off it. */
+  const shapeOf = (text: (i: number) => string, count = 30): readonly Payment[] => Array.from({ length: count }, (_, i) => ({ date: day((i % 28) + 1), text: i % 7 === 3 ? 'ATM WDL PATNA' : text(i), amount: i % 7 === 3 ? -100 : 500 })).sort((a, b) => a.date.localeCompare(b.date));
+  /** The deposits name UPI on their own line, and their number stands off it. */
+  const ON_LINE = shapeOf((i) => `BY UPI CR|${upi(i)}/MEMBER`);
+  /** Their own line names no channel: only the text off it does. */
+  const OFF_LINE = shapeOf((i) => `BY TRANSFER|UPI/${upi(i)}/MEMBER`);
+  const SIDES: Readonly<Record<'above' | 'below', PdfShape>> = {
+    above: { perPage: 28, wrap: (t) => { const [own, off] = t.split('|'); return off ? { lines: [off, own!], on: 1 } : { lines: [t], on: 0 }; } },
+    below: { perPage: 28, wrap: (t) => ({ lines: t.split('|'), on: 0 }) },
+  };
+  type Side = keyof typeof SIDES;
+  const BOTH: readonly Side[] = ['above', 'below'];
+  /** The list of somebody who took the text on the other side of each payment: the number of the payment before it, or after it. */
+  const wrongSide = (payments: readonly Payment[], textStands: Side): ListedDeposit[] =>
+    payments.flatMap((p, i) => (p.amount > 0 ? [{ ...listOf([p])[0]!, number: /\d{12}/.exec(payments[i + (textStands === 'above' ? 1 : -1)]?.text ?? '')?.[0] ?? null }] : []));
+  const got = async (bytes: Uint8Array, lines: readonly ListedDeposit[], entered: readonly string[] = []) => {
+    const answer = await check(bytes, lines, { entered });
+    if (answer.outcome !== 'agrees') throw new Error(JSON.stringify(answer));
+    return answer.doubts;
+  };
+  const codes = async (...args: Parameters<typeof got>): Promise<string[]> => (await got(...args)).map((d) => d.code);
+
+  it.each(BOTH)('text %s: the right list has no doubt, in any order; the wrong side has one, without a line, on the day of the list’s first line', async (side) => {
+    const bytes = pdfFile(ON_LINE, SIDES[side]);
+    await isUnread(bytes);
+    const [right, wrong] = [listOf(ON_LINE), wrongSide(ON_LINE, side)];
+    expect(await got(bytes, right)).toEqual([]);
+    expect(await got(bytes, [...right].reverse())).toEqual([]);
+    expect(await got(bytes, wrong)).toEqual([{ code: 'number_other_side', line: null, date: wrong[0]!.date }]);
+    const turned = [...wrong].reverse();
+    expect(await got(bytes, turned)).toEqual([{ code: 'number_other_side', line: null, date: turned[0]!.date }]);
+  });
+
+  it.each(BOTH)('⛔ text %s: the answer says no number, no count and no side', async (side) => {
+    const answer = await check(pdfFile(ON_LINE, SIDES[side]), wrongSide(ON_LINE, side));
+    expect(JSON.stringify(answer)).not.toMatch(/\d{12}|above|below/);
+    expect(Object.keys((answer as Extract<ListCheck, { outcome: 'agrees' }>).doubts[0]!).sort()).toEqual(['code', 'date', 'line']);
+  });
+
+  it.each(BOTH)('text %s, all on one day: both members are confirmed either way, so nothing is asked', async (side) => {
+    const oneDay = ON_LINE.map((p) => ({ ...p, date: day(3) }));
+    const bytes = pdfFile(oneDay, SIDES[side]);
+    expect(await codes(bytes, listOf(oneDay))).toEqual([]);
+    expect(await codes(bytes, wrongSide(oneDay, side))).toEqual([]);
+  });
+
+  it('a CSV with the number on the row under its payment: the right list, and the row above', async () => {
+    const rows = csvRows(ON_LINE.map((p) => ({ ...p, text: p.text.split('|')[0]! }))).flatMap((row, i) => {
+      const off = ON_LINE[i]!.text.split('|')[1];
+      return off === undefined ? [row] : [row, ['', off, '', '', '', '']];
+    });
+    const bytes = csvFile(rows);
+    await isUnread(bytes);
+    expect(await codes(bytes, listOf(ON_LINE))).toEqual([]);
+    expect(await codes(bytes, wrongSide(ON_LINE, 'below'))).toEqual(['number_other_side']);
+  });
+
+  it('⛔ a bank whose texts stand on both sides (SBI’s shape): numbers from both sides are no sign', async () => {
+    for (const payments of [MANY, ON_LINE.map((p) => ({ ...p, text: p.text.replace('|', ' ') }))]) expect(await codes(pdf(pdfWithoutHeadings(payments, { gap: 9 })), listOf(payments))).toEqual([]);
+  });
+
+  it('a right list for a file with one text on the other side', async () => {
+    const at = 11;
+    const bytes = pdfFile(ON_LINE.map((p, i) => (i === at ? { ...p, text: `${p.text}|turned` } : p)), {
+      perPage: 28,
+      wrap: (t) => { const [own, off, turned] = t.split('|'); return turned ? { lines: [off!, own!], on: 1 } : { lines: off ? [own!, off] : [own!], on: 0 }; },
+    });
+    expect(await codes(bytes, listOf(ON_LINE))).toEqual([]);
+  });
+
+  it('a wrong-side list with one line corrected still warns; the corrected number stands on two lines, and that is said first', async () => {
+    const wrong = wrongSide(ON_LINE, 'below');
+    const at = 12;
+    const corrected = cell(wrong, at, { number: listOf(ON_LINE)[at]!.number });
+    expect(await codes(pdfFile(ON_LINE, SIDES.below), corrected)).toEqual(['number_twice', 'number_twice', 'number_other_side']);
+  });
+
+  it('a file whose numbers all stand on their lines is not asked', async () => {
+    const payments = ON_LINE.map((p, i) => ({ ...p, text: i === 6 ? 'BY UPI CR NO NUMBER' : p.text.replace('|', ' ') }));
+    const bytes = pdfFile(payments, { perPage: 28, wrap: (t) => ({ lines: [t], on: 0 }) });
+    await isUnread(bytes);
+    expect(await codes(bytes, listOf(payments))).toEqual([]);
+  });
+
+  it.each(BOTH)('text %s: money OUT shows the sign too, where every deposit has a neighbour with a number', async (side) => {
+    // A line without a number stands only beside money out, at both ends of the file as well.
+    const block = ['ATM WDL PATNA', 'OUT', 'IN', 'IN', 'IN', 'OUT'];
+    const payments = [...block, ...block, ...block, ...block, 'ATM WDL PATNA'].map((kind, i): Payment =>
+      ({ date: day(i + 1), text: kind === 'IN' ? `BY UPI CR|${upi(i)}/MEMBER` : kind === 'OUT' ? `TO UPI DR|${upi(i)}/SHOP` : kind, amount: kind === 'IN' ? 500 : -10 }));
+    const bytes = pdfFile(payments, SIDES[side]);
+    expect(await codes(bytes, listOf(payments))).toEqual([]);
+    expect(wrongSide(payments, side).every((l) => l.number !== null)).toBe(true);
+    expect(await codes(bytes, wrongSide(payments, side))).toEqual(['number_other_side']);
+  });
+
+  it.each(BOTH)('text %s: a member’s remark may say "fee": only money OUT is a bank’s charge', async (side) => {
+    const payments = ON_LINE.map((p) => ({ ...p, text: p.text.replace('|', ' FEE|') }));
+    expect(await codes(pdfFile(payments, SIDES[side]), wrongSide(payments, side))).toEqual(['number_other_side']);
+  });
+
+  it('what is a bank’s charge: glued, or as a word; ⛔ never part of a shop’s name', () => {
+    const columns = { date: 0, narration: [1], reference: [], debit: 2, credit: 3, balance: 4 };
+    const lineOf = (text: string, change = -1_000): Line =>
+      ({ rowIndex: 0, row: { cells: ['', text, '', '', ''], sides: { above: { narration: text, references: [] }, below: { narration: text, references: [] } } }, date: { iso: day(2), monthFirst: null }, written: true, change, reversed: false, balance: 0 });
+    const counts = (text: string, change?: number): boolean => paymentsWithoutNumber([lineOf('CASH'), lineOf(text, change), lineOf('CASH')], columns, 'above') === 1;
+    for (const text of ['NEFT CHARGES', 'NEFTCHG 01', 'IMPS CHRG', 'UPI FEE', 'RTGS FEES', 'NEFT GST', 'NEFT COMM', 'IMPS COMMISSION/01']) expect([text, counts(text), counts(text, 1_000)]).toEqual([text, false, true]);
+    for (const text of ['UPI DR COFFEE HOUSE', 'UPI DR COMMUNITY HALL', 'NEFT DR GSTAR']) expect([text, counts(text)]).toEqual([text, true]);
+    expect(counts('CASH')).toBe(false); // names no channel
+    expect(counts(`UPI DR ${upi(1)}`)).toBe(false);
+    // Its own line shows a number, though the text on the side glues more digits to it.
+    const glued = lineOf(`NEFT ${upi(1)}`);
+    const both = { narration: `NEFT ${upi(1)}\n34/X`, references: [] };
+    expect(paymentsWithoutNumber([lineOf('CASH'), { ...glued, row: { ...glued.row, sides: { above: both, below: both } } }, lineOf('CASH')], columns, 'below')).toBe(0);
+  });
+
+  it('the text of each side holds the payment’s own, in printed order; the references stay apart; `near` is what it was', () => {
+    const row = (isPayment: boolean, ...text: string[]): RowWithText => ({ row: { cells: [] }, isPayment, text });
+    const [, payment] = withNear([row(false, 'up', 'more', 'R1'), row(true, 'own 5123456', '', ''), row(false, '78901/X', '', 'R2')], 2);
+    expect(payment).toEqual({
+      cells: [], near: 'up\nown 5123456\n78901/X\n \nmore\n \nR1\nR2',
+      sides: { above: { narration: 'up\nown 5123456 more', references: ['R1'] }, below: { narration: 'own 5123456\n78901/X', references: ['R2'] } },
+    });
+  });
+
+  describe('⛔ lines that the samples do not hold (F10): a right list never warns for them', () => {
+    const out = (text: string, date: string): Payment => ({ date, text, amount: -17.7 });
+    const at = (payments: readonly Payment[], i: number, ...more: readonly string[]): Payment[] => [...payments.slice(0, i), ...more.map((t) => out(t, payments[i - 1]!.date)), ...payments.slice(i)];
+    /** Under the last line of a file: what its channels mean. */
+    const LEGEND: readonly Placed[] = ['UPI - Unified Payments Interface', 'IMPS - Immediate Payment Service', 'NEFT - National Electronic Funds Transfer'].map((text, i) => ({ x: 130, y: 640 - i * 10, text }));
+    const cash = (payments: readonly Payment[]): Payment[] => [...payments, { date: day(28), text: 'CASH DEPOSIT PATNA', amount: 500 }];
+    // The cash line is the third payment of the second page, so the legend stands right under it.
+    const FILES: readonly [string, (payments: readonly Payment[], side: Side) => { readonly payments: readonly Payment[]; readonly footer?: readonly Placed[] }][] = [
+      ['one charge in the middle', (p) => ({ payments: at(p, 14, 'NEFT CHARGES') })],
+      ['three charges in the middle', (p) => ({ payments: at(p, 14, 'NEFT CHARGES', 'IMPS CHG', 'NEFTCHG 01') })],
+      ['three charges, each between two members', (p) => ({ payments: at(at(at(p, 20, 'NEFTCHG 01'), 14, 'IMPS CHG'), 8, 'NEFT CHARGES') })],
+      ['a charge at the end of the file', (p, side) => ({ payments: side === 'below' ? [...p, out('NEFT CHARGES', day(28))] : [out('NEFT CHARGES', day(1)), ...p] })],
+      ['a cash line, and a legend that names the channels', (p) => ({ payments: cash(p), footer: LEGEND })],
+    ];
+    it.each(FILES.flatMap(([name, make]) => BOTH.map((side) => [name, side, make] as const)))('%s, text %s', async (_name, side, make) => {
+      for (const members of [ON_LINE, OFF_LINE]) {
+        const { payments, footer } = make(members, side);
+        const bytes = pdfFile(payments, { ...SIDES[side], ...(footer ? { footer } : {}) });
+        expect(await codes(bytes, listOf(payments))).toEqual([]);
+        // ⛔ With the channel in the text off the line only, the wrong side often passes (the README says why): not asked here.
+        if (members === ON_LINE) expect(await codes(bytes, wrongSide(payments, side))).toEqual(['number_other_side']);
+      }
+    });
   });
 });
 

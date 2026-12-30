@@ -121,3 +121,23 @@ describe('the check of a list (Story 7.17): 5,000 deposits, all of one day and o
     expect(got.doubts).toHaveLength(doubts);
   }, 30_000);
 });
+
+describe('the check of a list (Story 7.28): 5,000 payments, and every number taken from the wrong side', () => {
+  const upi = (n: number): string => `5${String(10_000_000_000 + n)}`;
+  const isMember = (i: number): boolean => i % 7 !== 3;
+  // 179 payments a day, over 28 days. The number stands below the line.
+  const payments = Array.from({ length: 5_000 }, (_, i): Payment => ({
+    date: `2026-12-${String(Math.floor(i / 179) + 1).padStart(2, '0')}`, text: isMember(i) ? `BY UPI CR|${upi(i)}/MEMBER` : 'ATM WDL PATNA', amount: isMember(i) ? 500 : -100,
+  }));
+  const file = pdfFile(payments, { perPage: 28, wrap: (t) => ({ lines: t.split('|'), on: 0 }) });
+  const listWith = (numberOf: (i: number) => string | null): ListedDeposit[] => payments.flatMap((p, i) => (p.amount > 0 ? [{ date: p.date, paise: 50_000, number: numberOf(i) }] : []));
+
+  it.each<[string, readonly ListedDeposit[], readonly string[]]>([
+    ['the right list', listWith(upi), []],
+    ['the wrong side', listWith((i) => (i > 0 && isMember(i - 1) ? upi(i - 1) : null)), ['number_other_side']],
+  ])('%s', async (_name, lines, doubts) => {
+    const got = await checkListAgainstFile({ bytes: file, lines, entered: [], context: { bankName: 'X', addedOn: '2026-12-31', window: {} } });
+    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 2 seconds
+    expect(got.doubts.map((d) => d.code)).toEqual(doubts);
+  }, 30_000);
+});

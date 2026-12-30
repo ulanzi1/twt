@@ -251,6 +251,7 @@ export const bankStatementsEn = {
         number_missing: 'the bank’s file prints a payment number for this deposit, and the list has none.',
         number_left_out: 'A payment number may be missing or on the wrong line near {date}.',
         number_twice: 'this payment number is on more than one line.',
+        number_other_side: 'Many payment numbers may stand on the wrong payment. Check in the bank’s file whether the text of a payment stands above its line or below it.',
       } satisfies Record<ListDoubt, string>,
       doubtRow: 'Row {row}: {text}',
       doubtsNext: 'Correct the list and check it again. If it is right, send it to a second person.',

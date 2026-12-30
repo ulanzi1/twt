@@ -23,6 +23,7 @@ import {
   STATEMENT_LIST_MAX_LINES,
   STATEMENT_LIST_MAX_PAISE,
   SendStatementListRequest,
+  SendStatementListResponse,
   StatementListLine,
   TRANSCRIPTION_CLOSE_REASON_CODES,
   TRANSCRIPTION_SEND_BACK_REASONS,
@@ -168,6 +169,15 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
     for (const wrong of [{ amount_paise: 0 }, { amount_paise: -1 }, { amount_paise: 1.5 }, { amount_paise: STATEMENT_LIST_MAX_PAISE + 1 }, { date: '2026-02-30' }, { date: '0000-01-01' }, { date: '02/12/2026' }, { payment_number: '' }, { balance: 1 }]) {
       expect([wrong, StatementListLine.safeParse({ ...line, ...wrong }).success]).toEqual([wrong, false]);
     }
+    const doubt = { code: 'number_other_side', line: null, date: '2026-12-02' }; // Story 7.28: about the whole list
+    expect(SendStatementListResponse.safeParse({ outcome: 'doubts', doubts: [doubt] }).success).toBe(true);
+    const seen = {
+      transcription_id: '00000000-0000-4000-8000-000000000001', state: 'submitted', waits_for: 'numbers', sent_at: '2026-12-02T06:00:00.000Z', sent_by: 'Asha', covers: { from: '2026-12-01', to: '2026-12-15' },
+      covers_entered: false, days: { from: null, to: null }, may_check: true, count: 'not_needed', lines: [], left_out_near: [], send_back_reason: null,
+    };
+    expect(TranscriptionResponse.parse(seen)).not.toHaveProperty('numbers_other_side'); // absent for whoever may not check
+    for (const said of [true, false]) expect(TranscriptionResponse.parse({ ...seen, numbers_other_side: said }).numbers_other_side).toBe(said);
+    for (const wrong of ['above', 3, null]) expect(TranscriptionResponse.safeParse({ ...seen, numbers_other_side: wrong }).success).toBe(false);
     const list = { transcription_id: '00000000-0000-4000-8000-000000000001', lines: Array(STATEMENT_LIST_MAX_LINES).fill(line), covers: null, no_deposits: false, second_person: false };
     expect(SendStatementListRequest.safeParse(list).success).toBe(true);
     expect(SendStatementListRequest.safeParse({ ...list, lines: [...list.lines, line] }).success).toBe(false);

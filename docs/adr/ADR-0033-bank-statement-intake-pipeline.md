@@ -192,6 +192,13 @@ per bank" regime described above; those sections stay as history.
 - **One saved form everywhere:** capitals, and `0000` + 12 digits as the 12. The matcher compares letter for letter.
 - **Files stored before keep their lines:** the matcher reads a stored file once. No real drive exists yet.
 
+### Dated note (2026-12-30, Story 7.28; [`2026-12-30-739`](../../.decision-log.md#decision-2026-12-30-739), author-commit)
+
+- **The check of a list that staff add has one more doubt, `number_other_side`:** many payment numbers may stand on a neighbour's payment, because the list was made with the wrong side of the wrapped text. The list
+  then waits for a second person. The reader is unchanged (`table@2`), and the sign chooses a side for nobody (`-689` stands).
+- **It is a second line of defence, not a proof.** On the real samples it doubted no right list, and it did doubt the three whole lists made with the wrong side. In shorter files it often sees nothing: of Axis runs of 40 payments it
+  missed 55 of 96, of 80 payments 15 of 56; of ICICI runs of 10 payments 76 of 362, and none from 40 on. A bank that names the channel only in the wrapped text passes mostly unseen. The table: `packages/bank-parsers/README.md`.
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -214,6 +221,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-30 | Dated note | BigDev (Solo Builder) | A list made with the wrong side of the wrapped text may raise a doubt; how often it does not is written down (Story 7.28). Decision `2026-12-30-739`. |
 | 2026-12-29 | Dated note | BigDev (Solo Builder) | The 16-character NEFT number is saved, only where the payment says NEFT (Story 7.24). Decision `2026-12-29-713`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | A wrapped payment number is never guessed: only the reference column shows a side. Decision `2026-12-27-689`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | The second code review of Story 7.19: a page's end alone never chooses a PDF's side; read outside the database transaction. Decision `2026-12-27-686`. |

@@ -162,7 +162,7 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[], inT
         return payment ? { row: paymentRow(payment, own), isPayment: true, text: [own] } : { row: otherRow(line), isPayment: false, text: hasMoney || isPageFoot(line) ? null : [own] };
       }),
     );
-    return { ok: true, rows: [...rows, ...withNear(placedRows)] };
+    return { ok: true, rows: [...rows, ...withNear(placedRows, 1)] };
   }
   const texts = below.map((lines) =>
     lines.flatMap((l): TextLine[] => {

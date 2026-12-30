@@ -384,7 +384,12 @@ export function createStatementListsHandlers(deps: AppDeps) {
               : { doubts: list.doubts.flatMap((d) => (d.line === i ? [d.code] : [])), matches_a_member: facts[i]!.matchesAMember, amount_differs: facts[i]!.amountDiffers }),
           }))
         : null,
-      ...(checker ? { left_out_near: [...new Set(list.doubts.flatMap((d) => (d.code === 'number_left_out' ? [d.date] : [])))].sort() } : {}),
+      ...(checker
+        ? {
+            left_out_near: [...new Set(list.doubts.flatMap((d) => (d.code === 'number_left_out' ? [d.date] : [])))].sort(),
+            numbers_other_side: list.doubts.some((d) => d.code === 'number_other_side'),
+          }
+        : {}),
       send_back_reason: list.sendBackReason,
     };
   }

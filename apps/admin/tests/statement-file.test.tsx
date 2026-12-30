@@ -60,6 +60,7 @@ const list = (over: Partial<TranscriptionResponse> = {}): TranscriptionResponse 
   lines: [{ ...LINES[0]!, doubts: [], matches_a_member: true, amount_differs: false }, { ...LINES[1]!, doubts: ['number_missing'], matches_a_member: false, amount_differs: false }],
   left_out_near: [], send_back_reason: null, ...over,
 });
+const OTHER_SIDE = 'Many payment numbers may stand on the wrong payment. Check in the bank’s file whether the text of a payment stands above its line or below it.';
 const refusal = (code: string, status = 409) => new ApiError(status, code, 'RAW MESSAGE');
 const stepUp = () => refusal('auth.step_up_required', 403);
 
@@ -356,6 +357,24 @@ describe('adding a list (AC3, AC4)', () => {
     expect(body(1).transcription_id).not.toBe(body(0).transcription_id); // other content
   });
 
+  it('⭐ the numbers may stand on the wrong payments (7.28): said first, without a row, however many other findings there are', async () => {
+    const twice = Array.from({ length: 205 }, () => ({ code: 'number_twice' as const, line: 0, date: '2026-12-02' }));
+    api.sendStatementList
+      .mockResolvedValueOnce({ outcome: 'doubts', doubts: [...twice.slice(0, 2), { code: 'number_left_out', line: null, date: '2026-12-02' }, { code: 'number_other_side', line: null, date: '2026-12-02' }] })
+      .mockResolvedValueOnce({ outcome: 'doubts', doubts: [...twice, { code: 'number_other_side', line: null, date: '2026-12-02' }] });
+    mount();
+    await sendList();
+    const items = (): string[] => within(screen.getByTestId('list-doubts')).getAllByRole('listitem').map((li) => li.textContent!);
+    await screen.findByTestId('list-doubts');
+    expect(items()).toEqual([
+      OTHER_SIDE, 'Row 1: this payment number is on more than one line.', 'Row 1: this payment number is on more than one line.', 'A payment number may be missing or on the wrong line near 2 Dec 2026.',
+    ]);
+    await sendList(`${TWO}\n`);
+    await waitFor(() => expect(items()).toHaveLength(201));
+    expect(items()[0]).toBe(OTHER_SIDE);
+    expect(screen.getByTestId('hand-list-second-person')).toBeTruthy();
+  });
+
   it('⭐ -694 — asked about a file that stops before the last day: the same list sent again says "as it is"; a changed one does not', async () => {
     api.sendStatementList.mockResolvedValue({ outcome: 'stops_early', last_line: '2026-12-13', last_day: '2026-12-15' });
     mount();
@@ -495,6 +514,33 @@ describe('the second person (AC5)', () => {
     expect(screen.queryByTestId('check-lines')).toBeNull();
     click('check-all');
     expect(text('check-lines')).toContain('A member entered this number.');
+  });
+
+  it('⭐ the numbers may stand on the wrong payments (7.28): the sentence first, the whole list open, and no button that does nothing', async () => {
+    await toCheck({ numbers_other_side: true, lines: LINES.map((l) => ({ ...l, doubts: [], matches_a_member: false, amount_differs: false })) });
+    expect(text('check-other-side')).toBe(OTHER_SIDE);
+    expect(within(screen.getByTestId('check-lines')).getAllByRole('row')).toHaveLength(3);
+    expect(text('check-lines')).not.toContain('Many payment numbers'); // ⛔ never beside a line
+    expect([screen.queryByTestId('check-all'), screen.queryByTestId('check-marked')]).toEqual([null, null]);
+    expect(screen.getByTestId('check-accept')).toBeTruthy();
+  });
+
+  it('with other doubts too (7.28): the sentence, the days, the marked lines, then the whole list', async () => {
+    await toCheck({ numbers_other_side: true, left_out_near: ['2026-12-03'] });
+    const order = ['check-other-side', 'check-near', 'check-marked', 'check-lines'].map((id) => screen.getByTestId(id));
+    for (const [i, el] of order.slice(1).entries()) expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId('check-all')).toBeNull();
+  });
+
+  it('no such doubt (7.28): the list folded and the button there; ⛔ whoever may not check never reads the sentence', async () => {
+    await toCheck({ numbers_other_side: false });
+    expect(screen.queryByTestId('check-other-side')).toBeNull();
+    expect(screen.queryByTestId('check-lines')).toBeNull();
+    click('check-all');
+    expect(screen.getByTestId('check-lines')).toBeTruthy();
+    cleanup();
+    await toCheck({ may_check: false, lines: LINES, left_out_near: undefined, numbers_other_side: undefined });
+    expect(screen.queryByTestId('check-other-side')).toBeNull();
   });
 
   it('an amount that is not the drive’s is marked as well', async () => {

@@ -56,11 +56,14 @@ function Lines({ items, testId }: { items: readonly string[]; testId: string }):
 function Findings({ finding, sent }: { finding: Exclude<Finding, { outcome: 'stops_early' }>; sent: readonly ReadLine[] }): ReactElement {
   const rowOf = (place: number): string => String(sent[place]?.row ?? place + 1);
   if (finding.outcome === 'doubts') {
+    // ⭐ What is about the whole list comes first: last, as it is sent, a long list would cut it off.
+    const isWhole = (d: (typeof finding.doubts)[number]): boolean => d.code === 'number_other_side';
+    const doubts = [...finding.doubts.filter(isWhole), ...finding.doubts.filter((d) => !isWhole(d))];
     return (
       <>
         <Lines
           testId="list-doubts"
-          items={finding.doubts.map((d) =>
+          items={doubts.map((d) =>
             d.line === null ? fill(t.doubt[d.code], { date: dayOnly(d.date) }) : fill(t.doubtRow, { row: rowOf(d.line), text: fill(t.doubt[d.code], { date: dayOnly(d.date) }) }),
           )}
         />

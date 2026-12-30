@@ -8,7 +8,7 @@
 // a text that repeats the number of its line's own reference column shows it. Without that, a file with a number off its line is not read.
 
 import { rowsWithoutHeadings } from './pdf-without-headings.js';
-import { cellText, parseDate, parseMoney, type TableRow } from './cells.js';
+import { cellText, parseDate, parseMoney, type SideText, type TableRow } from './cells.js';
 import { columnsOfRow, type Columns } from './columns.js';
 import { findPaymentNumber, holdsPaymentNumber, inReferences, numbersIn, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 
@@ -255,8 +255,10 @@ export interface RowWithText {
 /**
  * Give every payment the text between the payment before it and the payment after it, its own included, in the order it is printed (Story 7.17,
  * AC4). ⛔ This says what stands NEAR a payment, never what is its own: only a person's list may use it, and `readStatementFile` never does.
+ *
+ * `narrations`: how many of the text columns, the first ones, are narration; the others are references. It is asked for `sides` alone (Story 7.28).
  */
-export function withNear(rows: readonly RowWithText[]): TableRow[] {
+export function withNear(rows: readonly RowWithText[], narrations: number): TableRow[] {
   const before: RowWithText[][] = []; // the lines above each payment, back to the one before
   let run: RowWithText[] = [];
   for (const item of rows) {
@@ -271,10 +273,14 @@ export function withNear(rows: readonly RowWithText[]): TableRow[] {
   let at = 0;
   return rows.map((item) => {
     if (!item.isPayment) return item.row;
-    const around = [...before[at]!, item, ...before[at + 1]!];
+    const [above, below] = [before[at]!, before[at + 1]!];
     at += 1;
-    const texts = item.text!.map((_, c) => around.map((l) => l.text![c]!).filter((t) => t !== '').join('\n'));
-    return { ...item.row, near: texts.join('\n \n') };
+    const textsOf = (lines: readonly RowWithText[]): string[] => item.text!.map((_, c) => lines.map((l) => l.text![c]!).filter((t) => t !== '').join('\n'));
+    const side = (lines: readonly RowWithText[]): SideText => {
+      const texts = textsOf(lines);
+      return { narration: texts.slice(0, narrations).filter((t) => t !== '').join(' '), references: texts.slice(narrations) };
+    };
+    return { ...item.row, near: textsOf([...above, item, ...below]).join('\n \n'), sides: { above: side([...above, item]), below: side([item, ...below]) } };
   });
 }
 
@@ -536,7 +542,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
       const own = [...item.beside, item.line].sort((a, b) => b.y - a.y);
       return { row: { cells: item.line.cells.map((cell, i) => (textColumns.includes(i) ? joinedIn([i], own) : cell)) }, isPayment: true, text: texts(own) };
     });
-    return { ok: true, rows: [...rows, ...withNear(placedRows)] };
+    return { ok: true, rows: [...rows, ...withNear(placedRows, 1)] };
   }
   for (const item of items) {
     if (!('line' in item)) {

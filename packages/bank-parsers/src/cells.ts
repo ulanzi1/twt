@@ -14,6 +14,17 @@ export type Cell = string | number | { readonly date: string };
 export interface TableRow {
   readonly cells: readonly Cell[];
   readonly near?: string;
+  /** Only for the check of a list: what {@link near} would say if every text of the file stood above its payment, or below it (Story 7.28). */
+  readonly sides?: Readonly<Record<Side, SideText>>;
+}
+
+/** On which side of a payment's own line its text stands. */
+export type Side = 'above' | 'below';
+/** A payment's own text joined with ALL the text on one side of it, in the order it is printed. */
+export interface SideText {
+  readonly narration: string;
+  /** Each reference column by itself. */
+  readonly references: readonly string[];
 }
 
 /** The cell as text, the same on every machine and every day: a saved line's id is made from it. */

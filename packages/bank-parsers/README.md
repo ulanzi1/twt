@@ -89,6 +89,34 @@ For a file that `readStatementFile` could not prove, a program on an office comp
   files (`2026-12-27-689`); `tests/unchanged.test.ts` pins its answers.
 - **⛔ `number_left_out` never says which number, nor that a member entered it.**
 
+### A list made with the wrong side (Story 7.28, `2026-12-30-739`)
+
+Some banks print a payment's text, its number with it, above the payment's line; others below it. A list made with the wrong side gives nearly every such payment its neighbour's
+number, and a neighbour's number does stand "next to it". So there is one more doubt, `number_other_side`, about the whole list (`line: null`):
+
+1. The list is paired off twice, as if every text of the file stood above its payment, and as if below. The side with more pairs is the side the list took. As many on both: no doubt.
+   Payments of one day and one amount are one group: a neighbour's number inside it does no harm, and is no sign.
+2. `paymentsWithoutNumber` counts, for each side, the payments of the whole file (money out too) that name UPI, IMPS, NEFT or RTGS and show no number. More on the list's side than on
+   the other: the doubt. ⛔ No threshold and no percentage.
+3. Two conditions, without which a RIGHT list is doubted and its wrong twin passes: **a bank's own charge is not counted** (money out that says CHARGE, CHG, FEE, GST or COMM: it names a
+   channel and never has a number), and **the first and the last payment count only when their own line names the channel** (outside them stands the file's head, or its legend).
+
+**⚠ A second line of defence, ⛔ a proof.** On BigDev's samples no right list was doubted, neither whole nor in any run of 10 to 120 payments cut from them, and the three whole lists of the wrong
+side were. But of the runs whose wrong-side list holds a wrong number, this many showed nothing:
+
+| Payments in the run | 10 | 20 | 40 | 80 | 120 |
+|---|---|---|---|---|---|
+| Axis (text above) | 80 of 110 | 76 of 116 | 55 of 96 | 15 of 56 | 0 of 16 |
+| ICICI (below) | 76 of 362 | 7 of 397 | 0 of 392 | 0 of 352 | 0 of 312 |
+| Canara (below) | 1 of 10 | 1 of 20 | 0 of 22 | 0 of 22 | 0 of 22 |
+
+**Why Axis is weak:** the sign lives in payments that name the channel on their OWN line and whose number stands off it. Of Axis's payments without a number on their line few do, of ICICI's nearly all.
+A bank that prints the channel only in the text that wraps passes mostly unseen.
+
+- **⛔ The sign never chooses a side,** for the reader or for a person (`2026-12-27-689`). The answer, the log and the audit line say no number, no count and no side.
+- **A few numbers from the other side, or numbers that are only lost, are no doubt of this kind** (`-739`, DL1 and DL2).
+- A change to this rule is tried on the made-up lines of `tests/check-list.test.ts` too: the samples hold no one-line charge.
+
 ## Libraries (pinned exactly; ADR-0033)
 
 `pdfjs-dist` · `@e965/xlsx` (SheetJS 0.20.3: npm's own `xlsx` stops at 0.18.5, with two known holes) · `officecrypto-tool` · `csv-parse`.

@@ -33,8 +33,9 @@ export const TRANSCRIPTION_WAITS = ['not_proved', 'numbers', 'days', 'always'] a
 export const TranscriptionWait = z.enum(TRANSCRIPTION_WAITS);
 export type TranscriptionWait = z.output<typeof TranscriptionWait>;
 
-/** What the system is not sure of. For `number_left_out` the person reads only that a number may be missing near that day (⛔ which, or why it is known). */
-export const LIST_DOUBTS = ['number_not_beside', 'number_differs', 'number_missing', 'number_left_out', 'number_twice'] as const;
+/** What the system is not sure of. For `number_left_out` the person reads only that a number may be missing near that day (⛔ which, or why it is known).
+ * `number_other_side`: many numbers may stand on a neighbour's payment (Story 7.28); ⛔ how many, or on which side the text stands. */
+export const LIST_DOUBTS = ['number_not_beside', 'number_differs', 'number_missing', 'number_left_out', 'number_twice', 'number_other_side'] as const;
 export const ListDoubt = z.enum(LIST_DOUBTS);
 export type ListDoubt = z.output<typeof ListDoubt>;
 
@@ -99,7 +100,7 @@ export const SendStatementListRequest = z
   .strict();
 export type SendStatementListRequest = z.output<typeof SendStatementListRequest>;
 
-const Doubt = z.object({ code: ListDoubt, /** Its place among the lines sent, from 0; `null` for `number_left_out`. */ line: z.number().int().nonnegative().nullable(), date: Day }).strict();
+const Doubt = z.object({ code: ListDoubt, /** Its place among the lines sent, from 0; `null` for `number_left_out` and `number_other_side`. */ line: z.number().int().nonnegative().nullable(), date: Day }).strict();
 
 /** A 200 whatever the check says, as the upload's answer is. Only `accepted` and `waiting` saved anything. */
 export const SendStatementListResponse = z.discriminatedUnion('outcome', [
@@ -156,6 +157,8 @@ export const TranscriptionResponse = z
     lines: z.array(TranscriptionLine).nullable(),
     /** For `submitted`, days beside which a payment number may be missing. Absent for whoever may not check. */
     left_out_near: z.array(Day).optional(),
+    /** The numbers may all stand on the wrong payments: about the whole list, so it is on no line. Absent for whoever may not check (Story 7.28). */
+    numbers_other_side: z.boolean().optional(),
     send_back_reason: TranscriptionSendBackReason.nullable(),
   })
   .strict();

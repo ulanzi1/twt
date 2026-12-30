@@ -6,12 +6,15 @@
 // not catch a number taken from the neighbour (in three of BigDev's PDFs up to two deposits in three have another payment's number beside them); a
 // number that a MEMBER entered, printed in the file and missing from the list, does.
 //
+// Nor does it catch a list whose numbers ALL come from the neighbour, because its maker took the text on the wrong side. The file itself shows a sign of
+// that (Story 7.28; `2026-12-30-739`): {@link paymentsWithoutNumber}. ⚠ A second line of defence, ⛔ a proof: the README says how often it sees nothing.
+//
 // ⛔ Nothing here may help `readStatementFile` to read more files: nobody but a person says whose number it is (`2026-12-27-689`).
 
 import { schema } from '@twt/domain';
 
-import { cellText } from './cells.js';
-import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber } from './payment-number.js';
+import { cellText, type Side } from './cells.js';
+import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber, saysChannel } from './payment-number.js';
 import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
 import { StatementReaderBusyError } from './open-file.js';
 import { openStatement, rowsOfFile, withinTime } from './read-file.js';
@@ -25,9 +28,10 @@ export interface ListedDeposit {
   readonly number: string | null;
 }
 
-/** In the order a person is told. ⛔ `number_left_out` never says which number, nor that a member entered it. */
+/** In the order a person is told. ⛔ `number_left_out` never says which number, nor that a member entered it; `number_other_side` no number, count or side. */
 export const LIST_DOUBTS = schema.TRANSCRIPTION_DOUBTS;
-/** `line`: its place in the list, from 0. For `number_left_out` it is the line that stands for the deposit beside which the number is printed. */
+/** `line`: its place in the list, from 0. For `number_left_out` it is the line that stands for the deposit beside which the number is printed.
+ * `number_other_side` is about the whole list: it has none, and its `date` is that of the list's first line. */
 export interface ListDoubt {
   readonly code: (typeof LIST_DOUBTS)[number];
   readonly line: number | null;
@@ -73,6 +77,9 @@ interface Deposit {
   readonly own: ReadonlySet<string>;
   /** The numbers it may take: the one after a channel word on its line; else those on its own line; only a deposit that prints none, one next to it. */
   readonly reach: ReadonlySet<string>;
+  /** What it could take if every text of the file stood on this one side. A deposit whose own line binds it takes the same on both. */
+  readonly above: ReadonlySet<string>;
+  readonly below: ReadonlySet<string>;
 }
 
 /**
@@ -113,7 +120,38 @@ function depositOf(line: Line, columns: Columns): Deposit {
   const stated = new Set(cells.flatMap((cell) => [...numbersAfterChannel(cell)]));
   // ⛔ A line that shows only a mobile number binds nothing: the payment's number may stand on the next row. In a reference column it does.
   const binds = hasOwn && (inReferences(references, all)?.kind === 'found' || [...own].some((n) => !isMobile(n)));
-  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach: stated.size > 0 ? stated : binds ? own : printed };
+  const reach = stated.size > 0 ? stated : binds ? own : printed;
+  const { sides } = line.row;
+  const on = (side: Side): ReadonlySet<string> =>
+    reach !== printed || sides === undefined ? reach : new Set([...own, ...numbersAround([sides[side].narration, ...sides[side].references].join('\n \n'))]);
+  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach, above: on('above'), below: on('below') };
+}
+
+/** What a bank's own charge says (glued too: `NEFTCHG`). The short ones only as words: a name may hold them. */
+const CHARGE = /CHARGE|CHRG|CHG|(?<![A-Za-z])(?:FEES?|GST|COMM(?:ISSION)?)(?![A-Za-z])/i;
+
+/**
+ * If every text of the file stood on this side: how many of its payments, money out too, name UPI, IMPS, NEFT or RTGS and show no number? On the side
+ * where the texts really stand it is next to none. ⛔ A sign that a list took the other side, never a way to choose one (`2026-12-27-689`).
+ *
+ * Two things would count on the RIGHT side only, and are left out (Story 7.28, F10): a bank's charge, which names a channel and has no number (money OUT
+ * only: a member's remark may say "fee"); and what stands outside the first and the last payment, the file's head or its legend.
+ */
+export function paymentsWithoutNumber(proved: readonly Line[], columns: Columns, side: Side, inTime: () => void = () => undefined): number {
+  let count = 0;
+  proved.forEach((line, i) => {
+    if (i % 64 === 0) inTime();
+    const text = line.row.sides?.[side];
+    if (text === undefined) return;
+    const cells = line.row.cells.map(cellText);
+    const own = cells.join(' ');
+    const all = [own, text.narration, ...text.references].join(' ');
+    const isAtEnd = i === 0 || i === proved.length - 1;
+    if (!saysChannel(isAtEnd ? own : all) || (line.change < 0 && CHARGE.test(own))) return;
+    const isNone = (references: readonly string[], narration: string, said: string): boolean => findPaymentNumber(references, narration, said).kind === 'none';
+    if (isNone(columns.reference.map((c) => cells[c]!), textIn(line.row, columns.narration), own) && isNone(text.references, text.narration, all)) count += 1;
+  });
+  return count;
 }
 
 function addTo(groups: Map<string, number[]>, key: string, i: number): void {
@@ -193,6 +231,18 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
   });
   for (const ls of holders.values()) if (ls.length > 1) for (const l of ls) doubts.push({ code: 'number_twice', line: l, date: lines[l]!.date });
 
+  // (5) All the numbers may come from the wrong side: the side that fits the list better leaves more payments without a number than the other one.
+  // Not asked when every deposit's own line binds it: the two sides are then the same set.
+  if (deposits.some((d) => d.above !== d.below)) {
+    const pairsOn = (side: Side): number => [...printed].reduce((n, [key, ds]) => n + pairOff(ds, listed.get(key)!, deposits, lines, inTime, side).size, 0);
+    const [above, below] = [pairsOn('above'), pairsOn('below')];
+    if (above !== below) {
+      const [taken, other] = above > below ? (['above', 'below'] as const) : (['below', 'above'] as const);
+      const without = (side: Side): number => paymentsWithoutNumber(proved, columns, side, inTime);
+      if (without(taken) > without(other)) doubts.push({ code: 'number_other_side', line: null, date: lines[0]!.date });
+    }
+  }
+
   const days = proved.map((l) => l.date.iso).sort();
   doubts.sort((a, b) => (a.line ?? lines.length) - (b.line ?? lines.length) || LIST_DOUBTS.indexOf(a.code) - LIST_DOUBTS.indexOf(b.code));
   return { answer: { outcome: 'agrees', doubts, days: days.length === 0 ? null : { from: days[0]!, to: days[days.length - 1]! } } };
@@ -202,8 +252,12 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
  * The largest pairing of deposits and numbered lines in which each line's number is one its deposit may take ({@link Deposit.reach}). ⛔ Never "the
  * first that fits": it may take the only deposit that another line has. Deposits that print a number on their own line are paired first. ⛔ And the
  * search never moves a deposit onto a number out of its reach: a neighbour's number never stands for a deposit whose own line prints another.
+ *
+ * `by`: which of a deposit's sets of numbers it may take from.
  */
-function pairOff(ds: readonly number[], ls: readonly number[], deposits: readonly Deposit[], lines: readonly ListedDeposit[], inTime: () => void): Map<number, number> {
+function pairOff(
+  ds: readonly number[], ls: readonly number[], deposits: readonly Deposit[], lines: readonly ListedDeposit[], inTime: () => void, by: 'reach' | Side = 'reach',
+): Map<number, number> {
   const withNumber = new Map<string, number[]>();
   for (const l of ls) {
     const { number } = lines[l]!;
@@ -219,7 +273,7 @@ function pairOff(ds: readonly number[], ls: readonly number[], deposits: readonl
     const queue = [root];
     let free: number | null = null;
     for (let i = 0; i < queue.length && free === null; i += 1) {
-      for (const number of deposits[queue[i]!]!.reach) {
+      for (const number of deposits[queue[i]!]![by]) {
         if (asked.has(number)) continue;
         asked.add(number);
         for (const l of withNumber.get(number) ?? []) {

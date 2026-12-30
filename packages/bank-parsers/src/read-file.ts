@@ -119,6 +119,7 @@ function nearInTable(rows: readonly TableRow[]): readonly TableRow[] {
       if (isBlank(row)) joined = false;
       return { row, isPayment: false, text: joined && money.every((c) => parseMoney(row.cells[c]).kind === 'nil') ? text : null };
     }),
+    narration.length,
   );
 }
 

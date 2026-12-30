@@ -1,6 +1,7 @@
 // The second person, on the page of one statement — Story 7.17 (AC5; `2026-12-28-692`). They look only when the system is not sure, or cannot prove the file.
 //
 //   · What is in doubt stands FIRST: the marked lines, or the days. The rest is folded away.
+//   · Numbers that may all stand on the wrong payments mark no line: that is said first of all, and the whole list is open (Story 7.28).
 //   · A file that proves nothing: they count the deposits in the bank's file before a line is shown. The server holds the lines back until the count is right.
 //   · They accept, or send back with a fixed reason. ⛔ They never edit a line.
 //   · Whoever sent any list for this file sees its lines, and nothing about what members entered.
@@ -75,9 +76,17 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
   if (list.lines === null) return null;
   const lines = list.lines.map((l, i): Numbered => ({ ...l, place: i + 1 }));
   const marked = lines.filter(isMarked);
-  const isOpen = all || list.waits_for === 'not_proved' || !list.may_check;
+  const isOtherSide = list.may_check && list.numbers_other_side === true;
+  /** The whole list is open whatever is pressed: no button then. */
+  const isAlwaysOpen = list.waits_for === 'not_proved' || !list.may_check || isOtherSide;
+  const isOpen = all || isAlwaysOpen;
   return (
     <>
+      {isOtherSide ? (
+        <p className="font-medium" data-testid="check-other-side">
+          {doubtWords.number_other_side}
+        </p>
+      ) : null}
       {list.may_check && (list.left_out_near?.length ?? 0) > 0 ? (
         <p className="font-medium" data-testid="check-near">
           {fill(t.nearDays, { days: list.left_out_near!.map(dayOnly).join(', ') })}
@@ -94,7 +103,7 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
           {t.compareAll}
         </p>
       ) : null}
-      {list.may_check && list.waits_for !== 'not_proved' && lines.length > 0 ? (
+      {!isAlwaysOpen && lines.length > 0 ? (
         <button type="button" className="w-fit underline" aria-expanded={all} onClick={() => setAll(!all)} data-testid="check-all">
           {all ? t.hideRest : fill(lines.length === 1 ? t.showRestOne : t.showRest, { count: String(lines.length) })}
         </button>

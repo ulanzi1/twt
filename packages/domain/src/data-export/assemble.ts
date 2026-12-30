@@ -26,6 +26,7 @@
 //
 // ⭐ Story 13.6a — `field_worker_reach_checks` IS exported (`profile.json` `reachChecks`; `2026-12-29-722` Q4 A, AC12): the day and whether the Trust reached
 // the member. ⛔ The field worker, ⛔ the officer, ⛔ that the number was shown.
+// ⭐ Story 7.22 — `survey_responses` IS exported (`profile.json` `pollVotes`; `2026-12-30-730` DL10 A, AC14): what the member chose in each poll, and when.
 //
 // ── ⚠ DELIBERATELY NOT EXPORTED: the Story 10.10 moderation rationale ────────────────────────────
 // `member_moderation_actions.decision_note_ciphertext` is Tier-1 member-related PII, and this
@@ -106,6 +107,7 @@ import { getKnownPeopleForExport, type KnownPeopleExportRow } from '../member/kn
 import { getNomineeLinksForExport } from '../nominee/member-links.js';
 import { resolveMemberFacingDeceasedName } from '../notifications/pool-identity.js';
 import { members } from '../schema/members.js';
+import { surveyResponses, surveys } from '../schema/surveys.js';
 import { vyawasthaShulkReceipts } from '../schema/vyawastha_shulk_receipts.js';
 
 /** The KMS material the decrypt uses. The caller (the job) threads its `{ kms, kekRef }` here. */
@@ -328,6 +330,49 @@ export async function readMemberReachChecks(
     answer: r.status === 'open' ? 'not_yet' : r.status === 'withdrawn' ? 'taken_back' : r.outcome!,
     answeredOn: r.status === 'checked' ? r.checkedOn : null,
   }));
+}
+
+/** One vote of the member in a poll (Story 7.22). */
+export interface MemberPollVoteExport {
+  readonly votedOn: string;
+  readonly stopped: boolean;
+  readonly question: { readonly en: string; readonly hi: string } | null;
+  readonly choices: readonly { readonly en: string; readonly hi: string }[];
+}
+
+/**
+ * Story 7.22 (AC14; `2026-12-30-730` DL10 A) — every vote of this member, OLDEST first: the day, the question and what they chose. Of a poll that was STOPPED
+ * only the day (as the app: `polls` M10). ⚠ This is the ONE place that joins a member to their choice; ⛔ nobody else's vote, ⛔ the result, ⛔ who decided.
+ * Its own function so the jobs-login leg runs EXACTLY this read: the export runs as `twt_service`, whose Pariwars RLS does ⛔ separate — the filter names the
+ * Pariwar, in both tables (0272 grants it SELECT on them).
+ */
+export async function readMemberPollVotes(
+  client: Db,
+  input: { readonly pariwarId: PariwarId; readonly memberId: MemberId },
+): Promise<MemberPollVoteExport[]> {
+  const rows = await client
+    .select({
+      votedOn: sql<string>`(${surveyResponses.submittedAt} AT TIME ZONE 'Asia/Kolkata')::date::text`,
+      status: surveys.status,
+      questions: surveys.questions,
+      answers: surveyResponses.answers,
+    })
+    .from(surveyResponses)
+    .innerJoin(surveys, and(eq(surveys.pariwarId, surveyResponses.pariwarId), eq(surveys.surveyId, surveyResponses.surveyId)))
+    .where(and(eq(surveyResponses.pariwarId, input.pariwarId), eq(surveyResponses.memberId, input.memberId)))
+    .orderBy(asc(surveyResponses.submittedAt), asc(surveyResponses.surveyId));
+  return rows.map((r) => {
+    if (r.status === 'closed') return { votedOn: r.votedOn, stopped: true, question: null, choices: [] };
+    // One question since Story 7.22. ⚠ Only test databases hold a poll with more, or with a written answer.
+    const question = r.questions[0];
+    const chosen = r.answers.find((a) => a.question_id === question?.question_id)?.selected_option_ids ?? [];
+    return {
+      votedOn: r.votedOn,
+      stopped: false,
+      question: question === undefined ? null : { en: question.question_text, hi: question.question_text_hi },
+      choices: (question?.options ?? []).filter((o) => chosen.includes(o.option_id)).map((o) => ({ en: o.option_text, hi: o.option_text_hi })),
+    };
+  });
 }
 
 export async function assembleMemberExport(
@@ -750,6 +795,8 @@ export async function assembleMemberExportWithPolicy(
     inviteLink: await readMemberInviteLink(client, { pariwarId, memberId }),
     // Story 13.6a (AC12; `2026-12-29-722` Q4 A) — when a field worker said they could not reach the member, and whether the Trust did; ⛔ who.
     reachChecks: await readMemberReachChecks(client, { pariwarId, attributionIds: attributionRows.map((r) => r.attributionId) }),
+    // Story 7.22 (AC14; `2026-12-30-730` DL10 A) — the member's own votes; a stopped poll without its words.
+    pollVotes: await readMemberPollVotes(client, { pariwarId, memberId }),
     workplaceRequests: workplaceRequestRows.map((r) => ({
       district: r.district,
       typedName: r.typedName ?? null,

@@ -19,13 +19,12 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db.js';
 import type { PariwarId, SurveyDecisionId, SurveyId } from '../ids/index.js';
 import { readClockAfterLock } from '../pool/fixed-amount.js';
-import { holdsPariwarRole } from '../rbac-grants/holds-pariwar-role.js';
 import { type SurveyDecisionRow, surveyDecisions } from '../schema/survey_decisions.js';
 import type { SurveyRow } from '../schema/surveys.js';
 import { SurveyActRefusedError, SurveyStateError } from './errors.js';
 import { MAX_DECISION_TEXT } from './limits.js';
 import { countVotes, isReasonOwed, leadingOptionIds } from './votes.js';
-import { type SurveyTrusteeActInput, lockSurvey, requireSurveyTrustee } from './write.js';
+import { type SurveyTrusteeActInput, isSurveyTrustee, lockSurvey, requireSurveyTrustee } from './write.js';
 
 /** A sentence in both languages. */
 export interface BilingualSentence {
@@ -126,7 +125,7 @@ async function loadWaiting(db: Db, input: SurveyDecisionActInput): Promise<Surve
 export async function approveDecision(db: Db, input: SurveyDecisionActInput): Promise<SurveyDecisionRow> {
   const decision = await loadWaiting(db, input);
   if (decision.enteredByActorId === input.actorId) throw new SurveyActRefusedError('survey.decision_same_person', input.surveyId);
-  if (!(await holdsPariwarRole(db, decision.enteredByActorId, input.pariwarId, 'trustee_panel'))) {
+  if (!(await isSurveyTrustee(db, input.pariwarId, decision.enteredByActorId))) {
     throw new SurveyActRefusedError('survey.first_trustee_left', input.surveyId);
   }
   const at = await readClockAfterLock(db);

@@ -20,6 +20,8 @@ export { SURVEY_DISPLAY_STATES, type SurveyDisplayState };
 /** The minimum a DTO must carry for its display state to be derived. ISO-8601 strings on the wire. */
 export interface SurveyWindowShape {
   status: SurveyStatus;
+  /** Set while a draft waits for a trustee (Story 7.22). */
+  submitted_at: string | null;
   valid_from: string;
   valid_until: string;
 }
@@ -29,7 +31,7 @@ export interface SurveyWindowShape {
  *
  * `closed` and `draft` win over the clock — a closed survey is closed whether or not its window ran
  * out, and an unpublished draft whose window has passed is still a draft, because its author has not
- * asked anything yet. Only a `published` row consults the clock:
+ * asked anything yet. A draft that was sent and not yet answered is `waiting`. Only a `published` row consults the clock:
  *
  *   · `now <  valid_from`                     → `scheduled`
  *   · `valid_from <= now < valid_until`       → `open`
@@ -40,7 +42,7 @@ export interface SurveyWindowShape {
  */
 export function deriveSurveyDisplayState(row: SurveyWindowShape, now: Date): SurveyDisplayState {
   if (row.status === 'closed') return 'closed';
-  if (row.status === 'draft') return 'draft';
+  if (row.status === 'draft') return row.submitted_at === null ? 'draft' : 'waiting';
   const t = now.getTime();
   if (t < Date.parse(row.valid_from)) return 'scheduled';
   if (t < Date.parse(row.valid_until)) return 'open';

@@ -9,15 +9,10 @@
 // request path carries ADMIN-identity keys. A fan-out here would need member key material in the
 // admin process.
 //
-// ⭐ SIMPLER THAN THE NEWS ENQUEUER, and the difference is worth stating: NEWS_PUBLISH carries a
-// `mode` discriminator and a DELAYED (`startAfter`) form because a news post has a scheduled-publish
-// TRANSITION. A survey has none — publishing with a future `valid_from` leaves the row `published`
-// and simply reading as `scheduled` until the clock passes, because the window is a pure read-time
-// derivation with no sweep (AC2). So there is exactly one trigger, one job shape, and no mode-scoped
-// singleton-key collision to design around.
+// ⭐ ONE trigger, one job shape (⛔ no `mode`, unlike NEWS_PUBLISH: a survey has no scheduled-publish TRANSITION). Since Story 7.22 the job STARTS AFTER the instant
+// the poll opens: sent at the approval, it told members of a poll they could not find yet. pg-boss keeps a delayed job from its start, so a far date is safe.
 //
-// `singletonKey = <surveyId>` dedups a re-enqueue from a double-clicked Publish. Redelivery safety
-// comes from the WORKER's per-member idempotency claims, not from this key.
+// `singletonKey = <surveyId>` dedups a re-enqueue. Redelivery safety comes from the WORKER's per-member idempotency claims, not from this key.
 
 import {
   createQueueClient,
@@ -50,7 +45,7 @@ export async function createPgBossSurveyPublishEnqueuer(connectionString: string
           traceId: input.traceId,
           payload: { surveyId: input.surveyId },
         } satisfies JobEnvelope<SurveyPublishJobPayload>,
-        { singletonKey: input.surveyId },
+        { singletonKey: input.surveyId, startAfter: input.startAfter },
       );
     },
     async close(): Promise<void> {

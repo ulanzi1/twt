@@ -19,10 +19,10 @@ export type SurveyStatus = z.output<typeof SurveyStatus>;
 
 /**
  * The DERIVED display state (AC2) — a derivation over `status` + the window at a given `now`, NEVER a
- * stored column. Carried on the admin DTO so the console renders and filters on the same five states
+ * stored column. Carried on the admin DTO so the console renders and filters on the same six states
  * the domain derives, without re-implementing the boundary conventions client-side.
  */
-export const SURVEY_DISPLAY_STATES = ['draft', 'scheduled', 'open', 'expired', 'closed'] as const;
+export const SURVEY_DISPLAY_STATES = ['draft', 'waiting', 'scheduled', 'open', 'expired', 'closed'] as const;
 export const SurveyDisplayState = z.enum(SURVEY_DISPLAY_STATES);
 export type SurveyDisplayState = z.output<typeof SurveyDisplayState>;
 
@@ -50,10 +50,11 @@ export type SurveyAudienceScope = z.output<typeof SurveyAudienceScope>;
  *
  * ⚠ Pinned to the domain list by an ORDER-SENSITIVE `toEqual` sync-guard: both must change in the
  * SAME POSITION or the guard fails on ordering.
+ * ⚠ `state` left with Story 7.22: a poll asks EVERY member who has joined (`2026-12-27-674` S4, `-675`).
  * ⚠ ⭐ NOTE THE ABSENCE OF `'public'` — `BANNER_TARGETABLE_AUDIENCE_SCOPES` contains it and this must
  * not. That is the LBD-7 inversion surfacing in the console.
  */
-export const SURVEY_TARGETABLE_AUDIENCE_SCOPES: readonly SurveyAudienceScope[] = ['members-all', 'state'];
+export const SURVEY_TARGETABLE_AUDIENCE_SCOPES: readonly SurveyAudienceScope[] = ['members-all'];
 
 /**
  * The BOUNDED question vocabulary (LBD-4). EXACTLY THREE TYPES.
@@ -73,9 +74,38 @@ export type SurveyQuestionType = z.output<typeof SurveyQuestionType>;
 // validator is what produces the TYPED 422 NAMING the violated bound (AC3) — Zod refusal is the
 // coarse floor, the domain error is the actionable one.
 
+/** What can be WRITTEN: one question (Story 7.22, `2026-12-30-730` DL1). */
+export const MAX_QUESTIONS_PER_POLL = 1;
+/** What a STORED poll can hold: one from before Story 7.22 may have several. */
 export const MAX_QUESTIONS_PER_SURVEY = 20;
 export const MAX_OPTIONS_PER_QUESTION = 10;
 export const MIN_OPTIONS_PER_CHOICE_QUESTION = 2;
 export const MAX_QUESTION_TEXT = 300;
 export const MAX_OPTION_TEXT = 120;
 export const MAX_FREE_TEXT_ANSWER = 1000;
+/** The line under one choice that says what it would mean (Story 7.22). */
+export const MAX_OPTION_MEANING = 200;
+/** A decision in the trustees' own words, and a reason, per language (Story 7.22). */
+export const MAX_DECISION_TEXT = 300;
+/** Why a poll was sent back, or stopped (staff only; Story 7.22). */
+export const MAX_SURVEY_NOTE = 500;
+
+// ── Story 7.22 ─────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What ONE member sees of one poll. The table is in the domain (`surveys/read.ts`); a poll they may see nothing of is absent from the list and
+ * a 404 by itself, so there is no value for it.
+ */
+export const MEMBER_POLL_VIEWS = ['to_vote', 'voted', 'ended', 'decided_voted', 'decided', 'stopped'] as const;
+export const MemberPollView = z.enum(MEMBER_POLL_VIEWS);
+export type MemberPollView = z.output<typeof MemberPollView>;
+
+/** `most_votes`: every decided choice is one with the most votes. `plain`: everything else, also when nobody voted. ⛔ The app does not work it out. */
+export const SURVEY_DECISION_HEADINGS = ['most_votes', 'plain'] as const;
+export const SurveyDecisionHeading = z.enum(SURVEY_DECISION_HEADINGS);
+export type SurveyDecisionHeading = z.output<typeof SurveyDecisionHeading>;
+
+/** What waits for a trustee: a poll to approve · one that has ended · another trustee's decision. */
+export const SURVEY_WAITING_KINDS = ['approve', 'decide', 'approve_decision'] as const;
+export const SurveyWaitingKind = z.enum(SURVEY_WAITING_KINDS);
+export type SurveyWaitingKind = z.output<typeof SurveyWaitingKind>;

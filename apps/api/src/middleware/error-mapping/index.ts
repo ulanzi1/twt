@@ -22,10 +22,11 @@ import {
   BannerPopupMustBeDismissibleError,
   BannerStateError,
   BannerWindowInvalidError,
+  SurveyActRefusedError,
+  type SurveyActRefusal,
   SurveyAlreadyRespondedError,
   SurveyAnswerInvalidError,
   SurveyAudienceUnsupportedError,
-  SurveyAudienceValueRequiredError,
   SurveyBilingualRequiredError,
   SurveyFrozenFieldError,
   SurveyNotFoundError,
@@ -143,6 +144,13 @@ function envelope(code: string, message: string, requestId: string, details?: un
     },
   };
 }
+
+/** The refusals of a trustee's act that are ⛔ not a conflict with the poll's state (Story 7.22). Every other one is a 409. */
+const SURVEY_ACT_STATUS: Partial<Record<SurveyActRefusal, 403 | 422>> = {
+  'survey.not_trustee': 403,
+  'survey.decision_invalid': 422,
+  'survey.note_required': 422,
+};
 
 /**
  * The Fastify error handler. Bound to the app in `buildServer`. `request.requestContext`
@@ -322,11 +330,9 @@ export function errorMappingHandler(
   //                                       member, and submission is final). ⚠ DISTINCT from an
   //                                       `Idempotency-Key` replay, which is not an error at all and
   //                                       returns the original 201.
-  //   SurveyWindowInvalidError          → 422 survey.window_invalid (valid_until <= valid_from, OR a
-  //                                       SHORTENED valid_until on a published survey — the message
-  //                                       points at `close`, the transition that exists for it)
+  //   SurveyWindowInvalidError          → 422 survey.window_invalid (valid_until <= valid_from)
   //   SurveyBilingualRequiredError      → 422 survey.bilingual_required (all four copy fields are
-  //                                       required at publish, FR-68)
+  //                                       required to send a poll for approval, FR-68)
   //   SurveyQuestionnaireInvalidError   → 422 survey.questionnaire_invalid (a closed-vocabulary
   //                                       violation NAMING the offending question_id and the bound)
   //   SurveyAnswerInvalidError          → 422 survey.answer_invalid (likewise for one member's
@@ -335,8 +341,9 @@ export function errorMappingHandler(
   //   SurveyAudienceUnsupportedError    → 422 survey.audience_unsupported (`public`/`role`/`cohort`
   //                                       can never resolve to a survey audience — ⚠ `public` is
   //                                       rejected here and ALLOWED for banners, deliberately: LBD-7)
-  //   SurveyAudienceValueRequiredError  → 422 survey.audience_value_required (`state` with no value)
-  // ⚠ The tone-review DENY path (publish by the author, or publish without a sign-off) is NOT here:
+  //   SurveyActRefusedError             → SURVEY_ACT_STATUS (Story 7.22): 403 without the trustee grant, 422 for a decision or a note
+  //                                       that is not one, otherwise 409 — the poll's own state says no.
+  // ⚠ The tone-review DENY path (approval by the creator) is NOT here:
   // it reuses the shipped ToneReviewRequiredError → 409, mapped below.
   if (error instanceof SurveyNotFoundError) {
     void reply.status(404).send(error.toErrorResponse(requestId));
@@ -374,8 +381,8 @@ export function errorMappingHandler(
     void reply.status(422).send(error.toErrorResponse(requestId));
     return;
   }
-  if (error instanceof SurveyAudienceValueRequiredError) {
-    void reply.status(422).send(error.toErrorResponse(requestId));
+  if (error instanceof SurveyActRefusedError) {
+    void reply.status(SURVEY_ACT_STATUS[error.code] ?? 409).send(error.toErrorResponse(requestId));
     return;
   }
 

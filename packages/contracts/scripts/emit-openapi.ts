@@ -4289,8 +4289,8 @@ registry.registerPath({
 });
 
 // ── Story 10.15 — surveys/polls (FR-58; the admin authoring + results surface + the MEMBER surface) ─
-// Six admin routes are `survey.manage`-gated at `dimension: 'pariwar'` (403 on a missing/inert
-// grant). The two MEMBER routes carry NO RBAC key at all — they are member-session-gated, the member
+// The admin routes are gated at `dimension: 'pariwar'` on `survey.manage` (writing) or `survey.approve` (a trustee's acts, Story 7.22: who may ACT is a
+// `trustee_panel` grant at that Pariwar, 403 `survey.not_trustee` without it). The three MEMBER routes carry NO RBAC key at all — they are member-session-gated, the member
 // JWT is the tenancy authority, and a `:pariwarId` mismatch is a 404 (never a 403, which would leak
 // that the resource exists). The response window is a pure READ-TIME window: there is no scheduler
 // and no open/expiry transition, so no route "opens" or "expires" a survey.
@@ -4303,11 +4303,17 @@ registry.registerPath({
 const {
   CreateSurveyRequest,
   UpdateSurveyRequest,
-  PublishSurveyRequest,
   CloseSurveyRequest,
+  ApproveSurveyRequest,
+  SendBackSurveyRequest,
+  StopSurveyRequest,
+  EnterSurveyDecisionRequest,
   SubmitSurveyResponseRequest,
   SurveyResponse: SurveyResponseDto,
+  SurveyDetailResponse,
   SurveyListResponse,
+  SurveysWaitingResponse,
+  MemberSurveyResponse,
   MemberSurveyListResponse,
   SubmitSurveyResponseResult,
   SurveyAggregateResponse,
@@ -4316,10 +4322,16 @@ const {
 
 const CreateSurveyRequestComponent = CreateSurveyRequest.openapi('CreateSurveyRequest');
 const UpdateSurveyRequestComponent = UpdateSurveyRequest.openapi('UpdateSurveyRequest');
-const PublishSurveyRequestComponent = PublishSurveyRequest.openapi('PublishSurveyRequest');
 const CloseSurveyRequestComponent = CloseSurveyRequest.openapi('CloseSurveyRequest');
 const SubmitSurveyResponseRequestComponent = SubmitSurveyResponseRequest.openapi('SubmitSurveyResponseRequest');
 const SurveyComponent = SurveyResponseDto.openapi('Survey');
+const ApproveSurveyRequestComponent = ApproveSurveyRequest.openapi('ApproveSurveyRequest');
+const SendBackSurveyRequestComponent = SendBackSurveyRequest.openapi('SendBackSurveyRequest');
+const StopSurveyRequestComponent = StopSurveyRequest.openapi('StopSurveyRequest');
+const EnterSurveyDecisionRequestComponent = EnterSurveyDecisionRequest.openapi('EnterSurveyDecisionRequest');
+const SurveyDetailComponent = SurveyDetailResponse.openapi('SurveyDetail');
+const SurveysWaitingComponent = SurveysWaitingResponse.openapi('SurveysWaiting');
+const MemberSurveyComponent = MemberSurveyResponse.openapi('MemberSurvey');
 const SurveyListComponent = SurveyListResponse.openapi('SurveyList');
 const MemberSurveyListComponent = MemberSurveyListResponse.openapi('MemberSurveyList');
 const SubmitSurveyResponseResultComponent = SubmitSurveyResponseResult.openapi('SubmitSurveyResponseResult');
@@ -4328,7 +4340,10 @@ const SurveyFreeTextListComponent = SurveyFreeTextListResponse.openapi('SurveyFr
 
 const surveyPariwarParams = z.object({ pariwarId: z.string().uuid() });
 const surveyIdParams = z.object({ pariwarId: z.string().uuid(), surveyId: z.string().uuid() });
+const surveyDecisionParams = surveyIdParams.extend({ decisionId: z.string().uuid() });
 const surveyForbidden = errorResponse('Not authorized (survey.manage) for this Pariwar');
+const surveyReadForbidden = errorResponse('Not authorized (survey.manage or survey.approve) for this Pariwar');
+const surveyTrusteeForbidden = errorResponse('Not authorized (survey.approve) for this Pariwar, or not a trustee of it (survey.not_trustee)');
 // The member survey list is a collection GET, so it declares a BOUNDED `limit` — the Story 1.14 AC-3
 // forced-pagination invariant (FR-91). `surveys` grows with tenant data, which is exactly the
 // unbounded-read hazard that invariant exists to prevent.
@@ -4348,7 +4363,7 @@ registry.registerPath({
   path: '/api/v1/p/{pariwarId}/surveys',
   summary: 'List the Pariwar\'s surveys (newest-first, paginated, derived-display-state filterable)',
   description:
-    'The `display_state` filter is a DERIVED state (draft | scheduled | open | expired | closed) ' +
+    'The `display_state` filter is a DERIVED state (draft | waiting | scheduled | open | expired | closed) ' +
     'computed from the stored status plus the valid_from/valid_until window against the server\'s ' +
     'clock — it is never a stored column. `valid_from` is inclusive and `valid_until` exclusive.',
   tags: surveyTags,
@@ -4356,7 +4371,7 @@ registry.registerPath({
   responses: {
     200: { description: 'The paginated survey list', content: jsonOf(SurveyListComponent) },
     401: errorResponse('Authentication required'),
-    403: surveyForbidden,
+    403: surveyReadForbidden,
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -4391,9 +4406,9 @@ registry.registerPath({
   tags: surveyTags,
   request: { params: surveyIdParams },
   responses: {
-    200: { description: 'The survey', content: jsonOf(SurveyComponent) },
+    200: { description: 'The survey', content: jsonOf(SurveyDetailComponent) },
     401: errorResponse('Authentication required'),
-    403: surveyForbidden,
+    403: surveyReadForbidden,
     404: errorResponse('Survey not found'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
@@ -4401,16 +4416,10 @@ registry.registerPath({
 registry.registerPath({
   method: 'patch',
   path: '/api/v1/p/{pariwarId}/surveys/{surveyId}',
-  summary: 'Edit a survey (a published survey may only have its valid_until EXTENDED)',
+  summary: 'Edit a survey draft',
   description:
-    'On a DRAFT every field applies, re-validated. On a PUBLISHED survey the questionnaire, the ' +
-    'response_threshold, the audience and the copy are FROZEN — a request touching any of them is a ' +
-    '409 naming the frozen field. The reason is that a response is an answer TO A QUESTION: change ' +
-    'the question and every stored answer silently becomes an answer to something nobody asked. To ' +
-    'ask something different, close this survey and publish a new one. The ONLY permitted ' +
-    'post-publish mutation is EXTENDING valid_until; a shortening is a 422 pointing at `close`, ' +
-    'which is the transition that exists for stopping collection. A closed survey is terminal and ' +
-    'rejects every edit (409).',
+    'Every field applies, re-validated. Whoever changes a draft becomes one of its writers and cannot approve it. A poll that waits for a ' +
+    'trustee is taken back first; in an approved one nothing changes, not even its dates (409 survey.frozen_field, naming the fields).',
   tags: surveyTags,
   request: {
     params: surveyIdParams,
@@ -4422,58 +4431,85 @@ registry.registerPath({
     401: errorResponse('Authentication required'),
     403: surveyForbidden,
     404: errorResponse('Survey not found'),
-    409: errorResponse('The survey is closed (terminal); OR the edit touches a field frozen by publish (the error names it); OR the survey\'s status changed concurrently before this edit could be applied'),
-    422: errorResponse('An empty/inverted window, a SHORTENED valid_until on a published survey, an unusable audience scope, or a questionnaire violating a declared bound'),
+    409: errorResponse('The poll waits for a trustee or is closed (survey.invalid_state); OR it is approved (survey.frozen_field)'),
+    422: errorResponse('An empty/inverted window, an audience other than members-all, or a questionnaire violating a declared bound'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
+// ── Story 7.22 — a trustee approves every poll, and two trustees decide after it ──
+const surveyActs = [
+  { act: 'send', summary: 'Send a finished draft for a trustee\'s approval', trustee: false, body: null, refused422: 'Unfinished: copy, the question, or what a choice would mean is missing' },
+  { act: 'take-back', summary: 'Take back a poll that waits, to change it', trustee: false, body: null, refused422: null },
+  { act: 'approve', summary: 'A trustee who did not write it approves the poll they read', trustee: true, body: ApproveSurveyRequestComponent, refused422: null },
+  { act: 'send-back', summary: 'A trustee sends the poll back to its writer with a note', trustee: true, body: SendBackSurveyRequestComponent, refused422: 'A blank note' },
+  { act: 'stop', summary: 'A trustee stops an approved poll because of a mistake', trustee: true, body: StopSurveyRequestComponent, refused422: 'A blank note' },
+  { act: 'decisions', summary: 'After the end, a trustee enters what is decided', trustee: true, body: EnterSurveyDecisionRequestComponent, refused422: 'Not something that can be decided about this poll' },
+] as const;
+for (const a of surveyActs) {
+  registry.registerPath({
+    method: 'post',
+    path: `/api/v1/p/{pariwarId}/surveys/{surveyId}/${a.act}`,
+    summary: a.summary,
+    tags: surveyTags,
+    request: { params: surveyIdParams, ...(a.body === null ? {} : { body: { content: jsonOf(a.body), required: true } }) },
+    responses: {
+      200: { description: 'The survey after the act', content: jsonOf(SurveyComponent) },
+      401: errorResponse('Authentication required'),
+      403: a.trustee ? surveyTrusteeForbidden : surveyForbidden,
+      404: errorResponse('Survey not found'),
+      409: errorResponse('The page is out of date (survey.invalid_state), or this act is not possible now: the code says why'),
+      ...(a.refused422 === null ? {} : { 422: errorResponse(a.refused422) }),
+    },
+  } as Parameters<typeof registry.registerPath>[0]);
+}
+for (const [act, summary] of [
+  ['approve', 'A different trustee approves the decision; members see it from now on'],
+  ['withdraw', 'Any trustee withdraws a decision that waits'],
+] as const) {
+  registry.registerPath({
+    method: 'post',
+    path: `/api/v1/p/{pariwarId}/surveys/{surveyId}/decisions/{decisionId}/${act}`,
+    summary,
+    tags: surveyTags,
+    request: { params: surveyDecisionParams },
+    responses: {
+      200: { description: 'The survey after the act', content: jsonOf(SurveyComponent) },
+      401: errorResponse('Authentication required'),
+      403: surveyTrusteeForbidden,
+      404: errorResponse('Survey not found'),
+      409: errorResponse('The decision no longer waits (survey.invalid_state), or this trustee cannot approve it: the code says why'),
+    } as Parameters<typeof registry.registerPath>[0]['responses'],
+  });
+}
+
 registry.registerPath({
-  method: 'post',
-  path: '/api/v1/p/{pariwarId}/surveys/{surveyId}/publish',
-  summary: 'Publish a survey draft (draft → published)',
-  description:
-    'Publishing does NOT open the survey by itself — openness is the read-time window. A published ' +
-    'survey whose valid_from is in the future reads as `scheduled` and opens when the clock passes ' +
-    'it, with nothing running. Requires all four copy fields and at least one question (422 ' +
-    'otherwise) and a NON-AUTHOR tone-review sign-off: the publishing actor becomes the reviewer, so ' +
-    'the survey\'s own author cannot publish it (409). The sign-off\'s content hash covers the copy ' +
-    'AND the questionnaire, and since both are frozen from this moment it is a ONE-SHOT binding. ' +
-    'Publishing also enqueues a member notification fan-out; a fan-out failure never rolls back the ' +
-    'publish — the survey is published and the notification is retried.',
+  method: 'get',
+  path: '/api/v1/admin/surveys/waiting',
+  summary: 'What waits for this trustee, over their Pariwars (the lines on every console page)',
   tags: surveyTags,
-  request: {
-    params: surveyIdParams,
-    body: { content: jsonOf(PublishSurveyRequestComponent), required: false },
-  },
+  request: { query: z.object({ limit: z.number().int().min(1).max(500).optional() }) },
   responses: {
-    200: { description: 'The published survey', content: jsonOf(SurveyComponent) },
+    200: { description: 'One line per Pariwar and kind; empty for anyone who is no trustee', content: jsonOf(SurveysWaitingComponent) },
     401: errorResponse('Authentication required'),
-    403: surveyForbidden,
-    404: errorResponse('Survey not found'),
-    409: errorResponse('Illegal transition for the survey\'s current status; OR the tone-review gate denied (author is the publisher / no sign-off); OR the survey\'s status changed concurrently before publish could be applied'),
-    422: errorResponse('A copy field (title, body, title_hi, body_hi) is missing — Hindi and English are both required; OR the survey has no questions'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
 registry.registerPath({
   method: 'post',
   path: '/api/v1/p/{pariwarId}/surveys/{surveyId}/close',
-  summary: 'Close a survey (draft → closed as a discard, or published → closed to stop collecting)',
-  description:
-    'TERMINAL — there is no reopen, deliberately: reopening would resume collecting answers into an ' +
-    'aggregate an admin has already read and may have already quoted. To ask again, publish a new ' +
-    'survey. Closing does not delete responses; a closed survey\'s aggregate stays readable.',
+  summary: 'Discard a survey draft',
+  description: 'Terminal: there is no reopen. A poll that waits is taken back first; an approved one can only be stopped, by a trustee.',
   tags: surveyTags,
   request: {
     params: surveyIdParams,
     body: { content: jsonOf(CloseSurveyRequestComponent), required: false },
   },
   responses: {
-    200: { description: 'The closed survey', content: jsonOf(SurveyComponent) },
+    200: { description: 'The discarded draft', content: jsonOf(SurveyComponent) },
     401: errorResponse('Authentication required'),
     403: surveyForbidden,
     404: errorResponse('Survey not found'),
-    409: errorResponse('Illegal transition for the survey\'s current status; OR the survey\'s status changed concurrently before close could be applied'),
+    409: errorResponse('Not a draft (survey.invalid_state)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -4493,7 +4529,7 @@ registry.registerPath({
   responses: {
     200: { description: 'The aggregate', content: jsonOf(SurveyAggregateComponent) },
     401: errorResponse('Authentication required'),
-    403: surveyForbidden,
+    403: surveyReadForbidden,
     404: errorResponse('Survey not found'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
@@ -4530,19 +4566,32 @@ registry.registerPath({
 registry.registerPath({
   method: 'get',
   path: '/api/v1/p/{pariwarId}/member/surveys',
-  summary: 'The member\'s open, in-audience surveys',
+  summary: 'The member\'s polls: open ones first, then the newest',
   description:
-    'Returns every survey that is open at the server\'s clock and whose audience contains this ' +
-    'member, each carrying an `answered` flag. Surveys the member has ALREADY answered are returned ' +
-    'with `answered: true` rather than filtered out — a member who answered yesterday must see that ' +
-    'they did, not an empty list. Member-session-gated (no RBAC key); a `pariwarId` that does not ' +
-    'match the member\'s own JWT is a 404, not a 403.',
+    'Open polls, and ended, decided and stopped ones as far as this member may see them (`view`). No question, no result and no decision: those ' +
+    'are on the poll itself. Empty for somebody who has not joined.',
   tags: surveyTags,
   request: { params: surveyPariwarParams, query: memberSurveyListQuery },
   responses: {
-    200: { description: 'The member\'s open surveys', content: jsonOf(MemberSurveyListComponent) },
+    200: { description: 'The member\'s polls', content: jsonOf(MemberSurveyListComponent) },
     401: errorResponse('Authentication required (member session)'),
     404: errorResponse('The pariwarId does not match the member session'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/member/surveys/{surveyId}',
+  summary: 'One poll, as this member sees it',
+  description:
+    'The result (the number of votes and each choice\'s share) only after this member has voted; the trustees\' decision and its reason once it is ' +
+    'approved, also for a member who did not vote. Never what this member chose.',
+  tags: surveyTags,
+  request: { params: surveyIdParams },
+  responses: {
+    200: { description: 'The poll', content: jsonOf(MemberSurveyComponent) },
+    401: errorResponse('Authentication required'),
+    404: errorResponse('No such poll, or nothing of it that this member may see'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

@@ -329,18 +329,13 @@ export const QUEUE_NAMES = {
    */
   NEWS_PUBLISH: 'news.publish',
   /**
-   * Survey/Poll publish fan-out (Story 10.15, Task 6/10; AC8). The apps/api `publish` route enqueues
-   * this zero-delay AFTER it has transitioned the survey to `published` and the tx has committed;
-   * the apps/jobs worker resolves the audience through the SAME `isMemberInSurveyAudience` predicate
-   * the member read uses (one authority, not two), builds one `alert_published` Alert (⛔ NO new
-   * alert variant and no new event vocabulary — Decision LBD-8) and fans it out per member.
+   * Survey/Poll publish fan-out (Story 10.15, Task 6/10; AC8). When a trustee approves a poll (Story 7.22), apps/api enqueues this AFTER the COMMIT, with
+   * `startAfter` = the instant the poll opens; the apps/jobs worker resolves the audience through the SAME `isMemberInSurveyAudience` predicate, builds one
+   * `alert_published` Alert (⛔ NO new alert variant and no new event vocabulary — Decision LBD-8) and fans it out per member.
    *
-   * ⭐ There is deliberately NO `mode` discriminator and no DELAYED form, unlike NEWS_PUBLISH: a
-   * survey has no scheduled-publish transition. A survey published with a future `valid_from` is
-   * ALREADY `published` and simply reads as `scheduled` until the clock passes — the window is a pure
-   * read-time derivation with no sweep — so there is only ever one trigger and one job shape.
+   * ⭐ There is deliberately NO `mode` discriminator, unlike NEWS_PUBLISH: a survey has no scheduled-publish transition, only a read-time window.
    *
-   * singletonKey = survey_id (dedups a re-enqueue from a double-clicked Publish). The fan-out lives
+   * singletonKey = survey_id (dedups a re-enqueue from a second approval request). The fan-out lives
    * in apps/jobs, NEVER in the admin-identity apps/api path: `resolveMemberDeliveryContext` /
    * `fanOutAlert` resolve MEMBER Tier-1 field crypto (the 10.4 crypto-boundary lesson). Each send is
    * claimed under `survey.publish:<alertId>:<memberId>`, so a pg-boss redelivery re-attempts the

@@ -1,7 +1,7 @@
 // Member-facing survey handlers — Story 10.15 (Task 7; AC6).
 //
-// The member app's polls surface: the open-and-in-audience list, and the one-per-member response
-// write. Two rules are inherited VERBATIM from Story 10.2's member helpdesk surface
+// The member app's polls surface: the list, one poll (Story 7.22: with the result once they have voted, and the
+// trustees' decision), and the one-per-member vote. Two rules are inherited VERBATIM from Story 10.2's member helpdesk surface
 // ([[project_helpdesk_member_surface_102]]) and are why this file exists separately from
 // `handlers.ts`:
 //
@@ -23,26 +23,25 @@
 //      NOT the same event and must not be collapsed: a replay is one member submitting once over a
 //      flaky network; a 409 is one member submitting twice.
 //   3. The per-member FR-88 rate limit (in `member-routes.ts`, `hook:'preHandler'`).
-//   4. The domain: the survey must be OPEN at `now` (a 409 if not — expiry is enforced on the write
+//   4. The domain: the member must have JOINED (a 404 if not) and the poll must be OPEN by the DATABASE's clock (a 409 if not — expiry is enforced on the write
 //      path, not merely hidden from the read), the answers must validate against the survey's own
 //      questions (a 422 naming the offending `question_id`), and the composite PK enforces
 //      one-response-per-member (a 409 on conflict — an idempotent INSERT, ⛔ never an upsert).
 
 import type {
+  MemberSurveyListItem,
   MemberSurveyListResponse,
   MemberSurveyResponse,
   SubmitSurveyResponseRequest,
   SubmitSurveyResponseResult,
 } from '@twt/contracts';
 import { SubmitSurveyResponseResult as SubmitSurveyResponseResultSchema } from '@twt/contracts';
-import { geoTree as geoTreeDomain, idempotency, ids, surveys as surveysDomain, type schema } from '@twt/domain';
+import { type Db, idempotency, ids, pool as poolDomain, surveys as surveysDomain } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
-
-type SurveyRow = schema.SurveyRow;
 
 /**
  * How long a submit's idempotency claim is held. Sized with headroom over the worst-case
@@ -53,25 +52,42 @@ type SurveyRow = schema.SurveyRow;
 const SURVEY_SUBMIT_IDEMPOTENCY_TTL_SECONDS = 300;
 
 /**
- * Project a domain row → the MEMBER wire DTO. Deliberately narrower than the admin projection: no
- * actor ids, no tone-signoff fields, no `audience_scope`/`audience_scope_value`, no `status` — and
- * ⭐ NO `response_threshold`. A member sees a survey because it is open to them; who wrote it, who
- * reviewed it, which audience it targeted and what count somebody hoped to reach are not theirs to
- * know. The threshold omission is LBD-1 in projection form: showing a member a target count invites
- * them to read the survey as a vote that passes or fails, which is precisely what a survey is not.
+ * Project a poll → what the member's list shows. Deliberately narrower than the admin projection: no actor ids or names, no tone-signoff fields, no
+ * audience, no `status`, no note — and ⭐ NO `response_threshold` (LBD-1). ⛔ Of a STOPPED poll nothing but that it was stopped: its words may be the mistake.
  * `valid_until` IS carried so the client can self-expire a cached survey without another round trip.
  */
-function toMemberSurvey(row: SurveyRow, answered: boolean): MemberSurveyResponse {
+function toListItem({ survey: row, view }: surveysDomain.MemberPollListItem): MemberSurveyListItem {
+  const shown = view !== 'stopped';
   return {
     survey_id: row.surveyId,
-    title: row.title,
-    body: row.body,
-    title_hi: row.titleHi,
-    body_hi: row.bodyHi,
+    view,
+    title: shown ? row.title : null,
+    body: shown ? row.body : null,
+    title_hi: shown ? row.titleHi : null,
+    body_hi: shown ? row.bodyHi : null,
+    valid_until: shown ? row.validUntil.toISOString() : null,
+  };
+}
+
+const pair = (text: string | null, textHi: string | null) => (text === null || textHi === null ? null : { text, text_hi: textHi });
+
+/** One poll as this member sees it. ⚠ WHAT that is (`view`, `result`, `decision`) is the domain's answer; ⛔ nothing is added here. */
+function toMemberSurvey(poll: surveysDomain.MemberPoll): MemberSurveyResponse {
+  const { survey, view, result, decision } = poll;
+  return {
+    ...toListItem(poll),
     // Passed through UNMAPPED — snake_case inner keys on both sides (the contracts round-trip guard).
-    questions: row.questions,
-    valid_until: row.validUntil.toISOString(),
-    answered,
+    questions: view === 'stopped' ? [] : survey.questions,
+    result: result === null ? null : { votes: result.votes, choices: result.choices.map((c) => ({ option_id: c.optionId, share_pct: c.sharePct })) },
+    decision:
+      decision === null
+        ? null
+        : {
+            heading: decision.heading,
+            option_ids: decision.row.optionIds,
+            other: pair(decision.row.otherText, decision.row.otherTextHi),
+            reason: pair(decision.row.reason, decision.row.reasonHi),
+          },
   };
 }
 
@@ -119,61 +135,39 @@ export function createMemberSurveyHandlers(deps: AppDeps) {
 
   const idempotencyStore = idempotency.createKeyedStore(deps.pool);
 
+  /** A read in its own RLS-scoped transaction (see the header). */
+  async function reading<T>(pariwarIdStr: string, read: (tx: Db) => Promise<T>): Promise<T> {
+    const scopeTx = await openScopeTx(deps, pariwarIdStr);
+    let ok = false;
+    try {
+      const out = await read(scopeTx.tx);
+      ok = true;
+      return out;
+    } finally {
+      await closeScopeTx(scopeTx, ok);
+    }
+  }
+
   return {
-    /**
-     * GET /api/v1/p/:pariwarId/member/surveys — the member's open, in-audience surveys, each flagged
-     * with whether THEY have already answered.
-     *
-     * ⭐ Answered surveys are RETURNED with `answered: true`, not filtered out (AC6). A member who
-     * answered yesterday and opens the tab today must see that they did, not an empty list that reads
-     * as "nothing was ever asked".
-     */
+    /** GET /api/v1/p/:pariwarId/member/surveys — the member's polls, open ones first. ⛔ No question, no result and no decision: they are on the poll itself. */
     async list(request: FastifyRequest): Promise<MemberSurveyListResponse> {
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
-      const pariwarId = ids.pariwarId(pariwarIdStr);
-      const memberId = ids.memberId(memberIdStr);
-      const now = deps.clock();
+      const q = request.query as { limit?: number; offset?: number };
+      const { items, hasMore } = await reading(pariwarIdStr, async (tx) =>
+        surveysDomain.listSurveysForMember(tx, ids.pariwarId(pariwarIdStr), ids.memberId(memberIdStr), await poolDomain.readClockAfterLock(tx), q),
+      );
+      return { items: items.map(toListItem), next_offset: hasMore ? (q.offset ?? 0) + items.length : null };
+    },
 
-      const scopeTx = await openScopeTx(deps, pariwarIdStr);
-      let ok = false;
-      try {
-        // ⭐ THE GEO TREE IS LOADED **HERE**, ONCE (the 10.9 member-banner shape). This is a MEMBER
-        // route, so there is no scope-resolution hook to have loaded it: that middleware is
-        // admin-session-gated because it also computes RBAC grants, which members do not have. The
-        // domain accessor closes over the result and resolves the member's geo ONCE before filtering
-        // — ⛔ never per survey (the N+1 AC8 forbids).
-        //
-        // A Pariwar with no published tree loads `null`, and `state`-scoped surveys then deny
-        // fail-closed — there is no code default geography (ADR-0038).
-        const geoTree = await geoTreeDomain.loadGeoTree(scopeTx.tx, pariwarId, now);
-
-        const q = request.query as { limit?: number; offset?: number };
-        // [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): previously unpaginated —
-        // a member with more in-audience open surveys than the internal page limit (50, cap 200)
-        // could never reach the rest, with no `next_offset` to signal more existed. Mirrors the admin
-        // list's `{items, next_offset}` shape.
-        const { candidates, hasMore, consumed } = await surveysDomain.listOpenSurveysForMember(
-          scopeTx.tx,
-          pariwarId,
-          memberId,
-          now,
-          { info: (message, context) => request.log.info({ ...context }, message) },
-          geoTree,
-          // The domain re-clamps (default 50, cap 199); declaring it here too is what makes the
-          // bound visible in the OpenAPI surface (the forced-pagination invariant).
-          { ...(q.limit !== undefined ? { limit: q.limit } : {}), ...(q.offset !== undefined ? { offset: q.offset } : {}) },
-        );
-        ok = true;
-        // ⚠ Advances by `consumed` (the RAW rows the SQL window moved past), not `candidates.length`
-        // (the post-audience-filter DTO count) — the audience filter can shrink a page far below
-        // `consumed`, and advancing by the smaller number would re-fetch overlapping raw rows.
-        return {
-          items: candidates.map((c) => toMemberSurvey(c.survey, c.answered)),
-          next_offset: hasMore ? (q.offset ?? 0) + consumed : null,
-        };
-      } finally {
-        await closeScopeTx(scopeTx, ok);
-      }
+    /** GET /api/v1/p/:pariwarId/member/surveys/:surveyId — one poll as this member sees it (Story 7.22), or the 404 of one that does not exist. */
+    async get(request: FastifyRequest): Promise<MemberSurveyResponse> {
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const { surveyId } = request.params as { surveyId: string };
+      return toMemberSurvey(
+        await reading(pariwarIdStr, async (tx) =>
+          surveysDomain.getSurveyForMember(tx, ids.pariwarId(pariwarIdStr), ids.memberId(memberIdStr), ids.surveyId(surveyId), await poolDomain.readClockAfterLock(tx)),
+        ),
+      );
     },
 
     /**
@@ -223,52 +217,39 @@ export function createMemberSurveyHandlers(deps: AppDeps) {
         );
       }
 
-      let claimSettled = false;
-      // [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): tracks whether the DOMAIN
-      // write itself succeeded, independent of whether the idempotency result was recorded — see the
-      // `finally` block below.
-      let responseRecorded = false;
-      const scopeTx = await openScopeTx(deps, pariwarIdStr);
-      let ok = false;
+      // ⭐ COMMIT FIRST, record after (Story 7.22, Task 4.4; `updatePosting` in `life-events/handlers.ts`). The other way round, a vote whose COMMIT failed
+      // left a stored 201: pressing again answered "your vote is recorded" for a vote that is ⛔ not there.
+      let committed = false;
       try {
-        const row = await surveysDomain.recordResponse(scopeTx.tx, {
-          pariwarId: ids.pariwarId(pariwarIdStr),
-          surveyId: ids.surveyId(surveyIdStr),
-          memberId: ids.memberId(memberIdStr),
-          answers: body.answers,
-          now: deps.clock(),
-        });
-        ok = true;
-        responseRecorded = true;
-        const result: SubmitSurveyResponseResult = {
-          survey_id: row.surveyId,
-          submitted_at: row.submittedAt.toISOString(),
-        };
-        // ⛔ The recorded result carries NO answer content — a replay returns the acknowledgement, not
-        // the submission (the member's client already has what they sent, and the idempotency store is
-        // not a place to park member-authored free text — LBD-3).
-        await idempotencyStore.recordResult(idemKey, result);
-        claimSettled = true;
+        const scopeTx = await openScopeTx(deps, pariwarIdStr);
+        let ok = false;
+        let result: SubmitSurveyResponseResult;
+        try {
+          const row = await surveysDomain.recordResponse(scopeTx.tx, {
+            pariwarId: ids.pariwarId(pariwarIdStr),
+            surveyId: ids.surveyId(surveyIdStr),
+            memberId: ids.memberId(memberIdStr),
+            answers: body.answers,
+          });
+          ok = true;
+          // ⛔ The recorded result carries NO choice — a replay returns the acknowledgement, not the vote (AC 7).
+          result = { survey_id: row.surveyId, submitted_at: row.submittedAt.toISOString() };
+        } finally {
+          await closeScopeTx(scopeTx, ok); // rethrows a failed COMMIT, so `committed` stays false
+        }
+        committed = true;
+        try {
+          await idempotencyStore.recordResult(idemKey, result);
+        } catch (err) {
+          // The vote is in, so the member gets the 201. The key stays held: a retry with it waits (409), and the app then finds the vote by itself.
+          request.log.error({ err, idemKey }, '[survey-idempotency] the vote is committed but its replay could not be recorded');
+        }
         void reply.status(201);
         return result;
-      } catch (err) {
-        // An absent survey is a clean read outcome, not a failed write — commit the (no-op) tx so the
-        // 404 does not surface as a rollback-shaped 500 (the 10.9 dismiss precedent).
-        if (err instanceof surveysDomain.SurveyNotFoundError) ok = true;
-        throw err;
       } finally {
-        await closeScopeTx(scopeTx, ok);
-        // A genuinely failed attempt releases the claim so the member can retry. ⚠ This includes the
-        // 409 duplicate: releasing lets a retry reach the domain and get the same honest 409, rather
-        // than a confusing "already in progress".
-        //
-        // ⚠ [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): but a write that DID
-        // succeed must never be released just because recording the replay result afterward failed
-        // (store outage, etc.) — the response is already committed, so releasing here would let a
-        // retry reach the domain again and hit the composite-PK 409 instead of eventually replaying.
-        // Leaving the claim held means a retry gets the honest "in progress" 409 above until the TTL
-        // expires, rather than a confusing duplicate-submission error immediately after a failure.
-        if (!claimSettled && !responseRecorded) await idempotencyStore.release(idemKey).catch(() => undefined);
+        // A failed attempt releases the claim so the member can press again. ⚠ This includes the 409 of a second vote: the retry reaches the domain and gets the
+        // same honest 409, rather than "already in progress".
+        if (!committed) await idempotencyStore.release(idemKey).catch(() => undefined);
       }
     },
   };

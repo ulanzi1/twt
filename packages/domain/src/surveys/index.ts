@@ -77,6 +77,7 @@ export {
   sendBack,
   stop,
   recordResponse,
+  isSurveyTrustee,
 } from './write.js';
 
 export {

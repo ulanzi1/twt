@@ -471,15 +471,9 @@ export interface NewsPublishEnqueuer {
 }
 
 /**
- * Survey publish job producer (Story 10.15, Task 6 / AC8) — SEND-ONLY. The `publish` route enqueues
- * a zero-delay `SURVEY_PUBLISH` job AFTER transitioning the survey to `published`; the apps/jobs
- * worker owns the audience fan-out, because `resolveMemberDeliveryContext` / `fanOutAlert` need
- * MEMBER Tier-1 field crypto and apps/api's request path carries ADMIN-identity keys (the 10.4
- * crypto boundary).
- *
- * ⭐ NO `mode` and no delayed form, UNLIKE `NewsPublishEnqueuer`: a survey has no scheduled-publish
- * TRANSITION. Publishing with a future `valid_from` leaves the row `published` and merely reading as
- * `scheduled` until the clock passes — the window is a pure read-time derivation with no sweep.
+ * Survey publish job producer (Story 10.15, Task 6 / AC8) — SEND-ONLY. The approval of a poll enqueues a `SURVEY_PUBLISH` job AFTER its COMMIT, to start when the
+ * poll opens (`startAfter`; Story 7.22); the apps/jobs worker owns the audience fan-out, because `resolveMemberDeliveryContext` / `fanOutAlert` need MEMBER
+ * Tier-1 field crypto and apps/api's request path carries ADMIN-identity keys (the 10.4 crypto boundary).
  *
  * `singletonKey = survey_id` dedups re-enqueues. Best-effort at the call site: a failed enqueue must
  * NEVER fail or roll back a committed publish (AC8 — the survey is published, the notification is
@@ -490,6 +484,8 @@ export interface SurveyPublishEnqueuer {
   enqueuePublish(input: {
     readonly surveyId: string;
     readonly pariwarId: string;
+    /** The instant the poll opens: members are told then, ⛔ not before. */
+    readonly startAfter: Date;
     readonly requestId: string;
     readonly actorId: string | null;
     readonly traceId: string;
@@ -763,7 +759,7 @@ export interface AppDeps {
    */
   readonly newsPublishQueue?: NewsPublishEnqueuer;
   /**
-   * Survey publish job producer (Story 10.15, Task 6 / AC8) — send-only. After a publish commits, the
+   * Survey publish job producer (Story 10.15, Task 6 / AC8) — send-only. After an approval commits, the
    * route enqueues a `SURVEY_PUBLISH` job and the apps/jobs worker owns the member fan-out. apps/api
    * NEVER fans out itself: it needs MEMBER Tier-1 crypto and apps/api's request path carries
    * ADMIN-identity keys (the 10.4 crypto boundary). Best-effort — a failed enqueue NEVER fails or

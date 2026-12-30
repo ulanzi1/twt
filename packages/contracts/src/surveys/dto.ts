@@ -12,12 +12,10 @@
 // wire silently disagree.
 //
 // ── Two audiences, two shapes ────────────────────────────────────────────────────────────────
-// `SurveyResponse` is the ADMIN console shape: the full authoring row plus the derived display state.
-// `MemberSurveyResponse` is the member-app shape and deliberately carries NO actor ids, NO
-// tone-signoff fields, NO `audience_scope_value`, NO `status` and NO `response_threshold` — a member
-// answering a survey has no business knowing who authored it, who reviewed it, which cohort it was
-// aimed at, or what count somebody hoped to reach. (That last omission is LBD-1 in DTO form: showing
-// a member a threshold invites them to read the survey as a vote that passes or fails.)
+// `SurveyResponse` is the ADMIN console shape: the full authoring row plus the derived display state, and what the trustees did with it.
+// `MemberSurveyResponse` is the member-app shape and deliberately carries NO actor ids or names, NO tone-signoff fields, NO `audience_scope_value`,
+// NO `status`, NO note and NO `response_threshold`. (That last omission is LBD-1 in DTO form: showing a member a threshold invites them to read the
+// survey as a vote that passes or fails.) Since Story 7.22 it carries the RESULT, ⛔ only after voting, and the trustees' decision.
 //
 // ── ⛔ THE AGGREGATE + FREE-TEXT SHAPES CANNOT CARRY A MEMBER ID (LBD-3) ──────────────────────
 // Not "do not populate one" — there is no field. `.strict()` means an extra key is a parse failure,
@@ -27,15 +25,21 @@ import { z } from 'zod';
 
 import { Iso8601Datetime, UuidString } from '../_common/primitives.js';
 import {
+  MAX_DECISION_TEXT,
   MAX_FREE_TEXT_ANSWER,
   MAX_OPTIONS_PER_QUESTION,
+  MAX_OPTION_MEANING,
   MAX_OPTION_TEXT,
   MAX_QUESTIONS_PER_SURVEY,
   MAX_QUESTION_TEXT,
+  MAX_SURVEY_NOTE,
+  MemberPollView,
   SurveyAudienceScope,
+  SurveyDecisionHeading,
   SurveyDisplayState,
   SurveyQuestionType,
   SurveyStatus,
+  SurveyWaitingKind,
 } from './enums.js';
 
 /** Copy length bounds — a survey's chrome, sized like a banner's rather than an article's. */
@@ -89,6 +93,9 @@ export const SurveyQuestionOption = z
     option_id: UuidString,
     option_text: z.string().min(1).max(MAX_OPTION_TEXT),
     option_text_hi: z.string().min(1).max(MAX_OPTION_TEXT),
+    /** What this choice would mean, in one line (Story 7.22). Needed to SEND a poll; an unfinished draft leaves it out. */
+    meaning: z.string().min(1).max(MAX_OPTION_MEANING).optional(),
+    meaning_hi: z.string().min(1).max(MAX_OPTION_MEANING).optional(),
   })
   .strict();
 export type SurveyQuestionOption = z.output<typeof SurveyQuestionOption>;
@@ -136,8 +143,8 @@ export type SurveyAnswer = z.output<typeof SurveyAnswer>;
 
 /**
  * Create a survey draft (POST …/surveys). The author is the session actor (never client-supplied).
- * Copy and questions are OPTIONAL — a draft is authored incrementally; all four copy fields and at
- * least one question become mandatory at publish (AC3/AC4). The window is mandatory from the start:
+ * Copy and the question are OPTIONAL — a draft is authored incrementally; all four copy fields, the
+ * question and what each choice would mean become mandatory when it is sent for approval. The window is mandatory from the start:
  * it is what the DB CHECK constrains, and a row without it could not exist.
  */
 export const CreateSurveyRequest = z
@@ -159,12 +166,8 @@ export const CreateSurveyRequest = z
 export type CreateSurveyRequest = z.output<typeof CreateSurveyRequest>;
 
 /**
- * Edit a survey (PATCH …/surveys/{surveyId}).
- *
- * ⚠ On a PUBLISHED survey the ONLY field that may move is `valid_until`, and only UPWARDS (LBD-5 +
- * AC4). Everything else is a typed 409 naming the frozen field. That rule is enforced SERVER-side
- * rather than by splitting this into two request shapes, because the freeze depends on the row's
- * current status — which this payload does not know and must not be trusted to assert.
+ * Edit a DRAFT (PATCH …/surveys/{surveyId}). A poll that waits, is approved or is closed is a typed 409 (Story 7.22): nothing in an approved poll
+ * changes, not even its dates. The server decides that; this payload does not know the poll's state.
  */
 export const UpdateSurveyRequest = z
   .object({
@@ -183,13 +186,41 @@ export const UpdateSurveyRequest = z
   .superRefine(checkAudienceScopeValue);
 export type UpdateSurveyRequest = z.output<typeof UpdateSurveyRequest>;
 
-/** Publish (POST …/surveys/{surveyId}/publish). The publisher is the session actor; no body fields. */
-export const PublishSurveyRequest = z.object({}).strict();
-export type PublishSurveyRequest = z.output<typeof PublishSurveyRequest>;
-
-/** Close (POST …/surveys/{surveyId}/close). Terminal — there is no reopen. No body fields. */
+/** Discard a draft (POST …/surveys/{surveyId}/close). Terminal — there is no reopen. No body fields. */
 export const CloseSurveyRequest = z.object({}).strict();
 export type CloseSurveyRequest = z.output<typeof CloseSurveyRequest>;
+
+// ── Story 7.22 — what a trustee does ──
+
+const Submission = z.number().int().min(1);
+const Note = z.string().min(1).max(MAX_SURVEY_NOTE);
+
+/** Approve a poll. `submission` is the one the page showed: a poll taken back, changed and sent again since is refused (409). */
+export const ApproveSurveyRequest = z.object({ submission: Submission }).strict();
+export type ApproveSurveyRequest = z.output<typeof ApproveSurveyRequest>;
+
+/** Send it back to its writer, who reads the note. */
+export const SendBackSurveyRequest = z.object({ submission: Submission, note: Note }).strict();
+export type SendBackSurveyRequest = z.output<typeof SendBackSurveyRequest>;
+
+/** Stop an approved poll because of a mistake. The note is for staff only. */
+export const StopSurveyRequest = z.object({ note: Note }).strict();
+export type StopSurveyRequest = z.output<typeof StopSurveyRequest>;
+
+const DecisionText = z.string().max(MAX_DECISION_TEXT);
+
+/**
+ * Enter a decision: choices of the poll, OR something else in one sentence. ⚠ What is right for THIS poll, and whether a reason is owed, is the
+ * server's answer (a typed 409 or 422): it needs the votes, and the page may hold old ones.
+ */
+export const EnterSurveyDecisionRequest = z
+  .object({
+    option_ids: z.array(UuidString).min(1).max(MAX_OPTIONS_PER_QUESTION).nullable(),
+    other: z.object({ text: DecisionText, text_hi: DecisionText }).strict().nullable(),
+    reason: z.object({ text: DecisionText, text_hi: DecisionText }).strict().nullable(),
+  })
+  .strict();
+export type EnterSurveyDecisionRequest = z.output<typeof EnterSurveyDecisionRequest>;
 
 /**
  * Submit a member's response (POST …/member/surveys/{surveyId}/responses).
@@ -204,6 +235,24 @@ export const SubmitSurveyResponseRequest = z
 export type SubmitSurveyResponseRequest = z.output<typeof SubmitSurveyResponseRequest>;
 
 // ── Responses ────────────────────────────────────────────────────────────────────
+
+/** What the trustees decided after a poll, or what waits for a second one. STAFF only: it names them (Story 7.22). */
+export const SurveyDecision = z
+  .object({
+    decision_id: UuidString,
+    option_ids: z.array(UuidString).nullable(),
+    other: z.object({ text: z.string(), text_hi: z.string() }).strict().nullable(),
+    reason: z.object({ text: z.string(), text_hi: z.string() }).strict().nullable(),
+    entered_by_display: z.string(),
+    entered_at: Iso8601Datetime,
+    /** The READER entered it, so somebody else has to approve it. */
+    entered_by_you: z.boolean(),
+    /** Both set once a second trustee has approved it; both `null` while it waits. */
+    approved_by_display: z.string().nullable(),
+    approved_at: Iso8601Datetime.nullable(),
+  })
+  .strict();
+export type SurveyDecision = z.output<typeof SurveyDecision>;
 
 /** The full ADMIN survey DTO (the authoring console read). */
 export const SurveyResponse = z
@@ -235,54 +284,117 @@ export const SurveyResponse = z
     closed_at: Iso8601Datetime.nullable(),
     created_at: Iso8601Datetime,
     updated_at: Iso8601Datetime,
+    // ── Story 7.22 ──
+    /** One more each time it is sent. The approval names it. */
+    submission: z.number().int().nonnegative(),
+    submitted_at: Iso8601Datetime.nullable(),
+    /** The last time a trustee sent it back, until it is sent again. */
+    returned: z.object({ by_display: z.string(), note: z.string(), at: Iso8601Datetime }).strict().nullable(),
+    /** ⚠ `null` on an approved poll from before Story 7.22: no trustee stands behind it, and members do not see it. */
+    approved_by_display: z.string().nullable(),
+    /** A trustee stopped it. `null` for a discarded draft. */
+    stopped: z.object({ by_display: z.string(), note: z.string() }).strict().nullable(),
+    /** The READER created it or once changed it: another trustee must approve it. */
+    written_by_you: z.boolean(),
+    /** The decision that waits or stands; ⛔ never a withdrawn one. */
+    decision: SurveyDecision.nullable(),
   })
   .strict();
 export type SurveyResponse = z.output<typeof SurveyResponse>;
+
+/** What THIS reader may do. ⚠ It decides what is SHOWN; the server asks again at every act. */
+const Standing = {
+  /** They hold `survey.manage`: write polls and send them. */
+  can_write: z.boolean(),
+  /** They are a TRUSTEE of this Pariwar (the grant, ⛔ not the key: a Super Admin is not). */
+  can_act: z.boolean(),
+};
+
+/** One poll, and what the reader may do. */
+export const SurveyDetailResponse = SurveyResponse.extend(Standing).strict();
+export type SurveyDetailResponse = z.output<typeof SurveyDetailResponse>;
 
 /** The paginated admin list response. `next_offset` is null when the page is the last. */
 export const SurveyListResponse = z
   .object({
     items: z.array(SurveyResponse),
     next_offset: z.number().int().nonnegative().nullable(),
+    ...Standing,
   })
   .strict();
 export type SurveyListResponse = z.output<typeof SurveyListResponse>;
 
+const MemberSurveyCopy = {
+  survey_id: UuidString,
+  view: MemberPollView,
+  // ⚠ All `null` for a stopped poll: its words may be the mistake.
+  title: Title.nullable(),
+  body: Body.nullable(),
+  title_hi: Title.nullable(),
+  body_hi: Body.nullable(),
+  /** `null` for a stopped poll. */
+  valid_until: Iso8601Datetime.nullable(),
+};
+
+/** One poll in the member's list. ⛔ No question, no result and no decision: those are on the poll itself. */
+export const MemberSurveyListItem = z.object(MemberSurveyCopy).strict();
+export type MemberSurveyListItem = z.output<typeof MemberSurveyListItem>;
+
 /**
- * The MEMBER-facing survey DTO. Bilingual copy + the questionnaire + the closing instant, and
- * nothing else.
+ * One poll as THIS member sees it (Story 7.22).
  *
- * ⛔ Deliberately absent: actor ids, tone-signoff fields, `audience_scope`/`audience_scope_value`,
- * `status`, and `response_threshold`. The last is LBD-1 in DTO form — showing a member a target count
- * invites them to read the survey as a vote that passes or fails, which is precisely what a survey is
- * not. `answered` tells the member whether THEY have responded; it says nothing about anyone else.
+ * ⛔ `result` is `null` until they have voted: before that there is no number anywhere in this answer. ⛔ It says shares and the number of votes,
+ * not a count for each choice. ⛔ Nothing here says what THEY chose: phones are shared.
+ *
+ * ⛔ Deliberately absent: actor ids and the trustees' names, tone-signoff fields, notes, `audience_scope`/`audience_scope_value`, `status`, and
+ * `response_threshold` (LBD-1: a target count invites a member to read a poll as a vote that passes or fails).
  */
 export const MemberSurveyResponse = z
   .object({
-    survey_id: UuidString,
-    title: Title.nullable(),
-    body: Body.nullable(),
-    title_hi: Title.nullable(),
-    body_hi: Body.nullable(),
+    ...MemberSurveyCopy,
+    /** One question; empty for a stopped poll. */
     questions: SurveyQuestionnaire,
-    valid_until: Iso8601Datetime,
-    answered: z.boolean(),
+    result: z
+      .object({
+        votes: z.number().int().nonnegative(),
+        /** In the order of the poll's choices, each of them, also with 0. Whole percent of the VOTERS. */
+        choices: z.array(z.object({ option_id: UuidString, share_pct: z.number().int().min(0).max(100) }).strict()),
+      })
+      .strict()
+      .nullable(),
+    decision: z
+      .object({
+        heading: SurveyDecisionHeading,
+        option_ids: z.array(UuidString).nullable(),
+        other: z.object({ text: z.string(), text_hi: z.string() }).strict().nullable(),
+        /** There exactly when the choice with the most votes is not in the decision. */
+        reason: z.object({ text: z.string(), text_hi: z.string() }).strict().nullable(),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type MemberSurveyResponse = z.output<typeof MemberSurveyResponse>;
 
-/**
- * THE member surface read (AC6): the member's open, in-audience surveys, each with its own flag.
- * `next_offset` is null when the page is the last (code review of 10-15-survey-poll, 2026-08-17:
- * this was previously unpaginated, mirroring the admin list's `{items, next_offset}` shape now).
- */
+/** The member's polls: open ones first, then the newest. `next_offset` is null when the page is the last. */
 export const MemberSurveyListResponse = z
   .object({
-    items: z.array(MemberSurveyResponse),
+    items: z.array(MemberSurveyListItem),
     next_offset: z.number().int().nonnegative().nullable(),
   })
   .strict();
 export type MemberSurveyListResponse = z.output<typeof MemberSurveyListResponse>;
+
+/** The bound of the lines on every console page. */
+export const SURVEYS_WAITING_MAX = 500;
+export const SurveysWaitingQuery = z.object({ limit: z.coerce.number().int().min(1).max(SURVEYS_WAITING_MAX).optional() }).strict();
+export type SurveysWaitingQuery = z.output<typeof SurveysWaitingQuery>;
+
+/** GET /api/v1/admin/surveys/waiting — what waits for THIS trustee, one line per Pariwar and kind. Anyone else gets an empty list, ⛔ a 403. */
+export const SurveysWaitingResponse = z
+  .object({ items: z.array(z.object({ pariwar_id: UuidString, display_name: z.string(), kind: SurveyWaitingKind }).strict()) })
+  .strict();
+export type SurveysWaitingResponse = z.output<typeof SurveysWaitingResponse>;
 
 /** The submit acknowledgement. Echoes no answer content — the member's client already has it. */
 export const SubmitSurveyResponseResult = z
@@ -329,6 +441,8 @@ export const SurveyAggregateResponse = z
     response_threshold: z.number().int().positive().nullable(),
     threshold_met: z.boolean().nullable(),
     questions: z.array(SurveyQuestionAggregate),
+    /** The choices with the most votes: several in a tie, none when nobody voted (Story 7.22). The page asks for a reason by it; the server decides. */
+    leading_option_ids: z.array(UuidString),
   })
   .strict();
 export type SurveyAggregateResponse = z.output<typeof SurveyAggregateResponse>;

@@ -568,11 +568,8 @@ export async function createDeps(config: ApiConfig): Promise<AppDeps> {
     // DELAYED NEWS_PUBLISH job; the immediate publish route enqueues a zero-delay one. The apps/jobs
     // worker owns the audience fan-out (crypto boundary). Same connection string as the app pool.
     newsPublishQueue: await createPgBossNewsPublishEnqueuer(connectionString),
-    // Survey publish fan-out producer (Story 10.15, Task 6 / AC8) — send-only. The publish route
-    // enqueues a zero-delay SURVEY_PUBLISH job AFTER the transition; the apps/jobs worker owns the
-    // member fan-out (crypto boundary). ⚠ No delayed form and no `mode`, unlike news: a survey has no
-    // scheduled-publish TRANSITION — a future `valid_from` just reads as `scheduled` off a published
-    // row, because the window is a pure read-time derivation with no sweep.
+    // Survey publish fan-out producer (Story 10.15, Task 6 / AC8; Story 7.22) — send-only. The approval of a poll enqueues a SURVEY_PUBLISH job after its
+    // COMMIT, to start when the poll opens; the apps/jobs worker owns the member fan-out (crypto boundary).
     surveyPublishQueue: await createPgBossSurveyPublishEnqueuer(connectionString),
     // Story 10.10 (AC8) — the moderation-notice producer. Send-only; apps/jobs owns the fan-out.
     moderationNotifyQueue: await createPgBossModerationNotifyEnqueuer(connectionString),

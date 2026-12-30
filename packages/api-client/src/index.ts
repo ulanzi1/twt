@@ -25,6 +25,7 @@ import {
   MemberBannerListResponse,
   DismissBannerResponse,
   MemberSurveyListResponse,
+  MemberSurveyResponse,
   SubmitSurveyResponseResult,
   type SurveyAnswer,
   KycInitiateResponse,
@@ -2009,10 +2010,9 @@ export type MemberBannerClient = ReturnType<typeof createMemberBannerClient>;
  * JWT is the tenancy authority, and a `pariwarId` that is not the member's own answers 404 (never
  * 403, which would leak that the tenant exists).
  *
- * ⚠ A SURVEY IS ADVISORY. Nothing on this surface reports a threshold, a tally, or how anyone else
- * answered: the member DTO carries no `response_threshold` and no aggregate, because a target count
- * invites the member to read a survey as a vote that passes or fails — which is precisely what a
- * survey is not.
+ * ⚠ A SURVEY IS ADVISORY (LBD-1): the member DTO carries no `response_threshold`, because a target count invites the member to read a survey as a
+ * vote that passes or fails. Since Story 7.22 a member who has VOTED sees the number of votes and each choice's share, and every member who has joined
+ * sees what the trustees decided. ⛔ Before voting there is no number; ⛔ nothing says how any member voted, this one included.
  */
 export function createMemberSurveyClient(opts: MemberAuthClientOptions) {
   const { call } = createApiCallers(opts);
@@ -2021,13 +2021,8 @@ export function createMemberSurveyClient(opts: MemberAuthClientOptions) {
 
   return {
     /**
-     * The member's open, in-audience surveys (session; auth). Surveys they have ALREADY answered are
-     * returned with `answered: true` rather than omitted — a member who answered yesterday must see
-     * that they did, not an empty list that reads as "nothing was ever asked".
-     *
-     * [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): `limit`/`offset` added — this
-     * previously took no paging args at all, silently capping every caller at the server's first
-     * page (the exact gap the API/contracts pass fixed at the server, one layer down).
+     * The member's polls (session; auth): open ones first, then the newest, each with what this member may see of it (`view`). ⛔ No question, no
+     * result, no decision: `get` has those. Paged by `next_offset`.
      */
     list(pariwarId: string, opts: { limit?: number; offset?: number } = {}): Promise<MemberSurveyListResponse> {
       const q = new URLSearchParams();
@@ -2035,6 +2030,11 @@ export function createMemberSurveyClient(opts: MemberAuthClientOptions) {
       if (opts.offset !== undefined) q.set('offset', String(opts.offset));
       const qs = q.toString();
       return call(`${base(pariwarId)}${qs ? `?${qs}` : ''}`, MemberSurveyListResponse, undefined, true, 'GET');
+    },
+
+    /** One poll as this member sees it (Story 7.22). A 404 when that is nothing: not open yet, ended and undecided without their vote, not theirs. */
+    get(pariwarId: string, surveyId: string): Promise<MemberSurveyResponse> {
+      return call(`${base(pariwarId)}/${encodeURIComponent(surveyId)}`, MemberSurveyResponse, undefined, true, 'GET');
     },
 
     /**

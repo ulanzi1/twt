@@ -5,8 +5,8 @@
 // ⭐ SIMPLER THAN `news-publish.ts`, AND THE DIFFERENCE IS THE DESIGN, NOT AN OMISSION. That worker
 // carries a `mode` discriminator and a status-transition arm because a news post has a
 // scheduled-publish TRANSITION the worker may have to perform at fire time. A survey has none: it is
-// ALREADY `published` when this job is enqueued (apps/api transitions it synchronously), and a future
-// `valid_from` simply reads as `scheduled` off that published row — the response window is a pure
+// ALREADY `published` when this job is enqueued (a trustee approved it; Story 7.22), and the job starts when it OPENS (`startAfter`); until then
+// it simply reads as `scheduled` off that published row — the response window is a pure
 // read-time derivation with no sweep, no expiry job and no transition at open or close (AC2).
 // ⛔ So this worker NEVER writes to `surveys`. It reads one row and notifies. If you find yourself
 // adding a transition here, the design has drifted.
@@ -138,7 +138,7 @@ export function buildSurveyAlert(survey: SurveyRow, memberId: string, now: Date)
 
 export interface SurveyPublishResult {
   readonly notified: boolean;
-  readonly reason?: 'not-found' | 'not-published';
+  readonly reason?: 'not-found' | 'not-published' | 'ended';
   readonly memberCount?: number;
 }
 
@@ -147,9 +147,8 @@ export interface SurveyPublishResult {
  * through the shared predicate, and runs the per-member fan-out. Returns a structured result so tests
  * can assert the no-op arms without a queue.
  *
- * ⚠ A survey that is not `published` is a clean NO-OP, not an error: the only way to reach that state
- * is a `close` racing a redelivery, and re-notifying about a closed survey would be worse than
- * silence.
+ * ⚠ A survey that is not `published` is a clean NO-OP, not an error: a trustee stopped it before it opened, or before a redelivery. So is one that has ENDED
+ * (Story 7.22): a job that comes that late would ask members to vote in a poll they can no longer vote in.
  */
 export async function runSurveyPublish(
   deps: SurveyPublishWorkerDeps,
@@ -164,6 +163,7 @@ export async function runSurveyPublish(
     const survey = await surveys.getSurvey(db, ids.pariwarId(pariwarId), ids.surveyId(payload.surveyId));
     if (!survey) return { proceed: false as const, reason: 'not-found' as const };
     if (survey.status !== 'published') return { proceed: false as const, reason: 'not-published' as const };
+    if (surveys.deriveSurveyDisplayState(survey, now) === 'expired') return { proceed: false as const, reason: 'ended' as const };
 
     // ⭐ THE GEO TREE IS LOADED **ONCE**, HERE — inside the SAME `withPariwarScope` callback as the
     // survey read, on the SAME scoped tx. ⛔ Never once per member: this fan-out runs against a

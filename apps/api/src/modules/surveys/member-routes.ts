@@ -1,9 +1,10 @@
 // Member-facing survey routes — Story 10.15 (Task 7; AC6).
 //
-// TWO routes under `/api/v1/p/:pariwarId/member/surveys…`, member-session-gated
+// THREE routes under `/api/v1/p/:pariwarId/member/surveys…`, member-session-gated
 // (`requireMemberSession` — auto-covered by the Story 1.14 login-wall CI gate via the
 // MEMBER_SESSION_GUARD tag; NOT public, so no allowlist entry):
-//   · GET  …/member/surveys                        → the member's open, in-audience surveys
+//   · GET  …/member/surveys                        → the member's polls, open ones first
+//   · GET  …/member/surveys/:surveyId              → one poll, with the result once they have voted, and the decision (Story 7.22)
 //   · POST …/member/surveys/:surveyId/responses    → the ONE-per-member response
 //
 // ── NO RBAC key, NO scope-resolution hook (AC6/AC9) ──────────────────────────────────────────
@@ -18,12 +19,12 @@
 // (`perMemberKey`, `hook:'preHandler'`) — ⛔ NOT `namedRateLimits.write`, which is `perSessionKey`
 // and falls through to the shared IP for token-bearer members, rate-limiting every member behind one
 // NAT together. The per-member key is the correct member-route budget (the 10.2 helpdesk / 10.9
-// banner precedent). The GET is a plain read and carries no write budget.
+// banner precedent). The GETs are plain reads and carry no write budget.
 //
 // The submit ADDITIONALLY carries a Turnstile bot-gate and a required `Idempotency-Key`, both HEADERS
 // verified in the handler before any DB work — see `member-handlers.ts`.
 
-import { MemberSurveyListResponse, SubmitSurveyResponseRequest, SubmitSurveyResponseResult } from '@twt/contracts';
+import { MemberSurveyListResponse, MemberSurveyResponse, SubmitSurveyResponseRequest, SubmitSurveyResponseResult } from '@twt/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -63,7 +64,7 @@ export function registerMemberSurveyRoutes(app: FastifyInstance, deps: AppDeps):
     hook: 'preHandler',
   };
 
-  // GET — the member's open, in-audience surveys, each with its own `answered` flag.
+  // GET — the member's polls, each with what this member may see of it (`view`).
   r.get(
     '/api/v1/p/:pariwarId/member/surveys',
     {
@@ -76,6 +77,13 @@ export function registerMemberSurveyRoutes(app: FastifyInstance, deps: AppDeps):
       preHandler: [memberSession],
     },
     h.list,
+  );
+
+  // GET — one poll. A poll this member may see nothing of is a 404, like one that does not exist.
+  r.get(
+    '/api/v1/p/:pariwarId/member/surveys/:surveyId',
+    { schema: { params: SurveyParam, response: { 200: MemberSurveyResponse }, tags: [TAG] }, preHandler: [memberSession] },
+    h.get,
   );
 
   // POST — record the member's response. ONE per member, final (LBD-6): a genuine second submission

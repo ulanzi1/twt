@@ -24,7 +24,7 @@ const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
 
 const AUTHOR = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-const PUBLISHER = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+const TRUSTEE = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 const NOW = new Date('2026-08-01T00:00:00Z');
 const WINDOW_FROM = new Date('2026-07-31T00:00:00Z');
 const WINDOW_UNTIL = new Date('2026-09-30T00:00:00Z');
@@ -170,40 +170,31 @@ describe.skipIf(!hasDatabase)('runSurveyPublish (live-DB :5433)', () => {
   }
 
   /**
-   * Seed a survey, driven to `published` through the real domain write path (so the tone gate, the
-   * bilingual requirement and the questionnaire validator all actually run).
-   *
-   * ⚠ The window is seeded RELATIVE to the injected `NOW`, not to the wall clock — a test pinning a
-   * query instant against a clock-defaulted seed fails on a future DATE and a baseline comparison can
-   * never see it ([[project_known_livedb_test_failures]] #12).
+   * Seed a poll in the state the worker finds it in, written by the OWNER (migration 0272's triggers bind the app role only): how a poll gets there is proven in
+   * the domain. ⚠ The window is seeded RELATIVE to the injected `NOW`, not to the wall clock ([[project_known_livedb_test_failures]] #12).
    */
-  async function seedSurvey(pariwarId: string, driveTo: 'draft' | 'published' | 'closed'): Promise<string> {
-    return withPariwarScope(created.pool, pariwarId, async (db) => {
-      const draft = await surveys.createDraft(db, {
+  async function seedSurvey(pariwarId: string, state: 'draft' | 'published' | 'stopped', over: Partial<typeof schema.surveys.$inferInsert> = {}): Promise<string> {
+    const [row] = await created.db
+      .insert(schema.surveys)
+      .values({
         pariwarId: ids.pariwarId(pariwarId),
         title: 'T',
         body: 'B',
         titleHi: 'श',
         bodyHi: 'ब',
-        questions: [
-          {
-            question_id: randomUUID(),
-            question_text: 'Q',
-            question_text_hi: 'प',
-            type: 'free_text',
-          },
-        ],
+        questions: [],
         audienceScope: 'members-all',
         validFrom: WINDOW_FROM,
         validUntil: WINDOW_UNTIL,
         createdByActorId: ids.userId(AUTHOR),
-      });
-      if (driveTo === 'draft') return draft.surveyId;
-      // A NON-AUTHOR publisher — the tone gate is default-deny on reviewedBy === authoredBy.
-      await surveys.publish(db, draft.pariwarId, draft.surveyId, ids.userId(PUBLISHER), NOW);
-      if (driveTo === 'closed') await surveys.close(db, draft.pariwarId, draft.surveyId, NOW);
-      return draft.surveyId;
-    });
+        writerActorIds: [ids.userId(AUTHOR)],
+        status: state === 'draft' ? 'draft' : state === 'published' ? 'published' : 'closed',
+        ...(state === 'draft' ? {} : { publishedAt: WINDOW_FROM, toneSignoffReviewedBy: ids.userId(TRUSTEE), approvedByDisplay: 'Trustee' }),
+        ...(state === 'stopped' ? { closedAt: NOW, closedByActorId: ids.userId(TRUSTEE), closedByDisplay: 'Trustee', closedNote: 'x' } : {}),
+        ...over,
+      })
+      .returning();
+    return row!.surveyId;
   }
 
   it('fans out for a published survey (empty audience on a fresh Pariwar)', async () => {
@@ -222,14 +213,20 @@ describe.skipIf(!hasDatabase)('runSurveyPublish (live-DB :5433)', () => {
     expect(res.reason).toBe('not-published');
   });
 
-  // The realistic race: a redelivery arriving after an admin closed the survey. Re-notifying about a
-  // closed survey would be worse than silence.
-  it('a CLOSED survey is a clean not-published no-op', async () => {
+  // The realistic race: a trustee stopped the poll before it opened, or before a redelivery. Telling members of a stopped poll would be worse than silence.
+  it('a STOPPED survey is a clean not-published no-op', async () => {
     const p = randomUUID();
-    const surveyId = await seedSurvey(p, 'closed');
+    const surveyId = await seedSurvey(p, 'stopped');
     const res = await runSurveyPublish({ notify, now: () => NOW }, { surveyId }, p);
-    expect(res.notified).toBe(false);
-    expect(res.reason).toBe('not-published');
+    expect(res).toEqual({ notified: false, reason: 'not-published' });
+  });
+
+  it('⭐ one that has ENDED is a clean no-op: at the end, not a millisecond before (Story 7.22)', async () => {
+    const p = randomUUID();
+    const surveyId = await seedSurvey(p, 'published');
+    const run = (ms: number) => runSurveyPublish({ notify, now: () => new Date(WINDOW_UNTIL.getTime() + ms) }, { surveyId }, p);
+    expect(await run(0)).toEqual({ notified: false, reason: 'ended' });
+    expect(await run(-1)).toMatchObject({ notified: true });
   });
 
   it('a missing survey is a clean not-found no-op', async () => {

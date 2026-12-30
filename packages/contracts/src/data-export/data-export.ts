@@ -264,6 +264,18 @@ export const ProfileSection = z
         })
         .strict(),
     ),
+    // Story 7.22 (AC14; `2026-12-30-730` DL10 A) — every vote of the member in a poll, OLDEST first: the day (India's), the question and what they chose. For a
+    // poll that was stopped only the day and `stopped`: ⛔ its words, which may be the mistake, and ⛔ the choice.
+    pollVotes: z.array(
+      z
+        .object({
+          votedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          stopped: z.boolean(),
+          question: z.object({ en: z.string(), hi: z.string() }).strict().nullable(),
+          choices: z.array(z.object({ en: z.string(), hi: z.string() }).strict()),
+        })
+        .strict(),
+    ),
     // Story 6.36a (AC9) — every *"my workplace isn't listed"* request, with the text the member typed (NULL once erased).
     workplaceRequests: z.array(
       z

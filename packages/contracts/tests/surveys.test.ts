@@ -12,19 +12,28 @@
 import { surveys as surveysDomain, schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
+import { ProfileSection } from '../src/data-export/data-export.js';
 import {
+  EnterSurveyDecisionRequest,
+  MAX_DECISION_TEXT,
   MAX_FREE_TEXT_ANSWER,
   MAX_OPTIONS_PER_QUESTION,
+  MAX_OPTION_MEANING,
   MAX_OPTION_TEXT,
+  MAX_QUESTIONS_PER_POLL,
   MAX_QUESTIONS_PER_SURVEY,
   MAX_QUESTION_TEXT,
+  MAX_SURVEY_NOTE,
+  MEMBER_POLL_VIEWS,
   MIN_OPTIONS_PER_CHOICE_QUESTION,
+  MemberSurveyListItem,
   MemberSurveyResponse,
   SURVEY_AUDIENCE_SCOPES,
   SURVEY_DISPLAY_STATES,
   SURVEY_QUESTION_TYPES,
   SURVEY_STATUSES,
   SURVEY_TARGETABLE_AUDIENCE_SCOPES,
+  SURVEY_WAITING_KINDS,
   SubmitSurveyResponseRequest,
   SurveyAggregateResponse,
   SurveyFreeTextAnswer,
@@ -42,7 +51,7 @@ describe('surveys contract ↔ domain sync-guard', () => {
   it('SURVEY_STATUSES matches the domain pgEnum-source tuple — three STORED values, not five', () => {
     expect([...SURVEY_STATUSES]).toEqual([...schema.SURVEY_STATUSES]);
     // `scheduled`/`open`/`expired` are DERIVED (AC2); they must never appear as a stored status.
-    for (const derived of ['scheduled', 'open', 'expired']) {
+    for (const derived of ['waiting', 'scheduled', 'open', 'expired']) {
       expect(SURVEY_STATUSES).not.toContain(derived);
     }
   });
@@ -71,13 +80,22 @@ describe('surveys contract ↔ domain sync-guard', () => {
     expect(SURVEY_TARGETABLE_AUDIENCE_SCOPES).not.toContain('public');
   });
 
-  it('mirrors all five questionnaire caps from the domain limits module', () => {
+  it('mirrors every cap from the domain limits module', () => {
     expect(MAX_QUESTIONS_PER_SURVEY).toBe(surveysDomain.MAX_QUESTIONS_PER_SURVEY);
     expect(MAX_OPTIONS_PER_QUESTION).toBe(surveysDomain.MAX_OPTIONS_PER_QUESTION);
     expect(MIN_OPTIONS_PER_CHOICE_QUESTION).toBe(surveysDomain.MIN_OPTIONS_PER_CHOICE_QUESTION);
     expect(MAX_QUESTION_TEXT).toBe(surveysDomain.MAX_QUESTION_TEXT);
     expect(MAX_OPTION_TEXT).toBe(surveysDomain.MAX_OPTION_TEXT);
     expect(MAX_FREE_TEXT_ANSWER).toBe(surveysDomain.MAX_FREE_TEXT_ANSWER);
+    expect(MAX_QUESTIONS_PER_POLL).toBe(surveysDomain.MAX_QUESTIONS_PER_POLL);
+    expect(MAX_OPTION_MEANING).toBe(surveysDomain.MAX_OPTION_MEANING);
+    expect(MAX_DECISION_TEXT).toBe(surveysDomain.MAX_DECISION_TEXT);
+    expect(MAX_SURVEY_NOTE).toBe(surveysDomain.MAX_SURVEY_NOTE);
+  });
+
+  it('mirrors what a member sees and what waits for a trustee (Story 7.22)', () => {
+    expect([...MEMBER_POLL_VIEWS]).toEqual([...surveysDomain.MEMBER_POLL_VIEWS]);
+    expect([...SURVEY_WAITING_KINDS]).toEqual([...surveysDomain.SURVEY_WAITING_KINDS]);
   });
 });
 
@@ -98,17 +116,22 @@ describe('deriveSurveyDisplayState — contracts copy ≡ domain copy', () => {
     new Date('2026-10-15T00:00:00.000Z'),
   ];
 
-  it('agrees on every (status, instant) pair including both window boundaries', () => {
+  it('agrees on every (status, sent or not, instant) triple including both window boundaries', () => {
+    const seen = new Set<string>();
     for (const status of SURVEY_STATUSES) {
-      for (const now of instants) {
-        const wire = deriveSurveyDisplayState(
-          { status, valid_from: FROM.toISOString(), valid_until: UNTIL.toISOString() },
-          now,
-        );
-        const domain = surveysDomain.deriveSurveyDisplayState({ status, validFrom: FROM, validUntil: UNTIL }, now);
-        expect(wire).toBe(domain);
+      for (const submittedAt of [null, FROM]) {
+        for (const now of instants) {
+          const wire = deriveSurveyDisplayState(
+            { status, submitted_at: submittedAt?.toISOString() ?? null, valid_from: FROM.toISOString(), valid_until: UNTIL.toISOString() },
+            now,
+          );
+          expect(wire).toBe(surveysDomain.deriveSurveyDisplayState({ status, submittedAt, validFrom: FROM, validUntil: UNTIL }, now));
+          seen.add(wire);
+        }
       }
     }
+    // Every state was really compared.
+    expect([...seen].sort()).toEqual([...SURVEY_DISPLAY_STATES].sort());
   });
 });
 
@@ -120,7 +143,7 @@ describe('survey DTO wire shape', () => {
       question_text_hi: 'बैठक के लिए कौन सा दिन ठीक रहेगा?',
       type: 'single_choice',
       options: [
-        { option_id: UUID_B, option_text: 'Saturday', option_text_hi: 'शनिवार' },
+        { option_id: UUID_B, option_text: 'Saturday', option_text_hi: 'शनिवार', meaning: 'Shops are open.', meaning_hi: 'दुकानें खुली रहती हैं।' },
         { option_id: UUID_C, option_text: 'Sunday', option_text_hi: 'रविवार' },
       ],
       ...overrides,
@@ -136,7 +159,7 @@ describe('survey DTO wire shape', () => {
     // Re-parsing the domain-typed value must succeed and be identical — proving no key differs.
     expect(SurveyQuestion.parse(asDomainType)).toEqual(parsed);
     expect(Object.keys(parsed).sort()).toEqual(['options', 'question_id', 'question_text', 'question_text_hi', 'type']);
-    expect(Object.keys(parsed.options![0]!).sort()).toEqual(['option_id', 'option_text', 'option_text_hi']);
+    expect(Object.keys(parsed.options![0]!).sort()).toEqual(['meaning', 'meaning_hi', 'option_id', 'option_text', 'option_text_hi']);
   });
 
   it('rejects an unknown key on a question — the forbidden constructs cannot ride along in JSONB', () => {
@@ -190,6 +213,7 @@ describe('the aggregate + free-text shapes cannot carry a member identifier', ()
     response_count: 3,
     response_threshold: null,
     threshold_met: null,
+    leading_option_ids: [UUID_C],
     questions: [{ question_id: UUID_B, type: 'single_choice' as const, option_counts: [{ option_id: UUID_C, count: 2 }], answered_count: 3 }],
   };
 
@@ -222,22 +246,29 @@ describe('the aggregate + free-text shapes cannot carry a member identifier', ()
 // ⚠ LBD-1 in DTO form: the member never sees the threshold, because a target count invites the member
 // to read a survey as a vote that passes or fails — which is precisely what a survey is not.
 describe('the member DTO withholds the admin-only fields', () => {
-  const member = {
+  const item = {
     survey_id: UUID_A,
+    view: 'voted' as const,
     title: 'Meeting day',
     body: 'Tell us what suits you',
     title_hi: 'बैठक का दिन',
     body_hi: 'हमें बताइए',
-    questions: [],
     valid_until: '2026-09-30T00:00:00.000Z',
-    answered: false,
+  };
+  const member = {
+    ...item,
+    questions: [],
+    result: { votes: 3, choices: [{ option_id: UUID_B, share_pct: 67 }] },
+    decision: { heading: 'plain' as const, option_ids: [UUID_B], other: null, reason: { text: 'why', text_hi: 'क्यों' } },
   };
 
-  it('parses the member shape', () => {
-    expect(() => MemberSurveyResponse.parse(member)).not.toThrow();
+  it('parses the member shape, with and without a result', () => {
+    expect(MemberSurveyResponse.parse(member)).toEqual(member);
+    expect(() => MemberSurveyResponse.parse({ ...member, view: 'to_vote', result: null, decision: null })).not.toThrow();
+    expect(MemberSurveyListItem.parse(item)).toEqual(item);
   });
 
-  it('REFUSES response_threshold, status, actor ids, tone-signoff fields and the audience selector', () => {
+  it('REFUSES response_threshold, status, actor ids, tone-signoff fields, the audience selector and what they chose — on the poll and in the list', () => {
     for (const rogue of [
       { response_threshold: 25 },
       { threshold_met: false },
@@ -246,8 +277,23 @@ describe('the member DTO withholds the admin-only fields', () => {
       { tone_signoff_reviewed_by: UUID_B },
       { audience_scope: 'members-all' },
       { audience_scope_value: 'Bihar' },
+      // Story 7.22: ⛔ what they chose, ⛔ who approved or stopped it, ⛔ the note.
+      { my_option_ids: [UUID_B] },
+      { approved_by_display: 'T' },
+      { stopped: { by_display: 'T', note: 'n' } },
     ]) {
-      expect(() => MemberSurveyResponse.parse({ ...member, ...rogue })).toThrow();
+      expect(() => MemberSurveyResponse.parse({ ...member, ...rogue }), JSON.stringify(rogue)).toThrow();
+      expect(() => MemberSurveyListItem.parse({ ...item, ...rogue }), JSON.stringify(rogue)).toThrow();
+    }
+  });
+
+  it('⭐ the list has no question, no result and no decision; a result has shares, ⛔ not a count for each choice; a decision ⛔ no name (Story 7.22)', () => {
+    for (const rogue of [{ questions: [] }, { result: null }, { decision: null }, { votes: 3 }]) {
+      expect(() => MemberSurveyListItem.parse({ ...item, ...rogue }), JSON.stringify(rogue)).toThrow();
+    }
+    expect(() => MemberSurveyResponse.parse({ ...member, result: { votes: 3, choices: [{ option_id: UUID_B, share_pct: 67, count: 2 }] } })).toThrow();
+    for (const rogue of [{ entered_by_display: 'T' }, { approved_by_display: 'T' }, { decision_id: UUID_C }]) {
+      expect(() => MemberSurveyResponse.parse({ ...member, decision: { ...member.decision, ...rogue } }), JSON.stringify(rogue)).toThrow();
     }
   });
 
@@ -275,7 +321,38 @@ describe('the member DTO withholds the admin-only fields', () => {
       closed_at: null,
       created_at: '2026-08-30T00:00:00.000Z',
       updated_at: '2026-08-31T00:00:00.000Z',
+      submission: 1,
+      submitted_at: null,
+      returned: null,
+      approved_by_display: 'Trustee One',
+      stopped: null,
+      written_by_you: false,
+      decision: null,
     };
     expect(() => SurveyResponse.parse(admin)).not.toThrow();
+  });
+});
+
+describe('entering a decision (Story 7.22)', () => {
+  it('choices, or something else; what is right for the poll and whether a reason is owed is the server`s answer', () => {
+    const base = { option_ids: [UUID_B], other: null, reason: null };
+    expect(EnterSurveyDecisionRequest.parse(base)).toEqual(base);
+    // ⚠ A blank or a missing reason reaches the domain, which says WHICH refusal it is.
+    expect(() => EnterSurveyDecisionRequest.parse({ option_ids: null, other: { text: 'x', text_hi: '' }, reason: { text: '', text_hi: '' } })).not.toThrow();
+    expect(() => EnterSurveyDecisionRequest.parse({ ...base, option_ids: [] })).toThrow();
+    expect(() => EnterSurveyDecisionRequest.parse({ ...base, reason_owed: false })).toThrow();
+    expect(() => EnterSurveyDecisionRequest.parse({ ...base, reason: { text: 'x'.repeat(MAX_DECISION_TEXT + 1), text_hi: 'x' } })).toThrow();
+  });
+});
+
+// Story 7.22 (AC 14) — the shape the domain reads (`packages/domain/tests/integration/data-export/member-poll-votes.spec.ts`): the export job refuses any other.
+describe('the member`s own votes in their data download', () => {
+  const { pollVotes } = ProfileSection.shape;
+  it('a vote, and one in a poll that was stopped; ⛔ nothing about the poll`s result or who stopped it', () => {
+    const vote = { votedOn: '2026-08-01', stopped: false, question: { en: 'How many?', hi: 'कितने?' }, choices: [{ en: 'Three', hi: 'तीन' }] };
+    const stopped = { votedOn: '2026-10-01', stopped: true, question: null, choices: [] };
+    expect(pollVotes.parse([vote, stopped])).toEqual([vote, stopped]);
+    expect(() => pollVotes.parse([{ ...vote, votes: 3 }])).toThrow();
+    expect(() => pollVotes.parse([{ ...stopped, note: 'x' }])).toThrow();
   });
 });

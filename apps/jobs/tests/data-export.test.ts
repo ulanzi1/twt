@@ -147,7 +147,7 @@ describe.skipIf(!hasDatabase)('data-export build + vacuum — live DB (:5433)', 
         'profile.json',
       ]);
       // Story 6.35 (LS12 (a)) — the strict-parsed profile carries the member's chosen language (`null` ⇒ never chose).
-      const profile = JSON.parse(await zip.file('profile.json')!.async('string')) as { preferredLanguage: unknown; designations: unknown; inviteLink: unknown; reachChecks: unknown };
+      const profile = JSON.parse(await zip.file('profile.json')!.async('string')) as { preferredLanguage: unknown; designations: unknown; inviteLink: unknown; reachChecks: unknown; pollVotes: unknown };
       expect(profile.preferredLanguage).toBeNull();
       // Story 3.20 (AC9; DL6 A) — every designation and when, OLDEST first; the erased one is `null`, its row kept.
       expect(profile.designations).toEqual([
@@ -158,6 +158,7 @@ describe.skipIf(!hasDatabase)('data-export build + vacuum — live DB (:5433)', 
       expect(profile.inviteLink).toEqual({ code: expect.stringMatching(/^[0-9A-Za-z]{12}$/), createdAt: '2026-06-21T05:00:00.000Z' });
       // Story 13.6a (AC12) — through the STRICT contract: this member joined without a field worker's code, so the list is there and empty.
       expect(profile.reachChecks).toEqual([]);
+      expect(profile.pollVotes).toEqual([]);
     } finally {
       await cleanup(memberId);
     }

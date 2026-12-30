@@ -200,8 +200,10 @@ export async function lockSurvey(db: Db, pariwarId: PariwarId, surveyId: SurveyI
 }
 
 /** ⭐ WHO MAY ACT as a trustee: a `trustee_panel` grant AT this Pariwar, ⛔ never the key. */
+export const isSurveyTrustee = (db: Db, pariwarId: PariwarId, actorId: string): Promise<boolean> => holdsPariwarRole(db, actorId, pariwarId, 'trustee_panel');
+
 export async function requireSurveyTrustee(db: Db, pariwarId: PariwarId, surveyId: SurveyId, actorId: string): Promise<void> {
-  if (!(await holdsPariwarRole(db, actorId, pariwarId, 'trustee_panel'))) throw new SurveyActRefusedError('survey.not_trustee', surveyId);
+  if (!(await isSurveyTrustee(db, pariwarId, actorId))) throw new SurveyActRefusedError('survey.not_trustee', surveyId);
 }
 
 const ACT_REFUSED: Readonly<Record<SurveyAct, string>> = {

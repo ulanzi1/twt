@@ -3639,4 +3639,5 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **More members are asked:** everyone who has joined, also while waiting, gets the one message when a poll opens (`-675`). ⛔ No second message at the decision (DL5 A).
 4. **After voting** the result, and later the decision, are read on the same screen; nothing has to be pressed for them. A lost answer to a vote ends on the result by itself.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
 **Story 13.10 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-30-733`; 2026-12-30, branch `story/13-10-mobile-screen-tests-stop-failing-at-random`):** ⛔ friction is added to or taken from anything a member, a family or a field worker does. Only test files under `apps/mobile/tests/unit` changed (how five render test files wait for the screen); ⛔ no app file, word or step changed. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.

@@ -4,7 +4,7 @@ baseline_commit: 44d781383
 
 # Story 7.28: The Check Warns When Payment Numbers May Stand on the Wrong Payments `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 **Decided:** the warning, its own row, and its two sentences (`2026-12-30-739` items 5 and 7, and its first dated line); DL1 to DL3 as proposed (its second dated line); the validation's nine changes (BigDev: "all", 2026-12-30). Nothing is open. No question for the Panel.
 
@@ -102,7 +102,7 @@ may stand on the wrong payments, a person looks before the list is used."* Not c
   - [x] 1.3 The code in `TRANSCRIPTION_DOUBTS` (domain) and `LIST_DOUBTS` (contracts); the rule in `check-list.ts`; `paymentsWithoutNumber` exported from its file for Story 7.26 (its AC5), ⛔ from the package's index until then. Its two conditions of F10 are part of it, ⛔ not of its caller.
 - [x] **Task 2 - The two who read it** (AC3, AC4, AC5): the contract's field and its two comments (`line` is `null` for `number_left_out` **and** `number_other_side`), `getList`, `CheckList.tsx` (the sentence, the open list, no button), `AddList.tsx` (this sentence first), the sentence in `i18n-en.ts`. ⛔ Nothing in `openapi/v1.yaml`: it holds none of these routes.
 - [x] **Task 3 - Real samples,** counts only, with the repo's code: F1 and F5 again.
-- [ ] **Task 4 - Papers** (AC6), then review; lint, typecheck and tests of all packages, `microcopy`; the full gate once, after the review.
+- [x] **Task 4 - Papers** (AC6), then review; lint, typecheck and tests of all packages, `microcopy`; the full gate once, after the review. **Done:** review 2026-12-30; the full run was GitHub's, on the PR and on `main`; `ci:local` not run. ⚠ The two admin pages were not looked at in a browser.
 
 ### Review Findings
 
@@ -248,3 +248,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-30 | 1.2 | Validated; 3 must-fix and 6 smaller applied (BigDev: "all"). A bank's charge and the text outside the first and last payment no longer make a right list warn (F10); no dead button (F11); the sender reads the sentence first (F12); nothing in `openapi/v1.yaml`; F1's counts corrected; the API test's file named. API, contracts and admin parts: read, not tried |
 | 2026-12-30 | 2.0 | Built via bmad-dev-story: AC1 to AC6. The numbers of F6 counted again over every run, and worse for short files (Debug Log) |
 | 2026-12-30 | 2.1 | Code review: 1 decision (BigDev: keep one payment, `-739` third dated line), 8 patches and a fresh read of them (5 more), all applied; 1 deferred |
+| 2026-12-30 | 3.0 | PR #447 LANDED on main by fast-forward, `12af9ef24..3a96f643b`, 14 commits, `scripts/land.sh 447`; PR run `52771130355` 53/53 on attempt 1; `main`'s run `52774445370` 53/53 on attempt 1. `code-escrow-mirror` red as on every push (unset secret). Row done. ⚠ Not live: nothing is deployed |

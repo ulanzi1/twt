@@ -5468,6 +5468,8 @@ So that nobody compares thousands of lines by hand because a clock ran out.
 > The full acceptance criteria are written by its own create-story, from Story 7.26's AC7, Task 1, F3 to F6 and the two approved sentences for the new doubt.
 > ⭐ 2026-12-30: story file created; its three small build decisions are answered, all as proposed (v1.1). Validated the same day (v1.2): a bank's own charge line or a closing legend no longer makes a right list warn.
 > Some banks print a payment's number above its line, others below it. A list made with the wrong side gives nearly every such payment its neighbour's number, and today's check accepts it.
+>
+> ⭐ **2026-12-30 — Story 7.28 LANDED.** PR #447 LANDED on main by fast-forward, `12af9ef24..3a96f643b`, 14 commits, `scripts/land.sh 447`; PR run `52771130355` 53/53 on attempt 1; `main`'s run `52774445370` 53/53 on attempt 1. `code-escrow-mirror` red as on every push (unset secret). ⚠ Not live: nothing is deployed.
 
 As a member of the Trust's staff,
 I want the system to warn when the numbers of a list may all stand on a neighbour's payment,

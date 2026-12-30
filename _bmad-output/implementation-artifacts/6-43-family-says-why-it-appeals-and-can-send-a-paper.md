@@ -19,7 +19,7 @@ NUMBERS (read 2026-12-30 over every local branch and worktree - RE-READ before e
   - Decisions: `-734`, `-735`, `-737` and `-738` are this story's. `main` ends at `-733`; 7.22 holds `-730`, 13.9a `-732`.
   - Migrations: `main` ends at `0271`; `0272` is on the 7.22 branch. This story needs ONE: `0273`, with a `_journal.json` `when` later than 0272's.
   - Permission keys: none added. DLT templates: none.
-  - Ledger: this file's creation is `2026-12-30ae`, its validation `2026-12-30af`, BigDev's changes `2026-12-30aj`, the approval and the note `2026-12-30ak`, DL22 `2026-12-30am`, `2026-12-30an`, DL23 `2026-12-30ao`, the note sent `2026-12-30aq`, the ruling `2026-12-30ar`, built into the story `2026-12-30as`.
+  - Ledger: this file's creation is `2026-12-30ae`, its validation `2026-12-30af`, BigDev's changes `2026-12-30aj`, the approval and the note `2026-12-30ak`, DL22 `2026-12-30am`, `2026-12-30an`, DL23 `2026-12-30ao`, the note sent `2026-12-30aq`, the ruling `2026-12-30ar`, built into the story `2026-12-30as`, the last words approved `2026-12-30at`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key,
 never by line number. Line numbers into code rot too: re-locate by function name. -->
@@ -185,10 +185,10 @@ Compare ids with `isSameActorId`. The same function answers who may take a paper
 | S8 | an entry | Written in the app on {date} / Told by phone and written down by {name} on {date} |
 | S9 | a paper | Sent from the app on {date} / Taken in by {name} on {date} |
 | S10 | link | Open this paper / The link works for two minutes. |
-| S11 | darkening (⛔ yet approved) | This paper shows a full Aadhaar number / Draw a box over the first 8 digits. Leave the last 4. / Darken it for good? The first copy is deleted and cannot be brought back. / An Aadhaar number on this paper was darkened by {name} on {date}. |
-| S12 | the original not yet deleted (⛔ yet approved) | The first copy could not be deleted yet. Press again. |
+| S11 | darkening (approved, `-738`) | This paper shows a full Aadhaar number / Draw a box over the first 8 digits. Leave the last 4. / Darken it for good? The first copy is deleted and cannot be brought back. / An Aadhaar number on this paper was darkened by {name} on {date}. |
+| S12 | the original not yet deleted (approved, `-738`) | The first copy could not be deleted yet. Press again. |
 | S13 | DL12 | The family has sent something you have not opened. Open it, and each paper in it, before you give a final no. |
-| S14 | taking a paper in (the Aadhaar sentence ⛔ yet approved) | Take in a paper from the family / Take a photo or choose a file, then give the paper back. If it shows an Aadhaar number, cover the first 8 digits first. You cannot open it here afterwards unless you decide this review. |
+| S14 | taking a paper in (the Aadhaar sentence approved, `-738`) | Take in a paper from the family / Take a photo or choose a file, then give the paper back. If it shows an Aadhaar number, cover the first 8 digits first. You cannot open it here afterwards unless you decide this review. |
 | S15 | barred from taking it | You refused this claim before, so you cannot take this paper. It can be given to: {names}. |
 | S16 | nobody can | No District Admin of this district can take this paper. **Then, app can open the claim:** The family can send it in the app, on the phone where the request was made. **Else:** This request was not made in the app, so the family cannot send it there either. |
 | S17 | helpline | Read this to the caller, write down what they say, and read it back to them before you save. You cannot open it again. |
@@ -422,3 +422,4 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting and files in `a
 | 2026-12-30 | 1.6 | DL23, AC17, S29, S30: the appeal and lapse pages say whether an inspector has visited (`-735`, dated line 2). Q6 added to the Panel note (⛔ sent): a visit before a final no |
 | 2026-12-30 | 1.6 | The Panel note SENT (BigDev), ⛔ ruled yet. Nothing in the story changes |
 | 2026-12-30 | 1.7 | The Panel's ruling (`-737`, `-738`) is in: a Super Admin may take a paper where every District Admin refused; a full Aadhaar number is darkened and the paper stays (DL14, AC10, Task 3.9); the lapse trustee reads after a spent review; the visit is row `6-49`. S11, S12 and one sentence of S14 are reworded, ⛔ yet approved |
+| 2026-12-30 | 1.7 | S11, S12 and S14's Aadhaar sentence approved (`-738`, dated line). Every word and decision is approved; Task 0.1 and 0.5 are left before code |

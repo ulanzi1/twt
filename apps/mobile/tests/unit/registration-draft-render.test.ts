@@ -18,6 +18,8 @@ import { t } from '@twt/i18n'
 import { LocaleProvider } from '@twt/i18n/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { settleWith } from './_settle'
+
 const mock = vi.hoisted(() => {
   const api: Record<string, ReturnType<typeof vi.fn>> = {}
   for (const k of [
@@ -110,7 +112,7 @@ const accepted = (contents: Partial<D<'accepted'>['contents']> = {}, o: Partial<
   contents: { personName: null, dateOfBirth: null, workplace: null, designation: null, nominees: null, ...contents }, ...o,
 })
 const GONE = { status: 'none' } as const
-const settle = (ms = 25) => act(() => new Promise((r) => setTimeout(r, ms)))
+const settle = settleWith(() => client)
 let client: QueryClient
 function show(node: ReactNode, locale: 'hi' | 'en' = 'en') {
   return render(createElement(QueryClientProvider, { client }, createElement(LocaleProvider, { initialLocale: locale } as never, node)))

@@ -23,6 +23,8 @@ import { t } from '@twt/i18n'
 import { LocaleProvider } from '@twt/i18n/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { settleWith } from './_settle'
+
 const mock = vi.hoisted(() => ({
   store: new Map<string, string>(),
   people: vi.fn(),
@@ -91,18 +93,10 @@ const { PEER_REQUEST_DEHYDRATE_OPTIONS } = await import('../../components/peer-r
 const { default: PeopleScreen } = await import('../../app/(field-worker)/field-worker/people')
 
 const fw = (key: string, locale: 'hi' | 'en', params?: Record<string, string>) => t(key, params, { locale, namespace: 'field_worker_app' })
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-// ⚠ `11b.5c-CF1` — the old `settle` was a bare 20 ms sleep: a RACE against the runner. On a loaded CI runner (turbo at concurrency 4) a mocked
-// request and its render take longer than that, so a leg asserted while the page still said "Loading…" (the failing DOM showed
-// `field-worker-people-loading`, with `people()` already called). `settle` now waits the same 20 ms and THEN until the query client has no
-// request in flight (capped, 1 s) — it waits for the work, ⛔ never for a fixed time. A leg that holds a request PENDING on purpose uses
-// `tick` (the plain sleep): `settle` would wait the whole cap for a request that is never going to finish.
-const settle = () =>
-  act(async () => {
-    await sleep(20)
-    for (let i = 0; i < 100 && (qc?.isFetching() ?? 0) > 0; i += 1) await sleep(10)
-  })
-const tick = () => act(() => sleep(20))
+// `settle` waits for the work: see `_settle.ts` (it replaces `11b.5c-CF1`'s own version, which waited for the request and ⛔ for the screen).
+// A leg that holds a request PENDING on purpose uses `tick`: `settle` would take every turn waiting for a request that is never going to finish.
+const settle = settleWith(() => qc)
+const tick = settleWith(() => undefined)
 
 // Story 13.3f (DL7) — the checklist line; the defaults are "nothing done".
 type Identity = 'checked' | 'not_yet' | 'waiting_for_check' | 'new_photos_needed' | 'could_not_confirm'

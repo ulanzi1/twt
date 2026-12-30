@@ -30,6 +30,8 @@ import { t } from '@twt/i18n'
 import { LocaleProvider } from '@twt/i18n/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { settleWith } from './_settle'
+
 const mock = vi.hoisted(() => ({
   store: new Map<string, string>(),
   visits: vi.fn(),
@@ -133,7 +135,7 @@ const { default: VisitsScreen } = await import('../../app/(field-worker)/field-w
 const { default: VisitForm } = await import('../../app/(field-worker)/field-worker/visit')
 
 const fw = (key: string, locale: 'hi' | 'en', params?: Record<string, string>) => t(key, params, { locale, namespace: 'field_worker_app' })
-const settle = () => act(() => new Promise((r) => setTimeout(r, 20)))
+const settle = settleWith(() => qc)
 const TODAY = todayInIst(new Date())
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 type Visit = { visitId: string; plannedOn: string; kind: 'school_visit' | 'teacher_meetup' | 'union_hall' | 'other'; expectedPeople: number; status: 'planned' | 'done' | 'cancelled'; metPeople: number | null }

@@ -18,6 +18,8 @@ import { t } from '@twt/i18n'
 import { LocaleProvider } from '@twt/i18n/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { settleWith } from './_settle'
+
 const mock = vi.hoisted(() => ({
   registrations: vi.fn(),
   startRegistration: vi.fn(),
@@ -107,7 +109,7 @@ const { default: SectionScreen } = await import('../../app/(field-worker)/field-
 
 const fw = (key: string, params?: Record<string, string>, locale: 'hi' | 'en' = 'en') => t(key, params, { locale, namespace: 'field_worker_app' })
 const common = (key: string) => t(key, undefined, { locale: 'en' })
-const settle = () => act(() => new Promise((r) => setTimeout(r, 25)))
+const settle = settleWith(() => client)
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const NONE = { details: false, workplace: false, designation: false, nominees: false }
 const line = (n: number, over: Partial<RegistrationDraftLine> = {}): RegistrationDraftLine => ({

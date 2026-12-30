@@ -22,6 +22,8 @@ import { t } from '@twt/i18n'
 import { LocaleProvider } from '@twt/i18n/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { settleWith } from './_settle'
+
 const mock = vi.hoisted(() => ({
   store: new Map<string, string>(),
   replace: vi.fn(),
@@ -99,10 +101,13 @@ const { WorkerPariwarSelect } = await import('../../components/field-worker/Work
 const { default: HomeScreen } = await import('../../app/(field-worker)/field-worker/index')
 
 const fw = (key: string, locale: 'hi' | 'en', params?: Record<string, string>) => t(key, params, { locale, namespace: 'field_worker_app' })
-const settle = () => act(() => new Promise((r) => setTimeout(r, 20)))
+/** The client of the latest render, for `settle`. */
+let shown: QueryClient | undefined
+const settle = settleWith(() => shown)
 
 function renderIn(node: ReactNode, locale: 'hi' | 'en' = 'hi') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  shown = qc
   return render(createElement(QueryClientProvider, { client: qc }, createElement(LocaleProvider, { initialLocale: locale }, node)))
 }
 
@@ -465,6 +470,7 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
   // ── Story 13.3c (Task 5.1; AC11) — 13.3b-F-R4-1: the saved copy is read WHENEVER the worker id becomes known, not once ──
   function renderHomeTree(locale: 'hi' | 'en' = 'hi') {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    shown = qc
     const tree = () => createElement(QueryClientProvider, { client: qc }, createElement(LocaleProvider, { initialLocale: locale }, createElement(HomeScreen)))
     const r = render(tree())
     return { ...r, rerenderTree: () => r.rerender(tree()) }

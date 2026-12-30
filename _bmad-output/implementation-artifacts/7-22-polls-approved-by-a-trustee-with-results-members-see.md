@@ -65,8 +65,8 @@ so that the trustees decide knowing what members think.
 6. **A member is not shown their own choice again.** *"No screen shows how a member voted"* includes their own: phones are shared.
 7. **Very few votes can show how somebody voted** (two votes: each knows the other's). S5 A promises the result from the first vote, so nothing is hidden. The console text says so to the trustee who approves.
 
-**No question goes back to the Panel. One thing it has not been told:** S3 A's row, as ratified, says *"Members know that the trustees themselves answered them."* With M1, M6 and M7 no line tells them so. This was put to BigDev, who chose
-*"Our decision"* (`-730`, third dated line). Build the words as they stand; ⛔ do not add "trustees" to a member line, and do not write anywhere that members are told.
+**One question goes back to the Panel, about words only** (`trustee-panel-routing-note-2026-12-30-7-22-who-the-app-says-decided.md`, written 2026-12-30, not sent; it blocks nothing): S3 A's row, as ratified, says *"Members know that the trustees themselves answered them."* With M1, M6 and M7 no line tells them so. This was put to BigDev, who chose
+*"Our decision"* (`-730`, third dated line). Build the words as they stand until it is ruled (options A and C would change M7a and M7b, C also M1); ⛔ do not add "trustees" to a member line, and do not write anywhere that members are told.
 
 ## Decisions for BigDev - ANSWERED 2026-12-30 (`2026-12-30-730`): DL1 as BigDev changed it, DL2 to DL10 all A
 
@@ -355,7 +355,7 @@ About 3,300 lines cover 10.15. Work through them leg by leg; do not delete a fil
 ### References
 
 - `epics.md` Story 7.22 · `.decision-log.md` `2026-12-26-671`, `2026-12-27-673`, `-674`, `-675`, `2026-12-12-584`, `2026-12-13-590`, `2026-12-19-618`, `2026-12-29-707`
-- `trustee-panel-routing-note-2026-12-26-contribution-amount-member-poll.md` · `trustee-panel-routing-note-2026-12-27-who-may-vote-when-the-fee-is-optional.md`
+- `trustee-panel-routing-note-2026-12-30-7-22-who-the-app-says-decided.md` · `trustee-panel-routing-note-2026-12-26-contribution-amount-member-poll.md` · `trustee-panel-routing-note-2026-12-27-who-may-vote-when-the-fee-is-optional.md`
 - `10-15-survey-poll.md` (LBD-1 to LBD-8) · `7-21-two-trustees-decide-the-contribution-amount.md` (its review findings above all)
 - The pattern to copy: `0269_two-trustees-fixed-amount.sql`, `packages/domain/src/pool/fixed-amount-proposals.ts`, `apps/api/src/modules/pool-fixed-amount/`, `apps/admin/src/modules/pool-fixed-amount/`
 - Code: `packages/domain/src/surveys/`, `packages/domain/src/schema/surveys.ts`, `apps/api/src/modules/surveys/`, `apps/jobs/src/scheduler/survey-publish.ts`, `apps/admin/src/modules/surveys/`, `apps/mobile/app/(polls)/`, `packages/domain/src/data-export/assemble.ts`
@@ -387,3 +387,4 @@ About 3,300 lines cover 10.15. Work through them leg by leg; do not delete a fil
 | 2026-12-30 | 1.4 | BigDev's wording for M1, M6 and M10 (dated line on `-730`). M7 is under discussion and unchanged. |
 | 2026-12-30 | 1.5 | M7 becomes three headings, M7b only when the decision differs from the most votes; M14: three older lines say "vote" (BigDev; second dated line on `-730`). |
 | 2026-12-30 | 1.6 | **Validated: 15 findings, 6 must-fix, all applied** (BigDev; third dated line on `-730`). Headings are now *"Our decision …"* · a poll can be stopped until its decision is approved · a trustee who edited a draft cannot approve it · the clock is read after the lock (tried) · what an unfinished draft may lack · missing and outdated words (M15 to M17, S18 to S21). Smaller: the notice after the COMMIT, a lost answer to a vote, AC 15's pairs, the state filter, a unique constraint for the foreign key, polls published before this story, a vote on a discarded draft, the writer's own line, stopped polls in the download. The count was measured again: about 95 ms for 400,000 votes on one poll. |
+| 2026-12-30 | 1.7 | A Panel note is written, not sent: does the app say that the trustees decided? It blocks nothing. |

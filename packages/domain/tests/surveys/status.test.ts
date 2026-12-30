@@ -1,59 +1,37 @@
-// nextSurveyStatus + deriveSurveyDisplayState — Story 10.15 (AC1, AC2). Pure, DB-free.
+// surveyPhase + isLegalSurveyAct + deriveSurveyDisplayState — Story 10.15 (AC1, AC2), Story 7.22. Pure, DB-free.
 //
-// Exhaustive over every (status, action) pair including the ILLEGAL ones — a legality reducer that is
-// only tested on its happy arms proves nothing about what it refuses.
+// Exhaustive over every (phase, act) pair including the ILLEGAL ones.
 
 import { describe, expect, it } from 'vitest';
 
-import { SURVEY_STATUSES, type SurveyStatus } from '../../src/schema/surveys.js';
-import {
-  SURVEY_ACTIONS,
-  deriveSurveyDisplayState,
-  isLegalSurveyTransition,
-  isSurveyOpen,
-  nextSurveyStatus,
-} from '../../src/surveys/status.js';
+import type { SurveyStatus } from '../../src/schema/surveys.js';
+import { SURVEY_ACTS, type SurveyAct, type SurveyPhase, deriveSurveyDisplayState, isLegalSurveyAct, isSurveyOpen, surveyPhase } from '../../src/surveys/status.js';
 
 const FROM = new Date('2026-09-01T00:00:00.000Z');
 const UNTIL = new Date('2026-09-30T00:00:00.000Z');
 
-function row(status: SurveyStatus) {
-  return { status, validFrom: FROM, validUntil: UNTIL };
+function row(status: SurveyStatus, submittedAt: Date | null = null) {
+  return { status, submittedAt, validFrom: FROM, validUntil: UNTIL };
 }
 
-describe('nextSurveyStatus', () => {
-  it('allows draft --publish--> published', () => {
-    expect(nextSurveyStatus('draft', 'publish')).toBe('published');
+describe('what can be done to a poll, by where it stands (Story 7.22)', () => {
+  it('⭐ the phase: a draft that was sent waits; `published` is approved', () => {
+    expect(surveyPhase(row('draft'))).toBe('draft');
+    expect(surveyPhase(row('draft', FROM))).toBe('waiting');
+    expect(surveyPhase(row('published'))).toBe('approved');
+    expect(surveyPhase(row('closed'))).toBe('closed');
   });
 
-  it('allows draft --close--> closed (the discard path)', () => {
-    expect(nextSurveyStatus('draft', 'close')).toBe('closed');
-  });
-
-  it('allows published --close--> closed', () => {
-    expect(nextSurveyStatus('published', 'close')).toBe('closed');
-  });
-
-  // ⛔ TERMINAL, and NOT symmetry-for-its-own-sake: reopening would resume collecting into an
-  // aggregate an admin has already read and may have quoted.
-  it('makes closed terminal — no action escapes it, and there is no reopen', () => {
-    for (const action of SURVEY_ACTIONS) {
-      expect(nextSurveyStatus('closed', action)).toBeNull();
-    }
-  });
-
-  it('refuses re-publishing a published survey', () => {
-    expect(nextSurveyStatus('published', 'publish')).toBeNull();
-  });
-
-  it('returns null for every pair not in the legal map', () => {
-    const legal = new Set(['draft:publish', 'draft:close', 'published:close']);
-    for (const status of SURVEY_STATUSES) {
-      for (const action of SURVEY_ACTIONS) {
-        const expected = legal.has(`${status}:${action}`);
-        expect(isLegalSurveyTransition(status, action)).toBe(expected);
-      }
-    }
+  it.each<[SurveyPhase, SurveyAct[]]>([
+    ['draft', ['edit', 'discard', 'send']],
+    // ⛔ Not `edit` and not `discard`: it is taken back first (AC 2).
+    ['waiting', ['take_back', 'approve', 'send_back']],
+    // ⛔ Nothing in it changes, its dates neither (DL2 A).
+    ['approved', ['stop']],
+    // ⛔ The end: there is no reopening.
+    ['closed', []],
+  ])('%s allows exactly %o', (phase, legal) => {
+    expect(SURVEY_ACTS.filter((act) => isLegalSurveyAct(phase, act))).toEqual(SURVEY_ACTS.filter((act) => legal.includes(act)));
   });
 });
 
@@ -63,6 +41,12 @@ describe('deriveSurveyDisplayState', () => {
     // draft, not "expired".
     expect(deriveSurveyDisplayState(row('draft'), new Date('2026-10-15T00:00:00.000Z'))).toBe('draft');
     expect(deriveSurveyDisplayState(row('draft'), new Date('2026-08-01T00:00:00.000Z'))).toBe('draft');
+  });
+
+  it('⭐ reports waiting for a draft that was sent for approval, regardless of the clock (Story 7.22)', () => {
+    for (const at of [new Date('2026-08-01T00:00:00.000Z'), FROM, new Date('2026-10-15T00:00:00.000Z')]) {
+      expect(deriveSurveyDisplayState(row('draft', FROM), at)).toBe('waiting');
+    }
   });
 
   it('reports closed for a closed survey regardless of the clock', () => {

@@ -316,9 +316,12 @@ describe('PERMISSION_CATALOG', () => {
     // field_worker.close_reach_check and member.reveal_mobile_for_reach_check — district_admin (own district) + pariwar_admin (any) (+ derived
     // super_admin), district dimension; `2026-12-29-722` Q1 B, Q2 A; ONE bump; 121 -> 125 keys. Reuse-check: not self_read_members, not read_brought_in,
     // not member.reveal_mobile_for_identity_check (that purpose alone). 84 / 121 READ LIVE at 731c4e896).
-    expect(PERMISSION_CATALOG_VERSION).toBe(85);
+    // 86 at Story 7.22 +1 (survey.approve — trustee_panel ONLY (a derived super_admin is refused by the domain), pariwar dimension; the WHO
+    // `2026-12-27-674` S2 A, S3 A, the key `2026-12-30-730` DL9 A; 125 -> 126 keys. Reuse-check: not survey.manage (it writes polls). 85 / 125 READ LIVE
+    // at c329403c9).
+    expect(PERMISSION_CATALOG_VERSION).toBe(86);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(125);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(126);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

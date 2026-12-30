@@ -43,6 +43,9 @@ import type { SurveyQuestionType } from '../schema/surveys.js';
  * different option. (Reordering a PUBLISHED survey's options is impossible anyway under LBD-5, but a
  * draft reorders freely and the id must already be stable by then.)
  *
+ * `meaning` / `meaning_hi` say, in one line, what this choice would mean for members and for families (Story 7.22, `-674` item 7). Optional in the
+ * type, because a poll from before that story has none and an unfinished draft may lack them; REQUIRED to send a poll for approval.
+ *
  * Both label fields are required (FR-68 bilingual). ⛔ There is no `is_other` / `allows_text` flag —
  * see the forbidden list in the file header.
  */
@@ -50,6 +53,8 @@ export interface SurveyQuestionOption {
   option_id: string;
   option_text: string;
   option_text_hi: string;
+  meaning?: string;
+  meaning_hi?: string;
 }
 
 /**

@@ -450,6 +450,8 @@ export * from './banners.js';
 // ⚠ `response_threshold` is FR-58's "quorum threshold" RENAMED and it GATES NOTHING — a survey is
 // ADVISORY and has no governance effect (LBD-1); read the schema file header before touching it.
 export * from './surveys.js';
+// Story 7.22 (0272, `2026-12-27-674`) — what two trustees decided after a poll: one enters it, a DIFFERENT one approves it.
+export * from './survey_decisions.js';
 // Story 10.8 — the feature-flag `[PRIMITIVE]`: `feature_flag_versions` (immutable, versioned,
 // tenant-scoped, audit-anchored rows + the feature_flag_state pgEnum). Like the routing-policy
 // registry above and UNLIKE the five event-derived-state primitives, `state` is an AUTHORED column

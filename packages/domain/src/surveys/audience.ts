@@ -54,7 +54,16 @@
 import { getLogger } from '@twt/logger';
 
 import type { MemberGeoNode } from '../member-geo/types.js';
+import type { MemberLifecycleState } from '../schema/members.js';
 import type { SurveyAudienceScope } from '../schema/surveys.js';
+
+/**
+ * ⭐ WHO MAY VOTE, and so who sees polls and who is told of one: every member who has JOINED, the fee paid or not, still waiting or not
+ * (`2026-12-27-674` S4 as amended by `-675`; Story 7.22 reading 1). ⛔ Not `pending-kyc` or `pending-fee` (not joined yet), ⛔ not `withdrawn` or
+ * `anonymized` (have left). The ONE list: the member's list of polls, one poll, the vote and the notice all use it. ⚠ The notice leaves two more
+ * out (`resolveSurveyAudienceMemberIds`). A suspended member may vote (reading 3).
+ */
+export const SURVEY_VOTER_STATES = ['lock-in', 'pending-valid', 'active', 'active-in-grace', 'lapsed-unpaid'] as const satisfies readonly MemberLifecycleState[];
 
 /** Optional structured-log sink so the seam note is observable in tests + prod without a console dep. */
 export interface SurveyAudienceLogger {
@@ -114,7 +123,7 @@ export function isMemberInSurveyAudience(
         // The survey itself is missing `audience_scope_value` — a data problem, not a member-geo
         // problem. Kept distinct from the branch below so a log reader can grep by ACTUAL cause
         // (Story 1.19 D6's closed-vocabulary discipline). The write path rejects this case up front
-        // (`SurveyAudienceValueRequiredError`), so this arm is the belt to that braces.
+        //, so this arm is the belt to that braces.
         logger.info('state-scoped survey denied — survey has no audience_scope_value', {
           audience_scope: audienceScope,
         });
@@ -157,6 +166,7 @@ export function isMemberInSurveyAudience(
  * render the "not yet targetable" indicator from the same authority the read uses, rather than
  * hard-coding a second list that could drift.
  *
+ * ⚠ `state` left with Story 7.22: a poll asks EVERY member who has joined (`2026-12-27-674` S4, `-675`). Bringing it back needs the Panel.
  * ⚠ ⭐ NOTE THE ABSENCE OF `'public'` — `BANNER_TARGETABLE_AUDIENCE_SCOPES` contains it and this list
  * must NOT. That is the LBD-7 inversion showing up in the admin console: a survey author is told
  * `public` is not targetable, where a banner author is told it is.
@@ -166,4 +176,4 @@ export function isMemberInSurveyAudience(
  * held by an ORDER-SENSITIVE `toEqual` sync-guard — so both lists must change in the SAME POSITION or
  * the guard fails on ordering.
  */
-export const SURVEY_TARGETABLE_AUDIENCE_SCOPES: readonly SurveyAudienceScope[] = ['members-all', 'state'];
+export const SURVEY_TARGETABLE_AUDIENCE_SCOPES: readonly SurveyAudienceScope[] = ['members-all'];

@@ -36,16 +36,11 @@
 // opposite mechanism. ⚠ Free-text answers are member-authored free text: PII tier 3 at best, never
 // logged, never in an audit payload, never exported in v1.
 //
-// ── The questionnaire is IMMUTABLE after publish (LBD-5) ─────────────────────────────────────
-// Once `status = 'published'`, `questions`, `response_threshold`, `audience_scope` and
-// `audience_scope_value` are frozen; the ONLY permitted post-publish mutation is EXTENDING
-// `valid_until`. A response is an answer TO A QUESTION — change the question and every stored answer
-// silently becomes an answer to something nobody asked, the exact re-interpretation failure
-// [[feedback_supersede_never_reinterpret]] exists to prevent. To change the questions: CLOSE the
-// survey and publish a new one. That is a supersession and it leaves both records intact.
-// ⇒ This is also what makes the tone-review content hash a ONE-SHOT binding (the hash covers the
-// copy AND the questionnaire, neither of which can move), so unlike 10.9 there is no
-// "fresh sign-off after edit" path.
+// ── Who decides what (Story 7.22; `2026-12-27-674`, `2026-12-30-730`; migration 0272) ───────────
+// One TRUSTEE approves every poll before members see it, and from then on ⛔ nothing in it changes: not the words, not the choices, not the
+// dates. Only a trustee can stop it, for a mistake. After it ends, TWO trustees decide (`survey_decisions.ts`). The poll itself decides nothing.
+// ⛔ There is no status for "waits for a trustee": it is a `draft` with `submitted_at` set. `published` is an approved poll; `closed` with
+// `published_at` was stopped; `closed` without it was a discarded draft. 0272's trigger `surveys_guard` holds each act for the app role.
 //
 // ── valid_from/valid_until are a READ-TIME window, not a schedule (AC2) ───────────────────────
 // There is NO pg-boss job, NO worker and NO transition at open or expiry. `valid_from` is INCLUSIVE,
@@ -64,7 +59,7 @@
 // snake_case-plural, JSONB inner keys snake_case (so the wire shape matches byte-for-byte).
 
 import { sql } from 'drizzle-orm';
-import { check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 import type { MemberId, PariwarId, SurveyId, UserId } from '../ids/index.js';
 import type { SurveyAnswer, SurveyQuestion } from '../surveys/types.js';
@@ -88,7 +83,7 @@ export const surveyStatusEnum = pgEnum('survey_status', SURVEY_STATUSES);
 export type SurveyStatus = (typeof SURVEY_STATUSES)[number];
 
 /**
- * The five DERIVED display states (AC2) — NOT a pgEnum and NOT a column: a derivation over `status`
+ * The six DERIVED display states (AC2; `waiting` — for a trustee — since Story 7.22) — NOT a pgEnum and NOT a column: a derivation over `status`
  * plus the window at a given `now`. Declared here anyway because this file is the "one spelling
  * authority" for the survey vocabulary, and the contracts sync-guard pins its own copy against this
  * tuple exactly as it does for the three real pgEnums.
@@ -100,7 +95,7 @@ export type SurveyStatus = (typeof SURVEY_STATUSES)[number];
  * behavioural sync-guard test pins the two implementations to identical outputs. Two callers, two
  * bundles, one asserted behaviour.
  */
-export const SURVEY_DISPLAY_STATES = ['draft', 'scheduled', 'open', 'expired', 'closed'] as const;
+export const SURVEY_DISPLAY_STATES = ['draft', 'waiting', 'scheduled', 'open', 'expired', 'closed'] as const;
 export type SurveyDisplayState = (typeof SURVEY_DISPLAY_STATES)[number];
 
 /**
@@ -186,9 +181,8 @@ export const surveys = pgTable(
     audienceScopeValue: text('audience_scope_value'),
 
     // The read-time response window. BOTH NOT NULL; `valid_from` INCLUSIVE, `valid_until` EXCLUSIVE.
-    // `CHECK (valid_until > valid_from)` below (mirrored as a domain 422). After publish the ONLY
-    // permitted mutation on this row is EXTENDING `valid_until` — a shortening is a 422, because
-    // shortening a live window is a `close` and `close` is the transition that exists for it.
+    // `CHECK (valid_until > valid_from)` below (mirrored as a domain 422). ⛔ Neither moves after the approval (Story 7.22, DL2 A). AT the
+    // approval a start date that has passed becomes the instant of approval.
     validFrom: timestamp('valid_from', { withTimezone: true, mode: 'date' }).notNull(),
     validUntil: timestamp('valid_until', { withTimezone: true, mode: 'date' }).notNull(),
 
@@ -220,6 +214,26 @@ export const surveys = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true, mode: 'date' }),
     closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' }),
 
+    // ── Story 7.22 (0272) ──
+    // One more each time it is sent. The approval names the number it saw. ⛔ Not `updated_at`: microseconds there, milliseconds in a `Date`.
+    submission: integer('submission').notNull().default(0),
+    // Set while it WAITS for a trustee, and only then.
+    submittedAt: timestamp('submitted_at', { withTimezone: true, mode: 'date' }),
+    submittedByActorId: uuid('submitted_by_actor_id').$type<UserId>(),
+    // The last time a trustee sent it back; cleared when it is sent again.
+    returnedAt: timestamp('returned_at', { withTimezone: true, mode: 'date' }),
+    returnedByActorId: uuid('returned_by_actor_id').$type<UserId>(),
+    returnedByDisplay: text('returned_by_display'),
+    returnedNote: text('returned_note'),
+    // The trustee's name; their id is `toneSignoffReviewedBy`. ⚠ NULL on a poll published before Story 7.22: members do not see that one.
+    approvedByDisplay: text('approved_by_display'),
+    // Everyone who created the poll or changed its content, at any time. ⛔ None of them approves it. It only grows.
+    writerActorIds: uuid('writer_actor_ids').array().notNull().$type<UserId[]>(),
+    // Who stopped it, and why (staff only). NULL for a discarded draft.
+    closedByActorId: uuid('closed_by_actor_id').$type<UserId>(),
+    closedByDisplay: text('closed_by_display'),
+    closedNote: text('closed_note'),
+
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
@@ -227,6 +241,8 @@ export const surveys = pgTable(
     // Both hot reads are per-(tenant, status) with a window predicate on `valid_from` — the member
     // open-survey read and the admin list (AC1).
     index('surveys_pariwar_status_valid_from_idx').on(t.pariwarId, t.status, t.validFrom),
+    // What `survey_decisions`' foreign key points at. (0272's other CHECKs are declared in SQL only.)
+    unique('surveys_survey_pariwar_uq').on(t.surveyId, t.pariwarId),
     // AC2 — the window must be non-empty. A zero/negative window is a survey that can never be
     // answered: authoring nonsense, not a legitimate state.
     check('surveys_window_non_empty', sql`${t.validUntil} > ${t.validFrom}`),
@@ -274,16 +290,17 @@ export const surveyResponses = pgTable(
     // else. Never logged, never in an audit payload, never exported in v1.
     answers: jsonb('answers').notNull().$type<SurveyAnswer[]>(),
 
+    // What was ticked, SORTED, so that the same ticks make the same group (`countVotes`). NULL on a row from before Story 7.22 (0272).
+    optionIds: uuid('option_ids').array().$type<string[]>(),
+
     submittedAt: timestamp('submitted_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
   (t) => [
     // ⭐ The structural half of LBD-6. The domain 409 is the other half; this one holds on every
     // write path including a raw SQL one.
     primaryKey({ columns: [t.pariwarId, t.surveyId, t.memberId] }),
-    // The aggregate read is per-(tenant, survey) over every response row. The PK's leading
-    // `(pariwar_id, survey_id)` prefix would serve, but the aggregate is the ONLY hot read on this
-    // table and naming it explicitly keeps the intent legible next to `surveys`' own index.
-    index('survey_responses_pariwar_survey_idx').on(t.pariwarId, t.surveyId),
+    // The count of the votes reads this index only. ⚠ In SQL (0272) it also INCLUDEs `option_ids`, which drizzle cannot declare.
+    index('survey_responses_count_idx').on(t.pariwarId, t.surveyId),
   ],
 );
 

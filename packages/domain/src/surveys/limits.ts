@@ -1,6 +1,6 @@
 // Survey questionnaire hard caps — Story 10.15 (Task 2; AC3, LBD-4).
 //
-// Five bounds on a TENANT-AUTHORED JSONB structure. Every one is enforced by `validateQuestionnaire`
+// The bounds on a TENANT-AUTHORED JSONB structure. Every one is enforced by `validateQuestionnaire`
 // / `validateAnswers` with a TYPED 422 NAMING THE VIOLATED BOUND — never a generic parse error, so an
 // admin editor can tell the author which limit they hit and by how much.
 //
@@ -12,18 +12,20 @@
 //
 // ── ⚠ These are OPERATIONAL values, and this is NOT the 10.12 §1.7 frozen-limit-class regime ──
 // `custom-fields/limits.ts` carries three limit classes whose EXISTENCE architecture §1.7 freezes
-// and whose VALUES are Trustee-Panel operational policy. These five are neither: they are ordinary
+// and whose VALUES are Trustee-Panel operational policy. These are neither: they are ordinary
 // product bounds on one surface, changeable in a PR with a rationale. ⛔ Do not cite the §1.7 review
 // path for them — a story that borrows governance weight it was not given makes the real frozen
 // limits harder to see.
 
 /**
- * Max questions on one survey. v1 = 20.
- *
- * A survey is a feedback instrument, not a form: the response rate on a 20-question poll answered on
- * a phone is already the practical ceiling, and the cap exists to make the JSONB column's size
- * bounded and predictable rather than to express a UX opinion. 20 × (a question + 10 options) stays
- * comfortably inside a single-row read.
+ * How many questions one poll asks: ONE (Story 7.22, `2026-12-30-730` DL1). So each poll has one result and one decision, and two linked
+ * matters need two polls.
+ */
+export const MAX_QUESTIONS_PER_POLL = 1;
+
+/**
+ * The most questions a STORED poll can hold (v1 = 20). ⚠ For READING only, since Story 7.22: a poll written before it may have several.
+ * What can be written is `MAX_QUESTIONS_PER_POLL`.
  */
 export const MAX_QUESTIONS_PER_SURVEY = 20;
 
@@ -50,6 +52,15 @@ export const MAX_QUESTION_TEXT = 300;
 
 /** Max characters in one option's label, per language field. v1 = 120 — a label, not an argument. */
 export const MAX_OPTION_TEXT = 120;
+
+/** Max characters in the line under one choice that says what it would mean, per language (Story 7.22, `-674` item 7). */
+export const MAX_OPTION_MEANING = 200;
+
+/** Max characters in a decision in the trustees' own words, and in a reason, per language (Story 7.22). 0272's CHECKs say the same. */
+export const MAX_DECISION_TEXT = 300;
+
+/** Max characters in a note between staff: why a poll was sent back, or stopped (Story 7.22). 0272's CHECKs say the same. */
+export const MAX_SURVEY_NOTE = 500;
 
 /**
  * Max characters in one `free_text` ANSWER. v1 = 1000.

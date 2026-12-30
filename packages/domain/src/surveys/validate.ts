@@ -26,8 +26,9 @@ import {
 import {
   MAX_FREE_TEXT_ANSWER,
   MAX_OPTIONS_PER_QUESTION,
+  MAX_OPTION_MEANING,
   MAX_OPTION_TEXT,
-  MAX_QUESTIONS_PER_SURVEY,
+  MAX_QUESTIONS_PER_POLL,
   MAX_QUESTION_TEXT,
   MIN_OPTIONS_PER_CHOICE_QUESTION,
 } from './limits.js';
@@ -41,31 +42,26 @@ function isBlank(value: unknown): boolean {
 }
 
 /**
- * Validate a tenant-authored questionnaire (AC3). Called on EVERY create/update and AGAIN at publish
- * — the second call is not redundant: a draft may be edited by a path that skipped validation in a
- * future refactor, and publish is the irreversible step (LBD-5 freezes the questionnaire).
+ * Validate a tenant-authored questionnaire (AC3). Called on EVERY create/update and AGAIN when it is sent for approval.
  *
- * `forPublish` adds exactly ONE rule: a survey with ZERO questions cannot be published. A
- * zero-question DRAFT is a legitimate work-in-progress — that is what a draft is — while a
- * zero-question PUBLISHED survey would collect nothing and mean nothing.
+ * Story 7.22 (`2026-12-30-730` DL1): a poll asks ONE question, single choice or multiple choice. ⛔ No written answers for now, and no second
+ * question. ⚠ This gates what is WRITTEN; stored polls of either kind are still read (`aggregateResponses`, `listFreeTextAnswers`).
  *
- * Throws `SurveyQuestionnaireInvalidError` on the FIRST violation found, in document order. First-fail
- * rather than collect-all is deliberate: the admin editor highlights one question at a time, and a
- * list of twenty errors on a malformed paste is less actionable than the first one.
+ * `toSend` adds what an unfinished draft may lack: the question itself, and under every choice the line saying what it would mean, in both
+ * languages. ⚠ A question or a choice that HAS been started has its text in both languages, on a draft too.
+ *
+ * Throws `SurveyQuestionnaireInvalidError` on the FIRST violation found, in document order.
  */
-export function validateQuestionnaire(questions: readonly SurveyQuestion[], forPublish = false): void {
-  if (forPublish && questions.length === 0) {
-    throw new SurveyQuestionnaireInvalidError(
-      'no_questions_to_publish',
-      'a survey must have at least one question before it can be published',
-    );
+export function validateQuestionnaire(questions: readonly SurveyQuestion[], toSend = false): void {
+  if (toSend && questions.length === 0) {
+    throw new SurveyQuestionnaireInvalidError('no_questions_to_publish', 'a poll needs its question before it can be sent for approval');
   }
-  if (questions.length > MAX_QUESTIONS_PER_SURVEY) {
+  if (questions.length > MAX_QUESTIONS_PER_POLL) {
     throw new SurveyQuestionnaireInvalidError(
       'too_many_questions',
-      `a survey may have at most ${MAX_QUESTIONS_PER_SURVEY} questions (got ${questions.length})`,
+      `a poll asks one question (got ${questions.length})`,
       null,
-      MAX_QUESTIONS_PER_SURVEY,
+      MAX_QUESTIONS_PER_POLL,
     );
   }
 
@@ -92,6 +88,14 @@ export function validateQuestionnaire(questions: readonly SurveyQuestion[], forP
       );
     }
 
+    if (question.type === 'free_text') {
+      throw new SurveyQuestionnaireInvalidError(
+        'written_answers_not_offered',
+        `question '${qid}' asks for a written answer; a poll is single choice or multiple choice`,
+        qid,
+      );
+    }
+
     // FR-68 bilingual, at the QUESTION level (the survey's own chrome copy is checked separately by
     // `assertSurveyCopyComplete`, so a missing `title_hi` names the survey and a missing
     // `question_text_hi` names the question).
@@ -109,20 +113,6 @@ export function validateQuestionnaire(questions: readonly SurveyQuestion[], forP
         qid,
         MAX_QUESTION_TEXT,
       );
-    }
-
-    if (question.type === 'free_text') {
-      // ⛔ Options on a free_text question are a 422, NOT a tolerated extra key: they mean the author
-      // believed they were configuring something the renderer will silently ignore. (An "other
-      // (please specify)" hybrid is forbidden by LBD-4 — this is where that forbidding bites.)
-      if (question.options !== undefined) {
-        throw new SurveyQuestionnaireInvalidError(
-          'free_text_must_not_have_options',
-          `question '${qid}' is free_text and must not carry options`,
-          qid,
-        );
-      }
-      continue;
     }
 
     // Both choice types from here down.
@@ -178,6 +168,23 @@ export function validateQuestionnaire(questions: readonly SurveyQuestion[], forP
           `option '${option.option_id}' on question '${qid}' exceeds ${MAX_OPTION_TEXT} characters`,
           qid,
           MAX_OPTION_TEXT,
+        );
+      }
+
+      const meanings = [option.meaning, option.meaning_hi];
+      if (meanings.some((m) => (m === undefined ? toSend : isBlank(m)))) {
+        throw new SurveyQuestionnaireInvalidError(
+          'option_meaning_missing',
+          `option '${option.option_id}' on question '${qid}' needs a line saying what it would mean, in English and in Hindi`,
+          qid,
+        );
+      }
+      if (meanings.some((m) => m !== undefined && m.length > MAX_OPTION_MEANING)) {
+        throw new SurveyQuestionnaireInvalidError(
+          'option_meaning_too_long',
+          `what option '${option.option_id}' on question '${qid}' would mean exceeds ${MAX_OPTION_MEANING} characters`,
+          qid,
+          MAX_OPTION_MEANING,
         );
       }
     }

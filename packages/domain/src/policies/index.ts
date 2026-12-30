@@ -169,6 +169,9 @@ export * from './pool-fixed-amount-schedule-rls.js';
 export * from './pool-fixed-amount-emergency-attestations-rls.js';
 // Story 7.21 — pool_fixed_amount_proposals (NOT cross-readable for the app role; the service role reads it for the console line).
 export * from './pool-fixed-amount-proposals-rls.js';
+// Story 7.22 — survey_decisions (NOT cross-readable for the app role; the service role reads it for the console line). ⚠ The two older poll
+// tables have their policies in SQL only (0109).
+export * from './survey-decisions-rls.js';
 // Story 8.1 — alerts tenant-isolation policies (NOT cross-readable; mirror pools-rls). The
 // alerts.current_state write-rejection trigger (migration 0078) is ORTHOGONAL — RLS isolates by
 // tenant, the trigger blocks non-projector state writes regardless of tenant; both apply.

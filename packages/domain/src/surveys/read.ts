@@ -16,30 +16,28 @@
 // joins a response back to a member. If a "who answered" view is ever wanted it is a NEW story with a
 // new key and a DPDPA consent question attached, not a projection widened here.
 
-import { and, asc, desc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { noStandingDeathReportSql } from '../claim/death-report.js';
 import type { Db } from '../db.js';
 import type { LoadedGeoTree } from '../geo-tree/resolver.js';
 import type { MemberId, PariwarId, SurveyId } from '../ids/index.js';
-import { liftDistrictThroughTree, resolveMemberGeoNode } from '../member-geo/index.js';
+import { liftDistrictThroughTree } from '../member-geo/index.js';
 import { notRemovedSql } from '../member/moderation/removed.js';
 import { clampLimit } from '../pagination.js';
 import { memberPostings } from '../schema/member_postings.js';
-import { type MemberLifecycleState, members } from '../schema/members.js';
+import { members } from '../schema/members.js';
+import { pariwarPassport } from '../schema/pariwar_passport.js';
+import type { SurveyDecisionRow } from '../schema/survey_decisions.js';
 import { type SurveyRow, type SurveyStatus, surveyResponses, surveys } from '../schema/surveys.js';
 import { aggregateResponses } from './aggregate.js';
-import { type SurveyAudienceLogger, isMemberInSurveyAudience } from './audience.js';
+import { SURVEY_VOTER_STATES, type SurveyAudienceLogger, isMemberInSurveyAudience } from './audience.js';
+import { listStandingDecisions } from './decisions.js';
 import { SurveyNotFoundError } from './errors.js';
 import type { SurveyAggregate, SurveyFreeTextAnswer } from './types.js';
 import type { SurveyAudienceScope } from '../schema/surveys.js';
-
-/**
- * The member lifecycle states that count as a live notification target — `active` and its in-grace
- * sub-state. Deliberately the same pair `NEWS_DISPATCH_MEMBER_STATES` uses, re-declared rather than
- * imported so a change to the news dispatch set cannot silently move who gets asked a survey.
- */
-export const SURVEY_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = ['active', 'active-in-grace'];
+import { type SurveyDecisionHeading, countVotes, decisionHeading, leadingOptionIds, optionSharePct } from './votes.js';
+import { hasJoined } from './write.js';
 
 /** A survey by id within the active Pariwar, or `null`. */
 export async function getSurvey(db: Db, pariwarId: PariwarId, surveyId: SurveyId): Promise<SurveyRow | null> {
@@ -104,151 +102,173 @@ export async function listSurveysForPariwar(
     .offset(opts.offset ?? 0);
 }
 
+// ── What a member sees (Story 7.22) ──────────────────────────────────────────────────────────────────────────────────
+
 /**
- * The published surveys of a Pariwar whose window contains `now` — the raw candidate set, before the
- * audience predicate. Shared by the member read below and the publish fan-out worker's audience
- * resolution, so "which surveys are collecting right now" has ONE definition.
+ * What ONE member sees of one poll. ⭐ The table of the story, once: the list and the single poll both ask {@link memberPollViewSql}.
  *
- * ⭐ `valid_from <= now < valid_until` — INCLUSIVE start, EXCLUSIVE end, byte-for-byte the predicate
- * `deriveSurveyDisplayState` derives `open` from and the one `recordResponse` enforces on the write.
+ *   · `to_vote`        open, they have not voted      — the question, the choices and what each would mean. ⛔ NO number.
+ *   · `voted`          open, they have voted          — the result so far
+ *   · `ended`          ended, not decided, voted      — the result
+ *   · `decided_voted`  decided, voted                 — the result, the decision, the reason if there is one
+ *   · `decided`        decided, did not vote          — the decision and the reason, ⛔ not the shares (DL3 A)
+ *   · `stopped`        stopped, they had voted        — that it was stopped, ⛔ without the poll's words
+ *
+ * Everything else is NOTHING: absent from the list, and the 404 of a poll that does not exist.
  */
-export async function listOpenSurveysForPariwar(
-  db: Db,
-  pariwarId: PariwarId,
-  now: Date,
-  opts: { limit?: number; offset?: number } = {},
-): Promise<SurveyRow[]> {
-  return db
-    .select()
-    .from(surveys)
-    .where(
-      and(
-        eq(surveys.pariwarId, pariwarId),
-        eq(surveys.status, 'published'),
-        lte(surveys.validFrom, now),
-        gt(surveys.validUntil, now),
-      ),
-    )
-    // ⚠ [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): tie-broken by `createdAt`
-    // then `surveyId` — `validFrom` alone (and `createdAt` alone: `now()` is stable for an entire
-    // transaction, so rows inserted in the same tx tie there too) is not a total order. This used to
-    // be a bare top-N fetch, where a tied row changing which one appeared was harmless; now that the
-    // member list (below) applies `offset` on top of this ordering, an unbroken tie is a real
-    // pagination bug — two tied rows could each land on EITHER page depending on the planner's
-    // arbitrary tie resolution, duplicating or skipping a row across pages. `surveyId` (always unique)
-    // is the final, guaranteed tie-break.
-    .orderBy(desc(surveys.validFrom), desc(surveys.createdAt), desc(surveys.surveyId))
-    .limit(clampLimit(opts.limit, { default: 50, cap: 200 }))
-    .offset(opts.offset ?? 0);
+export const MEMBER_POLL_VIEWS = ['to_vote', 'voted', 'ended', 'decided_voted', 'decided', 'stopped'] as const;
+export type MemberPollView = (typeof MEMBER_POLL_VIEWS)[number];
+
+/** The views in which the member is shown the number of votes and the shares: only after voting (S5 A). */
+const SHOWS_RESULT: ReadonlySet<MemberPollView> = new Set(['voted', 'ended', 'decided_voted']);
+/** The views in which the member is shown the decision. */
+const SHOWS_DECISION: ReadonlySet<MemberPollView> = new Set(['decided_voted', 'decided']);
+
+/**
+ * The table above, in SQL, so that the pages of the list are cut AFTER it. NULL = nothing.
+ *
+ * ⚠ `approved_by_display` is what says that a TRUSTEE approved the poll: it is NULL on a draft, on one that waits, on a discarded one, and on a
+ * poll published before Story 7.22, which no trustee stands behind. ⚠ A poll that is not for `members-all` is nobody's (the write path refuses it).
+ * ⚠ LITERAL outer qualifiers: an interpolated Column would bind to the inner table's column of the same name
+ * ([[project_epic6_drizzle_correlated_subquery_bug]]).
+ */
+function memberPollViewSql(memberId: MemberId, at: Date) {
+  const now = sql`${at.toISOString()}::timestamptz`;
+  const voted = sql`EXISTS (SELECT 1 FROM survey_responses r WHERE r.pariwar_id = "surveys"."pariwar_id" AND r.survey_id = "surveys"."survey_id" AND r.member_id = ${memberId}::uuid)`;
+  const decided = sql`EXISTS (SELECT 1 FROM survey_decisions d WHERE d.pariwar_id = "surveys"."pariwar_id" AND d.survey_id = "surveys"."survey_id" AND d.approved_at IS NOT NULL)`;
+  return sql<MemberPollView | null>`CASE
+    WHEN "surveys"."approved_by_display" IS NULL OR "surveys"."audience_scope" <> 'members-all' THEN NULL
+    WHEN "surveys"."status" = 'closed' THEN CASE WHEN ${voted} THEN 'stopped' END
+    WHEN "surveys"."valid_from" > ${now} THEN NULL
+    WHEN "surveys"."valid_until" > ${now} THEN CASE WHEN ${voted} THEN 'voted' ELSE 'to_vote' END
+    WHEN ${decided} THEN CASE WHEN ${voted} THEN 'decided_voted' ELSE 'decided' END
+    WHEN ${voted} THEN 'ended'
+  END`;
 }
 
-/** One open survey plus whether THIS member has already answered it (AC6). */
-export interface MemberSurveyCandidate {
-  survey: SurveyRow;
-  answered: boolean;
-}
-
-/** The member-surface read's page: the candidates, whether another page exists, and how far the
- *  SQL window actually advanced (for the caller's `next_offset` — see `hasMore`'s doc block: the
- *  RAW row count consumed is NOT `candidates.length`, because the audience filter can shrink it). */
-export interface MemberSurveyPage {
-  candidates: MemberSurveyCandidate[];
-  hasMore: boolean;
-  consumed: number;
+export interface MemberPollListItem {
+  readonly survey: SurveyRow;
+  readonly view: MemberPollView;
 }
 
 /**
- * THE member-surface read (AC6): every open survey this member is in the audience for, each flagged
- * with whether they have already answered.
+ * The member's polls: the open ones first, then the newest (AC 5, 8, 11). ⛔ No result and no decision in it: those are on the poll itself.
+ * Empty for a person who has not joined, or who has left.
  *
- * DELIBERATE (Story 3.14b, -613 DL8): this READ is moderation-blind — a REMOVED member who still holds a session (sign-in is
- * refused only once `termination_access_block` is on) still sees open surveys here; only the PUSH leaves them out
- * (`resolveSurveyAudienceMemberIds`). `2026-12-19-618` Q3 A: "only the pushes stop … until the sign-in switch is turned
- * on". Look again at `3.14b-D2` or the switch flip.
+ * DELIBERATE (Story 3.14b, -613 DL8; Story 7.22 reading 3): this READ is moderation-blind — a REMOVED member who still holds a session (sign-in is
+ * refused only once `termination_access_block` is on) still sees polls here and may vote; only the PUSH leaves them out
+ * (`resolveSurveyAudienceMemberIds`). `2026-12-19-618` Q3 A: "only the pushes stop … until the sign-in switch is turned on". Look again at
+ * `3.14b-D2` or the switch flip.
  *
- * Pipeline: SQL (status ∧ window) → the `isMemberInSurveyAudience` predicate → an `answered` flag
- * from one batched lookup.
- *
- * ⭐ ANSWERED SURVEYS ARE RETURNED, NOT FILTERED OUT. AC6 asks for "not-yet-answered surveys plus an
- * `answered` flag for open surveys they have already completed" — a member who answered yesterday and
- * opens the tab today must see that they did, not an empty list that reads as "nothing was ever
- * asked". Dropping them would also make the surface indistinguishable from a bug.
- *
- * ⚠ [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): `hasMore` is computed from the
- * RAW candidate set (before the audience filter), the same "fetch one extra" trick the admin list and
- * free-text list use — so a member CAN see fewer than `limit` items on a page that still reports
- * `hasMore: true`. That is the same honest, accepted trade-off the bound below already documents (the
- * alternative is an unbounded fetch-and-trim), not a new imprecision: it means "at least one more
- * candidate row exists past this window", not "at least one more IN-AUDIENCE survey exists".
+ * `at` is the DATABASE's clock (`readClockAfterLock`), as for a vote.
  */
-export async function listOpenSurveysForMember(
+export async function listSurveysForMember(
   db: Db,
   pariwarId: PariwarId,
   memberId: MemberId,
-  now: Date,
-  logger?: SurveyAudienceLogger,
-  tree?: LoadedGeoTree | null,
+  at: Date,
   opts: { limit?: number; offset?: number } = {},
-): Promise<MemberSurveyPage> {
-  // ⚠ The bound is applied to the CANDIDATE set (before the audience filter), so a member may see
-  // fewer than `limit` surveys. That is the honest shape: the alternative — fetching unbounded and
-  // trimming after filtering — is exactly the unbounded read the forced-pagination invariant exists
-  // to prevent, and `surveys` grows with tenant data. The route declares the same bound in its
-  // querystring so it is visible in the OpenAPI surface rather than hidden in this accessor.
-  //
-  // Capped at 199, one below `listOpenSurveysForPariwar`'s own hard `clampLimit` ceiling (200) — the
-  // "fetch limit + 1 to detect hasMore" trick below requests `limit + 1`, and if that itself hit 201
-  // it would be silently re-clamped back to 200 by the callee, making `hasMore` always false at the
-  // boundary (the same 10.5 news-list finding the admin list's handler guards against).
+): Promise<{ readonly items: MemberPollListItem[]; readonly hasMore: boolean }> {
+  if (!(await hasJoined(db, pariwarId, memberId))) return { items: [], hasMore: false };
+  // Capped at 199, one below the ceiling of the read itself: "one extra to see whether there is more" must not be cut off by it.
   const limit = clampLimit(opts.limit, { default: 50, cap: 199 });
-  const offset = Math.max(0, opts.offset ?? 0);
-  const candidates = await listOpenSurveysForPariwar(db, pariwarId, now, { limit: limit + 1, offset });
-  if (candidates.length === 0) return { candidates: [], hasMore: false, consumed: 0 };
+  const view = memberPollViewSql(memberId, at);
+  const rows = await db
+    .select({ survey: surveys, view })
+    .from(surveys)
+    .where(and(eq(surveys.pariwarId, pariwarId), sql`(${view}) IS NOT NULL`))
+    // ⚠ `survey_id` last: without a total order a row on the edge of two pages is on both, or on neither.
+    .orderBy(
+      sql`("surveys"."status" = 'published' AND "surveys"."valid_until" > ${at.toISOString()}::timestamptz) DESC`,
+      desc(surveys.validFrom),
+      desc(surveys.createdAt),
+      desc(surveys.surveyId),
+    )
+    .limit(clampLimit(limit + 1, { default: 50, cap: 200 }))
+    .offset(Math.max(0, opts.offset ?? 0));
+  return { items: rows.slice(0, limit).map((r) => ({ survey: r.survey, view: r.view! })), hasMore: rows.length > limit };
+}
 
-  // hasMore is read off the RAW (pre-audience-filter) candidate count — see the doc block above.
-  const hasMore = candidates.length > limit;
-  const page = hasMore ? candidates.slice(0, limit) : candidates;
+export interface MemberPollResult {
+  readonly votes: number;
+  /** In the poll's own order. ⛔ Shares only: S5 A names the shares and the total, not a count for each choice. */
+  readonly choices: readonly { readonly optionId: string; readonly sharePct: number }[];
+}
 
-  // ⭐ RESOLVE THE MEMBER'S GEO **ONCE**, BEFORE FILTERING (Story 1.19 / the 10.9 D4 shape).
-  // ⛔ Never inside the `.filter()` below: `isMemberInSurveyAudience` is pure + synchronous, and
-  // loading geo per candidate would make it async AND issue one query per survey — the exact N+1 AC8
-  // forbids ("ONE geo resolution per member, not one per survey per member"), acquired by accident.
-  //
-  // Skipped entirely when no candidate is `state`-scoped, so the common request path pays NOTHING.
-  // ⚠ `tree` is OPTIONAL: a caller that passes none resolves geo against a `null` tree, whose `state`
-  // is typed-absent, so `state`-scoped surveys deny — fail-closed, per AC5. Checked against `page`
-  // (the actual returned window), not the discarded "+1" overfetch row.
-  const needsGeo = page.some((s) => s.audienceScope === 'state');
-  const memberGeo = needsGeo ? await resolveMemberGeoNode(db, pariwarId, memberId, tree ?? null, now) : null;
+export interface MemberPoll extends MemberPollListItem {
+  /** Only after voting, and never for a stopped poll. */
+  readonly result: MemberPollResult | null;
+  readonly decision: { readonly row: SurveyDecisionRow; readonly heading: SurveyDecisionHeading } | null;
+}
 
-  const inAudience = page.filter((s) => isMemberInSurveyAudience(s.audienceScope, s.audienceScopeValue, memberGeo, logger));
-  if (inAudience.length === 0) return { candidates: [], hasMore, consumed: page.length };
+/** One poll as this member sees it, or `SurveyNotFoundError` (the 404) when that is nothing. */
+export async function getSurveyForMember(db: Db, pariwarId: PariwarId, memberId: MemberId, surveyId: SurveyId, at: Date): Promise<MemberPoll> {
+  if (!(await hasJoined(db, pariwarId, memberId))) throw new SurveyNotFoundError(pariwarId, surveyId);
+  const [row] = await db
+    .select({ survey: surveys, view: memberPollViewSql(memberId, at) })
+    .from(surveys)
+    .where(and(eq(surveys.pariwarId, pariwarId), eq(surveys.surveyId, surveyId)))
+    .limit(1);
+  if (!row || row.view === null) throw new SurveyNotFoundError(pariwarId, surveyId);
+  const { survey, view } = row;
+  if (!SHOWS_RESULT.has(view) && !SHOWS_DECISION.has(view)) return { survey, view, result: null, decision: null };
 
-  // ONE batched lookup for the `answered` flags rather than one per survey — the same N+1 discipline
-  // as the geo resolution above. `member_id` is used here as a PREDICATE and never projected out
-  // (LBD-3): the result is a set of survey ids, which carries no identity beyond the member already
-  // making the request about themselves.
-  const answeredRows = await db
-    .select({ surveyId: surveyResponses.surveyId })
-    .from(surveyResponses)
-    .where(
-      and(
-        eq(surveyResponses.pariwarId, pariwarId),
-        eq(surveyResponses.memberId, memberId),
-        inArray(surveyResponses.surveyId, inAudience.map((s) => s.surveyId)),
-      ),
-    );
-  const answered = new Set<string>(answeredRows.map((r) => r.surveyId));
-
+  const count = await countVotes(db, survey);
+  const standing = SHOWS_DECISION.has(view) ? (await listStandingDecisions(db, pariwarId, [surveyId])).get(surveyId) : undefined;
   return {
-    candidates: inAudience.map((survey) => ({ survey, answered: answered.has(survey.surveyId) })),
-    hasMore,
-    consumed: page.length,
+    survey,
+    view,
+    result: SHOWS_RESULT.has(view)
+      ? { votes: count.votes, choices: count.choices.map((c) => ({ optionId: c.optionId, sharePct: optionSharePct(c.count, count.votes) })) }
+      : null,
+    decision: standing === undefined ? null : { row: standing, heading: decisionHeading(standing.optionIds, leadingOptionIds(count.choices)) },
   };
+}
+
+// ── What waits for a trustee (Story 7.22, AC 13) ─────────────────────────────────────────────────────────────────────
+
+/** `approve`: a poll was sent for approval. `decide`: one has ended. `approve_decision`: another trustee entered a decision. */
+export const SURVEY_WAITING_KINDS = ['approve', 'decide', 'approve_decision'] as const;
+export type SurveyWaitingKind = (typeof SURVEY_WAITING_KINDS)[number];
+
+export interface SurveyWaiting {
+  readonly pariwarId: PariwarId;
+  readonly displayNameEn: string;
+  readonly kind: SurveyWaitingKind;
+}
+
+/**
+ * What waits for THIS trustee, over many Pariwars, for the lines on every console page. One line per Pariwar and kind, however many polls.
+ * ⛔ Not a poll they wrote themselves, ⛔ not a decision they entered: another trustee has to act on those.
+ *
+ * ⭐ DELIBERATE (checklist family 9): a CROSS-TENANT read on the service connection, where RLS is bypassed. The gate is the CALLER's: it binds
+ * `pariwarIds` to the Pariwars where the person holds a `trustee_panel` grant. There is ⛔ no "all": a Super Admin acts on nothing here.
+ * RE-EXAMINE when any caller other than the API's `waiting` appears, or when that grant stops being what lets a person act.
+ */
+export async function listSurveysWaitingFor(db: Db, pariwarIds: readonly string[], actorId: string, at: Date): Promise<SurveyWaiting[]> {
+  if (pariwarIds.length === 0) return [];
+  const kind = sql<SurveyWaitingKind | null>`CASE
+    WHEN "surveys"."submitted_at" IS NOT NULL AND ${actorId}::uuid <> ALL ("surveys"."writer_actor_ids") THEN 'approve'
+    WHEN "surveys"."status" = 'published' AND "surveys"."approved_by_display" IS NOT NULL AND "surveys"."valid_until" <= ${at.toISOString()}::timestamptz THEN (
+      SELECT CASE WHEN d.decision_id IS NULL THEN 'decide' WHEN d.approved_at IS NULL AND d.entered_by_actor_id <> ${actorId}::uuid THEN 'approve_decision' END
+        FROM (SELECT 1) one LEFT JOIN survey_decisions d ON d.survey_id = "surveys"."survey_id" AND d.pariwar_id = "surveys"."pariwar_id" AND d.withdrawn_at IS NULL)
+  END`;
+  const rows = await db
+    .selectDistinct({ pariwarId: surveys.pariwarId, displayNameEn: pariwarPassport.displayNameEn, kind: sql<SurveyWaitingKind>`(${kind})`.as('kind') })
+    .from(surveys)
+    .innerJoin(pariwarPassport, eq(pariwarPassport.pariwarId, surveys.pariwarId))
+    .where(and(inArray(surveys.pariwarId, [...pariwarIds] as PariwarId[]), inArray(surveys.status, ['draft', 'published']), sql`(${kind}) IS NOT NULL`))
+    .orderBy(asc(surveys.pariwarId), sql`kind`)
+    // At most three lines per Pariwar.
+    .limit(clampLimit(pariwarIds.length * SURVEY_WAITING_KINDS.length, { default: 500, cap: 500 }));
+  return rows;
 }
 
 /**
  * THE fan-out audience read (AC8): which members should be NOTIFIED that this survey opened.
+ *
+ * ⭐ Every member who has JOINED (`SURVEY_VOTER_STATES`; Story 7.22), the fee paid or not and still waiting or not: until then it reached `active`
+ * and `active-in-grace` only, so a new Pariwar's first poll would have reached nobody.
  *
  * ── ⭐ ONE AUTHORITY, NOT TWO — for WHO IS IN THE AUDIENCE ────────────────────────────────────
  * AC8 requires the worker to resolve its audience "through the SAME `isMemberInSurveyAudience`
@@ -271,7 +291,7 @@ export async function listOpenSurveysForMember(
  *     so the family is not asked the Trust's surveys on the dead member's phone.
  *   · Story 3.14b (AC3; `2026-12-12-584` Q3 A, `2026-12-19-613` DL1 A) — a removed member (moderation status
  *     `terminated` — the ONE predicate, `member/moderation/removed.ts` `notRemovedSql`). A SUSPENDED member is unchanged.
- *     The READ is unchanged: `listOpenSurveysForMember` still shows the survey to a removed member who holds a session
+ *     The READ is unchanged: `listSurveysForMember` still shows the survey to a removed member who holds a session
  *     (sign-in is refused only once `termination_access_block` is on) — recorded, `3.14b-D2` (DL8). DELIBERATE (Story
  *     3.14b, -613 DL8; `2026-12-19-618` Q3 A — only the pushes stop): look again at `3.14b-D2` or the switch flip.
  *
@@ -311,7 +331,7 @@ export async function resolveSurveyAudienceMemberIds(
       .where(
         and(
           eq(members.pariwarId, pariwarId),
-          inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES]),
+          inArray(members.state, [...SURVEY_VOTER_STATES]),
           // Story 3.14a (AC2) — a member whose death report stands is not notified.
           noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
           // Story 3.14b (AC3) — a REMOVED member (moderation status `terminated`) is not notified.
@@ -352,7 +372,7 @@ export async function resolveSurveyAudienceMemberIds(
     .where(
       and(
         eq(members.pariwarId, pariwarId),
-        inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES]),
+        inArray(members.state, [...SURVEY_VOTER_STATES]),
         // Story 3.14a (AC2) — a reported member is never fetched, so never lifted or notified.
         noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
         // Story 3.14b (AC3) — a REMOVED member is never fetched, so never lifted or notified.
@@ -377,9 +397,7 @@ export async function resolveSurveyAudienceMemberIds(
 // used to live here, documented as "the member route's idempotency/replay precondition" — but no
 // route ever called it. The actual precondition is the `survey_responses` composite PK (LBD-6: "the
 // composite PK IS the invariant") plus the member route's Idempotency-Key claim; duplicating that
-// check app-side would only add a second, driftable authority on the same fact. Removed rather than
-// wired in, to match how `listOpenSurveysForMember` above already computes `answered` — its own
-// batched query, not this one.
+// check app-side would only add a second, driftable authority on the same fact.
 
 /**
  * The aggregate results read (AC7).

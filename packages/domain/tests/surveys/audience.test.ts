@@ -8,9 +8,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { pariwarId as toPariwarId } from '../../src/ids/index.js';
 import { geoAbsent, geoPresent, type MemberGeoNode } from '../../src/member-geo/types.js';
+import { MEMBER_LIFECYCLE_STATES } from '../../src/schema/members.js';
 import { SURVEY_AUDIENCE_SCOPES } from '../../src/schema/surveys.js';
 import {
   SURVEY_TARGETABLE_AUDIENCE_SCOPES,
+  SURVEY_VOTER_STATES,
   isMemberInSurveyAudience,
 } from '../../src/surveys/audience.js';
 
@@ -57,7 +59,7 @@ describe('isMemberInSurveyAudience', () => {
   it('omits public from the targetable scopes, unlike BANNER_TARGETABLE_AUDIENCE_SCOPES', () => {
     expect(SURVEY_TARGETABLE_AUDIENCE_SCOPES).not.toContain('public');
     // Order-sensitive — the contracts mirror is pinned to this exact array by `toEqual`.
-    expect(SURVEY_TARGETABLE_AUDIENCE_SCOPES).toEqual(['members-all', 'state']);
+    expect(SURVEY_TARGETABLE_AUDIENCE_SCOPES).toEqual(['members-all']);
   });
 
   describe('state', () => {
@@ -114,5 +116,16 @@ describe('isMemberInSurveyAudience', () => {
     for (const scope of SURVEY_AUDIENCE_SCOPES) {
       expect(() => isMemberInSurveyAudience(scope, 'Bihar', geoInState('Bihar'), silent)).not.toThrow();
     }
+  });
+});
+
+// `2026-12-27-674` S4 as amended by `-675`: every member who has JOINED, the fee paid or not, still waiting or not (Story 7.22, reading 1).
+describe('SURVEY_VOTER_STATES', () => {
+  it('⭐ is the five states of a member who has joined, and the other four are exactly these', () => {
+    expect([...SURVEY_VOTER_STATES]).toEqual(['lock-in', 'pending-valid', 'active', 'active-in-grace', 'lapsed-unpaid']);
+    // ⚠ A new state fails here, so that somebody decides whether it may vote.
+    expect(MEMBER_LIFECYCLE_STATES.filter((s) => !(SURVEY_VOTER_STATES as readonly string[]).includes(s)).sort()).toEqual(
+      ['anonymized', 'pending-fee', 'pending-kyc', 'withdrawn'],
+    );
   });
 });

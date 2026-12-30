@@ -425,7 +425,7 @@ export {
 } from './banners/errors.js';
 // Story 10.15 — the Survey/Poll `[SURFACE]` module: a mutable-`status` survey lifecycle (LBD-2 — NOT
 // event-derived-state) with a pure read-time response window (AC2 — no scheduler, no sweep), a
-// bounded three-type question vocabulary (LBD-4), a questionnaire FROZEN at publish (LBD-5),
+// bounded three-type question vocabulary (LBD-4), a poll FROZEN once a trustee approved it (LBD-5; Story 7.22),
 // one-response-per-member on a composite PK (LBD-6), and an aggregate projection structurally
 // incapable of carrying a member id (LBD-3). Full module under the `surveys` namespace.
 // ⚠ A survey is ADVISORY and has no governance effect (LBD-1) — `response_threshold` gates nothing.
@@ -453,8 +453,9 @@ export {
   SURVEY_ALREADY_RESPONDED_CODE,
   SurveyAudienceUnsupportedError,
   SURVEY_AUDIENCE_UNSUPPORTED_CODE,
-  SurveyAudienceValueRequiredError,
-  SURVEY_AUDIENCE_VALUE_REQUIRED_CODE,
+  SurveyActRefusedError,
+  SURVEY_ACT_REFUSALS,
+  type SurveyActRefusal,
 } from './surveys/errors.js';
 // Story 10.10 — member-moderation typed errors surfaced at the top level (the banners/news-blog
 // pattern) so the apps/api error-mapping middleware imports the class + code constant from

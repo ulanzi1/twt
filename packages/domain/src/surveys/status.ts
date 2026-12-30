@@ -1,7 +1,6 @@
 // Pure survey status-legality + display-state derivation — Story 10.15 (Task 2; AC1, AC2).
 //
-// The `nextBannerStatus` (10.9) / `nextPostStatus` (10.5) / `nextTicketState` (10.4) precedent: PURE
-// reducers naming the LEGAL transitions so the API layer can reject an illegal one with a typed 409
+// PURE functions naming the LEGAL acts, so that the write path can refuse an illegal one with a typed 409
 // BEFORE any write. DB-free → unit-tested exhaustively over every legal AND illegal arm. The DB
 // `survey_status` enum only constrains the VALUE domain; THESE functions are the authority on which
 // moves are allowed and on what the surface shows.
@@ -12,55 +11,42 @@
 import type { SurveyDisplayState, SurveyStatus } from '../schema/surveys.js';
 
 /**
- * The lifecycle ACTIONS a survey transition may request. Distinct from the STATUS values: an action
- * is the verb the handler dispatches; `nextSurveyStatus` maps (currentStatus, action) → the resulting
- * status, or `null` when the action is illegal from that status.
- *   · `publish` — draft → published
- *   · `close`   — draft → closed (a DISCARD of an unpublished draft) OR published → closed
+ * Where a poll stands, for the question "what can be done to it" (Story 7.22). ⛔ Not stored: `waiting` is a `draft` with `submitted_at` set.
+ * `approved` is the stored `published`.
  */
-export const SURVEY_ACTIONS = ['publish', 'close'] as const;
-export type SurveyAction = (typeof SURVEY_ACTIONS)[number];
+export type SurveyPhase = 'draft' | 'waiting' | 'approved' | 'closed';
 
-/**
- * The legal (status, action) → next-status map. Every arm not present here is ILLEGAL and returns
- * `null` (fail-closed).
- *
- * `close` is legal from BOTH `draft` and `published`: closing a draft is the DISCARD path (a survey
- * that will never be asked), and closing a published survey is the stop-collecting path.
- *
- * ⛔ `closed` is TERMINAL — there is deliberately NO reopen, and this is not symmetry-for-its-own-sake
- * with 10.9's `retracted`. Reopening a survey would resume collecting answers into an aggregate an
- * admin has ALREADY READ and may have already acted on, silently changing a number someone quoted.
- * To ask again: publish a NEW survey. That is a supersession and it leaves both records intact
- * ([[feedback_supersede_never_reinterpret]]).
- *
- * ⚠ Note what is absent: there is no `expire` action. Expiry is a READ-TIME derivation over the
- * window (AC2 — no scheduler, no sweep, no worker), so it never appears as a transition. A survey
- * past `valid_until` is still `published` in the DB and `expired` on every surface.
- */
-const LEGAL_TRANSITIONS: Readonly<Record<SurveyStatus, Partial<Record<SurveyAction, SurveyStatus>>>> = {
-  draft: { publish: 'published', close: 'closed' },
-  published: { close: 'closed' },
-  closed: {},
-};
-
-/**
- * PURE legality reducer: the status a survey reaches when `action` is applied from `status`, or
- * `null` when the action is illegal from that status. The API guard calls this pre-write and 409s on
- * `null` (the 10.4 / 10.5 / 10.9 "reducer guard" discipline).
- */
-export function nextSurveyStatus(status: SurveyStatus, action: SurveyAction): SurveyStatus | null {
-  return LEGAL_TRANSITIONS[status][action] ?? null;
+export function surveyPhase(row: Pick<SurveyWindowRow, 'status' | 'submittedAt'>): SurveyPhase {
+  if (row.status === 'published') return 'approved';
+  if (row.status === 'closed') return 'closed';
+  return row.submittedAt === null ? 'draft' : 'waiting';
 }
 
-/** Is `action` legal from `status`? Thin boolean wrapper over `nextSurveyStatus`. */
-export function isLegalSurveyTransition(status: SurveyStatus, action: SurveyAction): boolean {
-  return nextSurveyStatus(status, action) !== null;
+/** Everything that can be done to a poll. The first four are the writer's, the last three a trustee's. */
+export const SURVEY_ACTS = ['edit', 'discard', 'send', 'take_back', 'approve', 'send_back', 'stop'] as const;
+export type SurveyAct = (typeof SURVEY_ACTS)[number];
+
+/**
+ * The acts each phase allows; every other one is refused (fail-closed). 0272's trigger holds the same for the app role.
+ *
+ * ⛔ While it WAITS nobody changes it, and it is not discarded either: it is taken back first (AC 2). ⛔ An APPROVED poll is only stopped (DL2 A).
+ * ⛔ `closed` is the end: reopening would go on collecting votes for a result members have already seen.
+ */
+const LEGAL_ACTS: Readonly<Record<SurveyPhase, readonly SurveyAct[]>> = {
+  draft: ['edit', 'discard', 'send'],
+  waiting: ['take_back', 'approve', 'send_back'],
+  approved: ['stop'],
+  closed: [],
+};
+
+export function isLegalSurveyAct(phase: SurveyPhase, act: SurveyAct): boolean {
+  return LEGAL_ACTS[phase].includes(act);
 }
 
 /** The minimum a row must carry for its display state to be derived. */
 export interface SurveyWindowRow {
   status: SurveyStatus;
+  submittedAt: Date | null;
   validFrom: Date;
   validUntil: Date;
 }
@@ -75,7 +61,7 @@ export interface SurveyWindowRow {
  * `closed` wins over the window (a closed survey is closed whether or not its window has run out —
  * the window is irrelevant once collection has stopped), and `draft` likewise: an unpublished draft
  * whose window has already passed still reads `draft`, because the author has not asked anything yet.
- * Only a `published` row consults the clock:
+ * A draft that was sent and not yet answered is `waiting` (Story 7.22). Only a `published` row consults the clock:
  *
  *   · `now <  validFrom`                    → `scheduled`
  *   · `validFrom <= now < validUntil`       → `open`
@@ -88,7 +74,7 @@ export interface SurveyWindowRow {
  */
 export function deriveSurveyDisplayState(row: SurveyWindowRow, now: Date): SurveyDisplayState {
   if (row.status === 'closed') return 'closed';
-  if (row.status === 'draft') return 'draft';
+  if (row.status === 'draft') return row.submittedAt === null ? 'draft' : 'waiting';
   const t = now.getTime();
   if (t < row.validFrom.getTime()) return 'scheduled';
   if (t < row.validUntil.getTime()) return 'open';

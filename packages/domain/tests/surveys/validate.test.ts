@@ -14,7 +14,6 @@ import {
   MAX_FREE_TEXT_ANSWER,
   MAX_OPTIONS_PER_QUESTION,
   MAX_OPTION_TEXT,
-  MAX_QUESTIONS_PER_SURVEY,
   MAX_QUESTION_TEXT,
 } from '../../src/surveys/limits.js';
 import type { SurveyAnswer, SurveyQuestion } from '../../src/surveys/types.js';
@@ -48,51 +47,51 @@ function expectViolation(fn: () => void, violation: string, questionId?: string)
 }
 
 describe('validateQuestionnaire', () => {
-  it('accepts the three permitted types', () => {
-    expect(() =>
-      validateQuestionnaire([choice('q1'), choice('q2', ['a', 'b', 'c'], 'multi_choice'), freeText('q3')]),
-    ).not.toThrow();
+  it('⭐ accepts one question, single choice or multiple choice (Story 7.22, DL1)', () => {
+    expect(() => validateQuestionnaire([choice('q1')])).not.toThrow();
+    expect(() => validateQuestionnaire([choice('q1', ['a', 'b', 'c'], 'multi_choice')])).not.toThrow();
+  });
+
+  it('⭐ REFUSES a written answer, with options or without: not offered for now (DL1)', () => {
+    expectViolation(() => validateQuestionnaire([freeText('q1')]), 'written_answers_not_offered', 'q1');
+    const hybrid = { ...freeText('q1'), options: [{ option_id: 'o1', option_text: 'Other', option_text_hi: 'अन्य' }] };
+    expectViolation(() => validateQuestionnaire([hybrid]), 'written_answers_not_offered', 'q1');
   });
 
   it('accepts an EMPTY questionnaire on a draft — that is what a draft is', () => {
     expect(() => validateQuestionnaire([])).not.toThrow();
   });
 
-  it('rejects an empty questionnaire at PUBLISH', () => {
+  it('rejects an empty questionnaire when the poll is SENT', () => {
     expectViolation(() => validateQuestionnaire([], true), 'no_questions_to_publish');
   });
 
-  it('rejects more than MAX_QUESTIONS_PER_SURVEY, naming the bound', () => {
-    const many = Array.from({ length: MAX_QUESTIONS_PER_SURVEY + 1 }, (_, i) => freeText(`q${i}`));
+  it('⭐ rejects a second question, naming the bound: ONE (DL1)', () => {
     try {
-      validateQuestionnaire(many);
+      validateQuestionnaire([choice('q1'), choice('q2')]);
       throw new Error('expected a throw');
     } catch (err) {
       const e = err as SurveyQuestionnaireInvalidError;
       expect(e.violation).toBe('too_many_questions');
-      expect(e.bound).toBe(MAX_QUESTIONS_PER_SURVEY);
+      expect(e.bound).toBe(1);
     }
-  });
-
-  it('rejects a duplicate question_id', () => {
-    expectViolation(() => validateQuestionnaire([freeText('q1'), freeText('q1')]), 'duplicate_question_id', 'q1');
   });
 
   // ⭐ AC3: an unknown type is REJECTED, never ignored. Silently dropping it would publish a survey
   // missing a question its author believed they had asked.
   it('REJECTS an unknown question type rather than ignoring it', () => {
-    const rogue = { ...freeText('q1'), type: 'ranking' } as unknown as SurveyQuestion;
+    const rogue = { ...choice('q1'), type: 'ranking' } as unknown as SurveyQuestion;
     expectViolation(() => validateQuestionnaire([rogue]), 'unknown_question_type', 'q1');
   });
 
   it('rejects a question missing either language', () => {
     expectViolation(
-      () => validateQuestionnaire([{ ...freeText('q1'), question_text_hi: '' }]),
+      () => validateQuestionnaire([{ ...choice('q1'), question_text_hi: '' }]),
       'question_text_missing',
       'q1',
     );
     expectViolation(
-      () => validateQuestionnaire([{ ...freeText('q1'), question_text: '   ' }]),
+      () => validateQuestionnaire([{ ...choice('q1'), question_text: '   ' }]),
       'question_text_missing',
       'q1',
     );
@@ -100,18 +99,12 @@ describe('validateQuestionnaire', () => {
 
   it('rejects question text over the cap in EITHER language', () => {
     const long = 'x'.repeat(MAX_QUESTION_TEXT + 1);
-    expectViolation(() => validateQuestionnaire([{ ...freeText('q1'), question_text: long }]), 'question_text_too_long', 'q1');
+    expectViolation(() => validateQuestionnaire([{ ...choice('q1'), question_text: long }]), 'question_text_too_long', 'q1');
     expectViolation(
-      () => validateQuestionnaire([{ ...freeText('q1'), question_text_hi: long }]),
+      () => validateQuestionnaire([{ ...choice('q1'), question_text_hi: long }]),
       'question_text_too_long',
       'q1',
     );
-  });
-
-  // ⛔ The LBD-4 "no 'other (please specify)' hybrid" forbidding, where it actually bites.
-  it('rejects a free_text question carrying options', () => {
-    const hybrid = { ...freeText('q1'), options: [{ option_id: 'o1', option_text: 'Other', option_text_hi: 'अन्य' }] };
-    expectViolation(() => validateQuestionnaire([hybrid]), 'free_text_must_not_have_options', 'q1');
   });
 
   it('rejects a choice question with no options at all', () => {
@@ -141,6 +134,34 @@ describe('validateQuestionnaire', () => {
     const q2 = choice('q2');
     q2.options![1]!.option_text = 'x'.repeat(MAX_OPTION_TEXT + 1);
     expectViolation(() => validateQuestionnaire([q2]), 'option_text_too_long', 'q2');
+  });
+
+  describe('what each choice would mean (Story 7.22, AC 1)', () => {
+    const meant = (over: Partial<NonNullable<SurveyQuestion['options']>[number]> = {}): SurveyQuestion => {
+      const q = choice('q1');
+      q.options = q.options!.map((o) => ({ ...o, meaning: 'Each member gives a little more.', meaning_hi: 'हर सदस्य थोड़ा अधिक देता है।' }));
+      Object.assign(q.options[1]!, over);
+      return q;
+    };
+
+    it('an unfinished draft may lack the lines, or one language of one', () => {
+      expect(() => validateQuestionnaire([choice('q1')])).not.toThrow();
+      expect(() => validateQuestionnaire([meant({ meaning_hi: undefined })])).not.toThrow();
+    });
+
+    it('⭐ a poll is SENT only with a line under EVERY choice, in both languages', () => {
+      expect(() => validateQuestionnaire([meant()], true)).not.toThrow();
+      expectViolation(() => validateQuestionnaire([choice('q1')], true), 'option_meaning_missing', 'q1');
+      expectViolation(() => validateQuestionnaire([meant({ meaning: undefined })], true), 'option_meaning_missing', 'q1');
+      expectViolation(() => validateQuestionnaire([meant({ meaning_hi: undefined })], true), 'option_meaning_missing', 'q1');
+    });
+
+    it('a blank line is refused, on a draft too; 200 characters pass and 201 do not, in either language', () => {
+      expectViolation(() => validateQuestionnaire([meant({ meaning: '  ' })]), 'option_meaning_missing', 'q1');
+      expect(() => validateQuestionnaire([meant({ meaning: 'x'.repeat(200), meaning_hi: 'क'.repeat(200) })])).not.toThrow();
+      expectViolation(() => validateQuestionnaire([meant({ meaning: 'x'.repeat(201) })]), 'option_meaning_too_long', 'q1');
+      expectViolation(() => validateQuestionnaire([meant({ meaning_hi: 'क'.repeat(201) })]), 'option_meaning_too_long', 'q1');
+    });
   });
 });
 

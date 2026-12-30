@@ -1877,6 +1877,13 @@
       "when": 1798287240000,
       "tag": "0271_field-worker-reach-checks",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1798287300000,
+      "tag": "0272_polls-approved-by-a-trustee",
+      "breakpoints": true
     }
   ]
 }

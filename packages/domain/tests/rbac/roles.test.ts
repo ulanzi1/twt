@@ -1020,6 +1020,14 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     // A Pariwar Admin still approves drives, and so still SEES the amount page (`2026-12-29-707` DL2 A).
     expect((bundleForRole('pariwar_admin')?.permissions as readonly string[]).includes('cycle.freeze')).toBe(true);
   });
+
+  it('⭐ Story 7.22 — survey.approve is held by trustee_panel ALONE (and by super_admin, by derivation); survey.manage stays with pariwar_admin', () => {
+    // `2026-12-27-674` S2 A, S3 A: a trustee approves every poll, two decide after it; the Pariwar Admin writes it (`2026-12-30-730` DL9 A).
+    const holders = (key: string) => defaultRoleBundles.filter((b) => (b.permissions as readonly string[]).includes(key)).map((b) => b.role).sort();
+    expect(isCatalogKey('survey.approve')).toBe(true);
+    expect(holders('survey.approve')).toEqual(['super_admin', 'trustee_panel']);
+    expect(holders('survey.manage')).toEqual(['pariwar_admin', 'super_admin']);
+  });
 });
 
 describe('seedRoles — idempotent + deterministic (AC-3)', () => {

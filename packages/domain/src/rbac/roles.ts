@@ -285,9 +285,7 @@ const BANNER_MANAGE = permissionKey('banner.manage');
 // record, the tenant IS the target, resolvable TODAY with no geo-tree). Granted to pariwar_admin ONLY
 // (+ super_admin auto).
 //
-// ONE key, the NEWS_MANAGE/BANNER_MANAGE shape rather than the FEATURE_FLAG_VIEW/FLIP one: nothing in
-// FR-58 makes a survey inventory or its results something a role must be able to READ without being
-// able to author one, so there is no transparency property to split on.
+// ⛔ It does not publish (Story 7.22; `2026-12-27-674` S2 A): a poll goes to a TRUSTEE, whose key is SURVEY_APPROVE below.
 //
 // ⚠ district_admin is DEFERRED and state_trustee excluded, both for containment asymmetry rather than
 // judgement: a `district` ceiling can never satisfy a pariwar-dimension check (scopeContains denies a
@@ -295,16 +293,13 @@ const BANNER_MANAGE = permissionKey('banner.manage');
 // pariwar-scoped grant), and a `state` ceiling fails the same check from the other side. Either grant
 // would be INERT — present in the catalog and silently denied at every call site
 // ([[project_rbac_geo_scope_containment]]). ⛔ No inert grant is seeded.
-// NOT step-up-gated (a survey publish is not freeze-firing / not in AR-24).
-//
-// ⚠ KNOWN, PO-RATIFIED CONSEQUENCE of the single grant, inherited unchanged from 10.5/10.9: publishing
-// is tone-review-gated and the gate is default-deny on reviewedBy === authoredBy, so a SINGLE-ADMIN
-// Pariwar cannot publish a survey (nobody else can be the non-author reviewer). A deferral with
-// precedent (PO, 2026-07-30), not a bug — ⛔ do NOT "fix" it by weakening the gate or minting a second
-// role grant.
+// NOT step-up-gated (a poll is not freeze-firing / not in AR-24).
 // ACCEPTANCE CONDITION for district_admin: a survey gains a server-derived district AND the gate moves
 // to `dimension: 'district'` — never by widening a pariwar gate to a role that cannot satisfy it.
 const SURVEY_MANAGE = permissionKey('survey.manage');
+// Story 7.22 (`2026-12-27-674` S2 A, S3 A; `2026-12-30-730` DL9 A) — a trustee's key to the polls page: approve a poll or send it back, stop one, decide after it.
+// `trustee_panel` ONLY. ⛔ `pariwar_admin`: they write the polls. A derived super_admin opens the page and is refused every act (the grant, not the key).
+const SURVEY_APPROVE = permissionKey('survey.approve');
 // Story 10.12 (FR-54) — the per-Pariwar custom-field DEFINITION READ key (pariwar-dimension; the
 // helpdesk.create / news.manage / feature_flag.* / banner.manage pariwar-wide precedent — a custom-field
 // definition is a per-TENANT record, the tenant IS the target, resolvable TODAY with no geo-tree).
@@ -568,7 +563,7 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // holder: the tenant's content-authoring authority, exactly as for NEWS_MANAGE. A `pariwar`
       // scopeCeiling satisfies the pariwar-dimension check; district_admin/state_trustee cannot (inert).
       BANNER_MANAGE,
-      // Story 10.15 (FR-58) — the Survey/Poll admin key (pariwar-dimension). The SOLE non-super_admin
+      // Story 10.15 (FR-58) — WRITING polls (pariwar-dimension; ⛔ not approving them, Story 7.22). The SOLE non-super_admin
       // holder: the tenant's content-authoring authority, exactly as for NEWS_MANAGE and BANNER_MANAGE.
       // A `pariwar` scopeCeiling satisfies the pariwar-dimension check; district_admin/state_trustee
       // cannot (inert in either direction — see the SURVEY_MANAGE note above).
@@ -1046,6 +1041,8 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       MEMBER_MODERATION_APPEAL_DECIDE,
       POOL_FIXED_AMOUNT_SET,
       POOL_FIXED_AMOUNT_EMERGENCY,
+      // Story 7.22 — approve every poll, stop one, decide after it (`2026-12-27-674`).
+      SURVEY_APPROVE,
       // ⭐ Story 11b.4 (`2026-10-24-398` MA7) — the family memorial's review. The Trustee Panel is the standing reviewer
       // of every memorial (`-391` Confirm 1 A: *"moderation by trustees"* read as this role, ⛔ the Trustee-Lite
       // `pariwar_admin`). Live by the ceiling above: a `pariwar` ceiling satisfies the pariwar-dimension check.

@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   SurveyAudienceUnsupportedError,
-  SurveyAudienceValueRequiredError,
   SurveyBilingualRequiredError,
   SurveyWindowInvalidError,
 } from '../../src/surveys/errors.js';
@@ -174,7 +173,7 @@ describe('the pure write guards', () => {
     expect(() => assertWindowValid(null, t, new Date(t.getTime() + 1))).not.toThrow();
   });
 
-  it('requires all four copy fields at publish (FR-68)', () => {
+  it('requires all four copy fields when a poll is sent (FR-68)', () => {
     expect(() => assertSurveyCopyComplete('s1', { title: 'T', body: 'B', titleHi: null, bodyHi: 'ब' })).toThrow(
       SurveyBilingualRequiredError,
     );
@@ -193,14 +192,11 @@ describe('the pure write guards', () => {
       expect(() => assertAudienceAuthorable('cohort', 'x')).toThrow(SurveyAudienceUnsupportedError);
     });
 
-    it('accepts members-all, and state WITH a value', () => {
+    it('⭐ accepts members-all only: a poll asks every member who has joined (Story 7.22, S4)', () => {
       expect(() => assertAudienceAuthorable('members-all', null)).not.toThrow();
-      expect(() => assertAudienceAuthorable('state', 'Bihar')).not.toThrow();
-    });
-
-    it('rejects state without a value', () => {
-      expect(() => assertAudienceAuthorable('state', null)).toThrow(SurveyAudienceValueRequiredError);
-      expect(() => assertAudienceAuthorable('state', '  ')).toThrow(SurveyAudienceValueRequiredError);
+      expect(() => assertAudienceAuthorable('members-all', 'Bihar')).toThrow(SurveyAudienceUnsupportedError);
+      expect(() => assertAudienceAuthorable('state', 'Bihar')).toThrow(SurveyAudienceUnsupportedError);
+      expect(() => assertAudienceAuthorable('state', null)).toThrow(SurveyAudienceUnsupportedError);
     });
   });
 });

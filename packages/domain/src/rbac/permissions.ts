@@ -480,13 +480,13 @@ export function permissionKey(value: string): PermissionKey {
 // ── Bumped 35 → 36 at Story 10.15 (added ONE key: 43 → 44) ─────────────────────────────────────
 // `survey.manage` — the FR-58 Survey/Poll admin WRITE + READ gate. Gates every admin survey route
 // (GET/POST/PATCH …/p/:pariwarId/surveys[/…] — list/create/update/publish/close + detail + the
-// aggregate + the free-text read). Checked at `dimension: 'pariwar'` (value = scopeTx.pariwarId — the
+// aggregate + the free-text read; since Story 7.22 ⛔ not approving or stopping, which are `survey.approve`'s). Checked at `dimension: 'pariwar'` (value = scopeTx.pariwarId — the
 // helpdesk.create / news.manage / feature_flag.* / banner.manage pariwar-wide-key precedent; a survey
 // is Pariwar-scoped, the tenant IS the target, and it is resolvable TODAY with no geo-tree).
 // ⭐ BOTH NUMBERS SAID EXPLICITLY, because catalog version is NOT a proxy for key count (10.18, 6.17
 // and 10.13 each bumped the version while minting ZERO keys): the version moves 35 → 36 AND
 // `PERMISSION_CATALOG.keys` moves 43 → 44, so `permissions.test.ts`'s length assertion moves too.
-// ONE key, not a `survey.view`/`survey.manage` split: UNLIKE 10.8's flags there is no transparency
+// ONE key (until Story 7.22 added `survey.approve`, `2026-12-27-674`), not a `survey.view`/`survey.manage` split: UNLIKE 10.8's flags there is no transparency
 // property forcing the read broader than the write — nothing in FR-58 says a survey inventory or its
 // results must be visible to a role that may not author one. A split would be capability surface with
 // no requirement behind it (the 10.5/10.9 one-key posture, not the 10.8 two-key one).
@@ -504,8 +504,8 @@ export function permissionKey(value: string): PermissionKey {
 // [[project_rbac_geo_scope_containment]] asymmetry 10.3 / 10.4 / 10.5 / 10.8 / 10.9's
 // pariwar-dimension keys already encode. NO inert district_admin grant is seeded.
 // NOT step-up-gated (publishing a survey is NOT freeze-firing and is NOT in the AR-24 step-up list;
-// its accountability is the mandatory non-author tone-review sign-off + the §1.5 hash-chain audit line
-// on every create/edit/publish/close, plus a `survey.responses_viewed` line on every free-text read).
+// its accountability is the approval of a trustee who did not write it (Story 7.22) + the §1.5 hash-chain audit line
+// on every create/edit/send/approve/stop, plus a `survey.responses_viewed` line on every free-text read).
 // The MEMBER routes (`GET/POST …/p/:pariwarId/member/surveys[…]`) deliberately touch NO key at all —
 // they are `requireMemberSession`-gated with the member JWT as the tenancy authority (the 10.2
 // member-helpdesk / 10.9 member-banner precedent), so a member never needs, and can never hold, an
@@ -1106,7 +1106,12 @@ export function permissionKey(value: string): PermissionKey {
 // `field_worker.self_read_members` and `field_worker.read_brought_in` (both confirmed by the Panel as READS of a stated thing, and a District Admin does not hold
 // the second), ⛔ `member.reveal_mobile_for_identity_check` (ruled for that purpose alone, `-502` Q3 B). 84 / 121 READ LIVE at `731c4e896`, renumbered at the
 // rebase over rows 7-21 and 6.39d. `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 85 as const;
+// ⭐ Story 7.22 (a trustee approves every poll and two trustees decide after it; the WHO `2026-12-27-674` S2 A, S3 A; AUTHOR-COMMIT `2026-12-30-730` DL9 A) — 85 → 86,
+// ONE key (125 → 126): `survey.approve` — OPENS the polls page for a trustee, and admits the routes that approve a poll, send it back, stop it, and
+// enter, approve or withdraw a decision. PARIWAR dimension; `trustee_panel` only (+ derived super_admin, whom the domain and 0272's triggers refuse: who may ACT
+// is a `trustee_panel` grant at that Pariwar). REUSE CHECK — ⛔ `survey.manage` (it WRITES polls, and the Panel was told that the Pariwar Admin does; a trustee
+// holding it could write one and another approve it). 85 / 125 READ LIVE at `c329403c9`. `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 86 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1551,22 +1556,15 @@ export const SEED_PERMISSION_KEYS = [
   // step-up-gated; accountability is the non-author tone-review sign-off + the §1.5 audit line. The MEMBER
   // banner routes touch NO key — they are member-session-gated (the 10.2 precedent).
   'banner.manage',
-  // Story 10.15 (FR-58) — the Survey/Poll admin WRITE + READ key. Gates every admin survey route
-  // (GET/POST/PATCH …/p/:pariwarId/surveys[/…] — list/create/update/publish/close + detail, plus the
-  // aggregate and the unattributed free-text read). Checked at `dimension: 'pariwar'` (value =
-  // scopeTx.pariwarId — the helpdesk.create / news.manage / feature_flag.* / banner.manage precedent).
-  // ONE key, not a view/manage split: unlike 10.8's flags there is no transparency property forcing the
-  // read broader than the write (the 10.5/10.9 one-key posture). ⚠ The gated read includes the results,
-  // but that is NOT a widening — the free-text projection carries no member id, no row id and no
-  // ordinal, so this key confers no ability to learn who said what. Granted to `pariwar_admin` (the same
-  // content-authoring authority that holds news.manage + banner.manage); super_admin auto-derives.
-  // district_admin DEFERRED and state_trustee excluded (a district-ceiling grant can't satisfy a pariwar
-  // check, and a pariwar target can't be reached from a broader ceiling — inert either way; see the
-  // version-bump note + roles.ts). NOT step-up-gated; accountability is the non-author tone-review
-  // sign-off + the §1.5 audit line. ⚠ A survey is ADVISORY and has no governance effect — this key
-  // authorises ASKING a question, never deciding anything by the answers. The MEMBER survey routes touch
-  // NO key at all — they are member-session-gated (the 10.2 / 10.9 precedent).
+  // Story 10.15 (FR-58), Story 7.22 — WRITE polls: list, read, create, edit, send for approval, take back, discard, and read the results and the
+  // unattributed written answers of an old poll. Checked at `dimension: 'pariwar'`. Granted to `pariwar_admin`; super_admin auto-derives.
+  // ⛔ It publishes nothing: a TRUSTEE approves every poll (`2026-12-27-674` S2 A), with `survey.approve` below. The gated read includes the results, and
+  // that is not a widening: no projection carries a member id. district_admin DEFERRED and state_trustee excluded (inert either way; see the version-bump
+  // note + roles.ts). ⚠ A poll is ADVISORY: this key authorises ASKING, never deciding anything by the answers. The MEMBER routes touch NO key.
   'survey.manage',
+  // Story 7.22 (`2026-12-30-730` DL9 A) — a trustee's key to the polls page: read, approve, send back, stop, decide. `trustee_panel` only (+ derived super_admin).
+  // ⚠ It ADMITS; who may act is a `trustee_panel` grant at that Pariwar, asked by the domain and by 0272's triggers.
+  'survey.approve',
   // Story 10.12 (FR-54) — the per-Pariwar custom-field DEFINITION READ key. Gates
   // GET …/p/:pariwarId/custom-fields/definitions (in-force + history) and
   // GET …/p/:pariwarId/custom-fields/members/:memberId/values. Checked at `dimension: 'pariwar'` (value

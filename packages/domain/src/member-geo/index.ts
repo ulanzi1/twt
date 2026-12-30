@@ -38,7 +38,7 @@
 //   · ✅ **Story 10.15 — EVALUATED 2026-08-17; DID NOT FIRE. Discharged, not pending.** ⛔ The
 //     bullet is kept rather than deleted, for the same reason 6.17's is: a deleted trigger is
 //     indistinguishable from a forgotten one. 10.15 consumes `resolveMemberGeoNode` twice — the
-//     member survey READ (`surveys/read.ts` `listOpenSurveysForMember`) and the publish FAN-OUT
+//     member survey READ (`surveys/read.ts` `listOpenSurveysForMember`, gone with Story 7.22) and the publish FAN-OUT
 //     (`surveys/read.ts` `resolveSurveyAudienceMemberIds`, via the pure `liftDistrictThroughTree`) —
 //     so the trigger genuinely had to be evaluated rather than assumed inapplicable.
 //     It does not fire, and the reason is the one this file's own header states (`:10-14`): a

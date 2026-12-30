@@ -55,9 +55,9 @@ export const SURVEY_INVALID_STATE_CODE = 'survey.invalid_state';
 
 /**
  * Thrown when a survey action is illegal for its current status — an illegal lifecycle transition
- * (`nextSurveyStatus` returned null: `publish` a closed survey, re-`publish` a published one, any
- * reopen) OR an edit on a terminal (`closed`) survey. → HTTP 409 (a conflict with current resource
- * state — the 10.4/10.5/10.9 reducer-guard discipline).
+ * (`isLegalSurveyAct` said no: approve a poll nobody sent, change one that waits, any reopen) OR an edit on a terminal (`closed`) survey. → HTTP 409 (a conflict with current resource
+ * state — the 10.4/10.5/10.9 reducer-guard discipline). Since Story 7.22 it is also "this page is out of date": a poll taken back, changed and
+ * sent again since the trustee read it, or a decision that is no longer waiting.
  */
 export class SurveyStateError extends Error {
   public readonly name = 'SurveyStateError';
@@ -86,8 +86,8 @@ export class SurveyStateError extends Error {
 export const SURVEY_FROZEN_FIELD_CODE = 'survey.frozen_field';
 
 /**
- * Thrown when an update touches a field frozen by publish (LBD-5): `questions`,
- * `response_threshold`, `audience_scope` or `audience_scope_value`. → HTTP 409, NAMING the field.
+ * Thrown when an update touches an APPROVED poll (LBD-5; Story 7.22, DL2 A): nothing in it can be changed, not even its dates. → HTTP 409,
+ * NAMING the fields.
  *
  * ⭐ WHY THIS IS A 409 AND NOT A 422: the payload is not malformed — the same payload would have been
  * perfectly valid one transition earlier. The conflict is with the resource's CURRENT STATE, which is
@@ -97,8 +97,7 @@ export const SURVEY_FROZEN_FIELD_CODE = 'survey.frozen_field';
  * The reason the freeze exists, stated because a future reader will be tempted to relax it: a
  * response is an answer TO A QUESTION. Change the question and every stored answer silently becomes
  * an answer to something nobody asked — the exact re-interpretation failure
- * [[feedback_supersede_never_reinterpret]] exists to prevent. To change the questions: close the
- * survey and publish a new one.
+ * [[feedback_supersede_never_reinterpret]] exists to prevent. To ask something else: a trustee stops the poll, and a new one is written.
  */
 export class SurveyFrozenFieldError extends Error {
   public readonly name = 'SurveyFrozenFieldError';
@@ -108,8 +107,8 @@ export class SurveyFrozenFieldError extends Error {
     public readonly frozenFields: readonly string[],
   ) {
     super(
-      `survey '${surveyId}' is published; ${frozenFields.join(', ')} cannot be changed. ` +
-        `To ask a different question, close this survey and publish a new one.`,
+      `poll '${surveyId}' has a trustee's approval; ${frozenFields.join(', ')} cannot be changed. ` +
+        `To ask a different question, write a new poll.`,
     );
   }
 
@@ -129,17 +128,10 @@ export class SurveyFrozenFieldError extends Error {
 export const SURVEY_WINDOW_INVALID_CODE = 'survey.window_invalid';
 
 /**
- * Thrown when a write would produce `valid_until <= valid_from` (AC1/AC2), OR when a published
- * survey's `valid_until` would be SHORTENED (AC4).
+ * Thrown when a write would produce `valid_until <= valid_from` (AC1/AC2).
  *
  * The domain half of the `surveys_window_non_empty` DB CHECK. A zero/negative window is a survey
  * that can never be answered — authoring nonsense rather than a legitimate state.
- *
- * ⭐ The shortening case is here rather than in `SurveyFrozenFieldError` on purpose: `valid_until` is
- * NOT frozen (extending it is the one permitted post-publish mutation), so the rejection is about the
- * DIRECTION of the change, not the field's mutability. Shortening a live window is a `close`, and
- * `close` is the transition that exists for it — the message says so, because an admin who tried to
- * shorten a window wants the survey to stop, and there is a correct way to do that.
  */
 export class SurveyWindowInvalidError extends Error {
   public readonly name = 'SurveyWindowInvalidError';
@@ -151,16 +143,6 @@ export class SurveyWindowInvalidError extends Error {
     public readonly detail = 'valid_until must be strictly after valid_from',
   ) {
     super(`${detail} (valid_from=${validFrom}, valid_until=${validUntil})`);
-  }
-
-  /** The AC4 shortening case, phrased so the admin console can render the remedy. */
-  public static shortening(surveyId: string, currentValidUntil: string, requestedValidUntil: string): SurveyWindowInvalidError {
-    return new SurveyWindowInvalidError(
-      surveyId,
-      currentValidUntil,
-      requestedValidUntil,
-      `a published survey's valid_until may only be EXTENDED, never shortened; to stop collecting now, close the survey`,
-    );
   }
 
   public toErrorResponse(requestId: string): ErrorResponseShape {
@@ -179,9 +161,9 @@ export class SurveyWindowInvalidError extends Error {
 export const SURVEY_BILINGUAL_REQUIRED_CODE = 'survey.bilingual_required';
 
 /**
- * Thrown at PUBLISH when any of the four copy fields (`title`/`body`/`title_hi`/`body_hi`) is absent
+ * Thrown when a poll is SENT FOR APPROVAL and any of the four copy fields (`title`/`body`/`title_hi`/`body_hi`) is absent
  * or blank — FR-68 requires Hindi AND English variants on member-facing copy (AC4). A draft may be
- * incomplete; publishing one may not. → HTTP 422.
+ * incomplete; sending one may not. → HTTP 422.
  *
  * ⚠ This covers the survey's own CHROME copy only. The bilingual requirement on QUESTION and OPTION
  * text is enforced by `validateQuestionnaire` (`SurveyQuestionnaireInvalidError`), because a missing
@@ -194,7 +176,7 @@ export class SurveyBilingualRequiredError extends Error {
     public readonly surveyId: string,
     public readonly missingFields: readonly string[],
   ) {
-    super(`survey '${surveyId}' requires Hindi + English copy before publishing; missing: ${missingFields.join(', ')}`);
+    super(`survey '${surveyId}' requires Hindi + English copy before it is sent for approval; missing: ${missingFields.join(', ')}`);
   }
 
   public toErrorResponse(requestId: string): ErrorResponseShape {
@@ -220,13 +202,16 @@ export const SURVEY_QUESTIONNAIRE_VIOLATIONS = [
   'unknown_question_type',
   'question_text_missing',
   'question_text_too_long',
-  'free_text_must_not_have_options',
+  // Story 7.22 (DL1): no written answers for now.
+  'written_answers_not_offered',
   'choice_must_have_options',
   'too_few_options',
   'too_many_options',
   'duplicate_option_id',
   'option_text_missing',
   'option_text_too_long',
+  'option_meaning_missing',
+  'option_meaning_too_long',
   'no_questions_to_publish',
 ] as const;
 export type SurveyQuestionnaireViolation = (typeof SURVEY_QUESTIONNAIRE_VIOLATIONS)[number];
@@ -235,11 +220,11 @@ export type SurveyQuestionnaireViolation = (typeof SURVEY_QUESTIONNAIRE_VIOLATIO
 export const SURVEY_QUESTIONNAIRE_INVALID_CODE = 'survey.questionnaire_invalid';
 
 /**
- * Thrown by `validateQuestionnaire` — on every create/update AND again at publish (AC3). Carries the
+ * Thrown by `validateQuestionnaire` — on every create/update AND again when it is sent for approval (AC3). Carries the
  * closed-vocabulary `violation`, the offending `question_id` where one exists, and the BOUND that was
  * violated where one applies, so the 422 names what was wrong instead of that something was.
  *
- * ⚠ `no_questions_to_publish` is the one violation that fires only at PUBLISH: a zero-question DRAFT
+ * ⚠ `no_questions_to_publish` and `option_meaning_missing` fire only when it is SENT: a zero-question DRAFT
  * is a perfectly legitimate work-in-progress (that is what a draft is), while a zero-question
  * PUBLISHED survey is authoring nonsense that would collect nothing and mean nothing.
  */
@@ -365,7 +350,7 @@ export const SURVEY_AUDIENCE_UNSUPPORTED_CODE = 'survey.audience_unsupported';
 
 /**
  * Thrown at the domain WRITE path when `audience_scope` is one that can never resolve to a survey
- * audience (AC5): `public`, `role` or `cohort`.
+ * audience (AC5): `public`, `role` or `cohort` — or `state` (Story 7.22): a poll asks EVERY member who has joined (`2026-12-27-674` S4, `-675`).
  *
  * ⭐ `public` is the interesting one, and its rejection is DELIBERATE AND OPPOSITE to 10.9 (LBD-7).
  * `isMemberInBannerAudience` resolves `public → true` because a public banner WIDENS who else may see
@@ -399,32 +384,48 @@ export class SurveyAudienceUnsupportedError extends Error {
   }
 }
 
-/** Namespaced error code for a state-scoped survey with no scope value (HTTP 422). */
-export const SURVEY_AUDIENCE_VALUE_REQUIRED_CODE = 'survey.audience_value_required';
+// ── Story 7.22 — the acts of the trustees ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Thrown when `audience_scope = 'state'` is written without an `audience_scope_value` (AC5).
- *
- * The read-time predicate already fails CLOSED for this case (a state-scoped survey with no value
- * matches nobody), but failing closed at read time means a survey that publishes successfully, fans
- * out to nobody, and collects nothing — with no error anywhere. The write-path rejection is what
- * makes the mistake visible to the admin who made it.
+ * Why an act on a poll, or on the decision after it, is refused. A CLOSED vocabulary: each is its own code on the wire, with its own words in
+ * the console (story S16). A page that is merely out of date is `SurveyStateError`; the creator approving their own poll is
+ * `ToneReviewRequiredError`.
  */
-export class SurveyAudienceValueRequiredError extends Error {
-  public readonly name = 'SurveyAudienceValueRequiredError';
-  public readonly code = SURVEY_AUDIENCE_VALUE_REQUIRED_CODE;
-  public constructor(public readonly audienceScope: string) {
-    super(`audience_scope '${audienceScope}' requires an audience_scope_value`);
+export const SURVEY_ACT_REFUSALS = {
+  /** No `trustee_panel` grant at this Pariwar. ⛔ The key does not count: a Super Admin holds every key. */
+  'survey.not_trustee': 'only a trustee of this Pariwar can approve a poll, stop it, or decide after it',
+  /** They changed the draft once, somebody else's too. */
+  'survey.own_poll': 'a trustee who did not write this poll must approve it or send it back',
+  'survey.end_passed': 'the end date of this poll has passed',
+  'survey.not_ended': 'this poll has not ended yet',
+  /** Entering a second decision. */
+  'survey.decision_exists': 'there is already a decision on this poll',
+  /** Stopping a poll while a decision waits, or after one stands. */
+  'survey.decision_waiting': 'a decision on this poll is waiting; withdraw it first',
+  'survey.decided': 'this poll has a decision and can no longer be stopped',
+  'survey.decision_same_person': 'another trustee must approve this decision',
+  'survey.first_trustee_left': 'the person who entered this decision is no longer a trustee of this Pariwar',
+  /** The choice with the most votes is not in the decision. */
+  'survey.reason_required': 'a reason in English and in Hindi is needed: the decision is not the choice with the most votes',
+  'survey.reason_not_owed': 'no reason is needed for this decision',
+  /** Not one of the poll's choices, two on a single-choice poll, or neither a choice nor a sentence in both languages. */
+  'survey.decision_invalid': 'a decision is one or more of the choices of this poll, or one sentence in English and in Hindi',
+  /** Sending back and stopping say why. */
+  'survey.note_required': 'a note of 1 to 500 characters is needed',
+} as const;
+export type SurveyActRefusal = keyof typeof SURVEY_ACT_REFUSALS;
+
+/** One refused act of a trustee (or of the writer: `survey.end_passed`). ⚠ The HTTP status of each code is in the API's error mapping. */
+export class SurveyActRefusedError extends Error {
+  public readonly name = 'SurveyActRefusedError';
+  public constructor(
+    public readonly code: SurveyActRefusal,
+    public readonly surveyId: string,
+  ) {
+    super(SURVEY_ACT_REFUSALS[code]);
   }
 
   public toErrorResponse(requestId: string): ErrorResponseShape {
-    return {
-      error: {
-        code: this.code,
-        message: this.message,
-        details: { audience_scope: this.audienceScope },
-        request_id: requestId,
-      },
-    };
+    return { error: { code: this.code, message: this.message, details: { survey_id: this.surveyId }, request_id: requestId } };
   }
 }

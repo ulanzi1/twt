@@ -1058,3 +1058,9 @@ export const registrationDraftId = uuidBrand('RegistrationDraftId');
 export type FixedAmountProposalId = Brand<'FixedAmountProposalId'>;
 /** Smart constructor: validates UUID shape, returns a branded `FixedAmountProposalId` in lower case. */
 export const fixedAmountProposalId = uuidBrand('FixedAmountProposalId');
+
+// ── Story 7.22 (migration 0272, Decision `2026-12-27-674`) ──
+/** One decision of the trustees after a poll (`survey_decisions.decision_id`). */
+export type SurveyDecisionId = Brand<'SurveyDecisionId'>;
+/** Smart constructor: validates UUID shape, returns a branded `SurveyDecisionId` in lower case. */
+export const surveyDecisionId = uuidBrand('SurveyDecisionId');

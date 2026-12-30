@@ -3033,6 +3033,29 @@ So that I hear of what concerns me without opening the app to look.
 
 **And** the words that ask for permission are approved before it is built. The accounts at Google and Apple it needs are named when the story is created.
 
+### Story 5.16: The Trust's Official Channels Say That a Poll Is Open `[SURFACE]`
+
+> Added 2026-12-30 by BigDev (`2026-12-30-744` items 2 and 3; row 5-16, from Story 7.29). Backlog: no story file yet. It follows Stories 5.14 (the channels) and 7.22 (polls).
+> The channels post only drive openings and last days today, and each post is tied to a drive in the database, so a migration is needed. WhatsApp gives software no official way to post to a Channel: staff do it by hand.
+
+As a member who follows the Trust's channel,
+I want to read there that a poll is open,
+So that I can open the app and vote.
+
+**Acceptance Criteria:**
+
+**Given** an approved poll that has opened, and the Pariwar's channels switched on
+**When** the system next checks
+**Then** the Telegram channel gets one post, never two, and a post that may already have gone out is not repeated
+
+**And** staff see the same words with a Copy button, to post them to the WhatsApp Channel by hand.
+
+**And** the words are the approved ones: *"सदस्यों के लिए एक मतसंग्रह खुला है। मत देने के लिए ऐप में पंचायत टैब खोलें। मतदान की अंतिम तिथि: {date}"* / *"A poll is open for members. To vote, open the Panchayat tab in the app. Vote until: {date}"*. The poll's subject is not in them, because anyone can follow the channels.
+
+**And** nothing is posted for a poll that was stopped, has ended or is not approved, or while the channels are off.
+
+**And** the Panel is told that the channels carry polls too: they were told of drive openings and last days (`2026-10-23-390` Q2 A). It does not hold the build.
+
 ---
 
 ## Epic 6: Claim Filing, Peer Verification, Ground Inspection & Internal Appeal
@@ -5626,6 +5649,8 @@ So that the trustees decide knowing what members think.
 > Added 2026-12-30 by BigDev (`2026-12-30-740` and its dated line). Backlog: no story file yet. It follows Story 7.22.
 >
 > **2026-12-30: story file created** (v1.0, ready-for-dev). Its build decisions DL1 to DL10 and the member words are answered, all as proposed (`2026-12-30-741`). Found: news has the same gap, and a worse one (a scheduled post can stay unpublished): Story 10.31. No phone receives push messages today, because the app never registers for them: Story 5.15.
+>
+> **2026-12-30: validated** (v1.2). `2026-12-30-744`: a member is told of a poll personally only by an app notification, never by a personal WhatsApp, Telegram or SMS message. The Trust's official channels post that a poll is open: Story 5.16.
 
 As a member,
 I want to learn that a poll is open even when the first message fails, in my own language,
@@ -7234,6 +7259,7 @@ So that the exceptional route rests on my own request rather than on an operator
 ### Story 10.31: A News Post Is Never Lost `[CORRECTIVE]`
 
 > Added 2026-12-30 by BigDev (`2026-12-30-741` item 9; row 10-31, from Story 7.29). Backlog: no story file yet. It follows Story 7.29 and can use its way of finding lost messages.
+> To decide when it is created (`2026-12-30-744` item 4): news still goes to members personally on WhatsApp and Telegram; should it, or only by app notification and on the official channels, as polls do?
 > Read in the code, not reproduced: the job is queued before the post is saved, so a fast worker can find it "not published" and tell nobody; a scheduled post whose job was never queued is never published; a job that dies part-way does not reach the rest.
 
 As a Pariwar Admin,

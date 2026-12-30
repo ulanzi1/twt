@@ -87,6 +87,10 @@ context: []
 
 Android emulator, Hindi, font 1.0 and 2.0, development build: claim, joining, membership status, polls list and one poll each show one titled bar; the arrow on a poll goes to the list, then to Panchayat, as the phone's Back does. ⛔ Not run: iOS, TalkBack, a release build.
 
+## Landing
+
+2026-12-30: PR #448 LANDED on main by fast-forward, `af6629436..ccac91ee0`, 6 commits, `scripts/land.sh 448`; PR run `52783719365` 53/53 on attempt 1; `main`'s run `52786928069` 53/53 on attempt 1. Not live: nothing is deployed.
+
 ## Suggested Review Order
 
 **App: one bar, native arrow**

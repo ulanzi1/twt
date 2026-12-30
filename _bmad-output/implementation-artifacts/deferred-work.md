@@ -18265,3 +18265,5 @@ Added the same day by the three review rounds over the patches themselves. All l
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-22-followups.md`
   summary: A fresh start of the app by a signed-in member opens the claim screen ("Are you a relative of the person whose phone this is?"), not Home.
   evidence: seen on the Android emulator in the development build, 2026-12-30, with this branch's layouts and again with main's (the bar then read "(claim)"). Several groups have an `index` route that answers to "/". ⛔ Not checked in a release build.
+
+- **2026-12-30 — the follow-ups of 7.22 LANDED:** PR #448 LANDED on main by fast-forward, `af6629436..ccac91ee0`, 6 commits, `scripts/land.sh 448`; PR run `52783719365` 53/53 on attempt 1; `main`'s run `52786928069` 53/53 on attempt 1. The lines above that say *"not landed"* are from before.

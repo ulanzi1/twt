@@ -1,6 +1,7 @@
 # Trustee Panel — three things the helpline may, or may not, tell a caller (three questions)
 
 > **Status: RULED — relayed by BigDev 2026-12-30, Decision `2026-12-30-728` (Trustee-ratified, DR + KB): Q1 A, Q2 A, Q3 A.** Earlier status lines follow, unedited.
+> **The Hindi lines in question 2:** read by BigDev, *"Hindi is fine"*, recorded 2026-12-30 after the ruling. ⛔ Recorded: whether they were read before the send.
 >
 > **Status: SENT 2026-12-30** (BigDev: *"panel note sent"*). Not recorded: the channel, the time, whether the text sent equals this file as committed at `a3bad7fef`, and whether BigDev read the new Hindi lines in question 2 first. ⛔ ruled yet. E4 was run again the same day, after the send, on `248d7ee6f`: every result as stated. This status line was added AFTER the send: it was never shown to the Panel.
 >

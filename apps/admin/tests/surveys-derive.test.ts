@@ -172,6 +172,7 @@ describe('the form (AC 1)', () => {
   it.each<[string, Partial<EditorState>, string]>([
     ['a question in one language', { questionHi: '' }, 'The question and every choice need text'],
     ['choices without a question', { question: '', questionHi: '' }, 'The question and every choice need text'],
+    ['a question with no type picked', { type: null }, 'Pick the type of poll first.'],
     ['a choice in one language', { choices: full().choices.map((c) => ({ ...c, option_text_hi: '' })) }, 'The question and every choice need text'],
     ['one choice', { choices: full().choices.slice(0, 1) }, 'The question and every choice need text'],
     ['no end date', { validUntil: '' }, 'Enter both an open-from and an open-until date'],

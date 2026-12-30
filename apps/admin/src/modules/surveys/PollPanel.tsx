@@ -37,6 +37,8 @@ export function PollPanel({ pariwarId, poll, justCreated = false, onCreated, onC
   const acting = useActOnSurvey(pariwarId);
   const [refusal, setRefusal] = useState<{ readonly words: string } | null>(null);
   const [freeTextQuestion, setFreeTextQuestion] = useState<string | null>(null);
+  /** The decision this reader has just withdrawn: nothing else on the page says that it happened. */
+  const [withdrawn, setWithdrawn] = useState<string | null>(null);
 
   // A poll that was never shown to members has no votes: nothing is read for a draft.
   const counted = poll !== null && poll.published_at !== null ? poll.survey_id : null;
@@ -59,9 +61,15 @@ export function PollPanel({ pariwarId, poll, justCreated = false, onCreated, onC
   const act: Act = (what) => {
     if (poll === null) return;
     setRefusal(null);
+    setWithdrawn(null);
     acting.mutate(
       { surveyId: poll.survey_id, act: what },
-      { onError: (error) => setRefusal({ words: pollErrorWords(error, WRITERS_ACTS.includes(what.act)) }) },
+      {
+        onSuccess: () => {
+          if (what.act === 'withdraw-decision') setWithdrawn(what.decisionId);
+        },
+        onError: (error) => setRefusal({ words: pollErrorWords(error, WRITERS_ACTS.includes(what.act)) }),
+      },
     );
   };
 
@@ -79,6 +87,8 @@ export function PollPanel({ pariwarId, poll, justCreated = false, onCreated, onC
           {poll === null ? '' : pollStateLabel(poll)}
           {/* Spoken with the state: entering a decision changes nothing above, and the line that says it waits is outside this live region. */}
           {waiting !== null && <span className="sr-only"> {t('survey.decision.waiting', { name: waiting.entered_by_display, date: indiaDate(waiting.entered_at) })}</span>}
+          {/* ⚠ Also while the old decision is still on screen (the read after it can fail), ⛔ not once there is another one, waiting or approved. */}
+          {withdrawn !== null && (!poll?.decision || poll.decision.decision_id === withdrawn) && <span className="block">{t('survey.decision.withdrawn')}</span>}
         </p>
         {refusal !== null && (
           <p role="alert" className="mt-2 rounded border-l-4 border-status-fail-border bg-status-fail-bg p-3 text-sm text-status-fail-fg" data-testid="survey-error">

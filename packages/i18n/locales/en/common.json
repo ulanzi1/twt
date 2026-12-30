@@ -597,5 +597,7 @@
   "settings.sign_out.entry": "Sign out",
   "settings.sign_out.confirm": "Sign out? Anything you have not sent on this phone will be lost.",
   "settings.sign_out.yes": "Yes, sign out",
-  "settings.sign_out.no": "No"
+  "settings.sign_out.no": "No",
+  "screenBar.claim": "Claim",
+  "screenBar.registration": "Registration"
 }

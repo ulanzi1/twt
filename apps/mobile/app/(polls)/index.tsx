@@ -11,7 +11,7 @@
 
 import { useCallback, type ComponentType } from 'react'
 import { FlatList, RefreshControl } from 'react-native'
-import { Stack, useRouter } from 'expo-router'
+import { useRouter } from 'expo-router'
 import { Button, Text, XStack, YStack } from 'tamagui'
 
 import type { MemberSurveyListItem } from '@twt/contracts'
@@ -124,7 +124,6 @@ export default function PollsListScreen(): React.ReactElement {
   if (polls.length === 0) {
     return (
       <YStack flex={1} bg="$background">
-        <Stack.Screen options={{ headerShown: false }} />
         {header}
         <YStack flex={1} items="center" justify="center" px="$6" gap="$3">
           <Text
@@ -151,7 +150,6 @@ export default function PollsListScreen(): React.ReactElement {
 
   return (
     <YStack flex={1} bg="$background">
-      <Stack.Screen options={{ headerShown: false }} />
       {/* [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): a pull-to-refresh failure
           while the list ALREADY has items used to be completely silent — RefreshControl just stops
           spinning with no indication anything went wrong. */}

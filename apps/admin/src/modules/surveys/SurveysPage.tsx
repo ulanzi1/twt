@@ -78,9 +78,10 @@ export function SurveysPage({ pariwarId }: SurveysPageProps): ReactElement {
         </p>
       )}
       {/* ⚠ "No polls yet" is said of the whole list only: a filter or a later page can be empty while there are polls. */}
-      {!surveys.isLoading && !surveys.isError && items.length === 0 && stateFilter === '' && offset === 0 && (
+      {/* ⚠ And only of a list that was READ: a read paused offline is neither loading nor failed. */}
+      {surveys.data !== undefined && !surveys.isError && items.length === 0 && (
         <p className="mt-3 text-sm" data-testid="surveys-list-empty">
-          {t('survey.list.empty')}
+          {t(stateFilter === '' && offset === 0 ? 'survey.list.empty' : 'survey.list.none')}
         </p>
       )}
       <ul className="mt-3 flex flex-col gap-2" data-testid="surveys-list">

@@ -16,7 +16,7 @@ import type { ReactElement } from 'react';
 import { useState } from 'react';
 
 import * as api from '../api/client.js';
-import { activeDisasterWindowsKey, hasAuditVerify, hasBreachManage, hasPariwarProvision, missingFixedAmountKey, sessionKey, surveysWaitingKey, useSession } from '../api/hooks.js';
+import { dropReadsOnSignOut, hasAuditVerify, hasBreachManage, hasPariwarProvision, useSession } from '../api/hooks.js';
 import { correctionChaseEn } from '../modules/correction-chase/i18n-en.js';
 import { correctionClosureEn } from '../modules/correction-closure/i18n-en.js';
 import { certificateRemindersEn } from '../modules/certificate-reminders/i18n-en.js';
@@ -72,13 +72,11 @@ function TopBar(): ReactElement {
     setLogoutError(false);
     try {
       await api.logout();
-      // The banner's windows are the SIGNED-OUT admin's — drop them now (a failed session refetch keeps its old `data`, and the
-      // layout stays mounted on /login), ⛔ show them to the next admin.
-      queryClient.removeQueries({ queryKey: activeDisasterWindowsKey });
-      queryClient.removeQueries({ queryKey: missingFixedAmountKey }); // Story 7.20 — the same for the Pariwars with no contribution amount
-      queryClient.removeQueries({ queryKey: surveysWaitingKey }); // Story 7.22 — and for the polls that waited for them
-      await queryClient.invalidateQueries({ queryKey: sessionKey });
-      void navigate({ to: '/login' });
+      // ⛔ The session is not read again first: a read that hangs would leave everything below on screen.
+      await navigate({ to: '/login' });
+      // Everything read is the SIGNED-OUT admin's, the session too (a failed refetch keeps its old `data`, and the layout stays mounted
+      // on /login): dropped, ⛔ shown to the next admin.
+      dropReadsOnSignOut(queryClient);
     } catch {
       // Logout failed (network error or CSRF fetch failure) — session is still
       // live; tell the user so they don't walk away believing they signed out.

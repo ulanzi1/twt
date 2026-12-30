@@ -9,7 +9,7 @@ import { type ReactElement, useState } from 'react';
 import { useCreateSurvey, useUpdateSurvey } from '../../api/hooks.js';
 import { emptyEditor, loadIntoEditor, toDraftBody } from './derive.js';
 import { resolveEn as t } from './i18n-en.js';
-import { type Act, PRIMARY, SECONDARY } from './shared.js';
+import { type Act, AskFirst, PRIMARY, SECONDARY } from './shared.js';
 import { SurveyEditor } from './SurveyEditor.js';
 
 export interface DraftFormProps {
@@ -84,9 +84,15 @@ export function DraftForm({ pariwarId, poll, acting, act, onSaved, onClose, onPr
             <button type="button" className={PRIMARY} disabled={busy} onClick={send}>
               {t('survey.action.send')}
             </button>
-            <button type="button" className={SECONDARY} disabled={busy} onClick={() => act({ act: 'close' })}>
-              {t('survey.action.discard')}
-            </button>
+            {/* A discarded draft cannot be opened again, so it asks first; and asks afresh once another person's save has changed it. */}
+            <AskFirst
+              about={poll.updated_at}
+              button={t('survey.action.discard')}
+              question={t('survey.action.discardAsk')}
+              yes={t('survey.action.discard')}
+              busy={busy}
+              onYes={() => act({ act: 'close' })}
+            />
           </>
         )}
         <button type="button" className={SECONDARY} onClick={onClose} data-testid="survey-cancel">

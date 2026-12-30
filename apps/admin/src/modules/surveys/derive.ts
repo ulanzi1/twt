@@ -190,7 +190,7 @@ export function toDraftBody(e: EditorState): { readonly body: CreateSurveyReques
     choices.length <= MAX_OPTIONS_PER_QUESTION &&
     choices.every((c) => !isBlank(c.option_text) && !isBlank(c.option_text_hi));
   // ⚠ A stored draft with no question shows its fields with no type picked: the type is then what is missing, ⛔ not the text.
-  if (started && e.type === null) return { problem: t('survey.type.heading') };
+  if (started && e.type === null) return { problem: t('survey.type.missing') };
   if (started && !complete) return { problem: t('survey.refused.questionnaire') };
   const questions: SurveyQuestion[] =
     !started || e.type === null

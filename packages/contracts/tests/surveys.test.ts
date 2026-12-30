@@ -40,6 +40,7 @@ import {
   SurveyQuestion,
   SurveyResponse,
   CreateSurveyRequest,
+  UpdateSurveyRequest,
   deriveSurveyDisplayState,
 } from '../src/surveys/index.js';
 
@@ -188,6 +189,15 @@ describe('survey DTO wire shape', () => {
     expect(() => CreateSurveyRequest.parse(base)).not.toThrow();
     expect(() => CreateSurveyRequest.parse({ ...base, validFrom: '2026-09-01T00:00:00.000Z' })).toThrow();
     expect(() => CreateSurveyRequest.parse({ ...base, responseThreshold: 10 })).toThrow();
+  });
+
+  it('refuses a number hoped for that the database column cannot hold, on create and on edit', () => {
+    const create = { audience_scope: 'members-all', valid_from: '2027-01-01T00:00:00.000Z', valid_until: '2027-01-02T00:00:00.000Z' };
+    for (const [schemaOf, base] of [[CreateSurveyRequest, create], [UpdateSurveyRequest, {}]] as const) {
+      expect(schemaOf.safeParse({ ...base, response_threshold: 2_147_483_647 }).success).toBe(true);
+      const over = schemaOf.safeParse({ ...base, response_threshold: 2_147_483_648 });
+      expect(over.error?.issues.map((i) => [i.path.join('.'), i.code])).toEqual([['response_threshold', 'too_big']]);
+    }
   });
 
   it('requires audience_scope_value for state and forbids it for members-all', () => {

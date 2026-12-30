@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import * as api from '../api/client.js';
-import { sessionKey } from '../api/hooks.js';
+import { emptyReadsOnSignIn } from '../api/hooks.js';
 import { allowedNextReturn } from './login-next.js';
 
 // The Cloudflare Turnstile widget (api.js) is the ONE admin-side vendor touch-point
@@ -136,7 +136,8 @@ export function LoginPage(): ReactElement {
   }
 
   async function completeLogin(): Promise<void> {
-    await queryClient.invalidateQueries({ queryKey: sessionKey });
+    // A session that ended by itself left what was read under it: ⛔ shown to whoever signs in now.
+    await emptyReadsOnSignIn(queryClient);
     // Story 6.25 (RE9 A) — return to the nominee-refusal list the staff email linked to (Story 6.22: or the fraud work-list; Story 13.1g:
     // or the field worker Move requests page; Story 3.13: or the identity-check queue / one member's identity check), IFF `next` is
     // EXACTLY an allowlisted relative path (`login-next.ts`); anything else lands on the default page as before (⛔ an open redirect).

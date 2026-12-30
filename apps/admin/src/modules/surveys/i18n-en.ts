@@ -19,6 +19,8 @@ const EN: Record<string, string> = {
   'survey.new': 'New poll',
   'survey.filter.all': 'All polls',
   'survey.list.empty': 'No polls yet. Write the first one.',
+  // `-740`: a filter or a later page with nothing on it.
+  'survey.list.none': 'No polls to show here.',
   'survey.list.error': 'Could not load the polls. Try refreshing the page.',
   'survey.page.prev': 'Previous',
   'survey.page.next': 'Next',
@@ -41,6 +43,8 @@ const EN: Record<string, string> = {
 
   // S2
   'survey.type.heading': 'Type of poll',
+  // `-740`: a draft with a question and no type.
+  'survey.type.missing': 'Pick the type of poll first.',
   'survey.type.single_choice': 'Single choice: a member picks one',
   'survey.type.multi_choice': 'Multiple choice: a member can pick one or more',
   'survey.hint.never': 'Never about a particular member, family or claim.',
@@ -76,6 +80,8 @@ const EN: Record<string, string> = {
   'survey.action.send': 'Send for approval',
   'survey.action.takeBack': 'Take back to edit',
   'survey.action.discard': 'Discard draft',
+  // `-740`: asked before it; the button that confirms is "Discard draft" again.
+  'survey.action.discardAsk': 'Discard this draft? It cannot be opened again.',
   'survey.waiting': 'Waiting for a trustee to approve it. To change it, take it back first.',
 
   // S7 · S8 · S9
@@ -114,6 +120,8 @@ const EN: Record<string, string> = {
   'survey.decision.confirm': 'Approve? Members see it at once, and it cannot be changed.',
   'survey.decision.yes': 'Yes, approve',
   'survey.decision.withdraw': 'Withdraw it',
+  // `-740`
+  'survey.decision.withdrawn': 'The decision has been withdrawn.',
   'survey.decision.enteredByYou': 'Another trustee must approve this. You cannot approve what you entered yourself.',
   'survey.decision.done': 'Entered by {name}, approved by {other}, {date}',
 

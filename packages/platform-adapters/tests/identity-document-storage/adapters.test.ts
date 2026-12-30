@@ -9,11 +9,25 @@ import { join } from 'node:path';
 import { IDENTITY_DOCUMENT_URL_TTL_SECONDS } from '@twt/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createGcsIdentityDocumentStorage } from '../../src/identity-document-storage/gcs.js';
 import { createInMemoryIdentityDocumentStorage } from '../../src/identity-document-storage/in-memory.js';
 import { createLocalFsIdentityDocumentStorage } from '../../src/identity-document-storage/local-fs.js';
 
 const BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const KEY = 'pariwar/p/identity-documents/m/d';
+
+/**
+ * What `bucket.file(…)` of the mocked SDK answers in the test that runs. ⚠ ONE mock for the file, and the adapter imported with it above:
+ * reloading the modules inside a test (the adapter pulls in all of `@twt/contracts`) once used up the test's 5 s on a busy machine.
+ */
+const sdk = vi.hoisted(() => ({ file: {} as Record<string, unknown> }));
+vi.mock('@google-cloud/storage', () => ({
+  Storage: class {
+    bucket() {
+      return { file: () => sdk.file };
+    }
+  },
+}));
 
 describe('IdentityDocumentStorage — in-memory and local-fs', () => {
   let dir: string | null = null;
@@ -68,26 +82,14 @@ describe('IdentityDocumentStorage — in-memory and local-fs', () => {
 });
 
 describe('IdentityDocumentStorage — GCS (the SDK mocked)', () => {
-  afterEach(() => {
-    vi.resetModules();
-    vi.doUnmock('@google-cloud/storage');
-  });
-
-  async function gcsWith(file: Record<string, unknown>) {
-    vi.doMock('@google-cloud/storage', () => ({
-      Storage: class {
-        bucket() {
-          return { file: () => file };
-        }
-      },
-    }));
-    const { createGcsIdentityDocumentStorage } = await import('../../src/identity-document-storage/gcs.js');
+  function gcsWith(file: Record<string, unknown>) {
+    sdk.file = file;
     return createGcsIdentityDocumentStorage({ bucketName: 'b' });
   }
 
   it('⭐ `put` saves with `Content-Type: image/jpeg` AND `Cache-Control: private, no-store`, non-resumable', async () => {
     const save = vi.fn(async () => undefined);
-    const s = await gcsWith({ save });
+    const s = gcsWith({ save });
     await s.put(KEY, BYTES, { contentType: 'image/jpeg' });
     expect(save).toHaveBeenCalledWith(Buffer.from(BYTES), {
       resumable: false,
@@ -98,7 +100,7 @@ describe('IdentityDocumentStorage — GCS (the SDK mocked)', () => {
 
   it('a V4 READ link that expires after the TTL', async () => {
     const getSignedUrl = vi.fn(async () => ['https://signed']);
-    const s = await gcsWith({ getSignedUrl });
+    const s = gcsWith({ getSignedUrl });
     const before = Date.now();
     expect(await s.signedReadUrl(KEY, 300)).toBe('https://signed');
     const arg = (getSignedUrl.mock.calls[0] as unknown as [{ version: string; action: string; expires: number }])[0];
@@ -110,26 +112,19 @@ describe('IdentityDocumentStorage — GCS (the SDK mocked)', () => {
 
   it('delete ignores a missing object (idempotent for the sweep)', async () => {
     const del = vi.fn(async () => undefined);
-    const s = await gcsWith({ delete: del });
+    const s = gcsWith({ delete: del });
     await s.delete(KEY);
     expect(del).toHaveBeenCalledWith({ ignoreNotFound: true });
   });
 
   it('getBytes: the bytes; a 404 ⇒ `null`; any other fault re-throws', async () => {
-    expect(await (await gcsWith({ download: async () => [Buffer.from(BYTES)] })).getBytes(KEY)).toEqual(BYTES);
-    vi.resetModules();
-    const missing = await gcsWith({
-      download: async () => {
-        throw Object.assign(new Error('No such object'), { code: 404 });
-      },
-    });
-    expect(await missing.getBytes(KEY)).toBeNull();
-    vi.resetModules();
-    const forbidden = await gcsWith({
-      download: async () => {
-        throw Object.assign(new Error('forbidden'), { code: 403 });
-      },
-    });
-    await expect(forbidden.getBytes(KEY)).rejects.toThrow('forbidden');
+    const fault = (code: number, message: string) => Object.assign(new Error(message), { code });
+    const download = vi.fn<() => Promise<Buffer[]>>();
+    download.mockResolvedValueOnce([Buffer.from(BYTES)]).mockRejectedValueOnce(fault(404, 'No such object')).mockRejectedValueOnce(fault(403, 'forbidden'));
+    const s = gcsWith({ download });
+    expect(await s.getBytes(KEY)).toEqual(BYTES);
+    expect(await s.getBytes(KEY)).toBeNull();
+    await expect(s.getBytes(KEY)).rejects.toThrow('forbidden');
+    expect(download).toHaveBeenCalledTimes(3);
   });
 });

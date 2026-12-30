@@ -141,6 +141,9 @@ export type SurveyAnswer = z.output<typeof SurveyAnswer>;
 
 // ── Requests ───────────────────────────────────────────────────────────────────
 
+/** A request's `response_threshold`. ⚠ The column is a Postgres `integer`: without the upper bound a larger number passes here and fails the write (a 500). */
+const ResponseThreshold = z.number().int().min(1).max(2_147_483_647);
+
 /**
  * Create a survey draft (POST …/surveys). The author is the session actor (never client-supplied).
  * Copy and the question are OPTIONAL — a draft is authored incrementally; all four copy fields, the
@@ -159,7 +162,7 @@ export const CreateSurveyRequest = z
     valid_from: Iso8601Datetime,
     valid_until: Iso8601Datetime,
     /** FR-58's "optional quorum threshold", RENAMED (LBD-1). ⚠ INFORMATIONAL — it gates nothing. */
-    response_threshold: z.number().int().min(1).nullish(),
+    response_threshold: ResponseThreshold.nullish(),
   })
   .strict()
   .superRefine(checkAudienceScopeValue);
@@ -180,7 +183,7 @@ export const UpdateSurveyRequest = z
     audience_scope_value: AudienceScopeValue.nullish(),
     valid_from: Iso8601Datetime.optional(),
     valid_until: Iso8601Datetime.optional(),
-    response_threshold: z.number().int().min(1).nullish(),
+    response_threshold: ResponseThreshold.nullish(),
   })
   .strict()
   .superRefine(checkAudienceScopeValue);

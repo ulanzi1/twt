@@ -49,6 +49,30 @@ export function createQueryClient(): QueryClient {
   });
 }
 
+// ── One tab, two people: nothing read by the earlier one is shown to the next ──
+const isNotTheSession = (query: Query): boolean => query.queryKey[0] !== sessionKey[0];
+
+/**
+ * Sign-out: every read is dropped, the session's last. ⚠ Call it once the page is left: a page still on screen would ask again, with no
+ * session. The session's read is emptied too: a refused re-read keeps the old data, and the bar at the top is drawn from it.
+ */
+export function dropReadsOnSignOut(qc: QueryClient): void {
+  qc.removeQueries({ predicate: isNotTheSession });
+  void qc.resetQueries({ queryKey: sessionKey });
+}
+
+/**
+ * Sign-in: a session that ended by itself leaves its reads behind, so every read is emptied; one still on its way is cancelled.
+ * ⚠ `resetQueries`, ⛔ `removeQueries`: a line of the chrome that stays on screen keeps watching the read it was given, and on the same
+ * person's sign-in nothing may redraw it — removed, a later refresh would no longer reach it.
+ * The session's read is emptied last and AWAITED (it is read again): a failed re-read keeps the old data, which would put the earlier
+ * person's links in front of whoever signed in.
+ */
+export async function emptyReadsOnSignIn(qc: QueryClient): Promise<void> {
+  void qc.resetQueries({ predicate: isNotTheSession });
+  await qc.resetQueries({ queryKey: sessionKey });
+}
+
 /** The current session + global-scope grants (DD-6). Drives the nav + route gate. */
 export function useSession() {
   return useQuery({ queryKey: sessionKey, queryFn: api.getSession });
@@ -506,8 +530,7 @@ export function useDisasterWindows(pariwarId: string) {
 /**
  * The active windows for the chrome banner — fetched ONLY while a session is live (`/login` is also under the layout). ⭐ The key
  * carries the SIGNED-IN admin's id: the read is actor-scoped, and a key shared across admins would show the previous admin's
- * Pariwar ids and labels to the next one on the same tab (a session that ends by expiry, not by the logout button, leaves the cache).
- * The invalidations / `removeQueries` use the bare prefix, so they still reach every actor's entry.
+ * Pariwar ids and labels to the next one on the same tab. The invalidations use the bare prefix, so they still reach every actor's entry.
  */
 export function useActiveDisasterWindows(enabled: boolean, actorId: string | undefined) {
   return useQuery({

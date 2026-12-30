@@ -464,8 +464,9 @@ describe('withdrawing one (Story 7.16, AC8)', () => {
     mount();
     await toWithdraw('not_family_account');
     await passStepUp();
-    expect((await notice()).textContent).toBe('The statement has been withdrawn.');
-    expect(document.activeElement).toBe(await notice());
+    const said = await notice();
+    expect(said.textContent).toBe('The statement has been withdrawn.');
+    await waitFor(() => expect(document.activeElement).toBe(said)); // the focus moves after the words are on the page
     expect(api.requestStepUp).toHaveBeenCalledWith('statement_withdraw');
     expect(api.withdrawStatement.mock.calls).toEqual([[PARIWAR, BAD, 'not_family_account'], [PARIWAR, BAD, 'not_family_account']]);
     await waitFor(() => expect(api.getStatementDrives).toHaveBeenCalledTimes(2));

@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshControl, ScrollView } from 'react-native'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Button, Text, XStack, YStack } from 'tamagui'
 import { useLocale } from '@twt/i18n/react'
 
@@ -146,7 +146,6 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
     const canRetry = screen === 'error' || screen === 'result_missing'
     return (
       <YStack flex={1} bg="$background">
-        <Stack.Screen options={{ headerShown: false }} />
         {/* A failed read can be pulled, as its words say. */}
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 12 }}
@@ -177,7 +176,6 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
 
   return (
     <YStack flex={1} bg="$background">
-      <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
         {screen === 'stopped' ? (
           <>

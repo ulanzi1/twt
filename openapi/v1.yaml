@@ -10702,6 +10702,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 2147483647
       required:
         - audience_scope
         - valid_from
@@ -11107,6 +11108,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 2147483647
       additionalProperties: false
     ApproveSurveyRequest:
       type: object

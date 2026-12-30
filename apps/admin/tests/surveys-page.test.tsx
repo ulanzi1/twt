@@ -5,6 +5,7 @@
 //
 // The API client is mocked by a small server that holds one list of polls, so that "the page reads it again" is really seen.
 
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -108,9 +109,9 @@ describe('the page and its list', () => {
     expect(screen.getByTestId('surveys-advisory-notice')).toHaveTextContent('It decides nothing. After it ends two trustees decide');
     await user.selectOptions(screen.getByTestId('survey-state-filter'), 'waiting');
     await waitFor(() => expect(mocks.listSurveys).toHaveBeenLastCalledWith(PARIWAR, 'waiting', undefined, 0));
-    // ⛔ Not "No polls yet": there are two.
+    // ⛔ Not "No polls yet": there are two. `-740`: this filter has nothing to show.
     await waitFor(() => expect(within(screen.getByTestId('surveys-list')).queryAllByRole('listitem')).toEqual([]));
-    expect(screen.queryByTestId('surveys-list-empty')).toBeNull();
+    expect(await screen.findByTestId('surveys-list-empty')).toHaveTextContent(/^No polls to show here\.$/);
     await user.selectOptions(screen.getByTestId('survey-state-filter'), '');
     await waitFor(() => expect(within(screen.getByTestId('surveys-list')).getAllByRole('listitem')).toHaveLength(2));
     stored = [];
@@ -118,6 +119,33 @@ describe('the page and its list', () => {
     mocks.listSurveys.mockResolvedValue({ items: [], next_offset: null, can_write: true, can_act: false });
     renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
     expect(await screen.findByTestId('surveys-list-empty')).toHaveTextContent('No polls yet. Write the first one.');
+  });
+
+  it('⭐ a later page with nothing on it says so, ⛔ not "No polls yet" (`-740`)', async () => {
+    mocks.listSurveys.mockImplementation(async (_p: string, _s?: string, _l?: number, offset = 0) => ({
+      items: offset === 0 ? stored.map((p) => ({ ...p, can_write: undefined, can_act: undefined })) : [], next_offset: offset === 0 ? 20 : null, can_write: true, can_act: false,
+    }));
+    const user = userEvent.setup();
+    renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    await screen.findByRole('button', { name: 'Drives' });
+    expect(screen.queryByTestId('surveys-list-empty')).toBeNull();
+    await user.click(button('Next'));
+    expect(await screen.findByTestId('surveys-list-empty')).toHaveTextContent(/^No polls to show here\.$/);
+  });
+
+  it('⛔ offline, a filter was never asked: it says nothing about what there is', async () => {
+    const user = userEvent.setup();
+    renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    await screen.findByRole('button', { name: 'Drives' });
+    onlineManager.setOnline(false);
+    try {
+      await user.selectOptions(screen.getByTestId('survey-state-filter'), 'waiting');
+      await waitFor(() => expect(within(screen.getByTestId('surveys-list')).queryAllByRole('listitem')).toEqual([]));
+      expect(mocks.listSurveys).toHaveBeenCalledTimes(1); // control: nothing was asked for the filter
+      expect(screen.queryByTestId('surveys-list-empty')).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('⭐⭐ a trustee sees no form for writing; a reader who is no trustee is told who acts (S15); somebody with neither key sees S18 only (AC 18)', async () => {
@@ -284,7 +312,40 @@ describe('writing a poll (AC 1, 2)', () => {
     // A question written with no type picked: it is the type that is asked for, ⛔ not the text that is there.
     await user.type(screen.getByTestId('survey-question-text'), 'How many?');
     await user.click(screen.getByTestId('survey-save'));
-    expect(said()).toBe('Type of poll');
+    expect(said()).toBe('Pick the type of poll first.');
+    expect(mocks.updateSurvey).toHaveBeenCalledTimes(1); // the save above; ⛔ this one is not sent
+  });
+
+  it('⭐⭐ a discarded draft cannot be opened again, so it asks first; "Go back" keeps the draft (`-740`)', async () => {
+    const { user } = await openPoll();
+    const ask = 'Discard this draft? It cannot be opened again.';
+    await user.click(button('Discard draft'));
+    expect(screen.getByRole('group', { name: ask })).toHaveFocus();
+    expect(mocks.actOnSurvey).not.toHaveBeenCalled();
+    await user.click(button('Go back'));
+    expect(screen.queryByRole('group', { name: ask })).toBeNull();
+    await waitFor(() => expect(button('Discard draft')).toHaveFocus());
+    expect(mocks.actOnSurvey).not.toHaveBeenCalled();
+    mocks.actOnSurvey.mockImplementation(async () => (change({ status: 'closed', display_state: 'closed', closed_at: at(0) }), stored[0]));
+    await user.click(button('Discard draft'));
+    await user.click(within(screen.getByRole('group', { name: ask })).getByRole('button', { name: 'Discard draft' }));
+    await waitFor(() => expect(screen.getByTestId('survey-state')).toHaveTextContent('Discarded'));
+    expect(acts()).toEqual([{ act: 'close' }]);
+  });
+
+  it('⭐ the question goes when another person`s save changes the draft: it asks afresh about what is there now', async () => {
+    const { user } = await openPoll();
+    const ask = 'Discard this draft? It cannot be opened again.';
+    await user.click(button('Discard draft'));
+    change({ title: 'Saved by another person', updated_at: at(0) });
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(screen.queryByRole('group', { name: ask })).toBeNull());
+    focusManager.setFocused(undefined);
+    expect(button('Discard draft')).toBeEnabled();
+    expect(mocks.actOnSurvey).not.toHaveBeenCalled();
   });
 
   it('⭐⭐ saved, and the read after it fails: the saved text stays in the form, the old one does not come back, and it is said', async () => {
@@ -512,6 +573,35 @@ describe('two trustees decide (AC 9, 10)', () => {
     await user.click(button('Withdraw it'));
     expect(await screen.findByRole('button', { name: 'Send to a second trustee' })).toBeTruthy();
     expect(acts()).toEqual([{ act: 'withdraw-decision', decisionId: DECISION }]);
+    // `-740`: said where the poll says how it stands.
+    expect(screen.getByTestId('survey-state')).toHaveTextContent('Ended, not decidedThe decision has been withdrawn.');
+  });
+
+  it('⭐ a refused withdrawal says the refusal, ⛔ not that it was withdrawn', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, decision: decision() });
+    mocks.actOnSurvey.mockImplementation(refuse('survey.decided'));
+    await user.click(button('Withdraw it'));
+    await waitFor(() => expect(said()).toBe('This poll has been decided. It can no longer be stopped.'));
+    expect(screen.getByTestId('survey-state')).not.toHaveTextContent('withdrawn');
+  });
+
+  it('⭐ the line goes once another decision waits', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, decision: decision() });
+    const second = 'dddd2222-2222-4222-8222-222222222222';
+    mocks.actOnSurvey.mockImplementation(async () => (change({ decision: decision({ decision_id: second }) }), stored[0]));
+    await user.click(button('Withdraw it'));
+    await waitFor(() => expect(mocks.getSurvey).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(button('Withdraw it')).toBeEnabled());
+    expect(screen.getByTestId('survey-state')).not.toHaveTextContent('withdrawn');
+  });
+
+  it('⭐ the line goes once another decision has been approved', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, decision: decision() });
+    const second = 'dddd2222-2222-4222-8222-222222222222';
+    mocks.actOnSurvey.mockImplementation(async () => (change({ decision: decision({ decision_id: second, approved_at: at(0), approved_by_display: 'Ravi' }) }), stored[0]));
+    await user.click(button('Withdraw it'));
+    await waitFor(() => expect(screen.getByTestId('survey-state')).toHaveTextContent('Decided'));
+    expect(screen.getByTestId('survey-state')).not.toHaveTextContent('withdrawn');
   });
 
   it('the first trustee has left: said, and it can be withdrawn; a writer reads the decision without buttons', async () => {

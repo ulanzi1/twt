@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useColorScheme } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native'
-import { LocaleProvider } from '@twt/i18n/react'
+import { LocaleProvider, useT } from '@twt/i18n/react'
 import { useFonts } from 'expo-font'
 import { SplashScreen, Stack, useGlobalSearchParams, usePathname, useRouter, useSegments } from 'expo-router'
 import { Provider } from 'components/Provider'
@@ -234,7 +234,9 @@ export function useRootGuard(): void {
   ])
 }
 
-function RootStack({ colorScheme, backgroundColor }: { colorScheme: ReturnType<typeof useColorScheme>; backgroundColor: string }) {
+/** Exported so `tests/unit/top-bar-titles-render.test.ts` renders it. */
+export function RootStack({ colorScheme, backgroundColor }: { colorScheme: ReturnType<typeof useColorScheme>; backgroundColor: string }) {
+  const t = useT()
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
@@ -252,6 +254,23 @@ function RootStack({ colorScheme, backgroundColor }: { colorScheme: ReturnType<t
             headerShown: false,
           }}
         />
+
+        {/* Story 7.22 follow-ups — a group that is not listed here gets the bar's title from its folder name, "(claim)". These two keep
+            this bar; their own Stacks hide theirs. ⚠ Set here, ⛔ not by a `<Stack.Screen options>` inside the group's layout, which would
+            re-send its options while the group is being popped (see `(offers)/_layout.tsx`). */}
+        <Stack.Screen name="(claim)" options={{ title: t('screenBar.claim') }} />
+        <Stack.Screen name="(signup)" options={{ title: t('screenBar.registration') }} />
+
+        {/* Story 7.22 follow-ups — membership status and polls have ⛔ no `_layout.tsx`, so their screens sit directly in THIS stack: one
+            bar, whose arrow goes back one screen (the poll to the list) on both platforms. ⛔ Do not give either group a Stack of its own:
+            on iOS the FIRST screen of a nested stack gets no arrow. Membership (Story 4.7): the status screen, reached from Home, and the
+            appeal against a moderation action. Polls (Story 10.15; 7.22): the list and one poll.
+            ⚠ DECLARED SUBSTITUTION (Escalation 3, Story 10.15): `architecture.md:4234` names `apps/mobile/app/p/[pariwarId]/polls/`; this
+            app uses route groups, and the member's Pariwar comes from the session, ⛔ from a route param. */}
+        <Stack.Screen name="(membership)/index" options={{ title: t('memberStatus.title') }} />
+        <Stack.Screen name="(membership)/appeal" options={{ title: t('memberStatus.title') }} />
+        <Stack.Screen name="(polls)/index" options={{ title: t('title', undefined, { namespace: 'polls' }) }} />
+        <Stack.Screen name="(polls)/[surveyId]" options={{ title: t('title', undefined, { namespace: 'polls' }) }} />
 
         {/* Story 12.3 — the member's partner offers: the interest form, the step before a partner's page, the interests list. */}
         <Stack.Screen

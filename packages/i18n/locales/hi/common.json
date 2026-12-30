@@ -597,5 +597,7 @@
   "settings.sign_out.entry": "साइन आउट करें",
   "settings.sign_out.confirm": "साइन आउट करें? इस फ़ोन पर जो भी आपने अभी तक नहीं भेजा है, वह मिट जाएगा।",
   "settings.sign_out.yes": "हाँ, साइन आउट करें",
-  "settings.sign_out.no": "नहीं"
+  "settings.sign_out.no": "नहीं",
+  "screenBar.claim": "दावा",
+  "screenBar.registration": "पंजीकरण"
 }

@@ -25,6 +25,7 @@ const mock = vi.hoisted(() => ({
   announce: vi.fn(),
   push: vi.fn(),
   back: vi.fn(),
+  barOptions: vi.fn(),
   surveyId: '',
 }))
 
@@ -63,7 +64,16 @@ vi.mock('@twt/i18n/react', async () => {
     useT: () => (key: string, params?: Record<string, unknown>, opts?: { namespace?: string }) => t(key, params as never, { locale: mock.locale, ...opts } as never),
   }
 })
-vi.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mock.push, back: mock.back }), useLocalSearchParams: () => ({ surveyId: mock.surveyId }) }))
+vi.mock('expo-router', () => ({
+  Stack: {
+    Screen: ({ options }: { options: unknown }) => {
+      mock.barOptions(options)
+      return null
+    },
+  },
+  useRouter: () => ({ push: mock.push, back: mock.back }),
+  useLocalSearchParams: () => ({ surveyId: mock.surveyId }),
+}))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: mock.session, isLoading: false }) }))
 vi.mock('../../lib/announce', () => ({ announce: (text: string) => mock.announce(text) }))
 vi.mock('../../lib/turnstile', () => ({ getTurnstileToken: async () => 'token' }))
@@ -385,6 +395,19 @@ describe('after the end (M4, M6 to M10)', () => {
     press(w('submit'))
     await screen.findByText(w('loading'))
     expect(text()).toContain(w('submitted'))
+  })
+})
+
+describe('the top bar (7.22 follow-ups)', () => {
+  // The group's Stack shows the bar with the arrow back to the list (`top-bar-titles-render.test.ts`): a screen that hid it would leave
+  // no arrow at all.
+  it('⛔ neither screen hides it or sets it, while loading and once loaded', async () => {
+    open()
+    await screen.findByRole('radio', { name: /^दो/ })
+    cleanup()
+    show(createElement(PollsListScreen))
+    await screen.findByText(w('list_empty'))
+    expect(mock.barOptions).not.toHaveBeenCalled()
   })
 })
 

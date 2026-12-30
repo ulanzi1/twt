@@ -423,19 +423,19 @@ One thing seen, there before this story: in Chromium the focus falls to the page
 - One test of Story 7.12 changed its meaning: a held deposit's copy in a later statement is no longer offered, so naming it answers 400, not 409 (`review-decision-guards.spec.ts`).
 - Row 81 (e) is NOT met yet: at landing (AC11).
 
-**Commit ids after the rebase** (2026-12-30, onto `5dbc27719`, after 6.41 landed). The text above and the ledger cite the ids from before it; all 17 commits were replayed with the same added and removed lines.
+**Commit ids after the rebase** (2026-12-30, onto `5dbc27719` after 6.41 landed, then onto `b527b6ad2`, its last records line). The text above and the ledger cite the ids from before it; all 17 commits were replayed with the same added and removed lines.
 
 | Before | After | Before | After |
 |---|---|---|---|
-| `400f99049` | `299fce5ac` | `bf2b55e7c` | `4b4d23d55` |
-| `0126deb95` | `c616f9b63` | `164143cc1` | `4d56c77ae` |
-| `11694da33` | `3f3e200de` | `08c004df1` | `74414d5d9` |
-| `218982f89` | `5aaa19095` | `94d12fec3` | `907daa42b` |
-| `3174265ac` | `6e84f97ff` | `7726e1c05` | `3c07f46b8` |
-| `2441c1401` | `beaf0999a` | `b9778fd23` | `090451696` |
-| `b7dc98b54` | `d1968ebdd` | `b8715119d` | `d925f3b63` |
-| `ffd2965f7` | `eb7f6a415` | `21ff142d5` | `66871301f` |
-| `aa8f7a4c0` | `06ef35b63` | | |
+| `400f99049` | `383e66c56` | `bf2b55e7c` | `920f5c9f2` |
+| `0126deb95` | `5652b5375` | `164143cc1` | `e227c92bb` |
+| `11694da33` | `3c7707ae8` | `08c004df1` | `14df3b055` |
+| `218982f89` | `ea192c073` | `94d12fec3` | `f79be4d72` |
+| `3174265ac` | `2621960bb` | `7726e1c05` | `81e13e091` |
+| `2441c1401` | `fe469b998` | `b9778fd23` | `9132a6747` |
+| `b7dc98b54` | `e0afbc3d5` | `b8715119d` | `9065eb4ca` |
+| `ffd2965f7` | `aa37b4682` | `21ff142d5` | `266e3c7a0` |
+| `aa8f7a4c0` | `68fa6f95e` | | |
 
 ### File List
 
@@ -514,4 +514,4 @@ One thing seen, there before this story: in Chromium the focus falls to the page
 | 2026-12-30 | 1.1 | Validated: 15 findings applied. DL1-DL10 and W1-W12 answered (`-729`). Which W10 line shows comes from `statementsChecked`, not from what was read since; the late press gets the right refusal; the line's own drive is asked; words by reason, naming who decides; one row per member; first saved copy; the count after an earlier withdrawal; four more journeys |
 | 2026-12-30 | 2.0 | Built (`bmad-dev-story`): Tasks 0 to 10 done, row to review. 24 mutations red; walked in Chromium and WebKit; full `ci:local` on a fresh database 45 of 45. Not pushed |
 | 2026-12-30 | 2.1 | Code review (`bmad-code-review`): 3 decisions, all A (`-729`, second dated line), 8 patches, 2 deferred; a fourth reader's faults fixed in the runbooks, and one W4 sentence changed on BigDev's answer. After the fixes: domain 299, contracts 45, jobs 87, API 127, admin 168 tests green, typecheck and lint 38 of 38, microcopy clean; 9 deliberate breaks of the fixes each turned a test red. Full `ci:local` not run again. Row stays review. Not pushed |
-| 2026-12-30 | 2.2 | Rebased onto `5dbc27719` (after 6.41). On the rebased branch: lint, typecheck and unit tests 81 of 81 tasks; on a fresh database the whole API suite (371 files, 5,205 tests), the domain reconciliation, settle and member-history specs (167) and the matcher's jobs specs (87); microcopy clean. Full `ci:local` not run: the pull request's CI covers the rest. Pushed; row stays review |
+| 2026-12-30 | 2.2 | Rebased onto `5dbc27719` (after 6.41), then onto `b527b6ad2` (one records line). On the rebased branch: lint, typecheck and unit tests 81 of 81 tasks; on a fresh database the whole API suite (371 files, 5,205 tests), the domain reconciliation, settle and member-history specs (167) and the matcher's jobs specs (87); microcopy clean. Full `ci:local` not run: the pull request's CI covers the rest. Pushed; row stays review |

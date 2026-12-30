@@ -185,10 +185,8 @@ describe('what it says and does (AC 11, 12)', () => {
   it('⭐ the two buttons weigh the same: they differ in their words and what they do, in nothing else', async () => {
     render(tree([true]))
     await appears()
-    const look = (id: string) => {
-      const { children: _c, onPress: _p, testID: _t, accessibilityLabel: _l, ...rest } = mock.buttons[id]!
-      return rest
-    }
+    const own = new Set(['children', 'onPress', 'testID', 'accessibilityLabel'])
+    const look = (id: string) => Object.fromEntries(Object.entries(mock.buttons[id]!).filter(([prop]) => !own.has(prop)))
     expect(look('poll-prompt-vote')).toEqual(look('poll-prompt-later'))
     expect(look('poll-prompt-vote')).toMatchObject({ height: 'auto', noTextWrap: true })
   })

@@ -1,6 +1,8 @@
 # Trustee Panel — what a family says and sends when it asks us to look again (six questions)
 
-> **Status: WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.43 under decisions `2026-12-30-734` and `-735` (author-commits). Q6 was added the same day, before any send. It follows your answers of 28 December (`2026-12-28-699`).
+> **Status: SENT 2026-12-30** (BigDev: *"note sent"*). Not recorded: the channel, the time, and whether the text sent equals this file as committed at `2edbf2a2e`. ⛔ ruled yet. The questions, options and suggestions are frozen from here. E4 was run again when the sending was recorded, on `f2687b47a`: every result as stated. This status line was added AFTER the send: it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.43 under decisions `2026-12-30-734` and `-735` (author-commits). Q6 was added the same day, before any send. It follows your answers of 28 December (`2026-12-28-699`).
 > **None of the six blocks the build.** Each is built on the more cautious answer until you decide.
 > **Nothing is live.** The system is not in production, and reviews are switched off everywhere until our lawyer clears them.
 > **Before it is sent:** the commands in E4 are run again on the tip it is sent from. BigDev has read the Hindi line in question 3 (2026-12-30).

@@ -18,7 +18,7 @@ NUMBERS (read 2026-12-30 over every local branch and worktree - RE-READ before e
   - Decisions: `-734` and `-735` are this story's. `main` ends at `-733`; 7.22 holds `-730`, 13.9a `-732`.
   - Migrations: `main` ends at `0271`; `0272` is on the 7.22 branch. This story needs ONE: `0273`, with a `_journal.json` `when` later than 0272's.
   - Permission keys: none added. DLT templates: none.
-  - Ledger: this file's creation is `2026-12-30ae`, its validation `2026-12-30af`, BigDev's changes `2026-12-30aj`, the approval and the note `2026-12-30ak`, DL22 `2026-12-30am`, `2026-12-30an`, DL23 `2026-12-30ao`.
+  - Ledger: this file's creation is `2026-12-30ae`, its validation `2026-12-30af`, BigDev's changes `2026-12-30aj`, the approval and the note `2026-12-30ak`, DL22 `2026-12-30am`, `2026-12-30an`, DL23 `2026-12-30ao`, the note sent `2026-12-30aq`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key,
 never by line number. Line numbers into code rot too: re-locate by function name. -->
@@ -207,7 +207,7 @@ S15 and S22 with nobody to name: their first sentence, then S16.
 
 ⚠ The note also asks **Q6**: no inspector has visited and the review may end in a final no; may, or must, a visit come first? (We suggest: the people who decide may ask for one.) Built meanwhile: as today. A or B is a row of its own, ⛔ this story.
 
-PQ1 to PQ5 are put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md` (WRITTEN 2026-12-30, ⛔ sent). An answer is read against that file, ⛔ against the drafts below.
+PQ1 to PQ5 are put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md` (SENT 2026-12-30, ⛔ ruled yet). An answer is read against that file, ⛔ against the drafts below.
 
 **PQ1 — the person who first refused is later one of those who decide or vote. Do they read what the family sent?**
 **§0:** who reads what a family gives is the Panel's. `-699` item 5 gives them both answers: the option lets those who decide and vote read; its cost line says the first refuser does not.
@@ -292,7 +292,7 @@ PQ1 to PQ5 are put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-
   - [ ] 0.1 `git fetch origin`; rebase; re-check the NUMBERS; `ListAgents` and the other worktrees. Files shared with open branches: Dev Notes.
   - [x] 0.2 Put to BigDev in one message: DL1–DL21 with their costs (DL1, DL7, DL11, DL12, DL14, DL19, DL20 by name), the nine family labels in both languages, S1–S27, PQ1–PQ5. Answered 2026-12-30; DL6, DL10, DL16, DL18 changed.
   - [x] 0.3 (`2026-12-30-734`) Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code. It says how the District Admin question of `-699` is settled (DL7).
-  - [x] 0.4 (written; ⛔ sent) Write one Panel note for PQ1–PQ5 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads the Hindi and sends it. The build does not wait.
+  - [x] 0.4 (SENT 2026-12-30, ⛔ ruled yet) Write one Panel note for PQ1–PQ5 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads the Hindi and sends it. The build does not wait.
   - [ ] 0.5 Write the counsel question (`counsel-question-<date>-6-43-what-a-family-sends.md`): how long the words and papers may be kept and who deletes them; whether the family needs a notice when it writes about other people; whether an accidental Aadhaar card is handled rightly by DL14. Read the 6.22c counsel question first and refer to it, ⛔ ask twice.
 - [ ] **Task 1 — Storage** (AC9, AC10, AC15; DL2, DL3)
   - [ ] 1.1 Migration `0273_claim-appeal-family.sql`, by hand from `0256`'s proofs table (⛔ `db:generate`), with its `_journal.json` entry.
@@ -459,3 +459,4 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting and files in `a
 | 2026-12-30 | 1.4 | DL22, AC16, S28 (`-735`): whoever decides anew sees the earlier refusal and what the review decided. After a won review the refusal could not be read at all (F20), so it needs its own read |
 | 2026-12-30 | 1.5 | DL22 widened by BigDev: the next voter also sees a Panel member's written reasons, the proof note and whether the family was asked. The pending ground visit rule stays (`-310` CF2, Trustee-ratified). S28 approved |
 | 2026-12-30 | 1.6 | DL23, AC17, S29, S30: the appeal and lapse pages say whether an inspector has visited (`-735`, dated line 2). Q6 added to the Panel note (⛔ sent): a visit before a final no |
+| 2026-12-30 | 1.6 | The Panel note SENT (BigDev), ⛔ ruled yet. Nothing in the story changes |

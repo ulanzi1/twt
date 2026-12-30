@@ -577,3 +577,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 | 2026-12-30 | 1.7 | S11, S12 and S14's Aadhaar sentence approved (`-738`, dated line). Every word and decision is approved; Task 0.1 and 0.5 are left before code |
 | 2026-12-30 | 2.0 | Built (`bmad-dev-story`): Tasks 1 to 7, `in-progress` → `review`. Eight places where the build differs from the text are in the Completion Notes. ⛔ Pushed. Next: `bmad-code-review`, with another model |
 | 2026-12-30 | 2.1 | The 42 staff words written during the build APPROVED by BigDev, with two changes (`-734`, dated line); both made. Stays `review` |
+| 2026-12-30 | 2.1 | The counsel question (Task 0.5) SENT by BigDev, ⛔ answered. Nothing in the story changes; it holds the first family's text or paper in production (roster Row 80 (d)), ⛔ the merge |

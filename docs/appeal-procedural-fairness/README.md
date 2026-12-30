@@ -111,7 +111,7 @@ identifying reviewer name would leak PII / encrypted content and expose reviewer
    ⚠ **2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified):** there is no public wording any more — the public page says nothing about an appeal. Counsel is
    not asked to ratify a template. The category taxonomy stays, as an internal record; the question about re-identifying a reviewer stands for that record.
 4. **What a family writes and sends with its review (Story 6.43; added 2026-12-30).** How long the texts and papers are kept and who deletes them, whether the family must be given a notice, and what the Trust does about a paper that shows a full Aadhaar number until somebody opens it:
-   `_bmad-output/planning-artifacts/counsel-question-2026-12-30-6-43-what-a-family-sends.md` (WRITTEN, ⛔ sent). Roster Row 80 (d) holds the retention half.
+   `_bmad-output/planning-artifacts/counsel-question-2026-12-30-6-43-what-a-family-sends.md` (SENT 2026-12-30, ⛔ answered). Roster Row 80 (d) holds the retention half.
 
 ## 5. Closure status (per [[feedback_closure_language_precision]])
 

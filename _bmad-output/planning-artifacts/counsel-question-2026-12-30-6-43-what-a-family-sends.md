@@ -1,6 +1,7 @@
 # Questions for counsel — what a family writes or sends when it asks for a review
 
-**From:** BigDev (Solo Builder), for the Trust · **Prepared:** 2026-12-30 (Story 6.43 Task 0.5) · **Status:** WRITTEN; ⛔ sent.
+**From:** BigDev (Solo Builder), for the Trust · **Prepared:** 2026-12-30 (Story 6.43 Task 0.5) · **Status:** SENT, recorded 2026-12-30 (BigDev: *"counsel question sent"*); ⛔ answered.
+Not recorded: the channel, the time, and whether the text sent equals this file as committed at `a4e2ebd66`. This status was added AFTER the send. The questions are frozen from here; a change is a follow-up.
 
 ## The situation, in brief
 

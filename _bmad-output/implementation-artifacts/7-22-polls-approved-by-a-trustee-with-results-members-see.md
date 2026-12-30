@@ -305,7 +305,7 @@ Dismissed (10): a send is meant to be dropped when the writer leaves mid-save; o
 - [x] [Review][Defer] A vote request that stalls has no time limit: "Sending…" stays [apps/mobile/lib/poll-api.ts] — deferred, pre-existing
 - [x] [Review][Defer] The Panchayat way in reads only when it is drawn, not on return to the app [apps/mobile/components/polls/PollsEntry.tsx:24] — deferred, pre-existing
 
-*Fixed:* all seven, each seen to fail its test when undone; 61 app tests, typecheck and lint clean. ⛔ Not seen on a device: the pull on the poll's error screen, the spoken lines and M18 (tested against stand-in components only).
+*Fixed:* all seven, each seen to fail its test when undone; 61 app tests, typecheck and lint clean. Seen afterwards on the emulator (Debug Log).
 
 **All patches, adversarially** (two agents, one on the diff alone, one with the code, tests and records; asked for by BigDev): no High or Medium fault in the code. Taken: two comments reported fixed that were not (`packages/queue`, `context.ts`) and four that M18 had made untrue · the pull control stays while the poll is read again · one log line. Not taken: keeping M18 after a failed re-read, which would have said "not counted" over a press back to the stored choice.
 
@@ -466,6 +466,10 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code.
   trustee has no button to approve it, the second approved it. No page error; no sideways scroll at 360 pixels.
 - **Emulator pass** (Pixel_9, Hindi, font 1.0 and 2.0): the list, voting, the result after voting, ended, decided with a reason, decided and not voted, stopped, multiple choice (that one at 1.0 only). ⛔ Not run: TalkBack. ⛔ Not seen on the
   device: the way in on the Panchayat tab (`PollsEntry`), the two failure states (M12, M14), "not available" (M17), and the app in English; those have tests that draw them.
+- **Emulator pass after the code review** (2026-12-30, at `728333b5a`; Pixel_9, Hindi, the installed dev client, JS from this branch; a local API over the throwaway database with a small proxy to lose, delay or fail one reply). Seen:
+  **M18** at font 1.0 and 2.0 (the reply to the first vote dropped after the server stored it, then the other choice: `409 survey.other_vote_recorded`, the line above the result, spoken once, the FIRST choice stored) · **M16** (send with nothing chosen) ·
+  *"Could not send your vote"* · the vote recorded while the poll is read again (M3 over "Loading…") · a stopped poll opened from the list: **M17**, spoken once, and the list read again at once and no longer showing it · a failed read: the words spoken, and **pulling down** loaded the poll (and the words and buttons at 2.0).
+  "Spoken" is the app's announcement event (`uiautomator events`), ⛔ not heard: TalkBack not run (non-blocking, `-568`). M16 and the failed-send line speak through a live region, which this cannot show. ⚠ Seen, not from the review: the phone bar's arrow on one poll leaves the polls altogether (to the Panchayat tab), while the screen's own "Back" goes to the list.
 - **Rebased** onto main `5dbc27719` (6.41) after the build: the code merged without a conflict; three record files needed small repairs, and both sides were compared line by line. ⚠ `baseline_commit` stays `c329403c9`, as the workflow asks: for this story's own
   changes compare with `5dbc27719`. The Panel note's commit is now `4a7b8e14d` (it was `233001862`), its text the same.
 - **Full `ci:local`, 45 of 45 jobs, twice** on the test server: before the rebase (`dc3c6f158`) and after it (`23b6497dc`, 07:37 to 08:30 UTC): domain 11,556 passed, API 5,199, jobs 2,832, and the admin and app suites. Since then only records changed.

@@ -199,6 +199,15 @@ per bank" regime described above; those sections stay as history.
 - **It is a second line of defence, not a proof.** On the real samples it doubted no right list, and it did doubt the three whole lists made with the wrong side. In shorter files it often sees nothing: of Axis runs of 40 payments it
   missed 55 of 96, of 80 payments 15 of 56; of ICICI runs of 10 payments 76 of 362, and none from 40 on. A bank that names the channel only in the wrapped text passes mostly unseen. The table: `packages/bank-parsers/README.md`.
 
+### Dated note (2026-12-31, Story 7.27; [`2026-12-30-743`](../../.decision-log.md#decision-2026-12-30-743), author-commit)
+
+- **Our own work on an open file no longer stands in one piece on the server's thread, with 2 seconds by the clock.** It runs in turns of about 15 ms, one file at a time, and has 20 seconds that begin when the file is
+  open. This holds for the family's upload, the matcher and the check of a list. What is read, and how, does not change (`table@2`). The thread's limits stay: 10 seconds, 256 MB.
+- **Two files at once now means: until our work on them is done,** not only until they are open. An open file is large.
+- **A check of a list that runs out of time saves nothing and says so.** The sender may check it again or send it to a second person, who counts first, blind (`not_finished`). A file that is damaged or too large is
+  answered as before.
+- **A thread of its own for our code was not taken:** a `.ts` worker that imports another file starts neither under `tsx` nor under vitest, so it needs a bundling step. Row `7-23` looks at the sandbox again.
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -221,6 +230,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-31 | Dated note | BigDev (Solo Builder) | Our own work on an open file runs in short turns, with 20 seconds of its own; a check of a list that runs out of time saves nothing (Story 7.27). Decision `2026-12-30-743`. |
 | 2026-12-30 | Dated note | BigDev (Solo Builder) | A list made with the wrong side of the wrapped text may raise a doubt; how often it does not is written down (Story 7.28). Decision `2026-12-30-739`. |
 | 2026-12-29 | Dated note | BigDev (Solo Builder) | The 16-character NEFT number is saved, only where the payment says NEFT (Story 7.24). Decision `2026-12-29-713`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | A wrapped payment number is never guessed: only the reference column shows a side. Decision `2026-12-27-689`. |

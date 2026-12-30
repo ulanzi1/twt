@@ -2,10 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { checkListAgainstFile, readStatementFile, type ListedDeposit } from '../src/index.js';
+import type { Cell } from '../src/cells.js';
 import { openFile, type OpenedFile } from '../src/open-file.js';
 import type { PdfPage } from '../src/pdf-rows.js';
 import { OutOfTime, atOnce, inTurns, type Work } from '../src/turns.js';
-import { CSV_HEADINGS, csvFile, csvRows, pdf, pdfPages, WRAPS_BELOW, type Payment, type PdfShape } from './support/files.js';
+import { CSV_HEADINGS, csvFile, csvRows, pdf, pdfPages, pdfWithoutHeadings, workbook, WRAPS_BELOW, type Payment, type PdfShape, type Placed } from './support/files.js';
 
 vi.mock('../src/open-file.js', async (load) => ({ ...(await load<typeof import('../src/open-file.js')>()), openFile: vi.fn() }));
 const thread = vi.mocked(openFile);
@@ -24,12 +25,11 @@ const LATER = Number.MAX_SAFE_INTEGER;
 const context = { bankName: 'X', addedOn: '2026-12-31', window: {} };
 const upi = (n: number): string => `5${String(10_000_000_000 + n)}`;
 const payments = Array.from({ length: 1_500 }, (_, i): Payment => ({ date: '2026-12-03', text: `UPI/CR/${upi(i)}/MEMBER`, amount: 500 }));
-const opened = (shape: PdfShape): OpenedFile => ({
-  outcome: 'opened', passwordIndex: null,
-  pages: pdfPages(payments, { ...shape, refColumn: false, perPage: 28 }).map((words): PdfPage => ({
-    words: words.flatMap(({ x, y, text }) => [...text.matchAll(/\S+/g)].map((m) => ({ text: m[0], x0: x + m.index * 4.8, x1: x + (m.index + m[0].length) * 4.8, y, h: 8 }))),
-  })),
-});
+const asPages = (placed: readonly (readonly Placed[])[]): PdfPage[] =>
+  placed.map((words) => ({
+    words: words.flatMap(({ x, y, text, size = 8 }) => [...text.matchAll(/\S+/g)].map((m) => ({ text: m[0], x0: x + m.index * size * 0.6, x1: x + (m.index + m[0].length) * size * 0.6, y, h: size }))),
+  }));
+const opened = (shape: PdfShape): OpenedFile => ({ outcome: 'opened', passwordIndex: null, pages: asPages(pdfPages(payments, { ...shape, refColumn: false, perPage: 28 })) });
 const pages = opened(WRAPS_BELOW);
 const right = payments.map((_, i): ListedDeposit => ({ date: '2026-12-03', paise: 50_000, number: upi(i) }));
 const aPdf = pdf([[{ x: 1, y: 1, text: 'a' }]]);
@@ -50,30 +50,39 @@ async function turnsBeside(work: () => Promise<unknown>): Promise<number> {
 }
 
 describe('the server goes on while a file is worked on', () => {
-  it('⭐ the check of a list', async () => {
-    thread.mockResolvedValueOnce(pages);
-    let got: unknown;
-    const turns = await turnsBeside(async () => (got = await checkListAgainstFile({ bytes: aPdf, lines: right, entered: [], context })));
-    expect(got).toMatchObject({ outcome: 'agrees', doubts: [] });
-    expect(turns).toBeGreaterThan(1_500); // the pairing alone looks up once for each deposit
-  });
+  const table = (rows: readonly (readonly Cell[])[], name = ','): OpenedFile => ({ outcome: 'opened', tables: [{ name, rows: [CSV_HEADINGS, ...rows] }] });
+  const many = Array.from({ length: 30_000 }, (_, i) => ['01/12/2026', `UPI/CR/${upi(i)}/RAM`, '', '', '1.00', `${i + 1}.00`]);
+  const blank = ['', '', '', '', '', ''];
+  const mixed = payments.map((p, i): Payment => (i % 7 === 3 ? { ...p, text: 'ATM WDL PATNA', amount: -100 } : p)); // two columns of amounts
+  const withoutHeadings: OpenedFile = { outcome: 'opened', passwordIndex: null, pages: asPages(pdfWithoutHeadings(mixed, { perPage: 12 })) };
+  const wrong = right.map((l, i) => ({ ...l, number: upi(i + 50_000) }));
+  // Three payments whose numbers stand on the rows below them, the last one without: all of the foot is asked for it.
+  const withFoot = [2, 3, 4].flatMap((day, i) => [[`0${day}/12/2026`, 'BY UPI CR', '', '', '500.00', `${(i + 1) * 500}.00`], ['', i < 2 ? `${upi(i)}/MEMBER` : 'terms', '', '', '', '']]).concat(Array.from({ length: 30_000 }, () => ['', 'terms and conditions', '', '', '', '']));
+  const footList = [2, 3, 4].map((day, i): ListedDeposit => ({ date: `2026-12-0${day}`, paise: 50_000, number: i < 2 ? upi(i) : null }));
+  const check = (bytes: Uint8Array, lines: readonly ListedDeposit[]) => () => checkListAgainstFile({ bytes, lines, entered: [], context });
+  const read = (bytes: Uint8Array) => () => readStatementFile({ bytes, context });
+  const book = workbook({ S: [['a']] });
 
-  it('⭐ the pairing is not the only part that takes turns: the rows, the proof, the deposits and the sides do', async () => {
-    // A list that lacks one line is answered before any pairing.
-    thread.mockResolvedValueOnce(pages);
-    const turns = await turnsBeside(async () => expect(await checkListAgainstFile({ bytes: aPdf, lines: right.slice(1), entered: [], context })).toMatchObject({ outcome: 'disagrees' }));
-    expect(turns).toBeGreaterThan(100);
-  });
-
-  it('⭐ the reading of a family’s file, a PDF and a table', async () => {
-    thread.mockResolvedValueOnce(opened({ wrap: (text) => ({ lines: [text], on: 0 }) }));
-    let got: unknown;
-    expect(await turnsBeside(async () => (got = await readStatementFile({ bytes: aPdf, context })))).toBeGreaterThan(100);
-    expect(got).toMatchObject({ outcome: 'read' });
-    const rows = Array.from({ length: 30_000 }, (_, i) => ['01/12/2026', `UPI/CR/${upi(i)}/RAM`, '', '', '1.00', `${i + 1}.00`]);
-    thread.mockResolvedValueOnce({ outcome: 'opened', tables: [{ name: ',', rows: [CSV_HEADINGS, ...rows] }] });
-    expect(await turnsBeside(async () => (got = await readStatementFile({ bytes: csvFile(csvRows()), context })))).toBeGreaterThan(200);
-    expect(got).toMatchObject({ outcome: 'read' });
+  // ⭐ Each floor is a little under what was counted (behind it): with low ones, a whole function stopped yielding and nobody saw it.
+  it.each<[string, OpenedFile, () => Promise<{ readonly outcome: string }>, string, number]>([
+    ['the check of a list: every deposit is looked at', pages, check(aPdf, right.slice(1)), 'disagrees', 4_890], // 4,920
+    ['… and paired off, three times', pages, check(aPdf, right), 'agrees', 9_440], // 9,472
+    ['… and a number that is not in the file is looked for at every deposit', pages, check(aPdf, wrong), 'agrees', 10_890], // 10,924
+    ['… in a table, whose rows are joined to their payments', table(many), check(csvFile([]), []), 'disagrees', 91_200], // 91,295
+    ['… with a long foot under its last payment', table(withFoot), check(csvFile([]), footList), 'agrees', 1_430], // 1,439
+    ['the reading of a PDF', opened({ wrap: (text) => ({ lines: [text], on: 0 }) }), read(aPdf), 'read', 330], // 338
+    ['… whose headings are shapes', withoutHeadings, read(aPdf), 'read', 655], // 658
+    ['… the same, for a list', withoutHeadings, check(aPdf, []), 'disagrees', 4_690], // 4,737
+    ['… that shows no statement', { outcome: 'opened', passwordIndex: null, pages: Array.from({ length: 300 }, () => ({ words: [] })) }, read(aPdf), 'refused', 299], // 301
+    ['the reading of a table', table(many), read(csvFile([])), 'read', 234], // 238
+    ['… with a long foot', table([...csvRows(), blank, ['Date', 'Charge', 'Tax', '', '', ''], ...Array.from({ length: 30_000 }, () => ['x', 'some words', '3.00', '', '', ''])]), read(csvFile([])), 'read', 350], // 355
+    ['… of a workbook, with a long sheet that is no statement', { outcome: 'opened', tables: [{ name: 'a', rows: [CSV_HEADINGS, ...csvRows()] }, { name: 'b', rows: Array.from({ length: 30_000 }, () => ['words', '1']) }] }, read(book), 'read', 119], // 122
+  ])('⭐ %s', async (_name, file, work, outcome, floor) => {
+    thread.mockResolvedValueOnce(file);
+    let got: { readonly outcome: string } | undefined;
+    const turns = await turnsBeside(async () => (got = await work()));
+    expect(got).toMatchObject({ outcome });
+    expect(turns).toBeGreaterThan(floor);
   });
 });
 

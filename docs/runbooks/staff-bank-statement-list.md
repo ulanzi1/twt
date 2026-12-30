@@ -1,6 +1,6 @@
 # Runbook: adding a list for a bank statement the system could not read
 
-For the helpline, the finance officer and the Pariwar Admin. Stories 7.17 (`2026-12-27-690`, `-691`, `2026-12-28-692`), 7.16 (`2026-12-30-729`) and 7.28 (`2026-12-30-739`).
+For the helpline, the finance officer and the Pariwar Admin. Stories 7.17 (`2026-12-27-690`, `-691`, `2026-12-28-692`), 7.16 (`2026-12-30-729`), 7.28 (`2026-12-30-739`) and 7.27 (`2026-12-30-743`).
 
 A family sent its bank's own file, and the system could not be sure that it read it. The family was told: *"someone from our team will read it for you within a day or two."* Nobody types
 the statement in. A program on an office computer makes a list of the deposits, you add the list, and the system checks it against the bank's own file.
@@ -49,6 +49,7 @@ the statement in. A program on an office computer makes a list of the deposits, 
 | *The system is not sure about these payment numbers.* | Look at those lines in the bank's file. Correct them, or, if the list is right, **Send it to a second person**. |
 | *Many payment numbers may stand on the wrong payment. Check in the bank's file whether the text of a payment stands above its line or below it.* | If the text stands on the other side, make the list again and choose that side. If the list is right, send it to a second person. |
 | *The last line of this file is dated …, before the last day to pay.* | Look at the statement. If the bank printed a later last day, tick *The statement prints other days* and enter it; a second person will check. If not, send the list again. |
+| *The system could not finish checking this list.* | Nothing was saved, and it says nothing about the list: the system was busy. Wait a few minutes and press **Check the list** again. If it happens again, **Send it to a second person**, who compares every line. Enter the first and last day that the bank printed on the file when the page asks. |
 | *Enter the first and last day.* | The file does not prove which days it covers. Enter the days that the bank printed on it. A second person will check. |
 | *The list is saved. A second person must accept it.* | Tell the finance officer or the Pariwar Admin. |
 
@@ -56,10 +57,10 @@ the statement in. A program on an office computer makes a list of the deposits, 
 
 ### Checking a list (the finance officer, the Pariwar Admin)
 
-You are asked only when the system has a doubt, or when it cannot prove the file. ⛔ Whoever sent any list for this file cannot check it.
+You are asked only when the system has a doubt, when it cannot prove the file, or when it could not finish checking. ⛔ Whoever sent any list for this file cannot check it.
 
 1. **Open the file** yourself.
-2. *The balances in this file do not prove it:* **count the deposits first**, in the days that the page names. Money paid in, not withdrawals. The list is shown when your count is the same. Then compare every line.
+2. *The balances in this file do not prove it*, or *The system could not finish checking this list:* **count the deposits first**, in the days that the page names. Money paid in, not withdrawals. The list is shown when your count is the same. Then compare every line.
 3. *The system is not sure about a payment number:* look at the marked lines first.
    - *Many payment numbers may stand on the wrong payment:* this marks no line by itself. Look in the bank's file on which side of its line a payment's text stands, above or below. If the list took the other side, send it back with *A line is wrong*.
 4. *Staff entered these days:* check that the bank printed them.

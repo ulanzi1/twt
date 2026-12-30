@@ -11,6 +11,7 @@ src/
   kind.ts                 what kind of file it is, from its bytes
   open-file.ts            opens it in a limited thread
   open-file.worker.mjs    that thread: plain JavaScript that imports only the libraries
+  turns.ts                our own work on the open file, in short turns on the server's thread
   pdf-rows.ts             placed words of a PDF → rows of cells
   pdf-without-headings.ts the same for a PDF whose headings are drawn as shapes (SBI)
   columns.ts              which column is which, by its heading
@@ -65,10 +66,15 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
   reference column shows it (`pdf-rows.ts`). Without that, a file with a number off its line goes to a person. And each wrapped number must be the one in the
   SAME payment's reference column: one coincidence can "prove" the wrong side. ⛔ "The nearest line", "the side on which no number is missing", where a page
   ends and how lines are spaced each put one member's number on another member's amount.
-- **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself
+- **The thread's limits:** 10 seconds, 256 MB, two files at once in a process. A file keeps its place until our own work on it is done (`withStatement`), because an open file is large. V8 does not count byte arrays, so the parent asks for the memory itself
   (`Worker.getHeapStatistics`: Node 22.16 or later; without it nothing is read).
-- **What comes back is read on the SERVER's thread:** 2 seconds, and nothing that takes more than about the size of the file. ⛔ No pattern with two repeats side by
-  side over a whole cell, no question asked of every word for every word, no `Math.max(...many)`. `tests/work.test.ts` holds the worst cases.
+- **What comes back is read on the SERVER's thread, in short turns** (`turns.ts`; Story 7.27, `2026-12-30-743`): after about 15 ms the server does its other work first, and all files in
+  hand share ONE turn at a time. The work has 20 seconds of its own, by the clock, from the end of the opening. ⭐ **New code: a loop over rows, words or lines is a generator's `for` and
+  yields** (`yield` in the loop, `yield*` before a call); ⛔ a callback (`map`, `forEach`) cannot. A `yield*` left out in an `if` is always true, and the types do not see it.
+- **Nothing that takes more than about the size of the file.** ⛔ No pattern with two repeats side by side over a whole cell, no question asked of every word for every word, no
+  `Math.max(...many)`. `tests/work.test.ts` holds the worst cases, by the processor's time.
+- **`outOfTime` is said by the check of a list alone, and only when the TIME ended it** (the thread's or our own): the same list may finish later. ⛔ Not for a file that is damaged or too
+  large, nor for a fault of ours: those never finish.
 - **The worker stays a plain `.mjs`.** A `.ts` worker that imports another file starts neither under `tsx` nor under vitest. `build` copies it to `dist/src/`.
 - Money is integer paise; `amount` is never below zero (the direction is `entry_type`).
 
@@ -88,6 +94,13 @@ For a file that `readStatementFile` could not prove, a program on an office comp
 - **⛔ "Next to it" never assigns.** `keepNear` keeps the text around a payment for this check only. `readStatementFile` must not use it to read more
   files (`2026-12-27-689`); `tests/unchanged.test.ts` pins its answers.
 - **⛔ `number_left_out` never says which number, nor that a member entered it.**
+
+### What it costs the server (Story 7.27; measured 2026-12-31 on an 8-core Mac, made-up files)
+
+- **The longest step without a `yield`,** on the largest files the limits allow (99,000 rows; 200,000 words; 300 pages): about 50 ms at most, garbage collection apart. One exception: a
+  single payment with a foot of 90,000 rows under it, 0.13 s. Before, single steps took up to 1.7 s, and 5,000 list lines whose numbers are not in the file 0.4 s.
+- **What the thread hands back is unpacked in one step** before our first turn: no longer hold than 6 ms was seen, for 10.7 MB of CSV and for a PDF of 3.6 MB.
+- **Four of the largest files sent together** (10.7 MB of CSV each): 690 MB more memory when only the opening held a place, 576 MB since the work holds it too (the heap: 975 and 556 MB).
 
 ### A list made with the wrong side (Story 7.28, `2026-12-30-739`)
 

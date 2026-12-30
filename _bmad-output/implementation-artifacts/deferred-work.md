@@ -31,6 +31,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **13.6a-D6 — whether an officer may see a person who has LEFT the Trust on the "cannot be reached" list.** Panel note written 2026-12-29, ⛔ sent. Built meanwhile: they are left off. ⭐ Trigger: the ruling.
 - **13.6a-D7 — on the Patterns pages (13.6) "Show more" pressed during a re-read cancels it**, so a reviewed pattern can stay listed until the next read (`useShowMore` holds only on the next-page read). The new page holds its own button. ⭐ Trigger: the next change to those pages.
 - **13.6a-D9 — the same fault as `11b.18-CR-W8`, seen again** (`seedPool` names a pool with three characters of a random id): `pool/public-token.spec.ts` on PR #442, run `52613377821` attempt 1. ⛔ A second item: fix it there.
+  - *Dated 2026-12-31:* **FIXED on branch** `story/7-27-the-check-of-a-long-list-does-not-run-out-of-time`, not landed: see `11b.18-CR-W8`.
 - **13.6a-D8 — a removal by the Trust takes no lock**, so one committed in the instant between an officer's judgement and the answer or the showing is not seen. Death report, erasure and withdrawal are (the person's claim-intake lock). ⭐ Trigger: moderation taking a per-member lock.
 
 ---
@@ -62,6 +63,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   11b.18 is in that package. PR #434's first run (`52319952732`) then failed on another test of the package that measures time. The package has its own CI job since (BigDev: *"ok"*); **the tests and
   the limit are unchanged, so this stays open.** ⚠ Not only a test: a real list checked on a busy server would be answered `limits` too. ⭐ Trigger: the next red run, or row `7-26`.
   - *Dated 2026-12-28 (`2026-12-28-706`):* **HOMED in row `7-27`.** Correction: such a list is not refused. It is saved, and a second person must compare every line by hand, for a wrong reason.
+  - *Dated 2026-12-31 (Story 7.27, `2026-12-30-743`):* **FIXED on the story's branch,** not landed: short turns, 20 seconds of its own, and a check that does not finish saves nothing.
 - **11b.18-CR-W6 — two API machines whose clocks disagree can make the reveal page call the person's own newest save "replaced".** `apps/admin/src/api/hooks.ts`,
   `useSetDriveTargetVisibility`: a held record with a later `updatedAt` is kept, also when it was on the page before the save was sent. It needs a clock difference larger than the time between
   the two decisions AND a read that fails or is slow; the next good read puts it right, and the saved decision is not touched. Found by the final review; recorded, so that the code that lands is
@@ -77,6 +79,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **11b.18-CR-W8 — made-up pools in the domain tests can draw the same name.** `packages/domain/tests/integration/_helpers.ts` `seedPool` names a pool `P-2026-07-` and three characters of a random id; two
   pools of one Pariwar with the same three break a unique constraint. `sahyog-totals.spec.ts` failed on it in PR #435's run `52339664120`, attempt 1. Fix: the whole id (as PR #368 did elsewhere).
   ⭐ Trigger: the next code change, most likely row `7-27`; not worth a full CI run of its own.
+  - *Dated 2026-12-31 (Story 7.27, Task 4.3):* **FIXED on the story's branch,** not landed: `seedPool` uses the whole id.
 - **Found in the second review round and FIXED: a connection that broke during a query ended the whole API process.** `createDb` listened for errors on idle clients only. Older than this
   story, and it applied to every query, not only to a COMMIT. `packages/domain/src/db.ts`; proved with a relay that cuts the real connection (`settings/lost-commit-answer.spec.ts`).
 - **11b.18-CR-W2 — when nobody can say whether one of these four settings was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for a few seconds (at most four). The
@@ -18215,6 +18218,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: landing of 6-41-helpline-words-for-a-refused-claim.md (2026-12-30)
 
 - **6.41-CR-W5 — random CI failures in other stories' tests, seen while landing. Test flakes, NOT fixed, no owner.** (1) `apps/api` `medical/medical-disclose.spec.ts`: asserts the stored ciphertext does not contain `ckd`; random base64 can. (2) `packages/domain` `reconciliation/statement-drives-read.spec.ts`: two seeded pools drew the same identifier — ⛔ new: it is `11b.18-CR-W8` (`seedPool` names a pool with 3 random characters), seen again. (3) `apps/mobile` `field-worker-people-render`, `field-worker-visits-render` and `registration-draft-render`: an element not found in time, a different pair on each of two runs.
+  - *Dated 2026-12-31:* (2) is **FIXED on the branch of Story 7.27**, not landed (`11b.18-CR-W8`).
   *(2026-12-30, `2026-12-30-733`)* Item (3), the mobile tests: owner BigDev, row `13-10`. Items (1) and (2) are as above.
 
 ## Deferred from: code review of 7-16-withdraw-a-statement-added-to-the-wrong-drive.md (2026-12-30)
@@ -18258,6 +18262,8 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Seen at the landing of 13-10 (2026-12-30) — two time limits, neither in that row
 
 - **PR run `52745158062` attempt 1, both green on attempt 2:** `apps/admin/tests/ground-inspection-discrepancy.test.tsx` ("the completion SEEDS the result…", *Test timed out in 5000ms*) and `packages/bank-parsers/tests/open-file.test.ts` ("an end after the lock was open says so…", the worker's limits ended it earlier than the test expects; also seen at 6.39d). Owner: NONE.
+  - *Dated 2026-12-31 (Story 7.27, Task 4.2):* the second is **FIXED on the story's branch,** not landed. ⭐ Not only the 3 seconds: a thread that crashed right after it had said "it is open" lost that notice when the server was
+    busy, 42 times in 300 (Node hands over the error before the message). So a locked file could be answered as if nobody knew whether it opens. The end is now taken from the thread's `exit`.
 
 ## Deferred from: code review of 7-28-the-check-warns-when-payment-numbers-may-stand-on-the-wrong-payments.md (2026-12-30)
 
@@ -18304,3 +18310,4 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-29-members-are-told-of-a-poll.md (2026-12-31)
 
 - **A show-once pop-up or banner of the Trust vanishes a moment after it appears** (Story 10.9, pre-existing). `BannerHost` reports `shown` on the first render, then reads the banners again, and the server leaves out what was shown (`listVisibleBannersForMember`), so the member may not have read it. Read in the code, ⛔ run. Since 7.29 the poll pop-up can then appear in its place. ⭐ Trigger: before the first show-once announcement to members.
+  - *Dated 2026-12-31:* Owner: Story 7.27. **FIXED on its branch,** not landed.

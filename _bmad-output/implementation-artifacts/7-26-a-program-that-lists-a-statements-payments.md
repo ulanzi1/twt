@@ -10,6 +10,8 @@ Status: ready-for-dev
 
 ⛔ **THE APP IS NOT BUILT NOW.** BigDev (DL12): *"It will be developed later separately on WIndows Machine"*. Tasks 0.4, 2.2, 2.3, 4, 5, 6 and the program's part of 7 wait for that. **Tasks 2.1 and 3** are plain code of our packages and can be built and landed on this Mac before it.
 
+⚠ **2026-12-31, Story 7.27 (on its branch, not landed): the server functions that AC3 and F7 name changed their FORM.** ⛔ What they decide did not. `openStatement(bytes, passwords)` is now `withStatement(bytes, passwords, work)`: the file keeps its place until `work` is done. `withinTime(work)` is async and takes a generator, without a deadline; `rowsOfFile`, `proveTable` and `paymentsWithoutNumber` are generators (`yield*` before each call; `atOnce(…)` runs one in one piece, for tests). So "unchanged" in AC3 means: called as `check-list.ts` calls them.
+
 ⛔ **AC7 and Task 1 (the new doubt, DL4) MOVED to row `7-28`,** built now. They stay below as the source for its create-story; ⛔ do not build them here.
 
 <!--
@@ -275,3 +277,4 @@ The admin site's address (`infra/dokploy/compose.yaml` sends only `/admin` to it
 | 2026-12-30 | 1.1 | Validated, 9 must-fix and 12 smaller applied: the `legacy` PDF build; a third answer and a second look at the side question; what DL4's doubt misses (F5a); the second person must see it; the care line and rule 2 forbade the page; limits a page can keep; `prove.ts` split; the policy put in at build; the admin address |
 | 2026-12-30 | 1.2 | BigDev's answers (`-739`): a Windows app on each office computer, copied by BigDev, no version shown; DL2 to DL8 and the words as proposed. AC1 to AC3, AC8, AC10, tasks, traps and files rewritten; the page of v1.1 is gone. DL11 and DL13 as proposed; DL12: the app is developed later, separately, on a Windows machine; Tasks 1, 2.1 and 3 do not wait for it |
 | 2026-12-30 | 1.3 | AC7 and Task 1 moved to row `7-28`, to be built now (dated line in `-739`) |
+| 2026-12-31 | 1.3 | Dated line: the reader's functions changed their form in Story 7.27 |

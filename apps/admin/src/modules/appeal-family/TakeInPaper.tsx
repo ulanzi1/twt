@@ -115,7 +115,7 @@ function PaperForm({ pariwarId, claimCaseId, name }: { pariwarId: string; claimC
           type="file"
           accept={APPEAL_PAPER_MIME_TYPES.join(',')}
           aria-describedby={`${id}-how`}
-          className="font-normal"
+          className="self-start rounded border p-1 font-normal"
           disabled={busy}
           onChange={(e) => {
             paperId.current = null;

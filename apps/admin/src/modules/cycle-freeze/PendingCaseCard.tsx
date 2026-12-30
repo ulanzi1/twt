@@ -255,14 +255,6 @@ export function PendingCaseCard({
       <FraudFlagLine flag={case_.fraud_flag} claimCaseId={case_.claim_case_id} />
       {/* ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee. */}
       <NomineeFindingLine line={case_.nominee_finding} claimCaseId={case_.claim_case_id} />
-      {/* ⭐ Story 6.43 (S28, S24; DL22) — a won review: both sides, and what the family sent, before the vote. */}
-      <FamilySentMark at={case_.family_sent_at} testId="family-sent-mark" />
-      {case_.after_won_appeal ? (
-        <>
-          <AfterWonAppeal pariwarId={pariwarId} claimCaseId={case_.claim_case_id} />
-          <FamilyWords key={case_.claim_case_id} pariwarId={pariwarId} claimCaseId={case_.claim_case_id} />
-        </>
-      ) : null}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
         <code className="font-mono text-xs opacity-80">{case_.claim_case_id}</code>
         <span className="rounded bg-black/5 px-1.5 py-0.5 text-xs">{case_.current_state}</span>
@@ -307,6 +299,14 @@ export function PendingCaseCard({
           </span>
         ))}
       </div>
+      {/* ⭐ Story 6.43 (S28, S24; DL22) — a won review: both sides, and what the family sent, before the vote. */}
+      <FamilySentMark at={case_.family_sent_at} testId="family-sent-mark" />
+      {case_.after_won_appeal ? (
+        <>
+          <AfterWonAppeal pariwarId={pariwarId} claimCaseId={case_.claim_case_id} />
+          <FamilyWords key={case_.claim_case_id} pariwarId={pariwarId} claimCaseId={case_.claim_case_id} />
+        </>
+      ) : null}
 
       <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs opacity-80">
         <dt>Deceased</dt>

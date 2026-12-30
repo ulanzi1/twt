@@ -4,7 +4,7 @@ baseline_commit: c329403c9
 
 # Story 7.16: Withdraw a bank statement added to the wrong drive `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 7.16 at c329403c9 (= origin/main, fetched), worktree .claude/worktrees/7-16-withdraw-a-statement,
@@ -205,12 +205,12 @@ also says to check that a statement is this family's before anyone is rejected (
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
+- [x] **Task 0 - Before any code**
   - [x] 0.1 DL1 to DL10 and the words are answered: `2026-12-30-729`.
-  - [ ] 0.2 `git fetch`; diff `c329403c9..origin/main` over "Files to change"; re-read what moved. `pnpm install` in the worktree.
-  - [ ] 0.3 Reproduce on :5433 with the real matcher, before fixing: **F2** (the same file added twice to one drive: the second has no lines of its own) and **F5**. If either does not
+  - [x] 0.2 `git fetch`; diff `c329403c9..origin/main` over "Files to change"; re-read what moved. `pnpm install` in the worktree.
+  - [x] 0.3 Reproduce on :5433 with the real matcher, before fixing: **F2** (the same file added twice to one drive: the second has no lines of its own) and **F5**. If either does not
         reproduce, stop: DL8 or DL4 rests on it.
-  - [ ] 0.4 Baseline: run the specs under "Tests that will feel this" and write down the result.
+  - [x] 0.4 Baseline: run the specs under "Tests that will feel this" and write down the result.
 - [ ] **Task 1 - Lines per statement (AC1).** Do this first and alone; it changes what every reader gets.
   - [ ] 1.1 `deriveStatementLineId(poolId, statementEventId, parsedEntryId)`. Keep the namespace: the name inside it changes, so no old id can come out again. ⛔ Do not touch the parsers, their
         `entry_id` or the golden files.

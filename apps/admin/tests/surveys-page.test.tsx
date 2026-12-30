@@ -73,7 +73,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   stored = [poll()];
   mocks.listSurveys.mockImplementation(async (_p: string, state?: string) => ({
-    items: stored.filter((p) => !state || p.display_state === state).map(({ can_write: _w, can_act: _a, ...row }) => row), next_offset: null, can_write: stored[0]!.can_write, can_act: stored[0]!.can_act,
+    items: stored.filter((p) => !state || p.display_state === state).map((p) => ({ ...p, can_write: undefined, can_act: undefined })), next_offset: null, can_write: stored[0]!.can_write, can_act: stored[0]!.can_act,
   }));
   mocks.getSurvey.mockImplementation(async (_p: string, id: string) => stored.find((p) => p.survey_id === id));
   mocks.getSurveyAggregate.mockImplementation(async () => results(3, 1));

@@ -82,7 +82,7 @@ describe.skipIf(!hasDatabase)('from the writer to a trustee (AC 1 to 4)', { time
     await expect(send({ titleHi: null })).rejects.toBeInstanceOf(SurveyBilingualRequiredError);
     await expect(send({ questions: [] })).rejects.toMatchObject({ violation: 'no_questions_to_publish' });
     const bare = question();
-    bare.options = bare.options!.map(({ meaning: _m, ...o }) => o);
+    bare.options = bare.options!.map((o) => ({ option_id: o.option_id, option_text: o.option_text, option_text_hi: o.option_text_hi, meaning_hi: o.meaning_hi }));
     await expect(send({ questions: [bare] })).rejects.toMatchObject({ violation: 'option_meaning_missing' });
     await expect(send({ validFrom: from(-2 * DAY), validUntil: from(-DAY) })).rejects.toEqual(refused('survey.end_passed'));
     const sent = await send({});

@@ -5520,6 +5520,8 @@ So that no one person decides alone what every member is asked to pay.
 ### Story 7.22: Polls on the Trust's Choices, Approved by a Trustee, with Results Members Can See `[GOVERNANCE / SURFACE]`
 
 > Added 2026-12-26 by BigDev (`2026-12-26-671`). **RULED `2026-12-27-674` (S1 A to S5 A).** **S4 as amended by `2026-12-27-675`: every member who has joined may vote, fee paid or not.** Nothing is waiting for the Panel. Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll decides nothing stands.
+>
+> **2026-12-30: BUILT, in review, ⛔ landed** (`2026-12-30-730`). Single choice or multiple choice; no written answers for now. One Panel note is sent and not ruled (does the app say that the trustees decided?); it blocks nothing.
 
 As a member,
 I want to be asked about the choices the Trust faces, with what each would mean, and to see what others chose,
@@ -6654,6 +6656,8 @@ So that member feedback flows into product / policy decisions structurally.
 **Then** the admin authors a survey with: title, questions (multiple choice / free text), audience scope, valid-from/until; member receives notification via Story 5.1 + answers in-app
 **And** responses are scope-respecting; aggregate analytics surface in admin UI; raw PII-shielded
 **And** simple v1; full analytics deferred to v2
+
+> **2026-12-30: extended by Story 7.22** (`2026-12-27-674`, `2026-12-30-730`): a trustee approves every poll, one question with no written answer, no audience by state, results members see after voting, and a decision by two trustees. Polls from before it stay readable.
 
 ---
 

@@ -130,6 +130,8 @@ A new Pariwar has **no contribution amount**, and nothing supplies one (Story 7.
 
    ⚠ `ADMIN_ROLE=trustee_panel` is needed: the default role, `pariwar_admin`, sees the amount but cannot set it. ⚠ Two accounts must be two people: the system can only tell accounts apart. An existing admin's email is reused and only the grant is added. Against a live environment the script also needs `PROVISION_ALLOW_REMOTE=yes` and the API's KMS settings: read the script's header first.
 
+   **Polls need the same two trustees** (Story 7.22): one approves each poll before members see it, and after it ends one enters the decision and the other approves it. A trustee who wrote or edited a poll cannot approve it, so a Pariwar whose only two trustees both edited one cannot open it.
+
 2. **The first trustee enters the amount.** In the console, follow the line *"… has no contribution amount yet"* at the top of any page, or open `/p/<pariwar_id>/pool-fixed-amount`. Enter the amount and the reason, and press **Send for approval**. Nothing is set yet.
 
 3. **The second trustee approves it, within 7 days.** They see a line at the top of every console page; nobody is sent an email, so the first trustee calls them. They check the figure, press **Approve ₹…**, then **Yes**. After 7 days the change is dropped and is entered again.

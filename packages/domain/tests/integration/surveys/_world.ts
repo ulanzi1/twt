@@ -108,12 +108,10 @@ export async function ownPoll(
 ): Promise<schema.SurveyRow> {
   return asOwner(client, pariwarId, async () => {
     const writer = toUserId(randomUUID());
-    const { createdByActorId: _c, ...rest } = draftInput(pariwarId, writer);
     const [row] = await tx
       .insert(schema.surveys)
       .values({
-        ...rest,
-        createdByActorId: writer,
+        ...draftInput(pariwarId, writer),
         writerActorIds: [writer],
         status: 'published',
         publishedAt: from(-HOUR),

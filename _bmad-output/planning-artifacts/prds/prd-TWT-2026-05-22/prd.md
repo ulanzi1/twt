@@ -941,6 +941,8 @@ Pragmatic v1 claim board: a list view sorted by stage and deadline + the FR-42 s
 
 Author surveys with optional quorum threshold; render in member feed; aggregate results.
 
+*2026-12-30 (Story 7.22; `2026-12-27-674`, `2026-12-27-675`, `2026-12-30-730`):* a poll asks one question, single or multiple choice, each choice with a line saying what it would mean; no written answers for now. A trustee who did not write it approves it before members see it. Every member who has joined may vote, fee paid or not, waiting period over or not, and sees the shares and the number of votes after voting. After it ends two trustees decide, and members read the decision, with a reason when it is not the choice with the most votes. **A poll decides nothing and changes nothing by itself.** The "optional quorum threshold" above is only a number of votes hoped for: it holds nothing up.
+
 #### FR-58A: Reports & exports library (ADM-12)
 
 Pre-built reports + ad-hoc export tools for trustees and staff. Reports: monthly contribution-rate by district/Pariwar; under-collection trigger watch; new-member funnel by attribution source; reconciliation queue throughput; claim cycle-time analytics; field-worker payout summary; helpdesk ticket SLA; audit log query (Auditor only).

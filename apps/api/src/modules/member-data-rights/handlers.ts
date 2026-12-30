@@ -71,7 +71,7 @@ import * as otpService from '../auth/member/member-otp.service.js';
 import { decryptExportArtifact } from '../data-export/data-export-crypto.js';
 import { cancelHeldExports } from '../data-export/death-report-hold.js';
 import { deleteIdentityDocumentsAfterErasure } from '../kyc-documents/erasure.js';
-import { deleteSuccessionPapersAfterErasure } from '../claims/succession-paper-erasure.js';
+import { deleteClaimPapersAfterErasure } from '../claims/claim-paper-erasure.js';
 import { deleteMemorialPhotosAfterErasure } from '../memorial/erasure.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 
@@ -1180,6 +1180,7 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
       let identityDocuments: readonly kyc.DestroyedCopy[] = [];
       // Story 6.22c (AC12) — the papers brought to prove succession to this member, deleted AFTER COMMIT (below).
       let successionProofKeyCiphertexts: readonly string[] = [];
+      let appealPaperKeyCiphertexts: readonly string[] = [];
       // ⚠ CODE-REVIEW FIX — was `string`, which widened `legality.fromState`'s precise
       // `MemberLifecycleState` into an unconstrained wire string on
       // `OffPortalErasureResponse.from_state`.
@@ -1256,7 +1257,7 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
           mutate: async () => {
         // Field-level scrub of every Tier-1 PII column — AND, since Story 10.21, the member's
         // `data_exports` dossier (AC11), in this same transaction.
-        ({ memorialPhotoKeys, identityDocuments, successionProofKeyCiphertexts } = await memberDomain.anonymizeMember(scopeTx.tx, enc, { memberId, pariwarId }));
+        ({ memorialPhotoKeys, identityDocuments, successionProofKeyCiphertexts, appealPaperKeyCiphertexts } = await memberDomain.anonymizeMember(scopeTx.tx, enc, { memberId, pariwarId }));
 
         await memberDomain.projectMemberState(scopeTx.client, {
           memberId,
@@ -1308,7 +1309,9 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
         if (committed) await deleteMemorialPhotosAfterErasure(deps, request.log, memorialPhotoKeys);
         // ⭐ Story 3.16 (DL7 (c)) — the identity photos' objects, only once COMMITTED; best-effort (the sweep retries).
         if (committed) await deleteIdentityDocumentsAfterErasure(deps, request.log, pariwarIdStr, identityDocuments);
-        if (committed) await deleteSuccessionPapersAfterErasure(deps, request.log, pariwarIdStr, successionProofKeyCiphertexts);
+        if (committed) await deleteClaimPapersAfterErasure(deps, request.log, pariwarIdStr, encryption.CLAIM_SUCCESSION_FIELD_CLASS, successionProofKeyCiphertexts);
+        // ⭐ Story 6.43 (AC15) — what a family sent with a review, a darkened paper's first file too while it still waits.
+        if (committed) await deleteClaimPapersAfterErasure(deps, request.log, pariwarIdStr, encryption.CLAIM_APPEAL_FAMILY_FIELD_CLASS, appealPaperKeyCiphertexts);
       }
 
       return {

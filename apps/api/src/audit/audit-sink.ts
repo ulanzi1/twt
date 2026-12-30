@@ -837,6 +837,21 @@ export type AuthAuditEventType =
   //   stage3     — a Stage-3 Trustee discretion decision (reverse/uphold-final).
   //   rejected   — any appeal write rejected by a domain guard (fail-closed AND audited).
   | 'member_claim.appeal_initiated'
+  // ⭐ Story 6.43 (AC13) — what a FAMILY sends with its review. Ids and codes ONLY: ⛔ a word, a storage key, a file name, or how much there is.
+  //   appeal_words_added / appeal_paper_added — from the app; helpline_claim.appeal_words_added — told by phone, after the claimant's code (6.41's own lines);
+  //   family_paper_taken_in — a District Admin (or, where all refused, a Super Admin) took a paper in; paper_receivers_read — who may, was asked;
+  //   family_read — the family's words were asked for, and what the answer was; family_paper_read — ONE paper, or one page of it, was opened;
+  //   family_paper_darkened — an Aadhaar number was blacked out for good, or the first copy was tried again; …family_rejected — every refusal.
+  | 'member_claim.appeal_words_added'
+  | 'member_claim.appeal_paper_added'
+  | 'member_claim.appeal_family_rejected'
+  | 'helpline_claim.appeal_words_added'
+  | 'admin_appeal.family_paper_taken_in'
+  | 'admin_appeal.paper_receivers_read'
+  | 'admin_appeal.family_read'
+  | 'admin_appeal.family_paper_read'
+  | 'admin_appeal.family_paper_darkened'
+  | 'admin_appeal.family_rejected'
   | 'admin_appeal.stage1'
   | 'admin_appeal.stage2_open'
   | 'admin_appeal.stage2_vote'

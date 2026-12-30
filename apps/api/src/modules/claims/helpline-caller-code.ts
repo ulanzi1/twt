@@ -1,6 +1,6 @@
-// The helpline's code — one `send` and one `verify` for both purposes (Story 6.41, Task 3.4; `2026-12-28-698` items 1 and 3; `2026-12-30-726` items 2 to 5, 12 to 15).
+// The helpline's code — one `send` and one `verify` for every purpose (Story 6.41, Task 3.4; `2026-12-28-698` items 1 and 3; `2026-12-30-726` items 2 to 5, 12 to 15).
 //
-// ⭐ ITS OWN CODE, useless anywhere else (DL3): the `step_up` pool under a made-up key — `helpline-reason:<claim>` or `helpline-prefile:<member>` — so it can
+// ⭐ ITS OWN CODE, useless anywhere else (DL3): the `step_up` pool under a made-up key — `helpline-reason:<claim>`, `helpline-prefile:<member>` or (Story 6.43) `helpline-words:<claim>` — so it can
 // never equal the app's `handover:<member>` or a real mobile's index; its `action_context` names WHO it was minted for. Verifying works out `who` AGAIN and accepts
 // only a match, so a finding, a correction or a new claimant kills a code already sent. ⛔ Never `claim_handover`, ⛔ no step-up is recorded: a code told
 // to an operator must ⛔ open bank details in the app.
@@ -35,7 +35,7 @@ export interface HelplineCodePurpose {
   readonly pariwarId: ids.PariwarId;
   readonly deceasedMemberId: ids.MemberId;
   readonly poolKey: string;
-  readonly context: 'helpline_reason' | 'helpline_prefile';
+  readonly context: 'helpline_reason' | 'helpline_prefile' | 'helpline_words';
   /** `null` — nobody can be sent a code. Asked twice on a send and once on a verify. */
   readonly resolve: (scopeTx: ScopeTx) => Promise<CodeTarget | null>;
 }
@@ -54,6 +54,14 @@ export function refusalReasonPurpose(pariwarId: ids.PariwarId, claimCaseId: ids.
       return { who: claimant.who, mobileCiphertext, source };
     },
   };
+}
+
+/**
+ * ⭐ Story 6.43 (DL6; Trustee-ratified `2026-12-30-737` Q4 A) — before the operator's words are saved with a review: the SAME person as after a refusal, by its own key
+ * and context, so a code for a reason saves ⛔ words and the reverse. Its text names ⛔ purpose, so it serves here unchanged (F18).
+ */
+export function appealWordsPurpose(pariwarId: ids.PariwarId, claimCaseId: ids.ClaimId, deceasedMemberId: ids.MemberId): HelplineCodePurpose {
+  return { ...refusalReasonPurpose(pariwarId, claimCaseId, deceasedMemberId), poolKey: `helpline-words:${claimCaseId.toLowerCase()}`, context: 'helpline_words' };
 }
 
 /** Before filing: the nominee the app's own code would go to. */

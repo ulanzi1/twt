@@ -35,7 +35,8 @@ import {
 } from './helpline-caller-code.js';
 import { readToldRefusalReason } from './told-refusal-reason.js';
 
-export function createHelplineCallerCodeHandlers(deps: AppDeps) {
+/** Send and check a code on the request's own scope transaction, each with its audit line. ⭐ Story 6.43 took it out for its second user, the family's words. */
+export function helplineCodeCalls(deps: AppDeps) {
   function scopeOf(request: FastifyRequest): { operatorId: string; scopeTx: ScopeTx } {
     const operatorId = request.requestContext.actorId;
     if (!request.scopeTx || !operatorId) throw new Error('[helpline-caller-code] handler ran without adminSession + scope-resolution');
@@ -52,6 +53,29 @@ export function createHelplineCallerCodeHandlers(deps: AppDeps) {
       context: { subject, ...(otpHash !== null ? { otp_audit_tag: hmacOtpAuditCorrelation(otpHash, deps.config.auditOtpCorrelationKey) } : {}) },
     });
   }
+
+  async function send(request: FastifyRequest, scopeTx: ScopeTx, purpose: HelplineCodePurpose, subject: string, locale: 'hi' | 'en'): Promise<HelplineCodeSendResponse> {
+    const outcome = await sendHelplineCode(deps, scopeTx, purpose, locale);
+    if (outcome.kind === 'sent') {
+      audit(request, 'helpline_claim.caller_code_sent', subject, outcome.otpHash);
+      return { sent: true, mobile_masked: outcome.mobileMasked };
+    }
+    audit(request, 'helpline_claim.caller_code_not_sent', subject, outcome.kind === 'failed' ? outcome.otpHash : null);
+    if (outcome.kind === 'failed') throw outcome.error;
+    return { sent: false, mobile_masked: null };
+  }
+
+  async function verify(request: FastifyRequest, scopeTx: ScopeTx, purpose: HelplineCodePurpose, subject: string, code: string): Promise<boolean> {
+    const { verified, otpHash } = await verifyHelplineCode(deps, scopeTx, purpose, code);
+    audit(request, verified ? 'helpline_claim.caller_code_accepted' : 'helpline_claim.caller_code_refused', subject, otpHash);
+    return verified;
+  }
+
+  return { scopeOf, audit, send, verify };
+}
+
+export function createHelplineCallerCodeHandlers(deps: AppDeps) {
+  const { scopeOf, audit, send, verify } = helplineCodeCalls(deps);
 
   const nothingToTell = (): ConflictError => new ConflictError('There is nothing a code would open here', HELPLINE_CODE_NOTHING_TO_TELL);
 
@@ -76,23 +100,6 @@ export function createHelplineCallerCodeHandlers(deps: AppDeps) {
     if (!(await memberDomain.memberExists(scopeTx.tx, pariwarId, memberId))) throw new NotFoundError('Member not found', 'member.not_found');
     if (dateOfDeath > cycleCalendar.istDateOf(deps.clock())) throw new BadRequestError('The date of death is after today', HELPLINE_CODE_DATE_IN_FUTURE);
     return { pariwarId, memberId, outlook: await claim.readPrefileOutlook(scopeTx.client, pariwarId, memberId, dateOfDeath) };
-  }
-
-  async function send(request: FastifyRequest, scopeTx: ScopeTx, purpose: HelplineCodePurpose, subject: string, locale: 'hi' | 'en'): Promise<HelplineCodeSendResponse> {
-    const outcome = await sendHelplineCode(deps, scopeTx, purpose, locale);
-    if (outcome.kind === 'sent') {
-      audit(request, 'helpline_claim.caller_code_sent', subject, outcome.otpHash);
-      return { sent: true, mobile_masked: outcome.mobileMasked };
-    }
-    audit(request, 'helpline_claim.caller_code_not_sent', subject, outcome.kind === 'failed' ? outcome.otpHash : null);
-    if (outcome.kind === 'failed') throw outcome.error;
-    return { sent: false, mobile_masked: null };
-  }
-
-  async function verify(request: FastifyRequest, scopeTx: ScopeTx, purpose: HelplineCodePurpose, subject: string, code: string): Promise<boolean> {
-    const { verified, otpHash } = await verifyHelplineCode(deps, scopeTx, purpose, code);
-    audit(request, verified ? 'helpline_claim.caller_code_accepted' : 'helpline_claim.caller_code_refused', subject, otpHash);
-    return verified;
   }
 
   return {

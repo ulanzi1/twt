@@ -34,8 +34,11 @@ import { assertAppealFlowLive, isAppealFlowLive } from './appeal-flow-live.js';
 import { decryptClaimContactField } from './claim-contact-crypto.js';
 import { readDeathDate } from './claim-death-date.js';
 import { consideredBankDateView } from './considered-bank-date-view.js';
+import { familySeenOf, translateAppealFamilyRefusal } from './claims.appeal-family.handlers.js';
 import { heldClaimsAuditContext } from './claims.appeal.handlers.js';
 import { actorDisplayOf, adminScope } from './claims.nominee-investigation.handlers.js';
+import { readFamilyMarksView, readRefusalView, readVisitView } from './appeal-refusal-view.js';
+import { readClaimsHiddenFromReader, withheldReasonOn } from './hidden-reader-notes.js';
 import { decryptLapseExceptionText, encryptLapseExceptionText } from './lapse-exception-crypto.js';
 import { decodeListCursor, encodeListCursor } from './list-cursor.js';
 import { toReadable } from './nominee-finding-crypto.js';
@@ -46,6 +49,8 @@ export const LAPSE_APPEAL_RATIONALE = "See the trustee's decision on the lapse."
 
 /** `lapse_exception.<reason>`. ⛔ Never the domain's detail text. Exhaustive: a new refusal must be given its status here. */
 export function translateLapseExceptionError(err: unknown): never {
+  // ⭐ Story 6.43 (DL12) — a final no waits until what the family sent has been opened.
+  translateAppealFamilyRefusal(err);
   if (err instanceof claim.LapseExceptionRefusedError) {
     const code = `lapse_exception.${err.reason}`;
     switch (err.reason) {
@@ -79,6 +84,7 @@ export function translateLapseExceptionError(err: unknown): never {
 
 const auditReason = (err: unknown): string => {
   if (err instanceof claim.LapseExceptionRefusedError) return err.reason;
+  if (err instanceof claim.AppealFamilyRefusedError) return `family_${err.reason}`;
   if (err instanceof AdminDisplayNameMissingError) return 'missing_display';
   if (err instanceof ServiceUnavailableError) return err.code === 'lapse_exception.number_unavailable' ? 'number_unavailable' : 'appeal_flow_not_live';
   return err instanceof Error ? err.name : 'unknown';
@@ -113,16 +119,17 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
   return {
     /** GET …/lapse-exceptions?list=waiting|decided — AC10. */
     async getList(request: FastifyRequest, reply: FastifyReply): Promise<LapseExceptionListResponse> {
-      const { scopeTx, pariwarId } = await trusteeScope(request);
+      const { scopeTx, actorId, pariwarId } = await trusteeScope(request);
       const q = request.query as LapseExceptionListQuery;
       const page = { after: decodeListCursor(q.cursor, 'lapse_exception.invalid_cursor'), ...(q.limit !== undefined ? { limit: q.limit } : {}) };
       void reply.header('cache-control', 'no-store');
       if (q.list === 'waiting') {
         const { items, next } = await claim.listWaitingLapseCases(scopeTx.tx, pariwarId, page);
+        const markOf = await readFamilyMarksView(request, scopeTx, pariwarId, items.map((c) => c.claimCaseId), actorId);
         return {
           waiting: items.map((c) => {
             // The list holds only checks that say lapsed; the domain's type carries the third value too.
-            return { claim_case_id: c.claimCaseId, way: c.way, lapse_outcome: c.lapseOutcome, waiting_since: c.waitingSince.toISOString() };
+            return { claim_case_id: c.claimCaseId, way: c.way, lapse_outcome: c.lapseOutcome, waiting_since: c.waitingSince.toISOString(), family_sent_at: markOf(c.claimCaseId).family_sent_at };
           }),
           decided: null,
           next_cursor: encodeListCursor(next),
@@ -151,7 +158,24 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
       const decisions = lapseCase === null ? [] : await claim.listLapseDecisionsOfClaim(db, pariwarId, claimCaseId);
       // A claim that never waited for a trustee has no page here: ⛔ a way to read any member's dates by claim id.
       if (lapseCase === null || (lapseCase.way === null && decisions.length === 0)) throw new NotFoundError('No case for a trustee on this claim', 'lapse_exception.not_found');
-      const hadAPart = (await claim.lapseCaseViewerStanding(db, pariwarId, lapseCase, actorId)) === 'had_a_part';
+      const standing = await claim.lapseCaseViewerStanding(db, pariwarId, lapseCase, actorId);
+      const hadAPart = standing === 'had_a_part';
+      // ⭐ Story 6.43 (DL22) — whoever may decide this case NOW sees the refusal under review; its note is a staff note, withheld like every other from a reader whose
+      // own ground visit here is pending.
+      const refusal =
+        lapseCase.way !== null && standing === 'may_decide'
+          ? await readRefusalView(
+              deps,
+              request,
+              scopeTx,
+              pariwarId,
+              claimCaseId,
+              withheldReasonOn(
+                await readClaimsHiddenFromReader(scopeTx.client, db, pariwarId, [claimCaseId], actorId, { label: 'lapse_case_own_visit_pending', log: request.log }),
+                claimCaseId,
+              ),
+            )
+          : null;
       const live = await isAppealFlowLive(scopeTx, pariwarId);
       const check = lapseCase.liveCheck;
 
@@ -234,6 +258,8 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
                 decided_at: lapseCase.counted.decidedAt.toISOString(),
               },
         decisions: views,
+        refusal,
+        inspector_visit: await readVisitView(request, scopeTx, pariwarId, claimCaseId),
       };
       void reply.header('cache-control', 'no-store');
       emitAuthAudit(deps, request, 'admin_claim.lapse_exception_read', {
@@ -335,6 +361,7 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
             actorId,
             actorDisplay,
             actor: 'trustee',
+            familySeen: familySeenOf(b.family_seen),
           });
           ok = true;
         } finally {

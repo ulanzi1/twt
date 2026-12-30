@@ -23,14 +23,14 @@
 // (the member_id) ONLY — NEVER any cleared PII. The response echoes NO cleared PII.
 
 import type { RtbfStatusResponse } from '@twt/contracts';
-import { ids, kyc, member as memberDomain } from '@twt/domain';
+import { encryption, ids, kyc, member as memberDomain } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { deleteIdentityDocumentsAfterErasure } from '../kyc-documents/erasure.js';
-import { deleteSuccessionPapersAfterErasure } from '../claims/succession-paper-erasure.js';
+import { deleteClaimPapersAfterErasure } from '../claims/claim-paper-erasure.js';
 import { deleteMemorialPhotosAfterErasure } from '../memorial/erasure.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import type { ScopeTx } from '../../types.js';
@@ -147,6 +147,7 @@ export function createRtbfHandlers(deps: AppDeps) {
       let identityDocuments: readonly kyc.DestroyedCopy[] = [];
       // Story 6.22c (AC12) — the papers brought to prove succession to this member, deleted AFTER COMMIT (below).
       let successionProofKeyCiphertexts: readonly string[] = [];
+      let appealPaperKeyCiphertexts: readonly string[] = [];
       try {
         const memberId = ids.memberId(memberIdStr);
         const pariwarId = ids.pariwarId(pariwarIdStr);
@@ -154,7 +155,7 @@ export function createRtbfHandlers(deps: AppDeps) {
 
         // Field-level anonymize every Tier-1 PII column (the inverse of data-export/assemble). Runs
         // under the scope tx; RETAINS mobile_blind_index (AC4) + all non-PII / history rows.
-        ({ memorialPhotoKeys, identityDocuments, successionProofKeyCiphertexts } = await memberDomain.anonymizeMember(scopeTx.tx, enc, { memberId, pariwarId }));
+        ({ memorialPhotoKeys, identityDocuments, successionProofKeyCiphertexts, appealPaperKeyCiphertexts } = await memberDomain.anonymizeMember(scopeTx.tx, enc, { memberId, pariwarId }));
 
         // The load-bearing transition. The frozen auditShape-only `.strict()` payload cannot carry
         // any cleared PII (R1). The projector appends the event + projects the state in the same tx.
@@ -210,7 +211,9 @@ export function createRtbfHandlers(deps: AppDeps) {
         if (ok) await deleteMemorialPhotosAfterErasure(deps, request.log, memorialPhotoKeys);
         // ⭐ Story 3.16 (DL7 (c)) — the identity photos' objects, only once COMMITTED; best-effort (the sweep retries).
         if (ok) await deleteIdentityDocumentsAfterErasure(deps, request.log, pariwarIdStr, identityDocuments);
-        if (ok) await deleteSuccessionPapersAfterErasure(deps, request.log, pariwarIdStr, successionProofKeyCiphertexts);
+        if (ok) await deleteClaimPapersAfterErasure(deps, request.log, pariwarIdStr, encryption.CLAIM_SUCCESSION_FIELD_CLASS, successionProofKeyCiphertexts);
+        // ⭐ Story 6.43 (AC15) — what a family sent with a review, a darkened paper's first file too while it still waits.
+        if (ok) await deleteClaimPapersAfterErasure(deps, request.log, pariwarIdStr, encryption.CLAIM_APPEAL_FAMILY_FIELD_CLASS, appealPaperKeyCiphertexts);
       }
     },
   };

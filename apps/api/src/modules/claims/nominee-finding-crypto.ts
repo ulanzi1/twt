@@ -10,7 +10,9 @@ import type { EncryptionDeps } from '../../context.js';
 
 export type NomineeFindingFieldClass =
   | typeof encryption.CLAIM_NOMINEE_INVESTIGATION_FIELD_CLASS
-  | typeof encryption.CLAIM_SUCCESSION_FIELD_CLASS;
+  | typeof encryption.CLAIM_SUCCESSION_FIELD_CLASS
+  // ⭐ Story 6.43 — what a family writes and sends with its review: the same seams, its own class.
+  | typeof encryption.CLAIM_APPEAL_FAMILY_FIELD_CLASS;
 
 export async function encryptFindingField(value: string, fieldClass: NomineeFindingFieldClass, pariwarId: string, deps: EncryptionDeps): Promise<string> {
   return encryption.serializeEnvelope(await encryption.encryptTier1(Buffer.from(value, 'utf-8'), { pariwarId, fieldClass }, deps.kms, deps.kekRef));

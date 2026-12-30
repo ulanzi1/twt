@@ -3,10 +3,10 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { member as memberDomain } from '@twt/domain';
+import { encryption, member as memberDomain } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { deleteSuccessionPapersAfterErasure } from '../../../src/modules/claims/succession-paper-erasure.js';
+import { deleteClaimPapersAfterErasure } from '../../../src/modules/claims/claim-paper-erasure.js';
 import { hasDatabase } from '../_setup.js';
 import { createNomineeFindingHarness, errCode, errOf, type Harness, type Json, type Staff, type World } from './_nominee-finding-world.js';
 
@@ -222,7 +222,7 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the succession routes (live DB)',
     expect([keys.length, mine().length]).toEqual([1, 1]);
     const errors: unknown[] = [];
     const log = { error: (o: unknown) => errors.push(o) } as never;
-    await deleteSuccessionPapersAfterErasure(h.deps, log, w.pariwarId, [memberDomain.ANONYMIZED_SENTINEL, ...keys]);
+    await deleteClaimPapersAfterErasure(h.deps, log, w.pariwarId, encryption.CLAIM_SUCCESSION_FIELD_CLASS, [memberDomain.ANONYMIZED_SENTINEL, ...keys]);
     expect(mine()).toEqual([]);
     expect(errors).toHaveLength(1); // the unreadable key is logged, and does ⛔ stop the next
   });

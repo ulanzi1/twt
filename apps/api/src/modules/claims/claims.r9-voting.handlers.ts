@@ -48,6 +48,7 @@ import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { closeClaimsAfterFinalStop, readFinallyApprovedElsewhereDtos } from './close-claims-of-paid-death.js';
 import { decryptR9VoteRationale, encryptR9VoteRationale } from './r9-vote-crypto.js';
+import { readFamilyMarksView } from './appeal-refusal-view.js';
 import { readClaimsHiddenFromReader, withheldReasonOf, withheldReasonOn } from './hidden-reader-notes.js';
 import {
   UNAVAILABLE_APPROVAL_WARNINGS,
@@ -391,6 +392,8 @@ export function createR9VotingHandlers(deps: AppDeps) {
         const elsewhere = (await readFinallyApprovedElsewhereDtos(tx.client, tx.tx, request.log, ctx.pariwarId, [claimCaseId]))(claimCaseId);
         // ⭐ Story 6.22c (AC9) — the one line about a finding against a nominee, under its own SAVEPOINT.
         const nomineeFinding = (await readNomineeFindingLines(tx.client, tx.tx, request.log, ctx.pariwarId, [claimCaseId]))(claimCaseId);
+        // ⭐ Story 6.43 (DL18, DL22) — was the claim's review won, and when did the family last send something? Under its own SAVEPOINT.
+        const mark = (await readFamilyMarksView(request, tx, ctx.pariwarId, [claimCaseId], ctx.actorId))(claimCaseId);
         let session: R9PanelResponse['session'] = null;
         let tally: R9PanelResponse['tally'] = null;
         const votes: R9PanelResponse['votes'] = [];
@@ -462,6 +465,7 @@ export function createR9VotingHandlers(deps: AppDeps) {
           finally_approved_elsewhere: elsewhere,
           fraud_flag: fraudFlagOf(claimCaseId),
           nominee_finding: nomineeFinding,
+          ...mark,
         };
       } finally {
         await closeScopeTx(tx, ok);

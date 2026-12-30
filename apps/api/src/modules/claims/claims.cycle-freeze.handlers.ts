@@ -62,6 +62,7 @@ import {
 } from './close-claims-of-paid-death.js';
 import { encryptOptionalTrusteeRationale } from './state-trustee-decision-crypto.js';
 import { decryptVerifierRationale } from './verifier-decision-crypto.js';
+import { readFamilyMarksView } from './appeal-refusal-view.js';
 import { readClaimsHiddenFromReader, withheldReasonOn } from './hidden-reader-notes.js';
 import {
   UNAVAILABLE_APPROVAL_WARNINGS,
@@ -420,6 +421,8 @@ export function createCycleFreezeHandlers(
         const fraudFlagOf = await readFraudFlagHistoryDtos(tx.client, tx.tx, request.log, ctx.pariwarId, allCases.map((c) => c.claimCaseId));
         // ⭐ Story 6.22c (AC9) — the one line about a finding against a nominee: ONE bulk statement under its own SAVEPOINT.
         const nomineeFindingOf = await readNomineeFindingLines(tx.client, tx.tx, request.log, ctx.pariwarId, allCases.map((c) => c.claimCaseId));
+        // ⭐ Story 6.43 (DL18, DL22) — was the claim's review won, and when did the family last send something? ONE bulk statement under its own SAVEPOINT.
+        const markOf = await readFamilyMarksView(request, tx, ctx.pariwarId, allCases.map((c) => c.claimCaseId), ctx.actorId);
         const warningsOf = (claimCaseId: string) => {
           const w = warnings?.byClaim.get(claimCaseId.toLowerCase());
           return w === undefined || ownVisitPending === null
@@ -466,6 +469,7 @@ export function createCycleFreezeHandlers(
             finally_approved_elsewhere: elsewhereOf(c.claimCaseId),
             fraud_flag: fraudFlagOf(c.claimCaseId),
             nominee_finding: nomineeFindingOf(c.claimCaseId),
+            ...markOf(c.claimCaseId),
           };
         };
         const ready_to_freeze = await Promise.all(pending.readyToFreeze.map(mapCase));

@@ -183,7 +183,7 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page over HTTP (live D
     expect(h.td.auditSink.events.slice(before).filter((e) => e.actorId === pa.userId && e.type !== 'scope.change')).toEqual([]);
     expect(page).toMatchObject({ part: 'others', appeal_flow_live: true, may_read_decisions: true, next_cursor: null });
     expect((await cases(da, w, 'others')).may_read_decisions).toBe(false);
-    expect(page.items).toEqual([{ claim_case_id: w.claimCaseId, stage: '1', next_step: 'review', panel: null, stage_entered_at: expect.any(String), sla_days: 14, late: false }]);
+    expect(page.items).toEqual([{ claim_case_id: w.claimCaseId, stage: '1', next_step: 'review', panel: null, stage_entered_at: expect.any(String), sla_days: 14, late: false, family_sent_at: null }]);
     for (const bad of ['zzz', Buffer.from('2026-02-30 00:00:00+00|' + randomUUID()).toString('base64url')]) {
       expect(errCode(await h.get(pa, casesUrl(w, 'others', `&cursor=${bad}`)))).toBe('appeal.invalid_cursor');
     }
@@ -280,9 +280,13 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page over HTTP (live D
             appealRationaleCiphertext: await encryptAppealDecisionRationale('ZZ-TRUSTEE', w.pariwarId, h.deps.encryption), actorId: trustee.userId, actorDisplay: 'ZZ-TRUSTEE-NAME', actor: 'trustee',
           }),
         );
-        const after = await openCase(pa, w);
-        expect(after, decision).toMatchObject({ trustee_decides: false, trustee_decided: true, facts: null, next_step: null });
+        const after = await openCase(await h.staff(w, ['district_admin']), w);
+        expect(after, decision).toMatchObject({ trustee_decides: false, trustee_decided: true, facts: null, trustee_answer: null, inspector_visit: null, next_step: null });
         expect(JSON.stringify(after)).not.toMatch(/ZZ-/);
+        // ⭐ Amended by Story 6.43 (DL22; `2026-12-30-735`) for ONE reader: somebody who may VOTE on the claim now is shown the whole answer. Refused for good: nobody votes.
+        const voter = await openCase(pa, w);
+        expect(voter, decision).toMatchObject({ trustee_decided: true, facts: null, next_step: null });
+        expect(voter.trustee_answer?.answer.decision ?? null, decision).toBe(decision === 'refused' ? null : decision);
         const names = (await h.get(pa, `${p(w)}/claims/appeal/reviewers`)).json() as AppealReviewersResponse;
         expect(names.reviewers).toEqual([]);
         const decided = (await h.get(pa, `${p(w)}/claims/appeal/decisions-by-reviewer?reviewerActorId=${trustee.userId}`)).json() as AppealDecisionsByReviewerResponse;
@@ -299,8 +303,9 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page over HTTP (live D
          SELECT $1::uuid, 'claim.lapse_exception_decided', '{"from_state":"reversed","to_state":"reversed"}', max(event_version) + 1, $2::uuid FROM events_log WHERE stream_id = $1::uuid`,
         [w.claimCaseId, w.pariwarId],
       );
+      // ⭐ Amended by Story 6.43 (DL22, AC16): after a won review the page shows the refusal the review was ABOUT; it used to show none.
       const won = await openCase(pa, w);
-      expect(won).toMatchObject({ trustee_decided: false, facts: { refusal: null, decisions: [{ stage: '1', decision: 'reversed', disposition_category: 'procedural_correction', note: 'ZZ-S1-NOTE' }] } });
+      expect(won).toMatchObject({ trustee_decided: false, facts: { refusal: { office: 'district_admin', note: 'ZZ-DA-NOTE' }, decisions: [{ stage: '1', decision: 'reversed', disposition_category: 'procedural_correction', note: 'ZZ-S1-NOTE' }] } });
       expect(((await h.get(pa, `${p(w)}/claims/appeal/reviewers`)).json() as AppealReviewersResponse).reviewers.map((r) => r.actor_id)).toEqual([da2.userId]);
     });
   });
@@ -407,7 +412,8 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page over HTTP (live D
     expect(await idsOf(da, w)).toEqual({ mine: [w.claimCaseId], others: [] });
     const seen = await openCase(da, w);
     expect(seen).toMatchObject({ appeal_flow_live: false, next_step: 'review', facts: { refusal: { note: 'ZZ-DA-NOTE' } } });
-    expect(Object.entries(seen.viewer).filter(([k, v]) => k.startsWith('may_') && v === true)).toEqual([]);
+    // ⭐ Story 6.43 — ⛔ a decision: a family may bring a paper while appeals are switched off, as it may ask.
+    expect(Object.entries(seen.viewer).filter(([k, v]) => k.startsWith('may_') && v === true)).toEqual([['may_see_paper_form', true]]);
     expect(seen.viewer.for_you).toBe(true);
     for (const [who, path, body] of [
       [da, 'stage1', { decision: 'advance', rationale: 'x' }],

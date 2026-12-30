@@ -226,7 +226,6 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
       held: false,
       finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
       nominee_finding: 'none',
-      after_won_appeal: false, family_sent_at: null, // Story 6.43
       fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null }, // Story 6.22f (DL4)
     };
     expect(PariwarClosureQueueItemDto.safeParse(item).success).toBe(false);
@@ -334,6 +333,7 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
       name_difference_reasons: [],
       finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
       nominee_finding: 'none',
+      after_won_appeal: false, family_sent_at: null, // Story 6.43
       fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null }, // Story 6.22f (DL4)
     };
     expect(R9PanelResponse.safeParse(base).success).toBe(false);

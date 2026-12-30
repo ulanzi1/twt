@@ -147,11 +147,14 @@ async function openAppealOf(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId):
   return anchor;
 }
 
-/** Every check of an add that needs ⛔ lock, in the writer's order. A `replayed` answer needs nothing more. */
-async function checkAdd(db: Db, table: 'text' | 'paper', input: AddBase & { readonly channel: string }, id: string): Promise<AddedToAppeal | ClaimAppealRow> {
+type AddTarget = Pick<AddBase, 'pariwarId' | 'claimCaseId'> & { readonly channel: string };
+
+/** Every check of an add, in the header's order. A `replayed` answer needs nothing more. `mayAdd` — the staff's own check, once the review is known to be open. */
+async function checkAdd(db: Db, table: 'text' | 'paper', input: AddTarget, id: string, mayAdd: () => Promise<void> = async () => {}): Promise<AddedToAppeal | ClaimAppealRow> {
   const replay = await replayOf(db, table, input.pariwarId, id, input.claimCaseId, input.channel);
   if (replay !== null) return replay;
   const anchor = await openAppealOf(db, input.pariwarId, input.claimCaseId);
+  await mayAdd();
   if ((await countOf(db, table, input.pariwarId, anchor.appealId, input.channel)) >= APPEAL_FAMILY_MAX_PER_CHANNEL) {
     throw refuser(input.claimCaseId)('full', 'the limit of this channel is reached');
   }
@@ -163,11 +166,23 @@ async function checkAdd(db: Db, table: 'text' | 'paper', input: AddBase & { read
  * (AC3). `null`: go on. The writer asks again under its locks.
  */
 export async function precheckAppealStatement(db: Db, input: Pick<AddAppealStatementInput, 'pariwarId' | 'claimCaseId' | 'statementId' | 'channel'>): Promise<AddedToAppeal | null> {
-  const found = await checkAdd(db, 'text', { ...input, actorId: '', actorDisplay: null }, input.statementId);
+  const found = await checkAdd(db, 'text', input, input.statementId);
   return 'replayed' in found ? found : null;
 }
 
-/** The locks, the claim, and {@link checkAdd} under them. `beforeLimit` runs between "open" and the row: the staff's own check. */
+/** The same for a paper, BEFORE its file is read (Trap 7): ⛔ ten megabytes for a review that has ended, or from somebody who may ⛔ take it. */
+export async function precheckAppealPaper(
+  db: Db,
+  input: Pick<AddAppealPaperInput, 'pariwarId' | 'paperId' | 'channel' | 'actorId'> & { readonly claim: FamilyClaim },
+): Promise<AddedToAppeal | null> {
+  const target = { pariwarId: input.pariwarId, claimCaseId: input.claim.claimCaseId, channel: input.channel };
+  const found = await checkAdd(db, 'paper', target, input.paperId, async () => {
+    if (input.channel === 'staff') await assertPaperReceiver(db, input.pariwarId, input.claim, input.actorId);
+  });
+  return 'replayed' in found ? found : null;
+}
+
+/** The locks, the claim, {@link checkAdd} under them, and the row. */
 async function lockedAdd<T extends 'text' | 'paper'>(
   client: pg.PoolClient,
   table: T,
@@ -181,11 +196,7 @@ async function lockedAdd<T extends 'text' | 'paper'>(
   const db = bindScopedDb(client);
   const claimRow = await lockClaimCase(db, input.pariwarId, input.claimCaseId);
   if (!claimRow) throw refuse('claim_not_found', 'no such claim in this Pariwar');
-  const replay = await replayOf(db, table, input.pariwarId, id, input.claimCaseId, input.channel);
-  if (replay !== null) return replay;
-  await openAppealOf(db, input.pariwarId, input.claimCaseId);
-  await mayAdd(db, claimRow);
-  const anchor = await checkAdd(db, table, input, id);
+  const anchor = await checkAdd(db, table, input, id, () => mayAdd(db, claimRow));
   if ('replayed' in anchor) return anchor;
   // A savepoint: an id another Pariwar used is hidden by RLS above, and the failed insert must ⛔ take the caller's transaction with it (Trap 6).
   await client.query('SAVEPOINT appeal_family_add');

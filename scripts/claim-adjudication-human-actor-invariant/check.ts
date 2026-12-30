@@ -145,7 +145,9 @@ const COVERAGE_SET: readonly CoverageEntry[] = [
     file: 'apps/api/src/modules/claims/claims.appeal.routes.ts',
     pathSubstrings: ['admin/claims/:claimCaseId/appeal', 'appeal/cases', 'appeal/reviewers', 'appeal/decisions-by-reviewer'],
     owner: 'Story 6.16',
-    expectedMethods: ['get', 'get', 'get', 'get', 'get', 'post', 'post', 'post', 'post', 'post', 'post', 'post'],
+    // ⭐ Story 6.43 — and what a FAMILY sends with its review, under `…/appeal/family`: 4 reads (who takes a paper in, everything sent, one paper, one page of it) and
+    // 4 writes (the helpline's code and its words, a paper taken in by hand, a darkening). The app's own two stay out, as the member's filing does.
+    expectedMethods: [...Array<'get'>(9).fill('get'), ...Array<'post'>(11).fill('post')],
   },
   {
     // Story 6.18 — the nominee NAME CHECK read + write (one GET + one POST on the same path).

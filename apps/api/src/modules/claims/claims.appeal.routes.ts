@@ -12,6 +12,7 @@
 //   · GET  …/admin/claims/appeal/cases                                    → ⭐ Story 6.16a: the two lists
 //   · GET  …/admin/claims/appeal/reviewers                                → ⭐ Story 6.16a: who has decided a step here
 //   · GET  …/admin/claims/:claimCaseId/appeal/stage2/eligible             → ⭐ Story 6.16a: who may sit on the panel
+//   · …/member/claims/:claimCaseId/appeal/{words,papers} and …/admin/claims/:claimCaseId/appeal/family/*  → ⭐ Story 6.43: what a family writes and sends with its review
 //
 // The route IS the security control (AC10): every ADMIN stage-adjudication route requires an authenticated
 // HUMAN admin session + the appeal WRITE key + tenant match — fail-closed, audited, and covered by the
@@ -31,9 +32,18 @@ import {
   AppealDecisionsByReviewerQuery,
   AppealDecisionsByReviewerResponse,
   AppealEligiblePanelResponse,
+  AppealFamilyAddedResponse,
+  AppealFamilyPaperLinkResponse,
+  AppealFamilyPaperPageResponse,
+  AppealFamilyResponse,
   AppealPanelFinalizeResponse,
   AppealPanelSessionResponse,
   AppealPanelVoteResponse,
+  AppealPaperDarkenRequest,
+  AppealPaperDarkenResponse,
+  AppealPaperReceiversResponse,
+  AppealPaperUploadQuery,
+  APPEAL_PAPER_MAX_PAGES,
   AppealReviewersResponse,
   AppealStage1ReviewRequest,
   AppealStage2CancelRequest,
@@ -42,9 +52,14 @@ import {
   AppealStage2VoteRequest,
   AppealStage3DecideRequest,
   HelplineAppealClaimsResponse,
+  HelplineAppealWordsCodeRequest,
+  HelplineAppealWordsRequest,
+  HelplineAppealWordsResponse,
+  HelplineCodeSendResponse,
   InitiateAppealRequest,
   InitiateAppealResponse,
   MemberAppealStatusResponse,
+  MemberAppealWordsRequest,
 } from '@twt/contracts';
 import { claim, ids, member as memberDomain, type rbac } from '@twt/domain';
 import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from 'fastify';
@@ -54,11 +69,14 @@ import { z } from 'zod';
 import type { AppDeps } from '../../context.js';
 import { UnauthorizedError } from '../../http-errors.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
+import { perMemberKey, type RouteRateLimit } from '../../plugins/rate-limit/index.js';
+import { helplineCodeSendThrottle, helplineCodeVerifyThrottle } from '../auth/member/otp-rate-limit.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { requireMemberSession } from '../auth/shared/member-session-guard.js';
 import { requireAnyPermissionHook, requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
 import { APPEAL_FINAL_KEY, APPEAL_REVIEW_KEY, APPEAL_VOTE_KEY, createAppealHandlers } from './claims.appeal.handlers.js';
+import { createAppealFamilyHandlers } from './claims.appeal-family.handlers.js';
 import { resolveQueueScopeStash } from './claims.nominee-name-check.routes.js';
 
 const TAG = 'appeal';
@@ -69,6 +87,8 @@ const CLAIM_FILE_KEY = 'claim.file';
 const ClaimParam = z.object({ pariwarId: z.string().uuid(), claimCaseId: z.string().uuid() }).strict();
 const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
 const MemberClaimParam = z.object({ claimCaseId: z.string().uuid() }).strict();
+const PaperParam = z.object({ pariwarId: z.string().uuid(), claimCaseId: z.string().uuid(), paperId: z.string().uuid() }).strict();
+const PaperPageParam = PaperParam.extend({ page: z.coerce.number().int().min(1).max(APPEAL_PAPER_MAX_PAGES) }).strict();
 const MemberParam = z.object({ pariwarId: z.string().uuid(), memberId: z.string().uuid() }).strict();
 
 /**
@@ -230,5 +250,79 @@ export function registerAppealRoutes(app: FastifyInstance, deps: AppDeps): void 
     '/api/v1/p/:pariwarId/admin/claims/appeal/decisions-by-reviewer',
     { schema: { params: PariwarParam, querystring: AppealDecisionsByReviewerQuery, response: { 200: AppealDecisionsByReviewerResponse }, tags: [TAG] }, preHandler: [adminSession, scope, requireAppealVote] },
     h.getDecisionsByReviewer,
+  );
+
+  // ── ⭐ Story 6.43 — what a FAMILY writes and sends with its review ─────────────────────────────────────────────────────────────────────────
+  const f = createAppealFamilyHandlers(deps);
+  const added = { 200: AppealFamilyAddedResponse, 201: AppealFamilyAddedResponse };
+
+  // The app: the claimant's own acts, ⛔ adjudication. The limit is per ACCOUNT: without `preHandler` the session is not known yet and the key falls back to the address.
+  const memberWrite: RouteRateLimit = { max: deps.config.writeRateMax, timeWindow: '1 minute', keyGenerator: perMemberKey, hook: 'preHandler' };
+  r.post(
+    '/api/v1/member/claims/:claimCaseId/appeal/words',
+    { schema: { params: MemberClaimParam, body: MemberAppealWordsRequest, response: added, tags: [TAG] }, config: { rateLimit: memberWrite }, preHandler: [memberSession] },
+    f.postMemberWords,
+  );
+  r.post(
+    '/api/v1/member/claims/:claimCaseId/appeal/papers',
+    { schema: { params: MemberClaimParam, querystring: AppealPaperUploadQuery, response: added, tags: [TAG], consumes: ['multipart/form-data'] }, config: { rateLimit: memberWrite }, preHandler: [memberSession] },
+    f.postMemberPaper,
+  );
+
+  // The helpline: `claim.file`, with 6.41's own limits on codes.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/family/words/code',
+    { schema: { params: ClaimParam, body: HelplineAppealWordsCodeRequest, response: { 200: HelplineCodeSendResponse }, tags: [TAG] }, preHandler: [adminSession, scope, requireClaimFile, helplineCodeSendThrottle(deps)] },
+    f.postWordsCode,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/family/words',
+    {
+      schema: { params: ClaimParam, body: HelplineAppealWordsRequest, response: { 200: HelplineAppealWordsResponse, 201: HelplineAppealWordsResponse }, tags: [TAG] },
+      preHandler: [adminSession, scope, requireClaimFile, helplineCodeVerifyThrottle(deps)],
+    },
+    f.postHelplineWords,
+  );
+
+  // A paper by hand. ⚠ The review key first: a caller with neither is refused and logged under it (Trap 2).
+  const requireReceiversRead = requireAnyPermissionHook(deps, [
+    { key: APPEAL_REVIEW_KEY, opts: { dimension: 'district', resolveValue: districtFromStash } },
+    { key: CLAIM_FILE_KEY, opts: { dimension: 'pariwar' } },
+  ]);
+  r.get(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/family/receivers',
+    { schema: { params: ClaimParam, response: { 200: AppealPaperReceiversResponse }, tags: [TAG] }, preHandler: [adminSession, scope, resolveDistrict, requireReceiversRead] },
+    f.getReceivers,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/family/papers',
+    { schema: { params: ClaimParam, querystring: AppealPaperUploadQuery, response: added, tags: [TAG], consumes: ['multipart/form-data'] }, preHandler: [adminSession, scope, resolveDistrict, requireAppealReview] },
+    f.postStaffPaper,
+  );
+
+  // Reading. ⚠ The keys only ADMIT (F4): whether THIS person may open it is `familyAccess`, in the handler.
+  const requireFamilyRead = requireAnyPermissionHook(deps, [
+    { key: APPEAL_REVIEW_KEY, opts: { dimension: 'district', resolveValue: districtFromStash } },
+    ...[APPEAL_VOTE_KEY, APPEAL_FINAL_KEY, 'cycle.freeze', 'claim.r9_vote', 'claim.decide_lapse_exception'].map((key) => ({ key, opts: { dimension: 'pariwar' as const } })),
+  ]);
+  r.get(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/family',
+    { schema: { params: ClaimParam, response: { 200: AppealFamilyResponse }, tags: [TAG] }, preHandler: [adminSession, scope, resolveDistrict, requireFamilyRead] },
+    f.getFamily,
+  );
+  r.get(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/family/papers/:paperId',
+    { schema: { params: PaperParam, response: { 200: AppealFamilyPaperLinkResponse }, tags: [TAG] }, preHandler: [adminSession, scope, resolveDistrict, requireFamilyRead] },
+    f.getPaper,
+  );
+  r.get(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/family/papers/:paperId/pages/:page',
+    { schema: { params: PaperPageParam, response: { 200: AppealFamilyPaperPageResponse }, tags: [TAG] }, preHandler: [adminSession, scope, resolveDistrict, requireFamilyRead] },
+    f.getPaperPage,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/family/papers/:paperId/darken',
+    { schema: { params: PaperParam, body: AppealPaperDarkenRequest, response: { 200: AppealPaperDarkenResponse }, tags: [TAG] }, preHandler: [adminSession, scope, resolveDistrict, requireFamilyRead] },
+    f.postDarken,
   );
 }

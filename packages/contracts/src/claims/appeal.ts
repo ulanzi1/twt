@@ -453,8 +453,8 @@ export const AppealNextStep = z.enum(['review', 'open_panel', 'vote', 'close_vot
 export type AppealNextStep = z.output<typeof AppealNextStep>;
 
 /**
- * What THIS reader may do on the case now — the server's answer, which the page draws and ⛔ works out again (DL3). Every `may_*` is `false` while appeals are
- * switched off in the Pariwar (DL13); `for_you` is ⛔ changed by the switch: it says whose turn it is.
+ * What THIS reader may do on the case now — the server's answer, which the page draws and ⛔ works out again (DL3). Every `may_*` that decides
+ * something is `false` while appeals are switched off in the Pariwar (DL13; ⛔ `may_see_paper_form`, which decides nothing); `for_you` is ⛔ changed by the switch: it says whose turn it is.
  */
 export const AppealCaseViewer = z
   .object({

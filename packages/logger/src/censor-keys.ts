@@ -154,6 +154,7 @@ export const CENSOR_STORED_FORM_STEMS: readonly string[] = [
   'details', // `registration_drafts.details_ciphertext` (Story 13.9)
   'workplace', // `registration_drafts.workplace_ciphertext` (Story 13.9)
   'nominees', // `registration_drafts.nominees_ciphertext` (Story 13.9)
+  'attempt', // `survey_responses.attempt_hash` (Story 7.22: the fingerprint of the key a vote was cast with)
 ];
 
 /** Suffixes of a stored (encrypted / hashed / indexed) form — normalised (`_blind_index` → `blindindex`). */
@@ -193,4 +194,5 @@ export const CENSOR_DERIVATION_EXCEPTIONS: readonly CensorDerivationException[] 
   { column: 'details_ciphertext', kind: 'stored-form-only', reason: 'bare `details` is generic (registration_drafts)' },
   { column: 'workplace_ciphertext', kind: 'stored-form-only', reason: 'bare `workplace` is a Tier-3 word in ordinary log fields (registration_drafts)' },
   { column: 'nominees_ciphertext', kind: 'stored-form-only', reason: 'bare `nominees` is a count in ordinary log fields (registration_drafts)' },
+  { column: 'attempt_hash', kind: 'stored-form-only', reason: 'bare `attempt` is a retry counter in ordinary log fields (survey_responses)' },
 ];

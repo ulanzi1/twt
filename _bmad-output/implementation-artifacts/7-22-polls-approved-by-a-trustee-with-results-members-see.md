@@ -4,7 +4,7 @@ baseline_commit: c329403c9
 
 # Story 7.22: Polls on the Trust's choices, approved by a trustee, with results members can see `[GOVERNANCE / SURFACE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 7.22 at c329403c9 (= origin/main, fetched), worktree .claude/worktrees/7-22-polls,
@@ -170,9 +170,9 @@ the fee or not. I see what others chose, and two trustees decide and tell me why
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0: before code**
+- [x] **Task 0: before code**
   - [x] 0.1 DL1 to DL10 answered and recorded as `2026-12-30-730`, committed alone. If BigDev changes any Hindi, put a dated line there and change the table here. It amends 10.15's LBD-5 (the end date), LBD-7 (state) and AC 4 to 8 by name.
-  - [ ] 0.2 `git fetch`; read the NUMBERS again; `pnpm install`. If 6.41 has landed, rebase first: it also changes `client.ts`, `hooks.ts`, `audit-sink.ts` and `deps.ts`.
+  - [x] 0.2 `git fetch`; read the NUMBERS again; `pnpm install`. If 6.41 has landed, rebase first: it also changes `client.ts`, `hooks.ts`, `audit-sink.ts` and `deps.ts`.
 - [ ] **Task 1: the database (AC 2, 3, 6, 8, 9)** - one hand-written migration with its `_journal.json` entry; no `db:generate`; `0109` is not edited
   - [ ] 1.1 `surveys`: the columns under "The tables", and `UNIQUE (survey_id, pariwar_id)`: the foreign key of 1.3 cannot be created without it (tried). Fill `writer_actor_ids` with the creator on existing rows. ⛔ No new value in the `survey_status` enum: a poll that waits is a `draft` with `submitted_at` set.
   - [ ] 1.2 `survey_responses.option_ids uuid[]` (nullable: older rows), and an index on `(pariwar_id, survey_id) INCLUDE (option_ids)`. The existing `survey_responses_pariwar_survey_idx` covers the same two columns: drop it.

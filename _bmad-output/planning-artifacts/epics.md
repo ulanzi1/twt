@@ -5466,6 +5466,7 @@ So that nobody compares thousands of lines by hand because a clock ran out.
 
 > Added 2026-12-30 by Decision `2026-12-30-739` (its dated line; row 7-28; split from Story 7.26). To be built now: it protects lists made by hand too, and does not wait for the Windows app. ⚠ Not at the same time as row 7-27 (same function).
 > The full acceptance criteria are written by its own create-story, from Story 7.26's AC7, Task 1, F3 to F6 and the two approved sentences for the new doubt.
+> ⭐ 2026-12-30: story file created; its three small build decisions are answered, all as proposed (v1.1).
 > Some banks print a payment's number above its line, others below it. A list made with the wrong side gives nearly every such payment its neighbour's number, and today's check accepts it.
 
 As a member of the Trust's staff,

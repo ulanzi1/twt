@@ -133,7 +133,7 @@ Written for the answers of `-739`. AC1, AC2, AC3, AC8 and AC9 are met on the Win
 - More than 5,000: no list, and the words of the add-a-list page. None in the days: it says so, and that staff say it on the statement's page.
 - "Copy the list" (it says so if that fails), "Save as a CSV file", "Start again".
 
-**AC7 - ⛔ MOVED to row `7-28`. The system's check sees a wrong side (DL4).** `checkListAgainstFile`:
+**AC7 - ⛔ MOVED to row `7-28` (its story's AC1 is the rule in force: part (a) below was tried and dropped; the counting function is `paymentsWithoutNumber`). The system's check sees a wrong side (DL4).** `checkListAgainstFile`:
 - For each paired deposit whose own line does not print its number, note whether the number is printed above or below it. A number is "printed" on a side also when it is broken over the side and the payment's own line.
 - **One doubt `number_other_side`, `line: null`, `date` the first deposit's** (the field is required; no word shows it), when (a) numbers were taken from both sides, a number printed on both counting for neither; or (b) all were taken from one side, and that side leaves more payments of the file with a channel and no number than the other side does (F5; money out counts).
 - One function counts for this and for AC5's second question.

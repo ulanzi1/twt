@@ -8,7 +8,9 @@ Status: ready-for-dev
 
 **Answered by BigDev on 2026-12-30 (`-739`):** DL1 to DL13 and all staff words. No question for the Panel.
 
-⛔ **THE APP IS NOT BUILT NOW.** BigDev (DL12): *"It will be developed later separately on WIndows Machine"*. Tasks 0.4, 2.2, 2.3, 4, 5, 6 and the program's part of 7 wait for that. **Tasks 1, 2.1 and 3** are plain code of our packages and can be built and landed on this Mac before it.
+⛔ **THE APP IS NOT BUILT NOW.** BigDev (DL12): *"It will be developed later separately on WIndows Machine"*. Tasks 0.4, 2.2, 2.3, 4, 5, 6 and the program's part of 7 wait for that. **Tasks 2.1 and 3** are plain code of our packages and can be built and landed on this Mac before it.
+
+⛔ **AC7 and Task 1 (the new doubt, DL4) MOVED to row `7-28`,** built now. They stay below as the source for its create-story; ⛔ do not build them here.
 
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 7.26 at ba93288ce (= origin/main, fetched), worktree .claude/worktrees/7-26-statement-list-program,
@@ -131,7 +133,7 @@ Written for the answers of `-739`. AC1, AC2, AC3, AC8 and AC9 are met on the Win
 - More than 5,000: no list, and the words of the add-a-list page. None in the days: it says so, and that staff say it on the statement's page.
 - "Copy the list" (it says so if that fails), "Save as a CSV file", "Start again".
 
-**AC7 - The system's check sees a wrong side (DL4).** `checkListAgainstFile`:
+**AC7 - ⛔ MOVED to row `7-28`. The system's check sees a wrong side (DL4).** `checkListAgainstFile`:
 - For each paired deposit whose own line does not print its number, note whether the number is printed above or below it. A number is "printed" on a side also when it is broken over the side and the payment's own line.
 - **One doubt `number_other_side`, `line: null`, `date` the first deposit's** (the field is required; no word shows it), when (a) numbers were taken from both sides, a number printed on both counting for neither; or (b) all were taken from one side, and that side leaves more payments of the file with a channel and no number than the other side does (F5; money out counts).
 - One function counts for this and for AC5's second question.
@@ -181,11 +183,11 @@ Written for the answers of `-739`. AC1, AC2, AC3, AC8 and AC9 are met on the Win
   - [x] 0.2 DL1 to DL10 and the words: `-739`. Commit that entry alone, before any code.
   - [x] 0.3 DL11 to DL13 and the words marked NEW: `-739` items 9 and 10.
   - [ ] 0.4 ⚠ **On the Windows machine, before Tasks 4 and 5:** an empty app with its installer, started once on ONE real office computer. If Windows or its virus scanner stops it, tell BigDev before more is built.
-- [ ] **Task 1 - The server's check first** (AC7). It is worth having without the program
-  - [ ] 1.1 A failing test: a made-up PDF with its text above, a list made with the text below, nothing entered: `agrees` with no doubt today.
-  - [ ] 1.2 `withNear` also hands on the text above and below (⛔ `near` unchanged); the counting function; the doubt.
-  - [ ] 1.3 The code in `TRANSCRIPTION_DOUBTS` (domain), `LIST_DOUBTS` (contracts), the staff words, the new field `numbers_other_side`, `statement-lists.handlers.ts` (`getList`; the sender's view needs nothing), and `CheckList.tsx`. ⛔ Not through its table of words for a line. `reconciliation.test.ts` pins the two lists of codes together. No migration: `doubts` is `jsonb` with no list of codes. Check `openapi/v1.yaml`.
-  - [ ] 1.4 The mirrored case (text below, list from above); numbers from both sides; a right list with one odd line; a CSV; the checker's page with this doubt alone; the 5,000-line case of `work.test.ts` still in time.
+- **Task 1 - ⛔ MOVED to row `7-28`: the server's check first** (AC7). When this story starts, 7-28 has landed: take its counting function for AC5's second question
+  - 1.1 A failing test: a made-up PDF with its text above, a list made with the text below, nothing entered: `agrees` with no doubt today.
+  - 1.2 `withNear` also hands on the text above and below (⛔ `near` unchanged); the counting function; the doubt.
+  - 1.3 The code in `TRANSCRIPTION_DOUBTS` (domain), `LIST_DOUBTS` (contracts), the staff words, the new field `numbers_other_side`, `statement-lists.handlers.ts` (`getList`; the sender's view needs nothing), and `CheckList.tsx`. ⛔ Not through its table of words for a line. `reconciliation.test.ts` pins the two lists of codes together. No migration: `doubts` is `jsonb` with no list of codes. Check `openapi/v1.yaml`.
+  - 1.4 The mirrored case (text below, list from above); numbers from both sides; a right list with one odd line; a CSV; the checker's page with this doubt alone; the 5,000-line case of `work.test.ts` still in time.
 - [ ] **Task 2 - The reader without the server around it** (AC2; F8)
   - [ ] 2.1 `UUID_REGEX` to a file of its own in `packages/domain/src/`, given on by `db.ts` as before (11 files name it: none changes).
   - [ ] 2.2 The app's build (esbuild): `@twt/domain` is replaced by a small file of the app that gives `bankStatement` and `contribution` from their own files. ⛔ No other change to the package's imports, ⛔ to `open-file.worker.mjs`. It is bundled by itself beside the main file, with the PDF library's `pdf.worker.mjs`.
@@ -236,7 +238,7 @@ Written for the answers of `-739`. AC1, AC2, AC3, AC8 and AC9 are met on the Win
 - `open-file.worker.mjs` runs without a TypeScript loader and without the server's environment.
 - `OpenFile.tsx` is not touched: staff copy the password there and paste it into the program.
 
-**Other rows:** `7-27` (the check's two seconds) changes `check-list.ts` and its caller: ⛔ at the same time as Task 1. `7-18` may change `settlement-read.ts` and what a statement covers: no clash seen. `7-22`, `6-43`, `13-9a`: 7.22 changes `openapi/v1.yaml` (looked up 2026-12-30: no other shared file); 6.43 will.
+**Other rows:** `7-27` (the check's two seconds) changes `check-list.ts` and its caller: ⛔ at the same time as `7-28` (once Task 1 here). `7-18` may change `settlement-read.ts` and what a statement covers: no clash seen. `7-22`, `6-43`, `13-9a`: 7.22 changes `openapi/v1.yaml` (looked up 2026-12-30: no other shared file); 6.43 will.
 
 ### Libraries
 **New, pinned exactly:** `electron` 45.8.3 and `electron-builder` 26.18.0 (npm, 2026-12-30; both MIT), `@electron/fuses`: build tools of the new app only. Look the versions up again at the start. The reader's own libraries do not change.
@@ -272,3 +274,4 @@ The admin site's address (`infra/dokploy/compose.yaml` sends only `/admin` to it
 | 2026-12-30 | 1.0 | Created. DL1 to DL8 and the words proposed. Found: a list made with the wrong side passes 7.17's check (F3). Not validated |
 | 2026-12-30 | 1.1 | Validated, 9 must-fix and 12 smaller applied: the `legacy` PDF build; a third answer and a second look at the side question; what DL4's doubt misses (F5a); the second person must see it; the care line and rule 2 forbade the page; limits a page can keep; `prove.ts` split; the policy put in at build; the admin address |
 | 2026-12-30 | 1.2 | BigDev's answers (`-739`): a Windows app on each office computer, copied by BigDev, no version shown; DL2 to DL8 and the words as proposed. AC1 to AC3, AC8, AC10, tasks, traps and files rewritten; the page of v1.1 is gone. DL11 and DL13 as proposed; DL12: the app is developed later, separately, on a Windows machine; Tasks 1, 2.1 and 3 do not wait for it |
+| 2026-12-30 | 1.3 | AC7 and Task 1 moved to row `7-28`, to be built now (dated line in `-739`) |

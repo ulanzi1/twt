@@ -5462,6 +5462,30 @@ So that nobody compares thousands of lines by hand because a clock ran out.
 **Given** a check that still runs out of time
 **Then** staff are told that reason, and not that the file does not prove the list
 
+### Story 7.28: The Check Warns When Payment Numbers May Stand on the Wrong Payments `[CORRECTIVE]`
+
+> Added 2026-12-30 by Decision `2026-12-30-739` (its dated line; row 7-28; split from Story 7.26). To be built now: it protects lists made by hand too, and does not wait for the Windows app. ⚠ Not at the same time as row 7-27 (same function).
+> The full acceptance criteria are written by its own create-story, from Story 7.26's AC7, Task 1, F3 to F6 and the two approved sentences for the new doubt.
+> Some banks print a payment's number above its line, others below it. A list made with the wrong side gives nearly every such payment its neighbour's number, and today's check accepts it.
+
+As a member of the Trust's staff,
+I want the system to warn when the numbers of a list may all stand on a neighbour's payment,
+So that a member who paid is not shown as unpaid because a list was made with the wrong side.
+
+**Acceptance Criteria:**
+
+**Given** a list whose dates and amounts agree, made with the text on the wrong side, and a file that shows a sign of it
+**When** staff send it
+**Then** the system does not accept it by itself: it says that many numbers may stand on the wrong payment, and a second person can be asked
+
+**Given** such a list was sent to a second person
+**When** they open it
+**Then** they read the same warning first, and see every line
+
+**Given** a right list of any of the sample files
+**When** it is sent
+**Then** this warning is not raised, and no statement that the system reads by itself today is read differently
+
 ---
 
 ### Story 7.20: No Contribution Amount Until the Trust Sets One `[CORRECTIVE]`

@@ -104,6 +104,28 @@ may stand on the wrong payments, a person looks before the list is used."* Not c
 - [x] **Task 3 - Real samples,** counts only, with the repo's code: F1 and F5 again.
 - [ ] **Task 4 - Papers** (AC6), then review; lint, typecheck and tests of all packages, `microcopy`; the full gate once, after the review.
 
+### Review Findings
+
+Code review 2026-12-30 (bmad-code-review: Blind Hunter, Edge Case Hunter, Acceptance Auditor) of `ba93288ce..dff9b6795`, `apps/`, `packages/` and `docs/`. "Run" = reproduced on made-up files.
+
+- [x] [Review][Decision] Is ONE payment enough to raise the warning? (medium) `number_other_side` fires on a difference of one. So (a) where a deposit's own line names no channel, one other line that names one and has no number (a UPI cashback, `REV NEFT CHG`, a cheque deposit by "Upinder") makes a RIGHT list warn and the wrong-side list pass; (b) ONE number taken from a neighbour raises "Many payment numbers may stand…", against DL1 ("a few numbers: no") and the README's sentence about it. Both run. **Answered 2026-12-30, BigDev: "1", keep one.** Cost accepted: some right lists wait for a second person, and "Many" is sometimes said of one number. The README is corrected (the patch below).
+- [x] [Review][Patch] (low) The README says a few numbers from the other side are no doubt of this kind: one payment can raise it, from one wrong number or one other line naming a channel (from the answer above) [packages/bank-parsers/README.md:117]
+- [x] [Review][Patch] (high) A number that touches a digit on the line before or after is counted as "no number": the RIGHT list warns and the wrong-side list passes with no doubt [packages/bank-parsers/src/check-list.ts:151]. `paymentsWithoutNumber` asks `findPaymentNumber`, which joins the lines; the pairing asks `numbersAround`, which reads them apart too. Run: PDF text above (dated line `9876543210@ybl` or `0123 SBIN MEMBER`), text below (`BY UPI CR BR 0123`), a CSV; 1 such line in 20 is enough. The fix changes what is counted: F2 and F6 are to be measured again.
+- [x] [Review][Patch] (medium) Tax and commission lines are not taken for a bank's charge: `SGST ON NEFT TXN`, `IMPS COMMN`, `NEFT SVC TAX` make a right list warn where the deposit's own line names no channel; `CGST` and `IGST` follow from the pattern (not run) [packages/bank-parsers/src/check-list.ts:131]. Widens AC1's list of words.
+- [x] [Review][Patch] (low) `CHARGE` and `CHG` match inside words: a `RECHARGE` paid out is left out as a bank's charge and the sign is lost (run); `DISCHARGE` or a name holding "chg" too [packages/bank-parsers/src/check-list.ts:131]
+- [x] [Review][Patch] (low) The test "a file whose numbers all stand on their lines is not asked" cannot fail: its payment without a number is not bound by its line, so the file IS asked; with the gate made "always ask" all 80 tests of the file pass (run) [packages/bank-parsers/tests/check-list.test.ts:379]
+- [x] [Review][Patch] (low) The FIRST payment's half of AC1's second condition is untested: with `i === 0` taken out all 80 tests pass (run) [packages/bank-parsers/src/check-list.ts:149]
+- [x] [Review][Patch] (low) The API test never sees `number_other_side` alone, which "Tests" asks for: the numbers it uses are ones members entered [apps/api/tests/integration/reconciliation/statement-lists.spec.ts]
+- [x] [Review][Patch] (low) The papers say more than is so: the README's "any run of 10 to 120 payments" was measured at 10, 20, 40, 80 and 120 only, and its list of charge words is short of `CHRG`, `FEES`, `COMMISSION`; the runbook's "no line is marked" is wrong when other doubts stand beside it [packages/bank-parsers/README.md:101, docs/runbooks/staff-bank-statement-list.md:64]
+- [x] [Review][Defer] "UPINDER" is read as the channel word UPI [packages/bank-parsers/src/payment-number.ts:40] — deferred, pre-existing
+
+**Applied 2026-12-30, all eight.** RED first: 9 new tests failed before the first fix, then each guarded line was broken and a test failed (the gate of "not asked" cannot be seen from outside: with the same sets on both sides there is no warning either way, so the test now says "has no doubt"). AC1's list of charge words is WIDENED by the patches (`CGST`, `SGST`, `IGST`, `UTGST`, `TAX`, `COMMN`; no `RECH…`, `DISCH…` or `CHG` inside a name); the README holds the list in force.
+
+**A fresh read of the fixes found 5 more (2026-12-30), all fixed:** (high) the first fix counted the side with the pairing's loose reading, where any 22 letters and digits are a number, so a 22-character word on every dated line silenced the warning: the side is now read line by line, and in twos, by the strict rule (`showsOnALine`); (low to medium) the new `CHG` rule missed `CHGSINCLGST`, `CHGES`, `SIGNATURECHG`; (low) one assertion could no longer fail; (low) the README's sentence; (low) F6 to be measured again. **Measured again, counts only, after the last fix: the same as before the review** (sign 0 / 4, 0 / 19, 0 / 53; no false warning; 3 of 3 whole wrong-side lists; the runs unseen unchanged).
+
+**Its read of the second fix found one more (high), fixed:** `showsOnALine` asked "NEFT?" of the whole side once for every line of it, so a file with 20,000 rows under its last payment took 6.7 s and ended as `limits` (0.1 s before the review). It asks once now; `work.test.ts` holds the file (RED first). Also two README sentences on `CHG` and `RECHARGE` made exact. `bank-parsers`: 375 tests pass.
+
+
 ## Tests
 
 ⛔ Made-up data only. **`check-list.test.ts`'s own `MANY` cannot show the sign:** its withdrawals have numbers too. This shape was tried and does (30 payments over 28 days):
@@ -225,3 +247,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-30 | 1.1 | DL1 to DL3 answered, all as proposed |
 | 2026-12-30 | 1.2 | Validated; 3 must-fix and 6 smaller applied (BigDev: "all"). A bank's charge and the text outside the first and last payment no longer make a right list warn (F10); no dead button (F11); the sender reads the sentence first (F12); nothing in `openapi/v1.yaml`; F1's counts corrected; the API test's file named. API, contracts and admin parts: read, not tried |
 | 2026-12-30 | 2.0 | Built via bmad-dev-story: AC1 to AC6. The numbers of F6 counted again over every run, and worse for short files (Debug Log) |
+| 2026-12-30 | 2.1 | Code review: 1 decision (BigDev: keep one payment, `-739` third dated line), 8 patches and a fresh read of them (5 more), all applied; 1 deferred |

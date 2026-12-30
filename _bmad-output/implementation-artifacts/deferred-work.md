@@ -18234,3 +18234,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Seen at the landing of 13-10 (2026-12-30) — two time limits, neither in that row
 
 - **PR run `52745158062` attempt 1, both green on attempt 2:** `apps/admin/tests/ground-inspection-discrepancy.test.tsx` ("the completion SEEDS the result…", *Test timed out in 5000ms*) and `packages/bank-parsers/tests/open-file.test.ts` ("an end after the lock was open says so…", the worker's limits ended it earlier than the test expects; also seen at 6.39d). Owner: NONE.
+
+## Deferred from: code review of 7-28-the-check-warns-when-payment-numbers-may-stand-on-the-wrong-payments.md (2026-12-30)
+
+- **A name such as "Upinder" is read as the channel word UPI** (`payment-number.ts`, `CHANNEL`: `UPI[A-Za-z]{0,6}`). Older than 7.28, which now also counts such a line in its sign; the reader asks a deposit that names a channel for a number, so a cash or cheque deposit by that name is treated as one that should show one.

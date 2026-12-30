@@ -1,6 +1,6 @@
 // Story 13.3c (Tasks 5.2, 6.2, 6.3; AC8, AC9; I9; TR7, TR8, TR10, TR24) — what jsdom cannot see, pinned by SOURCE:
 //   · the NEW route literals (`tsc` with typed routes accepts any two-segment absolute path — a typo'd group route would typecheck), each
-//     target file exists, and ⛔ '/' anywhere (it resolves to another group's index — TR10);
+//     target file exists, and ⛔ '/' anywhere (it is the launch screen, ⛔ a home — TR10);
 //   · the visits query is `gcTime: 0` + `retry: false` (I9 — never the plaintext persister) and the form's mutation spreads the CONSTANT
 //     never-queued options; ⛔ a FlatList (TR7); ⛔ `usePreventRemove` (TR8) — the `beforeRemove` listener reads a ref and holds BACK
 //     actions only; the lock is cleared BEFORE the post-2xx go back; ⛔ a plain invalidate of the home's `me` (TR24);

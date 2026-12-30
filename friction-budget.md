@@ -3646,3 +3646,5 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 1. **A member:** the bar's arrow on one poll goes back to the list, ⛔ out of polls; membership status and polls show one bar; the claim and joining screens show a title in place of a folder's name.
 2. **Staff, ⛔ a row of this ledger:** discarding a poll draft now takes a second press, because a discarded draft cannot be opened again.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story app-opens-on-home disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; 2026-12-30, branch `fix/app-opens-on-home`):** friction for a member goes DOWN. A signed-in member who reopens the app lands on Home, not on the claim screen they then had to leave. ⛔ Step, tap, question or word is added. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

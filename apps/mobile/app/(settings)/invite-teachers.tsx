@@ -8,7 +8,7 @@
 // finished joining. The server is asked on opening, on focus and on return to the front (`useHomePromptsQuery`, Home's own answer and key):
 //   · `canInvite: true` ⇒ the screen. ONLY then is `<InviteChannels/>` mounted — its hook is what asks for the member's link;
 //   · `false` ⇒ nothing, and back to Home WITHOUT words (they are ⛔ told why — the ruling's accepted cost), from the FOCUS effect: a copy of
-//     this screen underneath another would pop the wrong one. ⛔ `'/'` — it resolves to `(claim)/index`;
+//     this screen underneath another would pop the wrong one. ⛔ `'/'` — the launch screen, ⛔ Home;
 //   · ⛔ answer yet ⇒ the spinner; failed with ⛔ answer ⇒ the line and "Try again", which stay through EVERY re-read (the button's, or one
 //     on focus / return to front). The header carries the title only on `true`.
 // Decided on `data`, ⛔ `status`: a re-read that is running or failed keeps the last answer, and the channels are ⛔ remounted.

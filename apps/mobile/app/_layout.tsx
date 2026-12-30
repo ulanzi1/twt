@@ -255,6 +255,9 @@ export function RootStack({ colorScheme, backgroundColor }: { colorScheme: Retur
           }}
         />
 
+        {/* The launch path "/" (`app/index.tsx`): it only leaves again, so it shows ⛔ bar and ⛔ animation. */}
+        <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
+
         {/* Story 7.22 follow-ups — a group that is not listed here gets the bar's title from its folder name, "(claim)". These two keep
             this bar; their own Stacks hide theirs. ⚠ Set here, ⛔ not by a `<Stack.Screen options>` inside the group's layout, which would
             re-send its options while the group is being popped (see `(offers)/_layout.tsx`). */}

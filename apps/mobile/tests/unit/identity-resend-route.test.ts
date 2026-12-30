@@ -1,6 +1,6 @@
 // Story 3.16a (DL11; AC 12, AC 15) — the `(identity)` group, by SOURCE: it shows no header and no swipe-back (the photos flow's Back
 // lock is the hardware Back only — Trap 14), it is registered on the root Stack the same way, every way out goes to `'/(tabs)'`
-// (⛔ `'/'` — it resolves to `(claim)/index`), the screen is not an `index` (Trap 9), and the card's route literal names a file that
+// (⛔ `'/'` — the launch screen, ⛔ Home), the screen is not an `index` (Trap 9), and the card's route literal names a file that
 // exists. Each pin was shown RED against a mutant before it was trusted.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'

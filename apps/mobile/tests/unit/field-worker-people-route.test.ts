@@ -1,6 +1,6 @@
 // Story 13.3b (Task 3.4; AC10, AC11; F24) — the two NEW route literals, pinned by SOURCE: `tsc` with typed routes accepts any two-segment
 // absolute path, so a typo'd group route would typecheck. The home pushes '/(field-worker)/field-worker/people' and that screen file
-// exists; the people page's back fallback is the home, '/(field-worker)/field-worker' (⛔ '/', which resolves to another group's index).
+// exists; the people page's back fallback is the home, '/(field-worker)/field-worker' (⛔ '/', the launch screen).
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 

@@ -3,7 +3,7 @@
 // photos" (`…/kyc/documents/resend`). ⛔ Name or date (`-546` O2 (A)), ⛔ the typed-in route.
 //
 // Every way out — sent, refused, or a Submit whose answer was lost — goes back to Home with `dismissTo('/(tabs)')`: Home's card
-// re-reads on focus and tells the truth ("we have your new photos" or the offer again). ⛔ `'/'` — it resolves to `(claim)/index`
+// re-reads on focus and tells the truth ("we have your new photos" or the offer again). ⛔ `'/'` — the launch screen (`app/index.tsx`), ⛔ Home
 // ([[project_expo_router_slash_resolves_to_claim_index]]); ⛔ a "sent" screen of its own (none is ruled — `-547` Q2 B is the card).
 
 import { useRouter } from 'expo-router'

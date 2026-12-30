@@ -89,6 +89,12 @@ describe('the root bar', () => {
     expect(unnamed).toEqual([])
   })
 
+  // `app/index.tsx` owns "/" (`launch-route.test.ts`); it is no group, so the leg above does not see it.
+  it('the launch screen has no bar and no animation', () => {
+    root()
+    expect(mock.screens.get('index')).toEqual({ headerShown: false, animation: 'none' })
+  })
+
   it.each([
     ['hi', 'दावा', 'पंजीकरण'],
     ['en', 'Claim', 'Registration'],

@@ -362,6 +362,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
   and *"Code the caller reads out"*.
 - **Owed:** the code review, then ONE full `ci:local`; the landing; the Panel's answers (PQ1, PQ3); templates 31 and 32.
 - 2026-12-30 (after the build): the seven wordings above are APPROVED as built (`2026-12-30-727`; ⛔ code change). The Panel note (PQ1 to PQ3) is SENT by BigDev, ⛔ ruled. The counsel question is ⛔ recorded as sent. Checked again on `248d7ee6f`: 208 unit tests of this story, the API's types, lint of the API folders it touches and the wording gate, all green.
+- 2026-12-30 (after the build): the Panel RULED PQ1 A, PQ2 A, PQ3 A (`2026-12-30-728`, DR + KB). PQ1 A and PQ3 A are what is built: ⛔ change in behaviour, three code comments now cite the ruling. PQ2 A goes to row `6-46`. Still owed: the code review, then ONE full `ci:local`; the landing; templates 31 and 32.
 
 ### File List
 
@@ -430,6 +431,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-30 | 2.2 | The Panel ruled PQ1 A, PQ2 A, PQ3 A (`-728`): the build stands as it is; three comments cite the ruling. Status stays `review` |
 | 2026-12-30 | 2.1 | Records only: the seven staff wordings approved as built (`-727`); the Panel note sent, ⛔ ruled. Status stays `review` |
 | 2026-12-30 | 2.0 | BUILT, Tasks 1 to 7; `in-progress` → `review`. Seen in two browsers and on the emulator. Differences from the tasks, and seven staff wordings that wait for BigDev, are in the completion notes. ⛔ Pushed; the full `ci:local` follows the code review |
 | 2026-12-30 | 1.2 | Dev-story started: `ready-for-dev` → `in-progress`. DL1–DL16, the text and the staff sentences approved (`-726`); PQ2 moved to row `6-46`; the Panel note and the counsel question written |

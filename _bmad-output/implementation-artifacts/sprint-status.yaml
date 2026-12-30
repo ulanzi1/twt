@@ -1,3 +1,4 @@
+# last_updated: 2026-12-30j (STORY 6.41 and ROW 6-46 - THE PANEL RULED (DR + KB, relayed by BigDev): 2026-12-30-728, Q1 A, Q2 A, Q3 A, committed alone. Q1 and Q3 are what 6.41 built: no change in behaviour, three code comments cite the ruling; story v2.2, stays review. Q2 A is row 6-46, stays backlog: its create-story may start. Not pushed; next: code review of 6.41, then one full ci:local.)
 # last_updated: 2026-12-30i (STORY 6.41 - stays review, story v2.1. The seven staff wordings added during the build are approved as built (-727, BigDev). The Panel note (who hears the answer on the helpline, three questions) is SENT by BigDev, not ruled; channel and time not recorded. The counsel question is not recorded as sent. No code changed. Not pushed; next: code review, then one full ci:local. Records only.)
 # last_updated: 2026-12-30h (STORY 6.41 - BUILT, in-progress -> review, story v2.0, on main c329403c9. The helpline tells the claimant why after a code to their own phone; the reason stays during a review, in the app and on the phone; before filing, words only when the records show a problem. No migration, no permission key. Live claims, member and nominee suites, unit suites and gates green; seen in Chromium, WebKit and on the emulator. Off in production until DLT templates 31 and 32 are set. Not pushed; the full ci:local follows the code review.)
 # last_updated: 2026-12-30g (STORY 6.41 - dev-story STARTED, ready-for-dev -> in-progress, on main a609caeb2. DL1 to DL16, the text with the code and the staff sentences approved (-726, BigDev); NEW ROW 6-46, the helpline words for an approved or closed request, backlog; one Panel note (three questions) and one counsel question WRITTEN, not sent. Records only.)
@@ -23718,6 +23719,7 @@ development_status:
   # 2026-12-30 (ledger `2026-12-30g`, `bmad-dev-story 6.41`): started, ready-for-dev -> in-progress. DL1-DL16 approved (`2026-12-30-726`); PQ2 is the new row 6-46; the Panel note and a counsel question are written, not sent.
   # 2026-12-30 (ledger `2026-12-30h`): BUILT, in-progress -> review (story v2.0). Not pushed. Next: code review, then one full ci:local. Seven more staff wordings wait for BigDev.
   # 2026-12-30 (ledger `2026-12-30i`): the seven wordings approved as built (`2026-12-30-727`); the Panel note SENT (BigDev), not ruled yet. Stays review.
+  # 2026-12-30 (ledger `2026-12-30j`): RULED (`2026-12-30-728`, Trustee-ratified, DR + KB): PQ1 A and PQ3 A, as built; PQ2 A is row 6-46. Stays review (story v2.2).
   6-41-helpline-words-for-a-refused-claim: review
   # 6-42 — NEW 2026-12-27 (author-commit `2026-12-27-680` item 5; BigDev: "yes do it"): the family is told the outcome of its appeal. The words are the Panel's FIRST. ⛔ `cleared` in any Pariwar before it is `done` (appeal README §3).
   # ⭐ 2026-12-27 (ledger `2026-12-27s`): its Panel note, with 6-43's, is WRITTEN, ⛔ sent: `trustee-panel-routing-note-2026-12-27-6-42-6-43-answer-and-review.md` (Q1 here; Q2, a text for the FIRST answer, has ⛔ row yet).
@@ -23744,6 +23746,7 @@ development_status:
   6-45-staff-say-who-a-person-is-on-a-refused-request: backlog
   # 6-46 — NEW 2026-12-30 (author-commit `2026-12-30-726` item 19; BigDev: "separate row for PQ2"): what the operator says when a request was approved, or closed because the death is being paid on another request, and to whom.
   # ⛔ create-story before the Panel answers Q2 of `trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md` (SENT 2026-12-30, ⛔ ruled). 6-42's text is not switched on before it lands (roster Row 82 (e)).
+  # 2026-12-30 (ledger `2026-12-30j`): RULED, Q2 A (`2026-12-30-728`, DR + KB): only the person who made the request, after a code; the lines in both languages are in the decision. create-story may start. To settle there: what a person found, or not yet cleared, hears about such an answer (not put to the Panel).
   6-46-helpline-words-for-an-approved-or-closed-request: backlog
   epic-6-retrospective: done
 

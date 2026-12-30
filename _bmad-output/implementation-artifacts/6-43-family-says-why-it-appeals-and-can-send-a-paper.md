@@ -225,7 +225,7 @@ The note: `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sen
 ## Acceptance Criteria
 
 1. **The app, review open.** The card shows `appeal.tell_why` with a text box and `appeal.send_paper` with the two pickers, below the stage line, at all three steps, whoever asked for the review (app or helpline). ⛔ Before a review is asked for, ⛔ once it is finished, ⛔ on a claim that only `being_reviewed_again` keeps at the stage line (DL20). Leaving both empty changes nothing.
-2. **Sending.** One press sends one text or one paper. While it runs the button is disabled with `accessibilityState`. On success: the received line, spoken once, and an empty box. On failure: `add_failed` (or the exact paper line), and **the text stays in the box**. The same press repeated after a lost answer is saved once (the same client-made id). A press that ran out of time is an unknown outcome: the card is read again first, and a later `last_sent_at` than before the press counts as received. A review that ended meanwhile (409 `appeal.review_finished`): the card is read again and shows the outcome.
+2. **Sending.** One press sends one text or one paper. While it runs the button is disabled with `accessibilityState`. On success: the received line, spoken once, and an empty box. On failure: `add_failed` (or the exact paper line), and **the text stays in the box**. The same press repeated after a lost answer is saved once (the same client-made id). ~~A press that ran out of time is an unknown outcome: the card is read again first, and a later `last_sent_at` than before the press counts as received.~~ **Replaced by the code review (BigDev, 2026-12-30):** a press whose answer never came sends the SAME id (and file) once more; only the server's own answer says received; with none the second time, `add_failed` and the text stays. The card's date is the last one READ and words and papers share it, so it said "received" of words that never came. A review that ended meanwhile (409 `appeal.review_finished`): the card is read again and shows the outcome.
 3. **The helpline.** On a claim `under_appeal` the operator sees S25, S17 with `appeal.tell_why` in both languages, a box, and S18 or S16. ⛔ `appeal.send_paper` on this page: it says "send it here", which is true in the app only. S16 and S18 offer the app only when `intake_channels` holds `member_app`. Saving needs the code: the page sends it to the claimant on file, and the words and the code go in one request. A wrong code saves nothing and keeps the words (S27). A claimant found to have taken part or not cleared, none on file, or no number: S26, and the server saves nothing. A refusal on suspicion works like any other. The same save repeated after a lost answer gives the first result without a new code. After saving, the text is gone from the page. ⛔ No response to `claim.file` ever carries a text, a paper, or how many there are.
 4. **Who can open it.** Exactly the table above, on all four pages, by the server. For each row: the person who may, one who holds the same key and may not, and a Super Admin (who follows the same table).
 5. **The first refuser.** Somebody who refused at the district, on an escalation, at the final vote or in R9 gets S5 at every step, at the final vote and in R9, also after their own new vote. ⛔ A refuser: a person who approved, routed or returned the claim; an R9 member who changed a no to a yes; one who voted no in a session that was cancelled or ended in a yes.
@@ -306,6 +306,76 @@ The note: `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sen
   - [x] 6.2 Roster: one dated line on Row 80 (d) (the retention answer also covers these), ⛔ a new row. Row `6-22e` and `6.41-D1` gain a dated line: the PAN / Aadhaar check also guards the helpline's words here (DL6). The breach runbook's "Claims and deaths" list gains both tables. `epics.md`, `deferred-work.md`, ledger, the row.
 - [x] **Task 7 — Proof** (all ACs): below. The full `ci:local` once, after the code review.
 
+### Review Findings
+
+_Code review, chunk 1 of 4 (migration, access rules, domain, contracts and their tests), 2026-12-30, on `a2d3e3efd`. Three read-only layers; no tests run. Chunks 2 (API), 3 (staff pages) and 4 (app, wording) are ⛔ reviewed yet._
+
+- [x] [Review][Decision] A paper nobody opened before the reading ended can never be darkened (medium) — a yes never waits (DL12), and a closure can end a review too. After the last answer `familyAccess` answers nobody, so no one can open the paper or darken it, and a full Aadhaar number on it is kept with no end. DL14 accepted *"until somebody opens it"*. The counsel question (3a, SENT) asks about *"until somebody opens it"* and, under question 1, says nobody can open after the last answer; it does ⛔ join the two. **Decided (BigDev 2026-12-30):** *"edit the same file, I will resend to counsel"*: question 3 of the counsel question revised (two facts and part (c)); the code is unchanged; to be resent, ⛔ recorded as resent.
+- [x] [Review][Patch] A first copy whose deletion failed can become impossible to delete (medium) — the only retry is an empty `boxes` through `readerOf`, so it needs somebody who may still read; nothing sweeps `original_key_ciphertext`. After the review ends the copy with the full number stays. Fix: a jobs sweep on the `identity-document-sweep` precedent (Story 3.16) [apps/api/src/modules/claims/claims.appeal-family.handlers.ts `postDarken`; apps/jobs/src]
+- [x] [Review][Patch] The database lets a darkening lose the key of the file it replaced (low) — the guard only asks that `original_key_ciphertext` is not null; require it to equal `OLD.object_key_ciphertext`, and fix the policy spec's `dark(1)` fixture, which passes a different value today [packages/domain/migrations/0273_claim-appeal-family.sql `claim_appeal_papers_guard`]
+- [x] [Review][Patch] No test for *"when the refusal was written, where that is later than the review"* (low) — replacing the `GREATEST` with `created_at` would leave the tests green [packages/domain/src/claim/appeal-family-sent.ts `reviewAskedAtSql`]
+- [x] [Review][Patch] No index serves the reads by claim (low) — `listAppealFamily` filters on `(pariwar_id, claim_case_id)`; the tables index `appeal_id` and `(pariwar_id, deceased_member_id)` only [packages/domain/migrations/0273_claim-appeal-family.sql; packages/domain/src/schema/claim_appeal_family.ts]
+- [x] [Review][Patch] Three differences from the story's text are not in the build record (low, record only) — (1) Task 2.6 asks DL12 when the actor's access is `readable`; the code exempts refusers only, which the routes' own gates make the same today; (2) Task 2.3 gives darkening the appeal key and the claim row; it takes neither, the row's compare-and-swap settles two readers; (3) Task 3.8 puts `inspector_visit` on `AppealCaseFacts`; it is on `AdminAppealCaseResponse` [this file, Completion Notes]
+
+_Chunk 2 of 4 (the API layer), with the uncommitted chunk 1 fixes, 2026-12-30. Three read-only layers. Chunks 3 and 4 are ⛔ reviewed yet._
+
+- [x] [Review][Patch] Darkening a damaged file can blank or cut a page, then delete the only original (high; rare) — reproduced on the drawing thread: an unreadable picture inside a PDF comes back `drawn`, as a blank page, with a warning nobody hears. A half-read JPEG also passes under `failOn: 'error'`. Fix: a darkening refuses (`paper_not_drawable`) on ANY warning or error from either library; the preview stays as it is [apps/api/src/modules/claims/paper-pages.ts, paper-pages.worker.mjs]
+- [x] [Review][Patch] A passing failure counts as "opened" for a final no (medium; AC11) — a key or text that cannot be decrypted just now answers "can no longer be opened" / `unreadable`, and the page counts both; a failed storage read says the same. Fix: 503 where it may succeed later; 409 / `unreadable` only for a malformed or erased value [claims.appeal-family.handlers.ts `keyOf`, `bytesOf`, `getFamily`]
+- [x] [Review][Patch] A staff upload and a darkening hold the request's connection while asking the pool for a second (low) — ten at once would wait on each other until the timeout [claims.appeal-family.handlers.ts `postStaffPaper`, `postDarken`]
+- [x] [Review][Patch] A phone photo picked as a file, or taken in by staff, can show sideways (low) — the hidden data is stripped, the orientation tag with it, and the picture is not turned first [apps/api/src/modules/claims/claim-paper-file.ts]
+- [x] [Review][Patch] The helpline texts a code when its ten texts are already used (low) — the family reads it out, then the save says full [claims.appeal-family.handlers.ts `postWordsCode`]
+- [x] [Review][Patch] Server trouble is reported as a bad file, and a drawing thread that fails to start keeps its slot (low) — a timeout or a thread that cannot start says "cannot be shown as a picture"; two failed starts leave every PDF "busy" until restart [apps/api/src/modules/claims/paper-pages.ts `drawPdf`]
+- [x] [Review][Patch] Some refusals leave no audit line (low; AC13) — a paper not found, unavailable or not drawable; the code and receivers reads on a finished review. And Task 3.5's `audit-log-sink.test.ts` list lacks the ten new types [claims.appeal-family.handlers.ts; apps/api/tests/unit/audit-log-sink.test.ts]
+- [x] [Review][Patch] Two tests the story names are missing over HTTP (low) — AC6 on the trustees' waiting list; the helpline code with a claimant found or not cleared [apps/api/tests/integration/claims/appeal-family-routes.spec.ts]
+- [x] [Review][Patch] Fix diff: the retry job fails for ever on an erased paper (low) — erasure replaces the waiting key with its marker; every run throws and reports, though the erasure deletes the file itself [apps/jobs/src/appeal-paper-original-sweep.ts `deleteOne`]
+- [x] [Review][Patch] Fix diff: the retry job can do nothing in silence (low) — no alarm where the jobs login cannot read across Pariwars, no boot line in production without the bucket, and no go-live row in the story [apps/jobs/src/appeal-paper-original-sweep.ts, boot.ts; this file, Go-live items]
+- [x] [Review][Patch] Record: the File List and Change Log lack the review's changes (low) [this file]
+- [x] [Review][Defer] A failed read of the marks hides "the review was won" from a voter [apps/api/src/modules/claims/appeal-refusal-view.ts `readFamilyMarksView`] — deferred: needs a new staff sentence and a contract change for a case not seen; 6.43-D4
+
+_Chunk 3 of 4 (the staff pages), with the uncommitted chunk 2 fixes, 2026-12-30. Three read-only layers. Chunk 4 (the app, the wording) is ⛔ reviewed yet._
+_Measured before rating the stricter darkening: 27 ordinary PDFs (a Chrome print in Hindi, system prints, missing fonts) darken; only two with a repaired structure were refused. A photo with junk before its picture data is refused at UPLOAD, so the strict photo decode meets damaged picture data only._
+
+- [x] [Review][Decision] What a refused darkening says (low) — after the chunk 2 fix a paper the preview SHOWS can be refused, and the approved sentence says it *"cannot be shown as a picture here, so it cannot be darkened"* [apps/admin/src/modules/appeal-family/i18n-en.ts `darken.notDrawable`] **Decided (BigDev 2026-12-30): keep the approved sentence** (option 2; cost accepted: it can show while the paper is on screen). No change.
+- [x] [Review][Patch] Fix diff: a key-service failure with no status code still counts as "opened" (medium; AC11, DL12) — `isOutage` asks for a numeric code; the codebase's own rule (`withKmsOutageClassification`) treats every non-3 failure as an outage. Use it [apps/api/src/modules/claims/claims.appeal-family.handlers.ts]
+- [x] [Review][Patch] {names} carries no office (medium; DL8, `-737` Q2) — *"A. Kumar (District Admin)"* / *"R. Singh (Super Admin)"* [TakeInPaper.tsx; AppealWordsByPhone.tsx]
+- [x] [Review][Patch] S15 and S22 with nobody to name drop their first sentence (medium) — the story: the first sentence, then S16; a refuser is not told they refused. A test pins the wrong output [TakeInPaper.tsx `Who`; appeal-family.test.tsx]
+- [x] [Review][Patch] S18 says "District Admin" where a Super Admin is named (medium) — the story's rule: it reads "they" (in that sentence, *"to them"*) [appeal-family/i18n-en.ts `phone.papers`]
+- [x] [Review][Patch] A final "no" held for a code is re-sent with the OLD record of what was opened (medium) — open the words while waiting for the code, verify, and it answers "you have not opened", the code spent [claim-appeal/AppealCase.tsx `CaseActs`; lapse-exceptions/LapseCase.tsx `send`]
+- [x] [Review][Patch] Several status lines may not be announced (medium; family 13d) — `empty:hidden` takes a live region out of the tree while empty; "who can take it" mounts already filled, after a press, with no focus [DarkenNumber.tsx; TakeInPaper.tsx; AppealWordsByPhone.tsx]
+- [x] [Review][Patch] Boxes on other pages are unseen at "Darken it for good?" (medium) — irreversible, and page buttons are off while asking [DarkenNumber.tsx]
+- [x] [Review][Patch] Words typed while a save is in flight are erased under "Saved." (low) [AppealWordsByPhone.tsx]
+- [x] [Review][Patch] Closing either box during a send loses the outcome and the retry id (low) — the same paper or words can then be saved twice [TakeInPaper.tsx; AppealWordsByPhone.tsx]
+- [x] [Review][Patch] The darkening panel's loose ends (low) — after "somebody else darkened it" the list stays stale with a dead link; "this is the new picture" with no picture; a page arriving after "Stop" is kept; no focus after "the first copy could not be deleted" [DarkenNumber.tsx; FamilyWords.tsx]
+- [x] [Review][Patch] A missing display name reads as a failed code check, and that sentence sits outside `i18n-en.ts` (low) [AppealWordsByPhone.tsx; appeal-family/words.ts]
+- [x] [Review][Patch] The S4–S7 test cannot fail on a listed paper (low) — every mock there has `papers: []` [apps/admin/tests/appeal-family.test.tsx]
+- [x] [Review][Patch] Fix diff: a photo can still be stored sideways, silently (low) — the turn uses `sharp`'s default `failOn: 'warning'`, and a turned copy over the limit is dropped without a second try [claim-paper-file.ts `turnedUpright`]
+- [x] [Review][Patch] Fix diff: "busy" and "cannot be shown" are still crossed (low) — a PDF that times out ALONE says "other papers are being drawn" for ever; a photo that only timed out says the file cannot be shown [paper-pages.ts]
+- [x] [Review][Patch] Fix diff: a file that is really gone now says "try again" on the preview and darkening (low) [claims.appeal-family.handlers.ts `bytesOf`]
+- [x] [Review][Patch] Fix diff: the staff upload reads the display name before giving back its connection, and the family list's 503 leaves no audit line (low; AC13) [claims.appeal-family.handlers.ts `postStaffPaper`, `getFamily`]
+- [x] [Review][Patch] Record and header (low) — `6.43-D1` does not say a repaired or complained-about file cannot be darkened; the sweep's cross-Pariwar read has no `DELIBERATE` note with a re-examination trigger (family 9) [deferred-work.md; appeal-paper-original-sweep.ts]
+
+_Chunk 4 of 4 (the app, the wording), with the uncommitted chunk 3 fixes, 2026-12-30. Three read-only layers. All 11 new app sentences match the story, English and Hindi._
+
+- [x] [Review][Decision] The app can say "received" for something that never arrived, and clear what was typed (high) — AC2 as written: a later `last_sent_at` than before the press counts as received. But "before" is the card's last READ, and the date is shared by words and papers: after a failed re-read, or while an earlier abandoned upload commits late, the next unsent words are answered *"We have received what you wrote"* and erased [apps/mobile/components/claim/AppealFamilySection.tsx `press`] **Decided (BigDev 2026-12-30, *"1"*, to the two questions as put): send it once more automatically** — the same id and file; "received" only on the server's own answer. AC2 carries the change.
+- [x] [Review][Patch] Fix diff: turning a page after somebody else darkened the paper keeps the old boxes and sends the new picture's time (low) [DarkenNumber.tsx `show`]
+- [x] [Review][Patch] Fix diff: the list is re-read without a press when a darkening finds the paper changed, so a new text can count as "opened" (low; AC11); and "original waiting" leaves a live link [DarkenNumber.tsx; FamilyWords.tsx `onStale`]
+- [x] [Review][Patch] Fix diff: a PDF that ran out of time under load is called a bad file when the other drawing has just ended (low) [paper-pages.ts `drawPdf`]
+- [x] [Review][Patch] A camera photo over 50 million pixels answers "we could not open this file" (medium) — say it is too large [apps/api/src/modules/claims/claim-paper-file.ts]
+- [x] [Review][Patch] A chosen file over 10 MB is uploaded anyway, and can end as "please try again" (low) [AppealFamilySection.tsx `onPick`]
+- [x] [Review][Patch] "We cannot take more here" sits under the paper buttons when only the words box is full (low) — it should stand in the full box's place [AppealFamilySection.tsx]
+- [x] [Review][Patch] Typing in the middle of a full box silently deletes its end (low) [AppealFamilySection.tsx `onChangeText`]
+- [x] [Review][Patch] "Uploading…", a box becoming full, and a review that ended meanwhile are not spoken (low; family 13d) [AppealFamilySection.tsx]
+- [x] [Review][Patch] A fast double tap can open two pickers and report a failure (low) [AppealFamilySection.tsx `onPick`]
+- [x] [Review][Patch] The privacy test's second assertion cannot fail (low) — a mutation that never pauses is never written to disk anyway [apps/mobile/tests/unit/appeal-family-section-render.test.ts]
+- [x] [Review][Patch] Record (low) — the missing-display-name sentence is filed under words marked APPROVED that do not include it; a comment in `turnedUpright` overstates what darkening catches [appeal-family/i18n-en.ts; claim-paper-file.ts]
+- [x] [Review][Defer] The picker's copy of a chosen paper stays in the app's cache [apps/mobile/lib/use-paper-picker.ts] — deferred: the certificate screens do the same; 6.43-D5
+
+_An independent reader on the chunk 4 fixes, then on the fixes from that reading: 5 low points fixed (a gateway's 408/502/503/504 is sent once more like a lost answer; "full" queued so it does not cut off "received"; a page turn drops a link to a replaced file; "full" is asked twice against the second send; the camera size check added and then REMOVED, Android's `fileSize` being the original's). Left: the "shared the server" timeout rule has no test that fails without it (timing); a second paper upload runs beside an abandoned first one (the cost of "send once more")._
+
+_Emulator pass after the review (Pixel_9, Hindi; a proxy that takes one answer from the server and never gives it to the phone; 425 MB free on the device): words sent once, the answer lost, sent again after 15 s, one row, "received", the box cleared only then; 2,100 letters typed leave 2,000; the "cannot take more" line stands in the words box's place, whole at font 2.0. **One real fault, which no test had:** a paper's SECOND send never left the phone — Android had emptied the app's cache (seen in its log), the picked copy with it. Fixed with 7.19's `held-file.ts` (the bytes wait in memory); seen again with the copy deleted by hand mid-send: sent from memory, answered with the first result, one row, no copy left. ⛔ The camera, ⛔ TalkBack, ⛔ iOS._
+
+_The full run after the review (Task 7), `twt-test`, a fresh database: `ci:local` 44 of 45 jobs, the integration tests and `a11y-axe` among them. The one red, `domain-invariants` (the retry job's read had an uncapped page size), is fixed. Changed after the run started, and run again there: that gate and its tests, the three 6.43 domain specs (28), the retry job's spec (6), and the app's tests, lint and typecheck (4,311)._
+
 ## Tests
 
 - **Domain, pure:** the whole access table, each "no" word, and each row's near miss. `familyUnread`: list opened and a paper not; a paper added since; a darkened one still counts as opened.
@@ -381,6 +451,7 @@ No library is added or upgraded, so no version research was needed.
 | 2 | Row `6-49` (a visit before a final no) is `done` before reviews are switched on (`-738` item 4) | Appeal README §3, condition 7 |
 | 2a | DLT templates 31 and 32 registered; until then the helpline can write nothing down | Already on roster Row 60 |
 | 3 | Real file storage for claim papers must exist in production | Already needed by death certificates; ⛔ a new item |
+| 4 | The **jobs** service needs `CLAIM_DOCUMENT_BUCKET`, the right to delete in it, and a login that reads across Pariwars (roster Row 26), or the retry of a darkened paper's first copy deletes nothing (it says so in the log) | With item 3's set-up (code review) |
 
 ### Previous work to read first
 `6-16a-…` (the appeal page, its four review lessons: what is offered, stale forms, audited reads, lost answers); `6-39c-…` (the trustee's page); `6-22c-…` task 5 (papers); `6-40-…` (the card and its mutation); `6-41-…` (the helpline card's reset rules).
@@ -425,6 +496,11 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
   6. The helpline's box opens by a press, because naming who takes a paper is a recorded read (5.4). AC3 reads as if it stood open.
   7. File names: the darkening is `paper-pages.ts` with `paper-pages.worker.mjs` (Task 3.9 calls it `appeal-paper-darken.ts`); the domain part is three files.
   8. `pdfjs-dist` and `@napi-rs/canvas`, already in the lockfile for `packages/bank-parsers`, are listed in `apps/api/package.json` too. The API's `build` script copies the worker file.
+  9. DL12 is asked of everyone but a person who refused the claim before (Task 2.6 says: when the actor's access is `readable`). The deciding routes' own gates (their key, appeals switched on) make the two the same today.
+  10. Darkening takes ⛔ the appeal's key and ⛔ the claim row (Task 2.3 gives it both): the row's compare-and-swap settles two readers, and it stays possible after a won review, while the voters read.
+  11. `inspector_visit` is on `AdminAppealCaseResponse`, beside `trustee_answer` (Task 3.8 says `AppealCaseFacts`).
+  12. S18, where a Super Admin is named, ends *"Pass this claim number to them"*: the story's rule says "they", and the sentence needs "them" (code review).
+- **Added by the code review:** a jobs sweep, every 15 minutes (`apps/jobs/src/appeal-paper-original-sweep.ts`), retries the delete of a darkened paper's first file with ⛔ reader rule; the page's own retry needs somebody who may still read. ⚠ **Go-live:** the jobs service needs `CLAIM_DOCUMENT_BUCKET` and the right to delete in it; without the name, in production, it deletes nothing and reports each file after a day.
 - **The staff words written during the build** (42, English; `appeal-family/i18n-en.ts`, marked ⭐ OWN): APPROVED by BigDev 2026-12-30 with two changes (dated line on `-734`). ⛔ A word a family reads was added.
 - **Left open:** `deferred-work.md` 6.43-D1 to D3. Go-live: roster Row 80 (d), dated line; the appeal README §3 and §4 item 4.
 - **Tests, the whole of every package, on `twt-test` against fresh databases (container `twt-6-43-pg`):** domain 11,529 passed, 1 skipped (731 files); API 5,231 passed, 2 skipped (373 files); staff pages 3,999; app 4,300; bank-parsers 334; the root gates 1,145; every other package green; jobs 2,836 (126 files; `restoration-discipline-production-path-live` runs only on a database named `twt_dev`, and passed there). Lint and typecheck: 22 packages. `microcopy`, `friction:check`, OpenAPI determinism, the human-actor gate and the builds of the API and the staff pages: green.
@@ -434,7 +510,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 
 ### File List
 
-**New (41):**
+**New (43):**
 - `_bmad-output/implementation-artifacts/6-43-family-says-why-it-appeals-and-can-send-a-paper.md`
 - `_bmad-output/planning-artifacts/counsel-question-2026-12-30-6-43-what-a-family-sends.md`
 - `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md`
@@ -457,6 +533,8 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 - `apps/api/src/modules/claims/paper-pages.worker.mjs`
 - `apps/api/tests/integration/claims/appeal-family-routes.spec.ts`
 - `apps/api/tests/unit/paper-pages.test.ts`
+- `apps/jobs/src/appeal-paper-original-sweep.ts`
+- `apps/jobs/tests/appeal-paper-original-sweep-live.test.ts`
 - `apps/mobile/components/claim/AppealFamilySection.tsx`
 - `apps/mobile/lib/use-paper-picker.ts`
 - `apps/mobile/tests/unit/appeal-family-section-render.test.ts`
@@ -477,7 +555,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 - `packages/domain/tests/integration/rls/claim-appeal-family-policy-regression.spec.ts`
 - `packages/i18n/tests/appeal-family-copy.test.ts`
 
-**Changed (79):**
+**Changed (83):**
 - `.decision-log.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
@@ -513,10 +591,13 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 - `apps/api/src/modules/member-data-rights/handlers.ts`
 - `apps/api/src/modules/rtbf/handlers.ts`
 - `apps/api/tests/integration/claims/appeal-screen.spec.ts`
+- `apps/api/tests/unit/audit-log-sink.test.ts`
 - `apps/api/tests/integration/claims/succession-routes.spec.ts`
+- `apps/jobs/src/boot.ts`
 - `apps/mobile/app/(claim)/shepherd.tsx`
 - `apps/mobile/components/claim/AppealStatusCard.tsx`
 - `apps/mobile/components/claim/AppealStatusSection.tsx`
+- `apps/mobile/lib/held-file.ts`
 - `apps/mobile/lib/use-death-certificate-upload.ts`
 - `apps/mobile/lib/with-timeout.ts`
 - `apps/mobile/tests/unit/appeal-status-section-render.test.ts`
@@ -555,6 +636,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 - `packages/i18n/locales/en/claim.json`
 - `packages/i18n/locales/hi/claim.json`
 - `packages/logger/src/censor-keys.ts`
+- `packages/queue/src/index.ts`
 - `pnpm-lock.yaml`
 - `scripts/claim-adjudication-human-actor-invariant/check.ts`
 
@@ -578,3 +660,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 | 2026-12-30 | 2.0 | Built (`bmad-dev-story`): Tasks 1 to 7, `in-progress` → `review`. Eight places where the build differs from the text are in the Completion Notes. ⛔ Pushed. Next: `bmad-code-review`, with another model |
 | 2026-12-30 | 2.1 | The 42 staff words written during the build APPROVED by BigDev, with two changes (`-734`, dated line); both made. Stays `review` |
 | 2026-12-30 | 2.1 | The counsel question (Task 0.5) SENT by BigDev, ⛔ answered. Nothing in the story changes; it holds the first family's text or paper in production (roster Row 80 (d)), ⛔ the merge |
+| 2026-12-30 | 2.2 | Code review, chunks 1 and 2 of 4: 16 fixes (a darkening refuses on any complaint from the drawing libraries; a jobs sweep retries a first copy's delete; an outage never reads as "can no longer be opened"), the counsel question's question 3 extended (to be resent), 6.43-D4 deferred. Chunks 3 and 4 not reviewed. Stays `review` |
+| 2026-12-30 | 2.3 | Code review, chunk 3 of 4 (the staff pages): 17 fixes (names with their office, the first sentence where there is nobody to name, "to them" for a Super Admin, a final "no" held for a code carries what was opened by then, every box and its page at the question, a key-service failure with no code is an outage). The refused darkening keeps its approved sentence (BigDev). Chunk 4 not reviewed. Stays `review` |
+| 2026-12-30 | 2.4 | Code review, chunk 4 of 4 (the app): AC2 changed by BigDev (a lost answer is sent once more, ⛔ guessed from the card's date) and 11 fixes; 6.43-D5 deferred. All four chunks reviewed; the fixes of chunk 4 not yet read by another, the emulator pass and the full run not yet done. Stays `review` |
+| 2026-12-30 | 2.5 | Code review DONE: the chunk 4 fixes read by another (and the fixes of that reading), the emulator pass (one fault found and fixed: a paper's second send), the full run. Every finding fixed, decided or deferred (6.43-D4, D5). Stays `review` until it lands; next is the rebase onto `main` |

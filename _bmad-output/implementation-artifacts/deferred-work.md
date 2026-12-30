@@ -18277,7 +18277,12 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 ## Story 6.43 — left open at the end of the build (2026-12-30, on `story/6-43-family-says-why-it-appeals-and-can-send-a-paper`)
 
-- **6.43-D1 — a PDF that the server cannot draw cannot be darkened** (damaged, locked with a password, or more than 10 pages; `paper-pages.ts`, 409 `appeal.paper_not_drawable`). A reader can still open it, so a full Aadhaar number in such a file stays readable to every reader. The page says: tell the Super Admin.
+- **6.43-D1 — a PDF that the server cannot draw cannot be darkened** (damaged, locked with a password, or more than 10 pages; `paper-pages.ts`, 409 `appeal.paper_not_drawable`). *Widened by the code review, 2026-12-30:* a darkening also refuses any file the drawing libraries complain about (a repaired structure in a PDF, damaged picture data, a page that alone takes over 25 seconds), though the preview may show it: it would otherwise save a blank or cut page and delete the original. A reader can still open it, so a full Aadhaar number in such a file stays readable to every reader. The page says: tell the Super Admin.
   No screen lets the Super Admin do anything about it; an engineer must. ⭐ Trigger: the first such paper, or counsel's answer to question 3. Owner: BigDev.
 - **6.43-D2 — nobody can take back a paper added to the wrong claim** (DL19, cost accepted): the page shows the member's name first, and an engineer must remove it. ⭐ Trigger: the first one.
 - **6.43-D3 — the TalkBack pass of the two boxes in the app is ⛔ done** (`-568`: it never blocks). The emulator pass was done in Hindi at font 1.0 and 2.0, without TalkBack.
+
+## Deferred from: code review of 6-43-family-says-why-it-appeals-and-can-send-a-paper (2026-12-30)
+
+- **6.43-D4 — a failed read of the family marks says a review was not won.** `readFamilyMarksView` (`appeal-refusal-view.ts`) answers `after_won_appeal: false` on any error, so the final-vote card and the R9 case then show neither S28 nor the family's words, and nothing says a read failed (AC16; the visit line beside it says "could not be read"). Fixing it takes a nullable contract field and one new staff sentence. ⭐ Trigger: the first log line "appeal family: the marks could not be read". Owner: BigDev.
+- **6.43-D5 — the phone keeps the picker's copy of a chosen paper.** The camera's file and the file picker's cache copy stay in the app's cache after the send (`use-paper-picker.ts`); the app never shows them. The certificate screens have done the same since Story 6.5. ⭐ Trigger: a ruling on clearing picked files, or the first screen that clears them. Owner: BigDev.

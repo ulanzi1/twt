@@ -34,7 +34,7 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
     const queuedFor = (send: Sends, surveyId: string) =>
       send.mock.calls.map((c) => c[1] as { pariwarId: string; payload: SurveyPublishPayload }).filter((e) => e.payload.surveyId === surveyId);
     const sweep = async (now?: Date) => {
-      const send = vi.fn(async (..._args: unknown[]) => 'id');
+      const send = vi.fn<(...args: unknown[]) => Promise<string>>(async () => 'id');
       const alarms: string[] = [];
       await runSurveyNoticeSweep({ pool: created.pool, db: created.db, onAlarm: (m) => alarms.push(m), ...(now ? { now: () => now } : {}) }, { send } as unknown as Pick<QueueClient, 'send'>);
       return { send, alarms };

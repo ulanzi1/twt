@@ -1,3 +1,4 @@
+# last_updated: 2026-12-30ba (STORY 7.28 - IN PROGRESS via bmad-dev-story 7.28: row ready-for-dev -> in-progress, on 3e1967479. origin/main (19bb1ae3d) is ahead by records only, so no rebase; row 7-27 has not started. Baseline of packages/bank-parsers: 334 tests green. No code in this commit. Not pushed)
 # last_updated: 2026-12-30az (ay is on another branch) (STORY 7.28 - VALIDATED via bmad-create-story validate 7.28 (v1.2): row stays ready-for-dev; 3 must-fix and 6 smaller applied (BigDev: "all"). The rule as written warned about RIGHT lists when a statement holds a one-line bank charge that names a channel (NEFT CHARGES), or a closing legend under a last cash line, and passed the wrong-side twin; the samples hold neither. Two conditions added, tried in a scratch copy: 334 tests pass unedited, the same counts on BigDev's samples. Also: a dead button on the second person's page, the sentence first for the sender, nothing to emit in openapi/v1.yaml. No repo code; records only)
 # last_updated: 2026-12-30ax (STORY 7.28 - CREATED via bmad-create-story 7.28 (v1.0): row backlog -> ready-for-dev. The rule was built in a scratch copy of bank-parsers: 334 tests pass unedited, no false warning on BigDev's samples (counts only), under 0.1 s more at 5,000 payments. 7.26's rule (a), numbers from both sides, dropped: it warned about right lists. A list that only lost its numbers is not warned about (DL2). DL1 to DL3 answered by BigDev, all as proposed (v1.1). Not validated. No repo code; records only)
 # last_updated: 2026-12-30aw (ROW 7-28 MINTED (backlog) on BigDev's "yes, give the warning its own row" (dated line in `-739`): the check of a list warns when its payment numbers may all stand on a neighbour's payment. Split from Story 7.26 (AC7, Task 1), which goes to v1.3 and keeps the app. To be built now; not at the same time as 7-27. No code; records only)
@@ -23918,7 +23919,8 @@ development_status:
   # ⚠ Not at the same time as row 7-27 (same function).
   # 2026-12-30 (ledger `2026-12-30ax`): CREATED by bmad-create-story 7.28 (v1.0, own branch, on top of the 7.26 records): backlog -> ready-for-dev. DL1 to DL3 answered, all as proposed (v1.1).
   # Same day (ledger `2026-12-30az`): VALIDATED (v1.2): two conditions added to the rule, a bank's charge and the text outside the first and last payment.
-  7-28-the-check-warns-when-payment-numbers-may-stand-on-the-wrong-payments: ready-for-dev
+  # Same day (ledger `2026-12-30ba`): IN PROGRESS via bmad-dev-story.
+  7-28-the-check-warns-when-payment-numbers-may-stand-on-the-wrong-payments: in-progress
   epic-7-retrospective: done
 
   # ==========================================================================

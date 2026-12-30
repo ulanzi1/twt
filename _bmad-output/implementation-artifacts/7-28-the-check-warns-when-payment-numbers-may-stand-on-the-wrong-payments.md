@@ -4,7 +4,7 @@ baseline_commit: 44d781383
 
 # Story 7.28: The Check Warns When Payment Numbers May Stand on the Wrong Payments `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 **Decided:** the warning, its own row, and its two sentences (`2026-12-30-739` items 5 and 7, and its first dated line); DL1 to DL3 as proposed (its second dated line); the validation's nine changes (BigDev: "all", 2026-12-30). Nothing is open. No question for the Panel.
 
@@ -93,8 +93,8 @@ may stand on the wrong payments, a person looks before the list is used."* Not c
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; rebase if main has code; has `7-27` started? ⛔ Not at the same time. Full `pnpm install` in this worktree.
+- [x] **Task 0 - Before any code**
+  - [x] 0.1 `git fetch`; rebase if main has code; has `7-27` started? ⛔ Not at the same time. Full `pnpm install` in this worktree.
   - [x] 0.2 DL1 to DL3: the second dated line of `-739`, committed alone.
 - [ ] **Task 1 - The rule** (AC1, AC2)
   - [ ] 1.1 The made-up files of "Tests", those of F10 too, and the failing test: a wrong-side list, nothing entered, `agrees` with no doubt today.

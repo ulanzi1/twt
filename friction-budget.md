@@ -3642,7 +3642,7 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 
 **Story 13.10 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-30-733`; 2026-12-30, branch `story/13-10-mobile-screen-tests-stop-failing-at-random`):** ⛔ friction is added to or taken from anything a member, a family or a field worker does. Only test files under `apps/mobile/tests/unit` changed (how five render test files wait for the screen); ⛔ no app file, word or step changed. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
 
-**Story 7.22 follow-ups disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-30-740`; 2026-12-30, branch `fix/7-22-followups`):** ⛔ step, tap or question is added for a member.
+**Story 7.22-followups disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-30-740`; 2026-12-30, branch `fix/7-22-followups`):** ⛔ step, tap or question is added for a member.
 1. **A member:** the bar's arrow on one poll goes back to the list, ⛔ out of polls; membership status and polls show one bar; the claim and joining screens show a title in place of a folder's name.
 2. **Staff, ⛔ a row of this ledger:** discarding a poll draft now takes a second press, because a discarded draft cannot be opened again.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

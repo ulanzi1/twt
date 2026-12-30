@@ -739,10 +739,10 @@ allow:
     reason: >-
       Story 13.1c staff/admin reason label for ending a registration made in error (registered_in_error). Not member copy and
       not about money given outside the app — the out-of-band-blame frame does not apply.
-  # Story 7.16 (decision `2026-12-30-729` item 14, W4 — the wording is the decision's, "use them exactly") — the REVIEWER's confirm step before they withdraw
+  # Story 7.16 (decision `2026-12-30-729` item 14, W4 as its last dated line words it — the wording is the decision's) — the REVIEWER's confirm step before they withdraw
   # a bank statement. As above: the arm is for MEMBER copy that would call a gift an error; here the slip is the reviewer's own, on a staff console. ONE file, the EXACT phrase.
   - file: apps/admin/src/modules/bank-statements/i18n-en.ts
-    pattern: 'If you withdraw a right one by mistake, add the same file again'
+    pattern: 'If you withdraw a right one by mistake, add it again'
     reason: >-
       Story 7.16 staff/admin confirm sentence for withdrawing a bank statement (2026-12-30-729, W4). Not member copy and not about
       money given outside the app — the out-of-band-blame frame does not apply.

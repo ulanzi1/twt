@@ -376,7 +376,7 @@ describe('withdrawing one (Story 7.16, AC8)', () => {
     fireEvent.click(submit());
   }
   const ALWAYS = 'This cannot be undone. The statement will no longer count for this drive, and its payments will no longer be matched.';
-  const DRIVE = ' If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add the same file again.';
+  const DRIVE = ' If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add it again. If the drive has closed, add a statement that runs up to today.';
   const LIST = ' Then add the same file again, with a correct list.';
   const LARGE = ' If this number is large, check again that this is the wrong statement.';
 

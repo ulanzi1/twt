@@ -135,7 +135,7 @@ export const bankStatementsEn = {
       list_line_wrong: 'Its list has a wrong line',
     } satisfies Record<StatementWithdrawReasonCode, string>,
     confirm: 'This cannot be undone. The statement will no longer count for this drive, and its payments will no longer be matched.',
-    confirmDrive: 'If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add the same file again.',
+    confirmDrive: 'If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add it again. If the drive has closed, add a statement that runs up to today.',
     confirmList: 'Then add the same file again, with a correct list.',
     count: {
       none: 'No confirmed payment rests on this statement alone.',

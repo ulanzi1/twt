@@ -5571,6 +5571,26 @@ So that the trustees decide knowing what members think.
 **When** two trustees decide
 **Then** members see the decision, and one sentence of reason if it is not what most members chose; the poll never changes anything by itself
 
+### Story 7.29: Members Are Told of a Poll `[CORRECTIVE / SURFACE]`
+
+> Added 2026-12-30 by BigDev (`2026-12-30-740` and its dated line). Backlog: no story file yet. It follows Story 7.22.
+
+As a member,
+I want to learn that a poll is open even when the first message fails, in my own language,
+So that I do not miss the chance to vote.
+
+**Acceptance Criteria:**
+
+**Given** a poll is open and its notice was never sent, or the job that sends it stopped part-way
+**When** the system next checks
+**Then** the members who were not told are told, and no member is told twice.
+
+**And** the notice is also in Hindi.
+
+**And** a member who has not voted in an open poll sees a pop-up with *"Vote now"* and *"Later"*, once for each poll, on the main tabs only. The vote itself is not inside the pop-up.
+
+**And** the member words are approved before it is built. Whether news notices have the same gap is checked when the story is created; it is not established.
+
 ---
 
 ## Epic 8: Sushil's Contribution Loop (Yogdaan Bahi + My Pool + UPI Intent + Contribution Note)

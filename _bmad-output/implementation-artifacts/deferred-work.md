@@ -8,10 +8,12 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 - **7.22-D1 — written answers are left out for now (BigDev, DL1), and their code stays unused**: reading them, `free_text` in the questionnaire, "Show written answers", and the code for several questions in one poll. It still serves polls from before 7.22. ⭐ Trigger: BigDev asks for written answers, or says they never come (then remove it).
 - **7.22-D2 — the message that a poll has opened is in English only** (known since 10.5, the same dispatch as news). ⭐ Trigger: the story that gives news and polls a Hindi message.
+  - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
 - **7.22-D3 — whether the app says that the trustees decided.** Panel note sent 2026-12-30, ⛔ ruled. Built meanwhile: "Our decision" and no line that names who. ⭐ Trigger: the ruling.
 - **7.22-D4 — one staff sentence is not among the words BigDev approved** (`survey.refused.noConnection`, when the answer to a press is lost): *"We could not reach the server, so we do not know whether this was saved. Look at the poll again before you try once more."* ⭐ Trigger: BigDev's answer.
   - 2026-12-30 — **CLOSED: approved as built** (BigDev, *"yes"*; `-730`, fourth dated line).
 - **7.22-D5 — other groups of the app may still show their folder's name in the bar** ("(claim)" seen on the emulator; "(signup)" is `V3`). Fixed here for "(polls)" with one line in its `_layout.tsx`. ⭐ Trigger: the next change to those screens.
+  - 2026-12-30 — **FIXED on branch** `fix/7-22-followups`, not landed (follow-ups of 7.22, `-740`): claim, joining, membership and polls have titles.
 
 ---
 
@@ -18215,21 +18217,28 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-22-polls-approved-by-a-trustee-with-results-members-see (2026-12-30)
 
 - **The poll notice can be lost for good.** If the enqueue after an approval fails, or the process dies between the COMMIT and the send, members are never told and nothing re-sends; on an unknown COMMIT outcome the act's audit lines are lost too, and the retry is refused by the poll's state. Since Story 10.15 (best-effort notice).
+  - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
 - **A poll notice job that dies part-way** never reaches the members it had already claimed (claims held 24 h; the retry skips them). Since Story 10.15; 7.22 widens the audience to everyone who has joined.
+  - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
 - **A poll's `response_threshold` above 2,147,483,647** passes the contract and fails in Postgres as a 500. Since Story 10.15.
+  - 2026-12-30 — **FIXED on branch** `fix/7-22-followups`, not landed (follow-ups of 7.22, `-740`): the contract refuses it.
 - **Polls console: typed text is lost without warning** on leaving the draft, or when another person sends or decides the poll (Story 7.22 Task 7.4 asks that it be kept; needs a design).
 - **Polls console: "Discard draft" acts on one press** (10.15's close had no second press either).
+  - 2026-12-30 — **FIXED on branch** `fix/7-22-followups`, not landed (follow-ups of 7.22, `-740`): it asks first.
 - **Polls console: a lost answer on create** invites a second draft (no `Idempotency-Key` on create; since 10.15).
 - **Console: cached admin lists survive sign-out** for the next person on the same tab; only the banner keys are dropped (console-wide).
+  - 2026-12-30 — **FIXED on branch** `fix/7-22-followups`, not landed (follow-ups of 7.22, `-740`): every read, the session's too, is dropped at sign-out; reads are emptied at sign-in.
 - **Polls console: the form takes the browser's time zone**, the preview shows India time (since 10.15; matters only off IST).
 - **Polls: Save, Send and Discard take no version**, so two Pariwar Admins on one draft can overwrite each other, or send words one never saw. Deferred by BigDev 2026-12-30 (a trustee reads everything before approving); the refusal would reuse S16's *"This poll has changed since you opened it."*
 - **Polls (app): a vote request that stalls has no time limit**, so "Sending…" stays until the member goes back (since 10.15; React Native `fetch` sets none).
 - **Polls (app): the Panchayat way in reads only when it is drawn**, not on return to the app, so its number can be old (since 10.15).
 - **A 7.16 console test can fail on a busy machine** (`apps/admin/tests/bank-statements.test.tsx`, *"holds for a step-up of its own…"*): it asks where the focus is without waiting for it to move. Seen once on 2026-12-30 in a run of every package at once; passed 4 of 4 alone and in the full run after. Not this story's; a `waitFor` on that line would fix it.
+  - 2026-12-30 — **FIXED on branch** `fix/7-22-followups`, not landed (follow-ups of 7.22, `-740`): it waits for the focus.
 
 ## Seen at the landing of 7.22 (2026-12-30) — the storage adapter's time limit again
 
 - **`packages/platform-adapters` `identity-document-storage/adapters.test.ts`, GCS `getBytes`: `Test timed out in 5000ms`** on `main`'s run `52755722809` attempt 1; attempt 2 passed, as did the PR run at the same commit. Seen before (2026-12-02, 2026-12-17). Owner: NONE.
+  - 2026-12-30 — **FIXED on branch** `fix/7-22-followups`, not landed (follow-ups of 7.22, `-740`): one mock and one import for the file; no module reload inside the test.
 
 ## Seen at the landing of 13-10 (2026-12-30) — two time limits, neither in that row
 
@@ -18238,3 +18247,21 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-28-the-check-warns-when-payment-numbers-may-stand-on-the-wrong-payments.md (2026-12-30)
 
 - **A name such as "Upinder" is read as the channel word UPI** (`payment-number.ts`, `CHANNEL`: `UPI[A-Za-z]{0,6}`). Older than 7.28, which now also counts such a line in its sign; the reader asks a deposit that names a channel for a number, so a cash or cheque deposit by that name is treated as one that should show one.
+
+## Deferred from: the follow-ups of 7.22 (spec-7-22-followups, 2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-22-followups.md`
+  summary: On iOS the first screen of a route group with its own Stack has no back arrow (settings, life events, fee, invite, offers and others); the swipe gesture still leaves.
+  evidence: `react-native-screens` 4.23 `ios/RNSScreenStackHeaderConfig.mm` takes the back item from the previous controller of the same navigation controller only. Read in the source, not seen on a device. Older than this change, which keeps membership status and polls out of it.
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-22-followups.md`
+  summary: The bar of the payment screen reads "pay", and the invite and peer-request screens show their file name too.
+  evidence: their groups hide the root bar and the screens set no title. Titles need words from BigDev.
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-22-followups.md`
+  summary: After a session that ended by itself, the sign-in page still shows the earlier person's menu until somebody signs in.
+  evidence: the session read keeps its data after a 401 and the bar is drawn from it; this change empties it at sign-out and at sign-in only.
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-22-followups.md`
+  summary: The polls console does not check the upper bound of "votes hoped for" itself, so a huge number is refused with a general error that names no field.
+  evidence: `apps/admin/src/modules/surveys/derive.ts` checks only "1 or more"; a fitting sentence needs BigDev's words.
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-22-followups.md`
+  summary: A fresh start of the app by a signed-in member opens the claim screen ("Are you a relative of the person whose phone this is?"), not Home.
+  evidence: seen on the Android emulator in the development build, 2026-12-30, with this branch's layouts and again with main's (the bar then read "(claim)"). Several groups have an `index` route that answers to "/". ⛔ Not checked in a release build.

@@ -1,3 +1,4 @@
+# last_updated: 2026-12-30bj (RELABELLED from 2026-12-30bg at the rebase onto af6629436: main holds 7.28's bg) (ROW 7-29 ADDED, backlog, `2026-12-30-740` and its dated line: a poll notice that was never sent is found and sent; the notice is also in Hindi; a pop-up (Vote now / Later, once per poll, main tabs, words not yet approved). The other follow-ups of 7.22 are on branch fix/7-22-followups and take no row. Records only.)
 # last_updated: 2026-12-30bi (STORY 7.28 - DONE. PR #447 LANDED on main by fast-forward, 12af9ef24..3a96f643b, 14 commits, scripts/land.sh 447; PR run 52771130355 53/53 on attempt 1; main's run 52774445370 53/53 on attempt 1. code-escrow-mirror red as on every push (unset secret). The Story 7.26 records landed with it; its row stays ready-for-dev. Story and row done. Not live. The admin pages were not looked at in a browser. Records only)
 # last_updated: 2026-12-30bg (STORY 7.28 - CODE REVIEW done via bmad-code-review 7.28; row stays review, story v2.1. One decision (BigDev: one payment's difference stays enough, `-739` third dated line); 8 patches and the fresh reads of them, all applied; 1 deferred. The worst: a number touching a digit on the next line made a right list warn and the wrong one pass. Real samples measured again, counts only: unchanged. Rebased onto main 12af9ef24, 13 commits, each the same; decision entries byte-identical. Next: PR, CI, fast-forward)
 # last_updated: 2026-12-30bb (STORY 7.28 - BUILT via bmad-dev-story 7.28 (v2.0): row in-progress -> review. The check of a list warns when its payment numbers may all stand on a neighbour's payment; the sender reads it first, the second person with the whole list open. No migration, permission key, flag, event type or READER_VERSION. Unit suites, lint and typecheck of all packages green; the live specs about lists green on a fresh database. On the real samples no right list was doubted and 3 of 3 whole wrong-side lists were; for short files the sign sees less than the story's F6 said, and the README and ADR-0033 carry the new counts. Task 4 stays open: code review, then one full ci:local. Not pushed)
@@ -23927,6 +23928,8 @@ development_status:
   # 2026-12-30 (ledger `2026-12-30bg`): CODE REVIEW done; row stays review until it lands.
   # 2026-12-30 (ledger `2026-12-30bi`): LANDED on main by fast-forward (PR #447, 3a96f643b); row done. Not live.
   7-28-the-check-warns-when-payment-numbers-may-stand-on-the-wrong-payments: done
+  # 2026-12-30 (ledger `2026-12-30bj`): row added (`2026-12-30-740`), from the follow-ups of 7.22. Not created, not built.
+  7-29-members-are-told-of-a-poll: backlog
   epic-7-retrospective: done
 
   # ==========================================================================

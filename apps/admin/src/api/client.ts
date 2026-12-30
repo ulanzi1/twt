@@ -96,6 +96,16 @@ import {
   AppealCasesResponse,
   AppealEligiblePanelResponse,
   AppealReviewersResponse,
+  // ⭐ Story 6.43 — what a family sent with its review.
+  AppealFamilyAddedResponse,
+  AppealFamilyPaperLinkResponse,
+  AppealFamilyPaperPageResponse,
+  AppealFamilyResponse,
+  AppealPaperDarkenResponse,
+  AppealPaperReceiversResponse,
+  HelplineAppealWordsResponse,
+  type AppealPaperDarkenRequest,
+  type HelplineAppealWordsRequest,
   type AdminAppealCaseResponse as AppealCase,
   type AppealDecisionResponse as AppealDecision,
   type AppealPanelSessionResponse as AppealPanelSession,
@@ -2906,6 +2916,47 @@ export function finalizeAppealPanel(pariwarId: string, claimCaseId: string, body
 /** POST cancel a Stage-2 panel (one of three reasons — Story 6.16a DL8). */
 export function cancelAppealPanel(pariwarId: string, claimCaseId: string, body: AppealCancelPayload): Promise<AppealPanelSession> {
   return apiFetch(`${appealBase(pariwarId, claimCaseId)}/stage2/cancel`, AppealPanelSessionResponse, { method: 'POST', body: JSON.stringify(body) });
+}
+
+// ── Story 6.43 — what the family sent with its review. Every read is recorded: ⛔ call one without a press. ──
+
+const appealFamilyBase = (pariwarId: string, claimCaseId: string): string => `${appealBase(pariwarId, claimCaseId)}/family`;
+const appealPaperBase = (pariwarId: string, claimCaseId: string, paperId: string): string => `${appealFamilyBase(pariwarId, claimCaseId)}/papers/${encodeURIComponent(paperId)}`;
+
+/** GET the words and the papers — or WHY this person may not read them (`access`; always a 200). */
+export function getAppealFamily(pariwarId: string, claimCaseId: string) {
+  return apiFetch(appealFamilyBase(pariwarId, claimCaseId), AppealFamilyResponse);
+}
+/** GET one paper's short-lived link. */
+export function getAppealFamilyPaper(pariwarId: string, claimCaseId: string, paperId: string) {
+  return apiFetch(appealPaperBase(pariwarId, claimCaseId, paperId), AppealFamilyPaperLinkResponse);
+}
+/** GET the server's own picture of one page. */
+export function getAppealFamilyPaperPage(pariwarId: string, claimCaseId: string, paperId: string, page: number) {
+  return apiFetch(`${appealPaperBase(pariwarId, claimCaseId, paperId)}/pages/${page}`, AppealFamilyPaperPageResponse);
+}
+/** POST the boxes to darken; an empty list only tries to delete the first copy again. */
+export function darkenAppealFamilyPaper(pariwarId: string, claimCaseId: string, paperId: string, body: AppealPaperDarkenRequest) {
+  return apiFetch(`${appealPaperBase(pariwarId, claimCaseId, paperId)}/darken`, AppealPaperDarkenResponse, postJson(body));
+}
+/** GET who may take a paper in, by name. */
+export function getAppealPaperReceivers(pariwarId: string, claimCaseId: string) {
+  return apiFetch(`${appealFamilyBase(pariwarId, claimCaseId)}/receivers`, AppealPaperReceiversResponse);
+}
+/** POST a paper taken in by hand (multipart). `paperId` is minted by the caller, once per chosen file: a retry replays. */
+export async function takeInAppealPaper(pariwarId: string, claimCaseId: string, paperId: string, file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${appealFamilyBase(pariwarId, claimCaseId)}/papers?paper_id=${encodeURIComponent(paperId)}`, { method: 'POST', credentials: 'include', body: form });
+  await throwIfNotOk(res, 'Upload failed');
+  return AppealFamilyAddedResponse.parse(await res.json());
+}
+/** A code to the person who made the request; then what they said, saved with it. */
+export function sendAppealWordsCode(pariwarId: string, claimCaseId: string, locale: HelplineCodeLocale) {
+  return apiFetch(`${appealFamilyBase(pariwarId, claimCaseId)}/words/code`, HelplineCodeSendResponse, postJson({ locale }));
+}
+export function saveHelplineAppealWords(pariwarId: string, claimCaseId: string, body: HelplineAppealWordsRequest) {
+  return apiFetch(`${appealFamilyBase(pariwarId, claimCaseId)}/words`, HelplineAppealWordsResponse, postJson(body));
 }
 
 /** POST the Stage-3 Trustee discretion decision (step-up-gated 'appeal_stage3_decide'; reverse | uphold). */

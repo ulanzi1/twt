@@ -9,8 +9,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '../../api/client.js';
 import { useLapseCases, useSession } from '../../api/hooks.js';
-import { LapseCase, when } from './LapseCase.js';
+import { appealFamilyEn } from '../appeal-family/i18n-en.js';
+import { day } from '../appeal-family/words.js';
+import { LapseCase } from './LapseCase.js';
 import { lapseExceptionsEn as t } from './i18n-en.js';
+import { when } from './when.js';
 
 export function LapseExceptionsRoute(): ReactElement {
   const session = useSession();
@@ -93,7 +96,7 @@ export function LapseExceptionsPage({ pariwarId }: { pariwarId: string }): React
           key: w.claim_case_id,
           claimCaseId: w.claim_case_id,
           title: t.waiting.way[w.way],
-          lines: [t.waiting.outcome[w.lapse_outcome], t.waiting.since(when(w.waiting_since))],
+          lines: [t.waiting.outcome[w.lapse_outcome], t.waiting.since(when(w.waiting_since)), ...(w.family_sent_at === null ? [] : [appealFamilyEn.sentOn(day(w.family_sent_at))])],
           action: t.waiting.open,
         }))}
         openClaim={openClaim}

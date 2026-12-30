@@ -17,6 +17,7 @@ import { ApiError } from '../../api/client.js';
 import { useHelplineAppealClaims, useInitiateAppealOnBehalf } from '../../api/hooks.js';
 import { formatIst } from '../claim-verification/NomineeDeclarationPanel.js';
 import { closedClaimStateLabel } from '../claim-verification/i18n-en.js';
+import { AppealWordsByPhone } from './AppealWordsByPhone.js';
 import { RefusalLines } from './RefusalLines.js';
 import { appealReadBack, certificateClaimOption, resolveEn } from './i18n-en.js';
 
@@ -133,6 +134,8 @@ export function HelplineAppeal({
               ) : null}
               {/* ⭐ Story 6.41 — keyed by the claim: what was told for one claim ⛔ outlives it on screen. */}
               <RefusalLines key={c.claim_case_id} pariwarId={pariwarId} memberId={listQ.data.member_id} claim={shown} onChanged={() => setChanges((n) => n + 1)} />
+              {/* ⭐ Story 6.43 (AC3) — while the review is open: what the caller says, written down for them, and where a paper goes. */}
+              {shown.eligibility === 'under_appeal' ? <AppealWordsByPhone key={`words-${c.claim_case_id}`} pariwarId={pariwarId} claimCaseId={c.claim_case_id} /> : null}
               {c.eligibility === 'can_appeal' ? (
                 <button
                   type="button"

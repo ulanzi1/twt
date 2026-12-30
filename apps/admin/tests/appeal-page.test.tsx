@@ -58,7 +58,7 @@ const { validateClaimAppealsSearch } = await import('../src/routes/ClaimAppealsR
 type Case = ReturnType<typeof AdminAppealCaseResponse.parse>;
 const NOBODY: Case['viewer'] = {
   display: 'Zoya Khan', for_you: false, took_part: false, barred_from_review: false, on_panel: false, has_voted: false, own_vote: null, own_vote_id: null,
-  may_review: false, may_open_panel: false, may_vote: false, may_close_vote: false, may_cancel_panel: false, may_decide_final: false,
+  may_review: false, may_open_panel: false, may_vote: false, may_close_vote: false, may_cancel_panel: false, may_decide_final: false, may_see_paper_form: false,
 };
 const REFUSAL: NonNullable<Case['facts']>['refusal'] = {
   kind: 'one_person', office: 'district_admin', by_display: 'Dilip Rao', at: AT, reason_code: 'concealment_flag_uphold', note: 'The papers did not agree.', note_withheld: null,
@@ -71,7 +71,7 @@ function caseOf(over: Partial<Omit<Case, 'viewer'>> & { viewer?: Partial<Case['v
     viewer: { ...NOBODY, ...viewer },
     facts: { deceased_name: { state: 'readable', value: 'Ram Kumar' }, refusal: REFUSAL, decisions: [] },
     journey: { status: 'open', current_stage: '1', initiated_on_behalf: false },
-    session: null, votes: [], tally: null, sla: { stage: '1', sla_days: 14, elapsed_days: 2, breached: false, stage_entered_at: AT }, suspicion_appeal_limit: null,
+    session: null, votes: [], tally: null, sla: { stage: '1', sla_days: 14, elapsed_days: 2, breached: false, stage_entered_at: AT }, suspicion_appeal_limit: null, trustee_answer: null, inspector_visit: null,
     ...rest,
   });
 }
@@ -93,7 +93,7 @@ const closable = (outcome: 'reversed' | 'advance' = 'advance', viewer: Partial<C
   });
 const atFinal = (viewer: Partial<Case['viewer']> = {}) => caseOf({ claim_state: 'appeal_stage_3', next_step: 'final_decision', viewer: { may_decide_final: true, for_you: true, ...viewer } });
 
-const row = (id: string, over: Partial<AppealCaseListItem> = {}): AppealCaseListItem => ({ claim_case_id: id, stage: '1', next_step: 'review', panel: null, stage_entered_at: AT, sla_days: 14, late: false, ...over });
+const row = (id: string, over: Partial<AppealCaseListItem> = {}): AppealCaseListItem => ({ claim_case_id: id, stage: '1', next_step: 'review', panel: null, stage_entered_at: AT, sla_days: 14, late: false, family_sent_at: null, ...over });
 const page = (part: string, items: AppealCaseListItem[] = [], over: Record<string, unknown> = {}) => ({ part, appeal_flow_live: true, may_read_decisions: false, items, next_cursor: null, ...over });
 const refusedWith = (status: number, code: string) => new ApiError(status, code, 'server words');
 

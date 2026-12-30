@@ -6,11 +6,13 @@
 //   · The case read shows personal details and is audited: ⛔ refetched on focus; refetched only after an act that changed it, or a refusal that says it is stale.
 
 import {
+  APPEAL_FAMILY_UNREAD,
   LAPSE_EXCEPTION_CONTACT_STEP_UP_CONTEXT,
   LAPSE_EXCEPTION_FAMILY_CONTACTS,
   LAPSE_EXCEPTION_REASON_CODES,
   LAPSE_EXCEPTION_STEP_UP_CONTEXT,
   LAPSE_EXCEPTION_TEXT_MAX,
+  type FamilySeen,
   type LapseExceptionCaseResponse,
   type LapseExceptionDecision,
   type LapseExceptionFamilyContact,
@@ -26,21 +28,23 @@ import { useDecideLapseException, useLapseCase, useLapseClaimantNumber } from '.
 import { newUuid } from '../../api/new-uuid.js';
 import { RenewalReferenceForm } from '../renewal-reference/index.js';
 import { StepUpPanel, holdKey, needsStepUp, type PendingWrite } from '../workplaces/StepUpPanel.js';
+import { FamilyWords, VisitLine, appealFamilyEn } from '../appeal-family/index.js';
+import { RefusalBlock } from '../claim-appeal/RefusalBlock.js';
+import { CaseDecisions } from './CaseDecisions.js';
 import { lapseExceptionsEn as t } from './i18n-en.js';
+import { when } from './when.js';
 
 /** A refusal → a plain sentence. ⛔ A raw code. */
 export function lapseExceptionErrorWords(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 401) return t.sessionExpired;
     if (err.status === 403 && err.code === 'authz.forbidden') return t.noAccess;
+    if (err.code === APPEAL_FAMILY_UNREAD) return appealFamilyEn.unread; // Story 6.43 (S13)
     return t.errors[err.code] ?? t.genericError;
   }
   return t.genericError;
 }
 
-export function when(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
-}
 
 const readable = (v: ReadableErasable | null): string =>
   v === null ? t.case.unknown : v.state === 'readable' ? v.value : v.state === 'anonymized' ? t.case.erased : t.case.unreadable;
@@ -90,8 +94,8 @@ export function LapseCase({ pariwarId, claimCaseId, onClose, onDecided }: { pari
           {/* ⭐ Story 6.39d (T7) — outside the keyed form below: saving a reference must not lose a decision half written. */}
           <RenewalReferenceForm pariwarId={pariwarId} claimCaseId={claimCaseId} membershipCheckId={c.membership_check_id} canEnter={c.can_enter_renewal_reference} />
           {/* The form is keyed by the check it answers: a reloaded case with another check starts a FRESH form, with a fresh id. */}
-          <CaseActs key={`${c.membership_check_id ?? '-'}|${c.outcomes.join(',')}`} pariwarId={pariwarId} c={c} stale={query.isFetching || query.isRefetchError} onDecided={onDecided} onError={setActError} />
-          <CaseDecisions c={c} />
+          <CaseWork key={`${c.membership_check_id ?? '-'}|${c.outcomes.join(',')}`} pariwarId={pariwarId} c={c} stale={query.isFetching || query.isRefetchError} onDecided={onDecided} onError={setActError} />
+          <CaseDecisions decisions={c.decisions} />
         </>
       )}
       {actError !== null ? (
@@ -142,6 +146,8 @@ function CaseFacts({ c }: { c: LapseExceptionCaseResponse }): ReactElement {
           {t.case.counted[c.counted_decision.decision](c.counted_decision.decided_by_display, when(c.counted_decision.decided_at))}
         </p>
       ) : null}
+      <VisitLine visit={c.inspector_visit} />
+      {c.refusal !== null ? <RefusalBlock refusal={c.refusal} /> : null}
       {c.way !== null && !c.appeal_flow_live ? (
         <p role="status" className="text-sm" data-testid="lapse-case-not-live">
           {t.case.appealNotLive}
@@ -156,49 +162,20 @@ function CaseFacts({ c }: { c: LapseExceptionCaseResponse }): ReactElement {
   );
 }
 
-function CaseDecisions({ c }: { c: LapseExceptionCaseResponse }): ReactElement | null {
-  if (c.decisions.length === 0) return null;
+/** ⭐ Story 6.43 — what the family sent, and the form that must ⛔ say a final no while some of it is unopened (DL12): one key, so both begin again together. */
+function CaseWork(props: Omit<Parameters<typeof CaseActs>[0], 'seen' | 'onUnread'>): ReactElement {
+  const [seen, setSeen] = useState<FamilySeen | null>(null);
+  const [unread, setUnread] = useState(0);
   return (
-    <section aria-labelledby="lapse-case-decisions-heading">
-      <h3 id="lapse-case-decisions-heading" className="text-sm font-semibold">
-        {t.case.decisionsHeading}
-      </h3>
-      <ol className="mt-1 flex flex-col gap-2">
-        {c.decisions.map((d) => (
-          <li key={d.exception_id} className="rounded bg-black/5 p-2 text-sm" data-testid={`lapse-decision-${d.exception_id}`}>
-            <p className="font-medium">{t.decision[d.decision]}</p>
-            <p className="text-xs">{t.decided.by(d.decided_by_display, when(d.decided_at))}</p>
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-xs">
-              {d.reason_code !== null ? (
-                <>
-                  <dt>{t.case.reason}</dt>
-                  <dd>{t.form.reasonCode[d.reason_code]}</dd>
-                </>
-              ) : null}
-              <dt>{t.case.reasons}</dt>
-              <dd className="whitespace-pre-wrap">{readable(d.reasons)}</dd>
-              {d.proof !== null ? (
-                <>
-                  <dt>{t.case.proof}</dt>
-                  <dd className="whitespace-pre-wrap">{readable(d.proof)}</dd>
-                </>
-              ) : null}
-              {d.family_contact !== null ? (
-                <>
-                  <dt>{t.case.contact}</dt>
-                  <dd>{t.form.contact[d.family_contact]}</dd>
-                </>
-              ) : null}
-            </dl>
-          </li>
-        ))}
-      </ol>
-    </section>
+    <>
+      {props.c.way !== null ? <FamilyWords pariwarId={props.pariwarId} claimCaseId={props.c.claim_case_id} onSeen={setSeen} pointAt={unread} /> : null}
+      <CaseActs {...props} seen={seen} onUnread={() => setUnread((n) => n + 1)} />
+    </>
   );
 }
 
 /** The claimant's number and the form — together, because ONE step-up hold is open at a time. */
-function CaseActs({ pariwarId, c, stale, onDecided, onError }: { pariwarId: string; c: LapseExceptionCaseResponse; stale: boolean; onDecided: (words: string) => void; onError: (words: string | null) => void }): ReactElement | null {
+function CaseActs({ pariwarId, c, stale, seen, onDecided, onError, onUnread }: { pariwarId: string; c: LapseExceptionCaseResponse; stale: boolean; seen: FamilySeen | null; onDecided: (words: string) => void; onError: (words: string | null) => void; onUnread: () => void }): ReactElement | null {
   const decide = useDecideLapseException(pariwarId, c.claim_case_id);
   const reveal = useLapseClaimantNumber(pariwarId, c.claim_case_id);
   const [exceptionId] = useState(newUuid);
@@ -262,6 +239,7 @@ function CaseActs({ pariwarId, c, stale, onDecided, onError }: { pariwarId: stri
         }
         setPending(null);
         onError(lapseExceptionErrorWords(err));
+        if (err instanceof ApiError && err.code === APPEAL_FAMILY_UNREAD) onUnread();
       },
     });
   };
@@ -295,6 +273,7 @@ function CaseActs({ pariwarId, c, stale, onDecided, onError }: { pariwarId: stri
       not_involved_confirmed: true,
       ...(decision === 'allowed' ? { reason_code: reasonCode!, proof: proof.trim() } : {}),
       ...(final ? { family_contact: contact! } : {}),
+      ...(decision === 'refused' && seen !== null ? { family_seen: seen } : {}),
     });
   };
 

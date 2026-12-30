@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client.js';
 import { useAppealActing, useAppealCases } from '../../api/hooks.js';
 import { AppealAudit } from './AppealAuditLookup.js';
+import { FamilySentMark } from '../appeal-family/index.js';
 import { AppealCase, StepSince } from './AppealCase.js';
 import { appealEn as t } from './i18n-en.js';
 import { appealErrorWords, stepWords } from './words.js';
@@ -180,6 +181,7 @@ function AppealList({ part, query, openClaim, acting, onOpen }: { part: 'for_you
                   {t.list.claim}: <code className="font-mono">{r.claim_case_id}</code>
                 </p>
                 <StepSince at={r.stage_entered_at} late={r.late} slaDays={r.sla_days} testId={`${id}-since-${r.claim_case_id}`} />
+                <FamilySentMark at={r.family_sent_at} testId={`${id}-family-sent-${r.claim_case_id}`} />
                 <button type="button" className="mt-2 rounded border px-3 py-1 text-sm disabled:opacity-50" data-testid={testId} disabled={acting || openClaim === r.claim_case_id} onClick={() => onOpen(r.claim_case_id, testId)}>
                   {t.list.open}
                 </button>

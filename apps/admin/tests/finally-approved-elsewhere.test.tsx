@@ -39,6 +39,8 @@ const CASE: PendingCase = {
   r9_approved: false,
   under_correction: false,
   name_difference_reasons: [],
+  after_won_appeal: false, // Story 6.43
+  family_sent_at: null,
   approval_name_highlight: null,
   nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,

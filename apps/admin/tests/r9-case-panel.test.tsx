@@ -53,6 +53,8 @@ const PANEL_NO_SESSION: R9PanelResponse = {
   votes: [],
   tally: null,
   name_difference_reasons: [],
+  after_won_appeal: false, // Story 6.43
+  family_sent_at: null,
   nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,
   // Story 6.23b (EA7) — a quiet claim, and the Pariwar's list (read once per panel).

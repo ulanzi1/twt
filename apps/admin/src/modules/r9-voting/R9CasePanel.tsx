@@ -84,6 +84,7 @@ import { NeighboursAnswersPanel } from '../claim-verification/NeighboursAnswersP
 import { WithheldNote } from '../claim-verification/WithheldNote.js';
 import { nameDifferenceReasonLabel, verifierConsoleEn as t } from '../claim-verification/i18n-en.js';
 import { FraudFlagLine, fraudFlagBlockedReason } from '../claim-verification/FraudFlagLine.js';
+import { AfterWonAppeal, FamilySentMark, FamilyWords } from '../appeal-family/index.js';
 import { NomineeFindingLine } from '../nominee-finding/NomineeFindingLine.js';
 import { nomineeFindingApprovalMessage } from '../nominee-finding/wait-words.js';
 import { FinallyApprovedElsewhereBanner } from '../cycle-freeze/FinallyApprovedElsewhereBanner.js';
@@ -170,6 +171,14 @@ export function R9CasePanel({ pariwarId, claimCaseId }: R9CasePanelProps): React
       <FraudFlagLine flag={model.fraud_flag} claimCaseId={claimCaseId} />
       {/* ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee. */}
       <NomineeFindingLine line={model.nominee_finding} claimCaseId={claimCaseId} />
+      {/* ⭐ Story 6.43 (S28, S24; DL22) — a won review: both sides, and what the family sent. Keyed by the session: another panel, another answer to "may you read". */}
+      <FamilySentMark at={model.family_sent_at} testId="family-sent-mark" />
+      {model.after_won_appeal ? (
+        <>
+          <AfterWonAppeal pariwarId={pariwarId} claimCaseId={claimCaseId} />
+          <FamilyWords key={`${claimCaseId}|${model.session?.session_id ?? '-'}|${model.session?.outcome ?? '-'}`} pariwarId={pariwarId} claimCaseId={claimCaseId} />
+        </>
+      ) : null}
       <p className="text-xs opacity-60">
         Claim <code>{model.claim_case_id}</code> · deceased member <code>{model.deceased_member_id}</code> ·
         state <strong>{model.current_state}</strong>

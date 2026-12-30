@@ -4,6 +4,8 @@
 // ⭐ Everything here belongs to ONE claim or check: the parent gives it a `key`, and an answer that comes after that is gone sets the state of nothing.
 // ⭐ The buttons stay focusable while a call runs (`aria-disabled`, and the handler refuses): a `disabled` button drops the operator's place in the page.
 // ⛔ The full number, ⛔ a raw refusal code.
+// ⭐ Story 6.43 — a third purpose, `words`: the code is asked for at the END, to save what the caller said. Its parent gives the sentences that differ (`say`) and says
+// whether there is anything to save yet (`ready`): ⛔ a text to a grieving family for an empty box.
 
 import type { HelplineCodeLocale, HelplineCodeSendResponse } from '@twt/contracts';
 import { HELPLINE_CODE_NOTHING_TO_TELL, HELPLINE_CODE_NOT_AVAILABLE, HELPLINE_CODE_SEND_FAILED } from '@twt/contracts';
@@ -35,8 +37,8 @@ export function ReadAloud({ lines, testId, focus = false }: { lines: readonly Sp
 type Note = { readonly role: 'status' | 'alert'; readonly text: string };
 
 export interface CallerCodeProps {
-  /** Which sentence sends the operator back to what they may read without a code. */
-  readonly purpose: 'refusal' | 'prefile';
+  /** Which sentence sends the operator back to what they may read without a code. `words` — the parent's own. */
+  readonly purpose: 'refusal' | 'prefile' | 'words';
   readonly intro: string;
   readonly testId: string;
   readonly send: (locale: HelplineCodeLocale) => Promise<HelplineCodeSendResponse>;
@@ -44,9 +46,18 @@ export interface CallerCodeProps {
   readonly verify: (code: string) => Promise<boolean>;
   /** The server says there is nothing (any more) a code would open here. */
   readonly onStale: () => void;
+  /** Asked before each press goes out; `false` — the parent has said what is missing. */
+  readonly ready?: () => boolean;
+  readonly say?: {
+    /** No code can be sent: nobody to send it to, or codes are not available. */
+    readonly noCode: string;
+    readonly wrong: string;
+    /** This parent's sentence for a press that failed, or `null` for the ordinary one. */
+    readonly failed: (what: 'send' | 'verify', err: unknown) => string | null;
+  };
 }
 
-export function CallerCode({ purpose, intro, testId, send, verify, onStale }: CallerCodeProps): ReactElement {
+export function CallerCode({ purpose, intro, testId, send, verify, onStale, ready, say }: CallerCodeProps): ReactElement {
   const id = useId();
   const [locale, setLocale] = useState<HelplineCodeLocale>('hi');
   const [last4, setLast4] = useState<string | null>(null);
@@ -68,7 +79,7 @@ export function CallerCode({ purpose, intro, testId, send, verify, onStale }: Ca
   }, []);
 
   async function run(what: 'send' | 'verify', act: () => Promise<Note | null>): Promise<void> {
-    if (running.current) return;
+    if (running.current || ready?.() === false) return;
     running.current = true;
     setBusy(what);
     setNote(null);
@@ -90,6 +101,8 @@ export function CallerCode({ purpose, intro, testId, send, verify, onStale }: Ca
 
   function failure(what: 'send' | 'verify', err: unknown): string {
     if (err instanceof ApiError && err.status === 429) return resolveEn('helpline.code.tooMany');
+    const own = what === 'send' && err instanceof ApiError && err.code === HELPLINE_CODE_NOT_AVAILABLE ? say?.noCode : say?.failed(what, err);
+    if (own !== undefined && own !== null) return own;
     if (what === 'verify') return resolveEn('helpline.code.checkFailed');
     return resolveEn(err instanceof ApiError && err.code === HELPLINE_CODE_NOT_AVAILABLE ? `helpline.code.notAvailable.${purpose}` : 'helpline.code.sendFailed');
   }
@@ -104,7 +117,7 @@ export function CallerCode({ purpose, intro, testId, send, verify, onStale }: Ca
         setResent(sentBefore.current);
         sentBefore.current = true;
       }
-      return answer.sent ? null : { role: 'alert', text: resolveEn(`helpline.code.nobody.${purpose}`) };
+      return answer.sent ? null : { role: 'alert', text: say?.noCode ?? resolveEn(`helpline.code.nobody.${purpose}`) };
     });
 
   const onVerify = (e: FormEvent): void => {
@@ -114,7 +127,7 @@ export function CallerCode({ purpose, intro, testId, send, verify, onStale }: Ca
       setNote({ role: 'alert', text: resolveEn('helpline.code.sixDigits') });
       return;
     }
-    void run('verify', async () => ((await verify(typed)) ? null : { role: 'alert', text: resolveEn('helpline.code.wrong') }));
+    void run('verify', async () => ((await verify(typed)) ? null : { role: 'alert', text: say?.wrong ?? resolveEn('helpline.code.wrong') }));
   };
 
   return (

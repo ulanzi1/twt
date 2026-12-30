@@ -71,9 +71,11 @@ const caseOf = (over: Partial<LapseExceptionCaseResponse> = {}): LapseExceptionC
   claimant_number: 'available',
   counted_decision: null,
   decisions: [],
+  refusal: null,
+  inspector_visit: null,
   ...over,
 });
-const waitingRow = (id: string) => ({ claim_case_id: id, way: 'appeal', lapse_outcome: 'lapsed_within_90_days', waiting_since: AT });
+const waitingRow = (id: string) => ({ claim_case_id: id, way: 'appeal', lapse_outcome: 'lapsed_within_90_days', waiting_since: AT, family_sent_at: null });
 const decidedRow = { exception_id: DECISION, claim_case_id: CLAIM_2, decision: 'refused', decided_by_display: 'Tarun Trustee', decided_at: AT };
 const stepUpRequired = () => new ApiError(403, 'auth.step_up_required', 'x');
 

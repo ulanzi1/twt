@@ -1030,6 +1030,12 @@ export const fraudRegisterKey = (pariwarId: string) => ['fraud-register', pariwa
 // Story 6.39c — a trustee's case shows names, dates and written reasons, and is audited: the same on-demand class.
 export const lapseCaseKey = (pariwarId: string, claimCaseId: string) => ['lapse-case', pariwarId, claimCaseId] as const;
 // Story 6.16a — an appeal's case shows the dead member's name and staff notes, and is audited: the same on-demand class.
+/**
+ * ⭐ Story 6.43 — what the family sent, and who may take a paper in. `box` is the opened box's own id: a box opened again asks the server again,
+ * ⛔ the last one's answer (another step may have begun, and with it another answer to "may this person read it").
+ */
+export const appealFamilyKey = (pariwarId: string, claimCaseId: string, box: string) => ['appeal-family', pariwarId, claimCaseId, box] as const;
+export const appealPaperReceiversKey = (pariwarId: string, claimCaseId: string, box: string) => ['appeal-paper-receivers', pariwarId, claimCaseId, box] as const;
 export const appealCaseKey = (pariwarId: string, claimCaseId: string) => ['appeal-case', pariwarId, claimCaseId] as const;
 
 /**
@@ -1051,6 +1057,8 @@ const AUDITED_ON_DEMAND_READ_PREFIXES: ReadonlySet<unknown> = new Set([
   successionKey('', '')[0],
   lapseCaseKey('', '')[0],
   appealCaseKey('', '')[0],
+  appealFamilyKey('', '', '')[0],
+  appealPaperReceiversKey('', '', '')[0],
 ]);
 export function isNotAnAuditedOnDemandRead(query: Query): boolean {
   return !AUDITED_ON_DEMAND_READ_PREFIXES.has(query.queryKey[0]);
@@ -1679,6 +1687,49 @@ export const useCastAppealVote = (pariwarId: string, claimCaseId: string) => use
 export const useFinalizeAppealPanel = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.finalizeAppealPanel);
 export const useCancelAppealPanel = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.cancelAppealPanel);
 export const useDecideAppealStage3 = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.decideAppealStage3);
+
+// ── Story 6.43 — what the family sent with its review ──
+
+/** Asked for by a PRESS, and recorded: ⛔ on focus, on a reconnect, again by itself, or because another page saved something; ⛔ a kept copy. */
+const ON_A_PRESS = { refetchOnWindowFocus: false, refetchOnReconnect: false, refetchOnMount: false, retry: false, gcTime: 0, staleTime: Infinity, networkMode: 'always' } as const;
+
+export function useAppealFamily(pariwarId: string, claimCaseId: string, box: string, pressed: boolean) {
+  return useQuery({ queryKey: appealFamilyKey(pariwarId, claimCaseId, box), queryFn: () => api.getAppealFamily(pariwarId, claimCaseId), enabled: pressed, ...ON_A_PRESS });
+}
+export function useAppealPaperReceivers(pariwarId: string, claimCaseId: string, box: string, pressed: boolean) {
+  return useQuery({ queryKey: appealPaperReceiversKey(pariwarId, claimCaseId, box), queryFn: () => api.getAppealPaperReceivers(pariwarId, claimCaseId), enabled: pressed, ...ON_A_PRESS });
+}
+/** One call whose answer goes to the caller only. ⛔ Held while offline, ⛔ kept: a picture, a link and a person's words are in them. */
+const ONE_CALL = { networkMode: 'always', gcTime: 0, retry: false } as const;
+export function useAppealPaperCalls(pariwarId: string, claimCaseId: string, paperId: string) {
+  return {
+    link: useMutation({ mutationFn: () => api.getAppealFamilyPaper(pariwarId, claimCaseId, paperId), ...ONE_CALL }).mutateAsync,
+    page: useMutation({ mutationFn: (page: number) => api.getAppealFamilyPaperPage(pariwarId, claimCaseId, paperId, page), ...ONE_CALL }).mutateAsync,
+    // An act on the appeal: the page ⛔ closes the case while it runs.
+    darken: useMutation({
+      mutationKey: appealActsKey(pariwarId),
+      mutationFn: (body: Parameters<typeof api.darkenAppealFamilyPaper>[3]) => api.darkenAppealFamilyPaper(pariwarId, claimCaseId, paperId, body),
+      ...ONE_CALL,
+    }).mutateAsync,
+  };
+}
+/** A paper taken in by hand. The lists are read again for their mark; the open case is ⛔ (its read is recorded). */
+export function useTakeInAppealPaper(pariwarId: string, claimCaseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: appealActsKey(pariwarId),
+    mutationFn: (v: { paperId: string; file: File }) => api.takeInAppealPaper(pariwarId, claimCaseId, v.paperId, v.file),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: appealCasesKey(pariwarId) }),
+    ...ONE_CALL,
+  }).mutateAsync;
+}
+/** What a caller says, written down for them. */
+export function useAppealWordsByPhone(pariwarId: string, claimCaseId: string) {
+  return {
+    send: useHelplineCodeCall((locale: Parameters<typeof api.sendAppealWordsCode>[2]) => api.sendAppealWordsCode(pariwarId, claimCaseId, locale)),
+    save: useHelplineCodeCall((body: Parameters<typeof api.saveHelplineAppealWords>[2]) => api.saveHelplineAppealWords(pariwarId, claimCaseId, body)),
+  };
+}
 
 /** The decisions-by-reviewer audit transcript (enabled only when a reviewer id is entered). */
 export function useAppealDecisionsByReviewer(

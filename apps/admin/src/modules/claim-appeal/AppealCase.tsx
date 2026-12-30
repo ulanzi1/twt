@@ -6,7 +6,7 @@
 //   · The acts are KEYED by the claim, the step, the panel and the reader's own saved vote (DL10): when any of them moves, every form is a new, empty one — the same person
 //     may be offered the final decision straight after closing a vote, and must ⛔ find their closing note in it.
 
-import { APPEAL_PANEL_MIN_MEMBERS, APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT, type AdminAppealCaseResponse, type NoteWithheldReason } from '@twt/contracts';
+import { APPEAL_FAMILY_UNREAD, APPEAL_PANEL_MIN_MEMBERS, APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT, type AdminAppealCaseResponse, type FamilySeen } from '@twt/contracts';
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -21,12 +21,14 @@ import {
   useOpenAppealPanel,
   useReviewAppealStage1,
 } from '../../api/hooks.js';
-import { WithheldNote } from '../claim-verification/WithheldNote.js';
-import { when } from '../lapse-exceptions/LapseCase.js';
+import { FamilyWords, TakeInPaper, VisitLine, appealFamilyEn } from '../appeal-family/index.js';
+import { CaseDecisions } from '../lapse-exceptions/CaseDecisions.js';
+import { when } from '../lapse-exceptions/when.js';
 import { StepUpPanel, holdKey, needsStepUp, useHoldGenerations, type PendingWrite } from '../workplaces/StepUpPanel.js';
 import { CancelPanelForm, CloseVoteForm, FinalForm, OpenPanelForm, ReviewForm, VoteForm } from './AppealForms.js';
 import { appealEn as t } from './i18n-en.js';
-import { appealErrorWords, day, readable, refusalReasonWords, stepWords } from './words.js';
+import { NoteText, RefusalBlock } from './RefusalBlock.js';
+import { appealErrorWords, day, readable, stepWords } from './words.js';
 
 type Case = AdminAppealCaseResponse;
 
@@ -39,7 +41,8 @@ export function AppealCase({ pariwarId, claimCaseId, acting, onClose, onAct, onD
   const [actError, setActError] = useState<{ readonly words: string } | null>(null);
   useEffect(() => {
     // A pressed button is disabled while its act is sent, and a refused act can take its whole form away: focus goes to what happened, ⛔ to the page body.
-    if (actError !== null) errorRef.current?.focus();
+    // Story 6.43 — ⛔ after S13: the sentence is announced, and focus is on the button it sends the person to.
+    if (actError !== null && actError.words !== appealFamilyEn.unread) errorRef.current?.focus();
   }, [actError]);
   const c = query.data;
   return (
@@ -79,7 +82,7 @@ export function AppealCase({ pariwarId, claimCaseId, acting, onClose, onAct, onD
           ) : null}
           <CaseBody c={c} />
           {/* DL10 — the key. `query.data` is replaced only by a new read, so an act that moved nothing keeps what was typed. */}
-          <CaseActs
+          <CaseWork
             key={[c.claim_case_id, c.next_step, c.session?.session_id, c.viewer.own_vote_id].join('|')}
             pariwarId={pariwarId}
             c={c}
@@ -110,7 +113,21 @@ function caseLoadWords(error: unknown): string {
 
 function CaseBody({ c }: { c: Case }): ReactElement {
   // DL15 — an appeal a trustee decided is theirs: S33 and ⛔ anything else about it.
-  if (c.trustee_decided) return <p data-testid="appeal-trustee-decided">{t.trusteeDecided}</p>;
+  if (c.trustee_decided) {
+    return (
+      <>
+        <p data-testid="appeal-trustee-decided">{t.trusteeDecided}</p>
+        {/* ⭐ Story 6.43 (DL22) — whoever votes on the claim next sees both sides; the server sends them to nobody else. */}
+        {c.trustee_answer !== null ? (
+          <>
+            <RefusalBlock refusal={c.trustee_answer.refusal} />
+            <CaseDecisions decisions={[c.trustee_answer.answer]} />
+          </>
+        ) : null}
+        <VisitLine visit={c.inspector_visit} />
+      </>
+    );
+  }
   if (c.trustee_decides) return <p data-testid="appeal-trustee-decides">{t.trusteeDecides}</p>;
   if (c.journey === null) {
     return (
@@ -150,6 +167,7 @@ function CaseBody({ c }: { c: Case }): ReactElement {
         </p>
       ) : null}
       {c.facts !== null ? <Facts facts={c.facts} /> : null}
+      <VisitLine visit={c.inspector_visit} />
       {c.session !== null ? <Panel c={c} session={c.session} /> : null}
       {c.journey.status === 'upheld_final' ? (
         <p className="rounded bg-status-warn-bg p-2 text-xs" data-testid="appeal-external-remedy">
@@ -169,51 +187,14 @@ export function StepSince({ at, late, slaDays, testId }: { at: string; late: boo
   );
 }
 
-function NoteText({ note, withheld }: { note: string | null; withheld: NoteWithheldReason | null }): ReactElement {
-  if (withheld !== null) return <WithheldNote reason={withheld} />;
-  return <span className="whitespace-pre-wrap">{note ?? t.case.noNote}</span>;
-}
-
 function Facts({ facts }: { facts: NonNullable<Case['facts']> }): ReactElement {
-  const r = facts.refusal;
   return (
     <>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt>{t.case.member}</dt>
         <dd data-testid="appeal-member">{readable(facts.deceased_name)}</dd>
       </dl>
-      <section aria-labelledby="appeal-refusal-heading" className="text-sm" data-testid="appeal-refusal">
-        <h3 id="appeal-refusal-heading" className="font-semibold">
-          {t.case.refusalHeading}
-        </h3>
-        {r === null ? (
-          <p>{t.case.noRefusal}</p>
-        ) : r.kind === 'one_person' ? (
-          <>
-            <p>{t.case.refusedBy(r.by_display, when(r.at))}</p>
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3">
-              <dt>{t.case.reason}</dt>
-              <dd data-testid="appeal-refusal-reason">{refusalReasonWords(r)}</dd>
-              <dt>{t.case.note}</dt>
-              <dd data-testid="appeal-refusal-note">
-                <NoteText note={r.note} withheld={r.note_withheld} />
-              </dd>
-            </dl>
-          </>
-        ) : (
-          <>
-            <p>{t.case.refusedByPanel(when(r.at), r.approve_count, r.deny_count)}</p>
-            <ul className="mt-1 flex flex-col gap-1">
-              {r.denials.map((d, i) => (
-                <li key={i} className="rounded bg-black/5 p-2" data-testid="appeal-refusal-denial">
-                  <p className="text-xs">{t.case.votedToRefuse(d.by_display)}</p>
-                  <NoteText note={d.note} withheld={d.note_withheld} />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+      <RefusalBlock refusal={facts.refusal} />
       {facts.decisions.length > 0 ? (
         <section aria-labelledby="appeal-steps-heading" className="text-sm">
           <h3 id="appeal-steps-heading" className="font-semibold">
@@ -274,8 +255,26 @@ function Panel({ c, session }: { c: Case; session: NonNullable<Case['session']> 
 
 type Held = 'close' | 'final';
 
+/**
+ * ⭐ Story 6.43 — what the family sent, a paper taken in by hand, and the forms, under ONE key (DL10): opened words stay while the case is read again, and go when the
+ * step or the reader's own act moves. What was opened goes with a final "no" (DL12).
+ */
+function CaseWork(props: Omit<Parameters<typeof CaseActs>[0], 'seen' | 'onUnread'>): ReactElement {
+  const { pariwarId, c } = props;
+  const [seen, setSeen] = useState<FamilySeen | null>(null);
+  const [unread, setUnread] = useState(0);
+  const appealed = c.journey !== null || c.trustee_decides || c.trustee_decided;
+  return (
+    <>
+      {appealed ? <FamilyWords pariwarId={pariwarId} claimCaseId={c.claim_case_id} onSeen={setSeen} pointAt={unread} /> : null}
+      {c.viewer.may_see_paper_form ? <TakeInPaper pariwarId={pariwarId} claimCaseId={c.claim_case_id} /> : null}
+      <CaseActs {...props} seen={seen} onUnread={() => setUnread((n) => n + 1)} />
+    </>
+  );
+}
+
 /** Every form the server allows — together, because ONE act is in flight and ONE code is waited for at a time. */
-function CaseActs({ pariwarId, c, stale, onDone, onError }: { pariwarId: string; c: Case; stale: boolean; onDone: (words: string) => void; onError: (words: string | null) => void }): ReactElement | null {
+function CaseActs({ pariwarId, c, stale, seen, onDone, onError, onUnread }: { pariwarId: string; c: Case; stale: boolean; seen: FamilySeen | null; onUnread: () => void; onDone: (words: string) => void; onError: (words: string | null) => void }): ReactElement | null {
   const claim = c.claim_case_id;
   const review = useReviewAppealStage1(pariwarId, claim);
   const openPanel = useOpenAppealPanel(pariwarId, claim);
@@ -315,6 +314,7 @@ function CaseActs({ pariwarId, c, stale, onDone, onError }: { pariwarId: string;
         }
         setPending(null);
         onError(appealErrorWords(err));
+        if (err instanceof ApiError && err.code === APPEAL_FAMILY_UNREAD) onUnread();
       },
     });
   }
@@ -357,7 +357,7 @@ function CaseActs({ pariwarId, c, stale, onDone, onError }: { pariwarId: string;
           sending={final.isPending}
           held={pending?.owner === 'final'}
           onEdit={edited('final')}
-          onSubmit={(b) => run(final, b, (r) => (r.reversed ? reversedWords(r.claim_state) : t.notice.stands), 'final')}
+          onSubmit={(b) => run(final, b.decision === 'upheld' && seen !== null ? { ...b, family_seen: seen } : b, (r) => (r.reversed ? reversedWords(r.claim_state) : t.notice.stands), 'final')}
         />
       ) : null}
       {pending !== null ? (

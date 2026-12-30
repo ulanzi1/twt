@@ -92,6 +92,9 @@ const t = {
     waiting: "This drive still needs a statement from after the close, or has one that has not been read yet. Wait for it: the payment may be in it.",
     checked: "This drive's statement from after the close has been read, and the payment is not in it.",
   },
+  // ⭐ A bank line with no usable number was ⛔ searched for, so nothing here may say that no statement shows the payment (`-729`, the code review's line).
+  lostUnsearched: 'This payment was confirmed on a bank statement that has been withdrawn.',
+  cannotSearch: 'The system cannot search other statements for this payment, because its bank line had no usable number. It may be there. After Reverse, look for it in the list of deposits.',
   withdrawn: (date: string, reason: string) => `A bank statement was withdrawn from this drive on ${date}: ${reason}.`,
   noAccounts: 'No bank account is recorded for the family.',
   banksRead: (banks: string) => `Statements read since the drive closed: ${banks}.`,
@@ -210,10 +213,13 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
 function LostStatement({ detail: d }: { detail: ReconciliationCaseDetail }): ReactElement | null {
   if (!hasLostStatement(d)) return null;
   const checked = d.statements_checked ?? null; // null while the drive is open
+  const unsearched = d.payment_unsearchable === true;
+  const wait = checked === null ? t.lostWhile.open : checked ? t.lostWhile.checked : t.lostWhile.waiting;
   return (
     <div id={LOST_STATEMENT_ID} className="flex flex-col gap-1 rounded border p-2 text-sm font-medium" data-testid="recon-lost-statement">
-      <p>{t.lostStatement}</p>
-      <p>{checked === null ? t.lostWhile.open : checked ? t.lostWhile.checked : t.lostWhile.waiting}</p>
+      <p>{unsearched ? t.lostUnsearched : t.lostStatement}</p>
+      {unsearched && checked === true ? null : <p>{wait}</p>}
+      {unsearched ? <p>{t.cannotSearch}</p> : null}
     </div>
   );
 }

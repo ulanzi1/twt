@@ -30,7 +30,6 @@ import {
   setStatementAside,
 } from '../../../src/reconciliation/statement-read-write.js';
 import {
-  acceptStatementList,
   closeTranscriptionRequest,
   sendBackStatementList,
   sendStatementList,
@@ -220,7 +219,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
     const settle = (c: pg.PoolClient) => settleCycleIfReconciled(c, { cycleId: cycle.cycleId, now: past() });
     const drive = async (p: PoolId) => (await ask((db) => listStatementDrives(db, { pariwarId, limit: 200 }))).drives.find((d) => d.poolId === p)!;
     const lineIds = async (p: PoolId) => (await ask((db) => listEntriesForPools(db, { pariwarId, poolIds: [p] }))).map((e) => e.entryId as string);
-    return { cycle, alertId, a, b, upload, save, read, statement, member, count, queue, rowOf, detail, close, settle, drive, lineIds };
+    return { cycle, alertId, a, b, upload, rowsOf, save, read, statement, member, count, queue, rowOf, detail, close, settle, drive, lineIds };
   }
   interface LineSpec {
     readonly utr: string | null;
@@ -249,10 +248,29 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
       expect(await inTx((c) => d.save(c, d.a, two.id, [shared, y]))).toBe(0);
       expect(one.line()).not.toBe(two.line());
       expect(await d.lineIds(d.a)).toEqual([one.line(), one.line(1), two.line(1)].sort());
-      // ⛔ The lowest id: a copy that arrives later never changes the one that is shown, whatever its id.
+      // A copy that arrives later never changes the one that is shown.
       for (let i = 0; i < 6; i += 1) await d.statement(d.a, [shared]);
       expect(await d.lineIds(d.a)).toContain(one.line());
       expect(await d.lineIds(d.a)).toHaveLength(3);
+    });
+
+    it('the one shown is the one saved FIRST, ⛔ the lowest id: here the first saved has the higher id', async () => {
+      const d = await drives();
+      const line = { utr: '710000000005' };
+      const [x, y] = [await d.upload(d.a), await d.upload(d.a)];
+      const idIn = (statement: string): string => d.rowsOf(d.a, statement, [line])[0]!.entryId;
+      const [higher, lower] = idIn(x) > idIn(y) ? [x, y] : [y, x];
+      await inTx((c) => d.save(c, d.a, higher, [line]));
+      await inTx((c) => d.save(c, d.a, lower, [line]));
+      expect(await d.lineIds(d.a)).toEqual([idIn(higher)]);
+    });
+
+    it('one deposit, though one file prints a time with the day and the other does not', async () => {
+      const d = await drives();
+      const utr = '710000000006';
+      await d.statement(d.a, [{ utr, date: '2026-07-20' }]);
+      await d.statement(d.a, [{ utr, date: '2026-07-20T10:15:00' }]);
+      expect(await d.lineIds(d.a)).toHaveLength(1);
     });
 
     it('never merged: two lines with NO number, another amount, another type, another day, or another drive', async () => {
@@ -335,7 +353,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
       expect(await d.lineIds(d.a)).toEqual([]);
     });
 
-    it('afterwards nobody can do anything with it: no lines, no read event, no failure, no setting aside, no list, no acceptance, no closing', async () => {
+    it('afterwards nobody can do anything with it: no lines, no read event, no failure, no setting aside, no list, no closing', async () => {
       const d = await drives();
       const s = await d.upload(d.a);
       await inTx((c) => withdraw(c, s));
@@ -349,7 +367,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
       await inTx((c) => withdraw(c, forStaff));
       expect(await inTx((c) => sendStatementList(c, sendList(forStaff, null)))).toMatchObject({ outcome: 'refused', reason: 'file_not_waiting' });
       expect(await inTx((c) => closeTranscriptionRequest(c, { pariwarId, statementEventId: forStaff, reasonCode: 'cannot_be_read', readStatementEventId: null, actorId, now: NOW }))).toMatchObject({ outcome: 'refused', reason: 'file_not_waiting' });
-      expect(await inTx((c) => acceptStatementList(c, { pariwarId, statementEventId: forStaff, transcriptionId: statementTranscriptionId(randomUUID()), actorId, actorName: 'Asha', depositsCounted: null, windowDays: 15, now: NOW }))).toEqual({ outcome: 'not_found' });
+      // ⛔ No acceptance to try: a list that waits stops the withdrawal, and none can be sent afterwards.
       expect(await eventsAbout(forStaff)).toEqual(['statement-withdrawn']);
     });
 
@@ -415,7 +433,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
       // In a LIVE drive, at once (DL4).
       expect(await d.rowOf(m.key)).toMatchObject({ caseType: 'mismatch', mismatchReason: 'statement_withdrawn', derived: true, raisedAt: NOW, overpaymentExcessPaise: null });
       expect(await d.detail(m.key)).toMatchObject({
-        status: 'confirmed', confirmedEventId: confirmedId, memberCaseExists: true, mismatchReason: 'statement_withdrawn', raisedAt: NOW, statementsChecked: null,
+        status: 'confirmed', confirmedEventId: confirmedId, memberCaseExists: true, mismatchReason: 'statement_withdrawn', paymentUnsearchable: false, raisedAt: NOW, statementsChecked: null,
         withdrawnStatements: [{ at: NOW, reasonCode: 'other_drive' }], bankEntries: [],
       });
       // ⭐ Nothing changed for the member.
@@ -452,7 +470,10 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
       expect(await d.count(d.a, s.id)).toBe(2);
       await inTx((c) => withdraw(c, s.id));
       expect(await d.rowOf(m.key)).toBeUndefined();
-      for (const { key } of [typed, unusable]) expect(await d.rowOf(key)).toMatchObject({ mismatchReason: 'statement_withdrawn' });
+      for (const { key } of [typed, unusable]) {
+        expect(await d.rowOf(key)).toMatchObject({ mismatchReason: 'statement_withdrawn' });
+        expect(await d.detail(key)).toMatchObject({ paymentUnsearchable: true }); // nothing was searched for, and the case may not say otherwise
+      }
       expect(await d.count(d.a, copy.id)).toBe(1); // ⭐ two withdrawals: only the copy still backs the first member
     });
 
@@ -496,6 +517,15 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
       expect(row).toMatchObject({ mismatchReason: null });
       expect(row?.derived).toBeUndefined();
       expect(await d.detail(m.key)).toMatchObject({ status: 'open', confirmedEventId: null, mismatchReason: null });
+    });
+
+    it('AC3 — a reversed confirmation is not counted', async () => {
+      const d = await drives();
+      const m = d.member(d.a, '710000000115');
+      const s = await d.statement(d.a, [{ utr: '710000000115' }]);
+      const confirmedId = await inTx((c) => m.confirm(c, s.line()));
+      expect(await d.count(d.a, s.id)).toBe(1);
+      await m.reverse(confirmedId);
       expect(await d.count(d.a, s.id)).toBe(0);
     });
   });

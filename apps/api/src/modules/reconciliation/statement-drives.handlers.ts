@@ -69,9 +69,9 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
       //
       // DELIBERATE (`2026-12-26-667` item 3; checklist families 8 and 9): the name is looked up HERE, when shown, and ⛔ saved with the
       // set-aside event, though the set-aside has no undo. The event keeps the account id, so who did it is not lost; a renamed account
-      // shows its new name, and a name no longer found shows as "a member of staff". Re-examine if a set-aside is ever disputed, or a staff
-      // account can be renamed or removed.
-      // The same for a request closed without a list (Story 7.17). ⭐ Who sent or checked a list IS saved with it: that name decides who may check.
+      // shows its new name, and a name no longer found shows as "a member of staff". Re-examine if a set-aside or a withdrawal is ever
+      // disputed, or a staff account can be renamed or removed.
+      // The same for a withdrawal (Story 7.16, `2026-12-30-729`), which has no undo either, and for a request closed without a list (Story 7.17). ⭐ Who sent or checked a list IS saved with it: that name decides who may check.
       const people = [...new Set(drives.flatMap((d) => d.statements.flatMap((s) => s.withdrawn?.actorId ?? s.setAside?.actorId ?? s.closedByStaff?.actorId ?? [])))];
       const nameOf = new Map(await Promise.all(people.map(async (id) => [id, await getDisplayName(deps.pool, id)] as const)));
       const [canUpload, canReview, canAddList, canCheck] = [await mayUpload(request), await mayReview(request), await mayAddList(request), await mayCheck(request)];

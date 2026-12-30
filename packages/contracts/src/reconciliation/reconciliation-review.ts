@@ -276,6 +276,8 @@ export const ReconciliationCaseDetail = z
     withdrawn_statements: z.array(z.object({ at: z.string().datetime(), reason_code: StatementWithdrawReasonCode }).strict()).optional(),
     /** Story 7.16 (AC9) — a statement from after the close has been read and none is left unread; `null` while the drive is open. */
     statements_checked: z.boolean().nullable().optional(),
+    /** Story 7.16 — on a payment that lost its statement: its bank line has no usable payment number, so it was not searched for elsewhere. */
+    payment_unsearchable: z.boolean().optional(),
   })
   .strict();
 export type ReconciliationCaseDetail = z.output<typeof ReconciliationCaseDetail>;

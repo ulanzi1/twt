@@ -150,6 +150,17 @@ describe('Story 7.16 (AC5, AC9) — a payment confirmed on a statement that was 
     expect(screen.getByTestId('recon-submit').getAttribute('aria-describedby')).toBe(said.id);
   });
 
+  const CUT = 'This payment was confirmed on a bank statement that has been withdrawn.';
+  const UNSEARCHED = 'The system cannot search other statements for this payment, because its bank line had no usable number. It may be there. After Reverse, look for it in the list of deposits.';
+  it.each([
+    ['the drive is open', null, [CUT, 'The drive is still open. Unless you know that the payment went to another family, wait for the statement from after the close.', UNSEARCHED]],
+    ['closed, its statement not read yet', false, [CUT, 'This drive still needs a statement from after the close, or has one that has not been read yet. Wait for it: the payment may be in it.', UNSEARCHED]],
+    ['closed, its statement read', true, [CUT, UNSEARCHED]],
+  ])('a bank line with no usable number, %s: ⛔ no words that it is not in a statement', (_name, statements_checked, said) => {
+    mount({ ...lost, statements_checked, payment_unsearchable: true });
+    expect([...screen.getByTestId('recon-lost-statement').querySelectorAll('p')].map((p) => p.textContent)).toEqual(said);
+  });
+
   it('offers Reverse alone, chosen; it names the confirmation', () => {
     mount(lost);
     expect(screen.getAllByRole('tab').map((b) => [b.textContent, b.getAttribute('aria-selected')])).toEqual([['Reverse', 'true']]);

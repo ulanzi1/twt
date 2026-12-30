@@ -36,7 +36,7 @@ function stream(...steps: ('confirm' | 'reject' | `reverse:${string}` | 'mismatc
     reversedConfirmedEventId: step.startsWith('reverse:') ? step.slice(8) : null,
   }));
 }
-const stateOf = (events: PaymentEvent[], lost: Record<string, Date> = {}) => foldPaymentStates(events, new Map(Object.entries(lost))).get(paymentKey('P', 'M'));
+const stateOf = (events: PaymentEvent[], lost: Record<string, Date> = {}) => foldPaymentStates(events, new Map(Object.entries(lost).map(([id, at]) => [id, { at, unsearchable: false }]))).get(paymentKey('P', 'M'));
 
 describe('foldPaymentStates', () => {
   const cases: [string, ReturnType<typeof stream>, string, boolean][] = [
@@ -89,6 +89,11 @@ describe('Story 7.16 — a confirmation whose statement was withdrawn', () => {
   it('one live confirmation that still has a statement is enough; a reversed one does not matter', () => {
     expect(stateOf(stream('confirm', 'confirm'), { c1: early })).toMatchObject({ resolution: 'confirmed', statementWithdrawnAt: null });
     expect(stateOf(stream('confirm', 'confirm'), { c1: early, c2: late })).toMatchObject({ resolution: 'statement_withdrawn', statementWithdrawnAt: late });
+    // Code review — one of the lost ones could not be searched for: then nothing may say "it is not there".
+    const marked = new Map([['c1', { at: early, unsearchable: true }], ['c2', { at: late, unsearchable: false }]]);
+    expect([...foldPaymentStates(stream('confirm', 'confirm'), marked).values()][0]).toMatchObject({ resolution: 'statement_withdrawn', paymentUnsearchable: true });
+    expect(stateOf(stream('confirm', 'confirm'), { c1: early, c2: late })?.paymentUnsearchable).toBe(false);
+    expect([...foldPaymentStates(stream('confirm', 'confirm'), new Map([['c1', { at: early, unsearchable: true }]])).values()][0]).toMatchObject({ resolution: 'confirmed', paymentUnsearchable: false });
     expect(stateOf(stream('confirm', 'reverse:c1'), { c1: early })).toMatchObject({ resolution: 'reversed', statementWithdrawnAt: null });
     expect(stateOf(stream('confirm', 'reverse:c1', 'reject'), { c1: early })?.resolution).toBe('rejected');
     expect(stateOf(stream('reject', 'confirm'), { c1: early })?.resolution).toBe('statement_withdrawn');

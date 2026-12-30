@@ -111,8 +111,15 @@ export interface ConfirmationLineEvent {
   readonly utrFromMember: string | null;
 }
 
-/** A confirmation's event id → the LATEST withdrawal of a statement that held its line or a copy of it. */
-export type ConfirmationsWithoutStatement = ReadonlyMap<string, Date>;
+export interface LostStatement {
+  /** The LATEST withdrawal of a statement that held the confirmation's line or a copy of it. */
+  readonly at: Date;
+  /** The bank line shows no payment number that can be searched for: ⛔ nothing has looked for the payment in another statement. */
+  readonly unsearchable: boolean;
+}
+
+/** A confirmation's event id → what it lost. */
+export type ConfirmationsWithoutStatement = ReadonlyMap<string, LostStatement>;
 
 /**
  * Which LIVE confirmations name a line of a withdrawn statement, where no other statement of the SAME drive shows the payment: the same number, the same
@@ -128,7 +135,7 @@ export async function findConfirmationsWithoutStatement(
     readonly events: Iterable<ConfirmationLineEvent>;
   },
 ): Promise<ConfirmationsWithoutStatement> {
-  const out = new Map<string, Date>();
+  const out = new Map<string, LostStatement>();
   if (withdrawn.size === 0) return out;
 
   const reversed = new Set<string>();
@@ -171,8 +178,8 @@ export async function findConfirmationsWithoutStatement(
     const line = lost.get(c.confirmedLineId!);
     if (line === undefined) continue;
     const own = withdrawn.get(line.statementEventId)!.at;
-    if (c.utrFromMember === 'true' || !line.utr) out.set(c.eventId, own);
-    else if (!backed.has(depositKey(line))) out.set(c.eventId, lastWithdrawal.get(depositKey(line)) ?? own);
+    if (c.utrFromMember === 'true' || !line.utr) out.set(c.eventId, { at: own, unsearchable: true });
+    else if (!backed.has(depositKey(line))) out.set(c.eventId, { at: lastWithdrawal.get(depositKey(line)) ?? own, unsearchable: false });
   }
   return out;
 }

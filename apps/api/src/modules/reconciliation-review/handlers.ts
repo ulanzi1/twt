@@ -254,6 +254,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
         // Story 7.16 (AC9) — which statements were withdrawn from this drive, and whether its statement from after the close has been read.
         withdrawn_statements: detail.withdrawnStatements.map((w) => ({ at: w.at.toISOString(), reason_code: reconciliation.StatementWithdrawReasonCode.parse(w.reasonCode) })),
         statements_checked: detail.statementsChecked,
+        payment_unsearchable: detail.paymentUnsearchable,
       };
     },
 

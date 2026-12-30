@@ -105,7 +105,7 @@ describe.skipIf(!hasDatabase)('Story 7.16 — a statement in the wrong drive, en
       expect(said(await bina.withdraw(wrong, 'other_drive'))).toBe('201');
       expect((await driveOf(bina, a))!).toMatchObject({ missing_statement: 'after_close', statements: [{ status: 'withdrawn', withdrawn: { reason_code: 'other_drive', by: 'Bina Officer' } }] });
       expect(await reasons(bina)).toEqual({ [key(a, A2)]: 'statement_withdrawn' });
-      expect(await caseOf(bina, key(a, A2))).toMatchObject({ status: 'confirmed', mismatch_reason: 'statement_withdrawn', statements_checked: false, withdrawn_statements: [{ reason_code: 'other_drive' }], bank_entries: [] });
+      expect(await caseOf(bina, key(a, A2))).toMatchObject({ status: 'confirmed', mismatch_reason: 'statement_withdrawn', payment_unsearchable: false, statements_checked: false, withdrawn_statements: [{ reason_code: 'other_drive' }], bank_entries: [] });
     });
     expect(await sweep(a)).toEqual({ no_statement: 2 });
     // Nothing about a member changed before a person decided; and B's member reads what they read before the mistake.

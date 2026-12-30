@@ -46,14 +46,21 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 
 ### Withdrawing a statement (the finance officer, the Pariwar Admin)
 
-⛔ This cannot be undone. If it was the right statement after all, add the same file again: everything comes back by itself.
+⛔ This cannot be undone. If it was the right statement after all, it has to be added again, and not everything comes back by itself:
+
+- **Staff keep no copy of it** (section 2, step 6): ask the family to send it again.
+- ⚠ **If the drive has closed, ask for a new statement from the day the drive opened to today**, not only the old file. A file that the system reads counts as the statement from after the close by the day it arrives, whatever days it holds. An old one added again would count, and members who paid in the last days would be offered for rejection.
+- A statement that staff read from a list needs its list added again.
+- A payment that a reviewer confirmed on a line with no usable payment number stays on the review list, whatever is added. Look for it among the deposits yourself.
 
 1. **Bank statements** → the drive → the statement → **Withdraw this statement**.
 2. **Choose why:** *It belongs to another drive*, or *It is not from this family's account*. (*Its list has a wrong line* is for a list that staff added: `staff-bank-statement-list.md`.)
-3. **Read the number.** It says how many confirmed payments rest on this statement alone. For another family's file it is close to none. ⚠ **A large number means stop:** this may be the right file. Open it and look at whose account it is.
+3. **Read the number.** It says how many confirmed payments rest on this statement alone. For another family's file it is close to none. ⚠ **A large number means stop:** this may be the right file. Check whose it is first (below).
 4. Confirm with a fresh code.
-5. **Payments confirmed on it** go on the **Reconciliation review** list, as *Confirmed on a withdrawn statement*. Nothing has changed for those members yet. The case says whether to wait for the right statement. If the right one shows the payment, the case goes away. If not, **Reverse** it, and then confirm it on another deposit or reject it.
+5. **Payments confirmed on it** go on the **Reconciliation review** list, as *Confirmed on a withdrawn statement*. Nothing has changed for those members yet. The case says whether to wait for the right statement. If the right one shows the payment, the case goes away, except for a payment on a line with no usable payment number: the case says so. If the right one does not show it, or for such a payment, **Reverse** it, and then confirm it on another deposit or reject it.
 6. **Make sure the right statement is added.** Until then the drive cannot be Verified.
+
+**How to check whose statement it is.** No screen opens a statement that has been read. The page says when it was added, and whether the family or staff added it. Ask whoever added it (for one that staff added, ask the helpline: the page does not name the person), and ask the family which bank account the file is from and which days it covers. If you are still not sure, ⛔ do not withdraw it and ⛔ do not reject anyone.
 
 ⛔ **Before you reject anyone in a drive, check that its statement is this family's.** Once a drive is Verified its statements can no longer change, and a member who was rejected on the wrong file has no way back (`2026-12-30-729` item 12).
 

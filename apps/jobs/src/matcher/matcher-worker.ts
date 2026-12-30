@@ -422,6 +422,8 @@ export async function runReconciliationMatch(
   const confirmedUtrs = new Map(ctx.confirmedUtrs);
   /** Pools with a verdict this run could not write (or could not know): their statements are ⛔ marked as read. */
   const unfinishedPools = new Set<string>();
+  /** Story 7.16 — the numbers of the confirmations left to the next run: held, but ⛔ said to be taken. */
+  const leftUtrs = new Set<string>();
   /**
    * Story 7.16 (AC7) — the line's statement was withdrawn after this run loaded its lines. ⛔ A fault, so no alarm. ⛔ `recordResult`, which would hold the claim:
    * it is RELEASED, and the drive's statements are not marked read, so that the next run decides about this member afresh, without that line.
@@ -499,6 +501,9 @@ export async function runReconciliationMatch(
           return allowed;
         });
         if (verdict === 'statement_withdrawn') {
+          // The number stays held for this run, so that nobody else is CONFIRMED on it from lines loaded before the withdrawal; and nobody is
+          // told that it is taken, for no confirmation of it was written. The next run decides.
+          leftUtrs.add(c.utr);
           await leaveToNextRun(key, p.poolId);
           continue;
         }
@@ -562,6 +567,11 @@ export async function runReconciliationMatch(
       }
       const entryId = m.entryId;
       if (entryId === null) continue; // an emittable mismatch always carries the offending entry.
+      if (m.reason === 'entry_already_claimed' && leftUtrs.has(m.utr)) {
+        noop += 1;
+        unfinishedPools.add(p.poolId);
+        continue;
+      }
       const key = matchClaimKey(pariwarIdStr, ctx.alertId, m.memberId, `mismatch:${m.reason}:${entryId}`);
       let mismatchClaim: Awaited<ReturnType<typeof store.claim>>;
       try {

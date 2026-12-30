@@ -843,6 +843,8 @@ export interface ReconciliationCaseDetail {
    * open. ⛔ Not "what was read SINCE the withdrawal": staff may add the right file first and withdraw the wrong one after.
    */
   readonly statementsChecked: boolean | null;
+  /** Story 7.16 (code review) — on a payment that lost its statement: its bank line has no number to search for, so ⛔ no case may say "it is not in the statement". */
+  readonly paymentUnsearchable: boolean;
 }
 
 /** The days a statement read from a list covers. A fact for the trustee: it blocks nothing (`2026-12-27-676`, A1). */
@@ -1237,6 +1239,7 @@ export async function getReconciliationCaseDetail(
       ? [...statements.withdrawals.values()].map(({ at, reasonCode }) => ({ at, reasonCode })).sort((a, b) => a.at.getTime() - b.at.getTime())
       : [],
     statementsChecked: closeInstant === undefined ? null : statementsChecked,
+    paymentUnsearchable: lostStatement && payment.paymentUnsearchable,
   };
 }
 

@@ -224,8 +224,17 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
     await addTo(b, bytes); // to the right drive
     await match(cycle);
     expect(await confirmed(alertId)).toEqual(expect.arrayContaining([{ pool: a.poolId, member: m1 }, { pool: b.poolId, member: m2 }]));
-    // F8 — the SAME reason is said again when a line that counts shows it: m3's number is in B's file, which is now in B.
-    expect((await verdicts(alertId)).filter((v) => v.member === m3)).toEqual([{ type: 'contribution.reconciliation-mismatch', pool: a.poolId, member: m3, reason: 'wrong_pool' }]);
+    const wrongPool = { type: 'contribution.reconciliation-mismatch', pool: a.poolId, member: m3, reason: 'wrong_pool' };
+    const ofM3 = async () => (await verdicts(alertId)).filter((v) => v.member === m3);
+    expect(await ofM3()).toEqual([wrongPool]);
+    // F8 — the SAME reason is said again when a line that counts shows it: B's statement, which m3's "wrong pool" rests on, is withdrawn and added again.
+    const inB = await pool.query<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded'`, [b.poolId]);
+    await withPariwarScope(pool, pariwarId, (_db, client) =>
+      reconciliation.withdrawStatement(client, { pariwarId: pariwar, statementEventId: inB.rows[0]!.id, reasonCode: 'other_drive', actorId: randomUUID(), now: new Date() }),
+    );
+    await addTo(b, bytes);
+    await match(cycle);
+    expect(await ofM3()).toEqual([wrongPool, wrongPool]);
   }, 60_000);
 
   // Story 7.19 (code review): the files the five old readers accepted, still waiting when today's reader takes over (ADR-0033).

@@ -585,6 +585,25 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
       });
     }
 
+    it('Story 7.16 — a number whose confirmation is left to the next run confirms nobody else in this one, and nobody is told that it is taken', async () => {
+      listCyclePoolsMock.mockResolvedValue([
+        { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001', currentState: 'closed' },
+        { poolId: POOL_2, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-002', currentState: 'closed' },
+      ]);
+      // Both drives have a file to mark as read, so that each must be left unread for its own reason.
+      listPoolStatementUploadsMock.mockImplementation(async (_db: unknown, { poolId }: { poolId: string }) => [
+        upload(poolId === POOL_ID ? {} : { statementEventId: '00000000-0000-4000-8000-0000000000d2', poolId: POOL_2 }),
+      ]);
+      listAlertAttestationsMock.mockResolvedValue([attestation('a', '100000000001'), attestation('b', '100000000001', POOL_2)]);
+      // Each in their own drive's line of one number; the first drive's statement is withdrawn mid-run.
+      listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001'), credit('e2', '100000000001', { poolId: POOL_2 })]);
+      claimMatcherVerdictMock.mockResolvedValueOnce('statement_withdrawn').mockResolvedValue('write');
+      const result = await runReconciliationMatch(baseDeps(), envelope());
+      expect(result).toMatchObject({ confirmed: 0, mismatched: 0, noop: 2, statementsRead: 0 });
+      expect(appendConfirmedMock).not.toHaveBeenCalled();
+      expect(appendMismatchMock).not.toHaveBeenCalled();
+    });
+
     it('P2 — the UTR was confirmed for someone else meanwhile: no alarm, the claim is freed, the statement stays unread, later pools see the owner', async () => {
       listCyclePoolsMock.mockResolvedValue([
         { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001', currentState: 'closed' },

@@ -86,6 +86,8 @@ export interface PaymentState {
   readonly liveConfirmedEventId: string | null;
   /** On `statement_withdrawn` only: the latest withdrawal of a statement that showed the payment. */
   readonly statementWithdrawnAt: Date | null;
+  /** On `statement_withdrawn` only: a line it rests on shows no number to search for, so no other statement was looked at. */
+  readonly paymentUnsearchable: boolean;
   /** When the confirmation was last walked back; `null` if it never was. */
   readonly lastReversedAt: Date | null;
 }
@@ -163,7 +165,8 @@ export function foldPaymentStates(events: Iterable<PaymentEvent>, withoutStateme
       memberId,
       resolution,
       liveConfirmedEventId: live[0] ?? null,
-      statementWithdrawnAt: lost ? live.map((id) => withoutStatement.get(id)!).reduce((a, b) => (b > a ? b : a)) : null,
+      statementWithdrawnAt: lost ? live.map((id) => withoutStatement.get(id)!.at).reduce((a, b) => (b > a ? b : a)) : null,
+      paymentUnsearchable: lost && live.some((id) => withoutStatement.get(id)!.unsearchable),
       lastReversedAt: reversal?.at ?? null,
     });
   }

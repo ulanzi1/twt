@@ -386,5 +386,11 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     ]);
     expect(got.banksReadSinceClose).toEqual(['Axis Bank', 'unknown']); // ⛔ the one that stops early
     expect((await detail(buildCaseKey('takeover', d.poolId, null)))!.handReadStatements).toEqual([]);
+
+    // Story 7.16 (AC4) — a withdrawn one is no longer read from a list, nor a bank that was read: `handReadStatements` asks only whether a list was accepted.
+    await d.about('withdrawn', whole, { reasonCode: 'other_drive', withdrawnAt: at(28).toISOString() });
+    const after = (await detail(buildCaseKey('mismatch', d.poolId, memberId)))!;
+    expect(after.handReadStatements.map((s) => s.bankCode)).toEqual([null, 'Canara Bank']);
+    expect(after.banksReadSinceClose).toEqual(['unknown']);
   });
 });

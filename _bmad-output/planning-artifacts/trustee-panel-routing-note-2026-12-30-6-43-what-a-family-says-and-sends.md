@@ -1,12 +1,12 @@
-# Trustee Panel — what a family says and sends when it asks us to look again (five questions)
+# Trustee Panel — what a family says and sends when it asks us to look again (six questions)
 
-> **Status: WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.43 under decision `2026-12-30-734` (author-commit). It follows your answers of 28 December (`2026-12-28-699`).
-> **None of the five blocks the build.** Each is built on the more cautious answer until you decide.
+> **Status: WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.43 under decisions `2026-12-30-734` and `-735` (author-commits). Q6 was added the same day, before any send. It follows your answers of 28 December (`2026-12-28-699`).
+> **None of the six blocks the build.** Each is built on the more cautious answer until you decide.
 > **Nothing is live.** The system is not in production, and reviews are switched off everywhere until our lawyer clears them.
 > **Before it is sent:** the commands in E4 are run again on the tip it is sent from. BigDev has read the Hindi line in question 3 (2026-12-30).
 
-**§0 gate (applied before writing):** each question is the Panel's: who reads what a family gives, from whom we take it, and what we tell the family. The screens, the limits, the storing of papers and the staff's own words are ours and are decided (`-734`).
-**Stripped of every reference, the questions read:** *"does the person who said no read what the family wrote about it?"*, *"who takes a paper by hand when the only officer is the one who said no?"*, *"do we tell a family that we deleted its paper?"*, *"whose words do we write down on the phone?"* and *"may one more trustee read them?"*
+**§0 gate (applied before writing):** each question is the Panel's: who reads what a family gives, from whom we take it, what we tell the family, and whether somebody visits it before a final no. The screens, the limits, the storing of papers and the staff's own words are ours and are decided (`-734`).
+**Stripped of every reference, the questions read:** *"does the person who said no read what the family wrote about it?"*, *"who takes a paper by hand when the only officer is the one who said no?"*, *"do we tell a family that we deleted its paper?"*, *"whose words do we write down on the phone?"* *"may one more trustee read them?"* and *"should somebody visit a family before its last no?"*
 
 ---
 
@@ -18,9 +18,9 @@
 
 # The question
 
-**In one sentence:** you decided that a family may say why it asks for a review and may send a paper, and that only the people who decide the review, and those who vote after it, read them; five cases are left over.
+**In one sentence:** you decided that a family may say why it asks for a review and may send a paper, and that only the people who decide the review, and those who vote after it, read them; five cases are left over. The sixth question is about the review itself: whether an inspector should visit the family before a final no.
 
-**Why it cannot be decided without you:** in each one, somebody would read, be told or be turned away in a way your answers do not settle.
+**Why it cannot be decided without you:** in the first five, somebody would read, be told or be turned away in a way your answers do not settle. The sixth touches what you ruled on 6 October about visits.
 
 **How to answer:** one letter for each. If you agree with all our suggestions, "all as suggested" is enough.
 
@@ -31,6 +31,7 @@
 | Q3 | We removed a paper that showed an Aadhaar number: do we tell the family? | A |
 | Q4 | Whose words does the helpline write down? | A |
 | Q5 | One of you looks at a lapse after the review is used up: do you see them? | A |
+| Q6 | A visit by an inspector before a final no? | A |
 
 "Request" below means the family's request for support.
 
@@ -41,6 +42,7 @@
 3. **A removed paper:** we may not keep an Aadhaar number, so the file is deleted, and the family thinks we are reading it.
 4. **The helpline:** anybody can ask for the review by phone without a check. Words written down on a call look like the family's, whoever spoke them.
 5. **The lapse:** on 26 December you decided that one of you still looks once, after asking the family. The family may already have written the answer in its review.
+6. **The visit:** you decided that every approval waits for an inspector's visit and that a refusal never does. So a family can be refused, ask for its one review, and be refused for good, without anybody having gone to see it. While a review is open, our system does not let a visit be arranged.
 
 ---
 
@@ -91,6 +93,18 @@
 
 **Our reading:** **A**, because you must hear the family before you decide, and this is what it said.
 
+## Q6 — No inspector has visited the family, and the review may end in a final no. Should there be a visit first?
+
+"Refused from our own records" below means: the joining fee was paid after the death, the person died in the waiting period after joining, or the membership had lapsed.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | **The people who decide the review may ask for one,** when they think it would help. It is never required. | A family can be seen before the last answer, when it matters. | A review can take longer. Two families in the same position may be treated differently. More visits to make. |
+| **B** | **A visit is required before a final no,** except when the request was refused from our own records. | No family loses its last chance unseen, unless a visit could change nothing. | Every such review waits for a visit. If the visit cannot be made, the family waits without an answer. It changes your rule of 6 October that a refusal never waits. |
+| **C** (as today) | **No visit during a review.** If the review succeeds, a visit is made before the request can be approved. | — | A family can be refused for good without anybody having seen it. |
+
+**Our reading:** **A**, because the people who decide can see from the page whether anybody has visited, and can act on it, while a refusal that a visit cannot change does not wait. A or B would be a separate piece of work, after your answer.
+
 ---
 
 # Told, not asked
@@ -102,6 +116,7 @@ These follow from your answers, or are ours to decide. Please object if any is n
 3. **Other staff who can open the case see that something was sent, and when,** not what. The person who refused is always shown the same sentence, whether anything was sent or not.
 4. **After the last answer nobody can open the words or papers.** If they are needed later, for example by a court, an engineer has to fetch them.
 5. **How long we keep them** is with our lawyer. We will have that answer before the first real family sends something.
+6. **Everybody who decides the request again sees both sides:** who refused it, why and in what words, what the review decided, and whether an inspector has visited. When one of you decided the review, the people who vote next also read your written reasons.
 
 ---
 
@@ -115,7 +130,7 @@ These follow from your answers, or are ours to decide. Please object if any is n
 
 # How much to trust this note
 
-- **Earlier versions of these questions:** none was sent. Drafts of the five stand in the story file.
+- **Earlier versions of these questions:** none was sent. Drafts of the first five stand in the story file. Q6 was added after BigDev asked whether a family can be refused without a visit.
 - **Corrected while writing:** the first draft of Q2 said that the family could always send a photo in the app. That is not true for a request made only by phone.
 - **Still uncertain:** how many families each case concerns; we have no data, because nothing is live. The code in Q4 needs two texts that the telephone companies' register has not accepted yet.
 
@@ -126,7 +141,8 @@ These follow from your answers, or are ours to decide. Please object if any is n
 A family that was refused may ask us once to look again, may say why, and may send a paper. You decided that a few people read it. We ask about the edges: the person who refused should not read it, even if
 they vote again later (1). If the only officer of the district is the one who refused, the Super Admin who does the review should also be able to take a paper (2). If we must delete a paper because of an Aadhaar
 number, we should say so (3). On the phone, we should write down only the words of the person who made the request, after a code (4). And when one of you looks at a lapse later, you should see what the family
-already told us (5). We suggest **A, B, A, A, A**. If this section and the evidence below disagree, the evidence is the record.
+already told us (5). And because a family can be refused for good without anybody having visited it, the people who decide the review should be able to send an inspector first (6). We suggest
+**A, B, A, A, A, A**. If this section and the evidence below disagree, the evidence is the record.
 
 ---
 ---
@@ -146,6 +162,8 @@ already told us (5). We suggest **A, B, A, A, A**. If this section and the evide
 > **`2026-12-15-593` Q1 A:** *"Other helpline-filed claims remain reachable by phone only."*
 >
 > **`2026-12-26-656` item 5 (Q3 (a) A):** *"**A trustee still looks at it once,** after asking the family."* Item 4 (Q2 A): *"**One trustee, for all of it**"*.
+>
+> **`2026-10-06-285` item 1:** *"FQ9 (*"every claim's ground inspection must be complete before the claim is approved"*) holds the **final** approval too"* … *"**A refusal still never waits for it**, and the claim is ⛔ never refused for it — it waits."*
 
 ## E2 — What is ⛔ ratified
 
@@ -154,24 +172,29 @@ already told us (5). We suggest **A, B, A, A, A**. If this section and the evide
 - Any check of the caller who tells the helpline why. Q4 A narrows `-699` item 3.
 - The trustee who looks after a spent review: they neither decide the review nor vote after it. Q5 A widens `-699` item 5.
 - That a removed paper is told to the family.
+- A visit while a review is open. `-285` speaks of approvals and says that a refusal never waits; ⛔ of a visit somebody chooses to make first. Q6 A leaves `-285` as it is; Q6 B supersedes its *"A refusal still never waits for it"* in part.
 
 ## E3 — What the code does today, and what each option touches
 
 - ⛔ Built yet: any of it. The family's request for a review carries no words (`InitiateAppealRequest` is empty).
 - Q1: `voteOnFrozenClaim` and the R9 writers never compare the voter with an earlier decider. "Took part" stops a person at step 1 of the review only.
 - Q4: the code is Story 6.41's (`helpline-caller-code.ts`). The Trust stores no claimant's PAN or Aadhaar digits; row `6-22e` would.
+- Q6: a visit can be written only in `CLAIM_REVIEW_WINDOW_STATES`, which holds `reversed` and ⛔ any `appeal_stage_*`. A or B needs its own row: who may ask, who goes, and what the review does meanwhile.
 - Q1 B, Q2 B, Q3 A, Q4 B and Q5 A are each one condition or one line more (inference, from the story's design).
 
 ## E4 — Commands to re-verify
 
 ```
 # E1 — each prints 1
-for d in 2026-12-28-699 2026-12-28-698 2026-12-15-593 2026-12-26-656 2026-12-30-734; do grep -c "^### Decision $d:" .decision-log.md; done
+for d in 2026-12-28-699 2026-12-28-698 2026-12-15-593 2026-12-26-656 2026-10-06-285 2026-12-30-734 2026-12-30-735; do grep -c "^### Decision $d:" .decision-log.md; done
 # E1 — each prints at least 1
 grep -cF 'or told to the helpline, who writes it down. Leaving it empty changes nothing.' .decision-log.md
 grep -cF 'The person who first refused does not see what was said about the refusal.' .decision-log.md
 grep -cF 'Other helpline-filed claims remain reachable by phone only.' .decision-log.md
 grep -cF '**A trustee still looks at it once,** after asking the family.' .decision-log.md
+grep -cF '**A refusal still never waits for it**' .decision-log.md
+# E3 — no visit can be written while a review is open (prints nothing)
+sed -n '/CLAIM_REVIEW_WINDOW_STATES = \[/,/\]/p' packages/domain/src/claim/review-window.ts | grep appeal
 # E3 — the request is empty (prints 1)
 grep -cF 'export const InitiateAppealRequest = z.object({}).strict();' packages/contracts/src/claims/appeal.ts
 # E3 — the final vote and R9 never ask who decided before (prints nothing)

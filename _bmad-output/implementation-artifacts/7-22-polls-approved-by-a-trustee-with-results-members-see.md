@@ -47,7 +47,7 @@ so that the trustees decide knowing what members think.
   - **Item 6:** the Pariwar Admin writes the poll; the trustees *"can also decide **without** a poll"*.
 - **`-674` item 7**, told, no objection relayed, **not ratified**: usually up to four choices, each with one line saying what it would mean · the trustee is reminded to check that each choice can really be done and that nobody can be
   recognised · one vote, not changeable · a poll changes nothing by itself · no screen shows how a member voted. The note also said that the poll tells members it asks for their view and that the trustees decide;
-  since BigDev's change of M1 (2026-12-30) the poll says only the first, and M7 is where members read who decided.
+  since BigDev's change of M1 (2026-12-30) the poll says only the first. Members read that the trustees decided only where they chose differently (M7b).
 - **`2026-12-27-675`** (Trustee-ratified), in place of S4's fee clause: *"**Every member who has joined, whether they paid the fee or not.**"* S4's *"including those still in their waiting period"* stands.
 - **`2026-12-12-584`** Q3 A, **`2026-12-13-590`**, **`2026-12-19-618`** Q3 A: a removed member and one reported dead get no push; a suspended member is unchanged; what a removed member can open **in the app** stays as it is until the sign-in switch is on.
 - **10.15's LBD-1 stands:** a poll decides nothing. `-674` answers its Escalation 2: the decision is the two trustees', not the poll's. The `survey-advisory-invariant` gate stays.
@@ -90,15 +90,18 @@ so that the trustees decide knowing what members think.
 | M4 | Number of votes: while open · after the end | *"Votes so far: {count}"* · *"Votes: {count}"* | *"अब तक मत: {count}"* · *"कुल मत: {count}"* |
 | M5 | One choice of the result, also for a screen reader | *"{choice}: {percent}%"* | *"{choice}: {percent}%"* |
 | M6 | Ended, not decided | *"Voting has ended. The decision will be published soon."* | *"मतदान समाप्त हो गया है। निर्णय जल्द ही प्रकाशित किया जाएगा।"* |
-| M7 | Heading of the decision | *"The trustees' decision"* | *"ट्रस्टियों का निर्णय"* |
+| M7a | Heading of the decision, when all of it has the most votes | *"Decision: the choice with the most votes"* | *"निर्णय: सबसे अधिक मत पाने वाला विकल्प"* |
+| M7b | The same, only when it differs from the most votes (a reason is owed) | *"The trustees' decision"* | *"ट्रस्टियों का निर्णय"* |
+| M7c | The same, in the two cases left: nobody voted; or a multiple-choice decision that holds the choice with the most votes **and** others | *"Decision"* | *"निर्णय"* |
 | M8 | Heading of the reason | *"This is not the choice with the most votes. The reason:"* | *"यह सबसे अधिक मत पाने वाला विकल्प नहीं है। कारण:"* |
 | M9 | Decided, for someone who did not vote | *"You did not vote in this poll."* | *"आपने इस मतसंग्रह में मत नहीं दिया।"* |
 | M10 | Stopped (DL2): title · line | *"A poll that was stopped"* · *"We found a mistake in this poll, so it has been stopped. Its votes do not count."* | *"रोका गया मतसंग्रह"* · *"हमें इस मतसंग्रह में एक गलती मिली, इसलिए इसे रोक दिया गया है। इसके मत गिने नहीं जाएँगे।"* |
 | M11 | List: voted · ended · decided | *"You have voted"* · *"Voting has ended"* · *"Decided"* | *"आपने मत दे दिया है"* · *"मतदान समाप्त"* · *"निर्णय हो चुका है"* |
 | M12 | The vote is saved, but the result cannot be loaded | *"Your vote is recorded. The result could not be loaded. Try again."* | *"आपका मत दर्ज है। परिणाम लोड नहीं हो सका। पुनः प्रयास करें।"* |
 | M13 | Under the result of a "choose several" poll | *"Members could choose more than one, so the shares can add up to more than 100%."* | *"सदस्य एक से अधिक विकल्प चुन सकते थे, इसलिए कुल प्रतिशत 100 से अधिक हो सकता है।"* |
+| M14 | Older lines, now "vote" (`already_answered` · `closed_now` · `submit_error`) | *"You have already voted in this poll."* · *"You can no longer vote in this poll."* · *"Could not send your vote. Please try again."* | *"आप इस मतसंग्रह में पहले ही मत दे चुके हैं।"* · *"इस मतसंग्रह में अब मत नहीं दिया जा सकता।"* · *"आपका मत नहीं भेजा जा सका। कृपया पुनः प्रयास करें।"* |
 
-`already_answered`, `closed_now`, `submit_error`, the list and loading texts, `choose_one` and `choose_any` stay. `write_answer` is no longer used.
+The list and loading texts, `choose_one` and `choose_any` stay. `write_answer` is no longer used.
 
 ### Words for staff (DL8) - `modules/surveys/i18n-en.ts`
 
@@ -144,6 +147,7 @@ the fee or not. I see what others chose, and two trustees decide and tell me why
 9. **Two trustees decide.** After the end, one trustee enters the decision and a different one approves it; until then members read M6 and any trustee can withdraw it. Same refusals as AC 2, by the server and the database. Nothing can be entered before the end.
 10. **The reason.** It is asked for, in both languages, exactly when the choice with the most votes is not in the decision (reading 5), and refused when it is not owed. The server works this out from the votes; the page does not send it.
 11. **Then members see it (DL3 A).** Every member who has joined, also one who did not vote or joined later, sees the decision and the reason. The shares are shown only to those who voted. Names of trustees are not shown to members.
+    The heading is M7b exactly when a reason is owed, M7a when every decided option is one with the most votes, otherwise M7c. The server says which; the app does not work it out.
 12. **A poll changes nothing by itself.** No other table, page or job reads a poll, its votes or its decision. An amount can still be set, and claims approved, with no poll.
 13. **The lines on every page (DL4 A).** Each trustee of the Pariwar sees S17: the first until a trustee acts on the poll, the second until a decision is entered, the third if somebody else entered it. Nobody else sees them, a Super Admin included. A wrong or withdrawn state never shows.
 14. **The member's data download** lists each vote of that member: day, question, choice or choices. *(DL10 A)*
@@ -171,7 +175,7 @@ the fee or not. I see what others chose, and two trustees decide and tell me why
   - [ ] 2.4 `publish` goes. In its place `sendForApproval`, `takeBack`, `approve`, `sendBack`, `stop`; `close` discards drafts only. `updateSurvey` refuses a poll that waits and any approved one: the extension of `valid_until` and `SurveyWindowInvalidError.shortening` go.
   - [ ] 2.5 `approve` keeps the tone gate (`evaluateToneReviewGate`): the trustee's approval **is** the non-author sign-off. Do not add a second reviewer. It takes the `submission` number the page showed (AC 3). If `valid_from` has passed it becomes the instant of approval.
   - [ ] 2.6 New file `decisions.ts`: enter, approve, withdraw, and the read. Copy the shape of `pool/fixed-amount-proposals.ts` **without** its 7 days, versions, kinds and step-up. Refuse by grant with `holdsPariwarRole(…, 'trustee_panel')` from `rbac-grants/holds-pariwar-role.js`.
-  - [ ] 2.7 `leadingOptionIds(counts)`: pure, all choices that share the highest count above zero. A reason is owed when that list is not empty and none of the decided options is in it ("something else" never is).
+  - [ ] 2.7 `leadingOptionIds(counts)`: pure, all choices that share the highest count above zero. A reason is owed when that list is not empty and none of the decided options is in it ("something else" never is). The same function gives the heading: `differs`, `most_votes` or `plain` (AC 11), sent to members as one field of the decision.
   - [ ] 2.8 `recordResponse`: read the poll **`FOR SHARE`**, then the member's state, then the window by the database's clock, then insert with `option_ids`, sorted, so that the same ticks make the same group. Approving, stopping and entering a decision take the poll **`FOR UPDATE`**. Without this pair a vote can land after a decision was entered.
   - [ ] 2.9 `countVotes(pariwar, survey)`: one query, no answers fetched: `GROUP BY option_ids` first, then `unnest` the groups. The sum of the groups is the number of **votes**; the sum per option is how many ticked it. ⛔ Not the sum of ticks as the number of votes. ⛔ Do not use `getSurveyAggregate` for members: it loads every answer row. A choice with no votes still shows 0%.
   - [ ] 2.10 `deriveSurveyDisplayState` gains `waiting`; the contracts copy and the sync guard change with it. "Decided" is not a display state: it comes from the decision.
@@ -258,7 +262,7 @@ Members, under `/api/v1/p/:pariwarId/member/surveys`: `GET /` (no results in it)
 | draft, waiting, approved but not open yet | nothing | nothing |
 | open | the result so far (M4, M5) | the question, the choices, M1, M2, the button |
 | ended, not decided | the result, M6 | nothing (S5 A gives them nothing until the decision) |
-| decided | the result, M7, the reason (M8) if any | M9, M7, the reason (M8) if any |
+| decided | the result, the heading (M7a, b or c) and the decision, the reason (M8) if any | M9, the heading and the decision, the reason (M8) if any |
 | stopped | M10 only: no title, question, choices or numbers | nothing |
 
 "Nothing" is an absent row in the list and a 404 on the poll. Put this table in **one** function used by the list and by the single poll. The list puts open polls first, then the newest; the last sort column stays `survey_id`, or pages repeat rows.
@@ -313,7 +317,7 @@ About 3,300 lines cover 10.15. Work through them leg by leg; do not delete a fil
 | 6 | "Choose several": three voters, five ticks: 3 votes, and shares of 3, not of 5. The raw JSON of a member who has not voted holds no `votes`, `share_pct` or count at any depth |
 | 7 | The vote's log lines and audit rows hold no option id |
 | 8 | A trustee stops it: gone from the list, the poll a 404 for one who did not vote, M10 without the title for one who did; a decision is refused |
-| 10 | One leader, a tie, no votes, "something else"; two options decided with and without the leader among them; two options on a "choose one" poll (refused); for each: reason given and not given |
+| 10 | One leader, a tie, no votes, "something else"; two options decided with and without the leader among them; two options on a "choose one" poll (refused); for each: reason given and not given, and which of M7a, M7b, M7c is shown |
 | 11 | Voted, did not vote, joined after the end |
 | 13 | A Super Admin sees none; the person who entered the decision does not see the third line; `has_table_privilege('twt_service', …, 'SELECT')` for the three tables, because a development login hides a missing grant |
 | 14 | The download run as `twt_service`; two Pariwars |
@@ -363,3 +367,4 @@ About 3,300 lines cover 10.15. Work through them leg by leg; do not delete a fil
 | 2026-12-30 | 1.2 | BigDev: each poll is single choice or multiple choice, and "Type of poll" is the first question when one is created (AC 1, S2, Task 7.2). |
 | 2026-12-30 | 1.3 | DL1 to DL10 answered (`2026-12-30-730`). Not validated. |
 | 2026-12-30 | 1.4 | BigDev's wording for M1, M6 and M10 (dated line on `-730`). M7 is under discussion and unchanged. |
+| 2026-12-30 | 1.5 | M7 becomes three headings, M7b only when the decision differs from the most votes; M14: three older lines say "vote" (BigDev; second dated line on `-730`). |

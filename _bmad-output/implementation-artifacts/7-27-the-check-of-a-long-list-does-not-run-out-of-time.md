@@ -4,7 +4,7 @@ baseline_commit: a5c28288e
 
 # Story 7.27: The Check of a Long List Does Not Run Out of Time `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 **Decided:** the row (`2026-12-28-706` item 4); no second person when every check passes (`2026-12-28-692` Q2 A). DL1 to DL4, all as proposed (BigDev, `2026-12-30-743`). Nothing is open. No question for the Panel: how our own server does its work, and two staff sentences.
 
@@ -79,34 +79,34 @@ Staff add a list for a statement the system could not read (Story 7.17), and `ch
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; rebase if main has code; take the NUMBERS again; `pnpm install --frozen-lockfile` in this worktree. ⛔ Not at the same time as another change to `check-list.ts` or `prove.ts` (`7-18`, `7-26`).
-  - [ ] 0.2 `-743` is written in `.decision-log.md` on this branch: committed alone, before the code. Take its number again first.
-- [ ] **Task 1 - Short turns** (AC1, AC2, AC3)
-  - [ ] 1.1 RED first: the "turns" test and the "time of its own" test of "Tests".
-  - [ ] 1.2 New `src/turns.ts` (outline below). `pdfRows`, `rowsWithoutHeadings`, `proveTable`, `readTable`, `rowsOfFile`, `paymentsWithoutNumber`, `compare`, `pairOff` become generators: `inTime()` becomes `yield`, a call becomes `yield*`. ⛔ A callback (`flatMap`, `forEach`, `reduce`) cannot yield: make it a `for`. `inTime` is gone everywhere.
-  - [ ] 1.3 More `yield`s where a single step is long (F8; ⛔ tried only for the placing of PDF words): `nearInTable` and `withNear`, the counting of page heads and feet in `pdfRows`, its last part (the rows). Aim: on the largest files no step above about 50 ms on a quiet machine. Measure it, write the numbers down, ⛔ no test of milliseconds.
-  - [ ] 1.4 Tests that call `pdfRows`, `readTable` or `paymentsWithoutNumber` themselves run them through `atOnce(...)`. Nothing else in them changes.
-  - [ ] 1.5 `read-file-limits.test.ts`, "our own work … ends in time too": its made-up clock moves 5 ms at each look, which no longer reaches the limit. Move it further (100 ms). Comments that say "2 seconds": `open-file.ts`, `work.test.ts`, `read-file.ts` (`withinTime`), `pdf-rows.ts` (`inTime`).
-  - [ ] 1.6 **The mark `outOfTime?: true`** (AC4), tried: on `OpenedFile`'s `limits`, set by the TIMER in `run()` alone (⛔ the memory stop, a crash, the thread's own `limits`); carried by `openStatement` and `withinTime` (`OutOfTime` only, ⛔ a fault); handed out by `checkListAgainstFile` alone. ⛔ `readStatementFile` does not say it: its answers stay (AC3). `stop` is also given to `worker.once('error' | 'exit')`: called with their argument it would read as "late", so wrap it. Exactly three legs of `open-file.test.ts` then expect the mark: the thread that never ends, and the two `while (true)` legs of "an end after the lock was open".
-- [ ] **Task 2 - The upload and the matcher** (DL2): no code of their own. Run their suites: `upload-core.spec.ts`, `statement-lists*.spec.ts`, `reconciliation-match.test.ts`, `statement-wrong-drive-live.test.ts`.
-- [ ] **Task 3 - When it still runs out** (AC4, AC5, AC6)
-  - [ ] 3.1 `not_finished` in `TRANSCRIPTION_WAITS`, in the domain AND in the contracts (a test holds them equal), after `not_proved`.
-  - [ ] 3.2 Migration: drop and add again `statement_transcriptions_waits_for_check` and `statement_transcriptions_waits_with_cause` (0262): the new value in the list, and beside `not_proved` and `days` in the rule that asks for `covers_entered`. Hand-written, with its journal entry; the entry's `when` must be later than every one already on main (⛔ an earlier one is skipped without a word). If `6-43` (0273) or another row lands first, take number AND `when` again.
-  - [ ] 3.3 One function in the domain, `needsBlindCount(waitsFor)`, true for `not_proved` and `not_finished`. Use it in all of F10's places: `acceptStatementList` (`statement-transcription-write.ts`), `getList` (`statement-lists.handlers.ts`), `line_count` (`statement-drives.handlers.ts`); and the same test twice in `CheckList.tsx` (`isAlwaysOpen`, the "compare" sentence).
-  - [ ] 3.4 Contract: `{ outcome: 'not_finished' }` in `SendStatementListResponse`. Handler `postList`: `outOfTime` is asked BEFORE the days; every other `not_proved` as today. The comment on `statement_list_sent` in `audit-sink.ts`.
-  - [ ] 3.5 Page: `AddList.tsx` (`Finding`, the sentence, the button, the days asked by the page itself), `i18n-en.ts` (`waits`, the sentence). ⚠ The answer's sentence is chosen by a chain that ENDS in `t.doubts` (*"Dates and amounts agree…"*): a new outcome that is not named there says that, and the types do not notice.
-- [ ] **Task 4 - The other racing tests**
-  - [ ] 4.1 `work.test.ts`: "the longest cell" (200 ms) and "a great many times" (1.5 s) are backstops, ⛔ speed budgets. Measure them by the PROCESSOR's time (`process.cpuUsage()`), ⛔ the clock: time spent waiting for a busy machine is then not counted. Today, on a quiet machine: 14 thousandths of a second at most for the cells, 153 for the balances. New limits: 1 s and 1.5 s. ⛔ Not 2 s or more: the old code took 2 to 7 s, and a limit above that proves nothing. Show that each still fails with its old code put back (before `3037ddf4a`).
-  - [ ] 4.2 `open-file.test.ts`, "an end after the lock was open says so": 3 s for a thread to start is not enough on a full runner (seen at 6.39d, 6.42 and 13-10). Give that leg the full 10 s. ⛔ Do not let the thread end by itself instead: this leg is the only one that shows `opened` and `outOfTime` together (1.6).
-  - [ ] 4.3 `11b.18-CR-W8`: `seedPool` (`packages/domain/tests/integration/_helpers.ts`) names a pool with 3 characters of its id, and two can meet. Use the whole id. Its trigger names this row. A test that spells the old name out must be found first (`grep "P-2026-07-"`).
-- [ ] **Task 5 - Papers**
-  - [ ] 5.1 `packages/bank-parsers/README.md` ("What comes back is read on the SERVER's thread: 2 seconds…"): turns, 20 seconds, and the rule for new code: a loop over rows, words or lines yields.
-  - [ ] 5.2 ADR-0033: a dated note and a changelog line. ⛔ Do not edit the older notes that say 2 seconds.
-  - [ ] 5.3 `docs/runbooks/staff-bank-statement-list.md`: a row in the table "It says / What to do", and *could not finish checking* beside *do not prove it* under "Checking a list".
-  - [ ] 5.4 `deferred-work.md`: `11b.18-CR-W5`, `-W8` and the two "Owner: NONE" notes of 2026-12-30 about this package; and `13.6a-D9` and `6.41-CR-W5` (2), which are `-W8` seen again.
-  - [ ] 5.5 Story `7-26`: a dated line. Its AC3 has the Windows app use `withinTime`, `rowsOfFile` and `proveTable` *"unchanged"*; after this story the first is async and takes a generator, and the others are generators.
-- [ ] **Task 6 -** Review; then lint, typecheck and tests of all packages, `microcopy`, the OpenAPI check; the full gate once, after the review. Look at both admin pages in a browser (Chromium and WebKit).
+- [x] **Task 0 - Before any code**
+  - [x] 0.1 `git fetch`; rebase if main has code; take the NUMBERS again; `pnpm install --frozen-lockfile` in this worktree. ⛔ Not at the same time as another change to `check-list.ts` or `prove.ts` (`7-18`, `7-26`).
+  - [x] 0.2 `-743` is written in `.decision-log.md` on this branch: committed alone, before the code. Take its number again first.
+- [x] **Task 1 - Short turns** (AC1, AC2, AC3)
+  - [x] 1.1 RED first: the "turns" test and the "time of its own" test of "Tests".
+  - [x] 1.2 New `src/turns.ts` (outline below). `pdfRows`, `rowsWithoutHeadings`, `proveTable`, `readTable`, `rowsOfFile`, `paymentsWithoutNumber`, `compare`, `pairOff` become generators: `inTime()` becomes `yield`, a call becomes `yield*`. ⛔ A callback (`flatMap`, `forEach`, `reduce`) cannot yield: make it a `for`. `inTime` is gone everywhere.
+  - [x] 1.3 More `yield`s where a single step is long (F8; ⛔ tried only for the placing of PDF words): `nearInTable` and `withNear`, the counting of page heads and feet in `pdfRows`, its last part (the rows). Aim: on the largest files no step above about 50 ms on a quiet machine. Measure it, write the numbers down, ⛔ no test of milliseconds.
+  - [x] 1.4 Tests that call `pdfRows`, `readTable` or `paymentsWithoutNumber` themselves run them through `atOnce(...)`. Nothing else in them changes.
+  - [x] 1.5 `read-file-limits.test.ts`, "our own work … ends in time too": its made-up clock moves 5 ms at each look, which no longer reaches the limit. Move it further (100 ms). Comments that say "2 seconds": `open-file.ts`, `work.test.ts`, `read-file.ts` (`withinTime`), `pdf-rows.ts` (`inTime`).
+  - [x] 1.6 **The mark `outOfTime?: true`** (AC4), tried: on `OpenedFile`'s `limits`, set by the TIMER in `run()` alone (⛔ the memory stop, a crash, the thread's own `limits`); carried by `openStatement` and `withinTime` (`OutOfTime` only, ⛔ a fault); handed out by `checkListAgainstFile` alone. ⛔ `readStatementFile` does not say it: its answers stay (AC3). `stop` is also given to `worker.once('error' | 'exit')`: called with their argument it would read as "late", so wrap it. Exactly three legs of `open-file.test.ts` then expect the mark: the thread that never ends, and the two `while (true)` legs of "an end after the lock was open".
+- [x] **Task 2 - The upload and the matcher** (DL2): no code of their own. Run their suites: `upload-core.spec.ts`, `statement-lists*.spec.ts`, `reconciliation-match.test.ts`, `statement-wrong-drive-live.test.ts`.
+- [x] **Task 3 - When it still runs out** (AC4, AC5, AC6)
+  - [x] 3.1 `not_finished` in `TRANSCRIPTION_WAITS`, in the domain AND in the contracts (a test holds them equal), after `not_proved`.
+  - [x] 3.2 Migration: drop and add again `statement_transcriptions_waits_for_check` and `statement_transcriptions_waits_with_cause` (0262): the new value in the list, and beside `not_proved` and `days` in the rule that asks for `covers_entered`. Hand-written, with its journal entry; the entry's `when` must be later than every one already on main (⛔ an earlier one is skipped without a word). If `6-43` (0273) or another row lands first, take number AND `when` again.
+  - [x] 3.3 One function in the domain, `needsBlindCount(waitsFor)`, true for `not_proved` and `not_finished`. Use it in all of F10's places: `acceptStatementList` (`statement-transcription-write.ts`), `getList` (`statement-lists.handlers.ts`), `line_count` (`statement-drives.handlers.ts`); and the same test twice in `CheckList.tsx` (`isAlwaysOpen`, the "compare" sentence).
+  - [x] 3.4 Contract: `{ outcome: 'not_finished' }` in `SendStatementListResponse`. Handler `postList`: `outOfTime` is asked BEFORE the days; every other `not_proved` as today. The comment on `statement_list_sent` in `audit-sink.ts`.
+  - [x] 3.5 Page: `AddList.tsx` (`Finding`, the sentence, the button, the days asked by the page itself), `i18n-en.ts` (`waits`, the sentence). ⚠ The answer's sentence is chosen by a chain that ENDS in `t.doubts` (*"Dates and amounts agree…"*): a new outcome that is not named there says that, and the types do not notice.
+- [x] **Task 4 - The other racing tests**
+  - [x] 4.1 `work.test.ts`: "the longest cell" (200 ms) and "a great many times" (1.5 s) are backstops, ⛔ speed budgets. Measure them by the PROCESSOR's time (`process.cpuUsage()`), ⛔ the clock: time spent waiting for a busy machine is then not counted. Today, on a quiet machine: 14 thousandths of a second at most for the cells, 153 for the balances. New limits: 1 s and 1.5 s. ⛔ Not 2 s or more: the old code took 2 to 7 s, and a limit above that proves nothing. Show that each still fails with its old code put back (before `3037ddf4a`).
+  - [x] 4.2 `open-file.test.ts`, "an end after the lock was open says so": 3 s for a thread to start is not enough on a full runner (seen at 6.39d, 6.42 and 13-10). Give that leg the full 10 s. ⛔ Do not let the thread end by itself instead: this leg is the only one that shows `opened` and `outOfTime` together (1.6).
+  - [x] 4.3 `11b.18-CR-W8`: `seedPool` (`packages/domain/tests/integration/_helpers.ts`) names a pool with 3 characters of its id, and two can meet. Use the whole id. Its trigger names this row. A test that spells the old name out must be found first (`grep "P-2026-07-"`).
+- [x] **Task 5 - Papers**
+  - [x] 5.1 `packages/bank-parsers/README.md` ("What comes back is read on the SERVER's thread: 2 seconds…"): turns, 20 seconds, and the rule for new code: a loop over rows, words or lines yields.
+  - [x] 5.2 ADR-0033: a dated note and a changelog line. ⛔ Do not edit the older notes that say 2 seconds.
+  - [x] 5.3 `docs/runbooks/staff-bank-statement-list.md`: a row in the table "It says / What to do", and *could not finish checking* beside *do not prove it* under "Checking a list".
+  - [x] 5.4 `deferred-work.md`: `11b.18-CR-W5`, `-W8` and the two "Owner: NONE" notes of 2026-12-30 about this package; and `13.6a-D9` and `6.41-CR-W5` (2), which are `-W8` seen again.
+  - [x] 5.5 Story `7-26`: a dated line. Its AC3 has the Windows app use `withinTime`, `rowsOfFile` and `proveTable` *"unchanged"*; after this story the first is async and takes a generator, and the others are generators.
+- [ ] **Task 6 -** (open: the review and the full gate; the rest is done, see the notes) Review; then lint, typecheck and tests of all packages, `microcopy`, the OpenAPI check; the full gate once, after the review. Look at both admin pages in a browser (Chromium and WebKit).
 
 ## Tests
 
@@ -193,14 +193,49 @@ return await inTurns(work, Date.now() + OPEN_FILE_LIMITS.proofMs); // inside tod
 
 ### Agent Model Used
 
+Claude Opus 5.6 (claude-opus-5-6), bmad-dev-story, 2026-12-30 and 31.
+
 ### Debug Log References
+
+Test server `twt-test`: `~/work-7-27*`, `~/out-7-27`, container `twt-7-27-pg` (:5440). To be removed after the landing.
 
 ### Completion Notes List
 
 - 2026-12-30: ultimate context engine analysis completed - comprehensive developer guide created. DL1 was built in a scratch copy of `packages/bank-parsers` and measured against today's code. The domain, contract, API and admin parts: read, not tried.
 - 2026-12-30, validation: F8's steps measured again and the same; the outline of `turns.ts` run with three jobs at once (they take turns, one that throws or runs out leaves the others going, longest hold 16 ms); the mark of 1.6 built in a scratch copy: 373 of 375 tests pass, the two that fail hold the three legs named there. ⛔ Not tried: the page, the database, an iPhone, the processor-time limits on a busy machine.
 
+- **2026-12-31, BUILT.** Tasks 0 to 5 done. ⛔ Task 6 is open: the code review, then the full gate once. Of its other parts done now: lint, typecheck and the unit suites, the root gates, both admin pages in Chromium and WebKit.
+  - **Short turns** (`src/turns.ts`). ⛔ What is read does not change: `unchanged.test.ts` is unedited; on 15 of the largest shapes the rows, the proof and a family file's reading were compared with the old code's: the same. The pairing of a list was not compared so: its tests keep their assertions.
+  - **Green on the test server:** `domain` whole on a real database (733 files, 11,592 tests); `api`, the 7 statement spec files (88), and `jobs`, the matcher (72); the unit suites of all packages, the OpenAPI and the other package checks (66 of 66 tasks); lint, typecheck, build (63 of 63); the 58 root gates.
+    ⛔ Not run: the rest of `api`'s and `jobs`' live suites. The full gate will.
+  - **Proved on a full machine.** Four cores, two busy loops on each: the new package 390 of 390, twice; the OLD code under the same load: 6 failed, all five 5,000-line checks among them.
+  - **Longest steps now** (Task 1.3): about 50 ms on the largest files, garbage collection apart. More places needed a `yield` than F8 named: the search for readable text (1.7 s in one step), other tables, printed balances, a workbook's second sheet, the
+    file without headings. ⭐ And one inside the allowed size: 5,000 list lines whose numbers are not in the file, 0.4 s in one step. Exception: one payment with 90,000 rows under it, 0.13 s.
+  - **Trap 2 applied:** four of the largest files took 690 MB more, so a file keeps its place until our work on it is done (`withStatement`, which replaces `openStatement`); then 576 MB. Cost: a third file at once may wait longer, up to today's 20 s, and
+    is then told that the reader is busy (503, nothing saved). For a LOCKED file the opening may take 10 s more than the 30 of trap 1, as before this story: about 70 s at worst.
+  - **Trap 3:** what the thread hands back is unpacked without a hold above 6 ms (10.7 MB of CSV, a PDF of 3.6 MB).
+  - **Task 4.2 found a fault, not only a short time.** A thread that crashed right after it had said "it is open" lost that notice when the server was busy, 42 times in 300: a locked file was then answered as if nobody knew whether it opens. The end is now taken from the
+    thread's `exit`; its own test, proved red.
+  - **Task 4.1, two corrections.** The balances' slow code is older than `8f5a1bf74`, not `3037ddf4a`: 2.35 s against the limit of 1.5. A date of blanks and an address that never starts were NEVER slow: ⛔ no old code makes those two legs fail. The other five cells were seen red (2.6 to 6.6 s).
+    The PDF ceilings are measured by the processor's time too.
+  - **Proved red, each by its own mutant:** the `yield`s of each of the 16 generators that hold one; the 20 s cut by the opening; the mark for every `limits` (three ways); each place of 3.3; the days asked before `outOfTime`; `limits` said as `not_finished`; the page's own question; the days taking the answer away, and not taking it away.
+    ⚠ My first turn counts were too low: a whole function without its `yield`s passed them. The floors now stand just under the counts.
+  - **Not done:** an iPhone's own time limit for a long upload (trap 7) was not looked at. In the browser pass the "out of time" answer was injected; everything else there was real.
+  - ⚠ **At the landing:** 0273 is on the 6.43 branch, which has been told. Whichever lands second takes its number AND `when` again.
+
 ### File List
+
+- `.decision-log.md` · `.github/workflows/ci.yml` (a comment)
+- `apps/admin/src/modules/bank-statements/AddList.tsx`, `CheckList.tsx`, `i18n-en.ts` · `apps/admin/tests/statement-file.test.tsx`
+- `apps/api/src/audit/audit-sink.ts` (a comment) · `apps/api/src/modules/reconciliation/statement-drives.handlers.ts`, `statement-lists.handlers.ts` · `apps/api/tests/integration/reconciliation/statement-lists.spec.ts`
+- `docs/adr/ADR-0033-bank-statement-intake-pipeline.md` · `docs/runbooks/staff-bank-statement-list.md`
+- `packages/bank-parsers/README.md`, `src/turns.ts` (new), `src/check-list.ts`, `open-file.ts`, `opening-password.ts`, `payment-number.ts` (a comment), `pdf-rows.ts`, `pdf-without-headings.ts`, `prove.ts`, `read-file.ts`
+- `packages/bank-parsers/tests/turns.test.ts` (new), `check-list.test.ts`, `open-file.test.ts`, `pdf.test.ts`, `read-file-limits.test.ts`, `work.test.ts`
+- `packages/contracts/src/reconciliation/statement-transcription.ts` · `packages/contracts/tests/reconciliation.test.ts`
+- `packages/domain/migrations/0274_statement-list-check-not-finished.sql` (new), `migrations/meta/_journal.json`
+- `packages/domain/src/schema/statement_transcriptions.ts`, `src/reconciliation/statement-transcription-write.ts`
+- `packages/domain/tests/integration/_helpers.ts`, `reconciliation/statement-transcription.spec.ts`, `rls/statement-transcriptions-policy-regression.spec.ts`
+- `_bmad-output/…`: this file, `7-26-…md` (dated line), `deferred-work.md`, `sprint-status.yaml`; `epics.md` (from its creation)
 
 ## Change Log
 
@@ -209,3 +244,4 @@ return await inTurns(work, Date.now() + OPEN_FILE_LIMITS.proofMs); // inside tod
 | 2026-12-30 | 1.0 | Created. DL1 to DL4 proposed |
 | 2026-12-30 | 1.1 | DL1 to DL4 answered, all as proposed (`2026-12-30-743`). No acceptance criterion changed. Not validated |
 | 2026-12-30 | 1.2 | Validated. AC4 and AC6: `not_finished` only when the time ran out, ⛔ for a file that cannot be opened (F9 was wrong). The page asks for the days itself. Tasks 1.6 and 5.5 new; 3.2, 3.4, 3.5, 4.1, 4.2, 5.4, the tests and the traps made exact. No decision changed |
+| 2026-12-31 | 2.0 | Built. Tasks 0 to 5 done; Task 6 open for the review and the full gate. Also: a file keeps its place until our work on it is done (trap 2), and a crash no longer hides that the file was open |

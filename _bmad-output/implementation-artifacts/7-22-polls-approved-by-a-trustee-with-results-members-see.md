@@ -4,7 +4,7 @@ baseline_commit: c329403c9
 
 # Story 7.22: Polls on the Trust's choices, approved by a trustee, with results members can see `[GOVERNANCE / SURFACE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 7.22 at c329403c9 (= origin/main, fetched), worktree .claude/worktrees/7-22-polls,
@@ -217,11 +217,11 @@ the fee or not. I see what others chose, and two trustees decide and tell me why
   - [x] 8.4 `PollsEntry`: the number counts open polls not voted in, and no number is shown when there are none. Today it falls back to the total, which would now grow for ever.
   - [x] 8.5 Logic goes in `copy.ts`; empty and loading states stay outside the `FlatList`; after voting, M3 and the number of votes are announced once.
 - [x] **Task 9: the data download (AC 14, DL10)**: a section `pollVotes` in `assemble.ts` and in the contract, oldest first, India's date. Stopped polls as AC 14 says. Its own function, naming the Pariwar in the filter (the export login is not separated by row security); see `readMemberReachChecks`.
-- [ ] **Task 10: tests** (see "Building the tests"), then lint, typecheck, `turbo test`, the root gates (`survey-advisory`, `microcopy`, `domain-invariants`, `access-wrapper`, `disaster-mode`) and one full `ci:local` at the end.
+- [x] **Task 10: tests** (see "Building the tests"), then lint, typecheck, `turbo test`, the root gates (`survey-advisory`, `microcopy`, `domain-invariants`, `access-wrapper`, `disaster-mode`) and one full `ci:local` at the end.
   - [x] 10.1 `scripts/survey-advisory-invariant/check.ts`: add every new file outside the listed folders (the migration, `schema/survey_decisions.ts`, the policy file, `RootLayout.tsx`). README: a dated line, *Escalation 2 was answered by `2026-12-27-674`; a poll still decides nothing.*
 - [x] **Task 11: two passes.** Browser (Chromium and WebKit), three signed-in people: the Pariwar Admin writes and sends → a trustee sends it back → sent again → approved → later ended → one trustee enters something else than the most votes, with a reason → the other approves. Emulator, in Hindi, font size 1.0 and 2.0: vote, result, ended, decided, not voted, stopped.
-- [ ] **Task 12: records**
-  - [ ] 12.1 PRD FR-58: a dated line. `epics.md` 7.22 and 10.15. The sprint row and the ledger.
+- [x] **Task 12: records**
+  - [x] 12.1 PRD FR-58: a dated line. `epics.md` 7.22 and 10.15. The sprint row and the ledger.
   - [x] 12.2 `deferred-work.md`: Task 4.4's item; `3.14b-D2` (reading 3); the 10.15 items about `PublishSurveyRequest` and the missing "load more" for written answers (both stop mattering without written answers). New: written answers are left out **for now** (BigDev), so their unused code stays, as does the code for several questions; the notice is in English only (known since 10.5).
   - [x] 12.3 `docs/runbooks/multi-pariwar-provisioning.md`, where 7.21 asks for two `trustee_panel` accounts: polls need them too.
 
@@ -365,7 +365,20 @@ About 3,300 lines cover 10.15. Work through them leg by leg; do not delete a fil
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), Claude Code.
+
 ### Debug Log References
+
+- Database: this story's own container (`twt-722`, PostgreSQL 16.16, port 5447); `db:migrate` ran only there and on the test server's own container.
+- **Guards broken on purpose** (each one, its test seen to fail, the code put back): 9 in the acts and decisions, 9 in what a member sees, 2 locks and the clock, 6 in the API, 4 in the console, 6 in the app; and with `surveys_guard` or
+  `survey_decisions_guard` switched off, 4 and 3 tests fail. Tests not on that list were not tried this way.
+- **Browser pass** (2026-12-30, Chromium and WebKit, three signed-in people, a seeded API): written and sent, sent back with a note, changed and sent again, approved, ended, *Three* entered against most votes with a reason, the first
+  trustee has no button to approve it, the second approved it. No page error; no sideways scroll at 360 pixels.
+- **Emulator pass** (Pixel_9, Hindi, font 1.0 and 2.0): the list, voting, the result after voting, ended, decided with a reason, decided and not voted, stopped, multiple choice (that one at 1.0 only). ⛔ Not run: TalkBack. ⛔ Not seen on the
+  device: the way in on the Panchayat tab (`PollsEntry`), the two failure states (M12, M14), "not available" (M17), and the app in English; those have tests that draw them.
+- **Rebased** onto main `5dbc27719` (6.41) after the build: the code merged without a conflict; three record files needed small repairs, and both sides were compared line by line. ⚠ `baseline_commit` stays `c329403c9`, as the workflow asks: for this story's own
+  changes compare with `5dbc27719`. The Panel note's commit is now `4a7b8e14d` (it was `233001862`), its text the same.
+- **Full `ci:local`, 45 of 45 jobs, twice** on the test server: before the rebase (`dc3c6f158`) and after it (`23b6497dc`, 07:37 to 08:30 UTC): domain 11,556 passed, API 5,199, jobs 2,832, and the admin and app suites. Since then only records changed.
 
 ### Completion Notes List
 
@@ -373,8 +386,134 @@ About 3,300 lines cover 10.15. Work through them leg by leg; do not delete a fil
 - 2026-12-30: DL1 changed by BigDev: "choose one" and "choose several", no written answers for now.
 - 2026-12-30: DL1 to DL10 answered (`2026-12-30-730`).
 - 2026-12-30: validated in a second session; see v1.6 in the change log.
+- 2026-12-30, dev-story: all Tasks built. Migration 0272, permission catalog 86. Nothing pushed.
+- **Found by the two passes and fixed, each with a test that fails without it:** (1) a second poll opened while one is on the phone's screen kept the first one's *"your vote is recorded"*, its ticks and its submission key; each poll now has its
+  own screen. (2) In Safari the focus stayed on the part around the pressed button; `useFocusWhenGone` now moves it (7.21's page uses the same hook). Without a test of their own: (3) the phone's bar showed *"(polls)"*; (4) the console drew the
+  choices under *"Something else"*.
+- **For BigDev: one staff sentence is not among S1 to S21**, `survey.refused.noConnection`, shown when the answer to a press is lost: *"We could not reach the server, so we do not know whether this was saved. Look at the poll again before you
+  try once more."* (`7.22-D4`).
+- **Changed beyond the letter of the Tasks:** the staff list's next page is counted before the filter, so that a poll waiting behind a page of others can be reached. The app keeps no poll in its stored cache and separates members, because its
+  default keeps an answer for an hour and on the disk for 7 days, and phones are shared (AC 6, 8). `microcopy.yaml` has one exception for S10's *"its votes do not count"* (the rule is about money given outside the app). The friction budget's
+  poll row is amended: one question instead of a questionnaire.
+- The regenerated `openapi/v1.yaml` has a large diff because its anchors were numbered again.
 
 ### File List
+
+**New**
+
+- `_bmad-output/implementation-artifacts/7-22-polls-approved-by-a-trustee-with-results-members-see.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-30-7-22-who-the-app-says-decided.md`
+- `apps/admin/src/hooks/use-focus-when-gone.ts`
+- `apps/admin/src/modules/surveys/DraftForm.tsx`
+- `apps/admin/src/modules/surveys/PollApproval.tsx`
+- `apps/admin/src/modules/surveys/PollDecision.tsx`
+- `apps/admin/src/modules/surveys/PollPanel.tsx`
+- `apps/admin/src/modules/surveys/PollPreview.tsx`
+- `apps/admin/src/modules/surveys/PollStop.tsx`
+- `apps/admin/src/modules/surveys/PollsWaitingBanner.tsx`
+- `apps/admin/src/modules/surveys/shared.tsx`
+- `apps/admin/tests/polls-waiting-banner.test.tsx`
+- `apps/api/src/modules/surveys/refusals.ts`
+- `apps/mobile/components/polls/PollResult.tsx`
+- `apps/mobile/components/polls/polls-cache.ts`
+- `apps/mobile/tests/unit/polls-screens-render.test.ts`
+- `packages/domain/migrations/0272_polls-approved-by-a-trustee.sql`
+- `packages/domain/src/policies/survey-decisions-rls.ts`
+- `packages/domain/src/schema/survey_decisions.ts`
+- `packages/domain/src/surveys/decisions.ts`
+- `packages/domain/src/surveys/votes.ts`
+- `packages/domain/tests/integration/data-export/member-poll-votes.spec.ts`
+- `packages/domain/tests/integration/rls/survey-decisions-policy-regression.spec.ts`
+- `packages/domain/tests/integration/surveys/_world.ts`
+- `packages/domain/tests/integration/surveys/poll-concurrency.spec.ts`
+- `packages/domain/tests/integration/surveys/poll-members.spec.ts`
+- `packages/domain/tests/integration/surveys/poll-trustees.spec.ts`
+- `packages/domain/tests/surveys/votes.test.ts`
+
+**Changed**
+
+- `.decision-log.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/prds/prd-TWT-2026-05-22/prd.md`
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/pool-fixed-amount/shared.tsx`
+- `apps/admin/src/modules/surveys/SurveyEditor.tsx`
+- `apps/admin/src/modules/surveys/SurveyResults.tsx`
+- `apps/admin/src/modules/surveys/SurveysPage.tsx`
+- `apps/admin/src/modules/surveys/derive.ts`
+- `apps/admin/src/modules/surveys/i18n-en.ts`
+- `apps/admin/src/routes/RootLayout.tsx`
+- `apps/admin/src/routes/SurveysRoute.tsx`
+- `apps/admin/tests/surveys-derive.test.ts`
+- `apps/admin/tests/surveys-page.test.tsx`
+- `apps/api/src/context.ts`
+- `apps/api/src/deps.ts`
+- `apps/api/src/middleware/error-mapping/index.ts`
+- `apps/api/src/modules/surveys/handlers.ts`
+- `apps/api/src/modules/surveys/index.ts`
+- `apps/api/src/modules/surveys/member-handlers.ts`
+- `apps/api/src/modules/surveys/member-routes.ts`
+- `apps/api/src/modules/surveys/queue.ts`
+- `apps/api/src/modules/surveys/routes.ts`
+- `apps/api/tests/integration/surveys/surveys.spec.ts`
+- `apps/jobs/src/scheduler/survey-publish.ts`
+- `apps/jobs/tests/data-export.test.ts`
+- `apps/jobs/tests/survey-publish.test.ts`
+- `apps/mobile/app/(polls)/[surveyId].tsx`
+- `apps/mobile/app/(polls)/_layout.tsx`
+- `apps/mobile/app/(polls)/index.tsx`
+- `apps/mobile/components/polls/PollsEntry.tsx`
+- `apps/mobile/components/polls/copy.ts`
+- `apps/mobile/components/polls/usePollQueries.ts`
+- `apps/mobile/lib/session-context.tsx`
+- `apps/mobile/tests/unit/fee-status-cache-clear.test.ts`
+- `apps/mobile/tests/unit/polls-copy.test.ts`
+- `docs/runbooks/multi-pariwar-provisioning.md`
+- `friction-budget.md`
+- `microcopy.yaml`
+- `openapi/v1.yaml`
+- `packages/api-client/src/index.ts`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `packages/contracts/src/data-export/data-export.ts`
+- `packages/contracts/src/surveys/display-state.ts`
+- `packages/contracts/src/surveys/dto.ts`
+- `packages/contracts/src/surveys/enums.ts`
+- `packages/contracts/src/surveys/index.ts`
+- `packages/contracts/tests/surveys.test.ts`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/data-export/assemble.ts`
+- `packages/domain/src/ids/index.ts`
+- `packages/domain/src/index.ts`
+- `packages/domain/src/member-geo/index.ts`
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/rbac/permissions.ts`
+- `packages/domain/src/rbac/roles.ts`
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/src/schema/surveys.ts`
+- `packages/domain/src/surveys/audience.ts`
+- `packages/domain/src/surveys/errors.ts`
+- `packages/domain/src/surveys/index.ts`
+- `packages/domain/src/surveys/limits.ts`
+- `packages/domain/src/surveys/read.ts`
+- `packages/domain/src/surveys/status.ts`
+- `packages/domain/src/surveys/types.ts`
+- `packages/domain/src/surveys/validate.ts`
+- `packages/domain/src/surveys/write.ts`
+- `packages/domain/tests/integration/surveys/surveys.spec.ts`
+- `packages/domain/tests/rbac/permissions.test.ts`
+- `packages/domain/tests/rbac/roles.test.ts`
+- `packages/domain/tests/surveys/aggregate.test.ts`
+- `packages/domain/tests/surveys/audience.test.ts`
+- `packages/domain/tests/surveys/status.test.ts`
+- `packages/domain/tests/surveys/validate.test.ts`
+- `packages/i18n/locales/en/polls.json`
+- `packages/i18n/locales/hi/polls.json`
+- `packages/queue/src/index.ts`
+- `scripts/survey-advisory-invariant/README.md`
+- `scripts/survey-advisory-invariant/check.ts`
 
 ## Change Log
 
@@ -389,3 +528,4 @@ About 3,300 lines cover 10.15. Work through them leg by leg; do not delete a fil
 | 2026-12-30 | 1.6 | **Validated: 15 findings, 6 must-fix, all applied** (BigDev; third dated line on `-730`). Headings are now *"Our decision …"* · a poll can be stopped until its decision is approved · a trustee who edited a draft cannot approve it · the clock is read after the lock (tried) · what an unfinished draft may lack · missing and outdated words (M15 to M17, S18 to S21). Smaller: the notice after the COMMIT, a lost answer to a vote, AC 15's pairs, the state filter, a unique constraint for the foreign key, polls published before this story, a vote on a discarded draft, the writer's own line, stopped polls in the download. The count was measured again: about 95 ms for 400,000 votes on one poll. |
 | 2026-12-30 | 1.7 | A Panel note is written, not sent: does the app say that the trustees decided? It blocks nothing. |
 | 2026-12-30 | 1.8 | The Panel note was sent by BigDev; not ruled yet. |
+| 2026-12-30 | 2.0 | **Built, in review.** Tasks 0 to 12. Rebased onto main `5dbc27719`; full run 45 of 45. Browser and emulator passes done; two faults found by them fixed with tests. Not pushed. |

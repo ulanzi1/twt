@@ -60,3 +60,17 @@ resource "cloudflare_record" "www" {
   ttl     = 1
   comment = "twt-${var.environment} www → apex (proxied)"
 }
+
+# The admin site's own address (Story 14.8, `2026-12-30-742` DL1). The name is the first part of ADMIN_HOST
+# (infra/dokploy/README.md). Turnstile needs no entry for it: a widget for the main domain covers its subdomains.
+resource "cloudflare_record" "admin" {
+  count = var.origin_hostname == null ? 0 : 1
+
+  zone_id = var.zone_id
+  name    = "admin"
+  type    = "CNAME"
+  value   = var.zone_name
+  proxied = true
+  ttl     = 1
+  comment = "twt-${var.environment} admin → apex (proxied)"
+}

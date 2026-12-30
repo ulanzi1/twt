@@ -23,12 +23,44 @@ Dokploy **application definitions** + the **per-Pariwar branding-swap recipe** +
 
 ## The four applications
 
-| App      | Workspace      | Role                                                       | Path-scope                       |
+| App      | Workspace      | Role                                                       | Address                          |
 | -------- | -------------- | --------------------------------------------------------- | -------------------------------- |
-| `api`    | `@twt/api`     | Fastify API (provisioning + auth + audit surfaces)        | `/api/v1/**`                     |
-| `admin`  | `@twt/admin`   | Admin SPA (provisioning + audit-integrity UI)             | `/admin/**`                      |
+| `api`    | `@twt/api`     | Fastify API (provisioning + auth + audit surfaces)        | `/api/v1/**`, on every host      |
+| `admin`  | `@twt/admin`   | Admin SPA (all staff pages)                               | `https://<ADMIN_HOST>/**`, its own host (Story 14.8) |
 | `jobs`   | `@twt/jobs`    | pg-boss worker (audit integrity cron, mirror, idempotency)| _(no ingress — worker)_          |
 | `public` | `@twt/public`  | Public Astro shell — serves each Pariwar's branded chrome | `/p/<pariwar_id>/**` (per §2.5)   |
+
+## The admin site's address (Story 14.8, `2026-12-30-742`)
+
+The admin site lives at its own address, `admin.<the Trust's domain>`. Everything on that address goes to the `admin` service,
+except `/api/v1`, which goes to `api`; so the site and the API share an origin and the session cookie works. `/admin` on the main
+domain is ⛔ no address (404).
+
+| Setting (Dokploy project environment) | Holds |
+| --- | --- |
+| `ADMIN_HOST` | the bare host name in small letters, e.g. `admin.example.org`. ⛔ No `https://`, no slash, no path, no port |
+| `WEBAUTHN_RP_ID` | the Trust's MAIN domain, e.g. `example.org` (⛔ not the admin host): what staff passkeys are tied to |
+
+- `ADMIN_HOST` is the ONE place the address is written. The admin router, the api's sign-in check (`WEBAUTHN_EXPECTED_ORIGIN`) and
+  the links in staff emails (`ADMIN_APP_ORIGIN`, `jobs`) are all made from it.
+- **Unset or empty:** the deployment stops and names it; the api is not deployed either. **Mistyped** (a capital letter, `https://`
+  in front, a slash or a path at the end): the api refuses to start and says so.
+- ⚠ **`WEBAUTHN_RP_ID` cannot be changed later without a cost:** every passkey stops working, and every member of staff registers
+  again. Because it is the main domain, the admin site can move to another name under it. The price: any site the Trust runs under
+  that domain could ask for the passkey.
+- The DNS record is `cloudflare_record.admin` in `infra/cloudflare/zone.tf`; its name must be the first part of `ADMIN_HOST`.
+
+**The routing rules** (labels in `compose.yaml`; Dokploy's Traefik reads them from Docker):
+
+- A container without `traefik.enable=true` is ignored, and Traefik reaches it only over `dokploy-network`.
+- **All four routes are HTTPS only** (`entrypoints=websecure`). A router that names no entry point also answers on port 80, in plain
+  HTTP: ⛔ never leave the label out.
+- **The priorities are written down** (`twt-api` 20000, `twt-admin` 10000, the public site's two none). Without them Traefik ranks
+  the rules by their LENGTH: with a long host name the admin page answered for the API, with a short one the public site for `/p/…`.
+- ⛔ **Do not also add the admin address under Dokploy's Domains:** its label has no priority.
+
+`apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site, and fails when one would not arrive.
+⚠ Row `14-9` is still open: the images of `api` and `jobs` cannot start yet, and most pages of `public` have no route.
 
 ## Path-scoped routing (AC-3) — straight to Dokploy, Cloudflare path-routing GATED
 

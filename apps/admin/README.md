@@ -53,9 +53,11 @@ src/
 
 Every request rides the HttpOnly + SameSite=Lax admin session cookie via
 `credentials: 'include'`. In dev, Vite proxies `/api` to apps/api (:3000) so the SPA and
-API share an origin. In production the Dockerfile serves the static bundle from nginx; the
-deployment ingress (Dokploy reverse proxy) routes `/api` to apps/api so the cookie keeps
-working same-origin. CSRF posture matches ADR-0009 (Origin/Referer + SameSite baseline;
+API share an origin. In production the Dockerfile serves the static bundle from nginx at the
+site's own address, `https://<ADMIN_HOST>/` (Story 14.8); the deployment ingress (Dokploy's
+Traefik) routes `/api/v1` on that address to apps/api, so the cookie keeps working
+same-origin. The settings and the rules: `infra/dokploy/README.md`; every page is checked
+against them by `tests/deployed-address.test.ts`. CSRF posture matches ADR-0009 (Origin/Referer + SameSite baseline;
 double-submit token only on `logout`).
 
 ## The audit.verify gate (AC-1 / DD-6)

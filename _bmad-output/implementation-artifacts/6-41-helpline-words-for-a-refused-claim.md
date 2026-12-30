@@ -240,6 +240,57 @@ Every line is shown in English and Hindi, as the read-back is today. "File an ap
   - [x] 6.3 `docs/runbooks/personal-data-breach-response.md`, the working list: MSG91 also receives a nominee's or claimant's number with this code. Changelog row as 6.42's.
 - [x] **Task 7 — Proof** (all ACs): the list below. The full `ci:local` once, after the code review.
 
+### Review Findings
+
+Code review 2026-12-30, **chunk 1 of 2** (server: `apps/api`, `packages/{domain,contracts,channels}`, `apps/jobs` tests; `c329403c9..5c77d4886`). Three read-only layers, none failed. No test was run. Chunk 2 (admin page, app, words) is not reviewed yet.
+
+- [x] [Review][Patch] (medium) Limit `prefile-check` to 5 per member in 15 minutes: it has no throttle and returns `needs_checking` per date, so a caller who gets the operator to try several dates can work out which problem it is and roughly from when, with no code (`-698` Q3 D: the general line "does not say what the problem is"). Decided by BigDev 2026-12-30 (review decision, option 1); the cost accepted: an operator who needs more tries waits, filing is never blocked; a few dates still reveal something. The page needs a 429 sentence for the check (today it would say "Try again"), and the re-check after a stale answer uses the same allowance [apps/api/src/modules/claims/claims.helpline.routes.ts; apps/admin/src/modules/helpline-claims/HelplinePrefileCheck.tsx:66]
+- [x] [Review][Patch] (medium) No test fails if the death's shared hold is removed from send or verify: the one race leg commits its correction before the hold is taken [apps/api/tests/integration/claims/helpline-caller-code.spec.ts:209]
+- [x] [Review][Patch] (medium) The two before-filing code routes have no 403, other-Pariwar 404 or throttle test [apps/api/tests/integration/claims/helpline-caller-code.spec.ts:404]
+- [x] [Review][Patch] (medium) Before filing, a member whose older nominee version was corrected after a later declaration has the code sent to the corrected older person, not to the `member_nominees` number the app's own code uses (narrow: needs a claim later closed, e.g. found alive). Read `who` from the newest rank-1 version first, then the number from `member_nominees` [packages/domain/src/claim/claimant-recipient.ts:99]
+- [x] [Review][Patch] (low) The code's throttle keys carry no Pariwar, so a staff member of one Pariwar who knows another's claim or member id can use up its five sends or tries (the requests themselves answer 404) [apps/api/src/modules/auth/member/otp-rate-limit.ts:161]
+- [x] [Review][Patch] (low) AC10's keyed code tag is asserted by no test; the same leg also lists the before-filing audit lines twice [apps/api/tests/integration/claims/helpline-caller-code.spec.ts:440]
+- [x] [Review][Defer] (low) A code check or send holds the request's connection and takes more from the pool; about ten at once could stall until timeout. The app's handover send has the same shape [apps/api/src/modules/claims/helpline-caller-code.ts:94] — deferred, pre-existing
+- [x] [Review][Defer] (low) A resend that fails has already ended the earlier code (e.g. Hindi sent, then English with its template id unset): `requestOtp` invalidates before delivery [apps/api/src/modules/auth/member/member-otp.service.ts:53] — deferred, pre-existing
+- [x] [Review][Defer] (low) Two sends at the same moment can leave two live codes; the older text is then refused and counts a try [apps/api/src/modules/auth/member/member-otp.service.ts:53] — deferred, pre-existing
+
+**Chunk 2 of 2** (admin page, app, words: `apps/{admin,mobile}`, `packages/i18n`). Three read-only layers, none failed. No test was run. The ruled words match `-698` in both languages.
+
+- [x] [Review][Decision] (low) Approved as built, BigDev 2026-12-30 (`-731`). Staff words that neither `-726` item 18 nor `-727` lists: "Before you file", "Date of death", "Sending…", "Checking…", "Hindi", "English"; and three the fixes added: "Too many checks for this member. Wait 15 minutes, then try again.", "This request has changed." (shortened after the adversarial review, below), "A new code was sent. Only the new one works." [apps/admin/src/modules/helpline-claims/i18n-en.ts:210]
+- [x] [Review][Patch] (medium) A late "nothing to tell" answer for an earlier date re-checks that date and replaces the new date's result: `onStale` is not guarded by `run.current` (Task 4.4) [apps/admin/src/modules/helpline-claims/HelplinePrefileCheck.tsx:128]
+- [x] [Review][Patch] (medium) A screen reader may hear nothing: the check's result and "Sent to…" are status regions inserted already filled, the general line is in no live region, a second send changes no words, and a stale answer removes the code box with no words (checklist 13(d)) [apps/admin/src/modules/helpline-claims/CallerCode.tsx:112, HelplinePrefileCheck.tsx:104]
+- [x] [Review][Patch] (low) After a resend that fails with 503, "Sent to the number ending…" and the code box stay, though the earlier code has ended [apps/admin/src/modules/helpline-claims/CallerCode.tsx:81]
+- [x] [Review][Patch] (low) Pressing "Check our records" again for the same date removes the lines being read out; another text is then needed [apps/admin/src/modules/helpline-claims/HelplinePrefileCheck.tsx:56]
+- [x] [Review][Patch] (low) Code checked, appeal filed, list refresh fails: the whole refused line ("you can ask us again") stays beside "The appeal was filed" [apps/admin/src/modules/helpline-claims/RefusalLines.tsx:43]
+- [x] [Review][Patch] (low) Test gaps: no send is held across a member change; the AC8 leg never un-ticks the read-back; nothing fails if `networkMode: 'always'` or `gcTime: 0` is removed [apps/admin/tests/helpline-caller-code.test.tsx; apps/admin/src/api/hooks.ts:3167]
+
+**Fixes applied 2026-12-30** (BigDev: option 1, apply them all). Then a fourth read-only reviewer read the fix diff alone and found four more, all fixed:
+
+- [x] [Review][Patch] (medium) A resend that failed could say "A new code was sent" (now said only after a send that did replace a code)
+- [x] [Review][Patch] (medium) The new "not counted in the logins' budget" leg read a row every spec file writes, so it would fail at random on a full run (now watches this app's writes)
+- [x] [Review][Patch] (low) "This request has changed" vanished with the claim's row when the claim left the list (now said on the card)
+- [x] [Review][Patch] (low) A filed refusal on suspicion kept "can be appealed until" when the list could not be read again
+
+**Proof.** Admin 59 of 59; on the test server the helpline code spec (37 legs) passed, and domain `claimant-recipient`, `prefile-outlook` and `answer-notice` 73 of 73; types and lint for domain, API and admin, and the wording check, green. Each fix was broken once on purpose and its test failed: admin 13 of 13, API 8 of 8, domain 1 of 1. ⛔ Run yet: the full `ci:local`. ⛔ Tried with a screen reader.
+
+**Seen in a browser after the fixes, 2026-12-30** (this Mac; throwaway database; seeded API with the real routes; headless): the build session's checks plus one for each admin fix that can be shown in a browser. Chromium 37 of 37. WebKit 36 of 37: the one miss is Safari's own rule (a button clicked with the mouse takes ⛔ focus); by keyboard the focus stays. ⛔ Shown in the browser: the late answer for an earlier date (the component test covers it). ⛔ Run: the app (no fix touched it).
+- Noticed: when the claim leaves the list, the sentence then approved ("…Read the lines shown now.") stood above "This member has no refused claim.". Fixed by the shorter sentence, below.
+
+**Adversarial review of the fixes, 2026-12-30** (at BigDev's ask; one read-only layer that did ⛔ read the story or the decision log). BigDev: *"yes"* to these five.
+
+- [x] [Review][Patch] (medium) Before filing, `prefile-check/verify` answered by the date whatever six digits were sent, so it told whether there was a problem past the check's limit (by the API, ⛔ from the page). The code is now checked first
+- [x] [Review][Patch] (medium) "Check our records" again on a general-line-only result spent a check, and the sixth removed the line. ⛔ Asked again while a line is on screen
+- [x] [Review][Patch] (low) Filed with the list unread, the row still said "Can be appealed."
+- [x] [Review][Patch] (low) "Read the lines shown now" could show before the re-read, or with no lines; shortened (`-731`)
+- [x] [Review][Patch] (low) The limit legs could straddle two 15-minute windows; the clock is held still
+- [x] [Review][Defer] (low) `6.41-CR-W4`: two nominee corrections in one rare order leave the old number on `member_nominees` [packages/domain/src/claim/nominee-correction-persist.ts:335] — deferred, pre-existing
+
+Not taken: the code box stays after a network error (whether the old code is dead is unknown); the limit's audit line names no operator; "This request has changed." stays until the member changes; a failed resend speaks "Sent to…" again. `prefile-check/code` still answers by the date (five per window; each hit texts the nominee and is logged).
+
+After these: admin 61 of 61; the helpline code spec 38 of 38; types, lint and the wording check green; the three code fixes each broken once, their tests failed. ⛔ Seen in a browser after these five.
+
+**The full run, 2026-12-30** (test server, `pnpm ci:local`): 44 of 45 jobs green; `integration-tests` failed in 16 API files, mostly `429`. Cause: the helpline spec's codes count on the `__global__` counter that every spec file shares (1,000 a window; 1,081 in one), and its five-minute leg opened a later window, which another file's give-back then paid into. The spec now gives back what it counts (68 → 3 when run alone). The whole API suite run again on a fresh database: 369 files passed, 1 skipped; 5,193 tests; the counter's highest window 557. The other packages had passed in the full run. ⛔ Run again: the whole `ci:local` (GitHub's `ci.yml` on the PR is the gate).
+
 ## Tests
 
 - **Domain, live database.** `claimant-recipient`: nominee, corrected nominee (head of the chain), non-nominee, no record, both successor rules, found, not cleared, cleared. 6.42's `answer-notice.spec.ts` passes ⛔ edited.
@@ -363,6 +414,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
 - **Owed:** the code review, then ONE full `ci:local`; the landing; the Panel's answers (PQ1, PQ3); templates 31 and 32.
 - 2026-12-30 (after the build): the seven wordings above are APPROVED as built (`2026-12-30-727`; ⛔ code change). The Panel note (PQ1 to PQ3) is SENT by BigDev, ⛔ ruled. The counsel question is ⛔ recorded as sent. Checked again on `248d7ee6f`: 208 unit tests of this story, the API's types, lint of the API folders it touches and the wording gate, all green.
 - 2026-12-30 (after the build): the Panel RULED PQ1 A, PQ2 A, PQ3 A (`2026-12-30-728`, DR + KB). PQ1 A and PQ3 A are what is built: ⛔ change in behaviour, three code comments now cite the ruling. PQ2 A goes to row `6-46`. The counsel question is SENT by BigDev the same day, ⛔ answered; it is ⛔ a condition for this story. Still owed: the code review, then ONE full `ci:local`; the landing; templates 31 and 32.
+- 2026-12-30 (code review): two chunks, then the fix diff; see *Review Findings*. Completion note (2) above (`prefile-check` without a throttle) is superseded: it now allows 5 checks per member in 15 minutes, counted apart from the budget the logins share (BigDev, review decision, option 1).
 
 ### File List
 
@@ -431,6 +483,7 @@ member already takes the read-back away, and the box with it. ⚠ The first run 
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-30 | 2.3 | Code review (two chunks and the fix diff): 21 fixes applied (the last five after an adversarial review), 4 deferred (`6.41-CR-W1` to `W4`); the check before filing is limited to 5 per member in 15 minutes; the limit and nine staff sentences recorded as `-731`; the full run found the helpline spec using up the shared code budget, fixed, and the API suite then green. Status stays `review` until it lands |
 | 2026-12-30 | 2.2 | The Panel ruled PQ1 A, PQ2 A, PQ3 A (`-728`): the build stands as it is; three comments cite the ruling. Status stays `review` |
 | 2026-12-30 | 2.1 | Records only: the seven staff wordings approved as built (`-727`); the Panel note sent, ⛔ ruled. Status stays `review` |
 | 2026-12-30 | 2.0 | BUILT, Tasks 1 to 7; `in-progress` → `review`. Seen in two browsers and on the emulator. Differences from the tasks, and seven staff wordings that wait for BigDev, are in the completion notes. ⛔ Pushed; the full `ci:local` follows the code review |

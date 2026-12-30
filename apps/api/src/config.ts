@@ -350,8 +350,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   }
 
   const expectedOrigin = requireEnv(env, 'WEBAUTHN_EXPECTED_ORIGIN');
-  try { new URL(expectedOrigin); } catch {
-    throw new Error(`[config] WEBAUTHN_EXPECTED_ORIGIN must be a valid URL (got ${JSON.stringify(expectedOrigin)})`);
+  // Story 14.8 (AC3) — it must be spelled as a browser sends it: the passkey library compares the text exactly, so a capital letter, a
+  // path or a closing slash would open the admin site and refuse every passkey. ⛔ Refused here, never repaired silently.
+  let sentByBrowsers: string | undefined;
+  try { sentByBrowsers = new URL(expectedOrigin).origin; } catch { /* not a URL at all — refused below */ }
+  if (sentByBrowsers !== expectedOrigin) {
+    throw new Error(
+      `[config] WEBAUTHN_EXPECTED_ORIGIN must be the admin site's origin exactly as a browser sends it: small letters, no path, no closing slash ` +
+        `(got ${JSON.stringify(expectedOrigin)}). In a deployment it is https:// + ADMIN_HOST, and ADMIN_HOST is the bare host name, e.g. admin.example.org`,
+    );
   }
 
   // Turnstile secret NAME is OPTIONAL (env[...] not requireEnv) — absent ⇒ no-op seam.

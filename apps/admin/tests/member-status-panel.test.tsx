@@ -10,6 +10,9 @@ import { describe, expect, it } from 'vitest';
 import { MemberStatusPanel } from '../src/modules/member-status/MemberStatusPanel.js';
 import { MemberSearchResults } from '../src/modules/member-status/MemberSearchResults.js';
 
+/** The Pariwar whose console the panel stands in (Story 14.8). ⛔ The member's id: the links must not mix the two. */
+const PARIWAR = '2b7c0a4e-5d1f-4e8a-9c3b-1f2e3d4c5b6a';
+
 function payload(over: Partial<MemberValidityPayloadDto> = {}): MemberValidityPayloadDto {
   return {
     memberId: '11111111-1111-1111-1111-111111111111',
@@ -59,7 +62,7 @@ const identity: MemberSearchResultItem = {
 
 describe('<MemberStatusPanel> (admin variant)', () => {
   it('renders the labelled panel + headline + identity header for the admin variant', () => {
-    render(<MemberStatusPanel payload={payload()} identity={identity} />);
+    render(<MemberStatusPanel pariwarId={PARIWAR} payload={payload()} identity={identity} />);
     expect(screen.getByRole('region', { name: /member status panel/i })).toBeInTheDocument();
     expect(screen.getByTestId('headline-status')).toHaveTextContent('Active');
     // Admin variant shows identity (AC1) — NOT suppressed like the member variant.
@@ -69,10 +72,10 @@ describe('<MemberStatusPanel> (admin variant)', () => {
   });
 
   it('Story 3.20 (`-633` Q3 B; DL10) — the identity header shows the designation; "—" when none', () => {
-    const { unmount } = render(<MemberStatusPanel payload={payload()} identity={identity} />);
+    const { unmount } = render(<MemberStatusPanel pariwarId={PARIWAR} payload={payload()} identity={identity} />);
     expect(screen.getByTestId('identity-designation')).toHaveTextContent('सहायक अध्यापक');
     unmount();
-    render(<MemberStatusPanel payload={payload()} identity={{ ...identity, designation: null }} />);
+    render(<MemberStatusPanel pariwarId={PARIWAR} payload={payload()} identity={{ ...identity, designation: null }} />);
     expect(screen.getByTestId('identity-designation')).toHaveTextContent('—');
   });
 
@@ -91,18 +94,18 @@ describe('<MemberStatusPanel> (admin variant)', () => {
       ['documents_uploaded', 'Typed in, with photos'],
       ['unverified', 'Not verified'],
     ] as const) {
-      const { unmount } = render(<MemberStatusPanel payload={payload()} identity={{ ...identity, verificationStrength: strength }} />);
+      const { unmount } = render(<MemberStatusPanel pariwarId={PARIWAR} payload={payload()} identity={{ ...identity, verificationStrength: strength }} />);
       expect(screen.getByTestId('identity-kyc-strength'), strength).toHaveTextContent(new RegExp(`^${label}$`));
       expect(screen.getByTestId('identity-kyc-strength').textContent).not.toContain('_');
       unmount();
     }
     // No KYC record at all reads as "Not verified", the one label that is not a claim.
-    render(<MemberStatusPanel payload={payload()} identity={{ ...identity, verificationStrength: null }} />);
+    render(<MemberStatusPanel pariwarId={PARIWAR} payload={payload()} identity={{ ...identity, verificationStrength: null }} />);
     expect(screen.getByTestId('identity-kyc-strength')).toHaveTextContent(/^Not verified$/);
   });
 
   it('⭐ R42 — a strength the console has no label for (an API deployed AHEAD of it) reads "—", ⛔ an empty value and ⛔ the old silent "Not verified"', () => {
-    render(<MemberStatusPanel payload={payload()} identity={{ ...identity, verificationStrength: 'a_strength_from_the_future' as never }} />);
+    render(<MemberStatusPanel pariwarId={PARIWAR} payload={payload()} identity={{ ...identity, verificationStrength: 'a_strength_from_the_future' as never }} />);
     expect(screen.getByTestId('identity-kyc-strength')).toHaveTextContent('—');
     expect(screen.getByTestId('identity-kyc-strength')).not.toHaveTextContent('Not verified');
   });
@@ -111,7 +114,7 @@ describe('<MemberStatusPanel> (admin variant)', () => {
     // Story 10.24 changed this copy: the producer now EXISTS, so the sentinel no longer promises a
     // future epic — reaching it means THIS member's history could not be derived. The invariant under
     // test is unchanged and is the one that matters: an honest gap renders as words, never as blank.
-    render(<MemberStatusPanel payload={payload()} identity={identity} />);
+    render(<MemberStatusPanel pariwarId={PARIWAR} payload={payload()} identity={identity} />);
     const section = screen.getByTestId('section-contribution');
     expect(section).toHaveTextContent(/could not be derived/i);
     expect(section.textContent?.trim().length ?? 0).toBeGreaterThan(0);
@@ -122,6 +125,7 @@ describe('<MemberStatusPanel> (admin variant)', () => {
     // this panel OBSERVES standing, so a contribution history is never rendered as a verdict.
     render(
       <MemberStatusPanel
+        pariwarId={PARIWAR}
         payload={payload({
           contributionHistorySummary: {
             status: 'ok',
@@ -153,6 +157,7 @@ describe('<MemberStatusPanel> (admin variant)', () => {
   it('renders the LAPSE copy when the produced facts show a missed cycle (Story 10.24)', () => {
     render(
       <MemberStatusPanel
+        pariwarId={PARIWAR}
         payload={payload({
           contributionHistorySummary: {
             status: 'ok',
@@ -179,24 +184,28 @@ describe('<MemberStatusPanel> (admin variant)', () => {
   it('shows the concealment special-flags section + appeal CTA when the flag is set', () => {
     render(
       <MemberStatusPanel
+        pariwarId={PARIWAR}
         payload={payload({ specialFlags: ['concealment_review_required'] })}
         identity={identity}
       />,
     );
     const flags = screen.getByTestId('section-special-flags');
     expect(flags).toHaveTextContent(/concealment review required/i);
-    expect(screen.getByTestId('appeal-cta')).toBeInTheDocument();
+    // Story 14.8 (AC6) — the exact address: `/moderation/appeals`, without the Pariwar, is no page of the site.
+    expect(screen.getByRole('link', { name: 'View appeals for this member' })).toHaveAttribute('href', `/p/${PARIWAR}/moderation/appeals`);
+    expect(screen.getByTestId('appeal-cta')).toHaveAttribute('href', `/p/${PARIWAR}/moderation/appeals`);
     expect(screen.getByTestId('headline-status')).toHaveTextContent(/suspended/i);
   });
 
   it('hides the appeal CTA for an active member', () => {
-    render(<MemberStatusPanel payload={payload()} identity={identity} />);
+    render(<MemberStatusPanel pariwarId={PARIWAR} payload={payload()} identity={identity} />);
     expect(screen.queryByTestId('appeal-cta')).not.toBeInTheDocument();
   });
 
   it('surfaces the lock-in policy clause deep-link when in lock-in', () => {
     render(
       <MemberStatusPanel
+        pariwarId={PARIWAR}
         payload={payload({
           isActive: false,
           lockInStatus: { daysAtJoin: 90, unlockDate: '2027-01-01T00:00:00.000Z', state: 'in-lock-in' },
@@ -208,6 +217,7 @@ describe('<MemberStatusPanel> (admin variant)', () => {
       />,
     );
     const lockIn = screen.getByTestId('section-lock-in');
-    expect(within(lockIn).getByText(/niy\.lock-in\.policy/)).toBeInTheDocument();
+    // Story 14.8 (AC6) — it opens the Pariwar's rules page; it was `#/niyamavali/…`, an address the site does not have.
+    expect(within(lockIn).getByRole('link', { name: 'Policy clause: niy.lock-in.policy' })).toHaveAttribute('href', `/p/${PARIWAR}/niyamavali`);
   });
 });

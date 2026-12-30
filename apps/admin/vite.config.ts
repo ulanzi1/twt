@@ -19,8 +19,9 @@ export default defineConfig({
   server: {
     port: 3001,
     // Local dev: proxy the API surface to apps/api so same-origin cookies +
-    // `credentials: 'include'` work without CORS. Production serves the SPA behind
-    // the same origin as the API (reverse proxy) — see Dockerfile + README.
+    // `credentials: 'include'` work without CORS. In production the SPA has its own
+    // address, https://<ADMIN_HOST>/, and the ingress sends /api/v1 on it to apps/api
+    // (Story 14.8; infra/dokploy/README.md) — hence no `base` here.
     proxy: {
       '/api': { target: 'http://localhost:3000', changeOrigin: true },
     },

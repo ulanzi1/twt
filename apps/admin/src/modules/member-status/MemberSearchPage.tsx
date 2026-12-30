@@ -102,7 +102,7 @@ export function MemberSearchPage({ pariwarId, initialMemberId }: MemberSearchPag
             </p>
           )}
           {validity.data && (
-            <MemberStatusPanel payload={validity.data.validity} identity={selectedItem} />
+            <MemberStatusPanel pariwarId={pariwarId} payload={validity.data.validity} identity={selectedItem} />
           )}
           {/* Story 10.10 (AC9) — the moderation action strip + history, on the EXISTING member
               record. Rendered independently of the validity query: a failed validity read must not

@@ -9,6 +9,12 @@
 # DOKPLOY_API_*, SESSION_SECRET, ARGON2_PEPPER, KMS resource names) are injected by
 # Dokploy from Secret Manager-sourced project secrets, NEVER committed here.
 
+# Routing (Story 14.8). Dokploy's Traefik ignores a container without `traefik.enable=true` and reaches it only over
+# `dokploy-network`. EVERY router here answers on `websecure` (HTTPS) only: a router that names no entry point also answers on
+# port 80. The priorities are written down because Traefik otherwise ranks routers by the LENGTH of their rule: api above admin
+# above the rest. ⛔ Do not also add the admin address under Dokploy's Domains: its label has no priority.
+# `apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site.
+
 services:
   api:
     image: ${AR_BASE}/api:${IMAGE_TAG}
@@ -36,7 +42,10 @@ services:
       DOKPLOY_API_URL: ${DOKPLOY_API_URL}
       DOKPLOY_API_TOKEN: ${DOKPLOY_API_TOKEN}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID}
-      WEBAUTHN_EXPECTED_ORIGIN: ${WEBAUTHN_EXPECTED_ORIGIN}
+      # Story 14.8 — the admin site's address. ADMIN_HOST is the ONE setting for it (the bare name in small letters, e.g.
+      # admin.example.org): this check, the admin router below and the links in staff emails (jobs) all use it. Unset ⇒ the
+      # deployment stops; mistyped ⇒ the api refuses to start.
+      WEBAUTHN_EXPECTED_ORIGIN: https://${ADMIN_HOST:?the bare host name of the admin site - see infra/dokploy/README.md}
       # Story 6.37 (`2026-10-17-345` MG10 / MG17; ADR-0041) — the MSG91 authkey's Secret Manager NAME (⛔ the key). The origin
       # defaults to https://control.msg91.com in code (SMS_GATEWAY_API_URL unset); the sender id lives ON each MSG91 template.
       # The OPTIONAL template-read-only key (MG17 (b)) — unset ⇒ the send key reads the templates. Values: roster Row 32 (b).
@@ -60,9 +69,16 @@ services:
       # message without a link). ⛔ Set it to 1 before the roster row `member-invite-links-live` closes (Story 13.8 live AND Row 29).
       APP_LINKS_BASE_URL: ${APP_LINKS_BASE_URL}
       INVITE_LINKS_ENABLED: ${INVITE_LINKS_ENABLED:-}
+    networks: [dokploy-network, default]
     labels:
-      # Dokploy/Traefik path routing — the API surface.
+      - "traefik.enable=true"
+      - "traefik.docker.network=dokploy-network"
+      # Dokploy/Traefik path routing — the API surface, on every host.
       - "traefik.http.routers.twt-api.rule=PathPrefix(`/api/v1`)"
+      - "traefik.http.routers.twt-api.priority=20000"
+      - "traefik.http.routers.twt-api.entrypoints=websecure"
+      # The image has no EXPOSE, so Traefik is told the port.
+      - "traefik.http.services.twt-api.loadbalancer.server.port=3000"
 
   admin:
     image: ${AR_BASE}/admin:${IMAGE_TAG}
@@ -75,8 +91,15 @@ services:
       options:
         max-size: "50m"
         max-file: "5"
+    networks: [dokploy-network, default]
     labels:
-      - "traefik.http.routers.twt-admin.rule=PathPrefix(`/admin`)"
+      - "traefik.enable=true"
+      - "traefik.docker.network=dokploy-network"
+      # Story 14.8 (`2026-12-30-742` DL1) — the site has its own address and owns every path on it, except the api's.
+      - "traefik.http.routers.twt-admin.rule=Host(`${ADMIN_HOST:?the bare host name of the admin site - see infra/dokploy/README.md}`)"
+      - "traefik.http.routers.twt-admin.priority=10000"
+      - "traefik.http.routers.twt-admin.entrypoints=websecure"
+      - "traefik.http.services.twt-admin.loadbalancer.server.port=80"
 
   jobs:
     image: ${AR_BASE}/jobs:${IMAGE_TAG}
@@ -102,6 +125,9 @@ services:
       # https ORIGIN (roster Row 29 (b)). Validated by `resolveAppLinksOrigin`; READ by Story 6.27c's sweep (until
       # then nothing reads it). ⛔ No code default.
       APP_LINKS_BASE_URL: ${APP_LINKS_BASE_URL}
+      # Story 14.8 — the base of every link in a staff email (`resolveHttpsOrigin`): the admin site's address, from the same
+      # ADMIN_HOST the api reads. ⛔ This sends no email: STAFF_EMAIL_PROVIDER stays unset (roster Row 24).
+      ADMIN_APP_ORIGIN: https://${ADMIN_HOST:?the bare host name of the admin site - see infra/dokploy/README.md}
       # Story 6.37 (`2026-10-17-345` MG10 / MG17; ADR-0041) — the MSG91 authkey's Secret Manager NAME (⛔ the key). The origin
       # defaults to https://control.msg91.com in code (SMS_GATEWAY_API_URL unset); the sender id lives ON each MSG91 template.
       # The OPTIONAL template-read-only key (MG17 (b)) — unset ⇒ the send key reads the templates. Values: roster Row 32 (b).
@@ -137,11 +163,16 @@ services:
       APP_STORE_URL_ANDROID: ${APP_STORE_URL_ANDROID}
       APP_STORE_URL_IOS: ${APP_STORE_URL_IOS}
       APP_DISPLAY_NAME: ${APP_DISPLAY_NAME}
+    networks: [dokploy-network, default]
     labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dokploy-network"
+      - "traefik.http.services.twt-public.loadbalancer.server.port=4321"
       # Per-Pariwar path-scope (architecture §2.5 + AR-25): every Pariwar served
       # under /p/<pariwar_id>/ on this single multi-tenant deployment. Branding is
       # resolved at request time from the Pariwar-Passport (no per-Pariwar rebuild).
       - "traefik.http.routers.twt-public.rule=PathPrefix(`/p/`)"
+      - "traefik.http.routers.twt-public.entrypoints=websecure"
       # Story 6.30 (`2026-10-10-312` AL9, `-315` C4) — the app-link surfaces, scoped to EXACT paths: the two
       # verification files, one Path(...) per APP_LINK_PATHS entry (`packages/contracts/src/app-links/
       # app-link-paths.json` — a new path needs a new Path(...) here), and the site's hashed static assets
@@ -151,3 +182,9 @@ services:
       # matches the path only, ⛔ not the query. ⚠ The as-built `/p/` rule vs the root-level Astro pages mismatch is
       # RECORDED (6.30 F5), ⛔ not re-architected here. Dev wires, operator applies (ADR-0011 §5; Row 29 (g)).
       - "traefik.http.routers.twt-public-app-links.rule=Path(`/.well-known/apple-app-site-association`) || Path(`/.well-known/assetlinks.json`) || Path(`/peer-request`) || Path(`/invite`) || PathPrefix(`/_astro/`)"
+      - "traefik.http.routers.twt-public-app-links.entrypoints=websecure"
+
+networks:
+  # Dokploy's own network, made by its installer: Traefik reaches a container only over it.
+  dokploy-network:
+    external: true

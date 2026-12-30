@@ -15,12 +15,14 @@ import type { ReactElement } from 'react';
 import { kycStrengthLabel, resolveEn, statusClass } from './i18n-en.js';
 
 export interface MemberStatusPanelProps {
+  /** The Pariwar whose console this is: both links below open a page of it (Story 14.8). */
+  pariwarId: string;
   payload: MemberValidityPayloadDto;
   /** The selected search result — supplies the identity header the payload does not carry (admin only). */
   identity?: MemberSearchResultItem;
 }
 
-export function MemberStatusPanel({ payload, identity }: MemberStatusPanelProps): ReactElement {
+export function MemberStatusPanel({ pariwarId, payload, identity }: MemberStatusPanelProps): ReactElement {
   const vm = buildMemberStatusViewModel(payload, { variant: 'admin' });
 
   return (
@@ -111,10 +113,10 @@ export function MemberStatusPanel({ payload, identity }: MemberStatusPanelProps)
                   <li key={k}>{resolveEn(k)}</li>
                 ))}
               </ul>
-              {/* Lock-in deep-link to the policy clause (AC1c). */}
+              {/* Lock-in link to the policy (AC1c): the Pariwar's rules page. It opens at the top — the page reads no clause (14.8). */}
               {s.id === 'lock-in' && typeof s.data['clauseId'] === 'string' && (
                 <p className="mt-1 text-xs">
-                  <a className="underline" href={`#/niyamavali/${String(s.data['clauseId'])}`}>
+                  <a className="underline" href={`/p/${encodeURIComponent(pariwarId)}/niyamavali`}>
                     Policy clause: {String(s.data['clauseId'])}
                   </a>
                 </p>
@@ -158,7 +160,7 @@ export function MemberStatusPanel({ payload, identity }: MemberStatusPanelProps)
       {vm.showModerationAppealCta ? (
         <div>
           <a
-            href={`/moderation/appeals?member=${encodeURIComponent(payload.memberId)}`}
+            href={`/p/${encodeURIComponent(pariwarId)}/moderation/appeals`}
             data-testid="appeal-cta"
             className="inline-block rounded border border-status-fail-border px-4 py-2 text-sm font-medium text-status-fail-fg"
           >

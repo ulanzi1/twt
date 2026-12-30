@@ -96,10 +96,10 @@ No predicate that gates a member's access to a benefit is added or changed.
   - [x] 0.1 `git fetch`; rebase if main has code. `pnpm install` was run in this worktree on 2026-12-30; run it again after a rebase.
   - [x] 0.2 BigDev's answers to DL1 to DL5: `-742`, committed alone.
   - [x] 0.3 Row `14-9` (`backlog`) in `sprint-status.yaml` and `epics.md`, with the deferred items pointing at it.
-- [ ] **Task 1 - The test first** (AC4, AC5): `apps/admin/tests/deployed-address.test.ts` and its reader of rules; red on today's files. `turbo.json`, `@twt/admin#test` `inputs`: add `infra/dokploy/compose.yaml`, `.npmrc` and `packages/*/package.json` (each with `$TURBO_ROOT$/` in front; tried, turbo takes the pattern), or a change there runs nothing.
-- [ ] **Task 2 - The rules and the settings** (AC1, AC2, AC3), with the api's start-up check in `apps/api/src/config.ts` and its unit test (`tests/unit/admin-origin-config.test.ts`; `in-memoriam-config.test.ts` shows the shape).
-- [ ] **Task 3 - The image and the server** (AC5).
-- [ ] **Task 4 - The two wrong links** (AC6): `pariwarId` as a REQUIRED property from `MemberSearchPage`. `member-status-panel.test.tsx` draws the panel in 14 places: each needs it, or the typecheck fails.
+- [x] **Task 1 - The test first** (AC4, AC5): `apps/admin/tests/deployed-address.test.ts` and its reader of rules; red on today's files. `turbo.json`, `@twt/admin#test` `inputs`: add `infra/dokploy/compose.yaml`, `.npmrc` and `packages/*/package.json` (each with `$TURBO_ROOT$/` in front; tried, turbo takes the pattern), or a change there runs nothing.
+- [x] **Task 2 - The rules and the settings** (AC1, AC2, AC3), with the api's start-up check in `apps/api/src/config.ts` and its unit test (`tests/unit/admin-origin-config.test.ts`; `in-memoriam-config.test.ts` shows the shape).
+- [x] **Task 3 - The image and the server** (AC5).
+- [x] **Task 4 - The two wrong links** (AC6): `pariwarId` as a REQUIRED property from `MemberSearchPage`. `member-status-panel.test.tsx` draws the panel in 14 places: each needs it, or the typecheck fails.
 - [ ] **Task 5 - The real trial** (AC7).
 - [ ] **Task 6 - Papers and Cloudflare** (AC8): `terraform fmt -check` and `terraform validate` (`init -backend=false`; ⛔ do not commit the lock file); ⛔ no `plan`, no `apply`.
 - [ ] **Task 7 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review.

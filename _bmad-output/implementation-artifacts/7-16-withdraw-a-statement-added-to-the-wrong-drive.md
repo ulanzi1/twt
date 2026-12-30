@@ -100,6 +100,7 @@ test for Verified gets stricter only where a payment has lost its evidence. `-65
 | W10 | The case | *"This payment was confirmed on a bank statement that has been withdrawn, and no other statement of this drive shows it."* Then one of three. Drive open: *"The drive is still open. Unless you know that the payment went to another family, wait for the statement from after the close."* Closed, `statementsChecked` false: *"This drive still needs a statement from after the close, or has one that has not been read yet. Wait for it: the payment may be in it."* Closed, `statementsChecked` true: *"This drive's statement from after the close has been read, and the payment is not in it."* |
 | W11 | Every open member's case of that drive | *"A bank statement was withdrawn from this drive on {date}: {reason}."* |
 | W12 | "Add a bank statement", confirm step (two lines change) | *"A file added to the wrong drive cannot be taken back yet."* becomes *"If it turns out to be the wrong drive, the finance officer or the Pariwar Admin must withdraw it."* |
+| W13 | The case, a payment whose bank line has no usable payment number (added by the code review; `-729`, second dated line) | *"The system cannot search other statements for this payment, because its bank line had no usable number. It may be there. After Reverse, look for it in the list of deposits."* On such a case W10's first sentence stops after *"withdrawn."* and its third line is not shown; the two lines that say to wait stay. |
 
 ## Policy meaning (AI-10-1)
 
@@ -183,6 +184,7 @@ While the count loads or has failed, the button that acts is off.
 unread). ⛔ Not by what was read SINCE the withdrawal: staff may add the right file first and withdraw the wrong one after, and the case would then say "wait" for ever.
 The warnings, the banks line and the list lines that an open case has show on this case too, although its `status` is `confirmed`: they say what else may hold the payment.
 W11 on every open member's case of the drive, as a fact beside the banks line, not a warning: it blocks nothing.
+W13 on a case whose bank line has no usable number (code review): nothing was searched, so the case does not say that no statement shows the payment.
 
 **AC10 - End to end, on a live database, with the real matcher and sweeps.** ⚠ No settle sweep between steps 1 and 2: with a1 rejected and a2 confirmed, A would be Verified, and the withdrawal refused.
 1. B's file is added to A after A's close and read. a2, a member of A who paid B's family, is confirmed; a1, who paid A, is offered as "no statement entry" and rejected.
@@ -254,6 +256,29 @@ also says to check that a statement is this family's before anyone is rejected (
   (by the new one) and the comment above the test of AC10.
 - [x] **Task 10 - Full checks**: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, then `ci:local` on a fresh database, before a PR.
 
+### Review Findings
+
+`bmad-code-review 7.16`, 2026-12-30, at `164143cc1`: Blind Hunter, Edge Case Hunter and Acceptance Auditor over `main...HEAD` (by reading; nothing was run). 28 findings raised: 3 decisions, 8 patches, 1 deferred, 12 dismissed, the rest duplicates. None found for the Panel.
+
+- [x] [Review][Decision] (medium) A case whose confirmation has no usable bank number says the payment "is not in" the statement, but nothing looked for it — `findConfirmationsWithoutStatement` marks every `utrFromMember` or numberless line as lost without searching (`withdrawn-lines-read.ts:174`, as AC5 says). So W10's third line can be false, also after the same file is added again, and *Reverse* is the only action offered. W5's "unless a statement added later shows it" and "Payments that the correct list shows will need no decision" are untrue for these too. **→ A (BigDev): the case says that it could not search (W13).**
+- [x] [Review][Decision] (medium) The check the runbook asks for cannot be done — `helpline-bank-statement-files.md:53` says "Open it and look at whose account it is"; "Open this file" exists only for a statement that waits for staff (`waitingFile` refuses every other). `-729` item 12 relies on this check before anyone is rejected. **→ A: the runbook says whom to ask, and to do nothing while unsure.**
+- [x] [Review][Decision] (low) One staff sentence was never answered — "This statement has been withdrawn meanwhile, so it cannot be set aside." (`bank-statements/i18n-en.ts:120`), outside W1 to W12. **→ A: kept.**
+- [x] [Review][Patch] (medium) Both runbooks promise too much for "add the same file again": "everything comes back by itself" is untrue for a confirmation with a typed or missing number; a list must be added again; staff hold no copy (the runbook says delete it), so the family must send it; and after the close an old file added again counts as the statement from after the close [`docs/runbooks/helpline-bank-statement-files.md:49`, `docs/runbooks/staff-bank-statement-list.md:81`] **→ Fixed, steps 2 and 5 too.**
+- [x] [Review][Patch] (low) The matcher keeps the line in `claimedEntryIds` and the number in `confirmedUtrs` when it leaves a withdrawn line to the next run, so another member with the same number in a later drive can get a false `entry_already_claimed` in that run (a later run can still confirm them) [`apps/jobs/src/matcher/matcher-worker.ts:447`, `:501`] **→ Fixed: the number stays held for the run, and nobody is told that it is taken. The first fix (forget it) was taken out: a later drive could then be confirmed on it.**
+- [x] [Review][Patch] (low) AC4 asks for a test of `handReadStatements` with a withdrawn statement; there is none, and removing the filter turns nothing red [`packages/domain/src/reconciliation/reconciliation-review-read.ts:1188`] **→ Fixed.**
+- [x] [Review][Patch] (low) The live F8 assertion does not repeat a reason: `m3` had no verdict before, so the `wrong_pool` it checks is the first [`apps/jobs/tests/statement-wrong-drive-live.test.ts:227`] **→ Fixed.**
+- [x] [Review][Patch] (low) Two assertions cannot fail: the count after a reversal is asked of a statement already withdrawn (returns 0 early), and "no acceptance" passes a random `transcriptionId`, so it answers `not_found` before asking about the statement [`packages/domain/tests/integration/reconciliation/statement-withdraw.spec.ts:499`, `:352`] **→ Fixed: the count after a reversal has its own test; the acceptance assertion is removed, for no list can wait on a withdrawn statement.**
+- [x] [Review][Patch] (low) The "first saved, not lowest id" test lets the lowest-id mutant survive about 1 run in 8 (random ids), and no test gives one copy a time and the other none [`packages/domain/tests/integration/reconciliation/statement-withdraw.spec.ts:248`] **→ Fixed.**
+- [x] [Review][Patch] (low) The `DELIBERATE` block for looking names up when shown does not name the withdrawal (checklist families 8 and 9) [`apps/api/src/modules/reconciliation/statement-drives.handlers.ts:68`] **→ Fixed.**
+- [x] [Review][Patch] (low) AC11 says every item under Stops has an owner; Stop 3 has "None proposed" [this file, Stops] **→ Fixed.**
+- [x] [Review][Defer] (medium) A file read by the system counts as the statement from after the close by its upload time, whatever days it covers [`packages/domain/src/reconciliation/settlement-read.ts:233`] — deferred, pre-existing; row `7-18` (the days a statement covers). Withdrawing and adding again makes it easier to hit
+
+Dismissed (12): one numberless deposit backing two members (accepted, `-729` item 13, `7.12-CR2-W2`); the count not checked again at the press (DL10 as answered; every payment still goes to a reviewer); a mismatch message queued just before a withdrawal (seconds wide; DL9); a repeated mismatch message held back (needs the same reason again within about an hour); a failed or unread file may be withdrawn at once (DL5); a request closed as "read in another" is not reopened (AC4); the button shows while a list waits (AC8, W8); rows saved with the old line ids (nothing is in production); withdrawn lines are kept (AC4, trap 2); an unknown id on the count read is not audited (AC2's "refusals included" is for the act); the curly apostrophe in W3 (the file's convention); copies merged by day, not full date (in the ADR and the completion notes).
+
+**The fixes were reviewed before they were committed** (the same three layers over the fix diff, then the edge-case reviewer again). Two medium faults, both fixed: two runbook steps still contradicted the new rule, and nothing tested that the API sends the flag. One narrow risk in the first matcher fix, which was replaced (above). The last round found nothing above low; its two points are fixed.
+
+**Left as they are:** W5 still says "unless a statement added later shows it" and "Payments that the correct list shows will need no decision", which is not true of a line with no usable number (the runbooks say so). W13 says "the list of deposits": the page calls it *Bank entries near the window*, and two deposits of one day and amount cannot be told apart there.
+
 ## Dev Notes
 
 ### Traps
@@ -324,7 +349,7 @@ one cycle. The close and settle sweeps touch every Pariwar: use `_journey.ts`'s 
 |---|---|---|---|
 | 1 | **A drive that became Verified on the wrong file stays Verified** (F13). A member rejected on it has no way back: the drive takes no verdict, a rejected case cannot be reopened, and the page does not show the drive | The harm of point 1 above, if nobody notices in the checking period | **Accepted** (BigDev, `-729` item 12): `-652` DL12 stands, and the runbook tells reviewers to check the statement first |
 | 2 | One deposit with NO payment number can back two members, once per copy (`7.12-CR2-W2`). DL8 makes copies the rule instead of the exception | Only by a trustee's hand, on two copies of one line. Rare: a file whose payments show no number goes to staff | BigDev, with `7.12-CR2-W2` (`-729` item 13); no change here |
-| 3 | The helpline has nowhere on the page to say "this is the wrong drive"; they must tell somebody | As today; the runbook says whom | None proposed |
+| 3 | The helpline has nowhere on the page to say "this is the wrong drive"; they must tell somebody | As today; the runbook says whom | BigDev; no change proposed |
 
 ### References
 
@@ -455,6 +480,7 @@ One thing seen, there before this story: in Chromium the focus falls to the page
 - `packages/domain/src/reconciliation/statement-read-write.ts`
 - `packages/domain/src/schema/bank_statement_entries.ts`
 - `packages/domain/tests/integration/alert/payment-decision-races.spec.ts`
+- `packages/domain/tests/integration/reconciliation/statement-drives-read.spec.ts`
 - `packages/domain/tests/reconciliation/matcher-invariants.test.ts`
 - `packages/domain/tests/reconciliation/payment-resolution.test.ts`
 - `packages/events/src/registry.ts`
@@ -466,3 +492,4 @@ One thing seen, there before this story: in Chromium the focus falls to the page
 | 2026-12-30 | 1.0 | Created. DL1 to DL10 and W1 to W12 proposed; three stops named, no row minted |
 | 2026-12-30 | 1.1 | Validated: 15 findings applied. DL1-DL10 and W1-W12 answered (`-729`). Which W10 line shows comes from `statementsChecked`, not from what was read since; the late press gets the right refusal; the line's own drive is asked; words by reason, naming who decides; one row per member; first saved copy; the count after an earlier withdrawal; four more journeys |
 | 2026-12-30 | 2.0 | Built (`bmad-dev-story`): Tasks 0 to 10 done, row to review. 24 mutations red; walked in Chromium and WebKit; full `ci:local` on a fresh database 45 of 45. Not pushed |
+| 2026-12-30 | 2.1 | Code review (`bmad-code-review`): 3 decisions, all A (`-729`, second dated line), 8 patches, 1 deferred. After the fixes: domain 299, contracts 45, jobs 87, API 127, admin 168 tests green, typecheck and lint 38 of 38, microcopy clean; 9 deliberate breaks of the fixes each turned a test red. Full `ci:local` not run again. Row stays review. Not pushed |

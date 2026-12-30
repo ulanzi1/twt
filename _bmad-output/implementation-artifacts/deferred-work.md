@@ -18184,3 +18184,8 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: landing of 6-41-helpline-words-for-a-refused-claim.md (2026-12-30)
 
 - **6.41-CR-W5 — random CI failures in other stories' tests, seen while landing. Test flakes, NOT fixed, no owner.** (1) `apps/api` `medical/medical-disclose.spec.ts`: asserts the stored ciphertext does not contain `ckd`; random base64 can. (2) `packages/domain` `reconciliation/statement-drives-read.spec.ts`: two seeded pools drew the same identifier — ⛔ new: it is `11b.18-CR-W8` (`seedPool` names a pool with 3 random characters), seen again. (3) `apps/mobile` `field-worker-people-render`, `field-worker-visits-render` and `registration-draft-render`: an element not found in time, a different pair on each of two runs.
+
+## Deferred from: code review of 7-16-withdraw-a-statement-added-to-the-wrong-drive.md (2026-12-30)
+
+- **A statement the system read counts as the one from after the close by its upload time, whatever days it covers** (`settlement-read.ts`, `poolsWithLateStatementRead`; a list is checked, a parsed file is not). An old file added after the close can let members be offered for rejection for days it does not hold. Older than 7.16; withdrawing a statement and adding the same file again is a new way to reach it. Owner: row `7-18`.
+- **A confirmation the matcher could not write still holds its number for the rest of that run** (`matcher-worker.ts`: a failed append, `pool_settled`, `already_confirmed`), so a later drive's member with the same number can be told `entry_already_claimed` with nothing confirmed. Older than 7.16, which leaves only its own withdrawn case silent; needs two members with one number. Owner: BigDev.

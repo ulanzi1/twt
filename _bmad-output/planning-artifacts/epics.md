@@ -10155,6 +10155,8 @@ without paying), and presses Submit — only Submit makes them a member. After s
 > ⚠ **Added 2026-12-26** by Story 13.9 ([`2026-12-26-661`](../../.decision-log.md#decision-2026-12-26-661) QE1 A). The row is `13-9a-field-worker-draft-id-photos` (`backlog`). A stub — its
 > create-story writes the story, from Story 13.9's AC10 and Tasks 10–13. After Story 13.9.
 
+> **2026-12-30 — story file written** (`13-9a-field-worker-draft-id-photos.md`, v1.4, `ready-for-dev`, not built). It differs from the scope line below in two ways it found in the code: the photos get their own switch, and a used photo needs the person's consent under a new version (without the `-709` Q6 A sentence: BigDev, 2026-12-30; the Panel is asked). It also makes the worker type the mobile number twice when starting (BigDev, 2026-12-30).
+
 As a field worker, I want to photograph a person's PAN card, masked Aadhaar and face into the registration I started for them, so that they only have to check the photos and agree.
 
 **Scope (in brief):** the three photos taken in the app (⛔ gallery copy; the Aadhaar check runs on the worker's phone); the person sees them after giving their OWN storage consent, and uses

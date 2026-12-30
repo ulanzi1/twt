@@ -13,7 +13,7 @@ import {
   type StatementWithdrawResponse,
   type StatementWithdrawalCount,
 } from '@twt/contracts';
-import { ids, pool as poolDomain, reconciliation } from '@twt/domain';
+import { ids, pool as poolDomain, reconciliation, schema } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -117,7 +117,7 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
                         at: s.handReading.sent.at.toISOString(),
                         by: s.handReading.sent.byName,
                         // ⛔ Said here, it would be the count that the second person must make first (DL6).
-                        line_count: s.handReading.sent.waitsFor === 'not_proved' ? null : s.handReading.sent.lineCount,
+                        line_count: schema.needsBlindCount(s.handReading.sent.waitsFor) ? null : s.handReading.sent.lineCount,
                         waits_for: s.handReading.sent.waitsFor,
                       }
                     : null,

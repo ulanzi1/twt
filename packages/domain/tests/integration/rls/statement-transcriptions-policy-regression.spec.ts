@@ -1,4 +1,4 @@
-// Migration 0262 — `statement_transcriptions` (Story 7.17, AC11): the four RLS cases, FORCE, the grants, each CHECK by its name, the triggers. Live DB;
+// Migrations 0262 and 0274 — `statement_transcriptions` (Story 7.17, AC11; Story 7.27): the four RLS cases, FORCE, the grants, each CHECK by its name, the triggers. Live DB;
 // per-test ROLLBACK. ⭐ Every row that must be refused differs in ONE thing from a row that is accepted.
 
 import { randomUUID } from 'node:crypto';
@@ -96,7 +96,7 @@ describe.skipIf(!hasDatabase)('0262 — statement_transcriptions', () => {
     expect(await insert(bySystem({ lines: '[]', line_count: 0 }))).toBe(1);
     expect(await insert(bySystem({ lines: JSON.stringify(Array(MAX_LIST_LINES).fill(LINE)), line_count: MAX_LIST_LINES }))).toBe(1);
     for (const waits_for of TRANSCRIPTION_WAITS) {
-      const row = waiting({ waits_for, doubts: waits_for === 'numbers' ? JSON.stringify(DOUBT) : '[]', covers_entered: waits_for === 'not_proved' || waits_for === 'days' });
+      const row = waiting({ waits_for, doubts: waits_for === 'numbers' ? JSON.stringify(DOUBT) : '[]', covers_entered: ['not_proved', 'not_finished', 'days'].includes(waits_for) });
       expect([waits_for, await insert(row), await decide(row, accepted)]).toEqual([waits_for, 1, 1]);
     }
     for (const send_back_reason of TRANSCRIPTION_SEND_BACK_REASONS) {
@@ -117,6 +117,8 @@ describe.skipIf(!hasDatabase)('0262 — statement_transcriptions', () => {
     ['a doubt under another wait', waiting({ waits_for: 'always' }), 'waits_with_cause'],
     ['"numbers" without a doubt', waiting({ doubts: '[]' }), 'waits_with_cause'],
     ['a file that proves nothing, with days of its own', waiting({ waits_for: 'not_proved', doubts: '[]' }), 'waits_with_cause'],
+    ['a check that did not finish, with days of its own (7.27)', waiting({ waits_for: 'not_finished', doubts: '[]' }), 'waits_with_cause'],
+    ['a check that did not finish, with a doubt (7.27)', waiting({ waits_for: 'not_finished', covers_entered: true }), 'waits_with_cause'],
     ['"days" with days that nobody entered', waiting({ waits_for: 'days', doubts: '[]', covers_entered: false }), 'waits_with_cause'],
     ['"always" with days that staff entered', waiting({ waits_for: 'always', doubts: '[]', covers_entered: true }), 'waits_with_cause'],
     ['a count that is not the lines’', waiting({ line_count: 2 }), 'line_count_check'],

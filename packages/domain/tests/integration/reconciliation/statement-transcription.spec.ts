@@ -120,7 +120,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.17 — a list for a statement (own-commi
   const send = (id: string, over?: Partial<SendStatementListInput>) => inTx((c) => sendStatementList(c, input(id, over)));
   /** A version that waits, and its id. */
   async function sent(id: string, waitsFor: TranscriptionWait = 'always'): Promise<string> {
-    const version = input(id, { waitsFor, coversEntered: waitsFor === 'not_proved' || waitsFor === 'days', doubts: waitsFor === 'numbers' ? [{ code: 'number_missing', line: 1, date: '2026-07-21' }] : [] });
+    const version = input(id, { waitsFor, coversEntered: ['not_proved', 'not_finished', 'days'].includes(waitsFor), doubts: waitsFor === 'numbers' ? [{ code: 'number_missing', line: 1, date: '2026-07-21' }] : [] });
     expect(await inTx((c) => sendStatementList(c, version))).toMatchObject({ outcome: 'waiting', waitsFor, replayed: false });
     return version.transcriptionId;
   }
@@ -268,9 +268,9 @@ describe.skipIf(!DATABASE_URL)('Story 7.17 — a list for a statement (own-commi
     expect(await states(id)).toEqual(['sent_back', 'accepted']);
   });
 
-  it('AC5 — a file that proves nothing: the count first, and the answer never says the right one', async () => {
+  it.each(['not_proved', 'not_finished'] as const)('AC5 — the system proved nothing (%s; 7.27): the count first, and the answer never says the right one', async (waitsFor) => {
     const id = await upload();
-    const version = await sent(id, 'not_proved');
+    const version = await sent(id, waitsFor);
     expect(await accept(id, version)).toMatchObject({ reason: 'count_required' });
     const wrong = await accept(id, version, bina, 3);
     expect(wrong).toEqual({ outcome: 'refused', reason: 'count_differs', poolId, cycleId: cycle.cycleId });

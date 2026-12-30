@@ -13,11 +13,18 @@ export const TRANSCRIPTION_STATES = ['submitted', 'accepted', 'sent_back'] as co
 export type TranscriptionState = (typeof TRANSCRIPTION_STATES)[number];
 
 /**
- * Why a version waits for a second person, the first that holds. `not_proved`: the file's balance proves nothing. `numbers`: a doubt about a payment
- * number. `days`: staff entered days that the file's lines do not show. `always`: every check passed and a second person is asked all the same.
+ * Why a version waits for a second person, the first that holds. `not_proved`: the file's balance proves nothing. `not_finished`: the system's check
+ * ran out of time, so nothing is known (Story 7.27, migration 0274). `numbers`: a doubt about a payment number. `days`: staff entered days that the
+ * file's lines do not show. `always`: every check passed and a second person is asked all the same.
  */
-export const TRANSCRIPTION_WAITS = ['not_proved', 'numbers', 'days', 'always'] as const;
+export const TRANSCRIPTION_WAITS = ['not_proved', 'not_finished', 'numbers', 'days', 'always'] as const;
 export type TranscriptionWait = (typeof TRANSCRIPTION_WAITS)[number];
+
+/**
+ * The system proved nothing about this list, so the second person counts the deposits in the bank's file first, blind. ⭐ The ONE place that says for which
+ * waits: until they have counted right, ⛔ nobody is told the count, and nothing is accepted without it.
+ */
+export const needsBlindCount = (waitsFor: TranscriptionWait | null): boolean => waitsFor === 'not_proved' || waitsFor === 'not_finished';
 
 /** Fixed reasons, ⛔ free text: it can carry personal data. */
 export const TRANSCRIPTION_SEND_BACK_REASONS = ['line_missing', 'line_wrong', 'line_not_in_file', 'days_wrong'] as const;

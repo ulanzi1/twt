@@ -171,6 +171,9 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
     }
     const doubt = { code: 'number_other_side', line: null, date: '2026-12-02' }; // Story 7.28: about the whole list
     expect(SendStatementListResponse.safeParse({ outcome: 'doubts', doubts: [doubt] }).success).toBe(true);
+    // Story 7.27: the check ran out of time. ⛔ Nothing beside it: no line, no number, no days.
+    expect(SendStatementListResponse.parse({ outcome: 'not_finished' })).toEqual({ outcome: 'not_finished' });
+    expect(SendStatementListResponse.safeParse({ outcome: 'not_finished', line_count: 2 }).success).toBe(false);
     const seen = {
       transcription_id: '00000000-0000-4000-8000-000000000001', state: 'submitted', waits_for: 'numbers', sent_at: '2026-12-02T06:00:00.000Z', sent_by: 'Asha', covers: { from: '2026-12-01', to: '2026-12-15' },
       covers_entered: false, days: { from: null, to: null }, may_check: true, count: 'not_needed', lines: [], left_out_near: [], send_back_reason: null,

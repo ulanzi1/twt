@@ -3,6 +3,7 @@
 //
 //   · What cannot be read is named by its row, and nothing is sent. Lines outside the drive's days are left out and counted.
 //   · `disagrees`: the bank's balances prove the dates and amounts, so the only way on is to correct the list. `doubts`: correct it, or send it to a second person.
+//   · `not_finished`: the check ran out of time and nothing is known. Check it again, or send it to a second person: then the page asks for the days itself.
 //   · A lost answer may have been saved: the same content goes out under the SAME id again, and is never saved twice.
 //   ⛔ This page never says that a member entered a number: only that one may be missing near a day.
 
@@ -39,7 +40,21 @@ async function textOfFile(file: File): Promise<{ readonly text: string } | 'exce
 }
 const NUL = String.fromCharCode(0);
 
-type Finding = Extract<SendStatementListResponse, { outcome: 'disagrees' | 'doubts' | 'stops_early' }>;
+type Finding = Extract<SendStatementListResponse, { outcome: 'disagrees' | 'doubts' | 'stops_early' | 'not_finished' }>;
+
+/** ⛔ No last "else": an answer that is not named here would be said in another one's words. */
+function whatIsSaid(finding: Finding): string {
+  switch (finding.outcome) {
+    case 'stops_early':
+      return fill(t.stopsEarly, { date: dayOnly(finding.last_line), last: dayOnly(finding.last_day) });
+    case 'not_finished':
+      return t.notFinished;
+    case 'disagrees':
+      return t.disagrees;
+    case 'doubts':
+      return t.doubts;
+  }
+}
 
 /** The first {@link SHOWN}, and how many more there are. */
 function Lines({ items, testId }: { items: readonly string[]; testId: string }): ReactElement {
@@ -53,7 +68,7 @@ function Lines({ items, testId }: { items: readonly string[]; testId: string }):
   );
 }
 
-function Findings({ finding, sent }: { finding: Exclude<Finding, { outcome: 'stops_early' }>; sent: readonly ReadLine[] }): ReactElement {
+function Findings({ finding, sent }: { finding: Extract<Finding, { outcome: 'disagrees' | 'doubts' }>; sent: readonly ReadLine[] }): ReactElement {
   const rowOf = (place: number): string => String(sent[place]?.row ?? place + 1);
   if (finding.outcome === 'doubts') {
     // ⭐ What is about the whole list comes first: last, as it is sent, a long list would cut it off.
@@ -135,6 +150,9 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
     setAnswer(null);
     setPrompt(null);
   };
+  /** The days are not the list. ⭐ After a check that did not finish they are what the second person's button needs: it stays while they are filled in. */
+  const isUnfinished = answer?.finding.outcome === 'not_finished';
+  const daysEdited = (): void => (isUnfinished ? setPrompt(null) : edited());
   const choose = async (file: File | undefined): Promise<void> => {
     if (file === undefined) return;
     edited();
@@ -187,14 +205,20 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
     );
   };
   const submit = (secondPerson: boolean): void => {
-    edited();
+    daysEdited(); // what is asked for below takes nothing away either
     if (problems.length > 0 || list.tooMany) return;
     if (lines.length === 0 && !none) return setPrompt(t.nothing);
     let own: StatementDays | null = null;
+    if (secondPerson && isUnfinished && !entersDays) {
+      // ⛔ Not left to the server: it asks only after one more whole check.
+      setEntersDays(true);
+      return setPrompt(t.daysNeeded);
+    }
     if (entersDays) {
       if (covers.from === '' || covers.to === '' || covers.from > covers.to) return setPrompt(t.daysPrompt);
       own = covers;
     }
+    edited();
     send(
       {
         lines: lines.map((l) => ({ date: l.date, amount_paise: l.amountPaise, payment_number: l.paymentNumber })),
@@ -289,7 +313,7 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
             type="checkbox"
             checked={entersDays}
             onChange={(e) => {
-              edited();
+              daysEdited();
               setEntersDays(e.target.checked);
             }}
             data-testid="hand-list-enters-days"
@@ -306,7 +330,7 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
                   className="rounded border p-1"
                   value={covers[end]}
                   onChange={(e) => {
-                    edited();
+                    daysEdited();
                     setCovers({ ...covers, [end]: e.target.value });
                   }}
                   data-testid={`hand-list-${end}`}
@@ -336,14 +360,10 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
       {answer !== null ? (
         <div className="flex flex-col gap-2 text-sm" data-testid="hand-list-answer">
           <p ref={answerRef} tabIndex={-1} role="alert" className="font-medium">
-            {answer.finding.outcome === 'stops_early'
-              ? fill(t.stopsEarly, { date: dayOnly(answer.finding.last_line), last: dayOnly(answer.finding.last_day) })
-              : answer.finding.outcome === 'disagrees'
-                ? t.disagrees
-                : t.doubts}
+            {whatIsSaid(answer.finding)}
           </p>
-          {answer.finding.outcome === 'stops_early' ? null : <Findings finding={answer.finding} sent={answer.sent} />}
-          {answer.finding.outcome === 'doubts' ? (
+          {answer.finding.outcome === 'disagrees' || answer.finding.outcome === 'doubts' ? <Findings finding={answer.finding} sent={answer.sent} /> : null}
+          {answer.finding.outcome === 'doubts' || isUnfinished ? (
             <button type="button" className="w-fit rounded border px-3 py-1 disabled:opacity-50" disabled={disabled || write.busy} onClick={() => submit(true)} data-testid="hand-list-second-person">
               {t.secondPerson}
             </button>

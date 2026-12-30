@@ -172,6 +172,7 @@ export const bankStatementsEn = {
     sentWithOne: '{who} sent a list with 1 deposit on {date}.',
     waits: {
       not_proved: 'The balances in this file do not prove it, so a person must compare the list with it.',
+      not_finished: 'The system could not finish checking this list, so a person must compare it with the bank’s file.',
       numbers: 'The system is not sure about a payment number.',
       days: 'Staff entered the days that it covers.',
       always: 'A second person checks every list.',
@@ -238,6 +239,8 @@ export const bankStatementsEn = {
       acceptedNone: 'The bank’s file shows no deposit in these days, as you said. It will be marked as read shortly.',
       waiting: 'The list is saved. A second person must accept it.',
       stopsEarly: 'The last line of this file is dated {date}, before the last day to pay ({last}). If the statement prints a later last day, enter it. If not, send the list again.',
+      notFinished:
+        'The system could not finish checking this list. Nothing was saved, and it does not mean that the list is wrong. Check it again in a few minutes. If this happens again, send it to a second person.',
       disagrees: 'The list does not agree with the bank’s file. Nothing was saved. Correct the list and check it again.',
       missing: 'In the bank’s file, not in the list',
       added: 'In the list, not in the bank’s file',

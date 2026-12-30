@@ -27,6 +27,7 @@ import type { BankStatementEntryInsertRow } from '../schema/bank_statement_entri
 import { eventsLog } from '../schema/events_log.js';
 import { pools } from '../schema/pools.js';
 import {
+  needsBlindCount,
   statementTranscriptions,
   type StatementTranscriptionRow,
   type TranscribedLine,
@@ -350,15 +351,15 @@ async function decideVersion<Reason extends string>(
 const checkedNow = ({ actorId, actorName, now }: Person & { readonly now: Date }) => ({ checkedBy: 'person' as const, checkedByActorId: actorId, checkedByName: actorName, checkedAt: now });
 
 /**
- * A second person accepts the version that waits (AC5, AC6). `depositsCounted`: for a file that proves nothing, how many deposits they counted in it
- * before they saw a line. ⛔ The refusal never says the right count.
+ * A second person accepts the version that waits (AC5, AC6). `depositsCounted`: for a file that proves nothing, or whose check did not finish
+ * (`needsBlindCount`), how many deposits they counted in it before they saw a line. ⛔ The refusal never says the right count.
  */
 export async function acceptStatementList(
   client: pg.PoolClient,
   input: CheckInput & { readonly depositsCounted: number | null; readonly windowDays: number },
 ): Promise<CheckResult<AcceptRefusal>> {
   return decideVersion<AcceptRefusal>(client, input, 'accepted', async (db, { statement, row, head }) => {
-    if (row.waitsFor === 'not_proved') {
+    if (needsBlindCount(row.waitsFor)) {
       if (input.depositsCounted === null) return 'count_required';
       if (input.depositsCounted !== row.lineCount) return 'count_differs';
     }

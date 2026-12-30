@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { CSV_HEADINGS, csvFile, csvRows, excelRows, lockExcel, pdf, pdfFile, pdfPages, workbook, WRAPS_BELOW, type Payment, type PdfShape } from '@twt/bank-parsers/tests/support/files.js';
+import type { ListCheck } from '@twt/bank-parsers';
 import { OpenStatementResponse, SendStatementListResponse, StatementDrivesResponse, TranscriptionResponse } from '@twt/contracts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +13,8 @@ import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 import { BANK, LAST_DAY_IS_TODAY, createJourney, logCollector, type Drive, type Journey } from './_journey.js';
 import { listOf, officeWorker, said, type OfficeWorker } from './_office.js';
 
-const seam = vi.hoisted(() => ({ auditFails: false, busyReader: false, markFails: false, order: [] as string[], onRead: (): void => undefined }));
+/** `check`: what the check of a list answers instead of its own work (Story 7.27). */
+const seam = vi.hoisted(() => ({ check: null as ListCheck | null, auditFails: false, busyReader: false, markFails: false, order: [] as string[], onRead: (): void => undefined }));
 vi.mock('@twt/bank-parsers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@twt/bank-parsers')>();
   const orBusy = <A extends unknown[], R>(work: (...args: A) => Promise<R>) => (...args: A): Promise<R> => {
@@ -20,7 +22,7 @@ vi.mock('@twt/bank-parsers', async (importOriginal) => {
     seam.onRead();
     return seam.busyReader ? Promise.reject(new actual.StatementReaderBusyError()) : work(...args);
   };
-  return { ...actual, statementPasswordFor: orBusy(actual.statementPasswordFor), checkListAgainstFile: orBusy(actual.checkListAgainstFile) };
+  return { ...actual, statementPasswordFor: orBusy(actual.statementPasswordFor), checkListAgainstFile: orBusy((...args: Parameters<typeof actual.checkListAgainstFile>) => (seam.check === null ? actual.checkListAgainstFile(...args) : Promise.resolve(seam.check))) };
 });
 vi.mock('@twt/domain', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@twt/domain')>();
@@ -504,6 +506,80 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     expect(said(await officer.accept(id, sent.transcription_id, { deposits_counted: 2 }))).toBe('409 list_already_accepted');
     expect(await saved(id)).toBe(2);
     expect(audits(id).filter((l) => l.startsWith('statement_list_accept'))).toEqual(['statement_list_accept_rejected count_required', 'statement_list_accept_rejected count_differs', 'statement_list_accepted accepted', 'statement_list_accept_rejected already_accepted']);
+  });
+
+  // ── Story 7.27: the check did not finish ────────────────────────────────────
+
+  const LIMITS = { outcome: 'not_proved', reason: 'limits', password: null } as const;
+  /** Do this while the check of a list answers so. */
+  async function whileTheCheckSays<T>(check: ListCheck, work: () => Promise<T>): Promise<T> {
+    seam.check = check;
+    try {
+      return await work();
+    } finally {
+      seam.check = null;
+    }
+  }
+  const outOfTime = <T>(work: () => Promise<T>): Promise<T> => whileTheCheckSays({ ...LIMITS, outOfTime: true }, work);
+
+  it('⭐ 7.27 AC4 — the time ran out: said so, nothing saved and no days asked; the same list later goes through, and is saved once', async () => {
+    const id = await unread();
+    const body = { transcription_id: randomUUID(), lines: right() };
+    const days = { from: list[0]!.date, to: today };
+    await outOfTime(async () => {
+      for (const covers of [null, null, days]) {
+        const res = await helpline.send(id, { ...body, covers });
+        expect([res.statusCode, SendStatementListResponse.parse(res.json())]).toEqual([200, { outcome: 'not_finished' }]);
+      }
+    });
+    expect([await versions(id), await saved(id)]).toEqual([[], 0]);
+    expect(audits(id)).toEqual(Array(3).fill('statement_list_sent not_finished'));
+    expect((await statementOf(helpline, id)).hand_reading).toMatchObject({ state: 'to_add', sent: null });
+    expect(said(await helpline.send(id, body))).toBe('200 accepted');
+    expect([await versions(id), await saved(id)]).toEqual([['accepted'], 2]);
+  });
+
+  it('⭐ 7.27 AC4, AC5 — on to a second person: the days first; it waits as "not finished"; they count blind, and nobody says the right count before', async () => {
+    const id = await unread();
+    const covers = { from: list[0]!.date, to: today };
+    const sent = await outOfTime(async () => {
+      expect(said(await helpline.send(id, { lines: right(), second_person: true }))).toBe('422 list_days_required');
+      expect(await versions(id)).toEqual([]);
+      return SendStatementListResponse.parse((await helpline.send(id, { lines: right(), covers, second_person: true })).json());
+    });
+    if (sent.outcome !== 'waiting') throw new Error(sent.outcome);
+    expect(sent).toMatchObject({ line_count: 2, waits_for: 'not_finished' });
+    expect((await statementOf(officer, id)).hand_reading!.sent).toMatchObject({ waits_for: 'not_finished', line_count: null });
+    expect(TranscriptionResponse.parse((await officer.list(id)).json())).toMatchObject({ waits_for: 'not_finished', may_check: true, count: 'needed', lines: null, covers, covers_entered: true });
+    expect(TranscriptionResponse.parse((await officer.list(id, 3)).json())).toMatchObject({ count: 'differs', lines: null });
+    expect(TranscriptionResponse.parse((await officer.list(id, 2)).json())).toMatchObject({ count: 'agrees', lines: { length: 2 } });
+    expect(said(await officer.accept(id, sent.transcription_id))).toBe('409 list_count_required');
+    expect(said(await officer.accept(id, sent.transcription_id, { deposits_counted: 3 }))).toBe('409 list_count_differs');
+    expect(await saved(id)).toBe(0);
+    expect(said(await officer.accept(id, sent.transcription_id, { deposits_counted: 2 }))).toBe('200 accepted');
+    expect(await saved(id)).toBe(2);
+  });
+
+  it('7.27 AC4 — sent to a second person, and this time the check finishes: its answer counts like any other', async () => {
+    const [id, other, wrong] = [await unread(), await unread(), await unread()];
+    for (const each of [id, other]) expect(await outOfTime(async () => said(await helpline.send(each, { lines: right() })))).toBe('200 not_finished');
+    expect(said(await helpline.send(id, { lines: right(), covers: { from: list[0]!.date, to: today }, second_person: true }))).toBe('200 accepted');
+    expect((await helpline.send(other, { lines: right(), covers: { from: '2026-01-01', to: today }, second_person: true })).json()).toMatchObject({ outcome: 'waiting', waits_for: 'days' });
+    expect(said(await helpline.send(wrong, { lines: right().slice(1), covers: { from: list[0]!.date, to: today }, second_person: true }))).toBe('200 disagrees');
+  });
+
+  it('⛔ 7.27 AC6 — a file that nothing can open, and a fault of ours, never "finish later": the days are asked, and it waits as before', async () => {
+    const covers = { from: list[0]!.date, to: today };
+    const broken = await unread(new TextEncoder().encode('%PDF-1.4 and nothing else')); // ⭐ not through the seam
+    expect(said(await helpline.send(broken, { lines: right() }))).toBe('422 list_days_required');
+    expect((await helpline.send(broken, { lines: right(), covers })).json()).toMatchObject({ outcome: 'waiting', waits_for: 'not_proved' });
+    const id = await unread();
+    const before = logs.length;
+    await whileTheCheckSays({ ...LIMITS, fault: 'TypeError' }, async () => {
+      expect(said(await helpline.send(id, { lines: right() }))).toBe('422 list_days_required');
+      expect((await helpline.send(id, { lines: right(), covers })).json()).toMatchObject({ outcome: 'waiting', waits_for: 'not_proved' });
+    });
+    expect(logs.slice(before).filter((l) => l.includes('a fault of ours while a list was checked') && l.includes('TypeError'))).toHaveLength(2);
   });
 
   it('DL7 — days other than the file’s own lines need a second person; the file’s own days, entered, do not', async () => {

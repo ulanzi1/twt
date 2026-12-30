@@ -497,7 +497,8 @@ export async function seedPool(
       cycleId: toCycleFreezeCommitId(opts.cycleId ?? randomUUID()),
       claimCaseId: toClaimId(opts.claimCaseId ?? randomUUID()),
       poolIndex: opts.poolIndex ?? 0,
-      poolCanonicalIdentifier: opts.poolCanonicalIdentifier ?? `P-2026-07-${id.slice(0, 3)}`,
+      // The whole id: with three characters of it two pools of one Pariwar could draw the same name (11b.18-CR-W8).
+      poolCanonicalIdentifier: opts.poolCanonicalIdentifier ?? `P-2026-07-${id}`,
       supportCategory: opts.supportCategory ?? 'death_support',
       benefitMechanism: opts.benefitMechanism ?? 'pool',
       fixedAmount: opts.fixedAmount ?? 500,

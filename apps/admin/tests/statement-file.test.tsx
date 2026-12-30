@@ -357,6 +357,74 @@ describe('adding a list (AC3, AC4)', () => {
     expect(body(1).transcription_id).not.toBe(body(0).transcription_id); // other content
   });
 
+  const NOT_FINISHED =
+    'The system could not finish checking this list. Nothing was saved, and it does not mean that the list is wrong. Check it again in a few minutes. If this happens again, send it to a second person.';
+  const free = () => waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('hand-list-submit').matches(':disabled')).toBe(false));
+
+  it('⭐ 7.27 — the check did not finish: said so; for the second person the PAGE asks for the days, with no request; the button stays, and one request takes both', async () => {
+    api.sendStatementList.mockResolvedValueOnce({ outcome: 'not_finished' }).mockResolvedValueOnce({ outcome: 'waiting', transcription_id: VERSION, line_count: 2, waits_for: 'not_finished' });
+    mount();
+    await sendList();
+    expect((await screen.findByTestId('hand-list-answer')).textContent).toBe(`${NOT_FINISHED}Send it to a second person`);
+    expect(document.activeElement!.textContent).toBe(NOT_FINISHED);
+    expect(screen.queryByTestId('hand-list-from')).toBeNull();
+    await free(); // "Check the list" is there again
+    click('hand-list-second-person');
+    expect(text('hand-list-prompt')).toBe('The system cannot tell which days this file covers. Enter the first and last day that it prints.');
+    expect(document.activeElement).toBe(screen.getByTestId('hand-list-prompt'));
+    click('hand-list-second-person');
+    expect(text('hand-list-prompt')).toBe('Enter both days, the first one first.');
+    type('hand-list-from', '2026-12-01');
+    expect(screen.queryByTestId('hand-list-prompt')).toBeNull(); // what was asked is being done
+    click('hand-list-second-person'); // the last day is still missing
+    expect(text('hand-list-prompt')).toBe('Enter both days, the first one first.');
+    type('hand-list-to', '2026-12-15');
+    expect(text('hand-list-answer')).toContain(NOT_FINISHED);
+    expect(api.sendStatementList).toHaveBeenCalledTimes(1);
+    click('hand-list-second-person');
+    expect((await screen.findByTestId('statement-file-notice')).textContent).toBe(
+      'The list is saved. A second person must accept it. The system could not finish checking this list, so a person must compare it with the bank’s file.',
+    );
+    expect(api.sendStatementList).toHaveBeenCalledTimes(2);
+    expect(body(1)).toMatchObject({ covers: { from: '2026-12-01', to: '2026-12-15' }, second_person: true });
+  });
+
+  it('7.27 — "Check the list" again sends the same list under the same id; another list takes the answer and its button away', async () => {
+    api.sendStatementList.mockResolvedValue({ outcome: 'not_finished' });
+    mount();
+    await sendList();
+    await screen.findByTestId('hand-list-answer');
+    await free();
+    click('hand-list-enters-days');
+    expect(screen.getByTestId('hand-list-second-person')).toBeTruthy(); // the days are not the list
+    click('hand-list-submit'); // with the days still empty nothing goes out, and nothing goes away
+    expect([text('hand-list-prompt'), screen.queryByTestId('hand-list-second-person') === null]).toEqual(['Enter both days, the first one first.', false]);
+    click('hand-list-enters-days');
+    click('hand-list-submit');
+    await waitFor(() => expect(api.sendStatementList).toHaveBeenCalledTimes(2));
+    expect(body(1)).toEqual(body(0));
+    await screen.findByTestId('hand-list-second-person');
+    await free();
+    type('hand-list-text', `${TWO}\n03/12/2026,500,`);
+    expect([screen.queryByTestId('hand-list-answer'), screen.queryByTestId('hand-list-second-person')]).toEqual([null, null]);
+  });
+
+  it('⛔ 7.27 — after every other answer a change of the days takes it away, as before; and a doubt needs no days', async () => {
+    api.sendStatementList.mockResolvedValue({ outcome: 'doubts', doubts: [{ code: 'number_twice', line: 0, date: '2026-12-02' }] });
+    mount();
+    await sendList();
+    await screen.findByTestId('hand-list-second-person');
+    await free();
+    click('hand-list-enters-days');
+    expect(screen.queryByTestId('hand-list-answer')).toBeNull();
+    click('hand-list-enters-days');
+    click('hand-list-submit');
+    await screen.findByTestId('hand-list-second-person');
+    click('hand-list-second-person');
+    await waitFor(() => expect(api.sendStatementList).toHaveBeenCalledTimes(3));
+    expect(body(2)).toMatchObject({ covers: null, second_person: true });
+  });
+
   it('⭐ the numbers may stand on the wrong payments (7.28): said first, without a row, however many other findings there are', async () => {
     const twice = Array.from({ length: 205 }, () => ({ code: 'number_twice' as const, line: 0, date: '2026-12-02' }));
     api.sendStatementList
@@ -581,6 +649,22 @@ describe('the second person (AC5)', () => {
     expect((await screen.findByTestId('statement-file-notice')).textContent).toBe('The list was accepted. Its deposits will be matched shortly.');
     expect(api.acceptStatementList.mock.calls[1]).toEqual([PARIWAR, ID, VERSION, { deposits_counted: 2 }]);
     expect(api.requestStepUp).toHaveBeenCalledWith('statement_hand_check');
+  });
+
+  it('⭐ 7.27 — a check that did not finish: the reason, the count first, then the whole list open with "compare every line"', async () => {
+    api.getStatementDrives.mockResolvedValue(answer({}, [statement({ hand_reading: hand({ state: 'to_check', sent: sent({ line_count: null, waits_for: 'not_finished' }) }) })]));
+    api.getStatementList.mockResolvedValue(list({ waits_for: 'not_finished', covers_entered: true, count: 'needed', lines: null }));
+    mount();
+    await screen.findByTestId('hand-check');
+    expect(document.body.textContent).toContain('The system could not finish checking this list, so a person must compare it with the bank’s file.');
+    expect([screen.queryByTestId('check-accept'), screen.queryByTestId('check-lines')]).toEqual([null, null]);
+    api.getStatementList.mockResolvedValue(list({ waits_for: 'not_finished', covers_entered: true, count: 'agrees', lines: LINES.map((l) => ({ ...l, doubts: [], matches_a_member: false, amount_differs: false })) }));
+    type('check-count', '2');
+    click('check-count-show');
+    expect(within(await screen.findByTestId('check-lines')).getAllByRole('row')).toHaveLength(3);
+    expect(text('check-compare')).toBe('Compare every line with the bank’s file.');
+    expect(document.activeElement).toBe(screen.getByTestId('check-compare'));
+    expect(screen.queryByTestId('check-all')).toBeNull();
   });
 
   it('sent back with a fixed reason; a lost answer that WAS written is shown as done', async () => {

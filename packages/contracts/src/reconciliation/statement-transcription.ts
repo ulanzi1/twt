@@ -29,7 +29,7 @@ const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((day) => {
 }, 'not a day of the calendar');
 
 /** Why a version waits for a second person, the first that holds. */
-export const TRANSCRIPTION_WAITS = ['not_proved', 'numbers', 'days', 'always'] as const;
+export const TRANSCRIPTION_WAITS = ['not_proved', 'not_finished', 'numbers', 'days', 'always'] as const;
 export const TranscriptionWait = z.enum(TRANSCRIPTION_WAITS);
 export type TranscriptionWait = z.output<typeof TranscriptionWait>;
 
@@ -118,6 +118,8 @@ export const SendStatementListResponse = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('doubts'), doubts: z.array(Doubt) }).strict(),
   /** Nothing saved. The file, added after the close, ends before the last day to pay: enter the days it prints, or send it again as it is (`2026-12-28-694`). */
   z.object({ outcome: z.literal('stops_early'), last_line: Day, last_day: Day }).strict(),
+  /** Nothing saved: the check ran out of time, so nothing is known about the list. Send it again later, or on to a second person (Story 7.27). */
+  z.object({ outcome: z.literal('not_finished') }).strict(),
 ]);
 export type SendStatementListResponse = z.output<typeof SendStatementListResponse>;
 
@@ -133,7 +135,7 @@ export const TranscriptionLine = StatementListLine.extend({
 }).strict();
 export type TranscriptionLine = z.output<typeof TranscriptionLine>;
 
-/** The count of the person who checks a file that proves nothing: made in the bank's file, BEFORE the lines are shown. */
+/** The count of the person who checks a file that proves nothing, or whose check did not finish: made in the bank's file, BEFORE the lines are shown. */
 export const TranscriptionQuery = z.object({ deposits_counted: z.coerce.number().int().nonnegative().max(1_000_000).optional() }).strict();
 export type TranscriptionQuery = z.output<typeof TranscriptionQuery>;
 
@@ -164,7 +166,7 @@ export const TranscriptionResponse = z
   .strict();
 export type TranscriptionResponse = z.output<typeof TranscriptionResponse>;
 
-/** `deposits_counted`: with a version that waits because the file proves nothing. */
+/** `deposits_counted`: with a version that waits because the file proves nothing, or because its check did not finish. */
 export const AcceptTranscriptionRequest = z.object({ deposits_counted: z.number().int().nonnegative().max(1_000_000).optional() }).strict();
 export type AcceptTranscriptionRequest = z.output<typeof AcceptTranscriptionRequest>;
 export const SendBackTranscriptionRequest = z.object({ reason: TranscriptionSendBackReason }).strict();

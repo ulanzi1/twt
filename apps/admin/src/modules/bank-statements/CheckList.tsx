@@ -77,8 +77,10 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
   const lines = list.lines.map((l, i): Numbered => ({ ...l, place: i + 1 }));
   const marked = lines.filter(isMarked);
   const isOtherSide = list.may_check && list.numbers_other_side === true;
+  /** The system proved nothing about it, for one reason or the other: every line is compared by hand. */
+  const isUnproved = list.waits_for === 'not_proved' || list.waits_for === 'not_finished';
   /** The whole list is open whatever is pressed: no button then. */
-  const isAlwaysOpen = list.waits_for === 'not_proved' || !list.may_check || isOtherSide;
+  const isAlwaysOpen = isUnproved || !list.may_check || isOtherSide;
   const isOpen = all || isAlwaysOpen;
   return (
     <>
@@ -98,7 +100,7 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
           <LineTable lines={marked} testId="check-marked" label={t.marked} />
         </>
       ) : null}
-      {list.may_check && list.waits_for === 'not_proved' && lines.length > 0 ? (
+      {list.may_check && isUnproved && lines.length > 0 ? (
         <p ref={compareRef} tabIndex={-1} className="font-medium" data-testid="check-compare">
           {t.compareAll}
         </p>

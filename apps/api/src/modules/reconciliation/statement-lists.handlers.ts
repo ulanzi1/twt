@@ -29,7 +29,7 @@ import {
   type TranscriptionQuery,
   type TranscriptionResponse,
 } from '@twt/contracts';
-import { audit as auditDomain, cycleCalendar, ids, pool as poolDomain, reconciliation, type schema } from '@twt/domain';
+import { audit as auditDomain, cycleCalendar, ids, pool as poolDomain, reconciliation, schema } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { authEventToAuditInput } from '../../audit/audit-log-sink.js';
@@ -300,8 +300,14 @@ export function createStatementListsHandlers(deps: AppDeps) {
     let verdict: Pick<reconciliation.SendStatementListInput, 'covers' | 'coversEntered' | 'doubts' | 'waitsFor'>;
     if (check.outcome === 'not_proved') {
       if (check.fault !== undefined) request.log.error({ statementEventId: actor.statementEventId, fault: check.fault }, '[reconciliation] a fault of ours while a list was checked');
+      // ⭐ Before the days: a check that only ran out of TIME may finish the next time, so nothing is asked and nothing is saved (Story 7.27, AC4). ⛔ Not
+      // every `limits`: a file that is damaged or too large never finishes, and "check it again" would be said of it for ever.
+      if (check.outOfTime && !body.second_person) {
+        record(request, actor, SENT, { code: 'not_finished' });
+        return { cycleId: null, body: { outcome: 'not_finished' } };
+      }
       if (body.covers === null) return daysNeeded();
-      verdict = { covers: body.covers, coversEntered: true, doubts: [], waitsFor: 'not_proved' };
+      verdict = { covers: body.covers, coversEntered: true, doubts: [], waitsFor: check.outOfTime ? 'not_finished' : 'not_proved' };
     } else {
       const covers = body.covers ?? check.days;
       if (covers === null) return daysNeeded();
@@ -359,7 +365,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
 
     // ⛔ Never to someone who sent ANY version for this file, whatever keys they hold.
     const checker = list.state === 'submitted' && (await mayCheck(request)) && !(await reconciliation.hasSentStatementList(db, actor));
-    const count = !checker || list.waitsFor !== 'not_proved' ? 'not_needed' : counted === undefined ? 'needed' : counted === list.lineCount ? 'agrees' : 'differs';
+    const count = !checker || !schema.needsBlindCount(list.waitsFor) ? 'not_needed' : counted === undefined ? 'needed' : counted === list.lineCount ? 'agrees' : 'differs';
     const isShown = count === 'not_needed' || count === 'agrees';
     const facts = checker && isShown ? reconciliation.describeLinesForChecker(list.lines, await reconciliation.listEnteredPaymentNumbers(db, { ...actor, alertId: statement.alertId }), statement.fixedAmount) : null;
     const window = await windowOf(request, actor, statement);

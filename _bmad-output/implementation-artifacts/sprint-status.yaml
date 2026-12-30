@@ -1,3 +1,4 @@
+# last_updated: 2026-12-30ap (NEW ROW 6-48 - those who decide a claim can open its papers (backlog), author-commit 2026-12-30-736 committed alone; takes over 6.16a-D2; done before reviews are switched on in any Pariwar (appeal README section 3, condition 6). Its create-story asks first whether who opens which papers is the Panel's. Records only, not pushed.)
 # last_updated: 2026-12-30ao (STORY 6.43 - DL23 added, a second dated line on 2026-12-30-735 committed alone; story v1.6, row stays ready-for-dev: the appeal and lapse pages say whether an inspector has visited. The Panel note gains Q6 before any send: a visit before a final no (-285 says a refusal never waits). No test run, not pushed. Records only.)
 # last_updated: 2026-12-30an (STORY 6.43 - DL22 widened by BigDev, a dated line on 2026-12-30-735 committed alone; story v1.5, row stays ready-for-dev: whoever votes next also sees a Panel member's written reasons, the proof note and whether the family was asked; a reader with a pending ground visit still sees no note (-310 CF2). S28 approved. No test run, not pushed. Records only.)
 # last_updated: 2026-12-30am (al is on another branch) (STORY 6.43 - DL22 and AC16 added, author-commit 2026-12-30-735 committed alone; story v1.4, row stays ready-for-dev: the final vote, the R9 panel and the lapse trustee see the earlier refusal and what the review decided. Amends -680's DL15 for the next voter. S28 not yet read by BigDev. No test run, not pushed. Records only.)
@@ -23805,6 +23806,9 @@ development_status:
   # 6-47 — NEW 2026-12-30 (author-commit `2026-12-30-734` item 5; BigDev: "email separate"): staff are emailed when a family asks for a review, or adds words or a paper to it. Takes over `6.16a-D1`.
   # ⛔ To whoever refused the claim, about something the family sent. Its own table and job (Story 6.25's pattern). Best after 6-43. Its date is BigDev's.
   6-47-staff-are-emailed-when-a-family-asks-for-a-review-or-adds-to-it: backlog
+  # 6-48 — NEW 2026-12-30 (author-commit `2026-12-30-736`; BigDev: "yes add a row"): a Pariwar Admin who decides steps 2 and 3 of a review, or votes, can open the claim's own papers. Takes over `6.16a-D2`.
+  # ⛔ `cleared` in any Pariwar before it is `done` (appeal README §3, condition 6). Its create-story applies the §0 gate FIRST: who opens which papers may be the Panel's.
+  6-48-those-who-decide-a-claim-can-open-its-papers: backlog
   epic-6-retrospective: done
 
   # ==========================================================================

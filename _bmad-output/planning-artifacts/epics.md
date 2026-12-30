@@ -4901,6 +4901,14 @@ As a member of staff who decides a review, I want an email when one waits for me
 
 **To settle at create-story:** who is emailed at each step (⛔ about something a family sent: whoever refused the claim, Story 6.43 DL10); the words, with ⛔ name and ⛔ content; how often; the pattern is Story 6.25's (its own table and job), and in production it waits for what the other staff emails wait for (roster Rows 24, 26). Best after Story 6.43.
 
+### Story 6.48: Those Who Decide a Claim Can Open Its Papers `[SURFACE]`
+
+> ⚠ **Added 2026-12-30** — row `6-48-those-who-decide-a-claim-can-open-its-papers` (`backlog`) minted by author-commit [`-736`](../../.decision-log.md#decision-2026-12-30-736). A stub: `bmad-create-story` writes it. It takes over `deferred-work.md` `6.16a-D2`. ⛔ Any Pariwar's reviews are switched on before it is `done` (appeal README §3, condition 6).
+
+As a Pariwar Admin who decides a review or votes on a claim, I want to open the papers the claim rests on, so that I decide on the papers themselves and not only on what others wrote about them.
+
+**To settle at create-story, the §0 gate FIRST:** who may open which papers (steps 2 and 3, the final vote, the R9 panel, the Panel member who decides about a lapse) and whether that is the Panel's to say; a reader whose own ground visit is pending (`-310` CF2); each opening recorded; one short link for each paper, as Story 6.22c does. ⛔ What a family sends with its review: Story 6.43 has its own rule.
+
 ## Epic 7: Pool Engine & Cycle Spawn
 
 At trustee bulk-approval (cycle freeze), the engine atomically spawns N pools per cycle, names them from a culture-rooted curated list (Mahabharata seed + extensions), assigns every active member deterministically (`hash(member_id + cycle_id) % N`), snapshots the `fixed_amount`, and emits all events. **Replay-verifiable, idempotent, partitioned for capacity.** Saga decomposition targets the < 60s p95 envelope at N=50 / M=4L. Pre-launch measured-validation gate (Sprint Change Proposal Item 15) must close before Phase 1.

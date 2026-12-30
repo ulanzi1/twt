@@ -81,6 +81,7 @@ identifying reviewer name would leak PII / encrypted content and expose reviewer
   4. Each district has a second person who can review Stage 1: another District Admin there, or a Super Admin with a grant in that Pariwar. The first District Admin has normally decided the claim already, for or against, and is barred.
   5. Row `6-42` (the family is told the outcome of its appeal) is `done`.
      (2026-12-29: **MET in code** — Story 6.42 sends one fixed text when a review is answered. ⛔ No text goes out until both its DLT templates are approved and their ids set; roster Row 82 carries that and its other conditions.)
+  6. Row `6-48` (those who decide a claim can open its papers) is `done`. (Added 2026-12-30, author-commit [`-736`](../../.decision-log.md#decision-2026-12-30-736).)
 - **⚠ The first of them (2026-12-26, author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662)):** the staff screen must work first. Story 6.16's screen has no address in the admin app and cannot ask for the step-up code
   that closing the Stage 2 vote and deciding Stage 3 need. Row `6-16a-claim-appeal-screen-staff-can-use` is `done` before any Pariwar is set to `cleared`. (An appeal about a lapse has its own page, Story 6.39c.)
 

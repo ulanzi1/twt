@@ -3648,3 +3648,11 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
 
 **Story app-opens-on-home disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; 2026-12-30, branch `fix/app-opens-on-home`):** friction for a member goes DOWN. A signed-in member who reopens the app lands on Home, not on the claim screen they then had to leave. ⛔ Step, tap, question or word is added. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story 6.43 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-28-699`, `2026-12-30-734`; 2026-12-30, branch `story/6-43-family-says-why-it-appeals-and-can-send-a-paper`):** ⛔ step is added that a family must do. The files are the claim screen only: `apps/mobile/app/(claim)/shepherd.tsx`, `components/claim/{AppealFamilySection,AppealStatusCard,AppealStatusSection}.tsx`, `lib/{use-paper-picker,use-death-certificate-upload,with-timeout}.ts` and their tests.
+
+1. **Asking for a review** is the same one press, with nothing to fill in.
+2. **Two OPTIONAL boxes** appear on the same card afterwards, for as long as the review is open: say why, and send a paper. The first line says *"You do not have to."* ⛔ Code, ⛔ question, ⛔ deadline.
+3. **By phone**, the person who made the request reads back a code before their words are saved: the check of Story 6.41's row above, for a second purpose. The family can use the app, or say nothing.
+4. **The death-certificate screens** share their file picker with the new box; their steps and words are unchanged.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

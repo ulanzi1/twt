@@ -18186,6 +18186,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **6.41-D1 — the second check of a caller, the full PAN or the last 4 digits of Aadhaar, is ⛔ built** ([`-698`](../../.decision-log.md#decision-2026-12-28-698) item 1; [`-726`](../../.decision-log.md#decision-2026-12-30-726) item 16). The Trust holds neither number for a relative today, so the code alone is the check. ⭐ Trigger: row `6-22e` stores a number ⇒
   the helpline must also ask for it (typed, answered "matches" or "does not match", ⛔ shown or kept), and counsel has answered `counsel-question-2026-12-30-6-41-checking-a-caller.md` (SENT 2026-12-30, ⛔ answered). Owner: whoever builds `6-22e`.
+  *(2026-12-30, Story 6.43 DL6)* The same check also guards the helpline's box for a family's words (`AppealWordsByPhone.tsx`): build both together.
 - ✅ **CLOSED 2026-12-30 by [`-728`](../../.decision-log.md#decision-2026-12-30-728) (Trustee-ratified, DR + KB: Q1 A, Q3 A): the build stands, ⛔ change.** As written: **6.41-D2 — PQ1 and PQ3 are built on option A until the Panel answers** (`trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md`, SENT 2026-12-30, ⛔ ruled). Each other answer is one condition: PQ1 B in `refusalReasonPurpose` (`helpline-caller-code.ts`: a claimant
   found, or ⛔ yet cleared, is nobody); PQ3 B in `wouldStartFirstRequest` (`prefile-outlook.ts`: a refused request of the death). ⭐ Trigger: the ruling.
 - **6.41-D3 — the helpline's codes share the overall limit of login codes** (1,000 in 15 minutes for the whole platform, sends and tries; `otp-rate-limit.ts`). Found when a long test run used it up: every further code answered 429. ⛔ New: every code route has always counted there.
@@ -18273,3 +18274,10 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **The fresh-start item above is LANDED:** PR #449 LANDED on main by fast-forward, `c05eda1bc..1eaa9eeba`, 2 commits, `scripts/land.sh 449`; PR run `52795900822` 53/53 on attempt 1; `main`'s run `52798940686` 53/53 on attempt 2 (attempt 1: `test (bank-parsers)`, two 5,000-deposit tests of Story 7.17 over their limits; this change touches no file of that package). The line that says *"not landed"* is from before.
 - **`packages/bank-parsers` `tests/work.test.ts`, the 5,000-deposit checks of Story 7.17, ran out of their limits** on a GitHub runner (`not_proved`, reason `limits`) on attempt 1; attempt 2 passed, as did the PR run at the same commit. Owner: NONE.
+
+## Story 6.43 — left open at the end of the build (2026-12-30, on `story/6-43-family-says-why-it-appeals-and-can-send-a-paper`)
+
+- **6.43-D1 — a PDF that the server cannot draw cannot be darkened** (damaged, locked with a password, or more than 10 pages; `paper-pages.ts`, 409 `appeal.paper_not_drawable`). A reader can still open it, so a full Aadhaar number in such a file stays readable to every reader. The page says: tell the Super Admin.
+  No screen lets the Super Admin do anything about it; an engineer must. ⭐ Trigger: the first such paper, or counsel's answer to question 3. Owner: BigDev.
+- **6.43-D2 — nobody can take back a paper added to the wrong claim** (DL19, cost accepted): the page shows the member's name first, and an engineer must remove it. ⭐ Trigger: the first one.
+- **6.43-D3 — the TalkBack pass of the two boxes in the app is ⛔ done** (`-568`: it never blocks). The emulator pass was done in Hindi at font 1.0 and 2.0, without TalkBack.

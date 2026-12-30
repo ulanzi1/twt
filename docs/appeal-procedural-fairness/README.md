@@ -36,6 +36,14 @@ counsel-facing narrative + the go-live gate.
   trustee must hold their own Trustee Panel account, must not have refused the claim, recorded its membership check or filed the appeal, and confirms they are not related to the family. They ask the family before a final answer, write their reasons, and choose: allow an exception (only for a death
   within 90 days of the lapse, for a reason the member could not control, with the proof described), refuse for good (`upheld_final`), or send the membership check back. Every trustee can see every decision. A family whose appeal was already spent on another refusal is still looked at once by a trustee
   (Q3 (a)). It waits for the same go-live gate (§3). For counsel: one person, not a panel, gives the final internal answer here.
+- **⭐ What a family may say and send, and who may read it (Story 6.43; [`-699`](../../.decision-log.md#decision-2026-12-28-699) Q3 to Q5 and [`-737`](../../.decision-log.md#decision-2026-12-30-737), Trustee-ratified; [`-734`](../../.decision-log.md#decision-2026-12-30-734), [`-735`](../../.decision-log.md#decision-2026-12-30-735), [`-738`](../../.decision-log.md#decision-2026-12-30-738), author-commit).** Asking for a review stays one press. While
+  the review is open the family may write why, and send a paper, in the app; both are optional, and nothing sent decides anything by itself. By phone, only the person who made the request can be written down, after a code to their phone. A paper can be handed to any District Admin of the member's district
+  who did not refuse the claim; where every one of them refused, to a Super Admin who took no part (not on an appeal about a lapse).
+  - **Who opens it:** the person or panel deciding the step now, the trustee who decides about a lapse, and, after a won review, whoever votes on the claim again. Nobody after the last answer. Each opening is recorded.
+  - **⛔ Whoever refused the claim** never opens it, at any step, and is ⛔ told whether anything was sent. They are ⛔ barred from deciding steps 2 or 3 by this: that is §4 item 1.
+  - **A final no waits** until every text and paper the family sent has been opened. The final vote after a won review has ⛔ such a wait.
+  - **A full Aadhaar number on a paper** is darkened by the first reader who sees it: the last 4 digits stay, the first copy is deleted.
+  - **Both sides:** whoever decides anew also sees the earlier refusal and each step of the review, and whether an inspector visited.
 - **Exactly one appeal journey per claim, ever (D-F).** Enforced by an unconditional `UNIQUE (claim_case_id)`
   on `claim_appeals`. After a Stage-3 uphold the claim is NOT re-appealable.
 - **Trust-side per-stage SLA (D-H).** Each stage carries a configurable, Pariwar-scoped SLA duration,
@@ -102,6 +110,8 @@ identifying reviewer name would leak PII / encrypted content and expose reviewer
    wording template Epic 11b renders.
    ⚠ **2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified):** there is no public wording any more — the public page says nothing about an appeal. Counsel is
    not asked to ratify a template. The category taxonomy stays, as an internal record; the question about re-identifying a reviewer stands for that record.
+4. **What a family writes and sends with its review (Story 6.43; added 2026-12-30).** How long the texts and papers are kept and who deletes them, whether the family must be given a notice, and what the Trust does about a paper that shows a full Aadhaar number until somebody opens it:
+   `_bmad-output/planning-artifacts/counsel-question-2026-12-30-6-43-what-a-family-sends.md` (WRITTEN, ⛔ sent). Roster Row 80 (d) holds the retention half.
 
 ## 5. Closure status (per [[feedback_closure_language_precision]])
 

@@ -16,7 +16,7 @@ import {
 } from '@twt/contracts';
 import { t as i18n } from '@twt/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,6 +33,7 @@ const client = {
   getAppealFamily: vi.fn(), getAppealFamilyPaper: vi.fn(), getAppealFamilyPaperPage: vi.fn(), darkenAppealFamilyPaper: vi.fn(), getAppealPaperReceivers: vi.fn(), takeInAppealPaper: vi.fn(),
   sendAppealWordsCode: vi.fn(), saveHelplineAppealWords: vi.fn(), getHelplineAppealClaims: vi.fn(), initiateAppealOnBehalf: vi.fn(),
   getLapseCases: vi.fn(), getLapseCase: vi.fn(), decideLapseException: vi.fn(), getR9Panel: vi.fn(), getSession: vi.fn(),
+  requestStepUp: vi.fn(), verifyStepUp: vi.fn(),
 };
 vi.mock('../src/api/client.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -102,6 +103,8 @@ beforeEach(() => {
   client.getAppealFamilyPaper.mockImplementation(async (_p: string, _c: string, id: string) => ({ signed_url: `https://files.example/${id}`, content_type: 'image/jpeg', expires_in_seconds: 120 }));
   client.getAppealPaperReceivers.mockResolvedValue(receivers());
   client.takeInAppealPaper.mockResolvedValue({ saved_at: AT, replayed: false });
+  client.requestStepUp.mockResolvedValue({});
+  client.verifyStepUp.mockResolvedValue({});
   qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
 afterEach(() => {
@@ -179,11 +182,12 @@ describe('AC4, AC9 — opening it', () => {
     ['S4 and S7', { access: 'not_a_reader' }, 'What a family sends with its review is open only to the people who decide the review, and to those who vote on the request after it.The family has not sent anything.'],
     ['S7', {}, 'The family has not sent anything.'],
   ])('%s', async (_, over, words) => {
-    client.getAppealFamily.mockResolvedValue(family(over));
+    // ⛔ A server never sends a paper beside these answers: one is put here so that a page which listed it would be caught.
+    client.getAppealFamily.mockResolvedValue({ ...family(over), ...(over.access === undefined ? {} : { papers: [paper(P1)] }) });
     await openAppeal();
     await click('family-words-open');
     expect(screen.getByTestId('family-words').querySelector('[role="status"]')!.textContent).toBe(words);
-    expect(screen.queryByRole('list', { name: '' })?.textContent ?? '').not.toContain('Open this paper');
+    expect(screen.queryByTestId(`family-paper-${P1}`)).toBeNull();
   });
 
   it('a text that was erased or cannot be read says so; a read that failed says so and can be pressed again', async () => {
@@ -306,6 +310,41 @@ describe('AC11 — a final no waits', () => {
     expect(screen.getByTestId(`family-statement-${S2}`)).toBeInTheDocument();
   });
 
+  /** The code the server asks for before it takes the act. */
+  async function passStepUp(page: 'appeal' | 'lapse' = 'appeal'): Promise<void> {
+    fireEvent.click(within(await screen.findByTestId(`${page}-step-up`)).getByRole('button', { name: /send/i }));
+    fireEvent.change(await screen.findByTestId(`${page}-step-up-code`), { target: { value: '123456' } });
+    await click(`${page}-step-up-verify`);
+  }
+
+  it('⭐ a final "no" held for a code goes out with what was opened WHILE the code was waited for', async () => {
+    client.decideAppealStage3.mockRejectedValueOnce(refused(403, 'auth.step_up_required')).mockResolvedValue({ decision_id: S1, stage: '3', decision: 'upheld', disposition_category: null, claim_state: 'denied', reversed: false });
+    await openAppeal();
+    await sayNo();
+    expect(client.decideAppealStage3.mock.calls[0]![2]).not.toHaveProperty('family_seen');
+    await click('family-words-open');
+    await openPaper(P1);
+    await openPaper(P2);
+    await passStepUp();
+    expect(client.decideAppealStage3.mock.calls[1]![2].family_seen).toEqual({ statements: 2, opened_paper_ids: [P1, P2] });
+  });
+
+  it('⭐ and a trustee’s "refused" held for a code the same way', async () => {
+    client.getLapseCase.mockResolvedValue(lapseOf());
+    client.decideLapseException.mockRejectedValueOnce(refused(403, 'auth.step_up_required')).mockResolvedValue({ exception_id: S1, decision: 'refused', claim_state: 'denied', replayed: false });
+    show(<LapseExceptionsPage pariwarId={PARIWAR} />);
+    await screen.findByTestId(`lapse-waiting-open-${CLAIM}`);
+    await click(`lapse-waiting-open-${CLAIM}`);
+    fireEvent.click(await screen.findByTestId('lapse-decision-choice-refused'));
+    type('lapse-reasons', 'Too late.');
+    fireEvent.click(screen.getByTestId('lapse-contact-asked'));
+    fireEvent.click(screen.getByTestId('lapse-not-involved'));
+    await click('lapse-submit');
+    await click('family-words-open');
+    await passStepUp('lapse');
+    expect(client.decideLapseException.mock.calls[1]![2].family_seen).toEqual({ statements: 2, opened_paper_ids: [] });
+  });
+
   it('a lapse that waits for nobody any more has ⛔ box', async () => {
     client.getLapseCase.mockResolvedValue(lapseOf({ way: null, outcomes: [], refusal: null, inspector_visit: null }));
     show(<LapseExceptionsPage pariwarId={PARIWAR} />);
@@ -369,6 +408,13 @@ describe('AC10 — darkening a number', () => {
     fireEvent.keyDown(box('family-paper-box-1'), { key: 'ArrowLeft' });
     fireEvent.keyDown(box('family-paper-box-1'), { key: 'ArrowDown', shiftKey: true });
     await click('family-paper-look');
+    // Every box with its page, and the pages can still be turned while the question stands.
+    expect(text('family-paper-where')).toBe('Box 1: Page 2 of 2');
+    await click('family-paper-before');
+    expect(client.getAppealFamilyPaperPage).toHaveBeenLastCalledWith(PARIWAR, CLAIM, P1, 1);
+    expect(screen.queryByTestId('family-paper-box-1')).toBeNull();
+    expect(text('family-paper-where')).toBe('Box 1: Page 2 of 2');
+    await click('family-paper-next');
     client.darkenAppealFamilyPaper.mockRejectedValue(refused(500, 'x'));
     await click('family-paper-yes');
     const sent = client.darkenAppealFamilyPaper.mock.calls[0]![3].boxes[0];
@@ -396,6 +442,7 @@ describe('AC10 — darkening a number', () => {
 
   it('⭐ somebody else darkened it first: the new picture, ⛔ the old boxes; the next try names the new picture', async () => {
     await start();
+    await openPaper(P1);
     draw();
     await click('family-paper-look');
     client.darkenAppealFamilyPaper.mockRejectedValueOnce(refused(409, 'appeal.paper_changed'));
@@ -404,6 +451,8 @@ describe('AC10 — darkening a number', () => {
     expect(text(`family-paper-darken-error-${P1}`)).toBe('Somebody else has just darkened this paper. This is the new picture: look at it first.');
     expect(screen.getByAltText('The paper, page 1')).toHaveAttribute('src', 'data:image/jpeg;base64,bmV3');
     expect(screen.queryByTestId('family-paper-box-1')).toBeNull();
+    expect(screen.queryByTestId(`family-paper-open-${P1}`)).toBeNull(); // the old file is gone, and its link with it
+    expect(client.getAppealFamily).toHaveBeenCalledTimes(1); // DL12: the list is read by a press only — a new text must ⛔ count as opened unseen
     draw();
     await click('family-paper-look');
     client.darkenAppealFamilyPaper.mockResolvedValue({ paper: paper(P1, { darkened: { by_display: 'Zoya Khan', at: LATER } }) });
@@ -422,6 +471,80 @@ describe('AC10 — darkening a number', () => {
     expect(client.darkenAppealFamilyPaper.mock.calls[0]![3]).toEqual({ boxes: [], darkened_at: AT });
     expect(screen.queryByTestId(`family-paper-waiting-${P1}`)).toBeNull();
     expect(screen.getByTestId(`family-paper-darken-${P1}`)).toBeInTheDocument();
+  });
+
+  it('⛔ "this is the new picture" beside none: the new one could not be drawn', async () => {
+    await start();
+    draw();
+    await click('family-paper-look');
+    client.darkenAppealFamilyPaper.mockRejectedValueOnce(refused(409, 'appeal.paper_changed'));
+    client.getAppealFamilyPaperPage.mockRejectedValue(refused(503, 'appeal.paper_busy'));
+    await click('family-paper-yes');
+    expect(text(`family-paper-darken-error-${P1}`)).toBe('The picture could not be loaded. Try again.');
+  });
+
+  it('a page that arrives after "Stop" is ⛔ kept: the next opening shows nothing until its own answer', async () => {
+    let settle: (v: unknown) => void = () => undefined;
+    let next: (v: unknown) => void = () => undefined;
+    client.getAppealFamilyPaperPage
+      .mockReturnValueOnce(new Promise((res) => { settle = res; }))
+      .mockReturnValueOnce(new Promise((res) => { next = res; }));
+    await openAppeal();
+    await click('family-words-open');
+    await click(`family-paper-darken-${P1}`);
+    await click('family-paper-stop');
+    await act(async () => settle(pageOf(1)));
+    await settled();
+    await click(`family-paper-darken-${P1}`);
+    expect(screen.queryByAltText('The paper, page 1')).toBeNull(); // ⛔ the page asked for before the Stop
+    await act(async () => next(pageOf(1, { picture: 'data:image/jpeg;base64,c2Vjb25k' })));
+    await settled();
+    expect(screen.getByAltText('The paper, page 1')).toHaveAttribute('src', 'data:image/jpeg;base64,c2Vjb25k');
+  });
+
+  it('somebody else darkened it and a page is turned: the old boxes are gone, ⛔ put on the new picture', async () => {
+    await start();
+    await openPaper(P1);
+    draw();
+    await click('family-paper-look');
+    client.getAppealFamilyPaperPage.mockImplementation(async (_p: string, _c: string, _id: string, page: number) => pageOf(page, { darkened_at: LATER }));
+    await click('family-paper-next');
+    expect(text(`family-paper-darken-error-${P1}`)).toBe('Somebody else has just darkened this paper. This is the new picture: look at it first.');
+    expect(screen.queryByTestId('family-paper-confirm')).toBeNull();
+    expect(screen.queryByTestId('family-paper-where')).toBeNull();
+    expect(screen.queryByTestId(`family-paper-open-${P1}`)).toBeNull();
+    await click('family-paper-look');
+    expect(text(`family-paper-darken-error-${P1}`)).toBe('Draw a box first.');
+  });
+
+  it('and with nothing drawn yet, the link in hand still goes: it opens the file that was replaced', async () => {
+    await start();
+    await openPaper(P1);
+    client.getAppealFamilyPaperPage.mockImplementation(async (_p: string, _c: string, _id: string, page: number) => pageOf(page, { darkened_at: LATER }));
+    await click('family-paper-next');
+    expect(screen.queryByTestId(`family-paper-open-${P1}`)).toBeNull();
+    expect(screen.queryByTestId(`family-paper-darken-error-${P1}`)).toBeNull();
+  });
+
+  it('the first page asked for is already a newer picture than the list’s: the link goes too', async () => {
+    client.getAppealFamilyPaperPage.mockResolvedValue(pageOf(1, { darkened_at: LATER }));
+    await openAppeal();
+    await click('family-words-open');
+    await openPaper(P1);
+    await click(`family-paper-darken-${P1}`);
+    expect(screen.queryByTestId(`family-paper-open-${P1}`)).toBeNull();
+    expect(screen.queryByTestId(`family-paper-darken-error-${P1}`)).toBeNull();
+  });
+
+  it('the first copy could not be deleted: the panel goes, and focus is on "try again"', async () => {
+    await start();
+    await openPaper(P1);
+    draw();
+    await click('family-paper-look');
+    client.darkenAppealFamilyPaper.mockRejectedValue(refused(409, 'appeal.paper_original_waiting'));
+    await click('family-paper-yes');
+    await waitFor(() => expect(screen.getByTestId(`family-paper-again-${P1}`)).toHaveFocus());
+    expect(screen.queryByTestId(`family-paper-open-${P1}`)).toBeNull(); // the link in hand opened the copy with the number
   });
 
   it('a file the server cannot draw says so', async () => {
@@ -472,14 +595,30 @@ describe('AC8 — taking a paper in', () => {
   });
 
   it.each<[string, Partial<AppealPaperReceiversResponse>, string]>([
-    ['S15', { you: 'refused' }, 'You refused this claim before, so you cannot take this paper. It can be given to: Dilip Rao, Mina Pal.'],
-    ['S22', { you: 'not_on_the_list' }, "Only a District Admin of this member's district can take this paper. It can be given to: Dilip Rao, Mina Pal."],
-    ['S16, the app can open the claim', { you: 'refused', names: [] }, 'No District Admin of this district can take this paper. The family can send it in the app, on the phone where the request was made.'],
-    ['S16, it cannot', { you: 'not_on_the_list', names: [], can_send_in_app: false }, 'No District Admin of this district can take this paper. This request was not made in the app, so the family cannot send it there either.'],
+    ['S15', { you: 'refused' }, 'You refused this claim before, so you cannot take this paper. It can be given to: Dilip Rao (District Admin), Mina Pal (District Admin).'],
+    ['S22', { you: 'not_on_the_list' }, "Only a District Admin of this member's district can take this paper. It can be given to: Dilip Rao (District Admin), Mina Pal (District Admin)."],
+    ['S22, a Super Admin named', { you: 'not_on_the_list', names: [{ display: 'R. Singh', office: 'super_admin' }] }, "Only a District Admin of this member's district can take this paper. It can be given to: R. Singh (Super Admin)."],
+    ['S15 with nobody, then S16', { you: 'refused', names: [] }, 'You refused this claim before, so you cannot take this paper. No District Admin of this district can take this paper. The family can send it in the app, on the phone where the request was made.'],
+    ['S22 with nobody, then S16', { you: 'not_on_the_list', names: [], can_send_in_app: false }, "Only a District Admin of this member's district can take this paper. No District Admin of this district can take this paper. This request was not made in the app, so the family cannot send it there either."],
   ])('%s, and ⛔ form', async (_, over, words) => {
     await opened(receivers(over));
     expect(text('take-in-paper-not-you')).toBe(words);
+    expect(screen.getByTestId('take-in-paper-not-you')).toHaveFocus(); // it arrives already filled: focus is what reads it out
     expect(screen.queryByTestId('take-in-paper-form')).toBeNull();
+  });
+
+  it('the box cannot be closed while a paper is on its way', async () => {
+    let settle: (v: unknown) => void = () => undefined;
+    client.takeInAppealPaper.mockReturnValue(new Promise((res) => { settle = res; }));
+    await opened(receivers());
+    pick('take-in-paper-file', PAPER);
+    await click('take-in-paper-save');
+    expect(screen.getByTestId('take-in-paper-open')).toHaveAttribute('aria-disabled', 'true');
+    await click('take-in-paper-open');
+    expect(screen.getByTestId('take-in-paper-form')).toBeInTheDocument();
+    await act(async () => settle({ saved_at: AT, replayed: false }));
+    await settled();
+    expect(text('take-in-paper-saved')).toBe('The paper is saved.');
   });
 
   it('on a trustee’s appeal too; a review that ended meanwhile, and a full one, say so', async () => {
@@ -594,13 +733,17 @@ describe('AC3 — the helpline writes it down', () => {
       expect(text(id('line'))).toContain(i18n('appeal.tell_why', undefined, { locale, namespace: 'claim' }));
       expect(document.body.textContent).not.toContain(i18n('appeal.send_paper', undefined, { locale, namespace: 'claim' }));
     }
-    expect(text(id('papers'))).toBe(`A paper can be sent in the app, on the phone where the request was made, or given to: Dilip Rao, Mina Pal. Ask the caller not to send an Aadhaar card. Pass this claim number to the District Admin: ${CLAIM}.`);
+    expect(text(id('papers'))).toBe(`A paper can be sent in the app, on the phone where the request was made, or given to: Dilip Rao (District Admin), Mina Pal (District Admin). Ask the caller not to send an Aadhaar card. Pass this claim number to the District Admin: ${CLAIM}.`);
     expect(screen.queryAllByRole('textbox')).toHaveLength(1);
   });
 
   it('S18 for a claim made by phone only; S16 where nobody can take a paper; ⛔ a box on a claim that is not under appeal', async () => {
     await openBox(receivers({ you: 'not_on_the_list', member_name: null, can_send_in_app: false }));
-    expect(text(id('papers'))).toBe(`A paper can be given to: Dilip Rao, Mina Pal. Ask the caller not to send an Aadhaar card. Pass this claim number to the District Admin: ${CLAIM}.`);
+    expect(text(id('papers'))).toBe(`A paper can be given to: Dilip Rao (District Admin), Mina Pal (District Admin). Ask the caller not to send an Aadhaar card. Pass this claim number to the District Admin: ${CLAIM}.`);
+    cleanup();
+    qc.clear();
+    await openBox(receivers({ you: 'not_on_the_list', member_name: null, can_send_in_app: false, names: [{ display: 'R. Singh', office: 'super_admin' }] }));
+    expect(text(id('papers'))).toBe(`A paper can be given to: R. Singh (Super Admin). Ask the caller not to send an Aadhaar card. Pass this claim number to them: ${CLAIM}.`);
     cleanup();
     qc.clear();
     await openBox(receivers({ you: 'not_on_the_list', member_name: null, names: [] }));
@@ -652,6 +795,29 @@ describe('AC3 — the helpline writes it down', () => {
     await click(`${CODE}-send`);
     expect(text(`${CODE}-note`)).toBe('No code can be sent for this request, so nothing can be written down by phone. The family can write in the app, on the phone where the request was made.');
     expect(screen.queryByTestId(`${CODE}-field`)).toBeNull();
+  });
+
+  it('while the words are on their way they cannot be typed into, and the box cannot be closed', async () => {
+    let settle: (v: { verified: boolean }) => void = () => undefined;
+    client.saveHelplineAppealWords.mockReturnValue(new Promise((res) => { settle = res; }));
+    await openBox();
+    type(id('text'), 'x');
+    await saveWith();
+    expect(screen.getByTestId(id('text'))).toHaveAttribute('readonly');
+    await click(id('open'));
+    expect(screen.getByTestId(id('text'))).toBeInTheDocument();
+    await act(async () => settle({ verified: true }));
+    await settled();
+    expect(screen.getByTestId(id('text'))).not.toHaveAttribute('readonly');
+    expect(text(id('saved'))).toBe('Saved.');
+  });
+
+  it('a missing display name is said as that, ⛔ as a code that could not be checked', async () => {
+    await openBox();
+    type(id('text'), 'x');
+    client.saveHelplineAppealWords.mockRejectedValue(refused(403, 'admin.display_name_missing'));
+    await saveWith();
+    expect(text(`${CODE}-note`)).toBe('Your account has no display name. Please ask the Super Admin to add one.');
   });
 
   it('S21 — the review ended; a full one says so; the words stay', async () => {

@@ -18,7 +18,7 @@ export async function holdFile(uri: string, maxBytes: number): Promise<Uint8Arra
 }
 
 /** Where the file is now: its own place, or a new copy made from the bytes. `restored` ⇒ the caller deletes it ({@link dropRestored}). `null`: it is gone. */
-export function fileToSend(uri: string, held: Uint8Array | null): { readonly uri: string; readonly restored: boolean } | null {
+export function fileToSend(uri: string, held: Uint8Array | null, copyName = 'statement-to-send'): { readonly uri: string; readonly restored: boolean } | null {
   try {
     if (new File(uri).exists) return { uri, restored: false }
   } catch {
@@ -27,7 +27,7 @@ export function fileToSend(uri: string, held: Uint8Array | null): { readonly uri
   if (held === null) return null
   let written: string | null = null
   try {
-    const copy = new File(Paths.cache, 'statement-to-send')
+    const copy = new File(Paths.cache, copyName)
     written = copy.uri
     copy.create({ overwrite: true })
     copy.write(held)

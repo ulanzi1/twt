@@ -46,8 +46,9 @@ async function world() {
     const cols = Object.keys(over);
     return client.query(`UPDATE ${table} SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE claim_case_id = $1`, [cid, ...Object.values(over)]);
   };
-  const dark = (n: number, over: Row = {}): Row => ({
-    object_key_ciphertext: `enc:v1:dark${n}`, original_key_ciphertext: `enc:v1:first${n}`, original_deleted_at: null, size_bytes: 20 + n, content_type: 'application/pdf',
+  /** A darkening of the file now under `from`, which is put aside. */
+  const dark = (n: number, from: string, over: Row = {}): Row => ({
+    object_key_ciphertext: `enc:v1:dark${n}`, original_key_ciphertext: from, original_deleted_at: null, size_bytes: 20 + n, content_type: 'application/pdf',
     darkened_at: new Date(Date.UTC(2030, 0, n)), darkened_by_actor_id: 'r', darkened_by_display: 'R', ...over,
   });
   return { client, cid, mid, appealId, text, paper, paperId, set, dark };
@@ -113,16 +114,17 @@ describe.skipIf(!hasDatabase)('Story 6.43 — RLS + DB backstops of what a famil
     const w = await world();
     const refused = async (label: string, over: Row) => expect(code(await failure(w.client, () => w.set(over))), label).toBe('23000');
     await refused('a key swapped ⛔ darkening is the scrub’s; with a new size it is ⛔', { object_key_ciphertext: 'enc:v1:x', size_bytes: 11 });
-    await refused('a darkening that keeps the same file', w.dark(1, { object_key_ciphertext: 'enc:v1:k' }));
-    await refused('a darkening that puts ⛔ first file aside', w.dark(1, { original_key_ciphertext: null, original_deleted_at: new Date() }));
-    await w.set(w.dark(1));
-    await refused('a second darkening while the first file waits', w.dark(2));
+    await refused('a darkening that keeps the same file', w.dark(1, 'enc:v1:k', { object_key_ciphertext: 'enc:v1:k' }));
+    await refused('a darkening that puts ⛔ first file aside', w.dark(1, 'enc:v1:k', { original_key_ciphertext: null, original_deleted_at: new Date() }));
+    await refused('a darkening that puts ANOTHER key aside: the replaced file would be lost', w.dark(1, 'enc:v1:other'));
+    await w.set(w.dark(1, 'enc:v1:k'));
+    await refused('a second darkening while the first file waits', w.dark(2, 'enc:v1:dark1'));
     await refused('the name of who did it, changed', { darkened_by_display: 'Somebody else' });
     await refused('the first file gone, and the file swapped with it', { original_key_ciphertext: null, original_deleted_at: new Date(), object_key_ciphertext: 'enc:v1:x' });
     await w.set({ original_key_ciphertext: null, original_deleted_at: new Date() });
     await refused('the moment it went, changed', { original_deleted_at: new Date(0) });
-    await refused('a darkening dated before the last', w.dark(1, { darkened_at: new Date(Date.UTC(2029, 0, 1)) }));
-    await w.set(w.dark(3));
+    await refused('a darkening dated before the last', w.dark(2, 'enc:v1:dark1', { darkened_at: new Date(Date.UTC(2029, 0, 1)) }));
+    await w.set(w.dark(3, 'enc:v1:dark1'));
     await w.set({ original_key_ciphertext: null, original_deleted_at: new Date() });
     expect((await w.client.query(`SELECT object_key_ciphertext AS k, size_bytes AS n FROM ${PAPERS} WHERE paper_id = $1`, [w.paperId])).rows).toEqual([{ k: 'enc:v1:dark3', n: 23 }]);
   });
@@ -138,7 +140,7 @@ describe.skipIf(!hasDatabase)('Story 6.43 — RLS + DB backstops of what a famil
     for (const t of TABLES) for (const [col, v] of Object.entries(fixed[t])) expect(code(await failure(w.client, () => w.set({ [col]: v }, t))), `${t}.${col}`).toBe('42501');
     await w.set({ family_words_ciphertext: 'enc:v1:gone' }, TEXTS);
     await w.set({ object_key_ciphertext: 'enc:v1:gone' });
-    await w.set(w.dark(1));
+    await w.set(w.dark(1, 'enc:v1:gone'));
     await w.set({ object_key_ciphertext: 'enc:v1:gone', original_key_ciphertext: 'enc:v1:gone' });
     // …and the guard refuses it for the owner too.
     await w.client.query('RESET ROLE');

@@ -208,6 +208,7 @@ function Paper({ pariwarId, claimCaseId, paper, onOpened, onDarkened }: { pariwa
           setLink(null);
           onDarkened(p);
         }}
+        onStale={() => setLink(null)}
       />
     </li>
   );

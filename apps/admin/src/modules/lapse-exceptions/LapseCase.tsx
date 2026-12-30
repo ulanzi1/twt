@@ -192,6 +192,9 @@ function CaseActs({ pariwarId, c, stale, seen, onDecided, onError, onUnread }: {
   const holds = useRef(0);
   // Bumped by every edit: a 403 that lands AFTER one holds nothing (a verify would send a body the trustee has already changed).
   const generation = useRef(0);
+  // ⭐ What was opened is read AT SEND TIME: a "refused" held for a code goes out after the trustee may have opened more.
+  const seenRef = useRef(seen);
+  seenRef.current = seen;
   // The revealed number takes focus, so it is read out and focus is not left on a button that is gone.
   const numberRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -225,7 +228,7 @@ function CaseActs({ pariwarId, c, stale, seen, onDecided, onError, onUnread }: {
   const send = (body: LapseExceptionRequest): void => {
     const at = generation.current;
     onError(null);
-    decide.mutate(body, {
+    decide.mutate(body.decision === 'refused' && seenRef.current !== null ? { ...body, family_seen: seenRef.current } : body, {
       onSuccess: (done) => {
         setPending(null);
         // A death already paid closes the claim instead of sending it on (DL8).
@@ -273,7 +276,6 @@ function CaseActs({ pariwarId, c, stale, seen, onDecided, onError, onUnread }: {
       not_involved_confirmed: true,
       ...(decision === 'allowed' ? { reason_code: reasonCode!, proof: proof.trim() } : {}),
       ...(final ? { family_contact: contact! } : {}),
-      ...(decision === 'refused' && seen !== null ? { family_seen: seen } : {}),
     });
   };
 

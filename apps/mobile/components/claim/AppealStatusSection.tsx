@@ -121,7 +121,14 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
   /** ⭐ Story 6.43 — what the server says NOW about the two boxes; `undefined` when it could ⛔ be asked (the card keeps its last good read). */
   const rereadFamily = async (): Promise<MemberAppealStatusResponse['family'] | undefined> => {
     const r = await refetch({ cancelRefetch: true })
-    return r.status === 'success' ? r.data.family : undefined
+    if (r.status !== 'success') return undefined
+    // The review ended while a press was out: the boxes and what was typed go, so what the card now says is spoken.
+    if (r.data.family === null) {
+      const view = deriveAppealView(r.data)
+      const said = view.showReversed ? 'appeal.reversed' : view.showExhausted ? 'appeal.upheld_final' : view.statusKey
+      if (said !== null) announce(t(said), { queue: true })
+    }
+    return r.data.family
   }
 
   return (

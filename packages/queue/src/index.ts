@@ -580,6 +580,11 @@ export const QUEUE_NAMES = {
    * not yet deleted, and marks abandoned drafts and never-finished signups after 30 days. Cross-tenant on its OWN pool. Job class C.
    */
   IDENTITY_DOCUMENT_SWEEP: 'kyc.identity_document.sweep',
+  /**
+   * The retry of a darkened appeal paper's FIRST file every 15 minutes (Story 6.43, DL14): the one that still shows the full Aadhaar number, where the delete after
+   * the darkening failed. Cross-tenant read on the service pool, each record in its Pariwar's scope. Job class C.
+   */
+  APPEAL_PAPER_ORIGINAL_SWEEP: 'claim.appeal_paper.original_sweep',
   /** The daily delete of a statement file's password 180 days after it last opened a file (Story 7.19, `-681` DL5). Job class C. */
   STATEMENT_PASSWORD_SWEEP: 'reconciliation.statement_password.sweep',
   /**

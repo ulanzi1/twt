@@ -56,12 +56,14 @@ import {
   reviewAppealStage1,
   reviseDecision,
   routeToR9,
+  selectAppealPaperOriginalsWaiting,
   stepClaimBackAfterFinalVote,
   voteOnFrozenClaim,
   writeCorrectionMark,
 } from '../../../src/claim/index.js';
 import { addCalendarDays } from '../../../src/cycle-calendar/holiday-resolver.js';
 import {
+  type ClaimAppealPaperId,
   type ClaimId,
   type ClaimNomineeFindingId,
   type PariwarId,
@@ -374,6 +376,25 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
     expect(await hasRefusedBefore(c.tx, c.pid, c.cid, ` ${DA.toUpperCase()}`)).toBe(true);
   });
 
+  // Two transactions that cross: the review's row carries the START of its own transaction, which can be earlier than the refusal it was opened on.
+  it('AC5 — a refusal written after the review’s own instant, the one it was opened on, still shuts its writer out', async () => {
+    const c = await claimIn(await office());
+    await deny(c);
+    await appeal(c);
+    const move = async (sql: string) => {
+      await c.client.query('RESET ROLE');
+      await c.client.query("SET LOCAL session_replication_role = 'replica'"); // the event log is append-only for every role
+      await c.client.query(sql, [c.cid]);
+      await c.client.query("SET LOCAL session_replication_role = 'origin'");
+      await enterAppScope(c.client, c.pid);
+    };
+    await move(`UPDATE claim_verifier_decisions SET decided_at = decided_at + interval '1 hour' WHERE claim_case_id = $1`);
+    expect(await hasRefusedBefore(c.tx, c.pid, c.cid, DA)).toBe(false); // the control: later than the review's instant, and its event is not
+    await move(`UPDATE events_log e SET occurred_at = e.occurred_at + interval '1 hour' FROM claim_appeals a WHERE a.claim_case_id = $1 AND e.stream_id = a.claim_case_id AND e.event_version = a.denial_event_version`);
+    expect(await hasRefusedBefore(c.tx, c.pid, c.cid, DA)).toBe(true);
+    expect((await access(c)).refused).toEqual(['da']);
+  });
+
   it('AC4, AC5 (DL16) — a lapse: the trustee reads the open review and, after a spent one, beside the voters; one who refused or had a part does ⛔', async () => {
     const at = await office();
     const open = await claimIn(at, 'verifier_review', 'lapsed_within_90_days');
@@ -545,10 +566,15 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
       darkenAppealPaper(c.tx, { ...who(c), paperId, drawnFromKeyCiphertext: from, objectKeyCiphertext: to, contentType: 'image/jpeg', sizeBytes: 7, ...name(by) });
     const gone = (key: string) => recordAppealPaperOriginalDeleted(c.tx, { ...who(c), paperId, originalKeyCiphertext: key });
     expect(await darken('enc:v1:first', 'enc:v1:dark')).toMatchObject({ objectKeyCiphertext: 'enc:v1:dark', originalKeyCiphertext: 'enc:v1:first', originalDeletedAt: null, darkenedByDisplay: 'Name 0002', sizeBytes: 7 });
+    // The jobs sweep's read: the first file that still waits, and nothing once it is skipped or gone.
+    const waiting = async (skip: ClaimAppealPaperId[] = []) => (await selectAppealPaperOriginalsWaiting(c.tx, { limit: 10, excludePaperIds: skip })).map((r) => [r.paperId, r.originalKeyCiphertext]);
+    expect(await waiting()).toEqual([[paperId, 'enc:v1:first']]);
+    expect(await waiting([paperId])).toEqual([]);
     await refuses(c, 'paper_changed', () => darken('enc:v1:first', 'enc:v1:other', SUPER));
     await refuses(c, 'original_waiting', () => darken('enc:v1:dark', 'enc:v1:darker'));
     expect(await gone('enc:v1:somebody-elses')).toBe(false);
     expect([await gone('enc:v1:first'), await gone('enc:v1:first')]).toEqual([true, false]);
+    expect(await waiting()).toEqual([]);
     await refuses(c, 'paper_changed', () => darken('enc:v1:first', 'enc:v1:other', SUPER)); // drawn on the first copy, sent after it is gone
     expect(await darken('enc:v1:dark', 'enc:v1:darker')).toMatchObject({ originalKeyCiphertext: 'enc:v1:dark', originalDeletedAt: null });
     await gone('enc:v1:dark');

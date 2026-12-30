@@ -48,6 +48,7 @@ export function usePaperPicker(fallbackName: string): UsePaperPickerResult {
         const perm = await ImagePicker.requestCameraPermissionsAsync()
         if (!perm.granted) return 'denied'
         const res = await ImagePicker.launchCameraAsync({ quality: 0.8 })
+        // ⛔ `fileSize` here: on Android it is the camera's full-quality original, ⛔ the smaller copy that is sent, and a good photo would be refused as too large.
         if (res.canceled || !res.assets[0]) return null
         const a = res.assets[0]
         return { file: { uri: a.uri, name: a.fileName ?? `${fallbackName}-${Date.now()}.jpg`, type: a.mimeType ?? 'image/jpeg' } }

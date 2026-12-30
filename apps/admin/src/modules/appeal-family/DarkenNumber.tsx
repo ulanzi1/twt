@@ -49,9 +49,11 @@ export interface DarkenNumberProps {
   readonly load: (page: number) => Promise<AppealFamilyPaperPageResponse>;
   readonly send: (body: AppealPaperDarkenRequest) => Promise<AppealPaperDarkenResponse>;
   readonly onDarkened: (paper: AppealFamilyPaper) => void;
+  /** The paper is no longer what the list says: its link is dead. ⛔ The list is read again only by a press (DL12, Task 5.4). */
+  readonly onStale: () => void;
 }
 
-export function DarkenNumber({ paper, load, send, onDarkened }: DarkenNumberProps): ReactElement {
+export function DarkenNumber({ paper, load, send, onDarkened, onStale }: DarkenNumberProps): ReactElement {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [drawn, setDrawn] = useState<AppealFamilyPaperPageResponse | null>(null);
@@ -62,6 +64,9 @@ export function DarkenNumber({ paper, load, send, onDarkened }: DarkenNumberProp
   // The server's own word, when it is newer than the list this paper came from.
   const [waitsToo, setWaitsToo] = useState(false);
   const running = useRef(false);
+  // Goes up each time the panel closes: an answer asked for before that sets nothing.
+  const generation = useRef(0);
+  const againRef = useRef<HTMLButtonElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef<HTMLParagraphElement>(null);
@@ -84,33 +89,68 @@ export function DarkenNumber({ paper, load, send, onDarkened }: DarkenNumberProp
   }, [asking]);
   const waiting = paper.original_waiting || waitsToo;
 
-  async function run(what: 'load' | 'send', act: () => Promise<void>, unsure: string): Promise<void> {
+  async function run(what: 'load' | 'send', act: (current: () => boolean) => Promise<void>, unsure: string): Promise<void> {
     if (running.current) return;
     running.current = true;
     setBusy(what);
     setError(null);
+    const mine = generation.current;
+    const current = (): boolean => generation.current === mine;
     try {
-      await act();
+      await act(current);
     } catch (err) {
+      if (!current()) return;
+      let words = familyErrorWords(err, { [APPEAL_PAPER_CHANGED]: t.changed, [APPEAL_PAPER_NOT_DRAWABLE]: t.notDrawable, 'appeal.paper_busy': t.busy, 'appeal.paper_unavailable': appealFamilyEn.gone }, unsure);
       if (err instanceof ApiError && err.code === APPEAL_PAPER_CHANGED) {
         // The boxes belong to a picture that is gone.
         setBoxes([]);
         setAsking(false);
-        setDrawn(await load(1).catch(() => null));
+        onStale();
+        const next = await load(1).catch(() => null);
+        if (!current()) return;
+        setDrawn(next);
+        if (next === null) words = t.failed; // ⛔ "this is the new picture" beside none
       }
       if (err instanceof ApiError && err.code === APPEAL_PAPER_ORIGINAL_WAITING) {
         close();
+        onStale(); // somebody else darkened it: any link in hand opens the copy with the number
         setWaitsToo(true);
+        setTimeout(() => againRef.current?.focus(), 0);
         return;
       }
-      setError(familyErrorWords(err, { [APPEAL_PAPER_CHANGED]: t.changed, [APPEAL_PAPER_NOT_DRAWABLE]: t.notDrawable, 'appeal.paper_busy': t.busy, 'appeal.paper_unavailable': appealFamilyEn.gone }, unsure));
+      setError(words);
     } finally {
-      running.current = false;
-      setBusy(null);
+      // After a close the panel is already free, and a new load may be running.
+      if (current()) {
+        running.current = false;
+        setBusy(null);
+      }
     }
   }
-  const show = (page: number): Promise<void> => run('load', async () => setDrawn(await load(page)), t.failed);
+  const show = (page: number): Promise<void> =>
+    run(
+      'load',
+      async (current) => {
+        const next = await load(page);
+        if (!current()) return;
+        // Somebody else darkened it meanwhile: any link in hand is to the old file, and boxes drawn on the old picture ⛔ go onto this one.
+        // (The first page is compared with what the list said, so a link opened before it goes too.)
+        if (next.darkened_at !== (drawn !== null ? drawn.darkened_at : (paper.darkened?.at ?? null))) {
+          onStale();
+          if (boxes.length > 0) {
+            setBoxes([]);
+            setAsking(false);
+            setError(t.changed);
+          }
+        }
+        setDrawn(next);
+      },
+      t.failed,
+    );
   const close = (): void => {
+    generation.current += 1;
+    running.current = false;
+    setBusy(null);
     setOpen(false);
     setDrawn(null);
     setBoxes([]);
@@ -158,7 +198,7 @@ export function DarkenNumber({ paper, load, send, onDarkened }: DarkenNumberProp
       {waiting ? (
         <div className="flex flex-col gap-1" data-testid={`family-paper-waiting-${paper.paper_id}`}>
           <p role="alert">{t.waiting}</p>
-          <button type="button" className="self-start rounded border px-3 py-1 aria-disabled:opacity-50" aria-disabled={busy !== null} onClick={() => void sendBoxes({ boxes: [], darkened_at: paper.darkened?.at ?? null })} data-testid={`family-paper-again-${paper.paper_id}`}>
+          <button ref={againRef} type="button" className="self-start rounded border px-3 py-1 aria-disabled:opacity-50" aria-disabled={busy !== null} onClick={() => void sendBoxes({ boxes: [], darkened_at: paper.darkened?.at ?? null })} data-testid={`family-paper-again-${paper.paper_id}`}>
             {busy === 'send' ? t.sending : t.again}
           </button>
         </div>
@@ -183,7 +223,7 @@ export function DarkenNumber({ paper, load, send, onDarkened }: DarkenNumberProp
           <p id={`${id}-keys`} className="text-xs opacity-70">
             {t.keys}
           </p>
-          <p role="status" className="text-xs empty:hidden">
+          <p role="status" className="text-xs empty:sr-only">
             {busy === 'load' ? t.loading : drawn !== null && drawn.pages > 1 ? t.page(drawn.page, drawn.pages) : ''}
           </p>
           {drawn !== null ? (
@@ -252,10 +292,10 @@ export function DarkenNumber({ paper, load, send, onDarkened }: DarkenNumberProp
                 )}
                 {drawn.pages > 1 ? (
                   <>
-                    <button type="button" className="rounded border px-3 py-1 aria-disabled:opacity-50" aria-disabled={!free || drawn.page === 1} onClick={() => { if (free && drawn.page > 1) void show(drawn.page - 1); }} data-testid="family-paper-before">
+                    <button type="button" className="rounded border px-3 py-1 aria-disabled:opacity-50" aria-disabled={busy !== null || drawn.page === 1} onClick={() => { if (busy === null && drawn.page > 1) void show(drawn.page - 1); }} data-testid="family-paper-before">
                       {t.before}
                     </button>
-                    <button type="button" className="rounded border px-3 py-1 aria-disabled:opacity-50" aria-disabled={!free || drawn.page === drawn.pages} onClick={() => { if (free && drawn.page < drawn.pages) void show(drawn.page + 1); }} data-testid="family-paper-next">
+                    <button type="button" className="rounded border px-3 py-1 aria-disabled:opacity-50" aria-disabled={busy !== null || drawn.page === drawn.pages} onClick={() => { if (busy === null && drawn.page < drawn.pages) void show(drawn.page + 1); }} data-testid="family-paper-next">
                       {t.next}
                     </button>
                   </>
@@ -263,9 +303,19 @@ export function DarkenNumber({ paper, load, send, onDarkened }: DarkenNumberProp
               </div>
               {asking ? (
                 <div className="flex flex-col gap-2">
-                  <p ref={askRef} tabIndex={-1} className="font-medium" data-testid="family-paper-confirm">
+                  <p ref={askRef} tabIndex={-1} className="font-medium" aria-describedby={drawn.pages > 1 ? `${id}-where` : undefined} data-testid="family-paper-confirm">
                     {t.confirm}
                   </p>
+                  {/* Every box and its page: one forgotten on another page would be blacked out for good, unseen. */}
+                  {drawn.pages > 1 ? (
+                    <ul id={`${id}-where`} className="text-xs" data-testid="family-paper-where">
+                      {boxes.map((b, i) => (
+                        <li key={i}>
+                          {t.box(i + 1)}: {t.page(b.page, drawn.pages)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="rounded bg-black px-3 py-1 text-white aria-disabled:opacity-50" aria-disabled={busy !== null} onClick={() => void sendBoxes({ boxes: [...boxes], darkened_at: drawn.darkened_at })} data-testid="family-paper-yes">
                       {busy === 'send' ? t.sending : t.yes}

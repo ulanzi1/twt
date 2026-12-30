@@ -9,7 +9,7 @@
 //
 // ⛔ PII: the text and the storage keys arrive ALREADY ENCRYPTED. ⛔ An event, ⛔ a claim state: what a family sends changes nothing by itself.
 
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type pg from 'pg';
 
 import { bindScopedDb, type Db } from '../db.js';
@@ -28,6 +28,7 @@ import { type ClaimRow } from '../schema/claims.js';
 import { tookPartInClaimSql } from './appeal-eligibility.js';
 import type { FamilyClaim } from './appeal-family.js';
 import { hasRefusedBefore, refusedBeforeSql } from './appeal-family-sent.js';
+import { clampLimit } from '../pagination.js';
 import { appealAdvisoryLockKey } from './appeal-lock.js';
 import { getAppealJourney } from './appeal-read.js';
 import { isSameActorId } from './approver-own-visit.js';
@@ -156,6 +157,9 @@ async function checkAdd(db: Db, table: 'text' | 'paper', input: AddTarget, id: s
   const anchor = await openAppealOf(db, input.pariwarId, input.claimCaseId);
   await mayAdd();
   if ((await countOf(db, table, input.pariwarId, anchor.appealId, input.channel)) >= APPEAL_FAMILY_MAX_PER_CHANNEL) {
+    // Asked again: the precheck holds ⛔ lock, and the SAME id (the app's second send) may have become the tenth between the two reads. ⛔ "Full" for that.
+    const late = await replayOf(db, table, input.pariwarId, id, input.claimCaseId, input.channel);
+    if (late !== null) return late;
     throw refuser(input.claimCaseId)('full', 'the limit of this channel is reached');
   }
   return anchor;
@@ -346,6 +350,40 @@ export async function recordAppealPaperOriginalDeleted(
     )
     .returning({ paperId: claimAppealPapers.paperId });
   return done.length > 0;
+}
+
+export interface WaitingAppealPaperOriginal {
+  readonly pariwarId: PariwarId;
+  readonly claimCaseId: ClaimId;
+  readonly paperId: ClaimAppealPaperId;
+  readonly originalKeyCiphertext: string;
+  readonly darkenedAt: Date;
+}
+
+/**
+ * ⭐ Every darkened paper whose FIRST file is ⛔ yet recorded as gone, the oldest darkening first (code review; DL14, AC10). ⛔ Reader rule: the delete is owed
+ * whoever may open the paper now — after the last answer NOBODY may, so the page's own retry can ⛔ reach it. Across every Pariwar: the jobs sweep asks on its
+ * service pool and records each row in that row's own scope; a scoped caller sees its own Pariwar only.
+ */
+export async function selectAppealPaperOriginalsWaiting(
+  db: Db,
+  opts: { readonly limit: number; readonly excludePaperIds: readonly ClaimAppealPaperId[] },
+): Promise<WaitingAppealPaperOriginal[]> {
+  const waiting = isNotNull(claimAppealPapers.originalKeyCiphertext);
+  const rows = await db
+    .select({
+      pariwarId: claimAppealPapers.pariwarId,
+      claimCaseId: claimAppealPapers.claimCaseId,
+      paperId: claimAppealPapers.paperId,
+      originalKeyCiphertext: claimAppealPapers.originalKeyCiphertext,
+      darkenedAt: claimAppealPapers.darkenedAt,
+    })
+    .from(claimAppealPapers)
+    .where(opts.excludePaperIds.length === 0 ? waiting : and(waiting, notInArray(claimAppealPapers.paperId, [...opts.excludePaperIds])))
+    .orderBy(asc(claimAppealPapers.darkenedAt), asc(claimAppealPapers.paperId))
+    .limit(clampLimit(opts.limit, { default: 50, cap: 200 }));
+  // Both are NOT NULL wherever a first file waits (`claim_appeal_papers_darkening_check`).
+  return rows.map((r) => ({ ...r, originalKeyCiphertext: r.originalKeyCiphertext!, darkenedAt: r.darkenedAt! }));
 }
 
 // ── Reads — ciphertext AS STORED (the boundary decrypts, AFTER `familyAccess`) ──────────────────────────────────────────────────────────

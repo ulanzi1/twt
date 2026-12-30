@@ -33,6 +33,7 @@ import {
   type AppealPaperDarkenResponse,
   type AppealPaperReceiversResponse,
   type FamilySeen,
+  type ReadableErasable,
   type HelplineAppealWordsCodeRequest,
   type HelplineAppealWordsRequest,
   type HelplineAppealWordsResponse,
@@ -48,6 +49,7 @@ import { AdminDisplayNameMissingError, ApiError, ConflictError, ForbiddenError, 
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { decryptKycField } from '../kyc/kyc-crypto.js';
+import { KmsOutageError, withKmsOutageClassification } from '../kyc/name-render.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
 import { type ClaimPaperFile, readClaimPaperFile } from './claim-paper-file.js';
@@ -257,23 +259,56 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
       throw new ForbiddenError('What a family sends with its review is open only to the people who decide', APPEAL_FAMILY_NOT_READER);
     }
     const paper = await claim.getAppealPaper(a.scopeTx.tx, a.pariwarId, a.claimCaseId, paperIdOf(request));
-    if (!paper) throw new NotFoundError('Not found', APPEAL_PAPER_NOT_FOUND);
+    if (!paper) {
+      audit(request, 'admin_appeal.family_rejected', a.actorId, a.pariwarId, a.claimCaseId, { act, reason: APPEAL_PAPER_NOT_FOUND });
+      throw new NotFoundError('Not found', APPEAL_PAPER_NOT_FOUND);
+    }
     return { ...a, paper };
   }
 
+  /** AC13 — every refusal has its line: `run`, and a line for whatever it throws. */
+  async function lined<T>(request: FastifyRequest, at: { actorId: string; pariwarId: string; claimCaseId: string }, context: Record<string, unknown>, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (err) {
+      audit(request, 'admin_appeal.family_rejected', at.actorId, at.pariwarId, at.claimCaseId, { ...context, reason: auditReason(err) });
+      if (err instanceof PaperNotDrawnError && err.reason === 'busy') request.log.warn({ claimCaseId: at.claimCaseId }, 'appeal-family: a paper was not drawn: no slot, no time or no thread');
+      return translate(err);
+    }
+  }
+
+  /**
+   * ⭐ A stored value, for somebody who must have SEEN it before a final "no" (DL12). "Unreadable" counts as opened on the page (a broken file must ⛔ block a
+   * decision for good), so it is said only of a value that will ⛔ open later either. An outage is 503: ⛔ counted, try again.
+   */
+  async function readSealed(request: FastifyRequest, what: string, pariwarId: string, ciphertext: string): Promise<ReadableErasable> {
+    let outage = false;
+    // The codebase's rule (11b.3b): only KMS's `code: 3` is THIS envelope's fault; any other failure of the key service, one with no code too, is an outage.
+    const read = await toReadable(request, what, () =>
+      decryptFindingField(ciphertext, CLASS, pariwarId, withKmsOutageClassification(enc)).catch((err: unknown) => {
+        outage = err instanceof KmsOutageError;
+        throw err;
+      }),
+    );
+    if (outage) throw new ServiceUnavailableError('It could not be read just now', 'appeal.family_unavailable');
+    return read;
+  }
   const keyOf = async (request: FastifyRequest, pariwarId: string, ciphertext: string): Promise<string> => {
-    const key = await toReadable(request, 'appeal_family.object_key', () => decryptFindingField(ciphertext, CLASS, pariwarId, enc));
+    const key = await readSealed(request, 'appeal_family.object_key', pariwarId, ciphertext);
     if (key.state !== 'readable') throw new ConflictError('This paper can no longer be opened', APPEAL_PAPER_UNAVAILABLE);
     return key.value;
   };
   const bytesOf = async (request: FastifyRequest, pariwarId: string, ciphertext: string): Promise<Uint8Array> => {
     const key = await keyOf(request, pariwarId, ciphertext);
-    try {
-      return await deps.claimDocumentStorage.getBytes(key);
-    } catch (err) {
-      request.log.error({ claimCaseId: claimIdOf(request), errorName: err instanceof Error ? err.name : typeof err }, 'appeal-family: a stored file could not be read');
-      throw new ConflictError('This paper can no longer be opened', APPEAL_PAPER_UNAVAILABLE);
-    }
+    const read = await storage(request, 'read', () =>
+      deps.claimDocumentStorage.getBytes(key).catch((err: unknown) => {
+        // A file that is NOT THERE will not be there later: GCS answers 404, the two local stores say so in words.
+        if ((err as { code?: unknown }).code === 404 || (err instanceof Error && err.message.includes('no object at key'))) return null;
+        throw err;
+      }),
+    );
+    if (read === null) throw new ConflictError('This paper can no longer be opened', APPEAL_PAPER_UNAVAILABLE);
+    return read;
   };
 
   type PaperRow = NonNullable<Awaited<ReturnType<typeof claim.getAppealPaper>>>;
@@ -335,9 +370,14 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
 
     /** POST …/appeal/family/words/code — ⛔ through `refusedClaim`, which bars refusals on suspicion: their reviews are asked for ONLY through the helpline (F18). */
     async postWordsCode(request: FastifyRequest): Promise<HelplineCodeSendResponse> {
-      const { scopeTx } = code.scopeOf(request);
-      const { pariwarId, claimCaseId, row } = await openReviewOf(request);
-      return code.send(request, scopeTx, appealWordsPurpose(pariwarId, claimCaseId, row.deceasedMemberId), `claim:${claimCaseId}`, (request.body as HelplineAppealWordsCodeRequest).locale);
+      const { operatorId, scopeTx } = code.scopeOf(request);
+      const claimCaseId = claimIdOf(request);
+      return lined(request, { actorId: operatorId, pariwarId: scopeTx.pariwarId, claimCaseId }, { act: 'words_code' }, async () => {
+        const { pariwarId, row } = await openReviewOf(request);
+        // ⛔ A text to the family for words that cannot be saved (the helpline's ten are used).
+        await claim.precheckAppealStatement(scopeTx.tx, { pariwarId, claimCaseId, statementId: ids.claimAppealStatementId(randomUUID()), channel: 'helpline' });
+        return code.send(request, scopeTx, appealWordsPurpose(pariwarId, claimCaseId, row.deceasedMemberId), `claim:${claimCaseId}`, (request.body as HelplineAppealWordsCodeRequest).locale);
+      });
     },
 
     /**
@@ -373,7 +413,7 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
 
     async getReceivers(request: FastifyRequest, reply: FastifyReply): Promise<AppealPaperReceiversResponse> {
       const { scopeTx, actorId, pariwarId } = adminScope(request);
-      const { claimCaseId, row } = await openReviewOf(request);
+      const { claimCaseId, row } = await lined(request, { actorId, pariwarId, claimCaseId: claimIdOf(request) }, { act: 'receivers' }, () => openReviewOf(request));
       const { receivers } = await claim.listPaperReceivers(scopeTx.tx, pariwarId, row);
       const you = receivers.some((r) => claim.isSameActorId(r.actorId, actorId)) ? 'can' : (await claim.hasRefusedBefore(scopeTx.tx, pariwarId, claimCaseId, actorId)) ? 'refused' : 'not_on_the_list';
       const { review } = await familyReaderKeysOf(request, scopeTx, actorId);
@@ -399,9 +439,13 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
       try {
         const row = await claim.getClaimCase(scopeTx.tx, pariwarId, claimCaseId);
         if (!row) throw new NotFoundError('Claim not found', 'claim.not_found');
-        const by = { paperId: ids.claimAppealPaperId((request.query as { paper_id: string }).paper_id), channel: 'staff' as const, actorId, actorDisplay: await actorDisplayOf(deps, actorId) };
-        const before = await claim.precheckAppealPaper(scopeTx.tx, { ...by, pariwarId, claim: row });
+        const paper = { paperId: ids.claimAppealPaperId((request.query as { paper_id: string }).paper_id), channel: 'staff' as const, actorId };
+        const before = await claim.precheckAppealPaper(scopeTx.tx, { ...paper, pariwarId, claim: row });
         if (before !== null) return added(reply, before);
+        // The request's connection goes back BEFORE the name is read (from the pool) and the file (slowly): the row is written in a transaction of its own, and
+        // ⛔ one request holds two.
+        await closeScopeTx(scopeTx, true);
+        const by = { ...paper, actorDisplay: await actorDisplayOf(deps, actorId) };
         const result = await storePaper(request, pariwarId, claimCaseId, await readClaimPaperFile(request, refused), by);
         if (!result.replayed) audit(request, 'admin_appeal.family_paper_taken_in', actorId, pariwarId, claimCaseId, { paper_id: by.paperId });
         return added(reply, result);
@@ -419,17 +463,19 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
       const sentAt = claim.familyMarkOf(await claim.readFamilyMarks(scopeTx.tx, pariwarId, [claimCaseId], actorId), claimCaseId).familySentAt;
       const response: AppealFamilyResponse = { access, family_sent_at: sentAt?.toISOString() ?? null, statements: [], papers: [] };
       if (access === 'readable') {
-        const { statements, papers } = await claim.listAppealFamily(scopeTx.tx, pariwarId, claimCaseId);
-        for (const s of statements) {
-          response.statements.push({
-            statement_id: s.statementId,
-            text: await toReadable(request, 'appeal_family.words', () => decryptFindingField(s.familyWordsCiphertext, CLASS, pariwarId, enc)),
-            channel: s.channel,
-            recorded_by_display: s.recordedByDisplay,
-            recorded_at: s.recordedAt.toISOString(),
-          });
-        }
-        response.papers.push(...papers.map(paperView));
+        await lined(request, { actorId, pariwarId, claimCaseId }, { act: 'open' }, async () => {
+          const { statements, papers } = await claim.listAppealFamily(scopeTx.tx, pariwarId, claimCaseId);
+          for (const s of statements) {
+            response.statements.push({
+              statement_id: s.statementId,
+              text: await readSealed(request, 'appeal_family.words', pariwarId, s.familyWordsCiphertext),
+              channel: s.channel,
+              recorded_by_display: s.recordedByDisplay,
+              recorded_at: s.recordedAt.toISOString(),
+            });
+          }
+          response.papers.push(...papers.map(paperView));
+        });
       }
       void reply.header('cache-control', 'no-store');
       audit(request, 'admin_appeal.family_read', actorId, pariwarId, claimCaseId, { access });
@@ -439,17 +485,19 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
     /** GET …/family/papers/:paperId — ONE paper's short-lived link, asked for one at a time; each opening is its own line. */
     async getPaper(request: FastifyRequest, reply: FastifyReply): Promise<AppealFamilyPaperLinkResponse> {
       const { actorId, pariwarId, claimCaseId, paper } = await readerOf(request, 'open_paper');
-      const key = await keyOf(request, pariwarId, paper.objectKeyCiphertext);
-      const signedUrl = await storage(request, 'link', () => deps.claimDocumentStorage.signedReadUrl(key, PAPER_URL_TTL_SECONDS));
-      audit(request, 'admin_appeal.family_paper_read', actorId, pariwarId, claimCaseId, { paper_id: paper.paperId });
-      void reply.header('cache-control', 'no-store');
-      return { signed_url: signedUrl, content_type: paper.contentType, expires_in_seconds: PAPER_URL_TTL_SECONDS };
+      return lined(request, { actorId, pariwarId, claimCaseId }, { act: 'open_paper', paper_id: paper.paperId }, async () => {
+        const key = await keyOf(request, pariwarId, paper.objectKeyCiphertext);
+        const signedUrl = await storage(request, 'link', () => deps.claimDocumentStorage.signedReadUrl(key, PAPER_URL_TTL_SECONDS));
+        audit(request, 'admin_appeal.family_paper_read', actorId, pariwarId, claimCaseId, { paper_id: paper.paperId });
+        void reply.header('cache-control', 'no-store');
+        return { signed_url: signedUrl, content_type: paper.contentType, expires_in_seconds: PAPER_URL_TTL_SECONDS };
+      });
     },
 
     /** GET …/papers/:paperId/pages/:page — the server's own picture of one page: what the darkening box is drawn on (AC10). */
     async getPaperPage(request: FastifyRequest, reply: FastifyReply): Promise<AppealFamilyPaperPageResponse> {
       const { actorId, pariwarId, claimCaseId, paper } = await readerOf(request, 'open_page');
-      try {
+      return lined(request, { actorId, pariwarId, claimCaseId }, { act: 'open_page', paper_id: paper.paperId }, async () => {
         const { page } = request.params as { page: number };
         const drawn = await drawPaperPage(await bytesOf(request, pariwarId, paper.objectKeyCiphertext), paper.contentType, page);
         audit(request, 'admin_appeal.family_paper_read', actorId, pariwarId, claimCaseId, { paper_id: paper.paperId, page });
@@ -462,9 +510,7 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
           height: drawn.height,
           darkened_at: paper.darkenedAt?.toISOString() ?? null,
         };
-      } catch (err) {
-        return translate(err);
-      }
+      });
     },
 
     /**
@@ -473,7 +519,9 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
      * `boxes` tries again (S12).
      */
     async postDarken(request: FastifyRequest): Promise<AppealPaperDarkenResponse> {
-      const { actorId, pariwarId, claimCaseId, paper } = await readerOf(request, 'darken');
+      const { scopeTx, actorId, pariwarId, claimCaseId, paper } = await readerOf(request, 'darken');
+      // Read, then given back: the drawing takes seconds and the swap is a transaction of its own — ⛔ one request holds two connections.
+      await closeScopeTx(scopeTx, true);
       const { boxes, darkened_at: drawnOn } = request.body as AppealPaperDarkenRequest;
       const refuse = (reason: 'paper_changed' | 'original_waiting', detail: string) => new claim.AppealFamilyRefusedError(claimCaseId, reason, detail);
       const done = async (originalDeleted: boolean): Promise<AppealPaperDarkenResponse> => {

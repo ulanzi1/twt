@@ -14,7 +14,7 @@ import { ApiError } from '../../api/client.js';
 import { useAppealPaperReceivers, useAppealWordsByPhone } from '../../api/hooks.js';
 import { newUuid } from '../../api/new-uuid.js';
 import { appealFamilyEn } from '../appeal-family/i18n-en.js';
-import { familyErrorWords, isUnsure } from '../appeal-family/words.js';
+import { familyErrorWords, isUnsure, receiverNames } from '../appeal-family/words.js';
 import { CallerCode, ReadAloud } from './CallerCode.js';
 import { familyLine } from './i18n-en.js';
 
@@ -25,23 +25,28 @@ const upToLimit = (text: string): string => (appealWordsLength(text) <= APPEAL_W
 
 export function AppealWordsByPhone({ pariwarId, claimCaseId }: { pariwarId: string; claimCaseId: string }): ReactElement {
   const [box, setBox] = useState<string | null>(null);
+  // While the words are on their way the box stays: closed, what became of them would be lost, and they could be written down twice.
+  const [saving, setSaving] = useState(false);
   return (
     <div className="flex flex-col gap-2 rounded border p-2" data-testid={`helpline-words-${claimCaseId}`}>
       <button
         type="button"
-        className="self-start rounded border px-3 py-1"
+        className="self-start rounded border px-3 py-1 aria-disabled:opacity-50"
         aria-expanded={box !== null}
-        onClick={() => setBox((was) => (was === null ? newUuid() : null))}
+        aria-disabled={saving}
+        onClick={() => {
+          if (!saving) setBox((was) => (was === null ? newUuid() : null));
+        }}
         data-testid={`helpline-words-open-${claimCaseId}`}
       >
         {box === null ? t.open : t.close}
       </button>
-      {box !== null ? <Opened key={box} pariwarId={pariwarId} claimCaseId={claimCaseId} box={box} /> : null}
+      {box !== null ? <Opened key={box} pariwarId={pariwarId} claimCaseId={claimCaseId} box={box} saving={saving} onSaving={setSaving} /> : null}
     </div>
   );
 }
 
-function Opened({ pariwarId, claimCaseId, box }: { pariwarId: string; claimCaseId: string; box: string }): ReactElement {
+function Opened({ pariwarId, claimCaseId, box, saving, onSaving }: { pariwarId: string; claimCaseId: string; box: string; saving: boolean; onSaving: (saving: boolean) => void }): ReactElement {
   const id = useId();
   const who = useAppealPaperReceivers(pariwarId, claimCaseId, box, true);
   const calls = useAppealWordsByPhone(pariwarId, claimCaseId);
@@ -65,7 +70,9 @@ function Opened({ pariwarId, claimCaseId, box }: { pariwarId: string; claimCaseI
   async function save(code: string): Promise<boolean> {
     const words = text.trim();
     if (pressed.current?.text !== words) pressed.current = { id: newUuid(), text: words };
-    const { verified } = await calls.save({ statement_id: pressed.current.id, text: words, code });
+    // ⛔ Typed into while it is on its way: what was added would be cleared, unsent, under "Saved."
+    onSaving(true);
+    const { verified } = await calls.save({ statement_id: pressed.current.id, text: words, code }).finally(() => onSaving(false));
     if (verified && alive.current) {
       pressed.current = null;
       setText('');
@@ -89,6 +96,7 @@ function Opened({ pariwarId, claimCaseId, box }: { pariwarId: string; claimCaseI
           rows={6}
           dir="auto"
           autoComplete="off"
+          readOnly={saving}
           aria-describedby={`${id}-how ${id}-limit`}
           value={text}
           onChange={(e) => {
@@ -121,6 +129,8 @@ function Opened({ pariwarId, claimCaseId, box }: { pariwarId: string; claimCaseI
           failed: (what, err) => {
             if (err instanceof ApiError && err.code === APPEAL_REVIEW_FINISHED) return appealFamilyEn.finished;
             if (err instanceof ApiError && err.code === APPEAL_FAMILY_FULL) return t.full;
+            // ⛔ "We could not check the code": the name is what is missing, and the operator would try for ever.
+            if (err instanceof ApiError && err.code === 'admin.display_name_missing') return appealFamilyEn.noDisplayName;
             return what === 'verify' && isUnsure(err) ? appealFamilyEn.unsure : null;
           },
         }}
@@ -130,14 +140,14 @@ function Opened({ pariwarId, claimCaseId, box }: { pariwarId: string; claimCaseI
           {t.empty}
         </p>
       ) : null}
-      <p ref={savedRef} tabIndex={-1} role="status" className="empty:hidden" data-testid={`helpline-words-saved-${claimCaseId}`}>
+      <p ref={savedRef} tabIndex={-1} role="status" className="empty:sr-only" data-testid={`helpline-words-saved-${claimCaseId}`}>
         {saved ? appealFamilyEn.saved : ''}
       </p>
-      <p role="status" className="empty:hidden" data-testid={`helpline-words-papers-${claimCaseId}`}>
+      <p role="status" className="empty:sr-only" data-testid={`helpline-words-papers-${claimCaseId}`}>
         {who.data !== undefined
           ? who.data.names.length === 0
             ? appealFamilyEn.takeIn.nobody(who.data.can_send_in_app)
-            : t.papers(who.data.can_send_in_app, who.data.names.map((n) => n.display).join(', '), claimCaseId)
+            : t.papers(who.data.can_send_in_app, receiverNames(who.data.names), claimCaseId, who.data.names.some((n) => n.office === 'super_admin'))
           : who.isFetching
             ? appealFamilyEn.loading
             : ''}

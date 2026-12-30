@@ -4,21 +4,24 @@
 // · Drawn by <AppealStatusSection>, only where the server's `family` is ⛔ null: ⛔ before a review, ⛔ after it, ⛔ while a won review is only being looked at again.
 // · ONE thing per press, ONE press at a time (an in-flight ref — `disabled` lags a render). Its own state: a re-read of the card ⛔ empties a half-written text.
 // · ⭐ The id is made when a text is first SENT and kept until it is confirmed, so the same press after a lost answer is saved once; another text is another id.
-// · A press whose answer never came is an UNKNOWN outcome: the card is read again FIRST, and a later `last_sent_at` than before the press means it arrived. Else
-//   `appeal.add_failed`, and the text STAYS in the box. A review that ended meanwhile: the card is read again and shows the outcome, ⛔ an error line.
+// · A press whose answer never came is an UNKNOWN outcome: the SAME id (and file) goes ONCE more, and only the server's own answer says "received" — it answers with
+//   the first result if it arrived and saves it if it did not (code review, BigDev 2026-12-30). ⛔ Guessed from the card's date: that date is the last one READ, and
+//   words and papers share it, so it said "received" of words that never came, and cleared them. Else `appeal.add_failed`, and the text STAYS in the box.
+// · A review that ended meanwhile: the card is read again and shows the outcome, ⛔ an error line.
 // · ⛔ The words or the paper are ever shown back (DL5: a shared phone), ⛔ written to disk (`meta.persist: false`, `gcTime: 0`), ⛔ announced.
 
 import { useRef, useState } from 'react'
 
 import { useMutation } from '@tanstack/react-query'
 import { ApiError } from '@twt/api-client'
-import { APPEAL_WORDS_MAX_CHARS, type MemberAppealFamily, appealWordsLength, isMemorialTextBlank } from '@twt/contracts'
+import { APPEAL_PAPER_MAX_BYTES, APPEAL_WORDS_MAX_CHARS, type MemberAppealFamily, appealWordsLength, isMemorialTextBlank } from '@twt/contracts'
 import { useLocale } from '@twt/i18n/react'
 import { Button, Paragraph, Text, TextArea, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
 import { claimApi } from '../../lib/claim-api'
 import { useClaimT } from '../../lib/claim-i18n'
+import { dropRestored, fileToSend, holdFile } from '../../lib/held-file'
 import { newIdempotencyKey } from '../../lib/idempotency-key'
 import { type PaperPick, type PickedFile, usePaperPicker } from '../../lib/use-paper-picker'
 import { CALL_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
@@ -44,6 +47,8 @@ export interface AppealFamilySectionProps {
   reread: () => Promise<MemberAppealFamily | null | undefined>
 }
 
+const GATEWAY_GAVE_UP: readonly number[] = [408, 502, 503, 504]
+
 /** The server's own "no" about a file, else the general line. */
 function failureKey(err: unknown): OutcomeKey {
   if (err instanceof ApiError) {
@@ -61,6 +66,7 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
   const [busy, setBusy] = useState<Box | null>(null)
   const [outcome, setOutcome] = useState<{ box: Box; key: OutcomeKey } | null>(null)
   const inFlight = useRef(false)
+  const opening = useRef(false)
   /** The text last sent and its id, until it is confirmed. */
   const unconfirmed = useRef<{ text: string; id: string } | null>(null)
   /** …and the file. The same file picked again after a press that failed keeps its id; the camera makes another file every time. */
@@ -84,31 +90,37 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
     announce(t(key))
   }
 
+  /** The card again; a box that has just filled says so (the line that takes its place is ⛔ a live region). */
+  async function readAgain(box: Box): Promise<MemberAppealFamily | null | undefined> {
+    const fresh = await reread()
+    const open = (f: MemberAppealFamily): boolean => (box === 'words' ? f.may_send_words : f.may_send_paper)
+    // Queued: on iOS a second announcement would cut off "received".
+    if (fresh !== null && fresh !== undefined && open(family) && !open(fresh)) announce(t('appeal.add_full'), { queue: true })
+    return fresh
+  }
+
   /** One press, from its start to the one line it ends in. `send` rejects ⇒ what became of it is decided here. */
   async function press(box: Box, received: OutcomeKey, send: () => Promise<unknown>): Promise<boolean> {
     if (inFlight.current) return false
     inFlight.current = true
     setBusy(box)
     setOutcome(null)
-    const before = family.last_sent_at
     try {
-      await send()
+      try {
+        await send()
+      } catch (err) {
+        // An answer is the server's own "no". ⛔ A gateway that gave up (408, 502, 503, 504 with ⛔ code of ours): the request may still be running.
+        if (err instanceof ApiError && !(GATEWAY_GAVE_UP.includes(err.status) && err.code === `http.${err.status}`)) throw err
+        await send() // ⛔ no answer: the same id once more, and the server says what is so
+      }
       say(box, received)
-      await reread() // the date under the boxes, and whether there is room for more
+      await readAgain(box) // the date under the boxes, and whether there is room for more
       return true
     } catch (err) {
-      const fresh = await reread()
+      const fresh = await readAgain(box)
       if (fresh === null) return false // the review ended: the card itself says what came of it
-      const answered = err instanceof ApiError
-      if (!answered && fresh !== undefined && fresh.last_sent_at !== null && (before === null || fresh.last_sent_at > before)) {
-        say(box, received) // it had arrived
-        return true
-      }
-      // No room left: the box is gone after the re-read, and `appeal.add_full` stands in its place.
-      if (answered && err.code === 'appeal.family_full' && fresh !== undefined) {
-        announce(t('appeal.add_full'))
-        return false
-      }
+      // No room left: the box is gone after the re-read, and `appeal.add_full` stands in its place (`readAgain` has said it).
+      if (err instanceof ApiError && err.code === 'appeal.family_full' && fresh !== undefined) return false
       say(box, failureKey(err))
       return false
     } finally {
@@ -130,16 +142,36 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
   }
 
   const onPick = async (open: () => Promise<PaperPick>): Promise<void> => {
-    if (inFlight.current || picker.picking) return
-    const pick = await open()
+    // A ref: `picker.picking` is state, and lags a fast second tap, which would open a second picker and report it broken.
+    if (inFlight.current || opening.current) return
+    opening.current = true
+    const pick = await open().finally(() => {
+      opening.current = false
+    })
     if (pick.kind === 'denied') say('paper', 'document.permission_needed')
     if (pick.kind === 'failed') say('paper', 'appeal.add_failed')
     if (pick.kind !== 'picked') return
+    // ⛔ Ten megabytes sent to be refused, on a slow phone ending as "please try again", which could never help.
+    if (pick.size !== undefined && pick.size > APPEAL_PAPER_MAX_BYTES) return say('paper', 'appeal.paper_too_large')
     // The name alone is ⛔ the file: two scans can both be "scan.pdf".
     const same = pick.size === undefined ? null : `${pick.file.name}|${pick.file.type}|${pick.size}`
     const id = same !== null && unconfirmedFile.current?.file === same ? unconfirmedFile.current.id : newIdempotencyKey()
     unconfirmedFile.current = same === null ? null : { file: same, id }
-    if (await press('paper', 'appeal.paper_received', () => paper.mutateAsync({ id, file: pick.file }))) unconfirmedFile.current = null
+    // ⭐ The bytes wait in memory: a nearly full phone empties the app's cache by itself, the picked copy with it, and the second send then failed ON THE
+    // PHONE and never left it (seen on the emulator; 7.19's `held-file.ts`).
+    let held: Promise<Uint8Array | null> | undefined
+    const sendPaper = async (): Promise<unknown> => {
+      held ??= holdFile(pick.file.uri, APPEAL_PAPER_MAX_BYTES)
+      const at = fileToSend(pick.file.uri, await held, 'appeal-paper-to-send')
+      if (at === null) throw new Error('the picked file is gone')
+      announce(t('document.uploading')) // up to two minutes: heard, ⛔ only seen
+      try {
+        return await paper.mutateAsync({ id, file: { ...pick.file, uri: at.uri } })
+      } finally {
+        if (at.restored) dropRestored(at.uri) // ⛔ a copy left on a shared phone
+      }
+    }
+    if (await press('paper', 'appeal.paper_received', sendPaper)) unconfirmedFile.current = null
   }
 
   const line = (box: Box): React.ReactElement | null =>
@@ -163,6 +195,7 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
       </Text>
     </Button>
   )
+  // The line stands in a full box's PLACE; with both full it is said once.
   const full = <Paragraph testID="appeal-add-full">{t('appeal.add_full')}</Paragraph>
   const waiting = busy !== null || picker.picking
 
@@ -177,6 +210,8 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
             value={text}
             onChangeText={(v: string) => setText(appealWordsLength(v) > APPEAL_WORDS_MAX_CHARS ? Array.from(v).slice(0, APPEAL_WORDS_MAX_CHARS).join('') : v)}
             disabled={busy === 'words'}
+            // The phone's own limit: it refuses the typing, ⛔ cuts the END of a full text to let a letter in the middle.
+            maxLength={APPEAL_WORDS_MAX_CHARS}
             numberOfLines={5}
             testID="appeal-words-input"
           />
@@ -185,7 +220,9 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
           </Paragraph>
           {button('appeal-words-send', t('appeal.words_send'), blank || waiting, () => void onSendWords())}
         </YStack>
-      ) : null}
+      ) : (
+        full
+      )}
       {line('words')}
 
       {family.may_send_paper ? (
@@ -195,10 +232,11 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
           {button('appeal-paper-file', t('document.pick_file'), waiting, () => void onPick(picker.pickFile))}
           {busy === 'paper' ? <Paragraph testID="appeal-paper-uploading">{t('document.uploading')}</Paragraph> : null}
         </YStack>
+      ) : family.may_send_words ? (
+        full
       ) : null}
       {line('paper')}
 
-      {family.may_send_words && family.may_send_paper ? null : full}
       {family.last_sent_at === null ? null : (
         <Paragraph opacity={0.7} testID="appeal-last-sent">
           {t('appeal.last_sent', { date: formatWithdrawalDate(family.last_sent_at, locale) })}

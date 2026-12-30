@@ -433,6 +433,34 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
       expect(errCode(await code(await h.staff(fresh, ['helpline_operator']), fresh))).toBe('appeal.no_journey');
     });
 
+    it('the helpline’s ten are used ⇒ ⛔ a text is sent for words that cannot be saved', async () => {
+      const { w, op } = await reviewed();
+      await code(op, w);
+      expect((await save(op, w, last())).statusCode).toBe(201);
+      await h.td.pool.query(
+        `INSERT INTO claim_appeal_statements (statement_id, appeal_id, claim_case_id, pariwar_id, deceased_member_id, family_words_ciphertext, channel, recorded_by_actor_id, recorded_by_display)
+         SELECT gen_random_uuid(), appeal_id, claim_case_id, pariwar_id, deceased_member_id, family_words_ciphertext, channel, recorded_by_actor_id, recorded_by_display
+           FROM claim_appeal_statements, generate_series(1, 9) WHERE claim_case_id = $1`,
+        [w.claimCaseId],
+      );
+      const sent = h.td.stepUpDelivery.deliveries.length;
+      expect(errCode(await code(op, w))).toBe('appeal.family_full');
+      expect(h.td.stepUpDelivery.deliveries).toHaveLength(sent);
+    });
+
+    it('a claimant raised or found to have taken part is nobody: ⛔ a code, and the code sent before saves ⛔ words', async () => {
+      const w = await h.world(2);
+      const people = { op: await h.staff(w, ['helpline_operator']), da: await h.staff(w, ['district_admin']), trustee: await h.staff(w, ['trustee_panel']) };
+      await saved(l.deny(people.da, w, 'concealment_flag_uphold'));
+      await saved(l.appeal(people.op, w));
+      expect((await code(people.op, w)).json()).toMatchObject({ sent: true });
+      const sentCode = last();
+      await h.foundAndUpheld({ ...w, claimCaseId: await h.anotherClaim(w) }, people, 1);
+      expect((await save(people.op, w, sentCode)).json()).toEqual({ verified: false });
+      expect((await code(people.op, w)).json()).toEqual({ sent: false, mobile_masked: null });
+      expect(await rows(w)).toEqual([]);
+    });
+
     it('a refusal on suspicion, whose review is asked for ONLY through the helpline, works like any other', async () => {
       const w = await h.world(1);
       const [da, op] = [await h.staff(w, ['district_admin']), await h.staff(w, ['helpline_operator'])];
@@ -558,6 +586,113 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
       expect([res.statusCode, errCode(res)]).toEqual([409, 'appeal.paper_not_drawable']);
     }
     expect(storedFor(w)).toHaveLength(2);
+    expect(h.audits('admin_appeal.family_rejected', w).map((e) => [(e.context as Json).act, (e.context as Json).reason]).slice(-2)).toEqual([['open_page', 'not_drawable'], ['darken', 'not_drawable']]);
+  });
+
+  it('⛔ one request holds two connections: nothing is checked out while a staff paper or a darkened copy is stored', async () => {
+    const { w, da2 } = await reviewed();
+    const held: number[] = [];
+    h.td.claimDocumentStorage.put = async (...a) => {
+      held.push(h.deps.pool.totalCount - h.deps.pool.idleCount);
+      return realPut.apply(h.td.claimDocumentStorage, a);
+    };
+    const id = randomUUID();
+    await saved(staffPaper(da2, w, jpeg, 'image/jpeg', id));
+    expect((await h.post(da2, url(w, `/papers/${id}/darken`), { boxes: [{ page: 1, x: 0, y: 0, w: 0.5, h: 0.5 }], darkened_at: null })).statusCode).toBe(200);
+    expect(held).toEqual([0, 0]);
+  });
+
+  it('a phone photo that says it stands on its side is turned before its hidden data goes', async () => {
+    const { w, da2 } = await reviewed();
+    const sideways = new Uint8Array(await sharp({ create: { width: 200, height: 100, channels: 3, background: '#ff8800' } }).withMetadata({ orientation: 6 }).jpeg().toBuffer());
+    await saved(staffPaper(da2, w, sideways));
+    const [, file] = storedFor(w)[0]!;
+    const meta = await sharp(file.bytes).metadata();
+    expect([meta.width, meta.height, meta.orientation, meta.exif]).toEqual([100, 200, undefined, undefined]);
+  });
+
+  it('a photo of more pixels than we take says it is TOO LARGE, ⛔ that it could not be opened', async () => {
+    const { w, da2 } = await reviewed();
+    const huge = Buffer.from(jpeg);
+    // The frame header (SOF0): its height and width, two bytes each, after the marker, the length and the precision.
+    const sof = huge.indexOf(Buffer.from([0xff, 0xc0]));
+    huge.writeUInt16BE(9000, sof + 5);
+    huge.writeUInt16BE(9000, sof + 7);
+    for (const res of [await memberPaper(w, new Uint8Array(huge)), await staffPaper(da2, w, new Uint8Array(huge))]) expect([res.statusCode, errCode(res)]).toEqual([413, 'appeal.paper_too_large']);
+    expect(storedFor(w)).toEqual([]);
+  });
+
+  it('a photo with a flaw in it is still turned upright', async () => {
+    const { w, da2 } = await reviewed();
+    const raw = Buffer.alloc(300 * 200 * 3);
+    for (let i = 0; i < raw.length; i += 1) raw[i] = (i * 2654435761) % 251;
+    const whole = await sharp(raw, { raw: { width: 300, height: 200, channels: 3 } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    const scan = whole.indexOf(Buffer.from([0xff, 0xda]));
+    const flawed = new Uint8Array(Buffer.concat([whole.subarray(0, scan + Math.floor((whole.length - scan) / 2)), Buffer.from([0xff, 0xd9])]));
+    await saved(staffPaper(da2, w, flawed));
+    const [, file] = storedFor(w)[0]!;
+    const meta = await sharp(file.bytes).metadata();
+    expect([meta.width, meta.height, meta.orientation]).toEqual([200, 300, undefined]);
+  });
+
+  it('AC10 — a file that is GONE from storage says so on its page and at darkening, ⛔ "try again"', async () => {
+    const { w, da2 } = await reviewed();
+    const id = randomUUID();
+    await saved(memberPaper(w, jpeg, 'image/jpeg', id));
+    h.td.claimDocumentStorage.store.delete(storedFor(w)[0]![0]);
+    for (const res of [await h.get(da2, url(w, `/papers/${id}/pages/1`)), await h.post(da2, url(w, `/papers/${id}/darken`), { boxes: [{ page: 1, x: 0, y: 0, w: 0.5, h: 0.5 }], darkened_at: null })]) {
+      expect([res.statusCode, errCode(res)]).toEqual([409, 'appeal.paper_unavailable']);
+    }
+  });
+
+  it('AC11 — an outage of the key service is "try again", ⛔ "can no longer be opened" (which would count as opened); a value the service rejects is unreadable', async () => {
+    const { w, da2 } = await reviewed();
+    await saved(words(w));
+    const id = randomUUID();
+    await saved(memberPaper(w, jpeg, 'image/jpeg', id));
+    const kms = h.deps.encryption.kms;
+    const real = kms.decryptDek.bind(kms);
+    const failWith = (code: number | string | undefined) => {
+      kms.decryptDek = (dek, ref, aad) => (Buffer.from(aad).includes('claim_appeal_family') ? Promise.reject(Object.assign(new Error('ZZ-KMS'), code === undefined ? {} : { code })) : real(dek, ref, aad));
+    };
+    try {
+      for (const outage of [14, 'ECONNRESET', undefined]) { // UNAVAILABLE, a network code, and a failure with no code at all
+        failWith(outage);
+        for (const res of [await h.get(da2, url(w)), await h.get(da2, url(w, `/papers/${id}`))]) expect([res.statusCode, errCode(res)], String(outage)).toEqual([503, 'appeal.family_unavailable']);
+      }
+      expect(h.audits('admin_appeal.family_rejected', w).filter((e) => (e.context as Json).act === 'open')).toHaveLength(3); // AC13 — the list's refusal has its line
+      failWith(3); // this envelope
+      expect((await family(da2, w)).statements[0]!.text).toEqual({ state: 'unreadable' });
+      expect(errCode(await h.get(da2, url(w, `/papers/${id}`)))).toBe('appeal.paper_unavailable');
+    } finally {
+      kms.decryptDek = real;
+    }
+  });
+
+  it('AC13 — a refusal has its line: a paper that is not there, and the code and the names asked for after the review ended', async () => {
+    const { w, da2, op } = await reviewed();
+    const reasons = () => h.audits('admin_appeal.family_rejected', w).map((e) => [(e.context as Json).act, (e.context as Json).reason]);
+    expect((await h.get(da2, url(w, `/papers/${randomUUID()}`))).statusCode).toBe(404);
+    await stage1(da2, w, 'reversed');
+    expect((await h.post(op, url(w, '/words/code'), { locale: 'hi' })).statusCode).toBe(409);
+    expect((await h.get(da2, url(w, '/receivers'))).statusCode).toBe(409);
+    expect(reasons()).toEqual([['open_paper', 'appeal.paper_not_found'], ['words_code', 'appeal.review_finished'], ['receivers', 'appeal.review_finished']]);
+  });
+
+  it('AC6 — the trustees’ waiting list too: whoever refused gets the same BYTES with something sent', async () => {
+    const w = await l.world({ joined: 740, grace: 100, lapse: 10 });
+    await l.clearLegalReview(w);
+    const { da, op, trustee } = await l.people(w);
+    const refuser = await h.staff(w, ['district_admin', 'trustee_panel']);
+    await l.recordCheck(da, w);
+    await saved(l.deny(refuser, w));
+    await saved(l.appeal(op, w));
+    const list = async (a: Staff) => (await h.get(a, `/api/v1/p/${w.pariwarId}/admin/claims/lapse-exceptions?list=waiting`)).body;
+    const before = await list(refuser);
+    expect(before).toContain(w.claimCaseId);
+    await saved(words(w));
+    expect(await list(refuser)).toBe(before);
+    expect((JSON.parse(await list(trustee)) as { waiting: Json[] }).waiting[0]!.family_sent_at).toEqual(expect.any(String));
   });
 
   // ── AC11 — a final no waits ─────────────────────────────────────────────────────────────────────────────────────────────────────────

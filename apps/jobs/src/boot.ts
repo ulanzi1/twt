@@ -109,6 +109,12 @@ import {
 } from './sms-delivery-silence.js';
 import { registerClaimOcrParityWorker } from './claim-ocr-parity.js';
 import {
+  APPEAL_PAPER_ORIGINAL_SWEEP_TZ,
+  DEFAULT_APPEAL_PAPER_ORIGINAL_SWEEP_CRON,
+  appealPaperSweepStorage,
+  registerAppealPaperOriginalSweepCron,
+} from './appeal-paper-original-sweep.js';
+import {
   DEFAULT_PEER_MESH_WINDOW_SECONDS,
   enqueueClaimPeerMeshSelect,
   registerClaimPeerMeshWorkers,
@@ -262,6 +268,7 @@ const SMS_DELIVERY_CORRELATOR_CRON = process.env['SMS_DELIVERY_CORRELATOR_CRON']
 const SMS_DELIVERY_PRUNE_CRON = process.env['SMS_DELIVERY_PRUNE_CRON'] ?? DEFAULT_SMS_DELIVERY_PRUNE_CRON;
 const STATEMENT_PASSWORD_SWEEP_CRON = process.env['STATEMENT_PASSWORD_SWEEP_CRON'] ?? DEFAULT_STATEMENT_PASSWORD_SWEEP_CRON;
 const IDENTITY_DOCUMENT_SWEEP_CRON = process.env['IDENTITY_DOCUMENT_SWEEP_CRON'] ?? DEFAULT_IDENTITY_DOCUMENT_SWEEP_CRON;
+const APPEAL_PAPER_ORIGINAL_SWEEP_CRON = process.env['APPEAL_PAPER_ORIGINAL_SWEEP_CRON'] ?? DEFAULT_APPEAL_PAPER_ORIGINAL_SWEEP_CRON;
 const SMS_DELIVERY_SILENCE_CRON = process.env['SMS_DELIVERY_SILENCE_CRON'] ?? DEFAULT_SMS_DELIVERY_SILENCE_CRON;
 // Validity-cache GC sweep (Story 4.8, Task 4). Every 15 min by default (IST). Storage hygiene ONLY.
 const VALIDITY_CACHE_GC_CRON = process.env['VALIDITY_CACHE_GC_CRON'] ?? '*/15 * * * *';
@@ -740,6 +747,18 @@ async function main(): Promise<void> {
             : {}),
         })
       : createLocalFsClaimDocumentStorage();
+
+    // ── The retry of a darkened appeal paper's first file (Story 6.43, DL14) ──
+    // A production process with no bucket refuses to delete, so a row is ⛔ recorded as gone from a disk the api never wrote (`appealPaperSweepStorage`).
+    if (!process.env['CLAIM_DOCUMENT_BUCKET']?.trim() && process.env['NODE_ENV']?.trim().toLowerCase() === 'production') {
+      logger.error('boot: CLAIM_DOCUMENT_BUCKET is NOT set in production — a darkened paper’s first copy, with the full number, cannot be deleted by the retry until it is set');
+    }
+    await registerAppealPaperOriginalSweepCron(
+      boss,
+      { pool, storage: appealPaperSweepStorage(process.env, claimDocumentStorage), encryption: jobsEncryption },
+      { cron: APPEAL_PAPER_ORIGINAL_SWEEP_CRON, tz: APPEAL_PAPER_ORIGINAL_SWEEP_TZ },
+    );
+
     // ── Human shepherd assignment (Story 6.12, Task 4) — Class B (request-triggered) ──
     // Register BEFORE the peer-mesh workers so the SHEPHERD_ASSIGN queue exists when the SELECT worker's
     // injected callback enqueues onto it. Assigns the least-loaded contactable in-scope district_admin;

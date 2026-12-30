@@ -286,6 +286,9 @@ function CaseActs({ pariwarId, c, stale, seen, onDone, onError, onUnread }: { pa
   const holds = useRef(0);
   const generations = useHoldGenerations();
   const heldRef = useRef<HTMLDivElement>(null);
+  // ⭐ What was opened is read AT SEND TIME: a final "no" held for a code goes out after the decider may have opened more.
+  const seenRef = useRef(seen);
+  seenRef.current = seen;
   const actsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // The pressed button is disabled while a code is waited for: focus goes to what asks for it.
@@ -357,7 +360,14 @@ function CaseActs({ pariwarId, c, stale, seen, onDone, onError, onUnread }: { pa
           sending={final.isPending}
           held={pending?.owner === 'final'}
           onEdit={edited('final')}
-          onSubmit={(b) => run(final, b.decision === 'upheld' && seen !== null ? { ...b, family_seen: seen } : b, (r) => (r.reversed ? reversedWords(r.claim_state) : t.notice.stands), 'final')}
+          onSubmit={(b) =>
+            run(
+              { mutate: (body: typeof b, opts: Parameters<typeof final.mutate>[1]) => final.mutate(body.decision === 'upheld' && seenRef.current !== null ? { ...body, family_seen: seenRef.current } : body, opts) },
+              b,
+              (r: Parameters<NonNullable<NonNullable<Parameters<typeof final.mutate>[1]>['onSuccess']>>[0]) => (r.reversed ? reversedWords(r.claim_state) : t.notice.stands),
+              'final',
+            )
+          }
         />
       ) : null}
       {pending !== null ? (

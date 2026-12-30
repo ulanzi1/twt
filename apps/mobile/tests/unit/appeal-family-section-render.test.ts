@@ -26,6 +26,9 @@ const mock = vi.hoisted(() => ({
   permission: vi.fn(),
   camera: vi.fn(),
   files: vi.fn(),
+  holdFile: vi.fn(),
+  fileToSend: vi.fn(),
+  dropRestored: vi.fn(),
   focus: new Set<() => void>(),
   callTimeoutMs: 60,
   uploadTimeoutMs: 60,
@@ -50,8 +53,8 @@ vi.mock('tamagui', async () => {
     Text: ({ children }: P) => createElement('span', null, children),
     Paragraph: ({ children, testID }: P) => createElement('p', { 'data-testid': testID }, children),
     H2: container, H4: container, XStack: container, YStack: container, Spinner: () => null,
-    TextArea: (p: { value?: string; onChangeText?: (v: string) => void; disabled?: boolean; testID?: string; accessibilityLabel?: string }) =>
-      createElement('textarea', { value: p.value, disabled: p.disabled, 'data-testid': p.testID, 'aria-label': p.accessibilityLabel, onChange: (e: { target: { value: string } }) => p.onChangeText?.(e.target.value) }),
+    TextArea: (p: { value?: string; onChangeText?: (v: string) => void; disabled?: boolean; testID?: string; accessibilityLabel?: string; maxLength?: number }) =>
+      createElement('textarea', { value: p.value, disabled: p.disabled, maxLength: p.maxLength, 'data-testid': p.testID, 'aria-label': p.accessibilityLabel, onChange: (e: { target: { value: string } }) => p.onChangeText?.(e.target.value) }),
     Button: (p: { children?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string; accessibilityLabel?: string; accessibilityState?: { disabled?: boolean } }) =>
       createElement('button', { onClick: p.onPress, 'data-testid': p.testID, 'aria-label': p.accessibilityLabel, 'aria-disabled': String(p.accessibilityState?.disabled), 'data-disabled': String(p.disabled) }, p.children),
   }
@@ -94,7 +97,12 @@ vi.mock('../../components/claim/ShepherdContactCard', () => ({ ShepherdContactCa
 vi.mock('../../lib/filed-claim', () => ({ getFiledClaimCaseId: vi.fn(), setFiledClaimCaseId: vi.fn(), cacheShepherd: vi.fn(), clearCachedShepherd: vi.fn(), loadCachedShepherd: () => null }))
 vi.mock('../../lib/use-death-certificate-status', () => ({ useDeathCertificateStatus: () => ({ notice: null, refetch: vi.fn() }) }))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: { memberId: 'm-1', pariwarId: 'p-1' }, isLoading: false }) }))
-vi.mock('../../lib/announce', () => ({ announce: (text: string) => mock.announce(text) }))
+vi.mock('../../lib/held-file', () => ({
+  holdFile: (...a: unknown[]) => mock.holdFile(...a),
+  fileToSend: (...a: unknown[]) => mock.fileToSend(...a),
+  dropRestored: (...a: unknown[]) => mock.dropRestored(...a),
+}))
+vi.mock('../../lib/announce', () => ({ announce: (...said: unknown[]) => mock.announce(...said) }))
 vi.mock('../../lib/with-timeout', async (importActual) => ({
   ...(await importActual<typeof import('../../lib/with-timeout')>()),
   get CALL_TIMEOUT_MS() { return mock.callTimeoutMs },
@@ -134,7 +142,9 @@ beforeEach(() => {
   mock.locale = 'en'
   mock.callTimeoutMs = 60
   mock.uploadTimeoutMs = 60
-  for (const f of [mock.getAppealStatus, mock.initiateAppeal, mock.sendWords, mock.sendPaper, mock.announce, mock.permission, mock.camera, mock.files]) f.mockReset()
+  for (const f of [mock.getAppealStatus, mock.initiateAppeal, mock.sendWords, mock.sendPaper, mock.announce, mock.permission, mock.camera, mock.files, mock.holdFile, mock.fileToSend, mock.dropRestored]) f.mockReset()
+  mock.holdFile.mockResolvedValue(new Uint8Array([1, 2, 3]))
+  mock.fileToSend.mockImplementation((uri: string) => ({ uri, restored: false }))
   mock.sendWords.mockResolvedValue(SAVED)
   mock.sendPaper.mockResolvedValue(SAVED)
   mock.permission.mockResolvedValue({ granted: true })
@@ -189,6 +199,17 @@ describe('AC1 — when the two boxes stand', () => {
     expect(screen.queryByTestId('appeal-words-input')).toBeNull()
     expect(screen.getByTestId('appeal-add-full').textContent).toBe(claimT('appeal.add_full'))
     expect(screen.getByTestId('appeal-paper-photo')).toBeInTheDocument()
+    // In the full box's place: ABOVE the paper buttons, ⛔ under them as if they were full.
+    expect(screen.getByTestId('appeal-add-full').compareDocumentPosition(screen.getByTestId('appeal-send-paper')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('the tenth text sent: "received", and that no more can be taken here, both spoken', async () => {
+    await show()
+    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, may_send_words: false, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
+    type('why')
+    press('appeal-words-send')
+    await waitFor(() => expect(spoken()).toEqual([claimT('appeal.words_received'), claimT('appeal.add_full')]))
+    expect(mock.announce.mock.calls[1]![1]).toEqual({ queue: true }) // on iOS an unqueued one would cut off "received"
   })
 
   it('the first press on "Send" is a press, ⛔ only the end of typing', async () => {
@@ -234,33 +255,55 @@ describe('AC2 — the words', () => {
     await waitFor(() => expect(screen.queryByTestId('appeal-words-outcome')?.textContent).toBe(claimT('appeal.add_failed')))
     expect(box().value).toBe('why')
     expect(spoken()).toEqual([claimT('appeal.add_failed')])
-    mock.sendWords.mockRejectedValueOnce(new Error('offline'))
+    mock.sendWords.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
     press('appeal-words-send')
     await waitFor(() => expect(spoken()).toHaveLength(2))
     type('why, and more')
     press('appeal-words-send')
     await waitFor(() => expect(box().value).toBe(''))
     const ids = mock.sendWords.mock.calls.map(([, v]) => v.statement_id)
-    expect(ids[1]).toBe(ids[0])
-    expect(ids[2]).not.toBe(ids[0])
+    expect(ids).toHaveLength(4) // the server's "no" once; no answer twice; the other text once
+    expect([ids[1], ids[2]]).toEqual([ids[0], ids[0]])
+    expect(ids[3]).not.toBe(ids[0])
     type('why, and more') // confirmed: written again, it is another one
     press('appeal-words-send')
-    await waitFor(() => expect(mock.sendWords).toHaveBeenCalledTimes(4))
-    expect(mock.sendWords.mock.calls[3]![1].statement_id).not.toBe(ids[2])
+    await waitFor(() => expect(mock.sendWords).toHaveBeenCalledTimes(5))
+    expect(mock.sendWords.mock.calls[4]![1].statement_id).not.toBe(ids[3])
   })
 
-  it.each([
-    ['a later date ⇒ it had arrived', '2026-12-30T11:00:00.000Z', 'appeal.words_received', ''],
-    ['the same date ⇒ it had not', '2026-12-30T10:00:00.000Z', 'appeal.add_failed', 'why'],
-  ])('⭐ an answer that never came: the card is read again first — %s', async (_, fresh, line, left) => {
-    await show(status({ family: { ...FREE, last_sent_at: '2026-12-30T10:00:00.000Z' } }))
-    mock.sendWords.mockReturnValue(new Promise(() => undefined))
-    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: fresh } }))
+  it('⭐ an answer that never came: the SAME text and id go once more, and the server’s answer says "received"', async () => {
+    await show()
+    mock.sendWords.mockReturnValueOnce(new Promise(() => undefined)).mockResolvedValue({ ...SAVED, replayed: true })
     type('why')
     press('appeal-words-send')
-    await waitFor(() => expect(screen.queryByTestId('appeal-words-outcome')?.textContent).toBe(claimT(line)))
-    await waitFor(() => expect(box().value).toBe(left))
-    expect(spoken()).toEqual([claimT(line)])
+    await waitFor(() => expect(screen.queryByTestId('appeal-words-outcome')?.textContent).toBe(claimT('appeal.words_received')))
+    await waitFor(() => expect(box().value).toBe(''))
+    const sent = mock.sendWords.mock.calls.map(([, v]) => v)
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toEqual(sent[0])
+    expect(spoken()).toEqual([claimT('appeal.words_received')])
+  })
+
+  it('⭐ no answer twice ⇒ ⛔ "received", whatever date the card then shows (words or a paper that arrived earlier), and the text stays', async () => {
+    await show(status({ family: { ...FREE, last_sent_at: '2026-12-30T10:00:00.000Z' } }))
+    mock.sendWords.mockReturnValue(new Promise(() => undefined))
+    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
+    type('why')
+    press('appeal-words-send')
+    await waitFor(() => expect(screen.queryByTestId('appeal-words-outcome')?.textContent).toBe(claimT('appeal.add_failed')))
+    expect(box().value).toBe('why')
+    expect(mock.sendWords).toHaveBeenCalledTimes(2)
+    expect(spoken()).toEqual([claimT('appeal.add_failed')])
+  })
+
+  it.each([408, 502, 503, 504])('a gateway that gave up (%i, ⛔ a code of ours) is ⛔ an answer: the same id once more', async (status) => {
+    await show()
+    mock.sendWords.mockRejectedValueOnce(new ApiError(status, `http.${status}`, 'gateway'))
+    type('why')
+    press('appeal-words-send')
+    await waitFor(() => expect(box().value).toBe(''))
+    expect(mock.sendWords).toHaveBeenCalledTimes(2)
+    expect(mock.sendWords.mock.calls[1]![1]).toEqual(mock.sendWords.mock.calls[0]![1])
   })
 
   it('the server’s own "no" is ⛔ taken for an arrival, whatever date the card then shows', async () => {
@@ -271,6 +314,7 @@ describe('AC2 — the words', () => {
     press('appeal-words-send')
     await waitFor(() => expect(spoken()).toEqual([claimT('appeal.add_failed')]))
     expect(box().value).toBe('why')
+    expect(mock.sendWords).toHaveBeenCalledTimes(1) // an answer is ⛔ sent again
   })
 
   it('a review that ended meanwhile: the card shows the outcome, ⛔ an error line', async () => {
@@ -281,7 +325,7 @@ describe('AC2 — the words', () => {
     press('appeal-words-send')
     await waitFor(() => expect(screen.queryByTestId('appeal-reversed')).not.toBeNull())
     expect(screen.queryByTestId('appeal-family')).toBeNull()
-    expect(spoken()).toEqual([])
+    expect(spoken()).toEqual([screen.getByTestId('appeal-reversed').textContent])
   })
 
   it('the limit reached meanwhile: the line that says to call, spoken once', async () => {
@@ -307,6 +351,8 @@ describe('AC2 — the words', () => {
     await show()
     type('क'.repeat(APPEAL_WORDS_MAX_CHARS + 5))
     expect(box().value).toBe('क'.repeat(APPEAL_WORDS_MAX_CHARS))
+    // The phone's own limit, so a letter typed in the MIDDLE of a full box is refused instead of its last one being cut.
+    expect(box()).toHaveAttribute('maxlength', String(APPEAL_WORDS_MAX_CHARS))
   })
 })
 
@@ -323,7 +369,7 @@ describe('AC2 — the paper', () => {
     await act(async () => answer.settle(SAVED))
     await waitFor(() => expect(screen.queryByTestId('appeal-paper-outcome')?.textContent).toBe(claimT('appeal.paper_received')))
     expect(mock.sendPaper).toHaveBeenCalledTimes(1)
-    expect(spoken()).toEqual([claimT('appeal.paper_received')])
+    expect(spoken()).toEqual([claimT('document.uploading'), claimT('appeal.paper_received')])
   })
 
   it.each([
@@ -335,28 +381,90 @@ describe('AC2 — the paper', () => {
     mock.sendPaper.mockRejectedValue(err)
     press('appeal-paper-file')
     await waitFor(() => expect(screen.queryByTestId('appeal-paper-outcome')?.textContent).toBe(claimT(line)))
-    expect(spoken()).toEqual([claimT(line)])
+    expect(spoken()).toEqual([claimT('document.uploading'), claimT(line)])
   })
 
-  it('an upload that ran out of time, and was saved; and one that was not — the same file picked again keeps its id, another file does ⛔', async () => {
+  const outcome = () => screen.queryByTestId('appeal-paper-outcome')?.textContent
+
+  it('⭐ a photo whose answer never came goes once more, the SAME file and id (a new photo would be a second paper)', async () => {
     await show()
     mock.sendPaper.mockReturnValueOnce(new Promise(() => undefined))
-    press('appeal-paper-file')
-    await waitFor(() => expect(spoken()).toEqual([claimT('appeal.add_failed')]))
+    press('appeal-paper-photo')
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.paper_received')))
+    expect(mock.camera).toHaveBeenCalledTimes(1)
+    const sent = mock.sendPaper.mock.calls.map(([, id]) => id)
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toBe(sent[0])
+  })
+
+  it('⭐ the picked copy emptied by the phone before the second send: the held bytes are written back, sent, and deleted again', async () => {
+    await show()
+    const HELD = new Uint8Array([9, 9])
+    mock.holdFile.mockResolvedValue(HELD)
+    mock.fileToSend.mockImplementationOnce((uri: string) => ({ uri, restored: false })).mockReturnValueOnce({ uri: 'file://cache/appeal-paper-to-send', restored: true })
     mock.sendPaper.mockReturnValueOnce(new Promise(() => undefined))
-    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
+    // jsdom's FormData turns the phone's { uri, name, type } into a string: watch what is put in.
+    const appended = vi.spyOn(FormData.prototype, 'append')
     press('appeal-paper-file')
-    await waitFor(() => expect(spoken()).toEqual([claimT('appeal.add_failed'), claimT('appeal.paper_received')]))
-    mock.sendPaper.mockRejectedValueOnce(new Error('offline'))
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.paper_received')))
+    expect(appended.mock.calls.map(([, file]) => (file as unknown as { uri: string }).uri)).toEqual(['file://doc', 'file://cache/appeal-paper-to-send'])
+    appended.mockRestore()
+    expect(mock.holdFile).toHaveBeenCalledTimes(1) // read once, while the copy is surely there
+    expect(mock.fileToSend.mock.calls.map(([, held, name]) => [held, name])).toEqual([[HELD, 'appeal-paper-to-send'], [HELD, 'appeal-paper-to-send']])
+    expect(mock.sendPaper).toHaveBeenCalledTimes(2)
+    expect(mock.dropRestored.mock.calls).toEqual([['file://cache/appeal-paper-to-send']])
+  })
+
+  it('the copy gone and no room to write it back: it did not go through, and nothing is sent as if it had', async () => {
+    await show()
+    mock.fileToSend.mockReturnValue(null)
     press('appeal-paper-file')
-    await waitFor(() => expect(mock.sendPaper).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.add_failed')))
+    expect(mock.sendPaper).not.toHaveBeenCalled()
+  })
+
+  it('no answer twice ⇒ it did not go through; the same file picked again keeps its id, another file does ⛔', async () => {
+    await show()
+    mock.sendPaper.mockReturnValueOnce(new Promise(() => undefined)).mockReturnValueOnce(new Promise(() => undefined))
+    press('appeal-paper-file')
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.add_failed')))
+    press('appeal-paper-file')
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.paper_received')))
     await waitFor(() => expect(off('appeal-paper-file')).toBe('false'))
     mock.files.mockResolvedValue({ canceled: false, assets: [{ uri: 'file://doc2', name: 'scan.pdf', mimeType: 'application/pdf', size: 99 }] })
     press('appeal-paper-file')
     await waitFor(() => expect(mock.sendPaper).toHaveBeenCalledTimes(4))
     const ids = mock.sendPaper.mock.calls.map(([, id]) => id)
-    expect(ids[1]).toBe(ids[0])
-    expect(new Set(ids).size).toBe(3)
+    expect([ids[1], ids[2]]).toEqual([ids[0], ids[0]])
+    expect(ids[3]).not.toBe(ids[0])
+  })
+
+  it('a chosen file over the limit is ⛔ sent: it says so at once', async () => {
+    await show()
+    mock.files.mockResolvedValue({ canceled: false, assets: [{ uri: 'file://big', name: 'big.pdf', mimeType: 'application/pdf', size: 10 * 1024 * 1024 + 1 }] })
+    press('appeal-paper-file')
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.paper_too_large')))
+    expect(mock.sendPaper).not.toHaveBeenCalled()
+  })
+
+  it('a camera photo is judged by the server, ⛔ by the size the phone states (on Android that is the original’s, ⛔ the sent copy’s)', async () => {
+    await show()
+    mock.camera.mockResolvedValue({ canceled: false, assets: [{ uri: 'file://p.jpg', fileName: 'p.jpg', mimeType: 'image/jpeg', fileSize: 10 * 1024 * 1024 + 1 }] })
+    press('appeal-paper-photo')
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.paper_received')))
+    expect(mock.sendPaper).toHaveBeenCalledTimes(1)
+  })
+
+  it('two quick taps open ONE picker', async () => {
+    await show()
+    const answer = held<{ canceled: boolean; assets: null }>()
+    mock.files.mockReturnValue(answer.p)
+    act(() => {
+      fireEvent.click(screen.getByTestId('appeal-paper-file'))
+      fireEvent.click(screen.getByTestId('appeal-paper-file'))
+    })
+    await act(async () => answer.settle({ canceled: true, assets: null }))
+    expect(mock.files).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -383,4 +491,9 @@ it('⛔ the words or the file on disk: the two mutations are never kept', async 
   press('appeal-words-send')
   const { PEER_REQUEST_DEHYDRATE_OPTIONS } = await import('../../components/peer-request/peer-request-cache')
   expect(JSON.stringify(dehydrate(client, PEER_REQUEST_DEHYDRATE_OPTIONS))).not.toContain('ZZ-private')
+  // The provider writes only a PAUSED mutation that does not say `persist: false`: ask its own filter about this one as if it had paused.
+  const [mutation] = client.getMutationCache().getAll()
+  expect(JSON.stringify(mutation!.state.variables)).toContain('ZZ-private')
+  const paused = { state: { ...mutation!.state, isPaused: true }, options: mutation!.options }
+  expect(PEER_REQUEST_DEHYDRATE_OPTIONS.shouldDehydrateMutation!(paused as never)).toBe(false)
 })

@@ -7,9 +7,10 @@
 import { APPEAL_PAPER_MAX_BYTES, APPEAL_PAPER_MIME_TYPES, APPEAL_PAPER_NOT_READABLE, APPEAL_PAPER_TOO_LARGE } from '@twt/contracts';
 import type { schema } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
+import sharp from 'sharp';
 
 import { PayloadTooLargeError, UnsupportedMediaTypeError } from '../../http-errors.js';
-import { stripPhotoMetadata } from '../../lib/photo-metadata.js';
+import { MEMORIAL_PHOTO_MAX_PIXELS, stripPhotoMetadata } from '../../lib/photo-metadata.js';
 
 export interface ClaimPaperFile {
   readonly bytes: Uint8Array;
@@ -17,6 +18,27 @@ export interface ClaimPaperFile {
 }
 
 const PDF_START = Buffer.from('%PDF-', 'latin1');
+
+/**
+ * A phone writes which way up its photo stands in the hidden data, which is stripped: so the PIXELS are turned first, or the deciders see the paper on its side.
+ * `null` — nothing to turn, or it could ⛔ be turned within the limit (the stripped file is then kept as it came).
+ */
+async function turnedUpright(original: Buffer, mime: 'image/jpeg' | 'image/png'): Promise<Uint8Array | null> {
+  try {
+    // `error`, ⛔ `sharp`'s default `warning`: a photo with a flaw in it is still better upright than on its side. ⚠ Turned, the flaw is baked in as a grey
+    // patch (no viewer could read that part either), and the darkening can ⛔ see it any more.
+    const image = () => sharp(original, { failOn: 'error', limitInputPixels: MEMORIAL_PHOTO_MAX_PIXELS });
+    const { orientation } = await image().metadata();
+    if (orientation === undefined || orientation <= 1) return null;
+    for (const quality of [92, 80]) {
+      const turned = await (mime === 'image/png' ? image().rotate().png() : image().rotate().jpeg({ quality })).toBuffer(); // ⛔ metadata is written
+      if (turned.byteLength <= APPEAL_PAPER_MAX_BYTES) return new Uint8Array(turned);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * @param refused — called with a short reason before each refusal, so every one leaves its audit line.
@@ -52,7 +74,8 @@ export async function readClaimPaperFile(request: FastifyRequest, refused: (reas
     return { bytes: new Uint8Array(buffer), contentType: 'application/pdf' };
   }
   const photo = stripPhotoMetadata(new Uint8Array(buffer));
-  if (!photo.ok) throw notReadable(photo.problem);
+  // More pixels than we take is TOO LARGE, ⛔ a file we could not open: a phone's highest camera setting makes such a photo.
+  if (!photo.ok) throw photo.problem === 'photo_too_large' ? tooLarge() : notReadable(photo.problem);
   if (photo.mime !== data.mimetype) throw notReadable('not_what_it_says');
-  return { bytes: photo.bytes, contentType: photo.mime };
+  return { bytes: (await turnedUpright(buffer, photo.mime)) ?? photo.bytes, contentType: photo.mime };
 }

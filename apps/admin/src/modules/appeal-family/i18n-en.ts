@@ -66,8 +66,10 @@ export const appealFamilyEn = {
     open: 'Take in a paper from the family',
     how: 'Take a photo or choose a file, then give the paper back. If it shows an Aadhaar number, cover the first 8 digits first. You cannot open it here afterwards unless you decide this review.',
     member: (name: string) => `Member who died: ${name}. Check with the family that this is the right person.`,
-    refused: (names: string) => `You refused this claim before, so you cannot take this paper. It can be given to: ${names}.`,
-    notYou: (names: string) => `Only a District Admin of this member's district can take this paper. It can be given to: ${names}.`,
+    // Each first sentence stands alone where there is nobody to name (the story's rule), with S16 after it.
+    refusedFirst: 'You refused this claim before, so you cannot take this paper.',
+    notYouFirst: "Only a District Admin of this member's district can take this paper.",
+    givenTo: (names: string) => `It can be given to: ${names}.`,
     nobody: (canSendInApp: boolean) =>
       `No District Admin of this district can take this paper. ${inApp(
         canSendInApp,
@@ -86,12 +88,13 @@ export const appealFamilyEn = {
   phone: {
     before: 'Only the person who made the request can tell us by phone. Before you start, check that they have their phone with them: you will send it a code at the end.',
     how: 'Read this to the caller, write down what they say, and read it back to them before you save. You cannot open it again.',
-    papers: (canSendInApp: boolean, names: string, claim: string) =>
+    /** `superAdmin` — a Super Admin is among those named: the story's rule, the number goes "to them". */
+    papers: (canSendInApp: boolean, names: string, claim: string, superAdmin: boolean) =>
       `${inApp(
         canSendInApp,
         `A paper can be sent in the app, on the phone where the request was made, or given to: ${names}.`,
         `A paper can be given to: ${names}.`,
-      )} Ask the caller not to send an Aadhaar card. Pass this claim number to the District Admin: ${claim}.`,
+      )} Ask the caller not to send an Aadhaar card. Pass this claim number to ${superAdmin ? 'them' : 'the District Admin'}: ${claim}.`,
     /** `null` — it is not known here whether the app can open the claim: ⛔ a guess. */
     noCode: (canSendInApp: boolean | null) =>
       `No code can be sent for this request, so nothing can be written down by phone.${
@@ -123,6 +126,10 @@ export const appealFamilyEn = {
   seeBoth: 'See the refusal and the review',
   // S29, S30
   visit: { on: (date: string) => `An inspector visited on ${date}.`, none: 'No inspector has visited.' },
+  // {names}: each with the office (the story's rule).
+  office: { district_admin: 'District Admin', super_admin: 'Super Admin' },
+  // ⛔ OWN and ⛔ among the 42: the sentence the bank-statement pages already show.
+  noDisplayName: 'Your account has no display name. Please ask the Super Admin to add one.',
   // ⭐ OWN
   loading: 'Loading…',
   loadError: 'This could not be loaded. Try again.',

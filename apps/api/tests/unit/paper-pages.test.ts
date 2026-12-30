@@ -99,6 +99,35 @@ describe('Story 6.43 — a paper’s pages, and its darkened copy', { timeout: 3
     expect(await reason(darkenPaper(photo.subarray(0, 40), 'image/png', [box]))).toBe('not_drawable');
   });
 
+  it('⭐ a damaged picture inside a PDF: the preview draws it (blank), and a darkening REFUSES — it would save the blank page and delete the original', async () => {
+    // A one-page PDF whose only content is a picture that cannot be decoded: the library warns and draws nothing.
+    const blank = Buffer.from(pdfOfPictures([{ jpeg: new Uint8Array(Buffer.alloc(2000, 7)), width: 200, height: 100, pointsWide: 200, pointsHigh: 100 }]));
+    const page = await drawPaperPage(new Uint8Array(blank), 'application/pdf', 1);
+    expect((await region(page.jpeg, 0, 0, 1, 1)).min).toBeGreaterThan(250); // the loss is real: nothing on the page
+    await expect(darkenPaper(new Uint8Array(blank), 'application/pdf', [box])).rejects.toMatchObject({ reason: 'not_drawable' });
+    // The control: the same PDF with a picture that CAN be read is darkened.
+    const good = new Uint8Array(await sharp({ create: { width: 200, height: 100, channels: 3, background: '#ff8800' } }).jpeg().toBuffer());
+    expect((await darkenPaper(pdfOfPictures([{ jpeg: good, width: 200, height: 100, pointsWide: 200, pointsHigh: 100 }]), 'application/pdf', [box])).length).toBeGreaterThan(500);
+  });
+
+  it('⭐ a half-read photo (its end intact, its middle gone) is ⛔ darkened: the lower part would be saved grey', async () => {
+    const raw = Buffer.alloc(600 * 800 * 3);
+    for (let i = 0; i < raw.length; i += 1) raw[i] = (i * 2654435761) % 251;
+    const whole = await sharp(raw, { raw: { width: 600, height: 800, channels: 3 } }).jpeg().toBuffer();
+    const half = new Uint8Array(Buffer.concat([whole.subarray(0, whole.length >> 1), Buffer.from([0xff, 0xd9])]));
+    await expect(darkenPaper(half, 'image/jpeg', [box])).rejects.toMatchObject({ reason: 'not_drawable' });
+    expect((await darkenPaper(new Uint8Array(whole), 'image/jpeg', [box])).length).toBeGreaterThan(1000);
+  });
+
+  it('out of time BESIDE another drawing is "try again"; ALONE it is the file that is too heavy, ⛔ "others are being drawn" for ever; the slot is free either way', async () => {
+    const pdf = pdfWithText(['one']);
+    for (let i = 0; i < 3; i += 1) await expect(drawPaperPage(pdf, 'application/pdf', 1, 1)).rejects.toMatchObject({ reason: 'not_drawable' });
+    const other = drawPaperPage(pdf, 'application/pdf', 1); // holds one of the two slots
+    await expect(drawPaperPage(pdf, 'application/pdf', 1, 1)).rejects.toMatchObject({ reason: 'busy' });
+    expect((await other).pages).toBe(1);
+    expect((await drawPaperPage(pdf, 'application/pdf', 1)).pages).toBe(1);
+  });
+
   it('at most two PDFs are drawn at once; the third is told to come again, and later it may', async () => {
     const pdf = pdfWithText(['one']);
     const three = await Promise.allSettled([1, 2, 3].map(() => drawPaperPage(pdf, 'application/pdf', 1)));

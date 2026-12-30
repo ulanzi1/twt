@@ -102,6 +102,8 @@ vi.mock('expo-router', () => ({
   },
 }))
 vi.mock('expo-linking', () => ({ openURL: vi.fn() }))
+// Story 6.43 — the card holds the picked paper's bytes while sending (`held-file.ts`); the phone's file library does not load here.
+vi.mock('../../lib/held-file', () => ({ holdFile: () => Promise.resolve(null), fileToSend: (uri: string) => ({ uri, restored: false }), dropRestored: () => undefined }))
 vi.mock('expo-image-picker', () => ({}))
 vi.mock('expo-document-picker', () => ({}))
 vi.mock('../../components/common/CallHelplineCTA', async () => {

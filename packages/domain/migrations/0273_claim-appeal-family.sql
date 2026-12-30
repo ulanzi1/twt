@@ -42,6 +42,7 @@ CREATE POLICY "claim_appeal_statements_tenant_isolation_insert" ON "claim_appeal
 CREATE POLICY "claim_appeal_statements_tenant_isolation_update" ON "claim_appeal_statements" AS PERMISSIVE FOR UPDATE TO "twt_app" USING (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid) WITH CHECK (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid);--> statement-breakpoint
 CREATE INDEX "claim_appeal_statements_appeal_idx" ON "claim_appeal_statements" USING btree ("appeal_id");--> statement-breakpoint
 CREATE INDEX "claim_appeal_statements_deceased_member_idx" ON "claim_appeal_statements" USING btree ("pariwar_id", "deceased_member_id");--> statement-breakpoint
+CREATE INDEX "claim_appeal_statements_claim_idx" ON "claim_appeal_statements" USING btree ("pariwar_id", "claim_case_id");--> statement-breakpoint
 CREATE FUNCTION claim_appeal_statements_guard()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN
@@ -110,8 +111,9 @@ CREATE POLICY "claim_appeal_papers_tenant_isolation_insert" ON "claim_appeal_pap
 CREATE POLICY "claim_appeal_papers_tenant_isolation_update" ON "claim_appeal_papers" AS PERMISSIVE FOR UPDATE TO "twt_app" USING (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid) WITH CHECK (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid);--> statement-breakpoint
 CREATE INDEX "claim_appeal_papers_appeal_idx" ON "claim_appeal_papers" USING btree ("appeal_id");--> statement-breakpoint
 CREATE INDEX "claim_appeal_papers_deceased_member_idx" ON "claim_appeal_papers" USING btree ("pariwar_id", "deceased_member_id");--> statement-breakpoint
+CREATE INDEX "claim_appeal_papers_claim_idx" ON "claim_appeal_papers" USING btree ("pariwar_id", "claim_case_id");--> statement-breakpoint
 -- The guard. THREE updates pass, each by what it moves:
---   (a) a darkening — a new `darkened_at`, ⛔ an original still waiting, the replaced file's key put aside;
+--   (a) a darkening — a new `darkened_at`, ⛔ an original still waiting, THE REPLACED FILE'S OWN key put aside (⛔ another: it would be lost);
 --   (b) the original is gone — its key is cleared and the moment kept, and nothing else moves;
 --   (c) the erasure — the VALUE of a storage key is replaced, ⛔ one is cleared or invented, and nothing else moves.
 CREATE FUNCTION claim_appeal_papers_guard()
@@ -128,7 +130,7 @@ BEGIN
     IF NEW.darkened_at IS DISTINCT FROM OLD.darkened_at THEN
       IF NEW.darkened_at IS NULL OR (OLD.darkened_at IS NOT NULL AND NEW.darkened_at <= OLD.darkened_at)
          OR OLD.original_key_ciphertext IS NOT NULL
-         OR NEW.original_key_ciphertext IS NULL
+         OR NEW.original_key_ciphertext IS DISTINCT FROM OLD.object_key_ciphertext
          OR NEW.object_key_ciphertext IS NOT DISTINCT FROM OLD.object_key_ciphertext THEN
         RAISE EXCEPTION 'claim_appeal_papers: a darkening swaps the file and puts the last one aside, once that is gone (Story 6.43 DL14)' USING ERRCODE = 'integrity_constraint_violation';
       END IF;

@@ -55,6 +55,7 @@ export const claimAppealStatements = pgTable(
   (t) => [
     index('claim_appeal_statements_appeal_idx').on(t.appealId),
     index('claim_appeal_statements_deceased_member_idx').on(t.pariwarId, t.deceasedMemberId),
+    index('claim_appeal_statements_claim_idx').on(t.pariwarId, t.claimCaseId),
   ],
 );
 
@@ -91,6 +92,7 @@ export const claimAppealPapers = pgTable(
   (t) => [
     index('claim_appeal_papers_appeal_idx').on(t.appealId),
     index('claim_appeal_papers_deceased_member_idx').on(t.pariwarId, t.deceasedMemberId),
+    index('claim_appeal_papers_claim_idx').on(t.pariwarId, t.claimCaseId),
   ],
 );
 

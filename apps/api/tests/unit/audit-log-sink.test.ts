@@ -108,6 +108,11 @@ describe('authEventToAuditInput', () => {
       'admin_pool_fixed_amount.first',
       // Story 7.21 — a change entered by one trustee; withdrawn.
       'admin_pool_fixed_amount.entered', 'admin_pool_fixed_amount.withdrawn',
+      // Story 6.43 — what a family writes and sends with its review.
+      'member_claim.appeal_words_added', 'member_claim.appeal_paper_added', 'member_claim.appeal_family_rejected',
+      'helpline_claim.appeal_words_added',
+      'admin_appeal.family_paper_taken_in', 'admin_appeal.paper_receivers_read', 'admin_appeal.family_read',
+      'admin_appeal.family_paper_read', 'admin_appeal.family_paper_darkened', 'admin_appeal.family_rejected',
     ];
     for (const type of types) {
       expect(authEventToAuditInput(evt({ type })).action).toMatch(DOTTED_ACTION);

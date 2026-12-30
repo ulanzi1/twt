@@ -57,52 +57,66 @@ interface DrawnPdfPage {
   readonly pointsWide: number;
   readonly pointsHigh: number;
 }
-type WorkerAnswer = { readonly outcome: 'drawn'; readonly pageCount: number; readonly pages: readonly DrawnPdfPage[] } | { readonly outcome: 'too_many_pages' | 'no_such_page' | 'not_drawable' };
+type WorkerAnswer = { readonly outcome: 'drawn'; readonly pageCount: number; readonly pages: readonly DrawnPdfPage[] } | { readonly outcome: 'too_many_pages' | 'no_such_page' | 'not_drawable' | 'busy' };
 type WithHeapStatistics = Worker & { getHeapStatistics?(): Promise<{ used_heap_size: number; external_memory: number }> };
 
 let running = 0;
+/** Every drawing begun, ever: tells a drawing whether another came while it ran. */
+let started = 0;
 
 async function drawPdf(bytes: Uint8Array, only: number | null, boxes: readonly AppealPaperBox[], timeMs = TIME_MS): Promise<Extract<WorkerAnswer, { outcome: 'drawn' }>> {
   if (running >= AT_ONCE) throw new PaperNotDrawnError('busy');
   running += 1;
-  const own = Uint8Array.from(bytes); // its own memory, handed over
-  const worker = new Worker(new URL('./paper-pages.worker.mjs', import.meta.url), {
-    workerData: { bytes: own, only, boxes, limits: LIMITS },
-    transferList: [own.buffer],
-    env: {}, // ⛔ the server's settings and secrets
-    execArgv: [],
-    stdout: true, // ⛔ into our log: a library's warning may quote the file
-    stderr: true,
-    resourceLimits: { maxOldGenerationSizeMb: MEMORY_BYTES / (1024 * 1024) },
-  }) as WithHeapStatistics;
-  worker.stdout.resume();
-  worker.stderr.resume();
+  const mine = (started += 1);
+  const crowded = running > 1;
+  let worker: WithHeapStatistics | undefined;
   let timer: NodeJS.Timeout | undefined;
   let memory: NodeJS.Timeout | undefined;
   try {
+    const own = Uint8Array.from(bytes); // its own memory, handed over
+    const thread = new Worker(new URL('./paper-pages.worker.mjs', import.meta.url), {
+      workerData: { bytes: own, only, boxes, limits: LIMITS },
+      transferList: [own.buffer],
+      env: {}, // ⛔ the server's settings and secrets
+      execArgv: [],
+      stdout: true, // ⛔ into our log: a library's warning may quote the file
+      stderr: true,
+      resourceLimits: { maxOldGenerationSizeMb: MEMORY_BYTES / (1024 * 1024) },
+    }) as WithHeapStatistics;
+    worker = thread;
+    thread.stdout.resume();
+    thread.stderr.resume();
     const answer = await new Promise<WorkerAnswer>((resolve) => {
-      const stop = (): void => resolve({ outcome: 'not_drawable' });
-      worker.once('message', resolve);
-      worker.once('error', stop);
-      worker.once('exit', stop); // after a message this changes nothing
-      timer = setTimeout(stop, timeMs);
+      // The FILE is too much for us: it will be again.
+      const badFile = (): void => resolve({ outcome: 'not_drawable' });
+      // OUR trouble, ⛔ the file's — out of time on a loaded server, a thread that died: "try again", ⛔ "this file cannot be shown".
+      const ourTrouble = (): void => resolve({ outcome: 'busy' });
+      thread.once('message', resolve);
+      thread.once('error', (err: NodeJS.ErrnoException) => (err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? badFile() : ourTrouble()));
+      thread.once('exit', ourTrouble); // after a message this changes nothing
+      // Out of time after sharing the server with another drawing AT ANY MOMENT is our load; ALONE throughout, the file is what is too heavy, and "try again"
+      // would be said for ever.
+      timer = setTimeout(() => (crowded || running > 1 || started > mine ? ourTrouble() : badFile()), timeMs);
       // `resourceLimits` does ⛔ count byte arrays (7.19's F18).
       memory = setInterval(() => {
-        worker.getHeapStatistics?.().then(
+        thread.getHeapStatistics?.().then(
           (heap) => {
-            if (heap.used_heap_size + heap.external_memory > MEMORY_BYTES) stop();
+            if (heap.used_heap_size + heap.external_memory > MEMORY_BYTES) badFile();
           },
           () => undefined, // it has ended
         );
       }, MEMORY_CHECK_MS);
     });
     if (answer.outcome === 'drawn') return answer;
-    throw new PaperNotDrawnError(answer.outcome === 'no_such_page' ? 'no_such_page' : 'not_drawable');
+    throw new PaperNotDrawnError(answer.outcome === 'too_many_pages' ? 'not_drawable' : answer.outcome);
+  } catch (err) {
+    if (err instanceof PaperNotDrawnError) throw err;
+    throw new PaperNotDrawnError('busy'); // it could ⛔ be started
   } finally {
     clearTimeout(timer);
     clearInterval(memory);
-    await worker.terminate();
-    running -= 1;
+    await worker?.terminate();
+    running -= 1; // ⚠ whatever happened: a slot never leaks
   }
 }
 
@@ -148,12 +162,16 @@ export function pdfOfPictures(pages: readonly DrawnPdfPage[]): Uint8Array {
 
 // ── Both kinds ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const photo = (bytes: Uint8Array) => sharp(bytes, { failOn: 'error', limitInputPixels: MEMORIAL_PHOTO_MAX_PIXELS }).timeout({ seconds: TIME_MS / 1000 });
+/** ⚠ `warning` for a DARKENING: a half-read photo decodes under `error` with its lower part grey, and the original is deleted after. */
+const photo = (bytes: Uint8Array, failOn: 'error' | 'warning' = 'error') => sharp(bytes, { failOn, limitInputPixels: MEMORIAL_PHOTO_MAX_PIXELS }).timeout({ seconds: TIME_MS / 1000 });
 
-/** One page as a picture for the screen: what the boxes are drawn on. @throws PaperNotDrawnError */
-export async function drawPaperPage(bytes: Uint8Array, contentType: PaperType, page: number): Promise<DrawnPaperPage> {
+/** `sharp` out of time is our load, ⛔ the file: "try again". */
+const photoFailure = (err: unknown): PaperNotDrawnError => new PaperNotDrawnError(err instanceof Error && /timeout/i.test(err.message) ? 'busy' : 'not_drawable');
+
+/** One page as a picture for the screen: what the boxes are drawn on. `timeMs` — for the test of a drawing that runs out of time. @throws PaperNotDrawnError */
+export async function drawPaperPage(bytes: Uint8Array, contentType: PaperType, page: number, timeMs?: number): Promise<DrawnPaperPage> {
   if (contentType === 'application/pdf') {
-    const { pages, pageCount } = await drawPdf(bytes, page, []);
+    const { pages, pageCount } = await drawPdf(bytes, page, [], timeMs);
     const [drawn] = pages;
     return { page, pages: pageCount, jpeg: drawn!.jpeg, width: drawn!.width, height: drawn!.height };
   }
@@ -165,8 +183,8 @@ export async function drawPaperPage(bytes: Uint8Array, contentType: PaperType, p
       .jpeg({ quality: LIMITS.quality })
       .toBuffer({ resolveWithObject: true });
     return { page: 1, pages: 1, jpeg: new Uint8Array(data), width: info.width, height: info.height };
-  } catch {
-    throw new PaperNotDrawnError('not_drawable');
+  } catch (err) {
+    throw photoFailure(err);
   }
 }
 
@@ -180,7 +198,7 @@ export async function darkenPaper(bytes: Uint8Array, contentType: PaperType, box
   if (boxes.some((b) => b.page !== 1)) throw new PaperNotDrawnError('no_such_page');
   try {
     const { width, height } = await photo(bytes).metadata();
-    const painted = photo(bytes).composite(
+    const painted = photo(bytes, 'warning').composite(
       boxes.map((b) => {
         const [left, top] = [Math.min(width - 1, Math.floor(b.x * width)), Math.min(height - 1, Math.floor(b.y * height))];
         const [right, bottom] = [Math.min(width, Math.max(left + 1, Math.ceil((b.x + b.w) * width))), Math.min(height, Math.max(top + 1, Math.ceil((b.y + b.h) * height)))];
@@ -188,7 +206,7 @@ export async function darkenPaper(bytes: Uint8Array, contentType: PaperType, box
       }),
     );
     return new Uint8Array(await (contentType === 'image/png' ? painted.png() : painted.jpeg({ quality: 92 })).toBuffer());
-  } catch {
-    throw new PaperNotDrawnError('not_drawable');
+  } catch (err) {
+    throw photoFailure(err);
   }
 }

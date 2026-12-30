@@ -1,12 +1,15 @@
 // Dates, and the server's answers as sentences (Story 6.43). ⛔ A raw code is never shown.
 
-import { APPEAL_FAMILY_NOT_READER, APPEAL_REVIEW_FINISHED } from '@twt/contracts';
+import { APPEAL_FAMILY_NOT_READER, APPEAL_REVIEW_FINISHED, type AppealPaperReceiversResponse } from '@twt/contracts';
 
 import { ApiError } from '../../api/client.js';
 import { appealFamilyEn as t } from './i18n-en.js';
 
 /** A day, Indian time, without the time. */
 export const day = (iso: string): string => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
+
+/** {names}: "A. Kumar (District Admin)", or "R. Singh (Super Admin)". */
+export const receiverNames = (names: AppealPaperReceiversResponse['names']): string => names.map((n) => `${n.display} (${t.office[n.office]})`).join(', ');
 
 /** The answer was lost, or the server failed on the way: it may have been saved (S20). */
 export const isUnsure = (err: unknown): boolean => !(err instanceof ApiError) || err.status >= 500;
@@ -20,6 +23,6 @@ export function familyErrorWords(err: unknown, own: Readonly<Record<string, stri
   if (code === APPEAL_REVIEW_FINISHED) return t.finished;
   if (code === APPEAL_FAMILY_NOT_READER) return t.notAReader;
   if (status === 429) return t.tooMany;
-  if (code === 'admin.display_name_missing') return 'Your account has no display name. Please ask the Super Admin to add one.';
+  if (code === 'admin.display_name_missing') return t.noDisplayName;
   return status === 403 ? t.notAllowed : t.notAccepted;
 }

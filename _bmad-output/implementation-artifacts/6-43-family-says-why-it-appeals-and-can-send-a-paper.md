@@ -3,7 +3,7 @@ baseline_commit: 106c281e8
 ---
 # Story 6.43: A Family Can Say Why It Asks for a Review, and Send a Paper
 
-Status: in-progress
+Status: review
 
 <!-- v1.0 - 2026-12-30 by bmad-create-story. Worktree `.claude/worktrees/6-43-family-says-why`, branch `story/6-43-family-says-why-it-appeals-and-can-send-a-paper`
 (its upstream is origin/main: push with an explicit refspec), on `main` = `106c281e8` (7.16 and row 13-10 have landed). Read from the code; NO tests were run. DL1-DL23 are APPROVED (`2026-12-30-734`, `-735`).
@@ -252,26 +252,26 @@ The note: `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sen
   - [x] 0.3 (`2026-12-30-734`) Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code. It says how the District Admin question of `-699` is settled (DL7).
   - [x] 0.4 (RULED 2026-12-30, `-737`) Write one Panel note for PQ1–PQ5 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads the Hindi and sends it. The build does not wait.
   - [x] 0.5 Write the counsel question (`counsel-question-<date>-6-43-what-a-family-sends.md`): how long the words and papers may be kept and who deletes them; whether the family needs a notice when it writes about other people; whether we may hold a paper with a full Aadhaar number until a person darkens it (DL14), and for how long; whether a copy with the last 4 digits may be kept. Read the 6.22c counsel question first and refer to it, ⛔ ask twice.
-- [ ] **Task 1 — Storage** (AC9, AC10, AC15; DL2, DL3)
-  - [ ] 1.1 Migration `0273_claim-appeal-family.sql`, by hand from `0256`'s proofs table (⛔ `db:generate`), with its `_journal.json` entry.
+- [x] **Task 1 — Storage** (AC9, AC10, AC15; DL2, DL3)
+  - [x] 1.1 Migration `0273_claim-appeal-family.sql`, by hand from `0256`'s proofs table (⛔ `db:generate`), with its `_journal.json` entry.
     - `claim_appeal_statements`: `statement_id` PK (client-made), `appeal_id` FK → `claim_appeals` cascade, `claim_case_id`, `pariwar_id`, `deceased_member_id`, `family_words_ciphertext`, `channel` (`member_app` | `helpline`), `recorded_by_actor_id`, `recorded_by_display` (NULL exactly for the app), `recorded_at` (`clock_timestamp()`).
     - `claim_appeal_papers`: `paper_id` PK (client-made), the same five keys, `object_key_ciphertext`, `content_type` (three values), `size_bytes` > 0, `channel` (`member_app` | `staff`), `uploaded_by_actor_id`, `uploaded_by_display` (NULL exactly for the app), `uploaded_at`; and `darkened_at`, `darkened_by_actor_id`, `darkened_by_display`, `original_key_ciphertext` (the file still to delete), `original_deleted_at`: the first three all or none, the last two only with them.
     - Grants: SELECT, INSERT; UPDATE only on the ciphertext columns, `content_type`, `size_bytes` and the five darkening columns. ENABLE + FORCE RLS, three policies. Guards: a row is never deleted, and edited only by a darkening (the key, type and size move together with a new `darkened_at`, and only when ⛔ original is still waiting to be deleted); the scrub may replace a ciphertext; TRUNCATE refused.
-  - [ ] 1.2 `schema/claim_appeal_family.ts`, `policies/claim-appeal-family-rls.ts`, two branded ids, one field class `CLAIM_APPEAL_FAMILY_FIELD_CLASS` in `encryption/field-classes.ts`, and the three barrels. `CENSOR_KEYS` gains `familywords` (`objectkey` is there).
-  - [ ] 1.3 `anonymizeMember`: both tables, by `deceased_member_id`; return the paper keys still stored (an original waiting to be deleted too), and delete those objects after commit in both callers. Rename `deleteSuccessionPapersAfterErasure` to take the field class, ⛔ copy it. Move the two pinned counts in `rtbf-anonymize.test.ts`.
-- [ ] **Task 2 — Rules** (AC4 to AC8, AC11)
-  - [ ] 2.1 `packages/domain/src/claim/appeal-family.ts`: pure `familyAccess(facts)` ⇒ `readable` | `refused_before` | `switched_off` | `not_a_reader` | `no_appeal`, in the table's order. Unit-test the whole table. Order of the "no" answers: `no_appeal`, `refused_before`, `not_a_reader`, `switched_off`: a refuser gets S5 at every step, S6 only somebody who would otherwise read. The trustee's row after a spent appeal asks ⛔ the switch: the review is over.
-  - [ ] 2.2 `readFamilyAccessFacts(db, …)`: the state, the anchor, the live appeal panel, the live R9 session, `trusteeDecidesAppeal`, `getOriginalDeciderActorIds`, `lapseCaseViewerStanding`, and `refusedBefore`. Reuse `appealWork` for the step 1 to 3 rows (its `mayReview`, `onPanel`, `mayDecideFinal`); ⛔ a second copy of whose turn it is.
-  - [ ] 2.3 `addAppealStatement`, `addAppealPaper` (and 2.5's darkening): the appeal's advisory lock (`appealAdvisoryLockKey`), then the claim row (`lockClaimCase`, `claim/read.ts`), then the anchor, the order of every appeal writer (F17); refuse unless `open` (`AppealReviewFinishedError`); count per channel; insert. The same id with the same claim and channel ⇒ the first result, `replayed`; the same id elsewhere ⇒ `id_conflict`. Answer a replay BEFORE the "finished" and "full" checks. ⛔ KMS or storage under the lock.
-  - [ ] 2.4 `listPaperReceivers(db, pariwarId, claim)`: active, named `district_admin` grants at the member's latest posting district, without those for whom `refusedBefore` is true. ⛔ `resolveShepherdCandidates`' phone filter; ⛔ `isOriginalDecider`. It is also the check inside `addAppealPaper` for the `staff` channel, under the lock, so the list and the act cannot disagree. When it is empty BECAUSE every District Admin there refused, and the appeal is ⛔ a trustee's: the active, named Super Admins with a grant row in the Pariwar and no part in the claim (`tookPartInClaimSql`), as `resolveEligibleAppealPanel` finds them. Two refusals: one who refused the claim, and one who is ⛔ on the list.
-  - [ ] 2.4a `familySentAt(db, …)`: the latest `recorded_at` / `uploaded_at`, `null` for a refuser. For the lists, one set-based SQL fragment with `refusedBefore`'s SQL twin; pin the two against each other, as `appeal-list.spec.ts` does for "took part".
-  - [ ] 2.5 `darkenAppealPaper` (swaps the key, keeps the old one as `original_key_ciphertext`; refused with `paper_changed` unless the key the caller read is still the row's) and `recordAppealPaperOriginalDeleted`.
-  - [ ] 2.6 `familyUnread(sent, seen)`, pure: `seen` is `{ statements, openedPaperIds } | null`. Unread when the number of texts differs, or a paper is not among the opened ids. `decideAppealStage3` (`upheld`) and `decideLapseException` (`refused`, both ways) take `familySeen` and, **under their existing locks**, ask it when the actor's access is `readable`; else ⛔ checked. Run it after the replay check in the lapse writer.
-  - [ ] 2.7 `readRefusalReviewed(db, pariwarId, claimCaseId)` beside `readRefusalUnderAppeal` (AC16; F20): the same walk (`standingDenialEventSql`, given an upper bound) up to `claim_appeals.denial_event_version`, and the row it wrote, superseded or not: the newest `denied` one of that phase decided before `claim_appeals.created_at`; for R9, the session that ended `denied` and each member's last vote. ⛔ Change what `readRefusalUnderAppeal` answers for a claim that is refused now. The page asks the old one first, and this one when it answers `null` and a review exists.
-  - [ ] 2.8 `readLastVisit(db, …)` ⇒ `{ visited, at }`. Take "visited" out of `groundInspectionApprovalState` into one exported pure function that both use, and add `completed_at` (own, or the inherited source's) to its one read; ⛔ a second definition. ⚠ Read that file's import rules first.
-- [ ] **Task 3 — API** (AC2 to AC13)
-  - [ ] 3.1 Contracts in `packages/contracts/src/claims/appeal-family.ts`, `.strict()`; limits exported from there. `MemberAppealStatusResponse` gains `family`: `null` unless the review is open, else `{ may_send_words, may_send_paper, last_sent_at }`. `last_sent_at` counts only what came from the app. The stage 3 and lapse decision requests gain an OPTIONAL `family_seen: { statements, opened_paper_ids }` (at most 20 ids); absent reads as "opened nothing", so today's requests and tests stand. `AdminAppealCaseResponse.viewer` gains `may_see_paper_form`: holds `claim.appeal_review` at the district, and the review is open.
-  - [ ] 3.2 Routes, in `claims.appeal.routes.ts` with plain string paths:
+  - [x] 1.2 `schema/claim_appeal_family.ts`, `policies/claim-appeal-family-rls.ts`, two branded ids, one field class `CLAIM_APPEAL_FAMILY_FIELD_CLASS` in `encryption/field-classes.ts`, and the three barrels. `CENSOR_KEYS` gains `familywords` (`objectkey` is there).
+  - [x] 1.3 `anonymizeMember`: both tables, by `deceased_member_id`; return the paper keys still stored (an original waiting to be deleted too), and delete those objects after commit in both callers. Rename `deleteSuccessionPapersAfterErasure` to take the field class, ⛔ copy it. Move the two pinned counts in `rtbf-anonymize.test.ts`.
+- [x] **Task 2 — Rules** (AC4 to AC8, AC11)
+  - [x] 2.1 `packages/domain/src/claim/appeal-family.ts`: pure `familyAccess(facts)` ⇒ `readable` | `refused_before` | `switched_off` | `not_a_reader` | `no_appeal`, in the table's order. Unit-test the whole table. Order of the "no" answers: `no_appeal`, `refused_before`, `not_a_reader`, `switched_off`: a refuser gets S5 at every step, S6 only somebody who would otherwise read. The trustee's row after a spent appeal asks ⛔ the switch: the review is over.
+  - [x] 2.2 `readFamilyAccessFacts(db, …)`: the state, the anchor, the live appeal panel, the live R9 session, `trusteeDecidesAppeal`, `getOriginalDeciderActorIds`, `lapseCaseViewerStanding`, and `refusedBefore`. Reuse `appealWork` for the step 1 to 3 rows (its `mayReview`, `onPanel`, `mayDecideFinal`); ⛔ a second copy of whose turn it is.
+  - [x] 2.3 `addAppealStatement`, `addAppealPaper` (and 2.5's darkening): the appeal's advisory lock (`appealAdvisoryLockKey`), then the claim row (`lockClaimCase`, `claim/read.ts`), then the anchor, the order of every appeal writer (F17); refuse unless `open` (`AppealReviewFinishedError`); count per channel; insert. The same id with the same claim and channel ⇒ the first result, `replayed`; the same id elsewhere ⇒ `id_conflict`. Answer a replay BEFORE the "finished" and "full" checks. ⛔ KMS or storage under the lock.
+  - [x] 2.4 `listPaperReceivers(db, pariwarId, claim)`: active, named `district_admin` grants at the member's latest posting district, without those for whom `refusedBefore` is true. ⛔ `resolveShepherdCandidates`' phone filter; ⛔ `isOriginalDecider`. It is also the check inside `addAppealPaper` for the `staff` channel, under the lock, so the list and the act cannot disagree. When it is empty BECAUSE every District Admin there refused, and the appeal is ⛔ a trustee's: the active, named Super Admins with a grant row in the Pariwar and no part in the claim (`tookPartInClaimSql`), as `resolveEligibleAppealPanel` finds them. Two refusals: one who refused the claim, and one who is ⛔ on the list.
+  - [x] 2.4a `familySentAt(db, …)`: the latest `recorded_at` / `uploaded_at`, `null` for a refuser. For the lists, one set-based SQL fragment with `refusedBefore`'s SQL twin; pin the two against each other, as `appeal-list.spec.ts` does for "took part".
+  - [x] 2.5 `darkenAppealPaper` (swaps the key, keeps the old one as `original_key_ciphertext`; refused with `paper_changed` unless the key the caller read is still the row's) and `recordAppealPaperOriginalDeleted`.
+  - [x] 2.6 `familyUnread(sent, seen)`, pure: `seen` is `{ statements, openedPaperIds } | null`. Unread when the number of texts differs, or a paper is not among the opened ids. `decideAppealStage3` (`upheld`) and `decideLapseException` (`refused`, both ways) take `familySeen` and, **under their existing locks**, ask it when the actor's access is `readable`; else ⛔ checked. Run it after the replay check in the lapse writer.
+  - [x] 2.7 `readRefusalReviewed(db, pariwarId, claimCaseId)` beside `readRefusalUnderAppeal` (AC16; F20): the same walk (`standingDenialEventSql`, given an upper bound) up to `claim_appeals.denial_event_version`, and the row it wrote, superseded or not: the newest `denied` one of that phase decided before `claim_appeals.created_at`; for R9, the session that ended `denied` and each member's last vote. ⛔ Change what `readRefusalUnderAppeal` answers for a claim that is refused now. The page asks the old one first, and this one when it answers `null` and a review exists.
+  - [x] 2.8 `readLastVisit(db, …)` ⇒ `{ visited, at }`. Take "visited" out of `groundInspectionApprovalState` into one exported pure function that both use, and add `completed_at` (own, or the inherited source's) to its one read; ⛔ a second definition. ⚠ Read that file's import rules first.
+- [x] **Task 3 — API** (AC2 to AC13)
+  - [x] 3.1 Contracts in `packages/contracts/src/claims/appeal-family.ts`, `.strict()`; limits exported from there. `MemberAppealStatusResponse` gains `family`: `null` unless the review is open, else `{ may_send_words, may_send_paper, last_sent_at }`. `last_sent_at` counts only what came from the app. The stage 3 and lapse decision requests gain an OPTIONAL `family_seen: { statements, opened_paper_ids }` (at most 20 ids); absent reads as "opened nothing", so today's requests and tests stand. `AdminAppealCaseResponse.viewer` gains `may_see_paper_form`: holds `claim.appeal_review` at the district, and the review is open.
+  - [x] 3.2 Routes, in `claims.appeal.routes.ts` with plain string paths:
     - `POST /api/v1/member/claims/:claimCaseId/appeal/words` `{ statement_id, text }` · `POST …/appeal/papers?paper_id=` (multipart): `memberSession`; the claim's dead member is the session member, else 404; the existing per-member limit: `keyGenerator: perMemberKey`, `max: writeRateMax`, and `hook: 'preHandler'` (without it the key falls back to the address), as `claims.peer-request.member.routes.ts`.
     - `POST …/admin/claims/:claimCaseId/appeal/family/words/code` `{ locale }` and `POST …/appeal/family/words` `{ statement_id, text, code }` ⇒ 200 `{ verified: false }` or 201: `claim.file`, with 6.41's throttle.
       A third purpose beside 6.41's two, `appealWordsPurpose` (key `helpline-words:<claim>`, context `helpline_words`, `readClaimantOnFile`), so a code for a reason saves ⛔ words and the reverse. ⛔ Go through 6.41's `refusedClaim` (it bars refusals on suspicion): ask only that the review is open.
@@ -280,31 +280,31 @@ The note: `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sen
     - `POST …/appeal/family/papers?paper_id=` (multipart): `claim.appeal_review` at the district.
     - `GET …/appeal/family`: any of `claim.appeal_review` (district), `claim.appeal_vote`, `claim.appeal_final`, `cycle.freeze`, `claim.r9_vote`, `claim.decide_lapse_exception`, through `requireAnyPermissionHook`; then `familyAccess`. Anything but `readable` ⇒ 200 with that word, empty lists and `family_sent_at` (`null` for a refuser).
     - `GET …/appeal/family/papers/:paperId` (one link) · `GET …/papers/:paperId/pages/:page` (one page as a picture, `no-store`, at most 10 pages) · `POST …/papers/:paperId/darken` `{ boxes: [{ page, x, y, w, h }] }` in fractions of the page: the same gate and rule; not `readable` ⇒ 403 `appeal.family_not_reader`.
-  - [ ] 3.3 Handlers in `claims.appeal-family.handlers.ts`, after `postPaper` / `getPaper`: check the file, seal the key, `put`, insert in its own transaction, and delete the object only where no row can exist. Object key: `pariwar/{p}/claim/{c}/appeal/{paper_id}/{randomUUID()}`. Decrypt with `toReadable`. `no-store` on every read.
-  - [ ] 3.4 One shared `readClaimPaperFile(request, refused)` for the file checks (type, size, empty, real bytes, strip), so the member's and the District Admin's uploads are one path. A photo `stripPhotoMetadata` refuses ⇒ 415 `appeal.paper_not_readable`.
-  - [ ] 3.5 Audit types (closed list in `audit-sink.ts`, and `audit-log-sink.test.ts`): `member_claim.appeal_words_added`, `member_claim.appeal_paper_added`, `helpline_claim.appeal_words_added` (the code itself uses 6.41's `helpline_claim.caller_code_*`), `admin_appeal.family_paper_taken_in`, `admin_appeal.paper_receivers_read`, `admin_appeal.family_read`, `admin_appeal.family_paper_read`, `admin_appeal.family_paper_darkened`, `member_claim.appeal_family_rejected`, `admin_appeal.family_rejected`. Locator `claim:<id>` (over 128 characters it is dropped in silence).
-  - [ ] 3.6 `claim-adjudication-human-actor-invariant/check.ts`: the new admin routes match the 6.16 entry's first substring; raise its `expectedMethods` by 4 `get` and 4 `post`.
-  - [ ] 3.8 `caseFacts` uses 2.7, and `AppealCaseFacts` and `LapseExceptionCaseResponse` gain `inspector_visit: { visited, at } | null` (`null`: could not be read), under a savepoint. For a review a trustee decided, `getCase` gives a reader who may vote now (the access table's last two rows, ⛔ its refuser rule) the refusal and `trustee_answer` (the `decisions` entry of `LapseExceptionCaseResponse`, reused whole: decision, reason code, reasons, proof, family contact, name, date) from `claim_lapse_exceptions`, decrypted with `decryptLapseExceptionText`; every note, the reasons and the proof included, goes through `readClaimsHiddenFromReader`. `LapseExceptionCaseResponse` gains `refusal`, the same shape, with the same withholding, for `may_decide` only. The existing `case_read` audit lines cover both.
-  - [ ] 3.9 `appeal-paper-darken.ts` (AC10). A photo: `sharp` paints the boxes, re-encodes, writes ⛔ metadata. ⚠ `sharp` cannot read a PDF. A PDF: `pdfjs-dist` with `@napi-rs/canvas` draws each page (tried 2026-12-30 on a small page: it works; both are already in the lockfile through `packages/bank-parsers`, so `apps/api` lists them, ⛔ a new library), the boxes are painted, and the pages become a new PDF that holds only JPEG pictures. Limits on pages, pixels and time, off the event loop, as the file comes from outside. Draw, `put` the new object, swap the row in its own transaction, delete the original after the commit; delete the NEW object if the swap was refused.
-- [ ] **Task 4 — The app** (AC1, AC2, AC12)
-  - [ ] 4.1 `AppealFamilySection.tsx`, drawn by `AppealStatusSection` between the stage line and the helpline button, only where `family` is not null.
-  - [ ] 4.2 Take the picker half out of `use-death-certificate-upload.ts` into `use-paper-picker.ts` (camera, file, permission, a picker that throws) and use it in both; the certificate screens behave as before.
-  - [ ] 4.3 Two mutations with their own keys, `networkMode: 'always'`, `gcTime: 0`, `meta.persist: false`, `withTimeout`: `CALL_TIMEOUT_MS` for words, but its own 120 seconds for a paper (15 seconds is too short for 10 MB on a slow phone). After a timeout, AC2's re-read first. The id is made when the text or file is first sent and kept until it is confirmed; changing the text makes a new one. ⛔ Write the text or a file path to disk.
-  - [ ] 4.4 The nine keys and the two ruled ones, both languages, with a `$comment.` naming `-699`. Count characters, ⛔ bytes, on both sides.
-  - [ ] 4.5 `friction-budget.md`: two optional boxes, no forced step.
-- [ ] **Task 5 — The staff pages** (AC3, AC4, AC6, AC8 to AC11)
-  - [ ] 5.1 `apps/admin/src/modules/appeal-family/`: `FamilyWords` (S1–S10, S13, S24), `DarkenNumber` (S11, S12), `FamilySentMark` (S24), `TakeInPaper` (S14–S16, S19–S23), its own `i18n-en.ts`.
-  - [ ] 5.2 Mount `FamilyWords` in `AppealCase`, in `LapseCase` (both ways), in `PendingCaseCard` (Cycle freeze) and `R9CasePanel`. On the last two, only where the server says the claim's review was won: one boolean `after_won_appeal` on each case. ⛔ On the District Admin's claim page.
-  - [ ] 5.3 Mount `TakeInPaper` in `AppealCase` only where `viewer.may_see_paper_form` is true, also where S13 of 6.39c is shown (a trustee's appeal), because a District Admin can take a paper there too. It is one button; the receivers read (name, S15, S16, S22) runs on its press, ⛔ when the case opens.
-  - [ ] 5.2a `FamilySentMark` on both appeal lists, the trustees' waiting list, `PendingCaseCard` and `R9CasePanel`, from the `family_sent_at` each answer gains.
-  - [ ] 5.4 The read is audited: only on a press, ⛔ on focus, reconnect, retry or another page's save; `gcTime: 0`; add its key, and the receivers read's, to `AUDITED_ON_DEMAND_READ_PREFIXES`. Opened words stay on screen when the case refreshes, and go when the claim, the step or the reader's own act changes.
-  - [ ] 5.5 The final form and the trustee's form send `family_seen`: the number of texts shown, and the papers whose link came back (or that answered "can no longer be opened", so a broken file cannot block a decision for good). On 409 `appeal.family_unread` show S13, keep the form, and point to S3.
-  - [ ] 5.6 The helpline: the `appeal.tell_why` line (through `familyLine`, as `RefusalLines` does) and a box under a claim that is `under_appeal`, in its own component beside `RefusalLines`, ⛔ inside `HelplineAppeal`'s filing state. It empties on a change of member; a late answer for the last member never appears. The code goes through 6.41's `<CallerCode>`, whose `purpose` gains a third value; its `verify` sends the words with the code. S25 first; S26 when no code can be sent.
-  - [ ] 5.7 S28 with its link (`/p/…/claim-appeals?claim=…`, a new tab) on `PendingCaseCard` and `R9CasePanel`, where `after_won_appeal` is true. The refusal block of `AppealCase` (`Facts`) becomes its own component, used by `LapseCase` too, and `CaseDecisions` of `LapseCase` its own, used by `AppealCase`; ⛔ a copy of either.
-- [ ] **Task 6 — Records**
-  - [ ] 6.1 `docs/appeal-procedural-fairness/README.md`: §1 gains what a family may send, who takes a paper in (any District Admin of the district who did not refuse), who reads it and the refuser rule; §4 gains the counsel question. ⛔ A new condition in §3.
-  - [ ] 6.2 Roster: one dated line on Row 80 (d) (the retention answer also covers these), ⛔ a new row. Row `6-22e` and `6.41-D1` gain a dated line: the PAN / Aadhaar check also guards the helpline's words here (DL6). The breach runbook's "Claims and deaths" list gains both tables. `epics.md`, `deferred-work.md`, ledger, the row.
-- [ ] **Task 7 — Proof** (all ACs): below. The full `ci:local` once, after the code review.
+  - [x] 3.3 Handlers in `claims.appeal-family.handlers.ts`, after `postPaper` / `getPaper`: check the file, seal the key, `put`, insert in its own transaction, and delete the object only where no row can exist. Object key: `pariwar/{p}/claim/{c}/appeal/{paper_id}/{randomUUID()}`. Decrypt with `toReadable`. `no-store` on every read.
+  - [x] 3.4 One shared `readClaimPaperFile(request, refused)` for the file checks (type, size, empty, real bytes, strip), so the member's and the District Admin's uploads are one path. A photo `stripPhotoMetadata` refuses ⇒ 415 `appeal.paper_not_readable`.
+  - [x] 3.5 Audit types (closed list in `audit-sink.ts`, and `audit-log-sink.test.ts`): `member_claim.appeal_words_added`, `member_claim.appeal_paper_added`, `helpline_claim.appeal_words_added` (the code itself uses 6.41's `helpline_claim.caller_code_*`), `admin_appeal.family_paper_taken_in`, `admin_appeal.paper_receivers_read`, `admin_appeal.family_read`, `admin_appeal.family_paper_read`, `admin_appeal.family_paper_darkened`, `member_claim.appeal_family_rejected`, `admin_appeal.family_rejected`. Locator `claim:<id>` (over 128 characters it is dropped in silence).
+  - [x] 3.6 `claim-adjudication-human-actor-invariant/check.ts`: the new admin routes match the 6.16 entry's first substring; raise its `expectedMethods` by 4 `get` and 4 `post`.
+  - [x] 3.8 `caseFacts` uses 2.7, and `AppealCaseFacts` and `LapseExceptionCaseResponse` gain `inspector_visit: { visited, at } | null` (`null`: could not be read), under a savepoint. For a review a trustee decided, `getCase` gives a reader who may vote now (the access table's last two rows, ⛔ its refuser rule) the refusal and `trustee_answer` (the `decisions` entry of `LapseExceptionCaseResponse`, reused whole: decision, reason code, reasons, proof, family contact, name, date) from `claim_lapse_exceptions`, decrypted with `decryptLapseExceptionText`; every note, the reasons and the proof included, goes through `readClaimsHiddenFromReader`. `LapseExceptionCaseResponse` gains `refusal`, the same shape, with the same withholding, for `may_decide` only. The existing `case_read` audit lines cover both.
+  - [x] 3.9 `appeal-paper-darken.ts` (AC10). A photo: `sharp` paints the boxes, re-encodes, writes ⛔ metadata. ⚠ `sharp` cannot read a PDF. A PDF: `pdfjs-dist` with `@napi-rs/canvas` draws each page (tried 2026-12-30 on a small page: it works; both are already in the lockfile through `packages/bank-parsers`, so `apps/api` lists them, ⛔ a new library), the boxes are painted, and the pages become a new PDF that holds only JPEG pictures. Limits on pages, pixels and time, off the event loop, as the file comes from outside. Draw, `put` the new object, swap the row in its own transaction, delete the original after the commit; delete the NEW object if the swap was refused.
+- [x] **Task 4 — The app** (AC1, AC2, AC12)
+  - [x] 4.1 `AppealFamilySection.tsx`, drawn by `AppealStatusSection` between the stage line and the helpline button, only where `family` is not null.
+  - [x] 4.2 Take the picker half out of `use-death-certificate-upload.ts` into `use-paper-picker.ts` (camera, file, permission, a picker that throws) and use it in both; the certificate screens behave as before.
+  - [x] 4.3 Two mutations with their own keys, `networkMode: 'always'`, `gcTime: 0`, `meta.persist: false`, `withTimeout`: `CALL_TIMEOUT_MS` for words, but its own 120 seconds for a paper (15 seconds is too short for 10 MB on a slow phone). After a timeout, AC2's re-read first. The id is made when the text or file is first sent and kept until it is confirmed; changing the text makes a new one. ⛔ Write the text or a file path to disk.
+  - [x] 4.4 The nine keys and the two ruled ones, both languages, with a `$comment.` naming `-699`. Count characters, ⛔ bytes, on both sides.
+  - [x] 4.5 `friction-budget.md`: two optional boxes, no forced step.
+- [x] **Task 5 — The staff pages** (AC3, AC4, AC6, AC8 to AC11)
+  - [x] 5.1 `apps/admin/src/modules/appeal-family/`: `FamilyWords` (S1–S10, S13, S24), `DarkenNumber` (S11, S12), `FamilySentMark` (S24), `TakeInPaper` (S14–S16, S19–S23), its own `i18n-en.ts`.
+  - [x] 5.2 Mount `FamilyWords` in `AppealCase`, in `LapseCase` (both ways), in `PendingCaseCard` (Cycle freeze) and `R9CasePanel`. On the last two, only where the server says the claim's review was won: one boolean `after_won_appeal` on each case. ⛔ On the District Admin's claim page.
+  - [x] 5.3 Mount `TakeInPaper` in `AppealCase` only where `viewer.may_see_paper_form` is true, also where S13 of 6.39c is shown (a trustee's appeal), because a District Admin can take a paper there too. It is one button; the receivers read (name, S15, S16, S22) runs on its press, ⛔ when the case opens.
+  - [x] 5.2a `FamilySentMark` on both appeal lists, the trustees' waiting list, `PendingCaseCard` and `R9CasePanel`, from the `family_sent_at` each answer gains.
+  - [x] 5.4 The read is audited: only on a press, ⛔ on focus, reconnect, retry or another page's save; `gcTime: 0`; add its key, and the receivers read's, to `AUDITED_ON_DEMAND_READ_PREFIXES`. Opened words stay on screen when the case refreshes, and go when the claim, the step or the reader's own act changes.
+  - [x] 5.5 The final form and the trustee's form send `family_seen`: the number of texts shown, and the papers whose link came back (or that answered "can no longer be opened", so a broken file cannot block a decision for good). On 409 `appeal.family_unread` show S13, keep the form, and point to S3.
+  - [x] 5.6 The helpline: the `appeal.tell_why` line (through `familyLine`, as `RefusalLines` does) and a box under a claim that is `under_appeal`, in its own component beside `RefusalLines`, ⛔ inside `HelplineAppeal`'s filing state. It empties on a change of member; a late answer for the last member never appears. The code goes through 6.41's `<CallerCode>`, whose `purpose` gains a third value; its `verify` sends the words with the code. S25 first; S26 when no code can be sent.
+  - [x] 5.7 S28 with its link (`/p/…/claim-appeals?claim=…`, a new tab) on `PendingCaseCard` and `R9CasePanel`, where `after_won_appeal` is true. The refusal block of `AppealCase` (`Facts`) becomes its own component, used by `LapseCase` too, and `CaseDecisions` of `LapseCase` its own, used by `AppealCase`; ⛔ a copy of either.
+- [x] **Task 6 — Records**
+  - [x] 6.1 `docs/appeal-procedural-fairness/README.md`: §1 gains what a family may send, who takes a paper in (any District Admin of the district who did not refuse), who reads it and the refuser rule; §4 gains the counsel question. ⛔ A new condition in §3.
+  - [x] 6.2 Roster: one dated line on Row 80 (d) (the retention answer also covers these), ⛔ a new row. Row `6-22e` and `6.41-D1` gain a dated line: the PAN / Aadhaar check also guards the helpline's words here (DL6). The breach runbook's "Claims and deaths" list gains both tables. `epics.md`, `deferred-work.md`, ledger, the row.
+- [x] **Task 7 — Proof** (all ACs): below. The full `ci:local` once, after the code review.
 
 ## Tests
 
@@ -400,14 +400,166 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting and files in `a
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
+
 ### Debug Log References
+
+- **Turned off one at a time, and seen red: 107 guards** — domain 43 (every row of the access table and each near miss, the refuser rule with its R9 and "before the review" halves, the locks, limits, replay order, receivers, DL12 on both acts, both sides, the visit), API 22 (byte checks, the strip, the storage wrapper, the code's purpose, the reader gate, darkening), staff pages 27, app 15.
+  Nine survived the first time: seven tests were added or strengthened, one line was redundant and went, one needed a race test (two identical uploads at the same moment).
+  ⛔ Turned off: the RLS policies and the guard triggers (they have their own policy-regression spec), the audit types, `rateLimit` settings, the drawing thread's limits.
+- **A real leak found by a test:** the storage library's own error text, which can hold a file's address, reached the log. Every storage call now goes through one wrapper (503 `appeal.paper_storage_unavailable`).
+- **Seen in Chromium and WebKit, 32 checks each, one whole journey** (seeded through the real routes): a family sends words and a paper; the refuser sees S5 and S15; a District Admin reads and takes in another; the helpline writes down words after a wrong and a right code; the panel reads; the final no waits, twice; a number is darkened by mouse and by keyboard, and the old link is dead; a yes goes through; the voter reads on the final-vote card and follows S28. ⛔ Seen in a browser: the lapse page, the R9 page (rendered tests only), a two-page PDF.
+- **Seen on the Android emulator, Hindi, font 1.0 and 2.0:** asked for a review, sent words (first press, keyboard open) and a photo from the file picker, and a press whose answer never came (server frozen past the time limit): saved once, and said so. It found three faults jsdom could not: the keyboard covered the text box, small lines lost the tops of Hindi vowel signs at font 2.0, and a disabled button looked live. All fixed and seen again. ⛔ TalkBack, ⛔ the camera, ⛔ iOS.
 
 ### Completion Notes List
 
 - 2026-12-30 (create-story): Ultimate context engine analysis completed - comprehensive developer guide created. Written from the code and the rulings; no test run.
 - 2026-12-30 (create-story validate): 14 points, all applied (BigDev: "all"). One pass, reading only; no test run; no second reader.
+- 2026-12-30 (dev-story), what was built: two tables (migration `0273`), one access rule used by four pages, the member's and the staff's routes, the server's own drawing and darkening of papers, the app's two boxes, the staff pages, the helpline's box.
+- **Where the build differs from the text of this story, for the reviewer and BigDev:**
+  1. `refusedBefore` leaves out the row of a person who only CLOSED an R9 vote. Task 2.2's text says any phase; AC5 says such a person is no refuser (they may have voted yes), and AC5 was followed.
+  2. "Before the review" is the later of `claim_appeals.created_at` and the moment of the refusal the review was opened on, so two transactions that cross cannot turn a refuser into a reader.
+  3. The rule is one SQL definition, ⛔ an SQL twin beside a JavaScript one: nothing to keep equal.
+  4. A darkening names the picture its boxes were drawn on (`darkened_at`); an empty list of boxes only tries the deletion again (S12).
+  5. `viewer.may_see_paper_form` stays true while appeals are switched off: a family may bring a paper then, as it may ask.
+  6. The helpline's box opens by a press, because naming who takes a paper is a recorded read (5.4). AC3 reads as if it stood open.
+  7. File names: the darkening is `paper-pages.ts` with `paper-pages.worker.mjs` (Task 3.9 calls it `appeal-paper-darken.ts`); the domain part is three files.
+  8. `pdfjs-dist` and `@napi-rs/canvas`, already in the lockfile for `packages/bank-parsers`, are listed in `apps/api/package.json` too. The API's `build` script copies the worker file.
+- **Words nobody has approved yet** (all staff, English; `appeal-family/i18n-en.ts`, marked ⭐ OWN): the drawing controls; a paper that cannot be darkened here (damaged, locked, over 10 pages); a full review, by phone and by hand; a file that cannot be opened or is too large; the helpline box's button and its "write it down first" line; "tell the Super Admin". ⛔ A word a family reads was added.
+- **Left open:** `deferred-work.md` 6.43-D1 to D3. Go-live: roster Row 80 (d), dated line; the appeal README §3 and §4 item 4.
+- **Tests, the whole of every package, on `twt-test` against fresh databases (container `twt-6-43-pg`):** domain 11,529 passed, 1 skipped (731 files); API 5,231 passed, 2 skipped (373 files); staff pages 3,999; app 4,300; bank-parsers 334; the root gates 1,145; every other package green; jobs 2,836 (126 files; `restoration-discipline-production-path-live` runs only on a database named `twt_dev`, and passed there). Lint and typecheck: 22 packages. `microcopy`, `friction:check`, OpenAPI determinism, the human-actor gate and the builds of the API and the staff pages: green.
+  ⚠ The first run, with the machine at twice its capacity (another session's run beside it), had 7 red tests in 3 packages; run again without that load all three were green. Two were in the app's `field-worker-screens-render` and `registration-draft-render` (row `13-10`), one in `bank-parsers` (its time limit), and four in THIS story's `appeal-family.test.tsx`, which waited a fixed 8 ms: it now waits for turns of the event loop, and passed 8 of 8 runs with every core busy.
+  The last domain leg added (a won review that goes to R9) ran on the Mac only.
+- The full `ci:local` runs once, after the code review (Task 7). ⛔ Pushed; ⛔ a PR.
 
 ### File List
+
+**New (41):**
+- `_bmad-output/implementation-artifacts/6-43-family-says-why-it-appeals-and-can-send-a-paper.md`
+- `_bmad-output/planning-artifacts/counsel-question-2026-12-30-6-43-what-a-family-sends.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md`
+- `apps/admin/src/modules/appeal-family/DarkenNumber.tsx`
+- `apps/admin/src/modules/appeal-family/FamilySentMark.tsx`
+- `apps/admin/src/modules/appeal-family/FamilyWords.tsx`
+- `apps/admin/src/modules/appeal-family/TakeInPaper.tsx`
+- `apps/admin/src/modules/appeal-family/i18n-en.ts`
+- `apps/admin/src/modules/appeal-family/index.ts`
+- `apps/admin/src/modules/appeal-family/words.ts`
+- `apps/admin/src/modules/claim-appeal/RefusalBlock.tsx`
+- `apps/admin/src/modules/helpline-claims/AppealWordsByPhone.tsx`
+- `apps/admin/src/modules/lapse-exceptions/CaseDecisions.tsx`
+- `apps/admin/src/modules/lapse-exceptions/when.ts`
+- `apps/admin/tests/appeal-family.test.tsx`
+- `apps/api/src/modules/claims/appeal-refusal-view.ts`
+- `apps/api/src/modules/claims/claim-paper-file.ts`
+- `apps/api/src/modules/claims/claims.appeal-family.handlers.ts`
+- `apps/api/src/modules/claims/paper-pages.ts`
+- `apps/api/src/modules/claims/paper-pages.worker.mjs`
+- `apps/api/tests/integration/claims/appeal-family-routes.spec.ts`
+- `apps/api/tests/unit/paper-pages.test.ts`
+- `apps/mobile/components/claim/AppealFamilySection.tsx`
+- `apps/mobile/lib/use-paper-picker.ts`
+- `apps/mobile/tests/unit/appeal-family-section-render.test.ts`
+- `packages/contracts/src/claims/appeal-family.ts`
+- `packages/contracts/src/claims/appeal-refusal.ts`
+- `packages/contracts/src/claims/helpline-code-locale.ts`
+- `packages/contracts/tests/claims-appeal-family.test.ts`
+- `packages/domain/migrations/0273_claim-appeal-family.sql`
+- `packages/domain/src/claim/appeal-family-persist.ts`
+- `packages/domain/src/claim/appeal-family-sent.ts`
+- `packages/domain/src/claim/appeal-family.ts`
+- `packages/domain/src/claim/lapse-exception-standing.ts`
+- `packages/domain/src/policies/claim-appeal-family-rls.ts`
+- `packages/domain/src/schema/claim_appeal_family.ts`
+- `packages/domain/tests/claim/appeal-family.test.ts`
+- `packages/domain/tests/integration/claim/appeal-family-concurrency.spec.ts`
+- `packages/domain/tests/integration/claim/appeal-family.spec.ts`
+- `packages/domain/tests/integration/rls/claim-appeal-family-policy-regression.spec.ts`
+- `packages/i18n/tests/appeal-family-copy.test.ts`
+
+**Changed (79):**
+- `.decision-log.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/claim-appeal/AppealCase.tsx`
+- `apps/admin/src/modules/claim-appeal/AppealPage.tsx`
+- `apps/admin/src/modules/claim-appeal/words.ts`
+- `apps/admin/src/modules/cycle-freeze/PendingCaseCard.tsx`
+- `apps/admin/src/modules/helpline-claims/CallerCode.tsx`
+- `apps/admin/src/modules/helpline-claims/HelplineAppeal.tsx`
+- `apps/admin/src/modules/lapse-exceptions/LapseCase.tsx`
+- `apps/admin/src/modules/lapse-exceptions/LapseExceptionsPage.tsx`
+- `apps/admin/src/modules/r9-voting/R9CasePanel.tsx`
+- `apps/admin/tests/appeal-page.test.tsx`
+- `apps/admin/tests/cycle-freeze-page.test.tsx`
+- `apps/admin/tests/finally-approved-elsewhere.test.tsx`
+- `apps/admin/tests/lapse-exceptions.test.tsx`
+- `apps/admin/tests/later-approval-warnings.test.tsx`
+- `apps/admin/tests/pending-case-card-return.test.tsx`
+- `apps/admin/tests/r9-case-panel.test.tsx`
+- `apps/api/package.json`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/modules/claims/claims.appeal.handlers.ts`
+- `apps/api/src/modules/claims/claims.appeal.routes.ts`
+- `apps/api/src/modules/claims/claims.cycle-freeze.handlers.ts`
+- `apps/api/src/modules/claims/claims.helpline-caller-code.handlers.ts`
+- `apps/api/src/modules/claims/claims.lapse-exception.handlers.ts`
+- `apps/api/src/modules/claims/claims.r9-voting.handlers.ts`
+- `apps/api/src/modules/claims/helpline-caller-code.ts`
+- `apps/api/src/modules/claims/nominee-finding-crypto.ts`
+- `apps/api/src/modules/member-data-rights/handlers.ts`
+- `apps/api/src/modules/rtbf/handlers.ts`
+- `apps/api/tests/integration/claims/appeal-screen.spec.ts`
+- `apps/api/tests/integration/claims/succession-routes.spec.ts`
+- `apps/mobile/app/(claim)/shepherd.tsx`
+- `apps/mobile/components/claim/AppealStatusCard.tsx`
+- `apps/mobile/components/claim/AppealStatusSection.tsx`
+- `apps/mobile/lib/use-death-certificate-upload.ts`
+- `apps/mobile/lib/with-timeout.ts`
+- `apps/mobile/tests/unit/appeal-status-section-render.test.ts`
+- `docs/appeal-procedural-fairness/README.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/personal-data-breach-response.md`
+- `friction-budget.md`
+- `packages/api-client/src/index.ts`
+- `packages/contracts/src/claims/appeal.ts`
+- `packages/contracts/src/claims/cycle-freeze.ts`
+- `packages/contracts/src/claims/helpline-caller-code.ts`
+- `packages/contracts/src/claims/index.ts`
+- `packages/contracts/src/claims/lapse-exception.ts`
+- `packages/contracts/src/claims/r9-voting.ts`
+- `packages/contracts/tests/approval-warnings-later-approvers.test.ts`
+- `packages/contracts/tests/claims-lapse-exception.test.ts`
+- `packages/contracts/tests/claims-membership-check.test.ts`
+- `packages/contracts/tests/claims-suspicion-refusal.test.ts`
+- `packages/contracts/tests/nominee-name-check-vocabulary-lockstep.test.ts`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/claim/appeal-persist.ts`
+- `packages/domain/src/claim/appeal-read.ts`
+- `packages/domain/src/claim/errors.ts`
+- `packages/domain/src/claim/ground-inspection-approval.ts`
+- `packages/domain/src/claim/index.ts`
+- `packages/domain/src/claim/lapse-exception-persist.ts`
+- `packages/domain/src/claim/membership-check-read.ts`
+- `packages/domain/src/encryption/field-classes.ts`
+- `packages/domain/src/encryption/index.ts`
+- `packages/domain/src/ids/index.ts`
+- `packages/domain/src/member/anonymize.ts`
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/tests/integration/member/workplace.spec.ts`
+- `packages/domain/tests/member/rtbf-anonymize.test.ts`
+- `packages/i18n/locales/en/claim.json`
+- `packages/i18n/locales/hi/claim.json`
+- `packages/logger/src/censor-keys.ts`
+- `pnpm-lock.yaml`
+- `scripts/claim-adjudication-human-actor-invariant/check.ts`
+
+**Renamed (1):**
+- `apps/api/src/modules/claims/succession-paper-erasure.ts` → `apps/api/src/modules/claims/claim-paper-erasure.ts`
 
 ## Change Log
 
@@ -423,3 +575,4 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting and files in `a
 | 2026-12-30 | 1.6 | The Panel note SENT (BigDev), ⛔ ruled yet. Nothing in the story changes |
 | 2026-12-30 | 1.7 | The Panel's ruling (`-737`, `-738`) is in: a Super Admin may take a paper where every District Admin refused; a full Aadhaar number is darkened and the paper stays (DL14, AC10, Task 3.9); the lapse trustee reads after a spent review; the visit is row `6-49`. S11, S12 and one sentence of S14 are reworded, ⛔ yet approved |
 | 2026-12-30 | 1.7 | S11, S12 and S14's Aadhaar sentence approved (`-738`, dated line). Every word and decision is approved; Task 0.1 and 0.5 are left before code |
+| 2026-12-30 | 2.0 | Built (`bmad-dev-story`): Tasks 1 to 7, `in-progress` → `review`. Eight places where the build differs from the text, and the staff words nobody has approved yet, are in the Completion Notes. ⛔ Pushed. Next: `bmad-code-review`, with another model |

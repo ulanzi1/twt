@@ -64,8 +64,7 @@ vi.mock('tamagui', async () => {
   const box = ({ children }: P) => createElement('div', null, children)
   return {
     View: box, YStack: box, XStack: box, Paragraph: box,
-    Text: ({ children }: P) => createElement('span', null, children),
-    H2: ({ children }: P) => createElement('h2', null, children),
+    Text: ({ children, accessibilityRole }: P) => createElement('span', { role: accessibilityRole === 'header' ? 'heading' : undefined }, children),
     Button: (p: P & { onPress?: () => void; accessibilityLabel?: string; testID?: string }) => {
       if (p.testID) mock.buttons[p.testID] = p
       return createElement('button', { onClick: p.onPress, role: p.accessibilityRole, 'aria-label': p.accessibilityLabel }, p.children)

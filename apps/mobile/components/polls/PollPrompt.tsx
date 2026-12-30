@@ -19,7 +19,7 @@ import type { MemberSurveyListItem } from '@twt/contracts'
 import { useLocale } from '@twt/i18n/react'
 import { useRouter, useSegments } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Button, H2, Paragraph, Text, View, YStack } from 'tamagui'
+import { Button, Paragraph, Text, View, YStack } from 'tamagui'
 
 import { usePollT } from '../../lib/poll-i18n'
 import { hasPollTurn, newPollOpening, pollsAsked, rememberPollAsked, takePollTurn } from '../../lib/poll-prompt-memory'
@@ -133,7 +133,10 @@ export function PollPrompt(): React.ReactElement | null {
       >
         <ScrollView style={{ maxHeight: '100%', width: '100%', maxWidth: 420, flexGrow: 0 }}>
           <YStack gap="$3" bg="$background" rounded="$4" p="$4">
-            <H2 accessibilityRole="header">{t('prompt_title')}</H2>
+            {/* ⚠ ⛔ `H2`: its line is too low for Hindi, and the top of "है" was cut off (seen on the emulator). */}
+            <Text fontSize="$7" fontWeight="600" color="$color" accessibilityRole="header">
+              {t('prompt_title')}
+            </Text>
             <Text fontSize="$5" fontWeight="600" color="$color">
               {selectSurveyCopy(poll, locale).title}
             </Text>

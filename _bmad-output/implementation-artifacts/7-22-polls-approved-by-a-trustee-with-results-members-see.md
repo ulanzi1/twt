@@ -46,7 +46,8 @@ so that the trustees decide knowing what members think.
   - **S5 A:** *"**After voting: the share of each choice and the number of votes so far. After you decide: your decision, and one short sentence of reason if it is not what most members chose.**"*
   - **Item 6:** the Pariwar Admin writes the poll; the trustees *"can also decide **without** a poll"*.
 - **`-674` item 7**, told, no objection relayed, **not ratified**: usually up to four choices, each with one line saying what it would mean · the trustee is reminded to check that each choice can really be done and that nobody can be
-  recognised · one vote, not changeable · a poll changes nothing by itself · no screen shows how a member voted. The note also said that the poll tells members it asks for their view and that the trustees decide.
+  recognised · one vote, not changeable · a poll changes nothing by itself · no screen shows how a member voted. The note also said that the poll tells members it asks for their view and that the trustees decide;
+  since BigDev's change of M1 (2026-12-30) the poll says only the first, and M7 is where members read who decided.
 - **`2026-12-27-675`** (Trustee-ratified), in place of S4's fee clause: *"**Every member who has joined, whether they paid the fee or not.**"* S4's *"including those still in their waiting period"* stands.
 - **`2026-12-12-584`** Q3 A, **`2026-12-13-590`**, **`2026-12-19-618`** Q3 A: a removed member and one reported dead get no push; a suspended member is unchanged; what a removed member can open **in the app** stays as it is until the sign-in switch is on.
 - **10.15's LBD-1 stands:** a poll decides nothing. `-674` answers its Escalation 2: the decision is the two trustees', not the poll's. The `survey-advisory-invariant` gate stays.
@@ -83,16 +84,16 @@ so that the trustees decide knowing what members think.
 
 | # | Where | English | Hindi |
 |---|---|---|---|
-| M1 | On the list, on each poll and at the way in (`advisory_notice`, replaced) | *"This poll asks for your view. Two trustees decide."* | *"यह मतसंग्रह आपकी राय जानने के लिए है। निर्णय दो ट्रस्टी करते हैं।"* |
+| M1 | On the list, on each poll and at the way in (`advisory_notice`, replaced) | *"This poll asks for your view."* | *"यह मतसंग्रह आपकी राय जानने के लिए है।"* |
 | M2 | Before voting (`one_answer_notice`, replaced) | *"You can vote once. Your vote cannot be changed afterwards. No screen shows how a particular member voted."* | *"आप एक बार मत दे सकते हैं। उसके बाद उसे बदला नहीं जा सकता। किस सदस्य ने क्या चुना, यह किसी स्क्रीन पर नहीं दिखता।"* |
 | M3 | Button; after it (`submit`, `submitted`, replaced) | *"Send my vote"* · *"Thank you. Your vote is recorded."* | *"मेरा मत भेजें"* · *"धन्यवाद। आपका मत दर्ज हो गया है।"* |
 | M4 | Number of votes: while open · after the end | *"Votes so far: {count}"* · *"Votes: {count}"* | *"अब तक मत: {count}"* · *"कुल मत: {count}"* |
 | M5 | One choice of the result, also for a screen reader | *"{choice}: {percent}%"* | *"{choice}: {percent}%"* |
-| M6 | Ended, not decided | *"Voting has ended. Two trustees will now decide."* | *"मतदान समाप्त हो गया है। अब दो ट्रस्टी निर्णय करेंगे।"* |
+| M6 | Ended, not decided | *"Voting has ended. The decision will be published soon."* | *"मतदान समाप्त हो गया है। निर्णय जल्द ही प्रकाशित किया जाएगा।"* |
 | M7 | Heading of the decision | *"The trustees' decision"* | *"ट्रस्टियों का निर्णय"* |
 | M8 | Heading of the reason | *"This is not the choice with the most votes. The reason:"* | *"यह सबसे अधिक मत पाने वाला विकल्प नहीं है। कारण:"* |
 | M9 | Decided, for someone who did not vote | *"You did not vote in this poll."* | *"आपने इस मतसंग्रह में मत नहीं दिया।"* |
-| M10 | Stopped (DL2): title · line | *"A poll that was stopped"* · *"A trustee stopped this poll because of a mistake. Its votes do not count."* | *"रोका गया मतसंग्रह"* · *"एक ट्रस्टी ने गलती के कारण यह मतसंग्रह रोक दिया। इसके मत गिने नहीं जाएँगे।"* |
+| M10 | Stopped (DL2): title · line | *"A poll that was stopped"* · *"We found a mistake in this poll, so it has been stopped. Its votes do not count."* | *"रोका गया मतसंग्रह"* · *"हमें इस मतसंग्रह में एक गलती मिली, इसलिए इसे रोक दिया गया है। इसके मत गिने नहीं जाएँगे।"* |
 | M11 | List: voted · ended · decided | *"You have voted"* · *"Voting has ended"* · *"Decided"* | *"आपने मत दे दिया है"* · *"मतदान समाप्त"* · *"निर्णय हो चुका है"* |
 | M12 | The vote is saved, but the result cannot be loaded | *"Your vote is recorded. The result could not be loaded. Try again."* | *"आपका मत दर्ज है। परिणाम लोड नहीं हो सका। पुनः प्रयास करें।"* |
 | M13 | Under the result of a "choose several" poll | *"Members could choose more than one, so the shares can add up to more than 100%."* | *"सदस्य एक से अधिक विकल्प चुन सकते थे, इसलिए कुल प्रतिशत 100 से अधिक हो सकता है।"* |
@@ -361,3 +362,4 @@ About 3,300 lines cover 10.15. Work through them leg by leg; do not delete a fil
 | 2026-12-30 | 1.1 | DL1 changed by BigDev: "choose one" and "choose several"; written answers left out for now. The vote column, the count (measured again), the reason rule, M13 and the tests follow. |
 | 2026-12-30 | 1.2 | BigDev: each poll is single choice or multiple choice, and "Type of poll" is the first question when one is created (AC 1, S2, Task 7.2). |
 | 2026-12-30 | 1.3 | DL1 to DL10 answered (`2026-12-30-730`). Not validated. |
+| 2026-12-30 | 1.4 | BigDev's wording for M1, M6 and M10 (dated line on `-730`). M7 is under discussion and unchanged. |

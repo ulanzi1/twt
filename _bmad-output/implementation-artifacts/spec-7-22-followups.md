@@ -3,7 +3,7 @@ title: '7.22 follow-ups: console and app repairs, two random test failures, row 
 type: 'bugfix'
 created: '2026-12-30'
 status: 'done'
-baseline_commit: 'a4d3f57bd'
+baseline_commit: 'e80e67cb4' # a4d3f57bd before the rebase onto af6629436
 review_loop_iteration: 0
 context: []
 ---

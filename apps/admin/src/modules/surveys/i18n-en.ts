@@ -134,7 +134,7 @@ const EN: Record<string, string> = {
   'survey.refused.bilingual': 'Fill in the title and the description in English and in Hindi first.',
   'survey.refused.questionnaire':
     'The question and every choice need text in English and in Hindi, and every choice a line saying what it would mean. A poll has 2 to 10 choices.',
-  // ⚠ Not one of S1 to S21 (reported to BigDev): the answer to a press was lost, and the page has read the poll again.
+  // Added during the build, approved by BigDev (`-730`, fourth dated line): the answer to a press was lost, and the page has read the poll again.
   'survey.refused.noConnection': 'We could not reach the server, so we do not know whether this was saved. Look at the poll again before you try once more.',
 
   // S17

@@ -391,7 +391,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code.
   own screen. (2) In Safari the focus stayed on the part around the pressed button; `useFocusWhenGone` now moves it (7.21's page uses the same hook). Without a test of their own: (3) the phone's bar showed *"(polls)"*; (4) the console drew the
   choices under *"Something else"*.
 - **For BigDev: one staff sentence is not among S1 to S21**, `survey.refused.noConnection`, shown when the answer to a press is lost: *"We could not reach the server, so we do not know whether this was saved. Look at the poll again before you
-  try once more."* (`7.22-D4`).
+  try once more."* (`7.22-D4`). **Approved as built the same day** (`-730`, fourth dated line).
 - **Changed beyond the letter of the Tasks:** the staff list's next page is counted before the filter, so that a poll waiting behind a page of others can be reached. The app keeps no poll in its stored cache and separates members, because its
   default keeps an answer for an hour and on the disk for 7 days, and phones are shared (AC 6, 8). `microcopy.yaml` has one exception for S10's *"its votes do not count"* (the rule is about money given outside the app). The friction budget's
   poll row is amended: one question instead of a questionnaire.
@@ -529,3 +529,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code.
 | 2026-12-30 | 1.7 | A Panel note is written, not sent: does the app say that the trustees decided? It blocks nothing. |
 | 2026-12-30 | 1.8 | The Panel note was sent by BigDev; not ruled yet. |
 | 2026-12-30 | 2.0 | **Built, in review.** Tasks 0 to 12. Rebased onto main `5dbc27719`; full run 45 of 45. Browser and emulator passes done; two faults found by them fixed with tests. Not pushed. |
+| 2026-12-30 | 2.1 | The staff sentence added during the build is approved as built (BigDev; fourth dated line on `-730`). |

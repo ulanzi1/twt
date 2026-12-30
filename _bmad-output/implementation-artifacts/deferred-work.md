@@ -10,6 +10,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **7.22-D2 — the message that a poll has opened is in English only** (known since 10.5, the same dispatch as news). ⭐ Trigger: the story that gives news and polls a Hindi message.
 - **7.22-D3 — whether the app says that the trustees decided.** Panel note sent 2026-12-30, ⛔ ruled. Built meanwhile: "Our decision" and no line that names who. ⭐ Trigger: the ruling.
 - **7.22-D4 — one staff sentence is not among the words BigDev approved** (`survey.refused.noConnection`, when the answer to a press is lost): *"We could not reach the server, so we do not know whether this was saved. Look at the poll again before you try once more."* ⭐ Trigger: BigDev's answer.
+  - 2026-12-30 — **CLOSED: approved as built** (BigDev, *"yes"*; `-730`, fourth dated line).
 - **7.22-D5 — other groups of the app may still show their folder's name in the bar** ("(claim)" seen on the emulator; "(signup)" is `V3`). Fixed here for "(polls)" with one line in its `_layout.tsx`. ⭐ Trigger: the next change to those screens.
 
 ---

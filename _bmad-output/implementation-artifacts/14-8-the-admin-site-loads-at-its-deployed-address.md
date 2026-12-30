@@ -4,7 +4,7 @@ baseline_commit: a5c28288e
 
 # Story 14.8: The Admin Site Loads at Its Deployed Address `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 **Decided:** the row, and that it comes before the first deployment (`2026-12-30-739` item 8); DL1 to DL5, all as proposed, and what the validation added (`2026-12-30-742` and its dated line). Nothing is open. No question for the Panel.
 
@@ -100,8 +100,8 @@ No predicate that gates a member's access to a benefit is added or changed.
 - [x] **Task 2 - The rules and the settings** (AC1, AC2, AC3), with the api's start-up check in `apps/api/src/config.ts` and its unit test (`tests/unit/admin-origin-config.test.ts`; `in-memoriam-config.test.ts` shows the shape).
 - [x] **Task 3 - The image and the server** (AC5).
 - [x] **Task 4 - The two wrong links** (AC6): `pariwarId` as a REQUIRED property from `MemberSearchPage`. `member-status-panel.test.tsx` draws the panel in 14 places: each needs it, or the typecheck fails.
-- [ ] **Task 5 - The real trial** (AC7).
-- [ ] **Task 6 - Papers and Cloudflare** (AC8): `terraform fmt -check` and `terraform validate` (`init -backend=false`; ⛔ do not commit the lock file); ⛔ no `plan`, no `apply`.
+- [x] **Task 5 - The real trial** (AC7).
+- [x] **Task 6 - Papers and Cloudflare** (AC8): `terraform fmt -check` and `terraform validate` (`init -backend=false`; ⛔ do not commit the lock file); ⛔ no `plan`, no `apply`.
 - [ ] **Task 7 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review.
 
 ## Dev Notes
@@ -145,11 +145,52 @@ The DNS record, the certificate, `ADMIN_HOST` and `WEBAUTHN_RP_ID` in Dokploy, `
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-30 and 2026-12-31.
+
 ### Debug Log References
+
+**The test first (Task 1).** `deployed-address.test.ts` on the files as they were: 21 legs red, among them the real rules (104 wrong answers), both links, `.npmrc`, `packages/logger` and the page's header. After Tasks 2 to 4: 43 of 43. The leg "a missing script is never answered with the page" was green from the start; with a fallback to `index.html` put into `location /assets/` it goes red. The api's start-up legs: 8 red before, 10 of 10 after.
+
+**`docker compose config`** with the real file: `ADMIN_HOST` unset, and empty: refused, naming it in all three uses. Set: the labels and both origins as decided.
+
+**AC7 - tried on this machine (2026-12-31), ⛔ not deployed.** The admin image was built from `git archive` of `9beae5e7c` (only READMEs, `infra/cloudflare` and records changed after it). Traefik 3.8.3 read the labels of the real `compose.yaml` from Docker, with `exposedByDefault=false`, `dokploy-network`, and both entry points (`web` 80, `websecure` 443 with TLS). The api, jobs and public images were stand-ins from a second compose file outside the repo. No warning or error in Traefik's log.
+
+| Asked | Answer |
+|---|---|
+| HTTPS, admin host: `/`, `/index.html`, `/login`, `/p/<id>/members`, `/admin`, `/peer-request`, an unknown path | admin, 200, the page, `Cache-Control: no-cache` |
+| HTTPS, admin host: the real script under `/assets/` · one that does not exist | 200, kept a year · 404, not the page |
+| HTTPS, admin host: `/api/v1/auth/session`, `/api/v1/x` | api |
+| HTTPS, main domain: `/p/<id>/`, `/p/<id>/members`, `/peer-request` (with a query too), `/invite`, `assetlinks.json`, `/_astro/a.css` | public |
+| HTTPS, main domain: `/api/v1/auth/session` | api |
+| HTTPS, main domain: `/`, `/login`, `/admin`, `/assets/…`, `/peer-requests`, `/.well-known/acme-challenge/x` | 404, nobody |
+| HTTP, port 80, both hosts, 6 addresses each | 404, nobody |
+
+Headless Chromium on `https://admin.example.org`: `/login` and `/p/<id>/members` opened and reloaded, no failed script, style or page. Signed out, the members address goes on to the sign-in form, so its reload was asked once more with the session answer held back: the page stayed on `/p/<id>/members` and came back after the reload. The containers, the network and the two images (admin, Traefik) were removed.
+
+**Terraform** (in a copy, `init -backend=false`): `fmt -check` clean, `validate` valid. No `plan`, no `apply`.
+
+**All packages, on the test server (2026-12-31, commit `70381e9af`, a fresh clone, no database):** install, build, lint, typecheck (21 of 21), test (39 of 39 tasks), `microcopy:check`, `microcopy:test` (453), `friction:check`: all green. ⚠ The specs that need a database were skipped; they run in the full gate of Task 7. The changed config check is not covered by them beyond the value they set, `http://localhost:3001`, which it accepts.
 
 ### Completion Notes List
 
 - 2026-12-30: ultimate context engine analysis completed - comprehensive developer guide created. No repo code written.
 - 2026-12-30: validated (v1.2). No repo code written.
 
+- 2026-12-31: Tasks 1 to 6 built as written.
+  - `ADMIN_HOST` is the one setting: the router, the api's sign-in check and the staff emails' links come from it. ⚠ Whoever set `WEBAUTHN_EXPECTED_ORIGIN` in Dokploy by hand: this file no longer reads it.
+  - `resolveHttpsOrigin` and `STAFF_EMAIL_PROVIDER` untouched: no email is switched on.
+  - The panel test draws the panel in 12 places, not 14.
+  - `pnpm add` rewrote unrelated lockfile entries; the lockfile change is the three lines for `yaml` only, and a frozen install accepts it.
+- ⛔ Not done here: anything on a server or in Cloudflare; the api, jobs and public images (row 14-9). This story alone does not give a working sign-in.
+
 ### File List
+
+New: `apps/admin/tests/deployed-address.test.ts`, `apps/admin/tests/_traefik-rules.ts`, `apps/api/tests/unit/admin-origin-config.test.ts`
+
+Changed: `infra/dokploy/compose.yaml`, `infra/dokploy/README.md`, `infra/cloudflare/zone.tf`, `infra/cloudflare/.terraform-plan-expectations.md`, `apps/admin/Dockerfile`, `apps/admin/nginx.conf`, `apps/admin/vite.config.ts`, `apps/admin/README.md`, `apps/admin/package.json`, `apps/admin/src/modules/member-status/MemberStatusPanel.tsx`, `apps/admin/src/modules/member-status/MemberSearchPage.tsx`, `apps/admin/tests/member-status-panel.test.tsx`, `apps/api/src/config.ts`, `turbo.json`, `pnpm-lock.yaml`
+
+Records: this file, `sprint-status.yaml`, `deferred-work.md`
+
+### Change Log
+
+- 2026-12-31: built (Tasks 1 to 6); status review. Task 7 (code review, then one full gate) is open.

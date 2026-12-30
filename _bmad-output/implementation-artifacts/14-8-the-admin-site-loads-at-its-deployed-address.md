@@ -4,7 +4,7 @@ baseline_commit: a5c28288e
 
 # Story 14.8: The Admin Site Loads at Its Deployed Address `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 **Decided:** the row, and that it comes before the first deployment (`2026-12-30-739` item 8); DL1 to DL5, all as proposed, and what the validation added (`2026-12-30-742` and its dated line). Nothing is open. No question for the Panel.
 
@@ -92,8 +92,8 @@ No predicate that gates a member's access to a benefit is added or changed.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; rebase if main has code. `pnpm install` was run in this worktree on 2026-12-30; run it again after a rebase.
+- [x] **Task 0 - Before any code**
+  - [x] 0.1 `git fetch`; rebase if main has code. `pnpm install` was run in this worktree on 2026-12-30; run it again after a rebase.
   - [x] 0.2 BigDev's answers to DL1 to DL5: `-742`, committed alone.
   - [x] 0.3 Row `14-9` (`backlog`) in `sprint-status.yaml` and `epics.md`, with the deferred items pointing at it.
 - [ ] **Task 1 - The test first** (AC4, AC5): `apps/admin/tests/deployed-address.test.ts` and its reader of rules; red on today's files. `turbo.json`, `@twt/admin#test` `inputs`: add `infra/dokploy/compose.yaml`, `.npmrc` and `packages/*/package.json` (each with `$TURBO_ROOT$/` in front; tried, turbo takes the pattern), or a change there runs nothing.

@@ -25190,7 +25190,7 @@ development_status:
   # Before the first deployment.
   # 2026-12-30br: CREATED by `bmad-create-story 14.8` (own worktree) - backlog -> ready-for-dev; DL1 to DL5 answered, `-742`.
   # 2026-12-30bt: VALIDATED (v1.2); still ready-for-dev.
-  14-8-the-admin-site-loads-at-its-deployed-address: ready-for-dev
+  14-8-the-admin-site-loads-at-its-deployed-address: in-progress
   # 2026-12-30br: MINTED by `2026-12-30-742` item 4. Before the first deployment. The api and jobs images hold no node_modules and cannot start; most public pages have no route and the public site's settings are not wired.
   14-9-the-four-images-start-and-the-public-pages-are-reachable: backlog
   epic-14-retrospective: optional

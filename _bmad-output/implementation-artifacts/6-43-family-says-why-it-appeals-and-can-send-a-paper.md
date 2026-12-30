@@ -3,7 +3,7 @@ baseline_commit: 106c281e8
 ---
 # Story 6.43: A Family Can Say Why It Asks for a Review, and Send a Paper
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.0 - 2026-12-30 by bmad-create-story. Worktree `.claude/worktrees/6-43-family-says-why`, branch `story/6-43-family-says-why-it-appeals-and-can-send-a-paper`
 (its upstream is origin/main: push with an explicit refspec), on `main` = `106c281e8` (7.16 and row 13-10 have landed). Read from the code; NO tests were run. DL1-DL23 are APPROVED (`2026-12-30-734`, `-735`).
@@ -246,12 +246,12 @@ The note: `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sen
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Before any code** (all ACs)
-  - [ ] 0.1 `git fetch origin`; rebase; re-check the NUMBERS; `ListAgents` and the other worktrees. Files shared with open branches: Dev Notes.
+- [x] **Task 0 — Before any code** (all ACs)
+  - [x] 0.1 `git fetch origin`; rebase; re-check the NUMBERS; `ListAgents` and the other worktrees. Files shared with open branches: Dev Notes.
   - [x] 0.2 Put to BigDev in one message: DL1–DL21 with their costs (DL1, DL7, DL11, DL12, DL14, DL19, DL20 by name), the nine family labels in both languages, S1–S27, PQ1–PQ5. Answered 2026-12-30; DL6, DL10, DL16, DL18 changed.
   - [x] 0.3 (`2026-12-30-734`) Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code. It says how the District Admin question of `-699` is settled (DL7).
   - [x] 0.4 (RULED 2026-12-30, `-737`) Write one Panel note for PQ1–PQ5 from `trustee-panel-routing-note-TEMPLATE.md`. BigDev reads the Hindi and sends it. The build does not wait.
-  - [ ] 0.5 Write the counsel question (`counsel-question-<date>-6-43-what-a-family-sends.md`): how long the words and papers may be kept and who deletes them; whether the family needs a notice when it writes about other people; whether we may hold a paper with a full Aadhaar number until a person darkens it (DL14), and for how long; whether a copy with the last 4 digits may be kept. Read the 6.22c counsel question first and refer to it, ⛔ ask twice.
+  - [x] 0.5 Write the counsel question (`counsel-question-<date>-6-43-what-a-family-sends.md`): how long the words and papers may be kept and who deletes them; whether the family needs a notice when it writes about other people; whether we may hold a paper with a full Aadhaar number until a person darkens it (DL14), and for how long; whether a copy with the last 4 digits may be kept. Read the 6.22c counsel question first and refer to it, ⛔ ask twice.
 - [ ] **Task 1 — Storage** (AC9, AC10, AC15; DL2, DL3)
   - [ ] 1.1 Migration `0273_claim-appeal-family.sql`, by hand from `0256`'s proofs table (⛔ `db:generate`), with its `_journal.json` entry.
     - `claim_appeal_statements`: `statement_id` PK (client-made), `appeal_id` FK → `claim_appeals` cascade, `claim_case_id`, `pariwar_id`, `deceased_member_id`, `family_words_ciphertext`, `channel` (`member_app` | `helpline`), `recorded_by_actor_id`, `recorded_by_display` (NULL exactly for the app), `recorded_at` (`clock_timestamp()`).

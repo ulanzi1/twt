@@ -531,6 +531,7 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
     await refuses(c, 'original_waiting', () => darken('enc:v1:dark', 'enc:v1:darker'));
     expect(await gone('enc:v1:somebody-elses')).toBe(false);
     expect([await gone('enc:v1:first'), await gone('enc:v1:first')]).toEqual([true, false]);
+    await refuses(c, 'paper_changed', () => darken('enc:v1:first', 'enc:v1:other', SUPER)); // drawn on the first copy, sent after it is gone
     expect(await darken('enc:v1:dark', 'enc:v1:darker')).toMatchObject({ originalKeyCiphertext: 'enc:v1:dark', originalDeletedAt: null });
     await gone('enc:v1:dark');
     expect(await getAppealPaper(c.tx, c.pid, c.cid, paperId)).toMatchObject({ objectKeyCiphertext: 'enc:v1:darker', originalKeyCiphertext: null, originalDeletedAt: expect.any(Date) });
@@ -613,8 +614,9 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
         state: 'verifier_approved',
         refuse: async (c) => {
           await openR9(c, [PA, PA2, PA3]);
+          await castR9(c, PA, 'deny', 'enc:v1:changed-my-mind');
           await castR9(c, PA, 'approve');
-          await castR9(c, PA2, 'approve', 'enc:v1:changed-my-mind');
+          await castR9(c, PA2, 'approve');
           await castR9(c, PA2, 'deny');
           await castR9(c, PA3, 'deny');
           await closeR9(c, PA3);
@@ -647,6 +649,8 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
       const reviewed = async () => readRefusalReviewed(c.tx, c.pid, c.cid);
       expect(await readRefusalUnderAppeal(c.tx, c.pid, c.cid), way).toBeNull();
       expect(await reviewed(), way).toMatchObject(w.shows);
+      const first = await reviewed();
+      if (first?.kind === 'r9_panel') expect(first.denials).toHaveLength(2); // ⛔ the member who changed a no to a yes
       if (way !== 'r9') expect(await reviewed(), way).toEqual(standing); // the very row the reviewers read
       if (way === 'super admin') continue; // its claim carries a returned file: ⛔ votable without a new check
       await vote(c, 'approved', PA3);

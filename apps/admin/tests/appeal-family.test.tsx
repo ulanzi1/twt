@@ -485,7 +485,7 @@ describe('AC8 — taking a paper in', () => {
   it('on a trustee’s appeal too; a review that ended meanwhile, and a full one, say so', async () => {
     await opened(receivers(), { trustee_decides: true, facts: null, journey: null, next_step: null, sla: null });
     expect(screen.getByTestId('appeal-trustee-decides')).toBeInTheDocument();
-    for (const [code, words] of [['appeal.review_finished', 'This review is finished, so nothing can be added.'], ['appeal.family_full', 'No more papers can be taken in for this review.'], ['appeal.paper_receiver_refused', 'This was not accepted. Try again.']]) {
+    for (const [code, words] of [['appeal.review_finished', 'This review is finished, so nothing can be added.'], ['appeal.family_full', 'No more papers can be taken in for this review.'], ['appeal.paper_receiver_refused', 'This was not accepted. Reload the page and try again.']]) {
       client.takeInAppealPaper.mockRejectedValueOnce(refused(409, code!));
       pick('take-in-paper-file', PAPER);
       await click('take-in-paper-save');

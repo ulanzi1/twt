@@ -1,7 +1,7 @@
 // The English staff words about what a FAMILY sends with its review (Story 6.43). Module-local: admin chrome is ⛔ in @twt/i18n.
 //
 // S1–S30 are APPROVED word for word (`2026-12-30-734` item 13; S11, S12 and S14's last sentence `-738`; S28 `-735`): change one only with a new decision.
-// Everything marked ⭐ OWN is this story's own label or sentence, shown to BigDev with the story.
+// Everything marked ⭐ OWN was written during the build and is APPROVED too (the dated line on `-734`): the same rule.
 
 const inApp = (canSendInApp: boolean, can: string, cannot: string): string => (canSendInApp ? can : cannot);
 
@@ -39,7 +39,7 @@ export const appealFamilyEn = {
     // ⭐ OWN
     loading: 'Drawing the paper…',
     page: (n: number, of: number) => `Page ${n} of ${of}`,
-    before: 'Page before',
+    before: 'Previous page',
     next: 'Next page',
     addBox: 'Add a box with the keyboard',
     keys: 'Arrow keys move a box. Shift with an arrow key changes its size.',
@@ -130,6 +130,6 @@ export const appealFamilyEn = {
   sending: 'Saving…',
   sessionExpired: 'Your session has ended. Sign in again.',
   notAllowed: 'You do not have permission to do this.',
-  notAccepted: 'This was not accepted. Try again.',
+  notAccepted: 'This was not accepted. Reload the page and try again.',
   tooMany: 'Too many requests just now. Wait a minute and try again.',
 } as const;

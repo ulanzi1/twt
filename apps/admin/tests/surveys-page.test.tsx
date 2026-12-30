@@ -1,298 +1,501 @@
-// SurveysPage + SurveyResults RENDER tests (Story 10.15, Task 8/11; AC1, AC4, AC7).
+// The polls page at the RENDER — Story 10.15 (AC1, AC4, AC7), Story 7.22 (AC 1 to 3, 8 to 10, 16, 18).
 //
-// ⭐ WHY THESE ARE RENDER TESTS AND NOT VIEW-MODEL TESTS: the 10.10 AC9 lesson — prose asserted only
-// at the view-model reaches nobody. Two of this story's Load-Bearing Decisions are ONLY real if an
-// admin actually reads them on screen:
-//   · LBD-1 — a survey is ADVISORY and its threshold decides nothing;
-//   · LBD-3 — this surface CANNOT show who said what, by design, not by omission.
-// So they are asserted here, in the DOM, not in `derive.ts`'s return values.
+// ⭐ Prose asserted only at the view-model reaches nobody (the 10.10 AC9 lesson): LBD-1 (a poll decides nothing), LBD-3 (nobody can see who chose what), the
+// words of every refusal and what a trustee is asked to check are asserted here, in the DOM.
 //
-// The api-client module is mocked so the list renders and the freeze/publish paths are exercised.
+// The API client is mocked by a small server that holds one list of polls, so that "the page reads it again" is really seen.
 
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SurveyAggregateResponse, SurveyResponse } from '@twt/contracts';
-import { SurveysPage } from '../src/modules/surveys/SurveysPage.js';
+import type { SurveyAggregateResponse, SurveyDecision, SurveyDetailResponse, SurveyQuestion } from '@twt/contracts';
+
 import { renderWithClient } from './_helpers.js';
 
+const mocks = vi.hoisted(() => ({
+  listSurveys: vi.fn(), getSurvey: vi.fn(), createSurvey: vi.fn(), updateSurvey: vi.fn(), actOnSurvey: vi.fn(), getSurveyAggregate: vi.fn(), listSurveyFreeText: vi.fn(), getSurveysWaiting: vi.fn(),
+}));
+vi.mock('../src/api/client.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/api/client.js')>()), ...mocks }));
+
+const { ApiError } = await import('../src/api/client.js');
+const { SurveysPage } = await import('../src/modules/surveys/SurveysPage.js');
+
 const PARIWAR = '11111111-1111-1111-1111-111111111111';
-const NOW = new Date('2026-08-04T12:00:00.000Z');
-const FROM = '2026-08-01T00:00:00.000Z';
-const UNTIL = '2026-08-08T00:00:00.000Z';
-
-const Q_CHOICE = '00000000-0000-4000-8000-000000000001';
-const Q_TEXT = '00000000-0000-4000-8000-000000000002';
-const OPT_A = '00000000-0000-4000-8000-00000000000a';
-const OPT_B = '00000000-0000-4000-8000-00000000000b';
-
-function survey(over: Partial<SurveyResponse>): SurveyResponse {
-  return {
-    survey_id: '22222222-2222-2222-2222-222222222222',
-    pariwar_id: PARIWAR,
-    title: 'Meeting day',
-    body: 'Tell us which day suits you.',
-    title_hi: 'बैठक का दिन',
-    body_hi: 'हमें बताइए',
-    questions: [
-      {
-        question_id: Q_CHOICE,
-        question_text: 'Which day suits?',
-        question_text_hi: 'कौन सा दिन?',
-        type: 'single_choice',
-        options: [
-          { option_id: OPT_A, option_text: 'Saturday', option_text_hi: 'शनिवार' },
-          { option_id: OPT_B, option_text: 'Sunday', option_text_hi: 'रविवार' },
-        ],
-      },
-      { question_id: Q_TEXT, question_text: 'Anything else?', question_text_hi: 'और कुछ?', type: 'free_text' },
-    ],
-    audience_scope: 'members-all',
-    audience_scope_value: null,
-    valid_from: FROM,
-    valid_until: UNTIL,
-    response_threshold: null,
-    status: 'draft',
-    display_state: 'draft',
-    created_by_actor_id: '33333333-3333-3333-3333-333333333333',
-    tone_signoff_content_hash: null,
-    tone_signoff_reviewed_at: null,
-    tone_signoff_reviewed_by: null,
-    published_at: null,
-    closed_at: null,
-    created_at: FROM,
-    updated_at: FROM,
-    ...over,
-  } as SurveyResponse;
-}
-
-const DRAFT = survey({ survey_id: 'aaaa1111-1111-1111-1111-111111111111', title: 'A draft' });
-const PUBLISHED = survey({
-  survey_id: 'bbbb2222-2222-2222-2222-222222222222',
-  title: 'An open survey',
-  status: 'published',
-  display_state: 'open',
-  response_threshold: 20,
-  published_at: FROM,
-});
-
-const AGGREGATE: SurveyAggregateResponse = {
-  survey_id: PUBLISHED.survey_id,
-  response_count: 25,
-  response_threshold: 20,
-  threshold_met: true,
-  questions: [
-    {
-      question_id: Q_CHOICE,
-      type: 'single_choice',
-      option_counts: [
-        { option_id: OPT_A, count: 15 },
-        { option_id: OPT_B, count: 0 },
-      ],
-      answered_count: 15,
-    },
-    { question_id: Q_TEXT, type: 'free_text', option_counts: [], answered_count: 3 },
+const ID = 'aaaa1111-1111-4111-8111-111111111111';
+const A = '00000000-0000-4000-8000-00000000000a';
+const B = '00000000-0000-4000-8000-00000000000b';
+const DECISION = 'dddd1111-1111-4111-8111-111111111111';
+const DAY = 86_400_000;
+const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+const QUESTION: SurveyQuestion = {
+  question_id: '00000000-0000-4000-8000-000000000001', question_text: 'How many drives?', question_text_hi: 'कितने ड्राइव?', type: 'single_choice',
+  options: [
+    { option_id: A, option_text: 'Two', option_text_hi: 'दो', meaning: 'As now.', meaning_hi: 'अभी जैसा।' },
+    { option_id: B, option_text: 'Three', option_text_hi: 'तीन', meaning: 'Each gives a little more.', meaning_hi: 'हर कोई थोड़ा अधिक देगा।' },
   ],
 };
 
-vi.mock('../src/api/client.js', () => {
-  class ApiError extends Error {
-    public constructor(
-      public readonly status: number,
-      public readonly code: string,
-      message: string,
-    ) {
-      super(message);
-      this.name = 'ApiError';
-    }
-    public get isUnauthorized(): boolean {
-      return this.status === 401;
-    }
-  }
+function poll(over: Partial<SurveyDetailResponse> = {}): SurveyDetailResponse {
   return {
-    ApiError,
-    listSurveys: vi.fn(async () => ({ items: [DRAFT, PUBLISHED], next_offset: null })),
-    getSurvey: vi.fn(async () => DRAFT),
-    createSurvey: vi.fn(),
-    updateSurvey: vi.fn(async () => {
-      throw new ApiError(409, 'survey.frozen_field', 'survey is published; questions cannot be changed');
-    }),
-    publishSurvey: vi.fn(async () => {
-      throw new ApiError(409, 'tone_review.required', 'a non-author sign-off is required');
-    }),
-    closeSurvey: vi.fn(async () => PUBLISHED),
-    getSurveyAggregate: vi.fn(async () => AGGREGATE),
-    listSurveyFreeText: vi.fn(async () => ({
-      items: [
-        { answer_text: 'please give more notice', submitted_at: FROM },
-        { answer_text: 'saturdays clash with work', submitted_at: FROM },
-      ],
-      next_offset: null,
-    })),
+    survey_id: ID, pariwar_id: PARIWAR, title: 'Drives', body: 'Tell us.', title_hi: 'ड्राइव', body_hi: 'बताइए।', questions: [QUESTION], audience_scope: 'members-all', audience_scope_value: null,
+    valid_from: at(-DAY), valid_until: at(7 * DAY), response_threshold: null, status: 'draft', display_state: 'draft', created_by_actor_id: PARIWAR,
+    tone_signoff_content_hash: null, tone_signoff_reviewed_at: null, tone_signoff_reviewed_by: null, published_at: null, closed_at: null, created_at: at(-DAY), updated_at: at(-DAY),
+    submission: 0, submitted_at: null, returned: null, approved_by_display: null, stopped: null, written_by_you: false, decision: null, can_write: true, can_act: false,
+    ...over,
   };
+}
+const TRUSTEE = { can_write: false, can_act: true } as const;
+const WAITING = { display_state: 'waiting', submission: 1, submitted_at: at(-1000) } as const;
+const APPROVED = { status: 'published', published_at: at(-DAY), approved_by_display: 'Trustee One', submission: 1 } as const;
+const OPEN = { ...APPROVED, display_state: 'open' } as const;
+const ENDED = { ...APPROVED, display_state: 'expired', valid_from: at(-3 * DAY), valid_until: at(-DAY) } as const;
+const decision = (over: Partial<SurveyDecision> = {}): SurveyDecision => ({
+  decision_id: DECISION, option_ids: [B], other: null, reason: { text: 'Two is too few.', text_hi: 'दो बहुत कम है।' }, entered_by_display: 'Trustee One', entered_at: '2026-12-29T06:00:00.000Z',
+  entered_by_you: false, approved_by_display: null, approved_at: null, ...over,
+});
+const results = (a: number, b: number, over: Partial<SurveyAggregateResponse> = {}): SurveyAggregateResponse => ({
+  survey_id: ID, response_count: a + b, response_threshold: null, threshold_met: null, leading_option_ids: a + b === 0 ? [] : a > b ? [A] : b > a ? [B] : [A, B],
+  questions: [{ question_id: QUESTION.question_id, type: 'single_choice', option_counts: [{ option_id: A, count: a }, { option_id: B, count: b }], answered_count: a + b }], ...over,
 });
 
-// The module-level mocks are shared across every test in this file, so call counts must be reset —
-// otherwise the "not yet fetched" assertion below reads a previous test's clicks.
+/** What the server holds now. */
+let stored: SurveyDetailResponse[];
+const change = (over: Partial<SurveyDetailResponse>) => {
+  stored = stored.map((p, i) => (i === 0 ? { ...p, ...over } : p));
+};
+const refuse = (code: string, status = 409, now?: Partial<SurveyDetailResponse>) => () => {
+  if (now) change(now);
+  return Promise.reject(new ApiError(status, code, 'raw server text'));
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  stored = [poll()];
+  mocks.listSurveys.mockImplementation(async (_p: string, state?: string) => ({
+    items: stored.filter((p) => !state || p.display_state === state).map(({ can_write: _w, can_act: _a, ...row }) => row), next_offset: null, can_write: stored[0]!.can_write, can_act: stored[0]!.can_act,
+  }));
+  mocks.getSurvey.mockImplementation(async (_p: string, id: string) => stored.find((p) => p.survey_id === id));
+  mocks.getSurveyAggregate.mockImplementation(async () => results(3, 1));
+  mocks.getSurveysWaiting.mockResolvedValue({ items: [] });
 });
+afterEach(cleanup);
 
-describe('SurveysPage — the list', () => {
-  it('renders the surveys with their DERIVED display states', async () => {
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    expect(await screen.findByText('A draft')).toBeTruthy();
-    expect(screen.getByText('An open survey')).toBeTruthy();
-    // ⚠ Scoped to the LIST — the state-filter <select> renders every label as an <option> too, so an
-    // unscoped getByText would match the dropdown rather than the row's badge.
-    const list = screen.getByTestId('surveys-list');
-    expect(within(list).getByText('Draft')).toBeTruthy();
-    expect(within(list).getByText('Open')).toBeTruthy();
-  });
+const button = (name: string) => screen.getByRole('button', { name });
+const noButton = (name: string) => expect(screen.queryByRole('button', { name })).toBeNull();
+async function openPoll(over: Partial<SurveyDetailResponse> = {}) {
+  change(over);
+  const user = userEvent.setup();
+  renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+  await user.click(await screen.findByRole('button', { name: 'Drives' }));
+  const panel = await screen.findByTestId('survey-panel');
+  return { user, panel };
+}
+const said = () => screen.getByTestId('survey-error').textContent;
+const acts = () => mocks.actOnSurvey.mock.calls.map((c) => c[2] as unknown);
 
-  // ⭐ LBD-1, ON SCREEN. This is the assertion that makes the decision real for an admin rather than
-  // real only for a reviewer reading a code comment.
-  it('states on the page that a survey does not decide anything', async () => {
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    const notice = await screen.findByTestId('surveys-advisory-notice');
-    expect(notice.textContent).toContain('gathers views');
-    expect(notice.textContent).toContain('does not decide anything');
-  });
-
-  it('offers Publish only on a draft, and Close on both a draft and a published survey', async () => {
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await screen.findByText('A draft');
-    expect(screen.queryByTestId(`survey-publish-${DRAFT.survey_id}`)).toBeTruthy();
-    // ⛔ A published survey cannot be re-published — `closed` is terminal and `published` is not a
-    // publishable state.
-    expect(screen.queryByTestId(`survey-publish-${PUBLISHED.survey_id}`)).toBeNull();
-    expect(screen.queryByTestId(`survey-close-${PUBLISHED.survey_id}`)).toBeTruthy();
-  });
-
-  it('surfaces the tone-review 409 with the resolution path', async () => {
+describe('the page and its list', () => {
+  it('⭐ S1 and LBD-1 on the page; every poll with where it stands; the filter', async () => {
+    stored = [poll({ ...ENDED, decision: decision({ approved_at: at(0), approved_by_display: 'T' }) }), poll({ ...OPEN, survey_id: B, title: 'Another' })];
     const user = userEvent.setup();
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await screen.findByText('A draft');
-    await user.click(screen.getByTestId(`survey-publish-${DRAFT.survey_id}`));
-    await waitFor(() => expect(screen.getByTestId('survey-error')).toBeTruthy());
-    expect(screen.getByTestId('survey-error').textContent).toContain('other than the person who wrote it');
-  });
-});
-
-// ⭐ LBD-5 at the render: the editor DISABLES rather than letting an admin type a change the server
-// will reject and lose.
-describe('SurveysPage — the editor and the freeze', () => {
-  it('a DRAFT has its content fields enabled', async () => {
-    const user = userEvent.setup();
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('A draft'));
-    expect((screen.getByTestId('survey-field-title') as HTMLInputElement).disabled).toBe(false);
-    expect(screen.queryByTestId('survey-frozen-hint')).toBeNull();
+    renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    const list = await screen.findByTestId('surveys-list');
+    await waitFor(() => expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['DrivesDecided', 'AnotherOpen']));
+    expect(screen.getByRole('heading', { name: 'Polls' })).toBeTruthy();
+    expect(screen.getByTestId('surveys-advisory-notice')).toHaveTextContent('It decides nothing. After it ends two trustees decide');
+    await user.selectOptions(screen.getByTestId('survey-state-filter'), 'waiting');
+    await waitFor(() => expect(mocks.listSurveys).toHaveBeenLastCalledWith(PARIWAR, 'waiting', undefined, 0));
+    expect(await screen.findByTestId('surveys-list-empty')).toHaveTextContent('No polls yet. Write the first one.');
   });
 
-  it('a PUBLISHED survey disables the questionnaire and copy, keeps the closing date, and SAYS WHY', async () => {
-    const user = userEvent.setup();
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('An open survey'));
+  it('⭐⭐ a trustee sees no form for writing; a reader who is no trustee is told who acts (S15); somebody with neither key sees S18 only (AC 18)', async () => {
+    change({ ...TRUSTEE });
+    const first = renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    await screen.findByText('Draft', { selector: 'span' });
+    expect(screen.queryByTestId('survey-new')).toBeNull();
+    expect(screen.queryByText(/Only a trustee of this Pariwar can approve/)).toBeNull();
+    await userEvent.setup().click(button('Drives'));
+    expect(await screen.findByTestId('poll-preview-en')).toBeTruthy();
+    expect(screen.queryByTestId('survey-editor')).toBeNull();
+    noButton('Send for approval');
+    first.unmount();
 
-    expect((screen.getByTestId('survey-field-title') as HTMLInputElement).disabled).toBe(true);
-    expect((screen.getByTestId('survey-field-response-threshold') as HTMLInputElement).disabled).toBe(true);
-    expect((screen.getByTestId('survey-field-valid-from') as HTMLInputElement).disabled).toBe(true);
-    // ⭐ The ONE field that may still move.
-    expect((screen.getByTestId('survey-field-valid-until') as HTMLInputElement).disabled).toBe(false);
+    change({ can_write: true, can_act: false });
+    const second = renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    expect(await screen.findByText('Only a trustee of this Pariwar can approve a poll, stop it, or decide after it.')).toBeTruthy();
+    second.unmount();
 
-    const hint = screen.getByTestId('survey-frozen-hint');
-    expect(hint.textContent).toContain('Members have already been asked');
-    expect(hint.textContent).toContain('Only the closing date can be moved');
-  });
-
-  // ⭐ LBD-1 at the exact field FR-58 called a "quorum threshold".
-  it('the threshold field says, on screen, that it changes nothing', async () => {
-    const user = userEvent.setup();
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('A draft'));
-    const hint = screen.getByTestId('survey-threshold-hint');
-    expect(hint.textContent).toContain('It changes nothing');
-    expect(hint.textContent).toContain('does not approve or decide anything');
-    expect(hint.textContent?.toLowerCase()).not.toContain('quorum');
+    mocks.listSurveys.mockRejectedValue(new ApiError(403, 'authz.forbidden', 'x'));
+    renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    expect(await screen.findByText('Only the Pariwar Admin and the trustees of this Pariwar can open this page.')).toBeTruthy();
+    expect(screen.queryByTestId('surveys-page')).toBeNull();
   });
 });
 
-describe('SurveyResults — the aggregate and the PII shield', () => {
-  it('renders per-option counts, keeping a ZERO-vote option visible', async () => {
+describe('writing a poll (AC 1, 2)', () => {
+  it('⭐⭐ "Type of poll" is asked first, neither is preselected, and the rest appears once one is picked; changing it keeps what was typed', async () => {
     const user = userEvent.setup();
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('An open survey'));
+    renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    await user.click(await screen.findByTestId('survey-new'));
+    const types = within(screen.getByRole('group', { name: 'Type of poll' })).getAllByRole('radio') as HTMLInputElement[];
+    expect(types.map((r) => [r.checked, r.closest('label')!.textContent])).toEqual([[false, 'Single choice: a member picks one'], [false, 'Multiple choice: a member can pick one or more']]);
+    expect(screen.queryByTestId('survey-field-title')).toBeNull();
+    expect(screen.queryByTestId('survey-save')).toBeNull();
+    await user.click(types[0]!);
+    for (const words of ['Never about a particular member, family or claim.', 'Usually up to four choices.', 'A trustee who did not write this poll must approve it.']) expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.getAllByLabelText('What it would mean for members and for families, in one line (English)')).toHaveLength(2);
+    await user.type(screen.getByTestId('survey-choice-0-text'), 'Two');
+    await user.click(types[1]!);
+    expect(screen.getByTestId('survey-choice-0-text')).toHaveValue('Two');
+    // ⛔ No audience, no written answer, no second question.
+    expect(screen.queryByText(/audience|Written answer|Add question/i)).toBeNull();
+  });
+
+  it('⭐ a new poll is saved and stays open, with the focus on it; ⛔ an answer that comes after "Cancel" does not open it again', async () => {
+    const user = userEvent.setup();
+    let answer!: (v: unknown) => void;
+    mocks.createSurvey.mockImplementation(() => new Promise((r) => (answer = r)));
+    renderWithClient(<SurveysPage pariwarId={PARIWAR} />);
+    const write = async () => {
+      await user.click(await screen.findByTestId('survey-new'));
+      await user.click(screen.getByTestId('survey-type-single_choice'));
+      await user.type(screen.getByTestId('survey-field-valid-from'), '2027-01-05T10:00');
+      await user.type(screen.getByTestId('survey-field-valid-until'), '2027-01-12T10:00');
+      await user.click(button('Save draft'));
+    };
+    await write();
+    await user.click(button('Cancel'));
+    await act(async () => answer(poll()));
+    expect(screen.queryByTestId('survey-panel')).toBeNull();
+
+    await write();
+    expect(button('Save draft')).toBeDisabled();
+    await act(async () => answer(poll()));
+    expect(await screen.findByRole('button', { name: 'Send for approval' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('survey-messages')).toHaveFocus());
+    expect(mocks.createSurvey.mock.calls[1]![1]).toMatchObject({ title: null, questions: [], audience_scope: 'members-all' });
+  });
+
+  it('⭐⭐ sending saves first what was typed, then sends; with nothing typed it only sends', async () => {
+    const { user } = await openPoll();
+    const order: string[] = [];
+    mocks.updateSurvey.mockImplementation(async (_p, _id, patch: { title: string }) => {
+      order.push(`save ${patch.title}`);
+      change({ title: patch.title, updated_at: at(0) });
+      return stored[0];
+    });
+    mocks.actOnSurvey.mockImplementation(async () => {
+      order.push('send');
+      change(WAITING);
+      return stored[0];
+    });
+    await user.type(screen.getByTestId('survey-field-title'), ' 2027');
+    await user.click(button('Send for approval'));
+    await waitFor(() => expect(screen.getByTestId('survey-state')).toHaveTextContent('Waiting for a trustee'));
+    expect(order).toEqual(['save Drives 2027', 'send']);
+    expect(screen.getByText('Waiting for a trustee to approve it. To change it, take it back first.')).toBeTruthy();
+    expect(screen.queryByTestId('survey-editor')).toBeNull();
+    // Taken back: the form is there again, and sending needs no save.
+    mocks.actOnSurvey.mockImplementation(async (_p, _i, a: { act: string }) => {
+      order.push(a.act);
+      change(a.act === 'take-back' ? { display_state: 'draft', submitted_at: null } : WAITING);
+      return stored[0];
+    });
+    await user.click(button('Take back to edit'));
+    await user.click(await screen.findByRole('button', { name: 'Send for approval' }));
+    await waitFor(() => expect(order.slice(2)).toEqual(['take-back', 'send']));
+  });
+
+  it('⭐⭐ a refused send keeps its words AND what was typed; a new press takes them back', async () => {
+    const { user } = await openPoll();
+    await user.clear(screen.getByTestId('survey-field-title-hi'));
+    await user.type(screen.getByTestId('survey-field-body'), ' More.');
+    mocks.updateSurvey.mockImplementation(async (_p, _i, patch: object) => ({ ...stored[0], ...patch }));
+    mocks.actOnSurvey.mockImplementation(refuse('survey.bilingual_required', 422));
+    await user.click(button('Send for approval'));
+    await waitFor(() => expect(said()).toBe('Fill in the title and the description in English and in Hindi first.'));
+    expect(screen.getByTestId('survey-field-body')).toHaveValue('Tell us. More.');
+    mocks.actOnSurvey.mockImplementation(refuse('survey.end_passed'));
+    await user.click(button('Send for approval'));
+    await waitFor(() => expect(said()).toBe('The end date has passed. Set a new one before you send it.'));
+  });
+
+  it('⭐ the form says by itself what is missing, and sends nothing', async () => {
+    const { user } = await openPoll();
+    await user.clear(screen.getByTestId('survey-question-text-hi'));
+    await user.click(screen.getByTestId('survey-save'));
+    expect(said()).toContain('The question and every choice need text in English and in Hindi');
+    expect(mocks.updateSurvey).not.toHaveBeenCalled();
+  });
+
+  it('⭐⭐ the open draft does not depend on the list: a filter that hides it leaves the form, and a save still CHANGES it', async () => {
+    const { user } = await openPoll();
+    await user.type(screen.getByTestId('survey-field-title'), '!');
+    await user.selectOptions(screen.getByTestId('survey-state-filter'), 'open');
+    await screen.findByTestId('surveys-list-empty');
+    expect(screen.getByTestId('survey-field-title')).toHaveValue('Drives!');
+    mocks.updateSurvey.mockImplementation(async (_p, _i, patch: object) => ({ ...stored[0], ...patch }));
+    await user.click(screen.getByTestId('survey-save'));
+    await waitFor(() => expect(mocks.updateSurvey).toHaveBeenCalledTimes(1));
+    expect(mocks.createSurvey).not.toHaveBeenCalled();
+  });
+
+  it('⭐ sent back: the draft says by whom and why (S9)', async () => {
+    await openPoll({ returned: { by_display: 'Trustee $& One', note: 'Say what three costs.', at: at(0) } });
+    expect(screen.getByTestId('survey-returned')).toHaveTextContent('Sent back by Trustee $& One: Say what three costs.');
+  });
+
+  it('nothing is read of the result of a draft', async () => {
+    await openPoll();
+    expect(mocks.getSurveyAggregate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('survey-results')).toBeNull();
+  });
+});
+
+describe('a trustee answers a poll that waits (AC 2, 3)', () => {
+  it('⭐⭐ reads it in both languages, with its type and what each choice would mean; approves on the second press, naming what they read', async () => {
+    const from = '2027-02-01T04:30:00.000Z';
+    const { user } = await openPoll({ ...TRUSTEE, ...WAITING, submission: 3, valid_from: from, valid_until: '2027-02-08T04:30:00.000Z' });
+    expect(screen.getByText('Single choice: a member picks one')).toBeTruthy();
+    for (const words of ['Drives', 'Tell us.', 'How many drives?', 'Two', 'As now.', 'Each gives a little more.']) expect(screen.getByTestId('poll-preview-en')).toHaveTextContent(words);
+    for (const words of ['ड्राइव', 'बताइए।', 'कितने ड्राइव?', 'दो', 'अभी जैसा।']) expect(screen.getByTestId('poll-preview-hi')).toHaveTextContent(words);
+    expect(screen.getByText(/Check two things: each choice is something the Trust can really do, and nobody can be recognised in it\./)).toBeTruthy();
+    noButton('Take back to edit');
+
+    await user.click(button('Approve this poll'));
+    const question = screen.getByRole('group', { name: 'Approve? Every member who has joined can vote from 1 Feb 2027, 10:00 am until 8 Feb 2027, 10:00 am. Nothing can be changed afterwards.' });
+    expect(question).toHaveFocus();
+    expect(mocks.actOnSurvey).not.toHaveBeenCalled();
+    await user.click(button('Go back'));
+    await waitFor(() => expect(button('Approve this poll')).toHaveFocus());
+
+    await user.click(button('Approve this poll'));
+    let answer!: () => void;
+    mocks.actOnSurvey.mockImplementation(() => new Promise((r) => (answer = () => (change({ ...OPEN, submission: 3 }), r(stored[0])))));
+    await user.click(button('Yes, approve'));
+    for (const name of ['Yes, approve', 'Go back', 'Send it back']) expect(button(name)).toBeDisabled(); // closed while saving
+    await act(async () => answer());
+    await waitFor(() => expect(screen.getByTestId('survey-state')).toHaveTextContent('Open'));
+    expect(acts()).toEqual([{ act: 'approve', body: { submission: 3 } }]);
+    // The part that held the focus is gone: it is where the poll says how it stands.
+    await waitFor(() => expect(screen.getByTestId('survey-messages')).toHaveFocus());
+    expect(screen.getByText('This poll is approved. Nothing in it can be changed, not even its dates.')).toBeTruthy();
+  });
+
+  it('⭐ when the start date has passed the question says "from now"', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...WAITING, valid_until: '2027-02-08T04:30:00.000Z' });
+    await user.click(button('Approve this poll'));
+    expect(screen.getByRole('group', { name: 'Approve? Every member who has joined can vote from now until 8 Feb 2027, 10:00 am. Nothing can be changed afterwards.' })).toBeTruthy();
+  });
+
+  it('⭐⭐ changed since they read it: refused, the new text is shown, the open question is gone, and the words stay (AC 3, 16)', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...WAITING });
+    await user.click(button('Approve this poll'));
+    mocks.actOnSurvey.mockImplementation(refuse('survey.invalid_state', 409, { submission: 2, title: 'Another text', updated_at: at(0) }));
+    await user.click(button('Yes, approve'));
+    await waitFor(() => expect(screen.getByTestId('poll-preview-en')).toHaveTextContent('Another text'));
+    expect(said()).toBe('This poll has changed since you opened it. Look at it again.');
+    noButton('Yes, approve');
+    expect(button('Approve this poll')).toBeEnabled();
+    await waitFor(() => expect(screen.getByTestId('survey-messages')).toHaveFocus());
+    // The next answer names the text on screen now.
+    await user.click(button('Approve this poll'));
+    await user.click(button('Yes, approve'));
+    expect(acts()).toEqual([{ act: 'approve', body: { submission: 1 } }, { act: 'approve', body: { submission: 2 } }]);
+  });
+
+  it('⭐ sends it back only with a note; one who wrote it can do neither, and is told why', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...WAITING });
+    expect(button('Send it back')).toBeDisabled();
+    await user.type(screen.getByLabelText('What should change? (the writer reads it)'), ' Say more. ');
+    mocks.actOnSurvey.mockImplementation(async () => (change({ display_state: 'draft' }), stored[0]));
+    await user.click(button('Send it back'));
+    await waitFor(() => expect(screen.getByTestId('survey-state')).toHaveTextContent('Draft'));
+    expect(acts()).toEqual([{ act: 'send-back', body: { submission: 1, note: 'Say more.' } }]);
+    cleanup();
+    await openPoll({ ...TRUSTEE, ...WAITING, written_by_you: true });
+    expect(screen.getByText('A trustee who did not write this poll must approve it.')).toBeTruthy();
+    noButton('Approve this poll');
+    noButton('Send it back');
+  });
+});
+
+describe('stopping a poll (AC 8)', () => {
+  it('⭐⭐ asks once more, needs the mistake in words, and says what follows; a refusal while a decision waits keeps the note', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...OPEN });
+    await user.click(button('Stop this poll because of a mistake'));
+    expect(screen.getByRole('group', { name: 'Stop it for good? It leaves the app, its votes do not count, and no decision follows.' })).toHaveFocus();
+    expect(button('Yes, stop it')).toBeDisabled();
+    await user.type(screen.getByLabelText('What was the mistake? (staff only)'), 'A family can be recognised.');
+    mocks.actOnSurvey.mockImplementation(refuse('survey.decision_waiting'));
+    await user.click(button('Yes, stop it'));
+    await waitFor(() => expect(said()).toBe('A decision is waiting. Withdraw it first.'));
+    expect(screen.getByTestId('survey-stop-note')).toHaveValue('A family can be recognised.');
+    mocks.actOnSurvey.mockImplementation(async () => (change({ status: 'closed', display_state: 'closed', stopped: { by_display: 'Trustee Two', note: 'A family can be recognised.' } }), stored[0]));
+    await user.click(button('Yes, stop it'));
+    await waitFor(() => expect(screen.getByTestId('survey-state')).toHaveTextContent('Stopped'));
+    expect(screen.queryByTestId('survey-error')).toBeNull();
+    expect(screen.getByText('Trustee Two: A family can be recognised.')).toBeTruthy();
+    expect(screen.getByText('This poll was stopped or discarded. It cannot be opened again. To ask again, write a new one.')).toBeTruthy();
+  });
+
+  it('nobody but a trustee is offered it, and nobody once the poll is decided', async () => {
+    await openPoll({ ...OPEN });
+    noButton('Stop this poll because of a mistake');
+    cleanup();
+    await openPoll({ ...TRUSTEE, ...ENDED, decision: decision({ approved_at: at(0), approved_by_display: 'Trustee Two' }) });
+    noButton('Stop this poll because of a mistake');
+  });
+});
+
+describe('two trustees decide (AC 9, 10)', () => {
+  const REASON = 'This is not the choice with the most votes. Say why in one sentence; every member can read it, so name nobody (English)';
+  const pickMode = async (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(screen.getByRole('radio', { name }));
+
+  it('⭐⭐ the reason is asked for exactly when no picked choice has the most votes, and is sent only then', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED });
+    await waitFor(() => expect(screen.getByTestId('survey-results')).toHaveTextContent('3 (75%)'));
+    expect(screen.getByText(/^Members will read it\. It changes nothing by itself/)).toBeTruthy();
+    expect(button('Send to a second trustee')).toBeDisabled();
+    await pickMode(user, 'One of the choices');
+    expect(screen.queryByLabelText(REASON)).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Two' }));
+    expect(screen.queryByLabelText(REASON)).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Three' })); // single choice: it moves
+    await user.type(screen.getByLabelText(REASON), 'Too few.');
+    await user.type(screen.getByLabelText(REASON.replace('(English)', '(Hindi)')), 'कम है।');
+    mocks.actOnSurvey.mockImplementation(async () => (change({ decision: decision({ entered_by_you: true }) }), stored[0]));
+    await user.click(button('Send to a second trustee'));
+    await waitFor(() => expect(screen.getByText('Waiting for a second trustee. Entered by Trustee One on 29 Dec 2026.')).toBeTruthy());
+    expect(acts()).toEqual([{ act: 'decisions', body: { option_ids: [B], other: null, reason: { text: 'Too few.', text_hi: 'कम है।' } } }]);
+    await waitFor(() => expect(screen.getByTestId('survey-messages')).toHaveFocus());
+  });
+
+  it('⭐ a multiple-choice poll: check boxes; the leader among several needs no reason; "something else" does', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, questions: [{ ...QUESTION, type: 'multi_choice' }] });
+    await waitFor(() => expect(screen.getByTestId('survey-results')).toHaveTextContent('3 (75%)'));
+    await pickMode(user, 'One of the choices');
+    await user.click(screen.getByRole('checkbox', { name: 'Three' }));
+    expect(screen.getByLabelText(REASON)).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: 'Two' }));
+    expect(screen.queryByLabelText(REASON)).toBeNull();
+    await pickMode(user, 'Something else');
+    expect(button('Send to a second trustee')).toBeDisabled();
+    await user.type(screen.getByLabelText('Your decision in one sentence (English)'), 'We wait.');
+    await user.type(screen.getByLabelText('Your decision in one sentence (Hindi)'), 'हम रुकेंगे।');
+    await user.type(screen.getByLabelText(REASON), 'x');
+    await user.type(screen.getByLabelText(REASON.replace('(English)', '(Hindi)')), 'य');
+    mocks.actOnSurvey.mockImplementation(() => new Promise(() => undefined));
+    await user.click(button('Send to a second trustee'));
+    expect(acts()).toEqual([{ act: 'decisions', body: { option_ids: null, other: { text: 'We wait.', text_hi: 'हम रुकेंगे।' }, reason: { text: 'x', text_hi: 'य' } } }]);
+  });
+
+  it('⭐⭐ the page held old votes: refused, the result is read again, the reason is asked for, and what was picked stays (Task 7.4)', async () => {
+    mocks.getSurveyAggregate.mockImplementation(async () => results(1, 3));
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED });
+    await waitFor(() => expect(screen.getByTestId('survey-results')).toHaveTextContent('1 (25%)'));
+    await pickMode(user, 'One of the choices');
+    await user.click(screen.getByRole('radio', { name: 'Three' }));
+    expect(screen.queryByLabelText(REASON)).toBeNull();
+    mocks.getSurveyAggregate.mockImplementation(async () => results(5, 3));
+    mocks.actOnSurvey.mockImplementation(refuse('survey.reason_required'));
+    await user.click(button('Send to a second trustee'));
+    expect(await screen.findByLabelText(REASON)).toBeTruthy();
+    expect(said()).toBe('Say why, in English and in Hindi: this is not the choice with the most votes.');
+    expect(screen.getByRole('radio', { name: 'Three' })).toBeChecked();
+  });
+
+  it('⭐⭐ the second trustee reads the decision with its reason, and approves on the second press; any trustee can withdraw it', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, decision: decision() });
+    const text = screen.getByTestId('poll-decision-text');
+    for (const words of ['Three', 'तीन', 'This is not the choice with the most votes. The reason:', 'Two is too few.', 'दो बहुत कम है।']) expect(text).toHaveTextContent(words);
+    expect(button('Withdraw it')).toBeEnabled();
+    await user.click(button('Approve this decision'));
+    expect(screen.getByRole('group', { name: 'Approve? Members see it at once, and it cannot be changed.' })).toHaveFocus();
+    mocks.actOnSurvey.mockImplementation(async () => (change({ decision: decision({ approved_by_display: 'Trustee Two', approved_at: '2026-12-30T06:00:00.000Z' }) }), stored[0]));
+    await user.click(button('Yes, approve'));
+    await waitFor(() => expect(screen.getByTestId('survey-state')).toHaveTextContent('Decided'));
+    expect(screen.getByText('Entered by Trustee One, approved by Trustee Two, 30 Dec 2026')).toBeTruthy();
+    noButton('Withdraw it');
+    expect(acts()).toEqual([{ act: 'approve-decision', decisionId: DECISION }]);
+  });
+
+  it('⭐ the one who entered it cannot approve it, and may withdraw it; the form is there again', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, decision: decision({ entered_by_you: true }) });
+    expect(screen.getByText('Another trustee must approve this. You cannot approve what you entered yourself.')).toBeTruthy();
+    noButton('Approve this decision');
+    mocks.actOnSurvey.mockImplementation(async () => (change({ decision: null }), stored[0]));
+    await user.click(button('Withdraw it'));
+    expect(await screen.findByRole('button', { name: 'Send to a second trustee' })).toBeTruthy();
+    expect(acts()).toEqual([{ act: 'withdraw-decision', decisionId: DECISION }]);
+  });
+
+  it('the first trustee has left: said, and it can be withdrawn; a writer reads the decision without buttons', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, decision: decision() });
+    mocks.actOnSurvey.mockImplementation(refuse('survey.first_trustee_left'));
+    await user.click(button('Approve this decision'));
+    await user.click(button('Yes, approve'));
+    await waitFor(() => expect(said()).toBe('The person who entered this is no longer a trustee of this Pariwar. Withdraw it and enter it again.'));
+    expect(button('Withdraw it')).toBeEnabled();
+    cleanup();
+    await openPoll({ ...ENDED, can_write: true, can_act: false, decision: decision() });
+    expect(screen.getByTestId('poll-decision-text')).toHaveTextContent('Three');
+    noButton('Approve this decision');
+    noButton('Withdraw it');
+  });
+
+  it('⭐ a trustee whose role was taken away: S15, and the buttons go when the page is read again', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, decision: decision() });
+    mocks.actOnSurvey.mockImplementation(refuse('authz.forbidden', 403, { can_act: false, can_write: true }));
+    await user.click(button('Withdraw it'));
+    await waitFor(() => noButton('Withdraw it'));
+    expect(said()).toBe('Only a trustee of this Pariwar can approve a poll, stop it, or decide after it.');
+    await waitFor(() => expect(screen.getByTestId('survey-messages')).toHaveFocus());
+  });
+
+  it('⭐ the answer was lost: the page says that nobody knows, and shows what is there now', async () => {
+    const { user } = await openPoll({ ...TRUSTEE, ...ENDED, decision: decision() });
+    mocks.actOnSurvey.mockImplementation(async () => {
+      change({ decision: null });
+      throw new TypeError('Failed to fetch');
+    });
+    await user.click(button('Withdraw it'));
+    expect(await screen.findByRole('button', { name: 'Send to a second trustee' })).toBeTruthy();
+    expect(said()).toContain('we do not know whether this was saved');
+  });
+});
+
+describe('the results and the PII shield', () => {
+  it('⭐ counts of votes with every choice, also with 0; what they mean, in words (LBD-1, LBD-3)', async () => {
+    mocks.getSurveyAggregate.mockImplementation(async () => results(4, 0, { response_threshold: 3, threshold_met: true }));
+    await openPoll({ ...OPEN });
     await screen.findByTestId('survey-results');
-    expect(screen.getByTestId(`survey-option-${OPT_A}-count`).textContent).toContain('15');
-    // ⭐ "Nobody chose this" must stay distinguishable from "this option does not exist".
-    expect(screen.getByTestId(`survey-option-${OPT_B}-count`).textContent).toContain('0');
+    expect(screen.getByTestId(`survey-option-${A}-count`)).toHaveTextContent('4 (100%)');
+    expect(screen.getByTestId(`survey-option-${B}-count`)).toHaveTextContent('0 (0%)');
+    expect(screen.getByTestId('survey-threshold-label')).toHaveTextContent('4 votes: the 3 hoped for have been reached. This only shows how many took part.');
+    expect(screen.getByTestId('survey-aggregate-note')).toHaveTextContent('These are counts of votes. No screen shows how a particular member voted.');
+    cleanup();
+    mocks.getSurveyAggregate.mockImplementation(async () => results(0, 0));
+    await openPoll({ ...OPEN });
+    expect(await screen.findByTestId('survey-no-responses')).toHaveTextContent('Nobody has voted yet.');
   });
 
-  // ⭐ LBD-1 on the results screen — where an admin reads a number and decides what it means.
-  it('reports a met threshold as PARTICIPATION and never as a verdict', async () => {
-    const user = userEvent.setup();
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('An open survey'));
-    const label = await screen.findByTestId('survey-threshold-label');
-    expect(label.textContent).toContain('participation figure');
-    expect(label.textContent).toContain('does not decide anything');
-    for (const word of ['quorum', 'passed', 'carried', 'approved']) {
-      expect(label.textContent?.toLowerCase()).not.toContain(word);
-    }
-  });
-
-  it('states on screen that individual responses are not linked to anyone', async () => {
-    const user = userEvent.setup();
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('An open survey'));
-    const note = await screen.findByTestId('survey-aggregate-note');
-    expect(note.textContent).toContain('not linked to anyone');
-  });
-
-  // ⭐ LBD-3 AT THE RENDER. A shape an admin cannot see is not an explanation: without this sentence
-  // the first admin who wants to follow up with a respondent files a ticket asking for a feature this
-  // design deliberately refuses.
-  it('states, beside the written answers, that there is no way to see how a member answered', async () => {
-    const user = userEvent.setup();
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('An open survey'));
+  it('⭐ the written answers of an old poll: read only when the writer asks (the read is audited), said to be nobody`s; ⛔ not offered to a trustee', async () => {
+    const TEXT = '00000000-0000-4000-8000-0000000000f1';
+    const old = { ...OPEN, approved_by_display: null, questions: [{ question_id: TEXT, question_text: 'Anything else?', question_text_hi: 'और कुछ?', type: 'free_text' as const }] };
+    mocks.getSurveyAggregate.mockImplementation(async () => results(0, 0, { response_count: 2, questions: [{ question_id: TEXT, type: 'free_text', option_counts: [], answered_count: 2 }] }));
+    mocks.listSurveyFreeText.mockResolvedValue({ items: [{ answer_text: 'please give more notice', submitted_at: at(0) }], next_offset: null });
+    const { user, panel } = await openPoll(old);
     await screen.findByTestId('survey-results');
-    await user.click(screen.getByTestId(`survey-result-${Q_TEXT}-toggle`));
-
-    const note = await screen.findByTestId('survey-anonymity-note');
-    expect(note.textContent).toContain('without any indication of who wrote them');
-    expect(note.textContent).toContain('no way to see how a particular member answered');
-    expect(note.textContent).toContain('by design');
-    expect(screen.getByTestId('survey-export-note').textContent).toContain('cannot be exported');
-  });
-
-  it('renders the free-text answers themselves, with no attribution anywhere in the DOM', async () => {
-    const user = userEvent.setup();
-    const { container } = renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('An open survey'));
-    await screen.findByTestId('survey-results');
-    await user.click(screen.getByTestId(`survey-result-${Q_TEXT}-toggle`));
-
+    expect(mocks.listSurveyFreeText).not.toHaveBeenCalled();
+    await user.click(button('Show written answers'));
     expect(await screen.findByText('please give more notice')).toBeTruthy();
-    expect(screen.getByText('saturdays clash with work')).toBeTruthy();
-    // No member id could appear — the DTO has no field for one — but assert the rendered DOM too,
-    // because that is what an admin (and a screenshot) actually sees.
-    expect(container.innerHTML).not.toContain('member_id');
-  });
-
-  it('does not fetch the free text until the admin asks for it — the read is audited', async () => {
-    const user = userEvent.setup();
-    const client = await import('../src/api/client.js');
-    renderWithClient(<SurveysPage pariwarId={PARIWAR} now={NOW} />);
-    await user.click(await screen.findByText('An open survey'));
+    expect(screen.getByTestId('survey-anonymity-note')).toHaveTextContent('no way to see how a particular member answered');
+    expect(screen.getByTestId('survey-export-note')).toHaveTextContent('cannot be exported');
+    expect(panel.innerHTML).not.toContain('member_id');
+    cleanup();
+    await openPoll({ ...old, ...TRUSTEE });
     await screen.findByTestId('survey-results');
-    // ⚠ Firing it speculatively would record an admin as having viewed responses they never asked
-    // to see — the server writes a `survey.responses_viewed` audit line on every call.
-    expect(vi.mocked(client.listSurveyFreeText)).not.toHaveBeenCalled();
-
-    await user.click(screen.getByTestId(`survey-result-${Q_TEXT}-toggle`));
-    await waitFor(() => expect(vi.mocked(client.listSurveyFreeText)).toHaveBeenCalled());
+    noButton('Show written answers');
   });
 });

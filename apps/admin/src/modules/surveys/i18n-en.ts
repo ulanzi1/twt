@@ -1,104 +1,175 @@
-// English console-chrome resolver for the Survey/Poll admin module (Story 10.15, Task 8).
+// English console-chrome resolver for the polls page (Story 10.15, Task 8; the words are Story 7.22's DL8, `2026-12-30-730`: S1 to S21).
 //
-// The admin console is ENGLISH-FACING — it resolves chrome KEYS locally to English (the banners /
-// news-blog / helpdesk per-module `i18n-en.ts` precedent). The SURVEY's OWN bilingual copy
-// (title/body + title_hi/body_hi) and its QUESTIONS are member-facing CONTENT, authored in the editor
-// and validated in the domain — NOT this chrome, and NOT a packages/i18n catalog key.
-//
-// Sibling-module discipline ([[feedback_story_validate_footguns]]): this is the surveys module,
-// distinct from banners and news-blog — do not cross-wire their components or their strings.
+// The admin console is ENGLISH-FACING — it resolves chrome KEYS locally to English. The poll's OWN bilingual copy (title, description, question, choices) is
+// member-facing CONTENT, authored in the editor and validated in the domain — NOT this chrome.
 //
 // ── ⛔ THE WORD `quorum` DOES NOT APPEAR IN THIS FILE, AND MUST NOT (LBD-1) ───────────────────
-// FR-58 calls the threshold a "quorum threshold". In this project `quorum` already names the TRUSTEE
-// quorum (trust-deed.md:227, Deed Cl. 19) and members hold no governance vote under the Deed or the
-// Niyamavali. Nor does any string here say a survey "decides", "approves", "ratifies", "passes",
-// "carries" or "votes". A survey GATHERS VIEWS. The Story 2.2 tone gate is the enforcement point and
-// the microcopy gate is the automated floor; this file is where the discipline is actually written.
+// In this project `quorum` already names the TRUSTEE quorum (trust-deed.md:227, Deed Cl. 19) and members hold no governance vote. Nor does any string here say
+// that a poll decides: a poll asks for views, and two TRUSTEES decide after it (`2026-12-27-674` S3 A). `survey-advisory-invariant` is the automated floor.
 
 const EN: Record<string, string> = {
-  'survey.title': 'Surveys & polls',
-  'survey.subtitle':
-    'Ask members what they think. A survey opens when the clock reaches its start date and stops accepting responses at its end date — nothing needs to be run. Every survey goes through a non-author tone review before it can be published.',
-  // ⭐ The LBD-1 statement, on the page itself rather than only in a code comment.
-  'survey.advisoryNotice':
-    'A survey gathers views. It does not decide anything, and its results do not bind any decision.',
-  'survey.new': 'New survey',
-  'survey.filter.all': 'All states',
-  'survey.list.empty': 'No surveys yet. Create the first one.',
-  'survey.list.error': 'Could not load surveys. Try refreshing the page.',
+  // S1
+  'survey.title': 'Polls',
+  'survey.subtitle': 'Ask members about a choice the Trust faces. A trustee must approve every poll before members see it.',
+  'survey.advisoryNotice': "A poll asks for members' views. It decides nothing. After it ends two trustees decide, and members see their decision.",
+  // S18 · S15
+  'survey.noAccess': 'Only the Pariwar Admin and the trustees of this Pariwar can open this page.',
+  'survey.onlyTrustee': 'Only a trustee of this Pariwar can approve a poll, stop it, or decide after it.',
+
+  'survey.new': 'New poll',
+  'survey.filter.all': 'All polls',
+  'survey.list.empty': 'No polls yet. Write the first one.',
+  'survey.list.error': 'Could not load the polls. Try refreshing the page.',
   'survey.page.prev': 'Previous',
   'survey.page.next': 'Next',
 
-  // [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): client-side validation messages
-  // for `save()` — both used to fail silently (an empty window no-opped the button; a bad threshold
-  // was silently coerced to `null`) with no feedback at all.
+  // S6 — where a poll stands
+  'survey.state.draft': 'Draft',
+  'survey.state.waiting': 'Waiting for a trustee',
+  'survey.state.scheduled': 'Approved, opens later',
+  'survey.state.open': 'Open',
+  'survey.state.endedUndecided': 'Ended, not decided',
+  'survey.state.decided': 'Decided',
+  'survey.state.stopped': 'Stopped',
+  'survey.state.discarded': 'Discarded',
+  // S21 — the filter knows no decision, and one word for both ends
+  'survey.state.ended': 'Ended',
+  'survey.state.closed': 'Stopped or discarded',
+
   'survey.error.windowRequired': 'Enter both an open-from and an open-until date before saving.',
-  'survey.error.thresholdInvalid': 'Responses hoped for must be a whole number of 1 or more, or left blank.',
+  'survey.error.thresholdInvalid': 'Votes hoped for must be a whole number of 1 or more, or left blank.',
+
+  // S2
+  'survey.type.heading': 'Type of poll',
+  'survey.type.single_choice': 'Single choice: a member picks one',
+  'survey.type.multi_choice': 'Multiple choice: a member can pick one or more',
+  'survey.hint.never': 'Never about a particular member, family or claim.',
+  'survey.hint.four': 'Usually up to four choices.',
 
   'survey.field.title': 'Title (English)',
   'survey.field.body': 'Description (English)',
   'survey.field.titleHi': 'Title (Hindi)',
   'survey.field.bodyHi': 'Description (Hindi)',
-  'survey.field.audience': 'Who is being asked',
-  'survey.field.audienceValue': 'Which state',
   'survey.field.validFrom': 'Open from',
   'survey.field.validUntil': 'Open until',
-  'survey.field.responseThreshold': 'Responses hoped for (optional)',
+  'survey.field.responseThreshold': 'Votes hoped for (optional)',
 
-  'survey.questions.heading': 'Questions',
-  'survey.questions.add': 'Add question',
-  'survey.questions.remove': 'Remove question',
-  'survey.questions.empty': 'No questions yet. A survey needs at least one question before it can be published.',
+  'survey.questions.heading': 'Question',
   'survey.question.text': 'Question (English)',
   'survey.question.textHi': 'Question (Hindi)',
-  'survey.question.type': 'Answer type',
-  'survey.question.type.single_choice': 'Choose one',
-  'survey.question.type.multi_choice': 'Choose any number',
+  'survey.option.add': 'Add a choice',
+  'survey.option.remove': 'Remove this choice',
+  'survey.option.text': 'Choice (English)',
+  'survey.option.textHi': 'Choice (Hindi)',
+  // S3
+  'survey.option.meaning': 'What it would mean for members and for families, in one line (English)',
+  'survey.option.meaningHi': 'What it would mean for members and for families, in one line (Hindi)',
+  // Only on a poll from before Story 7.22.
   'survey.question.type.free_text': 'Written answer',
-  'survey.option.add': 'Add option',
-  'survey.option.remove': 'Remove option',
-  'survey.option.text': 'Option (English)',
-  'survey.option.textHi': 'Option (Hindi)',
 
-  'survey.action.create': 'Create survey',
+  'survey.action.create': 'Save draft',
   'survey.action.save': 'Save',
-  'survey.action.publish': 'Publish',
-  'survey.action.close': 'Close survey',
   'survey.action.cancel': 'Cancel',
-  'survey.action.viewResults': 'View results',
-  'survey.action.backToList': 'Back to surveys',
+  'survey.action.backToList': 'Back to polls',
+  'survey.action.goBack': 'Go back',
+  // S4 · S5
+  'survey.action.send': 'Send for approval',
+  'survey.action.takeBack': 'Take back to edit',
+  'survey.action.discard': 'Discard draft',
+  'survey.waiting': 'Waiting for a trustee to approve it. To change it, take it back first.',
+
+  // S7 · S8 · S9
+  'survey.approve.check':
+    'Check two things: each choice is something the Trust can really do, and nobody can be recognised in it. When only a few members vote, some may guess how others voted.',
+  'survey.approve.button': 'Approve this poll',
+  'survey.approve.confirm': 'Approve? Every member who has joined can vote from {from} until {until}. Nothing can be changed afterwards.',
+  'survey.approve.confirmNow': 'Approve? Every member who has joined can vote from now until {until}. Nothing can be changed afterwards.',
+  'survey.approve.yes': 'Yes, approve',
+  'survey.sendBack.button': 'Send it back',
+  'survey.sendBack.field': 'What should change? (the writer reads it)',
+  'survey.sendBack.returned': 'Sent back by {name}: {note}',
+
+  // S10
+  'survey.stop.button': 'Stop this poll because of a mistake',
+  'survey.stop.field': 'What was the mistake? (staff only)',
+  'survey.stop.confirm': 'Stop it for good? It leaves the app, its votes do not count, and no decision follows.',
+  'survey.stop.yes': 'Yes, stop it',
+  'survey.stop.done': '{name}: {note}',
+
+  // S11 · S12
+  'survey.decision.heading': "The trustees' decision",
+  'survey.decision.intro': 'Members will read it. It changes nothing by itself: a contribution amount, for example, is still set on its own page.',
+  'survey.decision.choices': 'One of the choices',
+  'survey.decision.other': 'Something else',
+  'survey.decision.otherText': 'Your decision in one sentence (English)',
+  'survey.decision.otherTextHi': 'Your decision in one sentence (Hindi)',
+  'survey.decision.reason': 'This is not the choice with the most votes. Say why in one sentence; every member can read it, so name nobody (English)',
+  'survey.decision.reasonHi': 'This is not the choice with the most votes. Say why in one sentence; every member can read it, so name nobody (Hindi)',
+  'survey.decision.send': 'Send to a second trustee',
+  // The members' own line (`polls` M8), so that the second trustee reads the reason as they will.
+  'survey.decision.reasonHeading': 'This is not the choice with the most votes. The reason:',
+  // S13 · S14
+  'survey.decision.waiting': 'Waiting for a second trustee. Entered by {name} on {date}.',
+  'survey.decision.approve': 'Approve this decision',
+  'survey.decision.confirm': 'Approve? Members see it at once, and it cannot be changed.',
+  'survey.decision.yes': 'Yes, approve',
+  'survey.decision.withdraw': 'Withdraw it',
+  'survey.decision.enteredByYou': 'Another trustee must approve this. You cannot approve what you entered yourself.',
+  'survey.decision.done': 'Entered by {name}, approved by {other}, {date}',
+
+  // S16 — refusals
+  'survey.refused.outOfDate': 'This poll has changed since you opened it. Look at it again.',
+  'survey.refused.ownPoll': 'A trustee who did not write this poll must approve it.',
+  'survey.refused.endPassed': 'The end date has passed. Send it back so that the writer can set a new one.',
+  'survey.refused.endPassedWriter': 'The end date has passed. Set a new one before you send it.',
+  'survey.refused.notEnded': 'This poll has not ended yet.',
+  'survey.refused.decisionExists': 'There is already a decision on this poll.',
+  'survey.refused.decisionWaiting': 'A decision is waiting. Withdraw it first.',
+  'survey.refused.decided': 'This poll has been decided. It can no longer be stopped.',
+  'survey.refused.firstTrusteeLeft': 'The person who entered this is no longer a trustee of this Pariwar. Withdraw it and enter it again.',
+  'survey.refused.reasonRequired': 'Say why, in English and in Hindi: this is not the choice with the most votes.',
+  'survey.refused.reasonNotOwed': 'No reason is needed for this decision. Look at the result again.',
+  // S21
+  'survey.refused.window': 'The end must be after the start.',
+  'survey.refused.bilingual': 'Fill in the title and the description in English and in Hindi first.',
+  'survey.refused.questionnaire':
+    'The question and every choice need text in English and in Hindi, and every choice a line saying what it would mean. A poll has 2 to 10 choices.',
+  // ⚠ Not one of S1 to S21 (reported to BigDev): the answer to a press was lost, and the page has read the poll again.
+  'survey.refused.noConnection': 'We could not reach the server, so we do not know whether this was saved. Look at the poll again before you try once more.',
+
+  // S17
+  'survey.line.label': 'Polls',
+  'survey.line.approve': "{name}: a poll is waiting for a trustee's approval.",
+  'survey.line.decide': '{name}: a poll has ended. Two trustees must decide.',
+  'survey.line.approve_decision': '{name}: a decision on a poll is waiting for your approval.',
+  'survey.line.link': 'Open the polls page',
+  'survey.line.error': 'We could not check the polls. Reload the page.',
 
   'survey.results.heading': 'Results',
   'survey.results.loading': 'Loading results…',
   'survey.results.error': 'Could not load the results. Try refreshing the page.',
-  'survey.results.noResponses': 'Nobody has responded yet.',
-  'survey.results.answeredCount': 'answered this question',
+  'survey.results.noResponses': 'Nobody has voted yet.',
+  'survey.results.answeredCount': 'votes',
+  // ⭐ LBD-3 in the UI: "we cannot tell you who chose what" is a DESIGN PROPERTY, not a missing feature.
+  'survey.results.aggregateNote': 'These are counts of votes. No screen shows how a particular member voted.',
+  // The written answers of a poll from before Story 7.22.
   'survey.results.showFreeText': 'Show written answers',
   'survey.results.hideFreeText': 'Hide written answers',
   'survey.results.freeTextEmpty': 'No written answers to this question yet.',
-
-  // ⭐ These three are the LBD-3 statement in the UI. An admin must understand that "we cannot tell
-  // you who said what" is a DESIGN PROPERTY, not a missing feature they should ask for.
   'survey.results.anonymityNote':
     'Written answers are shown without any indication of who wrote them, and they are listed in no fixed order. There is no way to see how a particular member answered — this surface cannot show that, by design.',
-  'survey.results.aggregateNote':
-    'These are counts of how members answered. Individual responses are not shown and are not linked to anyone.',
   'survey.results.exportNote': 'Written answers cannot be exported.',
 
-  'survey.hint.bilingual': 'Both English and Hindi copy are required before a survey can be published.',
-  'survey.hint.author': 'You cannot publish a survey you wrote yourself — another admin must do it.',
-  // ⭐ The LBD-5 freeze, explained where the author meets it.
-  'survey.hint.frozen':
-    'This survey is published, so its questions, audience and wording are now fixed. Members have already been asked, and changing a question would turn every answer already given into an answer to something else. Only the closing date can be moved, and only later.',
-  'survey.hint.terminal': 'This survey is closed. A closed survey cannot be reopened — to ask again, publish a new one.',
-  'survey.hint.notTargetable':
-    'This audience cannot be used for a survey. Only “All members” and “A state” can be targeted — answering requires a signed-in member, so there is no public audience.',
-  // ⭐ The LBD-1 statement again, at the exact field FR-58 called a "quorum threshold".
-  'survey.hint.responseThreshold':
-    'A participation figure only. It changes nothing: the survey opens, closes and reports the same way whether or not this number is reached, and reaching it does not approve or decide anything.',
-  'survey.hint.oneResponse': 'Each member may answer once. A submitted answer cannot be changed.',
+  // S20
+  'survey.hint.bilingual': 'Everything members read must be in English and in Hindi before you can send the poll.',
+  'survey.hint.author': 'A trustee who did not write this poll must approve it.',
+  'survey.hint.frozen': 'This poll is approved. Nothing in it can be changed, not even its dates.',
+  'survey.hint.terminal': 'This poll was stopped or discarded. It cannot be opened again. To ask again, write a new one.',
+  'survey.hint.responseThreshold': 'This only shows how many took part. The poll opens and ends the same way whether or not this number is reached.',
+  'survey.hint.oneResponse': 'Each member votes once. A vote cannot be changed.',
 };
 
-export function resolveEn(key: string): string {
-  return EN[key] ?? key;
+export function resolveEn(key: string, values: Readonly<Record<string, string | number>> = {}): string {
+  // ⚠ A function as the replacement: a name and a note are text people typed, and `$&` in a replacement STRING would be read as a pattern.
+  return (EN[key] ?? key).replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
 }

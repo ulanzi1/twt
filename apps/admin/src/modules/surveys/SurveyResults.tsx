@@ -1,19 +1,12 @@
-// Survey results dashboard — Story 10.15 (Task 8; AC7, Load-Bearing Decisions 1 + 3).
+// The results of a poll, for staff — Story 10.15 (Task 8; AC7, Load-Bearing Decisions 1 + 3); the words are Story 7.22's.
 //
-// ── ⛔ THIS SCREEN CANNOT SHOW WHO SAID WHAT, AND IT SAYS SO ──────────────────────────────────
-// The aggregate DTO has no field that could carry a member identifier, and the free-text DTO is
-// exactly `{answer_text, submitted_at}` with no id and no ordinal (LBD-3). But a shape an admin
-// cannot see is not an explanation — so the screen states the property in words. Without that, the
-// first admin who wants to follow up with a respondent files a ticket asking for a feature that this
-// design deliberately refuses, and somebody eventually builds it.
+// ── ⛔ THIS SCREEN CANNOT SHOW WHO CHOSE WHAT, AND IT SAYS SO ─────────────────────────────────
+// The aggregate DTO has no field that could carry a member identifier, and the free-text DTO (polls from before Story 7.22 only) is exactly
+// `{answer_text, submitted_at}` with no id and no ordinal (LBD-3). But a shape an admin cannot see is not an explanation — so the screen states the property in
+// words. ⚠ These sentences are asserted by RENDER tests, not merely by a view-model test (the 10.10 AC9 lesson).
 //
-// ⚠ These sentences are asserted by RENDER tests, not merely by a view-model test: prose asserted
-// only at the view-model reaches nobody (the 10.10 AC9 lesson).
-//
-// ── ⚠ AND IT NEVER SAYS THE SURVEY DECIDED ANYTHING (LBD-1) ──────────────────────────────────
-// `thresholdLabel` is the one place `response_threshold` surfaces, and it reports a PARTICIPATION
-// FIGURE. No string here says a survey "passed", "carried", "was approved" or "reached quorum" —
-// that last word already names the TRUSTEE quorum (Deed Cl. 19), and members hold no governance vote.
+// ── ⚠ AND IT NEVER SAYS THE POLL DECIDED ANYTHING (LBD-1) ────────────────────────────────────
+// `thresholdLabel` is the one place `response_threshold` surfaces, and it reports how many took part. What is decided is the trustees', in its own box.
 
 import type { SurveyAggregateResponse, SurveyFreeTextListResponse, SurveyQuestion } from '@twt/contracts';
 import type { ReactElement } from 'react';
@@ -29,7 +22,8 @@ export interface SurveyResultsProps {
   isError: boolean;
   /** The currently expanded free-text question, if any, plus its loaded answers. */
   freeText: { questionId: string | null; data: SurveyFreeTextListResponse | undefined; isLoading: boolean };
-  onToggleFreeText: (questionId: string | null) => void;
+  /** `null`: this reader cannot open the written answers (they are the writer's to read). */
+  onToggleFreeText: ((questionId: string | null) => void) | null;
 }
 
 export function SurveyResults({
@@ -47,12 +41,8 @@ export function SurveyResults({
   const byId = new Map(questions.map((q) => [q.question_id, q]));
 
   return (
-    <section data-testid="survey-results">
-      <h2>{t('survey.results.heading')}</h2>
-
-      {/* ⭐ LBD-1 — stated at the top of the results, where an admin reads a number and decides what
-          it means. */}
-      <p data-testid="survey-advisory-notice">{t('survey.advisoryNotice')}</p>
+    <section data-testid="survey-results" className="mt-6 flex flex-col gap-2 border-t pt-4 text-sm">
+      <h2 className="font-semibold">{t('survey.results.heading')}</h2>
 
       {/* ⭐ The one place `response_threshold` surfaces. A participation figure — never a verdict. */}
       <p data-testid="survey-threshold-label">
@@ -69,12 +59,13 @@ export function SurveyResults({
         const isExpanded = freeText.questionId === qa.question_id;
         return (
           <article key={qa.question_id} data-testid={`survey-result-${qa.question_id}`}>
-            <h3>{question?.question_text ?? qa.question_id}</h3>
+            <h3 className="font-medium">{question?.question_text ?? qa.question_id}</h3>
             <p data-testid={`survey-result-${qa.question_id}-answered`}>
               {qa.answered_count} {t('survey.results.answeredCount')}
             </p>
 
             {qa.type === 'free_text' ? (
+              onToggleFreeText !== null && (
               <>
                 <button
                   type="button"
@@ -105,15 +96,15 @@ export function SurveyResults({
                   </div>
                 )}
               </>
+              )
             ) : (
               <ul>
                 {qa.option_counts.map((oc) => {
                   const label = question?.options?.find((o) => o.option_id === oc.option_id)?.option_text;
                   return (
                     <li key={oc.option_id} data-testid={`survey-option-${oc.option_id}`}>
-                      <span>{label ?? oc.option_id}</span>
-                      {/* Denominated in THIS question's answered_count, never the survey's total —
-                          a member who skipped did not vote against every option. */}
+                      <span>{label ?? oc.option_id}</span>{' '}
+                      {/* Of the VOTERS, ⛔ not of the ticks. */}
                       <span data-testid={`survey-option-${oc.option_id}-count`}>
                         {oc.count} ({optionSharePct(oc.count, qa.answered_count)}%)
                       </span>

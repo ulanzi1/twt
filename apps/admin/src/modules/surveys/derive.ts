@@ -1,105 +1,27 @@
-// Pure view-model derivations for the Survey/Poll console — Story 10.15 (Task 8; AC1, AC7).
+// Pure view-model derivations for the polls page — Story 10.15 (Task 8; AC1, AC7), Story 7.22.
 //
-// Everything here is PURE and DB-free so the console's decisions are unit-testable without a render.
-// ⚠ Unit-testing these is NOT sufficient on its own: prose asserted only at the view-model reaches
-// nobody (the 10.10 AC9 lesson), so the results screen additionally carries RENDER tests.
-//
-// Sibling-module discipline ([[feedback_story_validate_footguns]]): this is the SURVEYS module. It is
-// not a tab inside `banners` or `news-blog`, it shares no component with them, and the three consoles
-// look similar enough that cross-wiring would go unnoticed.
+// Everything here is PURE and render-free, so the console's decisions are unit-testable. ⚠ That is NOT sufficient on its own: prose asserted only at the
+// view-model reaches nobody (the 10.10 AC9 lesson), so the page carries RENDER tests too.
 
-import { SURVEY_TARGETABLE_AUDIENCE_SCOPES, type SurveyAudienceScope, type SurveyDisplayState } from '@twt/contracts';
+import type { CreateSurveyRequest, SurveyDecision, SurveyDisplayState, SurveyQuestion, SurveyQuestionOption, SurveyResponse } from '@twt/contracts';
+import { MAX_OPTIONS_PER_QUESTION, MIN_OPTIONS_PER_CHOICE_QUESTION } from '@twt/contracts';
 
-/** The stored lifecycle status (three values — the other display states are derived). */
-export type SurveyStatus = 'draft' | 'published' | 'closed';
+import { ApiError, isOutcomeUnknown } from '../../api/client.js';
+import { resolveEn as t } from './i18n-en.js';
 
-/** Sentinel id for an editor holding an unsaved new draft. */
-export const UNSAVED_DRAFT_ID = '__unsaved__';
+/** A derived state by itself, for the filter: it knows no decision, and `closed` is a stopped poll or a discarded draft. */
+export const displayStateLabel = (state: SurveyDisplayState): string => t(state === 'expired' ? 'survey.state.ended' : `survey.state.${state}`);
 
-/** Human label for a derived display state. */
-export function displayStateLabel(state: SurveyDisplayState): string {
-  switch (state) {
-    case 'draft':
-      return 'Draft';
-    case 'scheduled':
-      return 'Scheduled';
-    case 'open':
-      return 'Open';
-    case 'expired':
-      return 'Closed by date';
-    case 'closed':
-      return 'Closed';
-    default: {
-      const _exhaustive: never = state;
-      return _exhaustive;
-    }
-  }
-}
-
-/** Tailwind-ish class hints per display state, so `open` reads differently from `expired`. */
-export function displayStateClasses(state: SurveyDisplayState): string {
-  switch (state) {
-    case 'open':
-      return 'state-open';
-    case 'scheduled':
-      return 'state-scheduled';
-    case 'expired':
-      return 'state-expired';
-    case 'closed':
-      return 'state-closed';
-    case 'draft':
-    default:
-      return 'state-draft';
-  }
-}
-
-/** Only a draft may be published (`nextSurveyStatus` is the server-side authority; this mirrors it). */
-export function canPublish(status: SurveyStatus): boolean {
-  return status === 'draft';
-}
-
-/** A draft (discard) or a published survey (stop collecting) may be closed. `closed` is terminal. */
-export function canClose(status: SurveyStatus): boolean {
-  return status === 'draft' || status === 'published';
+/** Where ONE poll stands (S6): with its decision, and with which of the two ends it came to. */
+export function pollStateLabel(poll: Pick<SurveyResponse, 'display_state' | 'decision' | 'published_at'>): string {
+  if (poll.display_state === 'expired') return t(poll.decision?.approved_at ? 'survey.state.decided' : 'survey.state.endedUndecided');
+  if (poll.display_state === 'closed') return t(poll.published_at === null ? 'survey.state.discarded' : 'survey.state.stopped');
+  return displayStateLabel(poll.display_state);
 }
 
 /**
- * ⭐ WHAT A PUBLISHED SURVEY STILL ALLOWS — the LBD-5 freeze, in the console.
- *
- * A draft is fully editable. A published survey may have ONLY its `valid_until` extended; a closed
- * one is frozen entirely. The editor uses this to DISABLE the frozen inputs rather than letting an
- * admin type a change that the server will 409 — an editor that accepts input it knows will be
- * rejected is a worse explanation than a disabled field with a reason next to it.
- */
-export function editableFields(status: SurveyStatus): 'all' | 'valid-until-only' | 'none' {
-  if (status === 'draft') return 'all';
-  if (status === 'published') return 'valid-until-only';
-  return 'none';
-}
-
-/** Is this survey editable at all? */
-export function isEditable(status: SurveyStatus): boolean {
-  return editableFields(status) !== 'none';
-}
-
-/**
- * Can this audience scope actually reach anyone today?
- *
- * ⚠ ⭐ `public` IS NOT TARGETABLE HERE, and that is the opposite of the banners console — a survey
- * has no unauthenticated respondent (LBD-7). Read from the shared `@twt/contracts` mirror, which a
- * sync-guard pins to the domain predicate's own list, so this indicator can never drift from what
- * the read actually does.
- */
-export function isTargetableAudience(scope: SurveyAudienceScope): boolean {
-  return SURVEY_TARGETABLE_AUDIENCE_SCOPES.includes(scope);
-}
-
-/**
- * ⭐ The percentage a bar should render for one option.
- *
- * Denominated in `answered_count` for THAT question — ⛔ never `response_count`. A member who skipped
- * the question did not vote against every option, and denominating in the total responses would show
- * a unanimous answer as a minority whenever anyone skipped. Returns 0 (not NaN) when nobody answered.
+ * ⭐ The percentage of one option, of the VOTERS (`answered_count`), ⛔ never of anything larger. Returns 0 (not NaN) when nobody voted. ⚠ The server rounds the
+ * members' shares the same way (`@twt/domain` `surveys/votes.ts`).
  */
 export function optionSharePct(count: number, answeredCount: number): number {
   if (answeredCount <= 0) return 0;
@@ -107,48 +29,197 @@ export function optionSharePct(count: number, answeredCount: number): number {
 }
 
 /**
- * ⭐ HOW THE THRESHOLD IS DESCRIBED — this is Load-Bearing Decision 1 rendered as copy, and the
- * wording is the control, not decoration.
- *
- * A survey is ADVISORY: it INFORMS a decision and never MAKES one. So the label must never say the
- * survey "passed", "carried", "was approved" or "reached quorum" — that last word is a Deed term for
- * the TRUSTEE quorum (Cl. 19) and members hold no governance vote at all. `null` is reported as
- * "no target was set" rather than "not met": a target nobody set was never missed.
+ * How many voted, beside how many somebody hoped for (S21). ⭐ LBD-1 rendered as copy: a figure about taking part, never a verdict. `null` is reported as "no
+ * number was hoped for" rather than "not reached": a target nobody set was never missed.
  */
-export function thresholdLabel(responseCount: number, threshold: number | null, met: boolean | null): string {
-  if (threshold === null || met === null) {
-    return `${responseCount} responses so far. No response target was set for this survey.`;
-  }
+export function thresholdLabel(votes: number, threshold: number | null, met: boolean | null): string {
+  if (threshold === null || met === null) return `${votes} votes. No number was hoped for.`;
   return met
-    ? `${responseCount} responses — the response target of ${threshold} has been reached. This is a participation figure only; a survey gathers views and does not decide anything.`
-    : `${responseCount} of the ${threshold} responses hoped for. This is a participation figure only; a survey gathers views and does not decide anything.`;
+    ? `${votes} votes: the ${threshold} hoped for have been reached. This only shows how many took part.`
+    : `${votes} of the ${threshold} votes hoped for. This only shows how many took part.`;
 }
 
+/** The words for a refusal, by its code (S13, S15, S16, S20, S21). */
+const REFUSED: Readonly<Record<string, string>> = {
+  'survey.invalid_state': 'survey.refused.outOfDate',
+  'survey.not_found': 'survey.refused.outOfDate',
+  'survey.frozen_field': 'survey.hint.frozen',
+  'survey.own_poll': 'survey.refused.ownPoll',
+  'tone_review.required': 'survey.refused.ownPoll',
+  'survey.end_passed': 'survey.refused.endPassed',
+  'survey.not_ended': 'survey.refused.notEnded',
+  'survey.decision_exists': 'survey.refused.decisionExists',
+  'survey.decision_waiting': 'survey.refused.decisionWaiting',
+  'survey.decided': 'survey.refused.decided',
+  'survey.decision_same_person': 'survey.decision.enteredByYou',
+  'survey.first_trustee_left': 'survey.refused.firstTrusteeLeft',
+  'survey.reason_required': 'survey.refused.reasonRequired',
+  'survey.reason_not_owed': 'survey.refused.reasonNotOwed',
+  'survey.window_invalid': 'survey.refused.window',
+  'survey.bilingual_required': 'survey.refused.bilingual',
+  'survey.questionnaire_invalid': 'survey.refused.questionnaire',
+  'survey.not_trustee': 'survey.onlyTrustee',
+  // The person's role here no longer holds the key: the route says it before the domain can.
+  'authz.forbidden': 'survey.onlyTrustee',
+};
+
+/** What a failed press says. `writer`: it was one of the writer's own acts, who sets a new end date instead of sending the poll back. */
+export function pollErrorWords(error: unknown, writer = false): string {
+  if (isOutcomeUnknown(error)) return t('survey.refused.noConnection');
+  const code = (error as ApiError).code;
+  if (writer && code === 'survey.end_passed') return t('survey.refused.endPassedWriter');
+  if (writer && code === 'authz.forbidden') return t('survey.noAccess');
+  const key = REFUSED[code];
+  return key === undefined ? (error as ApiError).message : t(key);
+}
+
+/** Is a reason owed for what is picked now (AC 10)? For SHOWING the fields only: the server decides again, from the votes as they are. */
+export function isReasonAsked(picked: readonly string[] | null, leading: readonly string[]): boolean {
+  if (picked !== null && picked.length === 0) return false; // nothing picked yet
+  return leading.length > 0 && !(picked ?? []).some((id) => leading.includes(id));
+}
+
+/** What was decided, as text in both languages. */
+export function decisionTexts(decision: SurveyDecision, questions: readonly SurveyQuestion[]): { en: string; hi: string }[] {
+  if (decision.other !== null) return [{ en: decision.other.text, hi: decision.other.text_hi }];
+  return (questions[0]?.options ?? []).filter((o) => decision.option_ids?.includes(o.option_id)).map((o) => ({ en: o.option_text, hi: o.option_text_hi }));
+}
+
+// ── The editor ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export type PollType = 'single_choice' | 'multi_choice';
+/** One choice as it is typed: every field is there, blank or not. */
+export type EditorChoice = Required<SurveyQuestionOption>;
+
+export interface EditorState {
+  /** `null` until one is picked: neither is preselected. */
+  type: PollType | null;
+  title: string;
+  body: string;
+  titleHi: string;
+  bodyHi: string;
+  questionId: string;
+  question: string;
+  questionHi: string;
+  choices: EditorChoice[];
+  validFrom: string;
+  validUntil: string;
+  responseThreshold: string;
+}
+
+/** A stable client-supplied id. ⛔ Never a positional index — a vote references the option it selected, and an index would re-point on any reorder. */
+const newId = (): string => crypto.randomUUID();
+export const blankChoice = (): EditorChoice => ({ option_id: newId(), option_text: '', option_text_hi: '', meaning: '', meaning_hi: '' });
+
+export const emptyEditor = (): EditorState => ({
+  type: null,
+  title: '',
+  body: '',
+  titleHi: '',
+  bodyHi: '',
+  questionId: newId(),
+  question: '',
+  questionHi: '',
+  // The MINIMUM number of choices, so the author never stares at a form that is invalid for a reason nobody has explained.
+  choices: Array.from({ length: MIN_OPTIONS_PER_CHOICE_QUESTION }, blankChoice),
+  validFrom: '',
+  validUntil: '',
+  responseThreshold: '',
+});
+
+/** ISO → the `datetime-local` value shape (`YYYY-MM-DDTHH:mm`). */
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** The stored draft in the form. `before`: what was on screen — a blank question is not stored, so its type and its empty rows are kept from there. */
+export function loadIntoEditor(row: SurveyResponse, before: EditorState = emptyEditor()): EditorState {
+  const q = row.questions[0];
+  const asked =
+    q === undefined || q.type === 'free_text'
+      ? { type: before.type, questionId: before.questionId, question: '', questionHi: '', choices: before.choices }
+      : {
+          type: q.type,
+          questionId: q.question_id,
+          question: q.question_text,
+          questionHi: q.question_text_hi,
+          choices: (q.options ?? []).map((o) => ({ meaning: '', meaning_hi: '', ...o })),
+        };
+  return {
+    ...asked,
+    title: row.title ?? '',
+    body: row.body ?? '',
+    titleHi: row.title_hi ?? '',
+    bodyHi: row.body_hi ?? '',
+    validFrom: toLocalInput(row.valid_from),
+    validUntil: toLocalInput(row.valid_until),
+    responseThreshold: row.response_threshold === null ? '' : String(row.response_threshold),
+  };
+}
+
+/** `datetime-local` → ISO, or null. NEVER constructs `new Date('')` (Invalid Date, which throws on `.toISOString()`). */
+function toIsoOrNull(local: string): string | null {
+  if (local.trim() === '') return null;
+  const d = new Date(local);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+const isBlank = (s: string): boolean => s.trim() === '';
+const orNull = (s: string): string | null => (isBlank(s) ? null : s.trim());
+
 /**
- * Map a server error code to guidance the author can act on.
- *
- * ⚠ `survey.frozen_field` is the one an admin will hit most, and a bare "conflict" would leave them
- * re-trying the same edit — so it names the remedy that actually exists (close and publish a new one).
+ * What the form sends, or the words that say why it cannot be sent yet. ⚠ An unfinished draft is fine (AC 1): a blank title or description goes as `null`, and a
+ * question nobody has started, a choice nobody has started and a blank line about what a choice would mean are LEFT OUT. But a question or a choice that HAS
+ * been started has its text in both languages.
  */
-export function surveyErrorGuidance(code: string | undefined): string | null {
-  switch (code) {
-    case 'survey.frozen_field':
-      return 'This survey is published, so its questions, audience and wording are fixed. Members have already been asked — changing the question now would silently turn every answer already given into an answer to something else. To ask something different, close this survey and publish a new one.';
-    case 'survey.window_invalid':
-      return 'A published survey’s closing date can only be moved later, never earlier. To stop collecting responses now, close the survey.';
-    case 'survey.invalid_state':
-      return 'This survey has moved on since the page was loaded — reload and try again. A closed survey cannot be reopened.';
-    case 'survey.bilingual_required':
-      return 'Both English and Hindi copy are required before a survey can be published.';
-    case 'survey.questionnaire_invalid':
-      return 'A question does not meet the rules — check that every question has text in both languages, that choice questions have between 2 and 10 options, and that the survey has at least one question.';
-    case 'survey.audience_unsupported':
-      return 'That audience cannot be used for a survey. Only “All members” and “A state” can be targeted — a survey needs a signed-in member to answer it, so there is no public audience.';
-    case 'survey.audience_value_required':
-      return 'Choose which state this survey is for.';
-    case 'tone_review.required':
-      return 'A survey must be reviewed and published by someone other than the person who wrote it. Ask another admin to publish it.';
-    default:
-      return null;
-  }
+export function toDraftBody(e: EditorState): { readonly body: CreateSurveyRequest; readonly problem?: undefined } | { readonly body?: undefined; readonly problem: string } {
+  const validFrom = toIsoOrNull(e.validFrom);
+  const validUntil = toIsoOrNull(e.validUntil);
+  if (validFrom === null || validUntil === null) return { problem: t('survey.error.windowRequired') };
+  const threshold = isBlank(e.responseThreshold) ? null : Number(e.responseThreshold);
+  if (threshold !== null && (!Number.isInteger(threshold) || threshold < 1)) return { problem: t('survey.error.thresholdInvalid') };
+
+  const choices = e.choices.filter((c) => ![c.option_text, c.option_text_hi, c.meaning, c.meaning_hi].every(isBlank));
+  const started = choices.length > 0 || !isBlank(e.question) || !isBlank(e.questionHi);
+  const complete =
+    !isBlank(e.question) &&
+    !isBlank(e.questionHi) &&
+    choices.length >= MIN_OPTIONS_PER_CHOICE_QUESTION &&
+    choices.length <= MAX_OPTIONS_PER_QUESTION &&
+    choices.every((c) => !isBlank(c.option_text) && !isBlank(c.option_text_hi));
+  if (started && (!complete || e.type === null)) return { problem: t('survey.refused.questionnaire') };
+  const questions: SurveyQuestion[] =
+    !started || e.type === null
+      ? []
+      : [
+          {
+            question_id: e.questionId,
+            question_text: e.question.trim(),
+            question_text_hi: e.questionHi.trim(),
+            type: e.type,
+            options: choices.map((c) => ({
+              option_id: c.option_id,
+              option_text: c.option_text.trim(),
+              option_text_hi: c.option_text_hi.trim(),
+              ...(isBlank(c.meaning) ? {} : { meaning: c.meaning.trim() }),
+              ...(isBlank(c.meaning_hi) ? {} : { meaning_hi: c.meaning_hi.trim() }),
+            })),
+          },
+        ];
+  return {
+    body: {
+      title: orNull(e.title),
+      body: orNull(e.body),
+      title_hi: orNull(e.titleHi),
+      body_hi: orNull(e.bodyHi),
+      questions,
+      audience_scope: 'members-all',
+      audience_scope_value: null,
+      valid_from: validFrom,
+      valid_until: validUntil,
+      response_threshold: threshold,
+    },
+  };
 }

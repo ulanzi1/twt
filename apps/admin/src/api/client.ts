@@ -265,11 +265,17 @@ import {
   type UpdateBannerRequest as UpdateBannerBody,
   // Story 10.15 — the Survey/Poll admin authoring + RESULTS surface DTOs.
   SurveyResponse,
+  SurveyDetailResponse,
   SurveyListResponse,
+  SurveysWaitingResponse,
+  SURVEYS_WAITING_MAX,
   SurveyAggregateResponse,
   SurveyFreeTextListResponse,
   type SurveyResponse as Survey,
+  type SurveyDetailResponse as SurveyDetail,
   type SurveyListResponse as SurveyList,
+  type SurveysWaitingResponse as SurveysWaiting,
+  type EnterSurveyDecisionRequest as EnterSurveyDecisionBody,
   type SurveyAggregateResponse as SurveyAggregate,
   type SurveyFreeTextListResponse as SurveyFreeTextList,
   type CreateSurveyRequest as CreateSurveyBody,
@@ -3829,7 +3835,7 @@ export const SURVEY_LIST_PAGE_SIZE = 50;
 
 /**
  * GET the Pariwar's surveys (newest-first, paginated, filterable by the DERIVED display state).
- * `displayState` is one of `draft | scheduled | open | expired | closed` — a derivation over the
+ * `displayState` is one of `draft | waiting | scheduled | open | expired | closed` — a derivation over the
  * stored status plus the window against the SERVER's clock, never a stored column.
  */
 export function listSurveys(
@@ -3845,9 +3851,9 @@ export function listSurveys(
   return apiFetch(`${surveysBase(pariwarId)}?${q.toString()}`, SurveyListResponse);
 }
 
-/** GET a single survey. */
-export function getSurvey(pariwarId: string, surveyId: string): Promise<Survey> {
-  return apiFetch(`${surveysBase(pariwarId)}/${encodeURIComponent(surveyId)}`, SurveyResponse);
+/** GET a single survey, and what this reader may do. */
+export function getSurvey(pariwarId: string, surveyId: string): Promise<SurveyDetail> {
+  return apiFetch(`${surveysBase(pariwarId)}/${encodeURIComponent(surveyId)}`, SurveyDetailResponse);
 }
 
 /** POST create a draft. */
@@ -3855,10 +3861,7 @@ export function createSurvey(pariwarId: string, body: CreateSurveyBody): Promise
   return apiFetch(surveysBase(pariwarId), SurveyResponse, { method: 'POST', body: JSON.stringify(body) });
 }
 
-/**
- * PATCH edit a survey. ⚠ On a PUBLISHED survey the ONLY field that may move is `valid_until`, and
- * only upwards — everything else is a 409 naming the frozen field. Send only what you mean to change.
- */
+/** PATCH edit a DRAFT. A poll that waits, is approved or is closed is refused (Story 7.22). */
 export function updateSurvey(pariwarId: string, surveyId: string, patch: UpdateSurveyBody): Promise<Survey> {
   return apiFetch(`${surveysBase(pariwarId)}/${encodeURIComponent(surveyId)}`, SurveyResponse, {
     method: 'PATCH',
@@ -3866,20 +3869,27 @@ export function updateSurvey(pariwarId: string, surveyId: string, patch: UpdateS
   });
 }
 
-/** POST publish (tone-gated — the survey's own author cannot publish it). */
-export function publishSurvey(pariwarId: string, surveyId: string): Promise<Survey> {
-  return apiFetch(`${surveysBase(pariwarId)}/${encodeURIComponent(surveyId)}/publish`, SurveyResponse, {
+/** What can be done to a poll, or to the decision after it (Story 7.22). The writer's three first, then a trustee's. */
+export type SurveyAct =
+  | { readonly act: 'send' | 'take-back' | 'close' }
+  | { readonly act: 'approve'; readonly body: { submission: number } }
+  | { readonly act: 'send-back'; readonly body: { submission: number; note: string } }
+  | { readonly act: 'stop'; readonly body: { note: string } }
+  | { readonly act: 'decisions'; readonly body: EnterSurveyDecisionBody }
+  | { readonly act: 'approve-decision' | 'withdraw-decision'; readonly decisionId: string };
+
+/** POST one act; the answer is the poll after it. ⚠ The empty JSON body is deliberate: `apiFetch` says "JSON", and the server refuses an empty one. */
+export function actOnSurvey(pariwarId: string, surveyId: string, act: SurveyAct): Promise<Survey> {
+  const tail = 'decisionId' in act ? `decisions/${encodeURIComponent(act.decisionId)}/${act.act === 'approve-decision' ? 'approve' : 'withdraw'}` : act.act;
+  return apiFetch(`${surveysBase(pariwarId)}/${encodeURIComponent(surveyId)}/${tail}`, SurveyResponse, {
     method: 'POST',
-    body: JSON.stringify({}),
+    body: JSON.stringify('body' in act ? act.body : {}),
   });
 }
 
-/** POST close. Terminal — there is no reopen. */
-export function closeSurvey(pariwarId: string, surveyId: string): Promise<Survey> {
-  return apiFetch(`${surveysBase(pariwarId)}/${encodeURIComponent(surveyId)}/close`, SurveyResponse, {
-    method: 'POST',
-    body: JSON.stringify({}),
-  });
+/** GET what waits for this trustee, over their Pariwars (the lines on every console page; actor-scoped). */
+export function getSurveysWaiting(): Promise<SurveysWaiting> {
+  return apiFetch(`/api/v1/admin/surveys/waiting?limit=${String(SURVEYS_WAITING_MAX)}`, SurveysWaitingResponse);
 }
 
 /**

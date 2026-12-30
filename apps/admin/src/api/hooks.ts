@@ -2412,47 +2412,87 @@ export function useSurveyFreeText(pariwarId: string, surveyId: string | null, qu
   });
 }
 
-function useInvalidateSurveys(pariwarId: string) {
+/** What waits for a trustee, for the lines on every page (Story 7.22). A bare prefix: it reaches every admin's entry. */
+export const surveysWaitingKey = ['surveys-waiting'] as const;
+
+/** Read ONLY while a session is live. ⭐ The key carries the SIGNED-IN admin's id, for the reason at {@link useActiveDisasterWindows}. */
+export function useSurveysWaiting(enabled: boolean, actorId: string | undefined) {
+  return useQuery({
+    queryKey: [...surveysWaitingKey, actorId ?? ''],
+    queryFn: api.getSurveysWaiting,
+    enabled: enabled && actorId !== undefined,
+  });
+}
+
+/**
+ * Every refusal that means "this page is out of date" (Story 7.22, AC 16): the poll, its result, the list and the lines are read again. ⚠ The two about the
+ * reason are here because the page can hold old votes; `authz.forbidden` because a person whose trustee role was taken away no longer holds the KEY.
+ */
+export const SURVEY_STALE_PAGE_CODES: readonly string[] = [
+  'survey.invalid_state',
+  'survey.frozen_field',
+  'survey.not_found',
+  'survey.own_poll',
+  'tone_review.required',
+  'survey.end_passed',
+  'survey.not_ended',
+  'survey.decision_exists',
+  'survey.decision_waiting',
+  'survey.decided',
+  'survey.decision_same_person',
+  'survey.first_trustee_left',
+  'survey.reason_required',
+  'survey.reason_not_owed',
+  'survey.not_trustee',
+  'authz.forbidden',
+];
+
+/**
+ * What every write to a poll shares. ⚠ `onSuccess` RETURNS the refetch of the poll, so the buttons stay closed until the page holds what is there now. After a
+ * refusal that means "out of date", and after a LOST answer (it may have happened), everything is read again, ⛔ not returned: the person must see the words even
+ * if the fetch hangs. The lines on every page are `void` too: a slow line must not keep an act pending. `networkMode: 'always'` — a press made offline fails and
+ * says so, instead of being held silently until the connection returns.
+ */
+function useSurveyWriteOptions(pariwarId: string) {
   const qc = useQueryClient();
-  return () => {
+  const readAgain = (surveyId: string | undefined): Promise<unknown> => {
     void qc.invalidateQueries({ queryKey: surveysKey(pariwarId) });
+    void qc.invalidateQueries({ queryKey: surveysWaitingKey });
+    if (surveyId === undefined) return Promise.resolve();
+    void qc.invalidateQueries({ queryKey: surveyAggregateKey(pariwarId, surveyId) });
+    return qc.invalidateQueries({ queryKey: surveyKey(pariwarId, surveyId) });
+  };
+  return {
+    networkMode: 'always' as const,
+    onSuccess: (_answer: unknown, vars: { surveyId?: string }) => readAgain(vars.surveyId),
+    onError: (error: Error, vars: { surveyId?: string }) => {
+      const stale = error instanceof ApiError && SURVEY_STALE_PAGE_CODES.includes(error.code);
+      if (stale || api.isOutcomeUnknown(error)) void readAgain(vars.surveyId);
+    },
   };
 }
 
 /** POST create a draft. */
 export function useCreateSurvey(pariwarId: string) {
-  const invalidate = useInvalidateSurveys(pariwarId);
   return useMutation({
-    mutationFn: (body: Parameters<typeof api.createSurvey>[1]) => api.createSurvey(pariwarId, body),
-    onSuccess: invalidate,
+    ...useSurveyWriteOptions(pariwarId),
+    mutationFn: (vars: { surveyId?: undefined; body: Parameters<typeof api.createSurvey>[1] }) => api.createSurvey(pariwarId, vars.body),
   });
 }
 
-/** PATCH edit. ⚠ On a published survey only an EXTENSION of `valid_until` survives the freeze. */
+/** PATCH edit a draft. */
 export function useUpdateSurvey(pariwarId: string) {
-  const invalidate = useInvalidateSurveys(pariwarId);
   return useMutation({
-    mutationFn: (args: { surveyId: string; patch: Parameters<typeof api.updateSurvey>[2] }) =>
-      api.updateSurvey(pariwarId, args.surveyId, args.patch),
-    onSuccess: invalidate,
+    ...useSurveyWriteOptions(pariwarId),
+    mutationFn: (vars: { surveyId: string; patch: Parameters<typeof api.updateSurvey>[2] }) => api.updateSurvey(pariwarId, vars.surveyId, vars.patch),
   });
 }
 
-/** Publish (tone-gated — the survey's own author cannot publish it; the fan-out follows server-side). */
-export function usePublishSurvey(pariwarId: string) {
-  const invalidate = useInvalidateSurveys(pariwarId);
+/** One act on a poll, or on the decision after it (Story 7.22). ⛔ No key: each act can happen once by the poll's own state. */
+export function useActOnSurvey(pariwarId: string) {
   return useMutation({
-    mutationFn: (surveyId: string) => api.publishSurvey(pariwarId, surveyId),
-    onSuccess: invalidate,
-  });
-}
-
-/** Close (terminal — no reopen). */
-export function useCloseSurvey(pariwarId: string) {
-  const invalidate = useInvalidateSurveys(pariwarId);
-  return useMutation({
-    mutationFn: (surveyId: string) => api.closeSurvey(pariwarId, surveyId),
-    onSuccess: invalidate,
+    ...useSurveyWriteOptions(pariwarId),
+    mutationFn: (vars: { surveyId: string; act: api.SurveyAct }) => api.actOnSurvey(pariwarId, vars.surveyId, vars.act),
   });
 }
 

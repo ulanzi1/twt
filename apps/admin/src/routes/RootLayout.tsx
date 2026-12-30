@@ -16,7 +16,7 @@ import type { ReactElement } from 'react';
 import { useState } from 'react';
 
 import * as api from '../api/client.js';
-import { activeDisasterWindowsKey, hasAuditVerify, hasBreachManage, hasPariwarProvision, missingFixedAmountKey, sessionKey, useSession } from '../api/hooks.js';
+import { activeDisasterWindowsKey, hasAuditVerify, hasBreachManage, hasPariwarProvision, missingFixedAmountKey, sessionKey, surveysWaitingKey, useSession } from '../api/hooks.js';
 import { correctionChaseEn } from '../modules/correction-chase/i18n-en.js';
 import { correctionClosureEn } from '../modules/correction-closure/i18n-en.js';
 import { certificateRemindersEn } from '../modules/certificate-reminders/i18n-en.js';
@@ -33,6 +33,8 @@ import { DisasterWindowBanner } from '../modules/disaster-window/DisasterWindowB
 import { disasterWindowEn } from '../modules/disaster-window/i18n-en.js';
 import { MissingAmountBanner } from '../modules/pool-fixed-amount/MissingAmountBanner.js';
 import { resolveEn as fixedAmountEn } from '../modules/pool-fixed-amount/i18n-en.js';
+import { PollsWaitingBanner } from '../modules/surveys/PollsWaitingBanner.js';
+import { resolveEn as surveysEn } from '../modules/surveys/i18n-en.js';
 
 function TopBar(): ReactElement {
   const session = useSession();
@@ -74,6 +76,7 @@ function TopBar(): ReactElement {
       // layout stays mounted on /login), ⛔ show them to the next admin.
       queryClient.removeQueries({ queryKey: activeDisasterWindowsKey });
       queryClient.removeQueries({ queryKey: missingFixedAmountKey }); // Story 7.20 — the same for the Pariwars with no contribution amount
+      queryClient.removeQueries({ queryKey: surveysWaitingKey }); // Story 7.22 — and for the polls that waited for them
       await queryClient.invalidateQueries({ queryKey: sessionKey });
       void navigate({ to: '/login' });
     } catch {
@@ -241,6 +244,13 @@ function TopBar(): ReactElement {
               {fixedAmountEn('fixedAmount.nav')}
             </Link>
           )}
+          {/* Story 7.22 (AC 18) — UNGATED inside a Pariwar context (the "Trustee worklist" precedent): its keys are Pariwar grants, ⛔ in `nationalGrants`, so the
+              server's 403 is the boundary and the page says who can open it. */}
+          {pariwarId && (
+            <Link to="/p/$pariwarId/surveys" params={{ pariwarId }} className="text-sm underline" data-testid="nav-polls">
+              {surveysEn('survey.title')}
+            </Link>
+          )}
           {pariwarId && (
             <Link to="/p/$pariwarId/disaster-window" params={{ pariwarId }} className="text-sm underline" data-testid="nav-disaster-window">
               {disasterWindowEn.nav}
@@ -345,6 +355,7 @@ export function RootLayout(): ReactElement {
       <TopBar />
       <DisasterWindowBanner sessionLive={sessionLive} actorId={session.data?.userId} />
       <MissingAmountBanner sessionLive={sessionLive} actorId={session.data?.userId} />
+      <PollsWaitingBanner sessionLive={sessionLive} actorId={session.data?.userId} />
       <main className="mx-auto max-w-5xl px-6 py-8">
         <Outlet />
       </main>

@@ -18208,6 +18208,8 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **Console: cached admin lists survive sign-out** for the next person on the same tab; only the banner keys are dropped (console-wide).
 - **Polls console: the form takes the browser's time zone**, the preview shows India time (since 10.15; matters only off IST).
 - **Polls: Save, Send and Discard take no version**, so two Pariwar Admins on one draft can overwrite each other, or send words one never saw. Deferred by BigDev 2026-12-30 (a trustee reads everything before approving); the refusal would reuse S16's *"This poll has changed since you opened it."*
+- **Polls (app): a vote request that stalls has no time limit**, so "Sending…" stays until the member goes back (since 10.15; React Native `fetch` sets none).
+- **Polls (app): the Panchayat way in reads only when it is drawn**, not on return to the app, so its number can be old (since 10.15).
 ## Deferred from: landing of 6-41-helpline-words-for-a-refused-claim.md (2026-12-30)
 
 - **6.41-CR-W5 — random CI failures in other stories' tests, seen while landing. Test flakes, NOT fixed, no owner.** (1) `apps/api` `medical/medical-disclose.spec.ts`: asserts the stored ciphertext does not contain `ckd`; random base64 can. (2) `packages/domain` `reconciliation/statement-drives-read.spec.ts`: two seeded pools drew the same identifier — ⛔ new: it is `11b.18-CR-W8` (`seedPool` names a pool with 3 random characters), seen again. (3) `apps/mobile` `field-worker-people-render`, `field-worker-visits-render` and `registration-draft-render`: an element not found in time, a different pair on each of two runs.

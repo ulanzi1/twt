@@ -335,13 +335,13 @@ export const QUEUE_NAMES = {
    *
    * ⭐ There is deliberately NO `mode` discriminator, unlike NEWS_PUBLISH: a survey has no scheduled-publish transition, only a read-time window.
    *
-   * singletonKey = survey_id (dedups a re-enqueue from a second approval request). The fan-out lives
+   * singletonKey = survey_id labels the job; the queue is `standard`, which de-duplicates nothing (a second approval is refused by the poll's state). The fan-out lives
    * in apps/jobs, NEVER in the admin-identity apps/api path: `resolveMemberDeliveryContext` /
    * `fanOutAlert` resolve MEMBER Tier-1 field crypto (the 10.4 crypto-boundary lesson). Each send is
    * claimed under `survey.publish:<alertId>:<memberId>`, so a pg-boss redelivery re-attempts the
    * fan-out without duplicating a member's notification — a per-member claim, NOT a status re-check,
    * is what makes redelivery safe. ⚠ A fan-out failure NEVER rolls back the publish: the survey is
-   * published and the notification is retried. Job class B (request/event).
+   * published; ⛔ nothing sends the notice again if queuing it failed. Job class B (request/event).
    */
   SURVEY_PUBLISH: 'survey.publish',
   /**

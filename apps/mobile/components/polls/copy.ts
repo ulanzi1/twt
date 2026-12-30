@@ -241,7 +241,8 @@ export function isOptionSelected(draft: AnswerDraft, questionId: string, optionI
  *
  * ⚠ Generated ONCE per screen mount and reused across retries — that is the whole point. A key
  * regenerated per tap would turn a network-retry into a second submission the server 409s, while a
- * stable key replays the original 201. ⛔ Do not move this call into the submit handler.
+ * stable key replays the original 201, and lets the server say when the ticks are no longer the ones it took (M18). ⛔ Do not move this call into the
+ * submit handler.
  */
 export function newIdempotencyKey(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto

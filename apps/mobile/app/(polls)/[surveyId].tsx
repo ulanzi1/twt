@@ -12,13 +12,14 @@
 // ⛔ Nothing here says what they chose, after the vote either (reading 6: phones are shared). The draft is component state only, never stored.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView } from 'react-native'
+import { RefreshControl, ScrollView } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { Button, Text, XStack, YStack } from 'tamagui'
 import { useLocale } from '@twt/i18n/react'
 
 import type { MemberSurveyResponse } from '@twt/contracts'
 
+import { AnnouncedText, useAnnounceOnChange } from '../../components/peer-request/announce'
 import { announce } from '../../lib/announce'
 import { usePollT } from '../../lib/poll-i18n'
 import { getTurnstileToken } from '../../lib/turnstile'
@@ -107,6 +108,10 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
       if (mounted.current && settled && voteErrorKey(err) === 'not_counted') {
         setNotCounted(true)
         announce(t('not_counted'))
+      } else if (mounted.current && settled) {
+        // The form is gone, with the button that was pressed: say what stands in its place.
+        const view = now.data.view
+        announce(t(view === 'stopped' ? 'stopped_line' : view === 'decided' ? 'did_not_vote' : 'already_answered'))
       }
     } finally {
       if (mounted.current) setSending(false)
@@ -125,6 +130,11 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
     announce(`${t('submitted')} ${t(openNow ? 'votes_so_far' : 'votes_total', { count: votes })}`)
   }, [voted, screen, votes, openNow, t])
 
+  // M12, M17 and a failed read take the whole screen: said aloud when they come (family 13(d): the alert role alone is not reliably spoken).
+  const words = screen === 'gone' ? 'not_available' : screen === 'result_missing' ? 'result_error' : 'list_error'
+  const failed = screen === 'gone' || screen === 'result_missing' || screen === 'error'
+  useAnnounceOnChange(failed ? t(words) : null)
+
   const back = (
     <Button size="$3" height="auto" minH={44} py="$2" onPress={() => router.back()} accessibilityRole="button">
       {t('back')}
@@ -132,22 +142,35 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
   )
 
   if (screen === 'loading' || screen === 'error' || screen === 'gone' || screen === 'result_missing' || survey === undefined) {
-    const words = { loading: 'loading', gone: 'not_available', result_missing: 'result_error' }[screen as string] ?? 'list_error'
+    const loading = screen === 'loading' || !failed
     const canRetry = screen === 'error' || screen === 'result_missing'
     return (
-      <YStack flex={1} bg="$background" items="center" justify="center" px="$6" gap="$3">
+      <YStack flex={1} bg="$background">
         <Stack.Screen options={{ headerShown: false }} />
-        <Text fontSize="$4" color="$colorPress" text="center" accessibilityRole={screen === 'loading' ? 'text' : 'alert'}>
-          {t(words)}
-        </Text>
-        <XStack gap="$3" flexWrap="wrap" justify="center">
-          {canRetry && (
-            <Button size="$3" height="auto" minH={44} py="$2" theme="accent" onPress={() => void refetch()} accessibilityRole="button">
-              {t('retry')}
-            </Button>
+        {/* A failed read can be pulled, as its words say. */}
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 12 }}
+          // ⚠ Always there: a re-read of a failed poll goes back to "loading", and taking the control away would end the pull half-way.
+          refreshControl={<RefreshControl refreshing={poll.isFetching} onRefresh={() => void refetch()} />}
+        >
+          {/* The vote is taken: that is said while the poll is read again, ⛔ not only "Loading…". */}
+          {loading && voted && (
+            <Text fontSize="$4" fontWeight="500" color="$color" text="center">
+              {t('submitted')}
+            </Text>
           )}
-          {back}
-        </XStack>
+          <Text fontSize="$4" color="$colorPress" text="center" accessibilityRole={loading ? 'text' : 'alert'}>
+            {t(loading ? 'loading' : words)}
+          </Text>
+          <XStack gap="$3" flexWrap="wrap" justify="center">
+            {canRetry && (
+              <Button size="$3" height="auto" minH={44} py="$2" theme="accent" onPress={() => void refetch()} accessibilityRole="button">
+                {t('retry')}
+              </Button>
+            )}
+            {back}
+          </XStack>
+        </ScrollView>
       </YStack>
     )
   }
@@ -217,16 +240,9 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
                     </YStack>
                   )
                 })}
-                {showMissing && !canSubmit(survey.questions, draft) && (
-                  <Text fontSize="$3" color="$red10" accessibilityRole="alert">
-                    {t('unanswered_question')}
-                  </Text>
-                )}
-                {notice !== null && (
-                  <Text fontSize="$3" color="$color" accessibilityRole="alert">
-                    {notice}
-                  </Text>
-                )}
+                {/* Both are SPOKEN as well as shown (M16, M14 and the failed send). */}
+                {showMissing && !canSubmit(survey.questions, draft) && <AnnouncedText kind="error" fontSize="$3" text={t('unanswered_question')} />}
+                {notice !== null && <AnnouncedText kind="error" color="$color" fontSize="$3" text={notice} />}
                 <Button
                   height="auto"
                   minH={48}

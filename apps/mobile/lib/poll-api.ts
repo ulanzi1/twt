@@ -7,8 +7,8 @@
 // pariwarId read from the session context (`lib/session-context`).
 //
 // ⚠ `submitResponse` requires a Turnstile token AND an `Idempotency-Key`, both HEADERS. Reusing the
-// SAME idempotency key REPLAYS the original 201 rather than 409-ing, so a retry over a flaky network
-// is safe; a member's SECOND genuine submission correctly conflicts (one response per member, final).
+// SAME idempotency key with the same ticks REPLAYS the original 201 rather than 409-ing, so a retry over a flaky network
+// is safe (with OTHER ticks it is a 409, `survey.other_vote_recorded`: M18); a member's SECOND genuine submission correctly conflicts (one response per member, final).
 
 import { createMemberSurveyClient } from '@twt/api-client'
 

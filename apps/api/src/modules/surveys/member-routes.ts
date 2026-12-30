@@ -87,7 +87,7 @@ export function registerMemberSurveyRoutes(app: FastifyInstance, deps: AppDeps):
   );
 
   // POST — record the member's response. ONE per member, final (LBD-6): a genuine second submission
-  // is a 409, while a replay carrying the same Idempotency-Key returns the original 201.
+  // is a 409, while a replay carrying the same Idempotency-Key and ticks returns the original 201 (other ticks: 409 `survey.other_vote_recorded`).
   r.post(
     '/api/v1/p/:pariwarId/member/surveys/:surveyId/responses',
     {

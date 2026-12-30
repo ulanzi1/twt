@@ -4,6 +4,7 @@
 // (`polls-cache.ts`). A vote reads the list again, which is what flips what it says about that poll.
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 
 import { ApiError } from '@twt/api-client'
 import type { MemberSurveyListItem, MemberSurveyListResponse, SurveyAnswer } from '@twt/contracts'
@@ -42,20 +43,29 @@ const retryPoll = (failures: number, error: unknown): boolean => !(error instanc
 /** One poll, from its own route (Story 7.22): a link or a notice can lead to a poll that is on no loaded page of the list. */
 export function usePollQuery(surveyId: string) {
   const { pariwarId, memberId } = useWho()
-  return useQuery({
+  const qc = useQueryClient()
+  const poll = useQuery({
     ...POLLS_CACHE_OPTIONS,
     queryKey: pollKey(pariwarId, memberId, surveyId),
     queryFn: () => pollApi.get(pariwarId as string, surveyId),
     enabled: !!pariwarId,
     retry: retryPoll,
   })
+  // ⚠ The list and the Panchayat number stay mounted under this screen and do not read again by themselves. What the poll says of itself (voted,
+  // ended, decided, stopped, gone) may be news to them: a stopped poll would keep its words in the list.
+  const seen = poll.error instanceof ApiError && poll.error.status === 404 ? 'gone' : poll.data?.view
+  useEffect(() => {
+    if (seen !== undefined) void qc.invalidateQueries({ queryKey: pollsListKey(pariwarId, memberId) })
+  }, [seen, qc, pariwarId, memberId])
+  return poll
 }
 
 /**
  * Submit the member's response.
  *
  * ⚠ `idempotencyKey` is supplied by the CALLER and must be generated ONCE per screen mount, not per
- * tap (`newIdempotencyKey` in ./copy.ts). Reusing it across retries replays the original 201.
+ * tap (`newIdempotencyKey` in ./copy.ts). Reusing it across retries replays the original 201
+ * (with other ticks: M18).
  * ⚠ The screen loads the poll again after a vote, and after a refusal that says it is old: the
  * RESULT is on the poll, ⛔ not in the answer to the vote.
  */
@@ -65,6 +75,8 @@ export function useSubmitPollResponse() {
   return useMutation({
     // ⚠ A vote sent without a connection fails and says so. The default holds it silently, under "Sending…", until the connection returns.
     networkMode: 'always',
+    // ⛔ What was ticked is not kept after the press: the default holds it for minutes, past a sign-out on a shared phone.
+    gcTime: 0,
     mutationFn: (args: {
       surveyId: string
       answers: SurveyAnswer[]

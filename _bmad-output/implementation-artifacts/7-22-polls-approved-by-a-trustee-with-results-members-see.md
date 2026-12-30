@@ -107,7 +107,7 @@ so that the trustees decide knowing what members think.
 | M17 | The poll answers 404 (new key) | *"This poll cannot be opened."* | *"यह मतसंग्रह नहीं खोला जा सकता।"* |
 | M18 | Above the result, when an answer was lost and the member then chose something else (`not_counted`; added at code review, `-730` sixth dated line) | *"Your vote had already been recorded, so this later choice was not counted. A vote cannot be changed."* | *"आपका मत पहले ही दर्ज हो चुका था, इसलिए बाद वाली पसंद नहीं गिनी गई। मत बदला नहीं जा सकता।"* |
 
-The list and loading texts, `choose_one` and `choose_any` stay. `write_answer` and `view_answered` are no longer used. ⚠ `list_error` says *"Pull down to try again"*: only the list can be pulled down, so the screen of one poll
+The list and loading texts, `choose_one` and `choose_any` stay. `write_answer` and `view_answered` are no longer used. ⚠ `list_error` says *"Pull down to try again"*: only the list can be pulled down, so the screen of one poll *(Since the code review the screen of one poll can be pulled down too, when it could not be read.)*
 shows the `retry` button beside it.
 
 ### Words for staff (DL8) - `modules/surveys/i18n-en.ts`
@@ -289,9 +289,29 @@ Carried into later chunks: the console line can ask for an approval that only a 
 - [x] [Review][Defer] Cached admin lists survive sign-out for the next person on the tab [apps/admin/src/routes/RootLayout.tsx:77] — deferred, pre-existing, console-wide
 - [x] [Review][Defer] The form takes the browser's time zone; the preview and the question show India time [apps/admin/src/modules/surveys/derive.ts:131] — deferred, pre-existing
 
-*Fixed:* all eleven; each fix but the dated test seen to fail its test when undone (12 ways). A second agent read the fix diff: the date fix had planted an EARLIER one (the "from now" test would have failed from 2 January 2027) · a draft with no type now asks for "Type of poll", not for text that is there · an untitled poll is headed by its state line. Poll tests of the console (118) and the app (51) also pass with the clock set to January 2028. *Left:* the waiting sentence is on the page twice (once for a screen reader); no test that focus stays put when the person has left the panel.
+*Fixed:* all eleven (of the speech one: an entered decision and the focus after Save; ⛔ a withdrawal is still not spoken); each fix but the dated test seen to fail its test when undone (12 ways). A second agent read the fix diff: the date fix had planted an EARLIER one (the "from now" test would have failed from 2 January 2027) · a draft with no type now asks for "Type of poll", not for text that is there · an untitled poll is headed by its state line. Poll tests of the console (118) and the app (51) also pass with the clock set to January 2028. *Left:* the waiting sentence is on the page twice (once for a screen reader); no test that focus stays put when the person has left the panel.
 
 Dismissed (10): a send is meant to be dropped when the writer leaves mid-save; older drafts exist only in test data; a number box's handling of half-typed text; no id maker on plain HTTP, which the console is not served on; the line for a decision whose first trustee has left stays, or nobody would be told to withdraw it; kept buttons after a role is lost are refused by the server; the banner is as fresh as the other banners; no loading state; the same form error twice; the stopped line is two stored values with no sentence to approve.
+
+**Chunk D** (Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three returned). M1 to M18 match the table and `-730`, character for character, in both languages.
+
+- [x] [Review][Patch] MEDIUM: the list and the Panchayat count do not learn what the poll screen found: after Back a stopped poll still shows its old title, a voted one still says "Vote" [apps/mobile/components/polls/usePollQueries.ts:81]
+- [x] [Review][Patch] MEDIUM: family 13(d): M12, M14, M16, M17 and the load error are not spoken [apps/mobile/app/(polls)/[surveyId].tsx:134,221,226]
+- [x] [Review][Patch] LOW: after a lost answer the form turns into the result with nothing spoken [apps/mobile/app/(polls)/[surveyId].tsx:100]
+- [x] [Review][Patch] LOW: the poll's load error says "Pull down to try again" and the screen cannot be pulled [apps/mobile/app/(polls)/[surveyId].tsx:135]
+- [x] [Review][Patch] LOW: after the vote is taken the screen says only "Loading…" until the re-read ends [apps/mobile/app/(polls)/[surveyId].tsx:132]
+- [x] [Review][Patch] LOW: what was ticked stays in the mutation cache after sign-out [apps/mobile/components/polls/usePollQueries.ts:66]
+- [x] [Review][Patch] LOW: a test is named for a 404 it does not try, and that a 404 is not retried is not asserted [apps/mobile/tests/unit/polls-screens-render.test.ts]
+- [x] [Review][Defer] A vote request that stalls has no time limit: "Sending…" stays [apps/mobile/lib/poll-api.ts] — deferred, pre-existing
+- [x] [Review][Defer] The Panchayat way in reads only when it is drawn, not on return to the app [apps/mobile/components/polls/PollsEntry.tsx:24] — deferred, pre-existing
+
+*Fixed:* all seven, each seen to fail its test when undone; 61 app tests, typecheck and lint clean. ⛔ Not seen on a device: the pull on the poll's error screen, the spoken lines and M18 (tested against stand-in components only).
+
+**All patches, adversarially** (two agents, one on the diff alone, one with the code, tests and records; asked for by BigDev): no High or Medium fault in the code. Taken: two comments reported fixed that were not (`packages/queue`, `context.ts`) and four that M18 had made untrue · the pull control stays while the poll is read again · one log line. Not taken: keeping M18 after a failed re-read, which would have said "not counted" over a press back to the stored choice.
+
+*Known, left:* a withdrawn decision is not announced (no approved sentence; only an entered one is) · a filtered or later page with nothing on it shows no words · a missing poll type is reported with the label "Type of poll" · Approve is hidden by the trustee's own clock, so a clock running ahead hides it near the end · a press made while the first is still being stored can end on the result with no M18.
+
+Dismissed (11): no offline or reconnect reload is wired in this app, so the paused states cannot occur; M18 is for the press that cast the vote (seventh dated line); after a failed re-read the form is offered with true words and the next press settles it; after the end a non-voter reads M17 because the server answers 404; "Vote until" on a voted open poll is M15 as approved; more than 50 polls; several questions cannot be made; account changes unmount the screen; the older app's stored list, with no released app; dates were seen on the emulator; screen state across members.
 
 ## Dev Notes
 

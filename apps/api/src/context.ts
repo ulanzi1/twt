@@ -475,9 +475,9 @@ export interface NewsPublishEnqueuer {
  * poll opens (`startAfter`; Story 7.22); the apps/jobs worker owns the audience fan-out, because `resolveMemberDeliveryContext` / `fanOutAlert` need MEMBER
  * Tier-1 field crypto and apps/api's request path carries ADMIN-identity keys (the 10.4 crypto boundary).
  *
- * `singletonKey = survey_id` dedups re-enqueues. Best-effort at the call site: a failed enqueue must
- * NEVER fail or roll back a committed publish (AC8 — the survey is published, the notification is
- * retried). A pg-boss-backed enqueuer in prod/dev, an OPTIONAL capturing fake in tests. `close`
+ * `singletonKey = survey_id` labels the job; the queue de-duplicates nothing. Best-effort at the call site: a failed enqueue must
+ * NEVER fail or roll back a committed approval (AC8 — the poll is approved; ⛔ nothing sends the notice again).
+ * A pg-boss-backed enqueuer in prod/dev, an OPTIONAL capturing fake in tests. `close`
  * drains the send-only client on shutdown.
  */
 export interface SurveyPublishEnqueuer {

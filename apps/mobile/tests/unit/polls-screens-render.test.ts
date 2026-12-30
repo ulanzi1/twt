@@ -33,17 +33,19 @@ vi.mock('react-native', async () => {
   type ListProps = { data: unknown[]; renderItem: (x: { item: unknown }) => ReactNode; keyExtractor: (x: unknown) => string; ListHeaderComponent?: ReactNode }
   return {
     Platform: { OS: 'android' },
-    ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-    RefreshControl: () => null,
+    ScrollView: ({ children, refreshControl }: { children?: ReactNode; refreshControl?: ReactNode }) => createElement('div', null, refreshControl, children),
+    // The pull itself cannot be done in jsdom: a button stands for it.
+    RefreshControl: ({ onRefresh }: { onRefresh?: () => void }) => createElement('button', { onClick: onRefresh }, 'PULL'),
     FlatList: (p: ListProps) => createElement('div', { 'data-testid': 'list' }, p.ListHeaderComponent, ...p.data.map((item) => createElement('div', { key: p.keyExtractor(item) }, p.renderItem({ item })))),
   }
 })
 vi.mock('tamagui', async () => {
   const { createElement } = await import('react')
-  type P = { children?: ReactNode; accessibilityRole?: string; accessibilityElementsHidden?: boolean }
+  type P = { children?: ReactNode; accessibilityRole?: string; accessibilityElementsHidden?: boolean; accessibilityLiveRegion?: string }
   const box = ({ children, accessibilityElementsHidden }: P) => createElement('div', accessibilityElementsHidden ? { 'aria-hidden': true } : null, children)
   return {
-    Text: ({ children, accessibilityRole }: P) => createElement('span', { role: accessibilityRole === 'header' ? 'heading' : accessibilityRole === 'alert' ? 'alert' : undefined }, children),
+    Text: ({ children, accessibilityRole, accessibilityLiveRegion }: P) =>
+      createElement('span', { role: accessibilityRole === 'header' ? 'heading' : accessibilityRole === 'alert' ? 'alert' : undefined, 'data-live': accessibilityLiveRegion }, children),
     XStack: box,
     YStack: box,
     Button: (p: P & { onPress?: () => void; disabled?: boolean; accessibilityLabel?: string; accessibilityState?: { checked?: boolean; selected?: boolean } }) =>
@@ -130,6 +132,7 @@ describe('voting (M1, M2, M3, M16)', () => {
     await screen.findByRole('radio', { name: /^दो/ })
     press(w('submit'))
     expect(screen.getByRole('alert')).toHaveTextContent('कृपया पहले कोई विकल्प चुनें।')
+    expect(screen.getByRole('alert')).toHaveAttribute('data-live', 'assertive')
     expect(mock.submitResponse).not.toHaveBeenCalled()
     fireEvent.click(choice(/^दो/))
     expect(screen.queryByRole('alert')).toBeNull()
@@ -186,6 +189,7 @@ describe('a vote whose answer was lost, or that was not taken (AC 15, M12, M14)'
     await vote()
     await screen.findByText('दो: 67%')
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(mock.announce).toHaveBeenCalledWith(w('already_answered')) // the form and its button are gone: said aloud
   })
 
   it('⭐⭐ the first answer is lost, the second press ends on the result, with the SAME key', async () => {
@@ -230,6 +234,7 @@ describe('a vote whose answer was lost, or that was not taken (AC 15, M12, M14)'
     mock.submitResponse.mockImplementation(() => conflict(code))
     await vote()
     expect(await screen.findByRole('alert')).toHaveTextContent(words)
+    expect(screen.getByRole('alert')).toHaveAttribute('data-live', 'assertive') // spoken, ⛔ not only shown
     expect(mock.get).toHaveBeenCalledTimes(2) // it was loaded again
   })
 
@@ -251,11 +256,11 @@ describe('a vote whose answer was lost, or that was not taken (AC 15, M12, M14)'
     await vote()
     expect(await screen.findByText('आपका मत दर्ज है। परिणाम लोड नहीं हो सका। पुनः प्रयास करें।')).toBeInTheDocument()
     expect(screen.queryByRole('radio')).toBeNull()
-    expect(mock.announce).not.toHaveBeenCalled()
+    expect(mock.announce.mock.calls).toEqual([[w('result_error')]]) // M12 is spoken
     mock.get.mockResolvedValue(poll({ view: 'voted', result: RESULT }))
     press(w('retry'))
     await screen.findByText('दो: 67%')
-    expect(mock.announce).toHaveBeenCalledTimes(1)
+    expect(mock.announce).toHaveBeenCalledTimes(2) // then M3 and the votes, once
   })
 })
 
@@ -337,13 +342,49 @@ describe('after the end (M4, M6 to M10)', () => {
     expect(text()).toBe(w('stopped_title') + w('stopped_line') + w('back'))
   })
 
-  it('a poll that could not be loaded has a button beside the words; a 404 has none', async () => {
+  it('a poll that could not be loaded has a button and can be pulled, as its words say, and is spoken', async () => {
     mock.get.mockImplementation(() => conflict('x', 500))
     open()
     expect(await screen.findByRole('alert')).toHaveTextContent(w('list_error'))
+    await waitFor(() => expect(mock.announce).toHaveBeenCalledWith(w('list_error')))
+    mock.get.mockImplementation(() => new Promise(() => undefined))
+    press('PULL')
+    await screen.findByText(w('loading'))
+    expect(screen.getByRole('button', { name: 'PULL' })).toBeTruthy() // the control stays while it reads, ⛔ or the pull ends half-way
+    cleanup()
+    mock.get.mockImplementation(() => conflict('x', 500))
+    qc.clear()
+    open()
+    await screen.findByRole('alert')
     mock.get.mockResolvedValue(poll())
-    press(w('retry'))
+    press('PULL')
     await screen.findByRole('radio', { name: /^दो/ })
+  })
+
+  it('a 404 is read once, has no button to try again, and is spoken', async () => {
+    mock.get.mockImplementation(() => conflict('survey.not_found', 404))
+    open()
+    expect(await screen.findByRole('alert')).toHaveTextContent(w('not_available'))
+    expect(screen.queryByRole('button', { name: w('retry') })).toBeNull()
+    expect(mock.announce).toHaveBeenCalledWith(w('not_available'))
+    expect(mock.get).toHaveBeenCalledTimes(1)
+  })
+
+  it('⭐⭐ what the poll says of itself is news to the list under it: it is read again (a stopped poll must not keep its words there)', async () => {
+    mock.get.mockResolvedValue(STOPPED)
+    mock.list.mockResolvedValue({ items: [], next_offset: null })
+    show(createElement('div', null, createElement(PollsEntry), createElement(PollScreen)))
+    await screen.findByRole('heading', { name: w('stopped_title') })
+    await waitFor(() => expect(mock.list.mock.calls.length).toBeGreaterThan(1))
+  })
+
+  it('⭐ the vote is taken and the poll is still being read: it says so, ⛔ not only "Loading…"', async () => {
+    open()
+    fireEvent.click(await screen.findByRole('radio', { name: /^दो/ }))
+    mock.get.mockImplementation(() => new Promise(() => undefined))
+    press(w('submit'))
+    await screen.findByText(w('loading'))
+    expect(text()).toContain(w('submitted'))
   })
 })
 
@@ -394,6 +435,16 @@ describe('⭐⭐ a shared phone, and an hour-old answer (`polls-cache.ts`)', () 
     open()
     expect(text()).toContain(w('loading'))
     expect(text()).not.toContain('67%')
+  })
+
+  it('⭐ what was ticked is not kept after the press', async () => {
+    open()
+    fireEvent.click(await screen.findByRole('radio', { name: /^दो/ }))
+    mock.get.mockResolvedValue(poll({ view: 'voted', result: RESULT }))
+    press(w('submit'))
+    await screen.findByText('दो: 67%')
+    cleanup()
+    await waitFor(() => expect(qc.getMutationCache().getAll()).toEqual([]))
   })
 
   it('nothing of a poll is written to the phone`s disk, and a poll that was stopped is asked for again at each visit', async () => {

@@ -244,7 +244,7 @@ export async function runSurveyPublish(
     }
   }
   if (stoppedAfter !== null) {
-    getLogger().info(`[jobs] survey-publish: survey ${survey.surveyId} was stopped or ended while its notice was going out; ${stoppedAfter} of ${claimed.length} sent`);
+    getLogger().info(`[jobs] survey-publish: survey ${survey.surveyId} was stopped or ended while its notice was going out, after ${stoppedAfter} of ${claimed.length} members`);
   }
   if (failed.length > 0) {
     // Best-effort broadcast (v1): a member whose fan-out failed is logged, NOT retried forever.

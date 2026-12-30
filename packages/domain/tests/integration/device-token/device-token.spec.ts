@@ -32,6 +32,7 @@ import type { KmsKeyRef, KmsProvider } from '../../../src/encryption/kms-provide
 import {
   getMemberLastEngagementAt,
   listActiveTokens,
+  listMembersWithActiveDevice,
   markInvalid,
   purgeExpiredDeviceTokens,
   upsertActiveToken,
@@ -62,6 +63,31 @@ async function biToken(kms: KmsProvider, hmacKeyRef: KmsKeyRef, token: string, p
 
 describe.skipIf(!hasDatabase)('member_device_tokens accessors — RLS + rebuild + invalidate + cleanup (:5433)', () => {
   setupLiveDb();
+
+  it('⭐ who has a phone (Story 7.29): only the members with an ACTIVE token of their own, in this Pariwar', async () => {
+    const { tx } = getTx();
+    const has = randomUUID();
+    const stale = randomUUID();
+    const none = randomUUID();
+    const elsewhere = randomUUID();
+    const asAdmin = randomUUID();
+    for (const m of [has, stale, none, asAdmin]) await seedMember(tx, PARIWAR_A, { memberId: m });
+    await seedMember(tx, PARIWAR_B, { memberId: elsewhere });
+    const token = (principalId: string, pariwarId: string, over: Partial<typeof schema.memberDeviceTokens.$inferInsert> = {}) =>
+      tx.insert(schema.memberDeviceTokens).values({
+        pariwarId: toPariwarId(pariwarId), principalType: 'member', principalId, memberId: toMemberId(principalId), platform: 'android',
+        tokenCiphertext: 'x', tokenBlindIndex: randomUUID().replace(/-/g, '').repeat(2), status: 'active', ...over,
+      });
+    await token(has, PARIWAR_A);
+    await token(has, PARIWAR_A, { platform: 'ios' }); // two phones: still one member
+    await token(stale, PARIWAR_A, { status: 'stale' });
+    await token(elsewhere, PARIWAR_B);
+    await token(asAdmin, PARIWAR_A, { principalType: 'admin', memberId: null });
+
+    const asked = [has.toUpperCase(), stale, none, elsewhere, asAdmin];
+    expect([...(await listMembersWithActiveDevice(tx, toPariwarId(PARIWAR_A), asked))]).toEqual([has]);
+    expect((await listMembersWithActiveDevice(tx, toPariwarId(PARIWAR_A), [])).size).toBe(0);
+  });
 
   it('upsert stores Tier-1 ciphertext + a blind index; decrypt round-trips to the raw token', async () => {
     const { tx, client } = getTx();

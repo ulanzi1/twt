@@ -118,6 +118,26 @@ export async function listActiveTokens(
 }
 
 /**
+ * Which of these members have a phone registered (an `active` token)? One query for a whole list, ⛔ no decryption (Story 7.29). An id that is not
+ * there has none. Lower-case ids, as the database writes them. The list is ONE bound array, as in `readMemberTextLanguages`.
+ */
+export async function listMembersWithActiveDevice(db: Db, pariwarId: PariwarId, memberIds: readonly string[]): Promise<ReadonlySet<string>> {
+  if (memberIds.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ principalId: memberDeviceTokens.principalId })
+    .from(memberDeviceTokens)
+    .where(
+      and(
+        eq(memberDeviceTokens.pariwarId, pariwarId),
+        eq(memberDeviceTokens.principalType, 'member'),
+        eq(memberDeviceTokens.status, 'active'),
+        sql`${memberDeviceTokens.principalId} = ANY(${`{${memberIds.join(',')}}`}::uuid[])`,
+      ),
+    );
+  return new Set(rows.map((r) => r.principalId.toLowerCase()));
+}
+
+/**
  * Mark a token `invalid` (AC5) — the best-effort isolated write the send-result seam calls on an
  * UNRECOVERABLE Firebase token error. Filters on the FULL ownership tuple the table's own unique key
  * models — `(pariwar_id, principal_type, principal_id, platform, token_blind_index)` — so this can only

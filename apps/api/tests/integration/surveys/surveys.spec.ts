@@ -99,7 +99,7 @@ describe.skipIf(!hasDatabase)('polls over HTTP', { timeout: 30_000 }, () => {
 
   afterAll(async () => {
     await app.close();
-    for (const table of ['survey_decisions', 'survey_responses', 'surveys', 'members', 'pariwar_passport']) {
+    for (const table of ['survey_decisions', 'survey_responses', 'surveys', 'claims', 'members', 'pariwar_passport']) {
       await td.pool.query(`DELETE FROM ${table} WHERE pariwar_id = ANY($1::uuid[])`, [pariwars]);
     }
     await td.pool.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [users]);
@@ -416,15 +416,47 @@ describe.skipIf(!hasDatabase)('polls over HTTP', { timeout: 30_000 }, () => {
         expect(shape(await asMember(m, p, `/${id}`)), id).toEqual([404, 'survey.not_found']);
         expect(shape(await vote(m, p, id, [A])), id).toEqual([404, 'survey.not_found']);
       }
-      expect((await asMember(m, p)).body).toEqual({ items: [], next_offset: null });
+      expect((await asMember(m, p)).body).toEqual({ items: [], next_offset: null, may_ask: true });
       const live = await open(p);
       const early = await member(p, 'pending-fee');
-      expect((await asMember(early, p)).body).toEqual({ items: [], next_offset: null });
+      expect((await asMember(early, p)).body).toEqual({ items: [], next_offset: null, may_ask: false });
       expect(shape(await vote(early, p, live, [A]))).toEqual([404, 'survey.not_found']);
       // A 403 would confirm that the other Pariwar exists.
       const other = await pariwar();
       expect((await asMember(m, p, '', other)).status).toBe(404);
       expect((await asMember(m, p, `/${live}`, other)).status).toBe(404);
+    });
+
+    // Story 7.29 (AC 10, DL7) — who is not ASKED still finds every poll. The rule itself, state by state: the domain's `poll-notice.spec.ts`.
+    it('⭐⭐ may the app ask them to vote? Not one whose death is reported, nor a removed one; the list is the same for all, and nothing says why', async () => {
+      const p = await pariwar();
+      const id = await open(p);
+      const [usual, reported, removed] = [await member(p), await member(p), await member(p)];
+      const client = await td.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL app.claim_state_writer = 'on'`);
+        await client.query(
+          `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version)
+           VALUES ($1, $2, $3, '{helpline}', 'intake_pending', 1)`,
+          [randomUUID(), p, reported],
+        );
+        await client.query('COMMIT');
+      } finally {
+        client.release();
+      }
+      await td.pool.query(
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.moderation.terminated', '{}'::jsonb, 900, $2)`,
+        [removed, p],
+      );
+      const [a, b, c] = [await asMember(usual, p), await asMember(reported, p), await asMember(removed, p)];
+      expect([a, b, c].map((r) => r.body['may_ask'])).toEqual([true, false, false]);
+      for (const r of [b, c]) {
+        expect({ ...r.body, may_ask: true }).toEqual(a.body);
+        expect(viewIn(r, id)).toBe('to_vote');
+        for (const word of ['death', 'deceased', 'claim', 'removed', 'terminated', 'reason']) expect(r.raw, word).not.toContain(word);
+      }
+      expect((await vote(removed, p, id, [A])).status).toBe(201);
     });
 
     it('⭐ one vote: the same key replays its 201, a new one is a 409; an unknown choice is a 422; both headers are needed', async () => {

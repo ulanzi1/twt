@@ -139,6 +139,7 @@ import {
 } from './scheduler/contribution-notify-triggers.js';
 import { registerNewsPublishWorker } from './scheduler/news-publish.js';
 import { registerSurveyPublishWorker } from './scheduler/survey-publish.js';
+import { DEFAULT_SURVEY_NOTICE_SWEEP_CRON, registerSurveyNoticeSweepCron, SURVEY_NOTICE_SWEEP_TZ } from './scheduler/survey-notice-sweep.js';
 import { registerModerationNotifyWorker } from './scheduler/moderation-notify.js';
 import {
   DEFAULT_MATCHER_CRON,
@@ -282,6 +283,8 @@ const CLOSE_CYCLE_ALERT_SWEEP_CRON =
   process.env['CLOSE_CYCLE_ALERT_SWEEP_CRON'] ?? DEFAULT_CLOSE_CYCLE_ALERT_SWEEP_CRON;
 // The settle sweep (Story 7.12) — the `pool.settled` / `alert.settled` PRODUCER, hourly at :30 IST. Overridable.
 const SETTLE_CYCLE_SWEEP_CRON = process.env['SETTLE_CYCLE_SWEEP_CRON'] ?? DEFAULT_SETTLE_CYCLE_SWEEP_CRON;
+// Story 7.29 — the check for a poll's notice that is not finished, every 15 minutes (IST). ⚠ It bounds how late a lost notice is found.
+const SURVEY_NOTICE_SWEEP_CRON = process.env['SURVEY_NOTICE_SWEEP_CRON'] ?? DEFAULT_SURVEY_NOTICE_SWEEP_CRON;
 // Rows older than this (default the 10× TTL constant) are reclaimed. Overridable like the cron cadences.
 const VALIDITY_CACHE_GC_MAX_AGE_SECONDS = Number(
   process.env['VALIDITY_CACHE_GC_MAX_AGE_SECONDS'] ?? validityCache.VALIDITY_CACHE_GC_MAX_AGE_SECONDS,
@@ -418,6 +421,9 @@ async function main(): Promise<void> {
     throw new RangeError(
       `[jobs] TELEGRAM_WEBHOOK_PROCESSOR_CRON must be a 5-field cron expression (got "${TELEGRAM_WEBHOOK_PROCESSOR_CRON}")`,
     );
+  }
+  if (!/^(\S+\s+){4}\S+$/.test(SURVEY_NOTICE_SWEEP_CRON.trim())) {
+    throw new RangeError(`[jobs] SURVEY_NOTICE_SWEEP_CRON must be a 5-field cron expression (got "${SURVEY_NOTICE_SWEEP_CRON}")`);
   }
   if (!/^(\S+\s+){4}\S+$/.test(MATCHER_CRON.trim())) {
     throw new RangeError(
@@ -1097,8 +1103,11 @@ async function main(): Promise<void> {
     // admin-identity apps/api request path (the 10.4 crypto-boundary lesson). apps/api enqueues
     // POST-TRANSITION and best-effort — a delivery failure never rolls back the committed publish.
     // ⛔ This worker NEVER writes to `surveys`: unlike news there is no scheduled-publish transition
-    // to perform at fire time, because a survey's window is a pure read-time derivation with no sweep.
+    // to perform at fire time, because a survey's window is a pure read-time derivation.
+    // ⭐ Story 7.29 — it sends an app notification ONLY (`-744`), and the check below queues it again until a poll's notice is finished. The check
+    // refuses, with ONE `rls_bound_role` alarm, under a login that cannot read across Pariwars (roster Row 26).
     await registerSurveyPublishWorker(boss, { notify: contributionNotifyDeps });
+    await registerSurveyNoticeSweepCron(boss, { pool, db }, { cron: SURVEY_NOTICE_SWEEP_CRON, tz: SURVEY_NOTICE_SWEEP_TZ });
 
     // Story 10.10 (Task 6) — the member-moderation notice worker. Same reuse as the News/Blog worker
     // above: the contribution-notify deps carry the BYPASSRLS pool + MEMBER Tier-1 crypto the shipped

@@ -2,32 +2,31 @@
 //
 // TWO layers:
 //   (1) PURE — `buildSurveyAlert` reuses the shipped `alert_published` category verbatim
-//       ({title, body}), `deriveSurveyAlertId` is a deterministic UUIDv5 (which is what makes the
-//       per-member idempotency key stable across a redelivery), and the push body is truncated.
-//   (2) LIVE-DB (:5433) — `runSurveyPublish`: the fan-out arm, the two clean no-op arms, and ⭐ the
-//       per-member idempotency across a SIMULATED REDELIVERY, which is the AC8 claim that a status
-//       re-check could not make.
+//       ({title, body}), in ONE language (Story 7.29), `deriveSurveyAlertId` is a deterministic UUIDv5 (which is
+//       what makes the per-member idempotency key stable across a redelivery), the push body is cut
+//       between two characters, and `nothingWasSent` says when a mark may be given back.
+//   (2) LIVE-DB (:5433) — `runSurveyPublish`: the clean no-op arms, and ⭐ the per-member idempotency across a
+//       SIMULATED REDELIVERY, which is the AC8 claim that a status re-check could not make.
+//       ⭐ Everything about a notice that is lost, stops part-way or runs twice: `survey-notice-live.test.ts`.
 //
-// A FRESH random pariwarId per test so `members-all` resolves to a known audience (mostly EMPTY, so
-// no crypto is needed; the one real-member test uses the full fake-KMS deps bundle).
+// A FRESH random pariwarId per test, so that `members-all` resolves to a known audience.
 
 import { randomUUID } from 'node:crypto';
 
-import { createAuditPort, createRenderedMessageHash } from '@twt/channels';
-import { createDb, encryption, idempotency, ids, schema, surveys, withPariwarScope, type CreatedDb } from '@twt/domain';
+import { createDb, idempotency, ids, schema, surveys, withPariwarScope, type CreatedDb } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { ContributionNotifyDeps } from '../src/scheduler/contribution-notify.js';
-import { buildSurveyAlert, deriveSurveyAlertId, runSurveyPublish } from '../src/scheduler/survey-publish.js';
+import { buildSurveyAlert, deriveSurveyAlertId, nothingWasSent, type PushAnswer } from '../src/scheduler/survey-publish.js';
+import { DAY, HOUR, from, world } from './_survey-notice-world.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
 
 const AUTHOR = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-const TRUSTEE = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
-const NOW = new Date('2026-08-01T00:00:00Z');
-const WINDOW_FROM = new Date('2026-07-31T00:00:00Z');
-const WINDOW_UNTIL = new Date('2026-09-30T00:00:00Z');
+const MEMBER = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+const NOW = from(0);
+const WINDOW_FROM = from(-DAY);
+const WINDOW_UNTIL = from(30 * DAY);
 
 function fakeSurvey(overrides: Partial<schema.SurveyRow> = {}): schema.SurveyRow {
   return {
@@ -58,9 +57,9 @@ function fakeSurvey(overrides: Partial<schema.SurveyRow> = {}): schema.SurveyRow
 
 describe('buildSurveyAlert + deriveSurveyAlertId (pure)', () => {
   it('builds a valid alert_published Alert with the survey title/body — ⛔ NO new alert variant', () => {
-    const alert = buildSurveyAlert(fakeSurvey(), 'cccccccc-cccc-cccc-cccc-cccccccccccc', NOW);
+    const alert = buildSurveyAlert(fakeSurvey(), MEMBER, NOW, 'en');
     expect(alert.alert_category).toBe('alert_published');
-    expect(alert.member_id).toBe('cccccccc-cccc-cccc-cccc-cccccccccccc');
+    expect(alert.member_id).toBe(MEMBER);
     expect(alert.time_critical).toBe(false);
     if (alert.alert_category === 'alert_published') {
       expect(alert.payload_data.title).toBe('Which meeting day?');
@@ -83,7 +82,7 @@ describe('buildSurveyAlert + deriveSurveyAlertId (pure)', () => {
         },
       ],
     });
-    const alert = buildSurveyAlert(withQuestions, 'cccccccc-cccc-cccc-cccc-cccccccccccc', NOW);
+    const alert = buildSurveyAlert(withQuestions, MEMBER, NOW, 'en');
     const serialized = JSON.stringify(alert);
     expect(serialized).not.toContain('SECRET_QUESTION_TEXT');
     expect(serialized).not.toContain('SECRET_OPTION_TEXT');
@@ -108,242 +107,131 @@ describe('buildSurveyAlert + deriveSurveyAlertId (pure)', () => {
 
   it('truncates a long push body with an ellipsis, on code points', () => {
     const long = 'x'.repeat(500);
-    const alert = buildSurveyAlert(fakeSurvey({ body: long }), 'cccccccc-cccc-cccc-cccc-cccccccccccc', NOW);
+    const alert = buildSurveyAlert(fakeSurvey({ body: long }), MEMBER, NOW, 'en');
     if (alert.alert_category === 'alert_published') {
       expect(alert.payload_data.body.length).toBeLessThanOrEqual(240);
       expect(alert.payload_data.body.endsWith('…')).toBe(true);
     }
   });
+
+  const words = (locale: 'hi' | 'en', over: Partial<schema.SurveyRow> = {}): { title: string; body: string } => {
+    const { payload_data } = buildSurveyAlert(fakeSurvey(over), MEMBER, NOW, locale) as { payload_data: { title: string; body: string } };
+    return { title: payload_data.title, body: payload_data.body };
+  };
+  const HI = { title: 'बैठक का दिन', body: 'हमें बताइए' };
+  const EN = { title: 'Which meeting day?', body: 'Tell us what suits you' };
+
+  // ⭐ Story 7.29 (AC 7) — both from one language. A Hindi text under an English title reads as a mistake of the Trust.
+  it.each<[string, 'hi' | 'en', Partial<schema.SurveyRow>, typeof HI]>([
+    ['Hindi', 'hi', {}, HI],
+    ['English', 'en', {}, EN],
+    ['a blank Hindi title, with a Hindi text: both English', 'hi', { titleHi: '  ' }, EN],
+    ['a Hindi text that is missing: both English', 'hi', { bodyHi: null }, EN],
+    ['a blank English text: both Hindi', 'en', { body: '' }, HI],
+  ])('⭐ %s', (_name, locale, over, expected) => {
+    expect(words(locale, over)).toEqual(expected);
+  });
+
+  it('⭐ the cut never splits a character: not a Devanagari syllable, not an emoji', () => {
+    // 239 code points are kept at most. The character that would cross that line goes as a whole.
+    for (const [character, points] of [['क्षि', 4], ['👨‍👩‍👧', 5]] as const) {
+      expect(Array.from(character)).toHaveLength(points);
+      const before = 'x'.repeat(237);
+      expect(words('hi', { bodyHi: before + character + 'y'.repeat(50) }).body).toBe(`${before}…`);
+    }
+    const exact = 'x'.repeat(240);
+    expect(words('hi', { bodyHi: exact }).body).toBe(exact);
+  });
 });
 
-// Test-only fake KMS (the news-publish / contribution-notify-live precedent) — deterministic fixed
-// key material, never a real KMS call.
-const FAKE_KMS = encryption.createFakeKmsProvider({
-  kekBytes: new Uint8Array(32).fill(7),
-  hmacKeyBytes: new Uint8Array(32).fill(9),
+describe('nothingWasSent (pure; Story 7.29 AC 3, DL2, DL3)', () => {
+  const no = (detail: string): PushAnswer => ({ status: 'rejected', detail });
+  const RATE = no('transient:messaging/message-rate-exceeded');
+  const GONE = no('unrecoverable_token:messaging/registration-token-not-registered');
+  it.each<[string, PushAnswer[], boolean]>([
+    ['refused for now', [RATE], true],
+    ['refused for now, and an old phone that is gone', [GONE, RATE], true],
+    ['only phones that are gone: nothing to try again', [GONE], false],
+    ['no phone was asked at all', [], false],
+    ['taken', [{ status: 'accepted' }], false],
+    ['one taken, one refused', [{ status: 'accepted' }, RATE], false],
+    ['a throw', ['threw'], false],
+    ['a throw beside a refusal', [RATE, 'threw'], false],
+    ['a timeout beside a refusal', [RATE, no('transient:app/network-timeout')], false],
+    ['an unknown code', [no('transient:unknown')], false],
+    ['a refusal without a reason', [{ status: 'rejected' }], false],
+    ['a code of the list that is only a part of another one', [no('transient:messaging/server-unavailable-2')], false],
+    ['not implemented', [{ status: 'not_implemented' }], false],
+  ])('%s', (_name, answers, certain) => {
+    expect(nothingWasSent(answers)).toBe(certain);
+  });
 });
-const FAKE_HMAC_KEY_REF: encryption.KmsKeyRef = { resourceName: 'fake/survey-publish-test-hmac' };
 
-describe.skipIf(!hasDatabase)('runSurveyPublish (live-DB :5433)', () => {
+describe.skipIf(!hasDatabase)('runSurveyPublish (live-DB :5433)', { timeout: 20_000 }, () => {
   let created: CreatedDb;
-  let notify: ContributionNotifyDeps;
-  let fullNotify: ContributionNotifyDeps;
 
   beforeAll(() => {
     created = createDb(DATABASE_URL!, { ssl: false });
-    // Minimal deps: only `.pool` is exercised (a FRESH pariwar ⇒ empty members-all audience ⇒ the
-    // fan-out iterates zero members ⇒ the crypto/audit/hash fields are never touched).
-    notify = { pool: created.pool, serviceDb: created.db } as unknown as ContributionNotifyDeps;
-    // A fully populated deps bundle for the ONE test that seeds a real member and exercises the
-    // actual `resolveMemberDeliveryContext` → `fanOutAlert` path against a non-empty audience.
-    fullNotify = {
-      pool: created.pool,
-      serviceDb: created.db,
-      encryption: { kms: FAKE_KMS, kekRef: FAKE_HMAC_KEY_REF, hmacKeyRef: FAKE_HMAC_KEY_REF },
-      audit: createAuditPort(created.pool),
-      hashRendered: createRenderedMessageHash({ kms: FAKE_KMS, hmacKeyRef: FAKE_HMAC_KEY_REF }),
-    };
   });
 
   afterAll(async () => {
     await created.pool.end();
   });
 
-  /** Insert one real `active` members row directly (the `seedMember` pattern, self-contained here). */
-  async function seedActiveMember(pariwarId: string, withMobile = false, blindIndex = 'a'.repeat(64)): Promise<string> {
-    const memberId = randomUUID();
-    await withPariwarScope(created.pool, pariwarId, (db) =>
-      db.insert(schema.members).values({
-        memberId: ids.memberId(memberId),
-        pariwarId: ids.pariwarId(pariwarId),
-        state: 'active',
-        stateEventVersion: 1,
-      }),
-    );
-    if (withMobile) {
-      const mobileCiphertext = await encryption.encryptMobile('+919999999999', fullNotify.encryption);
-      await withPariwarScope(created.pool, pariwarId, (db) => db.insert(schema.memberIdentities).values({
-        memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId), mobileCiphertext, mobileBlindIndex: blindIndex,
-      }));
-    }
-    return memberId;
-  }
-
-  /**
-   * Seed a poll in the state the worker finds it in, written by the OWNER (migration 0272's triggers bind the app role only): how a poll gets there is proven in
-   * the domain. ⚠ The window is seeded RELATIVE to the injected `NOW`, not to the wall clock ([[project_known_livedb_test_failures]] #12).
-   */
-  async function seedSurvey(pariwarId: string, state: 'draft' | 'published' | 'stopped', over: Partial<typeof schema.surveys.$inferInsert> = {}): Promise<string> {
-    const [row] = await created.db
-      .insert(schema.surveys)
-      .values({
-        pariwarId: ids.pariwarId(pariwarId),
-        title: 'T',
-        body: 'B',
-        titleHi: 'श',
-        bodyHi: 'ब',
-        questions: [],
-        audienceScope: 'members-all',
-        validFrom: WINDOW_FROM,
-        validUntil: WINDOW_UNTIL,
-        createdByActorId: ids.userId(AUTHOR),
-        writerActorIds: [ids.userId(AUTHOR)],
-        status: state === 'draft' ? 'draft' : state === 'published' ? 'published' : 'closed',
-        ...(state === 'draft' ? {} : { publishedAt: WINDOW_FROM, toneSignoffReviewedBy: ids.userId(TRUSTEE), approvedByDisplay: 'Trustee' }),
-        ...(state === 'stopped' ? { closedAt: NOW, closedByActorId: ids.userId(TRUSTEE), closedByDisplay: 'Trustee', closedNote: 'x' } : {}),
-        ...over,
-      })
-      .returning();
-    return row!.surveyId;
-  }
-
-  it('fans out for a published survey (empty audience on a fresh Pariwar)', async () => {
-    const p = randomUUID();
-    const surveyId = await seedSurvey(p, 'published');
-    const res = await runSurveyPublish({ notify, now: () => NOW }, { surveyId }, p);
-    expect(res.notified).toBe(true);
-    expect(res.memberCount).toBe(0); // fresh pariwar → no members
-  });
-
-  it('a DRAFT survey is a clean not-published no-op', async () => {
-    const p = randomUUID();
-    const surveyId = await seedSurvey(p, 'draft');
-    const res = await runSurveyPublish({ notify, now: () => NOW }, { surveyId }, p);
-    expect(res.notified).toBe(false);
-    expect(res.reason).toBe('not-published');
+  it('a published survey with nobody in the Pariwar: the run goes through, and is finished', async () => {
+    const w = world(created);
+    expect(await w.run(await w.poll())).toEqual({ notified: true, memberCount: 0, told: 0, toRetry: 0, finished: true });
   });
 
   // The realistic race: a trustee stopped the poll before it opened, or before a redelivery. Telling members of a stopped poll would be worse than silence.
   it('a STOPPED survey is a clean not-published no-op', async () => {
-    const p = randomUUID();
-    const surveyId = await seedSurvey(p, 'stopped');
-    const res = await runSurveyPublish({ notify, now: () => NOW }, { surveyId }, p);
-    expect(res).toEqual({ notified: false, reason: 'not-published' });
+    const w = world(created);
+    const surveyId = await w.poll();
+    await w.stop(surveyId);
+    expect(await w.run(surveyId)).toEqual({ notified: false, reason: 'not-published' });
   });
 
   it('⭐ one that has ENDED is a clean no-op: at the end, not a millisecond before (Story 7.22)', async () => {
-    const p = randomUUID();
-    const surveyId = await seedSurvey(p, 'published');
-    const run = (ms: number) => runSurveyPublish({ notify, now: () => new Date(WINDOW_UNTIL.getTime() + ms) }, { surveyId }, p);
+    const w = world(created);
+    const until = from(HOUR);
+    const surveyId = await w.poll({ validUntil: until });
+    const run = (ms: number) => w.run(surveyId, () => new Date(until.getTime() + ms));
     expect(await run(0)).toEqual({ notified: false, reason: 'ended' });
     expect(await run(-1)).toMatchObject({ notified: true });
   });
 
   it('a missing survey is a clean not-found no-op', async () => {
-    const p = randomUUID();
-    const res = await runSurveyPublish({ notify, now: () => NOW }, { surveyId: randomUUID() }, p);
-    expect(res.notified).toBe(false);
-    expect(res.reason).toBe('not-found');
+    expect(await world(created).run(randomUUID())).toEqual({ notified: false, reason: 'not-found' });
   });
 
   // ⛔ The worker must NEVER write to `surveys` — unlike news-publish there is no scheduled-publish
   // transition to perform at fire time, because the window is a pure read-time derivation.
   it('NEVER mutates the survey row', async () => {
-    const p = randomUUID();
-    const surveyId = await seedSurvey(p, 'published');
-    const before = await withPariwarScope(created.pool, p, (db) =>
-      surveys.getSurvey(db, ids.pariwarId(p), ids.surveyId(surveyId)),
-    );
-    await runSurveyPublish({ notify, now: () => NOW }, { surveyId }, p);
-    const after = await withPariwarScope(created.pool, p, (db) =>
-      surveys.getSurvey(db, ids.pariwarId(p), ids.surveyId(surveyId)),
-    );
-    expect(after?.status).toBe('published');
-    expect(after?.updatedAt.toISOString()).toBe(before!.updatedAt.toISOString());
-    expect(after?.closedAt).toBeNull();
-  });
-
-  it('AC8: resolves a REAL non-empty members-all audience and attempts the per-member fan-out', async () => {
-    const p = randomUUID();
-    const memberId = await seedActiveMember(p);
-    const surveyId = await seedSurvey(p, 'published');
-    const res = await runSurveyPublish({ notify: fullNotify, now: () => NOW }, { surveyId }, p);
-    expect(res.notified).toBe(true);
-    // ONE seeded member for a brand-new, non-shared pariwarId — an exact count is safe here (not the
-    // accumulating-shared-fixture case [[project_live_db_test_gotchas]] warns about).
-    expect(res.memberCount).toBe(1);
-    // R1: a member with no SMS target never reached the old fixture; keep their claim available for redelivery.
-    const store = idempotency.createKeyedStore(created.pool);
-    const key = `survey.publish:${deriveSurveyAlertId(surveyId)}:${memberId}`;
-    expect(await store.claim(key, 3600)).toBe('acquired');
-    await store.release(key);
-    await runSurveyPublish({ notify: fullNotify, now: () => NOW }, { surveyId }, p);
-    expect(await store.claim(key, 3600)).toBe('acquired');
-    await store.release(key);
+    const w = world(created);
+    await w.member(['p1']);
+    const surveyId = await w.poll();
+    const read = () => withPariwarScope(created.pool, w.pariwarId, (db) => surveys.getSurvey(db, ids.pariwarId(w.pariwarId), ids.surveyId(surveyId)));
+    const before = await read();
+    expect(await w.run(surveyId)).toMatchObject({ told: 1 });
+    expect(await read()).toEqual(before);
   });
 
   // ⭐ THE AC8 CLAIM A STATUS RE-CHECK COULD NOT MAKE. The survey stays `published` across a
-  // redelivery, so a status gate would happily send twice; only the per-member claim stops it. This
-  // asserts the CLAIM is what does the work, by proving a member whose send SUCCEEDED is not
-  // re-claimed on a second run — while audience resolution itself is unaffected.
-  it('AC8: a per-member idempotency claim survives a simulated pg-boss redelivery', async () => {
-    const p = randomUUID();
-    const memberId = await seedActiveMember(p);
-    const surveyId = await seedSurvey(p, 'published');
-    const alertId = deriveSurveyAlertId(surveyId);
-    const key = `survey.publish:${alertId}:${memberId}`;
-
-    // Pre-claim + RECORD a result for this member, standing in for a first delivery that SUCCEEDED
-    // (the seeded member has no reachable channel, so R1 releases a real first run's claim —
-    // pre-recording `delivered` simulates a successful send without a live provider).
+  // redelivery, so a status gate would happily send twice; only the per-member claim stops it.
+  it('⭐ AC8: a member who was told is not told by a second job, and what was recorded stays', async () => {
+    const w = world(created);
+    const m = await w.member(['p1']);
+    const surveyId = await w.poll();
+    expect(await w.run(surveyId)).toMatchObject({ memberCount: 1, told: 1 });
     const store = idempotency.createKeyedStore(created.pool);
-    expect(await store.claim(key, 3600)).toBe('acquired');
-    await store.recordResult(key, { delivered: true });
-
-    const redelivery = await runSurveyPublish({ notify: fullNotify, now: () => NOW }, { surveyId }, p);
-    expect(redelivery.notified).toBe(true);
+    const recorded = await store.getResult(w.markKey(surveyId, m));
+    expect(recorded).toMatchObject({ delivered: true, deliveredChannel: 'push' });
+    expect(JSON.stringify(recorded)).not.toContain('p1'); // ⛔ never the address
+    // Without the "finished" mark, so that it is the member's own which holds.
+    await created.pool.query('DELETE FROM idempotency_keys WHERE key = $1', [surveys.surveyNoticeDoneKey(surveyId)]);
     // The AUDIENCE still contains the member — the claim suppresses the SEND, not the resolution.
-    expect(redelivery.memberCount).toBe(1);
-    // And the recorded result is untouched: the redelivery never re-sent, so it never re-recorded.
-    expect(await store.getResult(key)).toEqual({ delivered: true });
-  });
-
-  it('⭐⭐ a poll stopped while its notice is going out is not sent to the rest (Story 7.22)', async () => {
-    const p = randomUUID();
-    const two = [await seedActiveMember(p, true, 'b'.repeat(64)), await seedActiveMember(p, true, 'c'.repeat(64))];
-    const surveyId = await seedSurvey(p, 'published');
-    // A trustee stops the poll during the first member's send: the first use of the key service there.
-    let stopped: Promise<unknown> | null = null;
-    const stopOnce = () =>
-      (stopped ??= created.pool.query(`UPDATE surveys SET status = 'closed', closed_at = $2, closed_by_actor_id = $3, closed_by_display = 'T', closed_note = 'x' WHERE survey_id = $1`, [surveyId, NOW, TRUSTEE]));
-    const kms = new Proxy(FAKE_KMS, {
-      get(target, key) {
-        const value: unknown = Reflect.get(target, key);
-        return typeof value === 'function' ? async (...args: unknown[]) => (await stopOnce(), (value as (...a: unknown[]) => unknown).apply(target, args)) : value;
-      },
-    });
-    await runSurveyPublish({ notify: { ...fullNotify, encryption: { ...fullNotify.encryption, kms } }, now: () => NOW }, { surveyId }, p);
-    const store = idempotency.createKeyedStore(created.pool);
-    const sent = await Promise.all(two.map((m) => store.getResult(`survey.publish:${deriveSurveyAlertId(surveyId)}:${m}`)));
-    expect(stopped).not.toBeNull();
-    expect(sent.filter((r) => r !== null)).toHaveLength(1);
-  });
-
-  it('⭐ nor is one that ENDS while its notice is going out', async () => {
-    const p = randomUUID();
-    const two = [await seedActiveMember(p, true, 'd'.repeat(64)), await seedActiveMember(p, true, 'e'.repeat(64))];
-    const surveyId = await seedSurvey(p, 'published');
-    // The job's start and the first send are before the end; the second send is after it.
-    let asked = 0;
-    await runSurveyPublish({ notify: fullNotify, now: () => (++asked <= 2 ? NOW : WINDOW_UNTIL) }, { surveyId }, p);
-    const store = idempotency.createKeyedStore(created.pool);
-    const sent = await Promise.all(two.map((m) => store.getResult(`survey.publish:${deriveSurveyAlertId(surveyId)}:${m}`)));
-    expect(sent.filter((r) => r !== null)).toHaveLength(1);
-  });
-
-  it('R4 — persists the SMS non-send reason and retains the terminal result on redelivery', async () => {
-    const p = randomUUID();
-    const memberId = await seedActiveMember(p, true);
-    const surveyId = await seedSurvey(p, 'published');
-    const key = `survey.publish:${deriveSurveyAlertId(surveyId)}:${memberId}`;
-    const store = idempotency.createKeyedStore(created.pool);
-    await runSurveyPublish({ notify: fullNotify, now: () => NOW }, { surveyId }, p);
-    const recorded = await store.getResult(key);
-    expect(recorded).toMatchObject({ outcome: 'in_app_only', trail: [
-      'push:0:skipped_no_target', 'whatsapp:0:skipped_no_target', 'sms:0:skipped_no_target:sms_message_not_lit',
-    ] });
-    expect(JSON.stringify(recorded)).not.toContain('+919999999999');
-    await runSurveyPublish({ notify: fullNotify, now: () => NOW }, { surveyId }, p);
-    expect(await store.getResult(key)).toEqual(recorded);
+    expect(await w.run(surveyId)).toMatchObject({ memberCount: 1, told: 0, finished: true });
+    expect(w.times('p1')).toBe(1);
+    expect(await store.getResult(w.markKey(surveyId, m))).toEqual(recorded);
   });
 });

@@ -35,5 +35,9 @@
   "result_error": "Your vote is recorded. The result could not be loaded. Try again.",
   "shares_note": "Members could choose more than one, so the shares can add up to more than 100%.",
   "not_available": "This poll cannot be opened.",
-  "not_counted": "Your vote had already been recorded, so this later choice was not counted. A vote cannot be changed."
+  "not_counted": "Your vote had already been recorded, so this later choice was not counted. A vote cannot be changed.",
+  "prompt_title": "A poll is open",
+  "prompt_line": "You can also vote later, from the Panchayat tab.",
+  "prompt_vote": "Vote now",
+  "prompt_later": "Later"
 }

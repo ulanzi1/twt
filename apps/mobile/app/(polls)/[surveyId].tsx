@@ -22,6 +22,8 @@ import type { MemberSurveyResponse } from '@twt/contracts'
 import { AnnouncedText, useAnnounceOnChange } from '../../components/peer-request/announce'
 import { announce } from '../../lib/announce'
 import { usePollT } from '../../lib/poll-i18n'
+import { rememberPollAsked, takePollTurn } from '../../lib/poll-prompt-memory'
+import { useSession } from '../../lib/session-context'
 import { getTurnstileToken } from '../../lib/turnstile'
 import {
   canSubmit,
@@ -80,6 +82,16 @@ function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
       mounted.current = false
     }
   }, [])
+
+  // Story 7.29 — who opens a poll's own page has been asked about it: no pop-up for it afterwards. And no OTHER poll pops up right after a vote: this
+  // opening's turn is used. ⚠ On LEAVING, ⛔ at the start: the app may have been away in between, and its return gives a new turn.
+  const { session } = useSession()
+  const memberId = session?.memberId
+  useEffect(() => {
+    if (memberId === undefined) return
+    rememberPollAsked(memberId, surveyId)
+    return () => takePollTurn(memberId)
+  }, [memberId, surveyId])
 
   const survey = poll.data
   const onSubmit = useCallback(async () => {

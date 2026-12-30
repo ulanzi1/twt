@@ -33,7 +33,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 
 /**
- * Every path Story 10.15 adds, and Story 7.22's. ⚠ If a later story adds a survey surface, ADD IT HERE — the gate
+ * Every path Story 10.15 adds, and Stories 7.22's and 7.29's. ⚠ If a later story adds a survey surface, ADD IT HERE — the gate
  * cannot see what it is not pointed at.
  */
 const SCAN_PATHS: readonly string[] = [
@@ -53,6 +53,10 @@ const SCAN_PATHS: readonly string[] = [
   'apps/mobile/lib/poll-api.ts',
   'apps/mobile/lib/poll-i18n.ts',
   'apps/jobs/src/scheduler/survey-publish.ts',
+  // Story 7.29 — the check that queues a poll's notice again, and the pop-up (`components/polls` holds it): what it remembers, and where it is mounted.
+  'apps/jobs/src/scheduler/survey-notice-sweep.ts',
+  'apps/mobile/lib/poll-prompt-memory.ts',
+  'apps/mobile/app/(tabs)/_layout.tsx',
   // The member-facing chrome catalogs — where a governance verb would reach a member directly.
   'packages/i18n/locales/en/polls.json',
   'packages/i18n/locales/hi/polls.json',

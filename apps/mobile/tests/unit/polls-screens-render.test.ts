@@ -74,6 +74,8 @@ vi.mock('expo-router', () => ({
   useRouter: () => ({ push: mock.push, back: mock.back }),
   useLocalSearchParams: () => ({ surveyId: mock.surveyId }),
 }))
+// The poll's own page remembers on the phone that the member was asked about it (Story 7.29; `poll-prompt-memory.test.ts`).
+vi.mock('../../lib/mmkv', () => ({ mmkvStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: mock.session, isLoading: false }) }))
 vi.mock('../../lib/announce', () => ({ announce: (text: string) => mock.announce(text) }))
 vi.mock('../../lib/turnstile', () => ({ getTurnstileToken: async () => 'token' }))
@@ -120,7 +122,7 @@ beforeEach(() => {
   mock.surveyId = ID
   mock.session = { memberId: 'm-1', pariwarId: 'p-1' }
   mock.get.mockResolvedValue(poll())
-  mock.list.mockResolvedValue({ items: [], next_offset: null })
+  mock.list.mockResolvedValue({ items: [], next_offset: null, may_ask: true })
   mock.submitResponse.mockResolvedValue({ survey_id: ID, submitted_at: '2027-01-05T00:00:00.000Z' })
 })
 afterEach(cleanup)
@@ -382,7 +384,7 @@ describe('after the end (M4, M6 to M10)', () => {
 
   it('⭐⭐ what the poll says of itself is news to the list under it: it is read again (a stopped poll must not keep its words there)', async () => {
     mock.get.mockResolvedValue(STOPPED)
-    mock.list.mockResolvedValue({ items: [], next_offset: null })
+    mock.list.mockResolvedValue({ items: [], next_offset: null, may_ask: true })
     show(createElement('div', null, createElement(PollsEntry), createElement(PollScreen)))
     await screen.findByRole('heading', { name: w('stopped_title') })
     await waitFor(() => expect(mock.list.mock.calls.length).toBeGreaterThan(1))
@@ -418,7 +420,7 @@ describe('the list and the way in (M10, M11, M15)', () => {
   const ALL = [item(1, 'to_vote'), item(2, 'voted'), item(3, 'ended'), item(4, 'decided_voted'), item(5, 'decided'), item(6, 'stopped', { title: null, title_hi: null, valid_until: null })]
 
   it('⭐⭐ each poll with its words; the last date only while it is open; a stopped one says so', async () => {
-    mock.list.mockResolvedValue({ items: ALL, next_offset: null })
+    mock.list.mockResolvedValue({ items: ALL, next_offset: null, may_ask: true })
     show(createElement(PollsListScreen))
     await screen.findByTestId('list')
     const rows = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
@@ -431,16 +433,16 @@ describe('the list and the way in (M10, M11, M15)', () => {
   })
 
   it('⭐ the way in counts the open polls not voted in, shows no number when there are none, and nothing without any poll', async () => {
-    mock.list.mockResolvedValue({ items: [...ALL, item(7, 'to_vote')], next_offset: null })
+    mock.list.mockResolvedValue({ items: [...ALL, item(7, 'to_vote')], next_offset: null, may_ask: true })
     const first = show(createElement(PollsEntry))
     expect(await screen.findByRole('button', { name: 'मतसंग्रह: 2' })).toHaveTextContent('2')
     expect(text()).toContain('यह मतसंग्रह आपकी राय जानने के लिए है।')
     first.unmount()
-    mock.list.mockResolvedValue({ items: ALL.slice(1), next_offset: null })
+    mock.list.mockResolvedValue({ items: ALL.slice(1), next_offset: null, may_ask: true })
     const second = show(createElement(PollsEntry))
     expect(await screen.findByRole('button', { name: 'मतसंग्रह' })).not.toHaveTextContent(/\d/)
     second.unmount()
-    mock.list.mockResolvedValue({ items: [], next_offset: null })
+    mock.list.mockResolvedValue({ items: [], next_offset: null, may_ask: true })
     show(createElement(PollsEntry))
     await waitFor(() => expect(mock.list).toHaveBeenCalledTimes(3))
     await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
@@ -472,7 +474,7 @@ describe('⭐⭐ a shared phone, and an hour-old answer (`polls-cache.ts`)', () 
 
   it('nothing of a poll is written to the phone`s disk, and a poll that was stopped is asked for again at each visit', async () => {
     mock.get.mockResolvedValue(poll({ view: 'voted', result: RESULT }))
-    mock.list.mockResolvedValue({ items: [], next_offset: null })
+    mock.list.mockResolvedValue({ items: [], next_offset: null, may_ask: true })
     const first = show(createElement('div', null, createElement(PollScreen), createElement(PollsEntry)))
     await screen.findByText('दो: 67%')
     expect(qc.getQueryCache().getAll().length).toBeGreaterThan(0)

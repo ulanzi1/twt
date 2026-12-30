@@ -1,47 +1,55 @@
 // Survey publish fan-out worker — Story 10.15 (Task 10; AC8).
 //
-// The pg-boss consumer of the `SURVEY_PUBLISH` queue. ONE trigger, ONE job shape.
+// The pg-boss consumer of the `SURVEY_PUBLISH` queue. ONE job shape, queued at the approval and again by the check (Story 7.29).
 //
 // ⭐ SIMPLER THAN `news-publish.ts`, AND THE DIFFERENCE IS THE DESIGN, NOT AN OMISSION. That worker
 // carries a `mode` discriminator and a status-transition arm because a news post has a
 // scheduled-publish TRANSITION the worker may have to perform at fire time. A survey has none: it is
 // ALREADY `published` when this job is enqueued (a trustee approved it; Story 7.22), and the job starts when it OPENS (`startAfter`); until then
 // it simply reads as `scheduled` off that published row — the response window is a pure
-// read-time derivation with no sweep, no expiry job and no transition at open or close (AC2).
+// read-time derivation, with no job that opens or closes a poll (AC2).
 // ⛔ So this worker NEVER writes to `surveys`. It reads one row and notifies. If you find yourself
 // adding a transition here, the design has drifted.
 //
 // ── The fan-out lives HERE, not in apps/api (the 10.4 crypto-boundary lesson) ─────────────────────
-// `resolveMemberDeliveryContext`/`fanOutAlert` resolve MEMBER Tier-1 field crypto; apps/jobs has the
+// `resolvePushTargets`/`fanOutAlert` need MEMBER Tier-1 field crypto; apps/jobs has the
 // member-field-crypto deps, apps/api's request path carries ADMIN-identity keys
 // ([[project_helpdesk_responder_surface_104]]). So the audience resolution + the `alert_published`
 // fan-out belong in this worker.
 //
 // ── ⭐ ONE AUDIENCE AUTHORITY (AC8) ───────────────────────────────────────────────────────────────
-// The audience is resolved by `surveys.resolveSurveyAudienceMemberIds`, whose ONLY job is to feed the
-// SAME `isMemberInSurveyAudience` predicate the member READ uses. ⛔ Not a parallel SQL filter: a
-// second definition of "who is in the audience" would let the notification and the surface disagree,
-// so a member could be told about a survey the read then refuses to show them.
+// Who is told is `surveys.resolveSurveyAudienceMemberIds`' answer and nothing else. ⛔ Not a parallel SQL filter here.
 //
-// This worker calls the shared composition's PER-MEMBER building blocks (`resolveMemberDeliveryContext`
-// + `fanOutAlert`), not the `fanOutAlertToMembers` batch wrapper, because it needs a per-member
-// idempotency claim — the `news-publish.ts` / `contribution-notify-triggers.ts` precedent.
+// ── ⭐ A NOTICE THAT IS NOT LOST, AND NEVER SENT TWICE (Story 7.29; `2026-12-30-741` DL1 to DL5, `2026-12-30-744`) ─────────────────
+// The job may run many times for one poll: queued at the approval, and again by `survey-notice-sweep.ts` every 15 minutes until the notice is
+// FINISHED. Three keys in `idempotency_keys` carry that, and there is no table of its own:
+//   · `survey.publish:<alert>:<member>`  this member was told, or it is not certain that they were not. ⚠ It outlives the poll (30 days past its end):
+//                                        a mark that the hourly clean-up took away while the poll was open would tell everyone again.
+//   · `survey.notice.run:<poll>`         one run at a time. ⛔ Not what prevents a second message: it can expire under a run that hangs.
+//   · `survey.notice.done:<poll>`        finished. The check leaves the poll alone, and a job still in the queue does nothing.
+// A member is marked just before THEIR send, ⛔ not all of them at the start: a run that dies leaves out one member, not the rest.
+// "Never twice" wins over "surely once" (DL2): a mark is given back only where it is CERTAIN that nothing was sent ({@link nothingWasSent}).
+//
+// ⛔ ONLY AN APP NOTIFICATION (`-744`): never a member's own WhatsApp, Telegram or SMS, and their mobile number is not read. So this file resolves the
+// push targets by itself, and does not call `resolveMemberDeliveryContext`.
 
 import { createHash } from 'node:crypto';
 
+import {
+  DEFAULT_PROVIDER_REGISTRY,
+  isUnrecoverableTokenRejection,
+  type Channel,
+  type ChannelProvider,
+  type SendResult,
+} from '@twt/channels';
 import { Alert } from '@twt/contracts';
-import { geoTree, idempotency, ids, surveys, withPariwarScope } from '@twt/domain';
+import { deviceToken, idempotency, ids, member as memberDomain, notifications, surveys, withPariwarScope } from '@twt/domain';
 import type { schema } from '@twt/domain';
+import { DEFAULT_LOCALE, type Locale } from '@twt/i18n';
 import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 
-import {
-  fanOutAlert,
-  resolveMemberDeliveryContext,
-  serializeFanOutResult,
-  shouldRetryFanOut,
-  type ContributionNotifyDeps,
-} from './contribution-notify.js';
+import { fanOutAlert, serializeFanOutResult, type ContributionNotifyDeps } from './contribution-notify.js';
 
 type SurveyRow = schema.SurveyRow;
 
@@ -51,10 +59,77 @@ function surveyMemberKey(alertId: string, memberId: string): string {
   return `survey.publish:${alertId}:${memberId}`;
 }
 
-/** A survey publishes at most once — generous TTL (well past any plausible pg-boss retry/backoff
- *  window or worker-crash-restart gap) so a claim never lapses mid-delivery, unlike the day-N
- *  contribution reminders' short default (those legitimately recur). */
-const SURVEY_PUBLISH_MEMBER_IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
+const surveyRunKey = (surveyId: string): string => `survey.notice.run:${surveyId}`;
+
+const MINUTE_MS = 60_000;
+/** How long the run mark holds. ⚠ As long as pg-boss lets a job run before it starts it again. */
+const RUN_MARK_SECONDS = 15 * 60;
+/** A run stops by itself after this, between two members; the next check goes on from there. ⛔ It never relies on being cut off. */
+export const SURVEY_NOTICE_RUN_BUDGET_MS = 10 * MINUTE_MS;
+/** How long members who could not be reached are tried again, from the opening of the poll (DL3). */
+export const SURVEY_NOTICE_RETRY_WINDOW_MS = 24 * 60 * MINUTE_MS;
+/** The marks outlive the poll by this. */
+const MARK_KEPT_AFTER_THE_END_SECONDS = 30 * 24 * 60 * 60;
+/** How many members are looked up at once. */
+const CHUNK = 500;
+
+/**
+ * The answers of Google's push service that PROVE it did not take the message. ⛔ Every other one does not: after a timeout, a network error, an
+ * `internal-error` or an unknown code the message may have arrived, and that member is not sent it again (DL2).
+ */
+export const PUSH_NOT_SENT_CODES: ReadonlySet<string> = new Set([
+  'messaging/message-rate-exceeded',
+  'messaging/device-message-rate-exceeded',
+  'messaging/server-unavailable',
+  'messaging/third-party-auth-error',
+  'messaging/authentication-error',
+  'messaging/mismatched-credential',
+]);
+
+/** What a push provider answered for ONE phone, or that it threw. */
+export type PushAnswer = Pick<SendResult, 'status' | 'detail'> | 'threw';
+
+/**
+ * PURE: is it certain that no phone of this member got the message, and is it worth trying again? Every answer must be a refusal that proves it, and
+ * at least one must be a passing one: a member all of whose phones are gone for good is not tried again.
+ * ⚠ `rejected` alone proves nothing: the push providers answer it for every failure, also a timeout.
+ */
+export function nothingWasSent(answers: readonly PushAnswer[]): boolean {
+  let passing = false;
+  for (const answer of answers) {
+    if (answer === 'threw' || answer.status !== 'rejected') return false;
+    if (isUnrecoverableTokenRejection({ ...answer, channel: 'push', provider: 'fcm', providerMessageId: null })) continue;
+    const code = /^transient:(.*)$/.exec(answer.detail ?? '')?.[1];
+    if (code === undefined || !PUSH_NOT_SENT_CODES.has(code)) return false;
+    passing = true;
+  }
+  return passing;
+}
+
+type Registry = Readonly<Record<Channel, readonly ChannelProvider[]>>;
+
+/** The same registry, whose push providers also hand each answer to `note`: the fan-out's own result keeps the LAST phone's only. */
+function notingPushAnswers(registry: Registry, note: (answer: PushAnswer) => void): Registry {
+  return {
+    ...registry,
+    push: registry.push.map((provider) => ({
+      id: provider.id,
+      channel: provider.channel,
+      scope: provider.scope,
+      getStatus: (messageId) => provider.getStatus(messageId),
+      async send(rendered, target) {
+        try {
+          const result = await provider.send(rendered, target);
+          note(result);
+          return result;
+        } catch (err) {
+          note('threw');
+          throw err;
+        }
+      },
+    })),
+  };
+}
 
 /** The SURVEY_PUBLISH job payload (structurally aligned with apps/api's `SurveyPublishJobPayload`). */
 export interface SurveyPublishPayload {
@@ -97,13 +172,27 @@ export function deriveSurveyAlertId(surveyId: string): string {
 const SURVEY_PUSH_BODY_MAX = 240;
 
 /**
- * Truncate on Unicode CODE POINTS, not UTF-16 code units — `.slice()` on a raw string can bisect a
- * surrogate pair (an emoji, some Devanagari combining sequences), producing a malformed teaser.
+ * Cut to `maxLen` code points, the "…" included, and only between two characters as a reader sees them: a Devanagari syllable or an emoji is several
+ * code points, and half of one is a different letter.
  */
 function truncatePushBody(text: string, maxLen: number): string {
-  const codePoints = Array.from(text);
-  if (codePoints.length <= maxLen) return text;
-  return `${codePoints.slice(0, maxLen - 1).join('')}…`;
+  if (Array.from(text).length <= maxLen) return text;
+  let kept = '';
+  let length = 0;
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)) {
+    length += Array.from(segment).length;
+    if (length > maxLen - 1) break;
+    kept += segment;
+  }
+  return `${kept}…`;
+}
+
+/** The poll's title and text in this language; BOTH in the other one when either is blank. ⛔ A message never mixes two languages (AC 7). */
+function noticeCopy(survey: SurveyRow, locale: Locale): { title: string; body: string } {
+  const copy = { hi: { title: survey.titleHi ?? '', body: survey.bodyHi ?? '' }, en: { title: survey.title ?? '', body: survey.body ?? '' } };
+  const whole = (l: Locale): boolean => copy[l].title.trim() !== '' && copy[l].body.trim() !== '';
+  const other: Locale = locale === 'hi' ? 'en' : 'hi';
+  return copy[whole(locale) || !whole(other) ? locale : other];
 }
 
 /**
@@ -117,12 +206,10 @@ function truncatePushBody(text: string, maxLen: number): string {
  * anything about how anyone has answered. A push that quoted the questionnaire would put authored
  * content into a channel the tone gate reviewed only as a survey surface.
  *
- * v1 uses the English title/body for the push teaser; per-member Hindi localization of the PUSH copy
- * is the same documented seam as 10.5's (the survey's own `hi` copy still drives the member SURFACE
- * render + the FR-68 bilingual requirement).
+ * In the MEMBER's language (Story 7.29, DL5): `locale` is their own choice, else their Pariwar's.
  */
-export function buildSurveyAlert(survey: SurveyRow, memberId: string, now: Date): Alert {
-  const body = truncatePushBody(survey.body ?? '', SURVEY_PUSH_BODY_MAX);
+export function buildSurveyAlert(survey: SurveyRow, memberId: string, now: Date, locale: Locale): Alert {
+  const { title, body } = noticeCopy(survey, locale);
   return Alert.parse({
     alert_id: deriveSurveyAlertId(survey.surveyId),
     pariwar_id: survey.pariwarId,
@@ -132,132 +219,207 @@ export function buildSurveyAlert(survey: SurveyRow, memberId: string, now: Date)
     created_at: now.toISOString(),
     created_by_actor: 'system',
     alert_category: 'alert_published',
-    payload_data: { title: survey.title ?? '', body },
+    payload_data: { title, body: truncatePushBody(body, SURVEY_PUSH_BODY_MAX) },
   });
 }
 
 export interface SurveyPublishResult {
+  /** The run went through (part of) the audience. */
   readonly notified: boolean;
-  readonly reason?: 'not-found' | 'not-published' | 'ended';
+  /** Why it did not. `not-due`: not open yet, not approved by a trustee, or not for all members. `running`: another run holds the poll. */
+  readonly reason?: 'not-found' | 'not-published' | 'ended' | 'not-due' | 'finished' | 'running';
   readonly memberCount?: number;
+  /** Members this run sent to, or marked without being certain. */
+  readonly told?: number;
+  /** Members for whom it is certain that nothing was sent: the next check tries them again. */
+  readonly toRetry?: number;
+  /** Why the run ended before the last member. `poll`: it was stopped, or ended. */
+  readonly stopped?: 'budget' | 'settings' | 'poll';
+  /** The notice of this poll is finished, by this run. */
+  readonly finished?: boolean;
+}
+
+function whyNotDue(survey: SurveyRow | null, now: Date): SurveyPublishResult['reason'] | null {
+  if (survey === null) return 'not-found';
+  if (survey.status !== 'published') return 'not-published';
+  if (surveys.deriveSurveyDisplayState(survey, now) === 'expired') return 'ended';
+  return surveys.isNoticeDue(survey, now) ? null : 'not-due';
 }
 
 /**
- * The worker CORE (pure of pg-boss). Loads the survey under Pariwar scope, resolves the audience
- * through the shared predicate, and runs the per-member fan-out. Returns a structured result so tests
- * can assert the no-op arms without a queue.
+ * The worker CORE (pure of pg-boss). Returns a structured result, so tests can assert the no-op arms without a queue.
  *
- * ⚠ A survey that is not `published` is a clean NO-OP, not an error: a trustee stopped it before it opened, or before a redelivery. So is one that has ENDED
- * (Story 7.22): a job that comes that late would ask members to vote in a poll they can no longer vote in.
+ * ⚠ A poll whose notice is not due is a clean NO-OP, not an error: a trustee stopped it, it has ended (a job that comes that late would ask members to
+ * vote in a poll they can no longer vote in), or its notice is finished.
  */
 export async function runSurveyPublish(
   deps: SurveyPublishWorkerDeps,
   payload: SurveyPublishPayload,
   pariwarId: string,
 ): Promise<SurveyPublishResult> {
-  const now = (deps.now ?? (() => new Date()))();
-  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
+  const clock = deps.now ?? (() => new Date());
+  const { pool } = deps.notify;
+  // ⚠ The store runs on the job's own clock: a lifetime counted from `valid_until` by one clock and checked by another can be negative.
+  const store = idempotency.createKeyedStore(pool, { clock });
 
-  // Load + resolve the audience in ONE scoped tx. ⛔ NO transition happens here — see the header.
-  const gate = await withPariwarScope(deps.notify.pool, pariwarId, async (db) => {
-    const survey = await surveys.getSurvey(db, ids.pariwarId(pariwarId), ids.surveyId(payload.surveyId));
-    if (!survey) return { proceed: false as const, reason: 'not-found' as const };
-    if (survey.status !== 'published') return { proceed: false as const, reason: 'not-published' as const };
-    if (surveys.deriveSurveyDisplayState(survey, now) === 'expired') return { proceed: false as const, reason: 'ended' as const };
+  const survey = await withPariwarScope(pool, pariwarId, (db) => surveys.getSurvey(db, ids.pariwarId(pariwarId), ids.surveyId(payload.surveyId)));
+  const reason = whyNotDue(survey, clock());
+  if (survey === null || reason !== null) return { notified: false, reason: reason ?? 'not-found' };
+  if ((await store.inspect(surveys.surveyNoticeDoneKey(survey.surveyId)))?.status === 'completed') return { notified: false, reason: 'finished' };
 
-    // ⭐ THE GEO TREE IS LOADED **ONCE**, HERE — inside the SAME `withPariwarScope` callback as the
-    // survey read, on the SAME scoped tx. ⛔ Never once per member: this fan-out runs against a
-    // 4L-member Pariwar, and a per-member load is exactly the N+1 AC8 forbids. A Pariwar with no
-    // published tree loads `null`, and the `state` arm then resolves to the EMPTY set — fail-closed,
-    // never a fallback to `members-all` (ADR-0038: no code default geography).
-    const tree = await geoTree.loadGeoTree(db, survey.pariwarId, now);
-    const memberIds = await surveys.resolveSurveyAudienceMemberIds(
-      db,
-      survey.pariwarId,
-      survey.audienceScope,
-      survey.audienceScopeValue,
-      // ⛔ tree AND instant travel together — the member READ bounds its newest-posting lookup by the
-      // same `now`, and a disagreement between the two consumers would notify a member the read then
-      // denies.
-      { tree, now },
-    );
-    return { proceed: true as const, survey, memberIds };
-  });
-
-  if (!gate.proceed) return { notified: false, reason: gate.reason };
-
-  const { survey, memberIds } = gate;
-  const alertId = deriveSurveyAlertId(survey.surveyId);
-  const store = idempotency.createKeyedStore(deps.notify.pool);
-
-  // ⭐ Claim each member BEFORE sending — the claim IS the at-most-once guarantee (AC8). `dispatch()`
-  // has no built-in idempotency, and a STATUS RE-CHECK cannot substitute: the survey stays `published`
-  // across a redelivery, so a status gate would happily send twice. Only the per-member claim stops it
-  // (the `news-publish.ts` / `runContributionNotifyChild` precedent).
-  const claimed: string[] = [];
-  for (const memberId of memberIds) {
-    const outcome = await store.claim(surveyMemberKey(alertId, memberId), SURVEY_PUBLISH_MEMBER_IDEMPOTENCY_TTL_SECONDS);
-    if (outcome === 'acquired') claimed.push(memberId);
-  }
-
-  const failed: string[] = [];
-  let inAppOnly = 0;
-  let stoppedAfter: number | null = null;
-  for (const [sent, memberId] of claimed.entries()) {
-    const key = surveyMemberKey(alertId, memberId);
-    try {
-      const ctx = await withPariwarScope(deps.notify.pool, survey.pariwarId, async (db) => {
-        // ⭐ A trustee may stop the poll, or it may end, while the notice is going out (Story 7.22): asked again before each send. The words
-        // being sent may be the very mistake it is stopped for.
-        const current = await surveys.getSurvey(db, survey.pariwarId, survey.surveyId);
-        const at = (deps.now ?? (() => new Date()))();
-        if (current?.status !== 'published' || surveys.deriveSurveyDisplayState(current, at) === 'expired') return null;
-        return resolveMemberDeliveryContext(db, deps.notify.encryption, survey.pariwarId, memberId, now);
+  const runKey = surveyRunKey(survey.surveyId);
+  const startedAt = clock();
+  if ((await store.claim(runKey, RUN_MARK_SECONDS)) !== 'acquired') return { notified: false, reason: 'running' };
+  try {
+    return await tellAudience(deps, survey, store, clock, startedAt);
+  } finally {
+    // ⚠ Once it has expired it may be another run's: ⛔ not ours to drop.
+    if (clock().getTime() - startedAt.getTime() < RUN_MARK_SECONDS * 1000) {
+      await store.release(runKey).catch((err: unknown) => {
+        getLogger().warn(`[jobs] survey-publish: the run mark of survey ${survey.surveyId} could not be dropped; it expires by itself — ${String(err)}`);
       });
-      if (ctx === null) {
-        // ⚠ The claims of the rest stay: a stopped or ended poll is never announced again.
-        stoppedAfter = sent;
-        break;
-      }
-      // Reuse the SHIPPED per-member dispatch core (`fanOutAlert`) — never re-implemented. ⚠ Unlike
-      // 10.5 there is NO per-survey channel restriction: `surveys` has no `channels` column, because
-      // FR-58 asks for a notification and not for a per-survey channel policy. Every resolved target
-      // is used, exactly as the shared composition intends.
-      const result = await fanOutAlert(deps.notify, buildSurveyAlert(survey, memberId, now), ctx);
-      // Review R1 option 1: preserve release-on-failure for redelivery. This best-effort broadcast
-      // adds no job retry; only former fixture successes become terminal `in_app_only` records.
-      if (shouldRetryFanOut(result, ctx)) {
-        failed.push(memberId);
-        await store.release(key).catch((err: unknown) => {
-          alarm(`[jobs] survey-publish: failed to release a member claim — ${String(err)}`);
-        });
-        continue;
-      }
-      if (!result.delivered) inAppOnly += 1;
-      await store.recordResult(key, serializeFanOutResult(result)).catch((err: unknown) => {
-        alarm(`[jobs] survey-publish: failed to record a member result — ${String(err)}`);
-      });
-    } catch (err) {
-      failed.push(memberId);
-      await store.release(key).catch(() => {});
-      alarm(`[jobs] survey-publish: fan-out failed for member ${memberId} of survey ${survey.surveyId} — ${String(err)}`);
     }
   }
-  if (stoppedAfter !== null) {
-    getLogger().info(`[jobs] survey-publish: survey ${survey.surveyId} was stopped or ended while its notice was going out, after ${stoppedAfter} of ${claimed.length} members`);
+}
+
+/** Walk the audience once, from the first member not yet told. ⛔ No transaction is open while a message is being sent: the pool has 2 connections. */
+async function tellAudience(
+  deps: SurveyPublishWorkerDeps,
+  survey: SurveyRow,
+  store: idempotency.KeyedStore,
+  clock: () => Date,
+  startedAt: Date,
+): Promise<SurveyPublishResult> {
+  const { notify } = deps;
+  const { pariwarId, surveyId } = survey;
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
+  const scoped = <T>(read: (db: Parameters<Parameters<typeof withPariwarScope<T>>[2]>[0]) => Promise<T>): Promise<T> => withPariwarScope(notify.pool, pariwarId, read);
+  const alertId = deriveSurveyAlertId(surveyId);
+  const markSeconds = Math.ceil((survey.validUntil.getTime() - startedAt.getTime()) / 1000) + MARK_KEPT_AFTER_THE_END_SECONDS;
+
+  // ⚠ No geography: a poll is due only when it is for all members (`isNoticeDue`), and that arm asks for none.
+  const audience: readonly string[] = await scoped((db) =>
+    surveys.resolveSurveyAudienceMemberIds(db, pariwarId, survey.audienceScope, survey.audienceScopeValue, { tree: null, now: startedAt }),
+  );
+
+  let told = 0;
+  let toRetry = 0;
+  let firstFault: string | null = null;
+  let stopped: SurveyPublishResult['stopped'];
+  let languageAlarmed = false;
+  let registry: Registry | null = null;
+  let answers: PushAnswer[] = [];
+
+  walk: for (let from = 0; from < audience.length; from += CHUNK) {
+    const chunk = audience.slice(from, from + CHUNK);
+    const reachable = await scoped((db) => deviceToken.listMembersWithActiveDevice(db, pariwarId, chunk));
+    if (reachable.size === 0) continue;
+    // ⚠ By the exact keys, and whatever their state: a mark left `pending` by a run that died is a member who may have been told.
+    const { rows } = await notify.pool.query<{ key: string }>('SELECT key FROM idempotency_keys WHERE key = ANY($1::text[])', [
+      [...reachable].map((m) => surveyMemberKey(alertId, m)),
+    ]);
+    const marked = new Set(rows.map((r) => r.key));
+    const owed = chunk.filter((m) => reachable.has(m) && !marked.has(surveyMemberKey(alertId, m)));
+    if (owed.length === 0) continue;
+
+    const languages = await scoped((db) => memberDomain.readMemberTextLanguages(db, { pariwarId, memberIds: owed }));
+    if (languages === null && !languageAlarmed) {
+      languageAlarmed = true;
+      alarm(`[jobs] survey-publish: pariwar ${pariwarId} has no passport, so no default language; members who never chose get ${DEFAULT_LOCALE} (survey ${surveyId})`);
+    }
+
+    for (const memberId of owed) {
+      if (clock().getTime() - startedAt.getTime() >= SURVEY_NOTICE_RUN_BUDGET_MS) {
+        stopped = 'budget';
+        break walk;
+      }
+      if (registry === null) {
+        // ⭐ Once per run and BEFORE any mark. Loaded inside the fan-out, one fault here would have marked every member told with nothing sent.
+        try {
+          registry = notingPushAnswers(
+            notify.resolveProviders ? await notify.resolveProviders({ pariwarId, category: 'alert_published' }) : DEFAULT_PROVIDER_REGISTRY,
+            (answer) => answers.push(answer),
+          );
+        } catch (err) {
+          stopped = 'settings';
+          alarm(`[jobs] survey-publish: the channel settings of pariwar ${pariwarId} could not be loaded; nobody is marked and the next check tries again (survey ${surveyId}) — ${String(err)}`);
+          break walk;
+        }
+      }
+
+      const key = surveyMemberKey(alertId, memberId);
+      let send: { readonly alert: Alert; readonly push: Awaited<ReturnType<typeof notifications.resolvePushTargets>> };
+      try {
+        const push = await scoped(async (db) => {
+          // ⭐ Asked again before each send (Story 7.22): a trustee may stop the poll, or it may end, while the notice is going out. The words being
+          // sent may be the very mistake it is stopped for.
+          const current = await surveys.getSurvey(db, pariwarId, surveyId);
+          if (current === null || !surveys.isNoticeDue(current, clock())) return null;
+          return notifications.resolvePushTargets(db, notify.encryption, pariwarId, 'member', memberId);
+        });
+        if (push === null) {
+          stopped = 'poll';
+          break walk;
+        }
+        // ⚠ A phone IS registered. None here means that its registration could not be read (a key-service fault): ⛔ not "this member has no phone".
+        if (push.length === 0) throw new Error('no registered phone of this member could be read');
+        send = { alert: buildSurveyAlert(survey, memberId, startedAt, languages?.get(memberId) ?? DEFAULT_LOCALE), push };
+        if ((await store.claim(key, markSeconds)) !== 'acquired') continue; // another run took them
+      } catch (err) {
+        // Nothing was sent, and there is no mark.
+        toRetry += 1;
+        firstFault ??= String(err);
+        continue;
+      }
+
+      answers = [];
+      const loaded = registry;
+      try {
+        const result = await fanOutAlert({ ...notify, resolveProviders: () => Promise.resolve(loaded) }, send.alert, {
+          targets: { push: send.push, whatsapp: null, sms: null, telegram: null },
+          costToggleEnabled: false,
+          lastEngagementAt: null,
+        });
+        if (nothingWasSent(answers)) {
+          toRetry += 1;
+          firstFault ??= `the push service did not take the message (${answers.map((a) => (a === 'threw' ? a : (a.detail ?? a.status))).join(', ')})`;
+          await store.release(key).catch((err: unknown) => {
+            alarm(`[jobs] survey-publish: the mark of a member who was not told could not be dropped, so they will not be tried again (survey ${surveyId}) — ${String(err)}`);
+          });
+          continue;
+        }
+        told += 1;
+        await store.recordResult(key, serializeFanOutResult(result)).catch((err: unknown) => {
+          alarm(`[jobs] survey-publish: a member's result could not be recorded; their mark stands (survey ${surveyId}) — ${String(err)}`);
+        });
+      } catch (err) {
+        // ⛔ The mark stays: the message may have gone (DL2).
+        told += 1;
+        alarm(`[jobs] survey-publish: the send to member ${memberId} failed and may have gone out; they are not sent it again (survey ${surveyId}) — ${String(err)}`);
+      }
+    }
   }
-  if (failed.length > 0) {
-    // Best-effort broadcast (v1): a member whose fan-out failed is logged, NOT retried forever.
-    // ⚠ An unreachable member is NOT excluded from the survey — they will still see it on the member
-    // surface, because the audience predicate and the delivery channel are different questions.
-    alarm(
-      `[jobs] survey-publish: ${failed.length}/${memberIds.length} members not reached, their claims released — not retried by this job; a re-run of it would try them again (a fan-out error, or unreached and retryable under shouldRetryFanOut — Decision -394 item 1) for survey ${survey.surveyId} (best-effort broadcast)`,
-    );
+
+  // ⛔ Not when the run stopped: somebody was not tried yet, or the poll is over and the check no longer finds it.
+  const finished = stopped === undefined && (toRetry === 0 || clock().getTime() >= survey.validFrom.getTime() + SURVEY_NOTICE_RETRY_WINDOW_MS);
+  if (toRetry > 0) {
+    const then = finished ? '24 hours have passed since it opened, so they are not tried again' : 'the next check tries them again, for 24 hours from its opening';
+    alarm(`[jobs] survey-publish: ${toRetry} members were certainly not told of survey ${surveyId}; ${then}. The first: ${firstFault ?? 'unknown'}`);
   }
-  if (inAppOnly > 0) {
-    getLogger().info({ component: 'survey-publish', inAppOnly, members: memberIds.length, surveyId: survey.surveyId }, 'members reached in the app only');
+  if (finished) await recordFinished(store, surveyId, markSeconds);
+  getLogger().info({ component: 'survey-publish', surveyId, members: audience.length, told, toRetry, stopped: stopped ?? null, finished }, 'survey-publish run');
+  return { notified: true, memberCount: audience.length, told, toRetry, finished, ...(stopped === undefined ? {} : { stopped }) };
+}
+
+/** ⚠ Two writes. A run that died between them left the key `pending`: `already_claimed` is then no reason to stop. */
+async function recordFinished(store: idempotency.KeyedStore, surveyId: string, seconds: number): Promise<void> {
+  const key = surveys.surveyNoticeDoneKey(surveyId);
+  await store.claim(key, seconds);
+  try {
+    await store.recordResult(key, { finished: true });
+  } catch (err) {
+    if ((await store.inspect(key))?.status !== 'completed') throw err; // else another run was first
   }
-  return { notified: true, memberCount: memberIds.length };
 }
 
 /** Register the SURVEY_PUBLISH worker on the pg-boss client (boot.ts wires the deps). */

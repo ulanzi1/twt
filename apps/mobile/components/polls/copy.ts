@@ -9,7 +9,7 @@
 // content carried on the row, NOT an i18n catalog key (only the surrounding chrome is). So language
 // selection happens here rather than in `packages/i18n`, exactly as it does for banners.
 
-import type { MemberPollView, MemberSurveyResponse, SurveyAnswer, SurveyQuestion, SurveyQuestionOption } from '@twt/contracts'
+import type { MemberPollView, MemberSurveyListItem, MemberSurveyResponse, SurveyAnswer, SurveyQuestion, SurveyQuestionOption } from '@twt/contracts'
 
 import { ApiError } from '@twt/api-client'
 
@@ -100,6 +100,17 @@ export const isOpenView = (view: MemberPollView): boolean => view === 'to_vote' 
 export function pollsToVote(polls: readonly { view: MemberPollView }[]): number | null {
   const n = polls.filter((p) => p.view === 'to_vote').length
   return n === 0 ? null : n
+}
+
+/**
+ * The poll the pop-up asks about, or `null` (Story 7.29, DL6): of the open ones this member has not voted in and was not yet asked about, the one that
+ * ends first. ⛔ None at all when the server says that this member is not to be asked.
+ */
+export function pollToAsk(polls: readonly MemberSurveyListItem[], mayAsk: boolean, asked: ReadonlySet<string>, now: Date): MemberSurveyListItem | null {
+  if (!mayAsk) return null
+  const ends = (p: MemberSurveyListItem): number => (p.valid_until === null ? Number.NaN : Date.parse(p.valid_until))
+  const open = polls.filter((p) => p.view === 'to_vote' && ends(p) > now.getTime() && !asked.has(p.survey_id))
+  return open.sort((a, b) => ends(a) - ends(b) || (a.survey_id < b.survey_id ? -1 : 1))[0] ?? null
 }
 
 /** An instant as members read it: India's date and time, in Latin digits. ⚠ With the time: a poll that ends at 10:00 has not ended at midnight. */

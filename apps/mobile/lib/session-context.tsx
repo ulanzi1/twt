@@ -272,6 +272,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearHomeCardDismissals(session?.memberId)
     // Story 5.14 (FS10 (a)) — the announcement card's once-for-good dismissal, cleared for the same reason.
     clearAnnouncementCardDismissal(session?.memberId)
+    // Story 7.29 (`2026-12-30-741` DL6) — ⛔ NOT the list of polls this phone already asked them about (`lib/poll-prompt-memory.ts`, ids only): the
+    // pop-up never comes again for the same poll, also after signing out and in.
     // Code review round 2 — and the two IN-MEMORY 6.36c stores, which outlived a sign-out for the rest of the app
     // process: the suggestion card's session-only "Not now" (`lib/home-card-dismissals`) and the confirm question's
     // shared Idempotency-Keys (`components/workplace/suggestion-answer-key-cache`).

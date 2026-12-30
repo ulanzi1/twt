@@ -3662,3 +3662,9 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 2. **The words box** counts most emoji as one character, as the server does, and refuses a change that would cut the end of a full text.
 3. **A copy written back short** (a nearly full phone) is not sent; the family is told it did not go through, as before. The bank statement upload shares this.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story 7.29 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-30-741`, `2026-12-30-744`; 2026-12-31, branch `story/7-29-members-are-told-of-a-poll`):** one interruption comes, and it is small on purpose.
+1. **The pop-up:** a member who has not voted in an open poll sees it once for that poll, at most one each time the app is opened. It costs ONE press ("Later", or Android's back). ⛔ A row: nothing is asked for, nothing they hold depends on it, and it never comes back for the same poll. The two buttons weigh the same.
+2. **⛔ Not shown** right after a vote, on the Shradhanjali tab, over any other page, together with the Trust's own pop-up, or on the phone of a member whose death is reported.
+3. **Fewer messages:** a poll no longer sends anything to a member's own WhatsApp, Telegram or SMS (`-744`); the one app notification is in their own language and never comes twice.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

@@ -4,6 +4,7 @@ import { useTheme, YStack } from 'tamagui'
 import { Book, FileText, HandHeart, Megaphone } from '@tamagui/lucide-icons-2'
 
 import { BannerHost } from '../../components/banners/BannerHost'
+import { PollPrompt } from '../../components/polls/PollPrompt'
 
 // ⭐ Story 11b.15 — the fourth tab's OWN chrome namespace. ⛔ NOT `sahyog-shared`: that namespace is
 // story B's shared STAGE copy (`2026-09-04-193` cl.3) and its own header forbids widening it with
@@ -97,6 +98,8 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
+      {/* Story 7.29 — asks a member to vote in an open poll: once per opening of the app, once per poll. A window of its own, so it takes no room here. */}
+      <PollPrompt />
     </YStack>
   )
 }

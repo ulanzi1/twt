@@ -336,14 +336,21 @@ export const QUEUE_NAMES = {
    * ⭐ There is deliberately NO `mode` discriminator, unlike NEWS_PUBLISH: a survey has no scheduled-publish transition, only a read-time window.
    *
    * singletonKey = survey_id labels the job; the queue is `standard`, which de-duplicates nothing (a second approval is refused by the poll's state). The fan-out lives
-   * in apps/jobs, NEVER in the admin-identity apps/api path: `resolveMemberDeliveryContext` /
-   * `fanOutAlert` resolve MEMBER Tier-1 field crypto (the 10.4 crypto-boundary lesson). Each send is
-   * claimed under `survey.publish:<alertId>:<memberId>`, so a pg-boss redelivery re-attempts the
-   * fan-out without duplicating a member's notification — a per-member claim, NOT a status re-check,
-   * is what makes redelivery safe. ⚠ A fan-out failure NEVER rolls back the publish: the survey is
-   * published; ⛔ nothing sends the notice again if queuing it failed. Job class B (request/event).
+   * in apps/jobs, NEVER in the admin-identity apps/api path: `resolvePushTargets` /
+   * `fanOutAlert` need MEMBER Tier-1 field crypto (the 10.4 crypto-boundary lesson). Each send is
+   * claimed under `survey.publish:<alertId>:<memberId>`, so a second job for the same poll goes on where
+   * the first one stopped without duplicating a member's notification — a per-member claim, NOT a status
+   * re-check, is what makes that safe. ⚠ A fan-out failure NEVER rolls back the publish: the survey is
+   * published, and SURVEY_NOTICE_SWEEP queues the notice again until it is finished (Story 7.29).
+   * ⛔ An app notification only, never a member's WhatsApp, Telegram or SMS (`2026-12-30-744`). Job class B (request/event).
    */
   SURVEY_PUBLISH: 'survey.publish',
+  /**
+   * The check for a poll's notice that is not finished (Story 7.29; `2026-12-30-741` DL1): every 15 minutes (IST), cross-tenant on the BYPASSRLS
+   * service pool, it queues SURVEY_PUBLISH again for each open poll whose notice was never queued, died part-way or left members to try again.
+   * ⛔ It sends nothing itself. Job class C (background cron).
+   */
+  SURVEY_NOTICE_SWEEP: 'survey.notice.sweep',
   /**
    * Reports-&-exports library — the report BUILD job (Story 10.7, Task 5). The admin analog of
    * DATA_EXPORT_BUILD: the apps/api `POST …/admin/reports` route enqueues this on an admin's report

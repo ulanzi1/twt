@@ -34,6 +34,7 @@ import { aggregateResponses } from './aggregate.js';
 import { SURVEY_VOTER_STATES, type SurveyAudienceLogger, isMemberInSurveyAudience } from './audience.js';
 import { listStandingDecisions } from './decisions.js';
 import { SurveyNotFoundError } from './errors.js';
+import { isSurveyOpen } from './status.js';
 import type { SurveyAggregate, SurveyFreeTextAnswer } from './types.js';
 import type { SurveyAudienceScope } from '../schema/surveys.js';
 import { type SurveyDecisionHeading, countVotes, decisionHeading, leadingOptionIds, optionSharePct } from './votes.js';
@@ -268,6 +269,77 @@ export async function listSurveysWaitingFor(db: Db, pariwarIds: readonly string[
   return rows;
 }
 
+// ── Who is TOLD of a poll (Story 7.29) ──────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The ONE rule for who the Trust itself addresses about a poll, in SQL over "members": they have joined, no death report stands for them, and they
+ * are not removed. Both queries of {@link resolveSurveyAudienceMemberIds} (the message) and {@link mayBeAskedToVote} (the pop-up) ask it, so the
+ * two cannot differ. ⛔ Not who may VOTE: that is `hasJoined` alone.
+ *
+ * ⚠ LITERAL outer qualifiers, and the caller selects FROM "members" un-aliased: they keep each fragment's inner tables correlated
+ * ([[project_epic6_drizzle_correlated_subquery_bug]]), and are the tenant guard on a login that bypasses RLS.
+ */
+function askedToVoteSql(pariwarId: PariwarId) {
+  return and(
+    eq(members.pariwarId, pariwarId),
+    inArray(members.state, [...SURVEY_VOTER_STATES]),
+    // Story 3.14a (AC2) — a member whose death report stands.
+    noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
+    // Story 3.14b (AC3) — a REMOVED member (moderation status `terminated`).
+    notRemovedSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
+  );
+}
+
+/**
+ * May the app ask THIS member to vote, by a pop-up (AC 10)? ⛔ It gates the invitation only, never the vote and never the list, and the answer is
+ * one word: nobody learns from it WHY not. In the member's terms: "Once my death is reported, my phone is not asked to vote."
+ */
+export async function mayBeAskedToVote(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<boolean> {
+  const rows = await db
+    .select({ memberId: members.memberId })
+    .from(members)
+    .where(and(askedToVoteSql(pariwarId), eq(members.memberId, memberId)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** PURE: may members be told of this poll now? Open, approved by a trustee, and for all members: exactly the polls a member can open and vote in. */
+export function isNoticeDue(row: Pick<SurveyRow, 'status' | 'submittedAt' | 'validFrom' | 'validUntil' | 'approvedByDisplay' | 'audienceScope'>, now: Date): boolean {
+  return isSurveyOpen(row, now) && row.approvedByDisplay !== null && row.audienceScope === 'members-all';
+}
+
+/** The key in `idempotency_keys` that says, once `completed`, that a poll's notice is finished. ⚠ Here, because the check below reads it and the job writes it. */
+const SURVEY_NOTICE_DONE_KEY_PREFIX = 'survey.notice.done:';
+export const surveyNoticeDoneKey = (surveyId: string): string => `${SURVEY_NOTICE_DONE_KEY_PREFIX}${surveyId}`;
+
+/** The most polls one check takes; the next one takes the rest. */
+export const SURVEYS_OWED_NOTICE_MAX = 500;
+
+/**
+ * The polls whose notice is due and not finished, the one that opened first at the head. {@link isNoticeDue} in SQL; the job asks it again.
+ *
+ * ⭐ DELIBERATE (checklist family 9): a CROSS-TENANT read on the service connection, where RLS is bypassed. It is a platform-wide clock, no
+ * tenant's act, and returns ids only; the job opens each Pariwar's own scope. The caller checks `smsDelivery.canReadAcrossPariwars` first (a login
+ * bound by RLS would find nothing and say nothing). RE-EXAMINE when a request-path caller appears, or when it returns more than ids.
+ */
+export async function listSurveysOwedNotice(db: Db, at: Date, limit?: number): Promise<{ readonly pariwarId: PariwarId; readonly surveyId: SurveyId }[]> {
+  const now = sql`${at.toISOString()}::timestamptz`;
+  return db
+    .select({ pariwarId: surveys.pariwarId, surveyId: surveys.surveyId })
+    .from(surveys)
+    .where(
+      and(
+        eq(surveys.status, 'published'),
+        isNotNull(surveys.approvedByDisplay),
+        eq(surveys.audienceScope, 'members-all'),
+        sql`${surveys.validFrom} <= ${now}`,
+        sql`${surveys.validUntil} > ${now}`,
+        sql`NOT EXISTS (SELECT 1 FROM idempotency_keys k WHERE k.key = ${SURVEY_NOTICE_DONE_KEY_PREFIX}::text || "surveys"."survey_id"::text AND k.status = 'completed')`,
+      ),
+    )
+    .orderBy(asc(surveys.validFrom), asc(surveys.surveyId))
+    .limit(clampLimit(limit, { default: SURVEYS_OWED_NOTICE_MAX, cap: SURVEYS_OWED_NOTICE_MAX }));
+}
 /**
  * THE fan-out audience read (AC8): which members should be NOTIFIED that this survey opened.
  *
@@ -287,8 +359,8 @@ export async function listSurveysWaitingFor(db: Db, pariwarIds: readonly string[
  *
  * ⚠ The converse no longer holds, BY DESIGN — the notified set is a SUBSET of what the read shows.
  * The fan-out also leaves out members it must not PUSH to, which the read does not (a member can
- * still open the survey in the app). Each such exclusion is its own conjunct in BOTH queries below,
- * never a rule inside the predicate:
+ * still open the survey in the app). Each such exclusion is its own conjunct of {@link askedToVoteSql},
+ * which BOTH queries below ask, never a rule inside the predicate:
  *   · Story 3.14a (AC2; `2026-12-13-589` DL4 A, `-590`) — a member whose DEATH REPORT STANDS (the
  *     claim module's ONE predicate, `claim/death-report.ts` `noStandingDeathReportSql`: a claim
  *     naming them in this Pariwar, in ANY state, that no `member_found_innocent` finding released),
@@ -311,10 +383,10 @@ export async function listSurveysWaitingFor(db: Db, pariwarIds: readonly string[
  * ⛔ NEVER fall back to `members-all`: turning a targeting mistake into a Pariwar-wide broadcast is
  * the one failure mode worse than notifying nobody (ADR-0038 — no code default geography).
  *
- * Story 3.14a (AC2): both queries use the shared death-report fragment directly, at call time, as their own conjunct.
+ * Story 3.14a (AC2): both queries use the shared death-report fragment at call time, through `askedToVoteSql` (Story 7.29).
  * Both select FROM "members" un-aliased; literal outer qualifiers keep the fragment's inner `claims c` / findings `f`
  * correlated. The worker runs BYPASSRLS: `c.pariwar_id = "members"."pariwar_id"` is the claim read's tenant guard.
- * Story 3.14b (AC3) added the SIBLING conjunct `notRemovedSql` to both queries, with the same literal qualifiers; its
+ * Story 3.14b (AC3) added the SIBLING conjunct `notRemovedSql`, with the same literal qualifiers; its
  * `rm_e.pariwar_id = "members"."pariwar_id"` is that read's tenant guard on the same login.
  */
 export async function resolveSurveyAudienceMemberIds(
@@ -332,16 +404,7 @@ export async function resolveSurveyAudienceMemberIds(
     const rows = await db
       .select({ memberId: members.memberId })
       .from(members)
-      .where(
-        and(
-          eq(members.pariwarId, pariwarId),
-          inArray(members.state, [...SURVEY_VOTER_STATES]),
-          // Story 3.14a (AC2) — a member whose death report stands is not notified.
-          noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
-          // Story 3.14b (AC3) — a REMOVED member (moderation status `terminated`) is not notified.
-          notRemovedSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
-        ),
-      );
+      .where(askedToVoteSql(pariwarId));
     return rows.map((r) => r.memberId);
   }
 
@@ -373,16 +436,8 @@ export async function resolveSurveyAudienceMemberIds(
       )`,
     })
     .from(members)
-    .where(
-      and(
-        eq(members.pariwarId, pariwarId),
-        inArray(members.state, [...SURVEY_VOTER_STATES]),
-        // Story 3.14a (AC2) — a reported member is never fetched, so never lifted or notified.
-        noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
-        // Story 3.14b (AC3) — a REMOVED member is never fetched, so never lifted or notified.
-        notRemovedSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
-      ),
-    );
+    // A reported or removed member is never fetched, so never lifted or notified.
+    .where(askedToVoteSql(pariwarId));
 
   return rows
     .filter((r) =>

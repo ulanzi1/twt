@@ -384,6 +384,8 @@ export const MemberSurveyListResponse = z
   .object({
     items: z.array(MemberSurveyListItem),
     next_offset: z.number().int().nonnegative().nullable(),
+    /** May the app ASK this member to vote, by a pop-up (Story 7.29)? ⛔ It changes nothing in the list, and `false` never says why. */
+    may_ask: z.boolean(),
   })
   .strict();
 export type MemberSurveyListResponse = z.output<typeof MemberSurveyListResponse>;

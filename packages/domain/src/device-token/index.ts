@@ -5,6 +5,7 @@
 export {
   upsertActiveToken,
   listActiveTokens,
+  listMembersWithActiveDevice,
   markInvalid,
   type DeviceTokenUpsertInput,
 } from './registration.js';

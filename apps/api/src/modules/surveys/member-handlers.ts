@@ -153,10 +153,13 @@ export function createMemberSurveyHandlers(deps: AppDeps) {
     async list(request: FastifyRequest): Promise<MemberSurveyListResponse> {
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
       const q = request.query as { limit?: number; offset?: number };
-      const { items, hasMore } = await reading(pariwarIdStr, async (tx) =>
-        surveysDomain.listSurveysForMember(tx, ids.pariwarId(pariwarIdStr), ids.memberId(memberIdStr), await poolDomain.readClockAfterLock(tx), q),
-      );
-      return { items: items.map(toListItem), next_offset: hasMore ? (q.offset ?? 0) + items.length : null };
+      const [pariwarId, memberId] = [ids.pariwarId(pariwarIdStr), ids.memberId(memberIdStr)];
+      const { items, hasMore, mayAsk } = await reading(pariwarIdStr, async (tx) => ({
+        ...(await surveysDomain.listSurveysForMember(tx, pariwarId, memberId, await poolDomain.readClockAfterLock(tx), q)),
+        // ⛔ Beside the list, never a filter on it: the list and the vote stay open to a member whom the app does not ask (Story 7.29, DL7).
+        mayAsk: await surveysDomain.mayBeAskedToVote(tx, pariwarId, memberId),
+      }));
+      return { items: items.map(toListItem), next_offset: hasMore ? (q.offset ?? 0) + items.length : null, may_ask: mayAsk };
     },
 
     /** GET /api/v1/p/:pariwarId/member/surveys/:surveyId — one poll as this member sees it (Story 7.22), or the 404 of one that does not exist. */

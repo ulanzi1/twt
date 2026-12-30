@@ -120,10 +120,26 @@ async function openAppeal(c: Case = caseOf()): Promise<void> {
   show(<Appeals claim={CLAIM} />);
   await screen.findByTestId('family-words');
 }
-/** The query library tells the page a moment after an answer. The REAL clock, also in the leg that fakes it. */
+/**
+ * Let everything an event started come to rest: the page draws, a query begins, its answer arrives, the query library tells the page (each on a later turn of the event
+ * loop). ⛔ A number of milliseconds: on a busy machine that is a random failure. The REAL clock, also in the leg that fakes it.
+ */
 const realTimeout = globalThis.setTimeout;
-const settled = () => new Promise<void>((done) => { realTimeout(done, 8); });
-const click = (id: string) => act(async () => { fireEvent.click(screen.getByTestId(id)); await settled(); });
+async function settled(): Promise<void> {
+  for (let draw = 0; draw < 4; draw += 1) {
+    await act(async () => {
+      for (let turn = 0; turn < 4; turn += 1) await new Promise<void>((done) => { realTimeout(done, 0); });
+    });
+  }
+}
+const click = async (id: string): Promise<void> => {
+  fireEvent.click(screen.getByTestId(id));
+  await settled();
+};
+const send = async (form: string): Promise<void> => {
+  fireEvent.submit(screen.getByTestId(form));
+  await settled();
+};
 const type = (id: string, value: string) => fireEvent.change(screen.getByTestId(id), { target: { value } });
 const text = (id: string) => screen.getByTestId(id).textContent;
 const pick = (id: string, file: File) => fireEvent.change(screen.getByTestId(id), { target: { files: [file] } });
@@ -131,7 +147,7 @@ const openPaper = async (id: string) => { await click(`family-paper-get-${id}`);
 async function sayNo(): Promise<void> {
   fireEvent.click(screen.getByTestId('appeal-final-upheld'));
   type('appeal-final-note', 'It stays.');
-  await act(async () => { fireEvent.submit(screen.getByTestId('appeal-form-final')); await settled(); });
+  await send('appeal-form-final');
 }
 
 // ── Reading ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -194,6 +210,7 @@ describe('AC4, AC9 — opening it', () => {
     expect(text(`appeals-for_you-family-sent-${CLAIM_2}`)).toBe('The family sent something on 21 Dec 2026.'); // AC6's mark, on the list
     await click(`appeals-for_you-open-${CLAIM_2}`);
     await act(async () => settle(SENT));
+    await settled();
     await screen.findByTestId('family-words');
     expect(document.body.textContent).not.toContain('He was in hospital');
   });
@@ -236,7 +253,7 @@ describe('AC11 — a final no waits', () => {
     await click(`family-paper-get-${P2}`);
     client.decideAppealStage3.mockResolvedValue({ decision_id: S1, stage: '3', decision: 'upheld', disposition_category: null, claim_state: 'denied', reversed: false });
     await waitFor(() => expect(screen.getByTestId('appeal-form-final-submit')).toBeEnabled());
-    await act(async () => { fireEvent.submit(screen.getByTestId('appeal-form-final')); await settled(); });
+    await send('appeal-form-final');
     const body = client.decideAppealStage3.mock.calls[1]![2];
     expect(AppealStage3DecideRequest.parse(body)).toEqual({ decision: 'upheld', rationale: 'It stays.', family_seen: { statements: 2, opened_paper_ids: [P1, P2] } });
   });
@@ -251,7 +268,7 @@ describe('AC11 — a final no waits', () => {
     expect(client.decideAppealStage3.mock.calls[0]![2].family_seen).toEqual({ statements: 0, opened_paper_ids: [P1] });
     await waitFor(() => expect(screen.getByTestId('appeal-form-final-submit')).toBeEnabled());
     await click('family-words-open');
-    await act(async () => { fireEvent.submit(screen.getByTestId('appeal-form-final')); await settled(); });
+    await send('appeal-form-final');
     expect(client.decideAppealStage3.mock.calls[1]![2].family_seen).toEqual({ statements: 2, opened_paper_ids: [P1] });
   });
 
@@ -262,7 +279,7 @@ describe('AC11 — a final no waits', () => {
     fireEvent.click(screen.getByTestId('appeal-final-reversed'));
     type('appeal-final-disposition', 'new_evidence_presented');
     type('appeal-final-note', 'Seen.');
-    await act(async () => { fireEvent.submit(screen.getByTestId('appeal-form-final')); await settled(); });
+    await send('appeal-form-final');
     expect(client.decideAppealStage3.mock.calls[0]![2]).toEqual({ decision: 'reversed', rationale: 'Seen.', disposition_category: 'new_evidence_presented' });
   });
 
@@ -660,6 +677,7 @@ describe('AC3 — the helpline writes it down', () => {
     view.rerender(at(other));
     await screen.findByTestId(id('open', CLAIM_2));
     await act(async () => settle({ verified: true }));
+    await settled();
     expect(document.body.textContent).not.toContain('Saved.');
     view.rerender(at(MEMBER));
     await screen.findByTestId(id('open'));

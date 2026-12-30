@@ -10260,6 +10260,7 @@ So that v1 launches with explicit substrate-pivot pathways documented for the ar
 
 > Added 2026-12-30 by Decision `2026-12-30-739` item 8 (row 14-8; found while validating Story 7.26). Before the first deployment. The full acceptance criteria are written by its own create-story.
 > `infra/dokploy/compose.yaml` sends only addresses that start with `/admin` to the admin server, and nothing takes that prefix off. The site asks for `/login`, `/assets/`, `/p/<id>/…` and others; `/p/` goes to the public site. Read in the files, not tried on a server.
+> 2026-12-30: story file created (v1.1), ready-for-dev; the full acceptance criteria are there. BigDev's answers: Decision `2026-12-30-742` (the site gets its own address, `admin.<the Trust's domain>`). The empty page was reproduced on a Mac, not on a server.
 
 As the Trust's staff,
 I want the admin site to open at its real address,
@@ -10274,6 +10275,25 @@ So that the first deployment does not end in a blank page.
 **Given** a new page is added to the admin site
 **When** its address would not reach the admin server
 **Then** a test fails
+
+### Story 14.9: The Four Images Start, and the Public Pages Are Reachable `[CORRECTIVE]`
+
+> Added 2026-12-30 by Decision `2026-12-30-742` item 4 (row 14-9; found while creating Story 14.8). Before the first deployment. The full acceptance criteria are written by its own create-story.
+> The api and jobs images hold no `node_modules`, so they cannot start; packages are missing from their Dockerfiles and there is no `.dockerignore`. The public site's pages stand at the root while only `/p/` and a few exact paths are sent to it, and its `DATABASE_URL` and `PUBLIC_API_ORIGIN` are not set. Read in the files, not tried. Sources: deferred-work D-12, D-14, CR-D2-1.12, 14.7a-D2, and the item on the `public` service (dev of 6-30).
+
+As the Trust,
+I want every server of the first deployment to start and every public page to open,
+So that staff can sign in and visitors can read the site.
+
+**Acceptance Criteria:**
+
+**Given** a clean checkout
+**When** the images of the api, the admin site, the jobs worker and the public site are built and started with their settings
+**Then** each one starts and answers, or does its work
+
+**Given** the deployment's own routing file
+**When** a visitor opens any page of the public site
+**Then** it comes from the public server, and the admin site and the api keep their addresses
 
 ---
 

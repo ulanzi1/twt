@@ -643,6 +643,19 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 **Renamed (1):**
 - `apps/api/src/modules/claims/succession-paper-erasure.ts` → `apps/api/src/modules/claims/claim-paper-erasure.ts`
 
+### Rebased onto `main` (2026-12-30): old and new commit ids
+
+The branch was rebased from `106c281e8` onto `a5c28288e` after the review, before the pull request. Records written before that cite the OLD ids; they are not edited. The old commits stay on the local branch `backup/6-43-pre-rebase-2026-12-30`.
+
+| Cited as | Now | Commit |
+|---|---|---|
+| `2edbf2a2e` | `b440d346e` | note(6.43): Q6 added before any send - no inspector has visited and the review may |
+| `f2687b47a` | `74e2541af` | records(6-48): new row, those who decide a claim can open its papers; epics stub, app |
+| `a4e2ebd66` | `783dae9f1` | records(6.43): dev-story started, ready-for-dev -> in-progress; the counsel question |
+| `a2d3e3efd` | `8eeee273c` | records(6.43): the counsel question is SENT (BigDev), not answered; story stays revie |
+| `8495a3666` | `2f9635ca4` | fix(6.43): code review - four chunks and the emulator pass |
+| `2a33ccc62` | `87fac72de` | records(6.43): code review done - four chunks, the emulator pass, ci:local 44 of 45 a |
+
 ## Change Log
 
 | Date | Version | What |
@@ -664,3 +677,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 | 2026-12-30 | 2.3 | Code review, chunk 3 of 4 (the staff pages): 17 fixes (names with their office, the first sentence where there is nobody to name, "to them" for a Super Admin, a final "no" held for a code carries what was opened by then, every box and its page at the question, a key-service failure with no code is an outage). The refused darkening keeps its approved sentence (BigDev). Chunk 4 not reviewed. Stays `review` |
 | 2026-12-30 | 2.4 | Code review, chunk 4 of 4 (the app): AC2 changed by BigDev (a lost answer is sent once more, ⛔ guessed from the card's date) and 11 fixes; 6.43-D5 deferred. All four chunks reviewed; the fixes of chunk 4 not yet read by another, the emulator pass and the full run not yet done. Stays `review` |
 | 2026-12-30 | 2.5 | Code review DONE: the chunk 4 fixes read by another (and the fixes of that reading), the emulator pass (one fault found and fixed: a paper's second send), the full run. Every finding fixed, decided or deferred (6.43-D4, D5). Stays `review` until it lands; next is the rebase onto `main` |
+| 2026-12-30 | 2.6 | Rebased onto `main` for the pull request (the id table above). Conflicts: the decision log, the friction budget, `deferred-work.md`, the migration journal and `ids/index.ts`, each two sides adding their own entry; both kept |

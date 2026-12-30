@@ -423,6 +423,20 @@ One thing seen, there before this story: in Chromium the focus falls to the page
 - One test of Story 7.12 changed its meaning: a held deposit's copy in a later statement is no longer offered, so naming it answers 400, not 409 (`review-decision-guards.spec.ts`).
 - Row 81 (e) is NOT met yet: at landing (AC11).
 
+**Commit ids after the rebase** (2026-12-30, onto `5dbc27719`, after 6.41 landed). The text above and the ledger cite the ids from before it; all 17 commits were replayed with the same added and removed lines.
+
+| Before | After | Before | After |
+|---|---|---|---|
+| `400f99049` | `299fce5ac` | `bf2b55e7c` | `4b4d23d55` |
+| `0126deb95` | `c616f9b63` | `164143cc1` | `4d56c77ae` |
+| `11694da33` | `3f3e200de` | `08c004df1` | `74414d5d9` |
+| `218982f89` | `5aaa19095` | `94d12fec3` | `907daa42b` |
+| `3174265ac` | `6e84f97ff` | `7726e1c05` | `3c07f46b8` |
+| `2441c1401` | `beaf0999a` | `b9778fd23` | `090451696` |
+| `b7dc98b54` | `d1968ebdd` | `b8715119d` | `d925f3b63` |
+| `ffd2965f7` | `eb7f6a415` | `21ff142d5` | `66871301f` |
+| `aa8f7a4c0` | `06ef35b63` | | |
+
 ### File List
 
 **New**

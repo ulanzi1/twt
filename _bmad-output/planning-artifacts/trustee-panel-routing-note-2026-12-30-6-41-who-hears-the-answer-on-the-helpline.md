@@ -1,5 +1,7 @@
 # Trustee Panel — three things the helpline may, or may not, tell a caller (three questions)
 
+> **Status: RULED — relayed by BigDev 2026-12-30, Decision `2026-12-30-728` (Trustee-ratified, DR + KB): Q1 A, Q2 A, Q3 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT 2026-12-30** (BigDev: *"panel note sent"*). Not recorded: the channel, the time, whether the text sent equals this file as committed at `a3bad7fef`, and whether BigDev read the new Hindi lines in question 2 first. ⛔ ruled yet. E4 was run again the same day, after the send, on `248d7ee6f`: every result as stated. This status line was added AFTER the send: it was never shown to the Panel.
 >
 > **Status (as written): WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.41 under decision `2026-12-30-726` (author-commit). It follows your answers of 28 December (`2026-12-28-698`).
@@ -12,9 +14,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-30, Decision `2026-12-30-728` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, it is transcribed here and into `.decision-log.md`. Everything below is then kept unedited, as it was put.
+> Verbatim: *"by DR and KB / Q1 A, Q2 A, Q3 A"*
+>
+> All three are our suggestion, as put. ⚠ Not in the note and so not ruled: what a person found to have taken part, or not yet cleared, hears about an answer that is not a refusal.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

@@ -16,16 +16,20 @@ export function useFocusWhenGone(
 ): {
   readonly messages: RefObject<HTMLDivElement | null>;
   readonly reason: RefObject<HTMLDivElement | null>;
-  readonly track: { readonly tabIndex: -1; readonly onFocus: () => void; readonly onBlur: (e: FocusEvent<HTMLElement>) => void };
+  readonly track: { readonly tabIndex: -1; readonly onFocus: (e: FocusEvent<HTMLElement>) => void; readonly onBlur: (e: FocusEvent<HTMLElement>) => void };
 } {
   const messages = useRef<HTMLDivElement>(null);
   const reason = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
+  const part = useRef<HTMLElement | null>(null);
   const was = useRef({ shown, controls });
   useEffect(() => {
     const before = was.current;
     was.current = { shown, controls };
-    const lost = document.activeElement === null || document.activeElement === document.body;
+    const now = document.activeElement;
+    // ⚠ On the part ITSELF is lost too: that is where Safari puts the focus when a button in it is clicked, and a part that stays keeps it there
+    // while everything in it is replaced (Story 7.22's browser pass, WebKit).
+    const lost = now === null || now === document.body || now === part.current;
     if (before.shown === null || !hadFocus.current || !lost) return;
     if (before.shown !== shown) messages.current?.focus();
     else if (before.controls !== controls) (reason.current?.textContent ? reason : messages).current?.focus();
@@ -37,8 +41,9 @@ export function useFocusWhenGone(
       // ⚠ Safari does not give a clicked button the focus. With this it goes to the part around the button, ⛔ not to the page body, so the part
       // still counts as the place the person is (seen in the browser pass, WebKit).
       tabIndex: -1,
-      onFocus: () => {
+      onFocus: (e) => {
         hadFocus.current = true;
+        part.current = e.currentTarget;
       },
       onBlur: (e) => {
         // The person has left it (another control, or a click on plain text). ⚠ Not a control that was just disabled for the save: they

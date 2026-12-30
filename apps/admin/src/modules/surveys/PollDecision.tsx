@@ -65,29 +65,31 @@ function DecisionForm({ poll, leading, busy, act }: Props): ReactElement {
       <TextField label={t(`${words}Hi`)} value={value.text_hi} long lang="hi" disabled={busy} onChange={(text_hi) => set({ ...value, text_hi })} testId={`poll-decision-${key}-hi`} />
     </>
   );
+  const radio = (m: 'choices' | 'other'): ReactElement => (
+    <label className="flex items-center gap-2">
+      <input type="radio" name="decision-mode" checked={mode === m} onChange={() => setMode(m)} />
+      <span>{t(`survey.decision.${m}`)}</span>
+    </label>
+  );
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p>{t('survey.decision.intro')}</p>
       <fieldset disabled={busy} className="flex flex-col gap-2">
         <legend className="sr-only">{t('survey.decision.heading')}</legend>
-        {(['choices', 'other'] as const).map((m) => (
-          <label key={m} className="flex items-center gap-2">
-            <input type="radio" name="decision-mode" checked={mode === m} onChange={() => setMode(m)} />
-            <span>{t(`survey.decision.${m}`)}</span>
-          </label>
-        ))}
+        {radio('choices')}
+        {mode === 'choices' && (
+          <fieldset className="flex flex-col gap-2 pl-6">
+            <legend className="sr-only">{question?.question_text}</legend>
+            {(question?.options ?? []).map((o) => (
+              <label key={o.option_id} className="flex items-center gap-2">
+                <input type={single ? 'radio' : 'checkbox'} name="decision-choice" checked={picked.includes(o.option_id)} onChange={(e) => pick(o.option_id, e.target.checked)} />
+                <span>{o.option_text}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {radio('other')}
       </fieldset>
-      {mode === 'choices' && (
-        <fieldset disabled={busy} className="flex flex-col gap-2 pl-6">
-          <legend className="sr-only">{question?.question_text}</legend>
-          {(question?.options ?? []).map((o) => (
-            <label key={o.option_id} className="flex items-center gap-2">
-              <input type={single ? 'radio' : 'checkbox'} name="decision-choice" checked={picked.includes(o.option_id)} onChange={(e) => pick(o.option_id, e.target.checked)} />
-              <span>{o.option_text}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
       {mode === 'other' && pair(other, setOther, 'other', 'survey.decision.otherText')}
       {asked && pair(reason, setReason, 'reason', 'survey.decision.reason')}
       <button

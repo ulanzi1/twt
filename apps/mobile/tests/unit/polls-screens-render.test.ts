@@ -25,6 +25,7 @@ const mock = vi.hoisted(() => ({
   announce: vi.fn(),
   push: vi.fn(),
   back: vi.fn(),
+  surveyId: '',
 }))
 
 vi.mock('react-native', async () => {
@@ -60,7 +61,7 @@ vi.mock('@twt/i18n/react', async () => {
     useT: () => (key: string, params?: Record<string, unknown>, opts?: { namespace?: string }) => t(key, params as never, { locale: mock.locale, ...opts } as never),
   }
 })
-vi.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mock.push, back: mock.back }), useLocalSearchParams: () => ({ surveyId: ID }) }))
+vi.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mock.push, back: mock.back }), useLocalSearchParams: () => ({ surveyId: mock.surveyId }) }))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: mock.session, isLoading: false }) }))
 vi.mock('../../lib/announce', () => ({ announce: (text: string) => mock.announce(text) }))
 vi.mock('../../lib/turnstile', () => ({ getTurnstileToken: async () => 'token' }))
@@ -104,6 +105,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   qc = new QueryClient({ defaultOptions: { queries: { staleTime: 3_600_000, gcTime: 604_800_000, retry: 1, retryDelay: 1, refetchOnWindowFocus: false } } })
   mock.locale = 'hi'
+  mock.surveyId = ID
   mock.session = { memberId: 'm-1', pariwarId: 'p-1' }
   mock.get.mockResolvedValue(poll())
   mock.list.mockResolvedValue({ items: [], next_offset: null })
@@ -233,6 +235,48 @@ describe('a vote whose answer was lost, or that was not taken (AC 15, M12, M14)'
     press(w('retry'))
     await screen.findByText('दो: 67%')
     expect(mock.announce).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('another poll opened while one is on the screen', () => {
+  const OTHER = '22222222-2222-4222-8222-222222222222'
+  const both = () => {
+    const el = createElement(QueryClientProvider, { client: qc }, createElement(PollScreen))
+    const view = render(el)
+    return (id: string) => {
+      mock.surveyId = id
+      view.rerender(createElement(QueryClientProvider, { client: qc }, createElement(PollScreen)))
+    }
+  }
+
+  it('⭐⭐ after a vote: the next poll, not voted in, never says "your vote is recorded"', async () => {
+    const go = both()
+    fireEvent.click(await screen.findByRole('radio', { name: /^दो/ }))
+    mock.get.mockResolvedValue(poll({ view: 'voted', result: RESULT }))
+    press(w('submit'))
+    await screen.findByText(w('submitted'))
+    mock.get.mockResolvedValue(poll({ survey_id: OTHER, view: 'decided', decision: { ...DECISION, heading: 'most_votes', reason: null } }))
+    go(OTHER)
+    await screen.findByText(w('did_not_vote'))
+    expect(text()).not.toContain(w('submitted'))
+    expect(mock.announce).toHaveBeenCalledTimes(1)
+  })
+
+  it('⭐ the ticks and the submission key belong to one poll', async () => {
+    const go = both()
+    fireEvent.click(await screen.findByRole('radio', { name: /^दो/ }))
+    mock.submitResponse.mockRejectedValue(new TypeError('Network request failed'))
+    press(w('submit'))
+    await screen.findByRole('alert')
+    go(OTHER)
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^दो/ })).toHaveAttribute('aria-checked', 'false'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(choice(/^तीन/))
+    press(w('submit'))
+    await waitFor(() => expect(mock.submitResponse).toHaveBeenCalledTimes(2))
+    const [first, second] = mock.submitResponse.mock.calls
+    expect([first![1], second![1]]).toEqual([ID, OTHER])
+    expect(second![4]).not.toBe(first![4])
   })
 })
 

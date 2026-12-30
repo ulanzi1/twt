@@ -40,11 +40,19 @@ import {
 import { PollResult } from '../../components/polls/PollResult'
 import { usePollQuery, useSubmitPollResponse } from '../../components/polls/usePollQueries'
 
+/**
+ * ⚠ One screen per poll. A second poll opened on top of this one (a notification that is tapped) comes to the SAME mounted screen with another id: without
+ * the key it would keep the first poll's ticks, its submission key and its "your vote is recorded" (seen on the emulator).
+ */
 export default function PollScreen(): React.ReactElement {
+  const { surveyId } = useLocalSearchParams<{ surveyId: string }>()
+  return <Poll key={surveyId} surveyId={surveyId} />
+}
+
+function Poll({ surveyId }: { readonly surveyId: string }): React.ReactElement {
   const t = usePollT()
   const router = useRouter()
   const { locale } = useLocale()
-  const { surveyId } = useLocalSearchParams<{ surveyId: string }>()
 
   const poll = usePollQuery(surveyId)
   const submit = useSubmitPollResponse()

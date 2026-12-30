@@ -176,6 +176,22 @@ describe('writing a poll (AC 1, 2)', () => {
     expect(mocks.createSurvey.mock.calls[1]![1]).toMatchObject({ title: null, questions: [], audience_scope: 'members-all' });
   });
 
+  it('⭐⭐ Safari gives a clicked button`s focus to the part around it: after the act it still goes to where the poll says how it stands', async () => {
+    const { user } = await openPoll();
+    mocks.actOnSurvey.mockImplementation(async () => {
+      change(WAITING);
+      return stored[0];
+    });
+    const send = button('Send for approval');
+    const part = send.closest<HTMLElement>('[tabindex="-1"]')!;
+    // What a click does there: ⛔ the button, the nearest element around it that can hold the focus.
+    send.addEventListener('click', () => part.focus());
+    await user.click(send);
+    await waitFor(() => expect(screen.getByTestId('survey-messages')).toHaveFocus());
+    expect(screen.getByTestId('survey-state')).toHaveTextContent('Waiting for a trustee');
+    expect(part.isConnected).toBe(true);
+  });
+
   it('⭐⭐ sending saves first what was typed, then sends; with nothing typed it only sends', async () => {
     const { user } = await openPoll();
     const order: string[] = [];

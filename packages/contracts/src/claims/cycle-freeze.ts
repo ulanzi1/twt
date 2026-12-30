@@ -186,6 +186,10 @@ export const CycleFreezePendingItem = z
     fraud_flag: FraudFlagHistory,
     /** ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee, in one line. */
     nominee_finding: NomineeFindingLine,
+    /** ⭐ Story 6.43 (DL22, S28) — the claim was refused before, and a review changed that: the card leads to both sides, and to what the family sent. */
+    after_won_appeal: z.boolean(),
+    /** ⭐ Story 6.43 (DL18, S24) — when the family last sent something with its review; `null` — nothing, or the reader refused the claim (⛔ which). */
+    family_sent_at: z.string().datetime().nullable(),
   })
   .strict()
   // Y5 (a) — a withheld rationale ⛔ rides beside its words.

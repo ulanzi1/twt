@@ -62,7 +62,7 @@ describe('Story 6.39c — the lapse exception contracts', () => {
   });
 
   it('⭐ AC10 — a list row refuses a name, a reason code, the reasons and a date of death (.strict())', () => {
-    const waiting = { claim_case_id: ID, way: 'appeal', lapse_outcome: 'lapsed_within_90_days', waiting_since: AT };
+    const waiting = { claim_case_id: ID, way: 'appeal', lapse_outcome: 'lapsed_within_90_days', waiting_since: AT, family_sent_at: null };
     const decided = { exception_id: ID, claim_case_id: ID, decision: 'refused', decided_by_display: 'A Trustee', decided_at: AT };
     expect(WaitingLapseCaseItem.safeParse(waiting).success).toBe(true);
     expect(DecidedLapseCaseItem.safeParse(decided).success).toBe(true);

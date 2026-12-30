@@ -335,6 +335,7 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     appeal_exhausted: false,
     closed_no_response: false,
     being_reviewed_again: false,
+    family: null, // Story 6.43
     refusal_reason: 'not_a_member_when_died',
   };
   // ⭐ Story 6.39b (`-535` item 7 / `-536` AMEND `-474` item 4's "ONE closed value") — the leg rewritten, and renamed: TWO closed

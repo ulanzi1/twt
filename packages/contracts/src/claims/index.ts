@@ -125,3 +125,6 @@ export * from './fee-bank-date.js';
 export * from './renewal-reference.js';
 // Story 6.41 — the helpline's code: the refusal's reason after the claimant's code, and the check before a family files.
 export * from './helpline-caller-code.js';
+// Story 6.43 — what a family writes and sends with its review; the code text's language.
+export * from './appeal-family.js';
+export * from './helpline-code-locale.js';

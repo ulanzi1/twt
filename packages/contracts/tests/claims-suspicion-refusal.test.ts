@@ -88,10 +88,10 @@ describe('Story 6.24a — the wire changes', () => {
     const base = {
       claim_case_id: '11111111-1111-4111-8111-111111111111', claim_state: 'denied', trustee_decides: false, journey: null, session: null, votes: [], tally: null, sla: null,
       // Story 6.16a — required from the same deploy as the page that reads them.
-      trustee_decided: false, next_step: null, appeal_flow_live: true, district_on_record: true, facts: null,
+      trustee_decided: false, next_step: null, appeal_flow_live: true, district_on_record: true, facts: null, trustee_answer: null, inspector_visit: null,
       viewer: {
         display: 'Anita', for_you: false, took_part: false, barred_from_review: false, on_panel: false, has_voted: false, own_vote: null, own_vote_id: null,
-        may_review: false, may_open_panel: false, may_vote: false, may_close_vote: false, may_cancel_panel: false, may_decide_final: false,
+        may_review: false, may_open_panel: false, may_vote: false, may_close_vote: false, may_cancel_panel: false, may_decide_final: false, may_see_paper_form: false,
       },
     };
     expect(AdminAppealCaseResponse.safeParse({ ...base, suspicion_appeal_limit: null }).success).toBe(true);

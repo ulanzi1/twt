@@ -10,10 +10,7 @@ import { z } from 'zod';
 import { ToldRefusalReason } from './appeal.js';
 import { isRealCalendarDate } from './contact-ladder.js';
 import { ClaimLifecycleState } from './filing.js';
-
-/** The text's language: the operator picks it, Hindi first (DL12). */
-export const HelplineCodeLocale = z.enum(['hi', 'en']);
-export type HelplineCodeLocale = z.output<typeof HelplineCodeLocale>;
+import { HelplineCodeLocale } from './helpline-code-locale.js';
 
 const Code = z.string().regex(/^\d{6}$/, 'code must be 6 digits');
 /** ⛔ "Not after today" here: the server's clock says what today is in India. */

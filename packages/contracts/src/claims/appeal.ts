@@ -22,7 +22,10 @@
 
 import { z } from 'zod';
 
+import { FamilySeen, InspectorVisit, MemberAppealFamily } from './appeal-family.js';
+import { AppealRefusal } from './appeal-refusal.js';
 import { ClaimLifecycleState } from './filing.js';
+import { AppealTrusteeAnswer } from './lapse-exception.js';
 import { ReadableErasable } from './nominee-name-check.js';
 import { NoteWithheldFlag, refineWithheldPair } from './withheld-note.js';
 
@@ -34,6 +37,9 @@ const CalendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a YYYY-MM-DD calen
 /** The appeal stage (value-aligned with the domain `appeal_stage`). */
 export const AppealStage = z.enum(['1', '2', '3']);
 export type AppealStage = z.output<typeof AppealStage>;
+
+// Its own file since Story 6.43 (the lapse page shows it too); every caller keeps its import.
+export { AppealRefusal };
 
 /** Stage-1/2 outcome — reverse OR do-not-reverse(advance) ONLY (D-C — never `upheld` in v1). */
 export const AppealReviewDecision = z.enum(['reversed', 'advance']);
@@ -248,6 +254,8 @@ export const AppealStage3DecideRequest = z
     decision: AppealFinalDecision,
     rationale: z.string().trim().min(1).max(APPEAL_RATIONALE_MAX_CHARS),
     disposition_category: AppealDispositionCategory.optional(),
+    /** ⭐ Story 6.43 (DL12) — what the page had open of the family's words and papers. Absent reads as "nothing". Asked for `upheld` only. */
+    family_seen: FamilySeen.optional(),
   })
   .strict()
   .superRefine((val, ctx) => enforceDisposition(val.decision, val.disposition_category, ctx));
@@ -361,6 +369,8 @@ export const MemberAppealStatusResponse = z
      * against the claim): the card shows the review line, ⛔ the won-appeal line.
      */
     being_reviewed_again: z.boolean(),
+    /** ⭐ Story 6.43 (AC1, DL1) — the two boxes, for as long as the review is OPEN; `null` before, after, and while only `being_reviewed_again` (DL20). */
+    family: MemberAppealFamily.nullable(),
   })
   .strict();
 export type MemberAppealStatusResponse = z.output<typeof MemberAppealStatusResponse>;
@@ -466,42 +476,11 @@ export const AppealCaseViewer = z
     may_close_vote: z.boolean(),
     may_cancel_panel: z.boolean(),
     may_decide_final: z.boolean(),
+    /** ⭐ Story 6.43 (AC8) — they hold the review key at the member's district and the review is open: the page offers "take in a paper", ⛔ whether they may. */
+    may_see_paper_form: z.boolean(),
   })
   .strict();
 export type AppealCaseViewer = z.output<typeof AppealCaseViewer>;
-
-/** The refusal under appeal. A note is its words beside `…_withheld` (`withheld-note.ts`); `note: null` with no flag ⇒ none was written. */
-export const AppealRefusal = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('one_person'),
-      office: z.enum(['district_admin', 'escalation', 'final_vote', 'super_admin']),
-      by_display: z.string(),
-      at: z.string().datetime(),
-      reason_code: z.string().nullable(),
-      note: z.string().nullable(),
-      note_withheld: NoteWithheldFlag,
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal('r9_panel'),
-      at: z.string().datetime(),
-      approve_count: z.number().int().nonnegative(),
-      deny_count: z.number().int().nonnegative(),
-      /** Each member who voted to refuse, with their reasons. */
-      denials: z.array(
-        z
-          .object({ by_display: z.string(), note: z.string().nullable(), note_withheld: NoteWithheldFlag })
-          .strict()
-          .superRefine(refineWithheldPair('note', 'note_withheld', null)),
-      ),
-    })
-    .strict(),
-]).superRefine((v, ctx) => {
-  if (v.kind === 'one_person') refineWithheldPair('note', 'note_withheld', null)(v, ctx);
-});
-export type AppealRefusal = z.output<typeof AppealRefusal>;
 
 /** One step of the appeal already decided. */
 export const AppealEarlierDecision = z
@@ -523,7 +502,10 @@ export const AppealCaseFacts = z
   .object({
     /** The dead member; `null` ⇒ no name on record. */
     deceased_name: ReadableErasable.nullable(),
-    /** `null` ⇒ no refusal stands: the appeal was won and the claim is not refused now. A claim closed while it was refused still shows it. */
+    /**
+     * The refusal that stands or, ⭐ Story 6.43 (DL22, AC16), after a won review the one the review was ABOUT: whoever decides anew sees both sides.
+     * `null` ⇒ neither can be found.
+     */
     refusal: AppealRefusal.nullable(),
     decisions: z.array(AppealEarlierDecision),
   })
@@ -548,6 +530,13 @@ export const AdminAppealCaseResponse = z
     viewer: AppealCaseViewer,
     /** ⭐ Story 6.16a (DL4) — `null` when no appeal was made, and on an appeal a trustee decides or decided. */
     facts: AppealCaseFacts.nullable(),
+    /**
+     * ⭐ Story 6.43 (DL22; amends 6.16a's DL15 for one reader) — an appeal a TRUSTEE decided, for somebody who may vote on the claim now: the refusal and the
+     * trustee's whole answer. `null` for everybody else, who is shown S33 alone.
+     */
+    trustee_answer: z.object({ refusal: AppealRefusal.nullable(), answer: AppealTrusteeAnswer }).strict().nullable(),
+    /** ⭐ Story 6.43 (DL23, AC17) — on every appeal that shows its refusal; `null` ⇒ not asked, or it could not be read. */
+    inspector_visit: InspectorVisit.nullable(),
     /** The journey anchor, or null when no appeal has been filed. */
     journey: z
       .object({
@@ -598,6 +587,8 @@ export const AppealCaseListItem = z
     /** The Pariwar's own number of days for this step, and whether they have passed (DL17). */
     sla_days: z.number().int(),
     late: z.boolean(),
+    /** ⭐ Story 6.43 (DL18, S24) — when the family last sent something; `null` — nothing, or the reader refused the claim (⛔ which). */
+    family_sent_at: z.string().datetime().nullable(),
   })
   .strict();
 export type AppealCaseListItem = z.output<typeof AppealCaseListItem>;

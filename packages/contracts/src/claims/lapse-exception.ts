@@ -9,8 +9,10 @@
 
 import { z } from 'zod';
 
+import { FamilySeen, InspectorVisit } from './appeal-family.js';
+import { AppealRefusal } from './appeal-refusal.js';
 import { ConsideredBankDateRecord, MembershipCheckLapseOutcome } from './membership-check.js';
-import { ReadableErasable } from './nominee-name-check.js';
+import { ReadableErasable, ReadableErasableNote } from './nominee-name-check.js';
 
 /** The fresh step-up a decision needs (the admin's `client.ts` sends the same string). */
 export const LAPSE_EXCEPTION_STEP_UP_CONTEXT = 'lapse_exception';
@@ -51,7 +53,14 @@ export const LapseExceptionListQuery = z
 export type LapseExceptionListQuery = z.output<typeof LapseExceptionListQuery>;
 
 export const WaitingLapseCaseItem = z
-  .object({ claim_case_id: z.string().uuid(), way: LapseCaseWay, lapse_outcome: MembershipCheckLapseOutcome, waiting_since: z.string().datetime() })
+  .object({
+    claim_case_id: z.string().uuid(),
+    way: LapseCaseWay,
+    lapse_outcome: MembershipCheckLapseOutcome,
+    waiting_since: z.string().datetime(),
+    /** ⭐ Story 6.43 (DL18, S24) — when the family last sent something; `null` — nothing, or the reader refused the claim (⛔ which). */
+    family_sent_at: z.string().datetime().nullable(),
+  })
   .strict();
 export type WaitingLapseCaseItem = z.output<typeof WaitingLapseCaseItem>;
 /** ⛔ The reasons, ⛔ the reason code: opening the case shows them, and is recorded. */
@@ -101,6 +110,13 @@ export const LapseExceptionDecisionView = z
   .strict();
 export type LapseExceptionDecisionView = z.output<typeof LapseExceptionDecisionView>;
 
+/**
+ * ⭐ Story 6.43 (DL22) — the same decision, whole, as somebody who votes on the claim next is shown it on the APPEAL page. Its two texts are staff notes on the claim,
+ * so there they can be WITHHELD from a reader whose own ground visit is pending (`2026-10-10-310` CF2).
+ */
+export const AppealTrusteeAnswer = LapseExceptionDecisionView.extend({ reasons: ReadableErasableNote, proof: ReadableErasableNote.nullable() });
+export type AppealTrusteeAnswer = z.output<typeof AppealTrusteeAnswer>;
+
 /** `GET …/admin/claims/:claimCaseId/lapse-exception` — one case, for a trustee of this Pariwar. */
 export const LapseExceptionCaseResponse = z
   .object({
@@ -138,6 +154,10 @@ export const LapseExceptionCaseResponse = z
       .nullable(),
     /** Every decision made on THIS claim, newest first. */
     decisions: z.array(LapseExceptionDecisionView),
+    /** ⭐ Story 6.43 (DL22) — the refusal under review, for the trustee who may decide this case now; `null` for every other. */
+    refusal: AppealRefusal.nullable(),
+    /** ⭐ Story 6.43 (DL23, AC17) — `null` ⇒ it could not be read. */
+    inspector_visit: InspectorVisit.nullable(),
   })
   .strict();
 export type LapseExceptionCaseResponse = z.output<typeof LapseExceptionCaseResponse>;
@@ -165,6 +185,8 @@ export const LapseExceptionRequest = z
     family_contact: LapseExceptionFamilyContact.optional(),
     /** *"I am not related to this family, and I had no part in this refusal."* */
     not_involved_confirmed: z.boolean(),
+    /** ⭐ Story 6.43 (DL12) — what the page had open of the family's words and papers. Absent reads as "nothing". Asked for `refused` only. */
+    family_seen: FamilySeen.optional(),
   })
   .strict();
 export type LapseExceptionRequest = z.output<typeof LapseExceptionRequest>;

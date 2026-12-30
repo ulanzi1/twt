@@ -18230,3 +18230,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Seen at the landing of 7.22 (2026-12-30) — the storage adapter's time limit again
 
 - **`packages/platform-adapters` `identity-document-storage/adapters.test.ts`, GCS `getBytes`: `Test timed out in 5000ms`** on `main`'s run `52755722809` attempt 1; attempt 2 passed, as did the PR run at the same commit. Seen before (2026-12-02, 2026-12-17). Owner: NONE.
+
+## Seen at the landing of 13-10 (2026-12-30) — two time limits, neither in that row
+
+- **PR run `52745158062` attempt 1, both green on attempt 2:** `apps/admin/tests/ground-inspection-discrepancy.test.tsx` ("the completion SEEDS the result…", *Test timed out in 5000ms*) and `packages/bank-parsers/tests/open-file.test.ts` ("an end after the lock was open says so…", the worker's limits ended it earlier than the test expects; also seen at 6.39d). Owner: NONE.

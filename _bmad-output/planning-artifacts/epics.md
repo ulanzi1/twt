@@ -9857,6 +9857,8 @@ or retakes them; unused photos are deleted with the draft. **Go-live also needs*
 
 > Added 2026-12-30 by Decision `2026-12-30-733` (row 13-10; owner BigDev; from `6.41-CR-W5` and the landings of 6.39d and 7.16). The five files: `registration-draft-render`, `field-worker-registrations-render`, `field-worker-screens-render`, `field-worker-people-render`, `field-worker-visits-render`.
 
+> ⭐ **2026-12-30 — Row 13-10 LANDED.** PR #445 LANDED on main by fast-forward, `106c281e8..6fbbd973d`, 5 commits, `scripts/land.sh 445`; PR run `52745158062` 53/53 on attempt 2; `main`'s run `52749808901` 53/53 on attempt 1. **Causes:** four files slept a fixed 20 or 25 ms; `field-worker-people` also waited for requests, but not for the screen. Both now wait for the work (`apps/mobile/tests/unit/_settle.ts`). With 4 busy cores, 30 runs each: the old files red in 6, the new in none.
+
 As the person who lands the stories,
 I want a red run to mean that something is broken,
 So that nobody runs a job again and again until it happens to pass.

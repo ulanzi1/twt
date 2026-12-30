@@ -9,11 +9,12 @@ Status: ready-for-dev
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 7.16 at c329403c9 (= origin/main, fetched), worktree .claude/worktrees/7-16-withdraw-a-statement,
 branch story/7-16-withdraw-a-statement-added-to-the-wrong-drive. The branch tracks origin/main: push the first time with an explicit refspec. `pnpm install` is NOT done there.
-DL1 to DL10 are PROPOSED, not answered. Not validated.
+v1.1 (2026-12-30) - VALIDATED: 15 findings, all applied. DL1 to DL10 and the words ANSWERED, all as recommended (`2026-12-30-729`). Nothing waits for an answer.
 
 NUMBERS, seen 2026-12-30 over main and the local branches. Re-take each one immediately before writing it:
-  decision id: next free 2026-12-30-729 (6.41's branch holds up to -728) | migration: NONE | permission key: NONE | feature flag: NONE | ADR: none new (0035 gets an addendum)
-  roster row: none new (Row 81 (e) gets a dated line at landing) | ledger letter: 6.41's branch holds up to 30j, this branch takes 30k
+  decision id: -729 is this story's; next free -730 | migration: NONE | permission key: NONE | feature flag: NONE | ADR: none new (0035 gets an addendum)
+  roster row: none new (Row 81 (e) gets a dated line at landing) | ledger letter: this branch holds 30n and 30o (6.41's branch has 30g to 30l, 7.22's 30m)
+  shared files: 6.41's branch also changes `audit-sink.ts`, `apps/admin/src/api/client.ts` and `hooks.ts`; whoever lands second rebases over them
 
 "Read" = read in the code at c329403c9. NOTHING here was run or reproduced: Task 0.3 does that. Line numbers drift, so functions are named instead.
 -->
@@ -25,7 +26,9 @@ I want to take back a bank statement that was added to the wrong drive, or whose
 so that it does not stand in for the right family's statement, or keep a payment confirmed that the family never received.
 
 **Done when:** B's file is added to drive A by mistake, and a reviewer withdraws it on the screen. Drive A then waits for its own statement. A member of A who was confirmed only
-on B's file is on the review list, and a trustee can decide about them there. Nothing about that member changed before the trustee decided.
+on B's file is on the review list, and a reviewer can decide about them there. Nothing about that member changed before the reviewer decided.
+
+**"A reviewer"** below is whoever holds `reconciliation.review`: the finance officer or the Pariwar Admin. The same two may withdraw, and one person may do both (`-729` item 11).
 
 ## What is wrong today
 
@@ -63,45 +66,45 @@ Story 7.17 left the same gap for a list: once accepted, a wrong line in it canno
 - **ADR-0035** (Trustee-ratified, `2026-08-01-071`): the matcher never takes a confirmation back. The only way is a trustee's review-and-reverse, with a reason.
 - **`2026-12-26-652`** second dated line, item 3: a reversed payment stays on the review list until a trustee decides it.
 
-## Decisions - PROPOSED, not answered
+## Decisions - ANSWERED, all A (`2026-12-30-729`)
 
 | # | Question | A (recommended) | B |
 |---|---|---|---|
 | DL1 | Who may withdraw? | **Whoever may set a statement aside today**: the finance officer and the Pariwar Admin (`reconciliation.review`), with a fresh code. *Cost:* the helpline person who notices their own mistake must ask one of them. | The helpline too. *Cost:* one person could add a statement, let it confirm payments, and take it back. That is the Panel's question, not ours. |
-| DL2 | What happens to a payment confirmed only on the withdrawn file? | **Nothing by itself. It goes on the review list, and a trustee decides**, with the *Reverse* action they have today. Until then the member still reads "confirmed", and the drive cannot become Verified. *Cost:* a wrong "confirmed" stands until somebody looks. | Take all of them back at once. *Cost:* every such member gets the "being re-checked" message, also when the withdrawal was itself a mistake. It changes the ratified ADR-0035, so the Panel first. |
-| DL3 | …and if another statement of the drive shows the same payment? | **Then nothing is wrong and nobody is asked**: same payment number, same amount, money in. *Cost:* none seen. | Ask every time. *Cost:* after a mistaken withdrawal, a trustee would have to decide hundreds of good payments by hand. |
-| DL4 | When does it go on the list? | **At once**, and the case says whether another statement of the drive has been read since. A member who paid the wrong family can then still be told before the drive closes. *Cost:* a trustee may act too early; F5 then means confirming that member by hand. The case tells them to wait. | Only after the close, once the right statement is read. *Cost:* the member hears of it when it is too late to pay the right family. |
+| DL2 | What happens to a payment confirmed only on the withdrawn file? | **Nothing by itself. It goes on the review list, and a reviewer decides**, with the *Reverse* action they have today. Until then the member still reads "confirmed", and the drive cannot become Verified. *Cost:* a wrong "confirmed" stands until somebody looks. | Take all of them back at once. *Cost:* every such member gets the "being re-checked" message, also when the withdrawal was itself a mistake. It changes the ratified ADR-0035, so the Panel first. |
+| DL3 | …and if another statement of the drive shows the same payment? | **Then nothing is wrong and nobody is asked**: same payment number, same amount, money in. *Cost:* none seen. | Ask every time. *Cost:* after a mistaken withdrawal, a reviewer would have to decide hundreds of good payments by hand. |
+| DL4 | When does it go on the list? | **At once**, and the case says whether the drive's statement from after the close has been read. A member who paid the wrong family can then still be told before the drive closes. *Cost:* a reviewer may act too early; F5 then means confirming that member by hand. The case tells them to wait. | Only after the close, once the right statement is read. *Cost:* the member hears of it when it is too late to pay the right family. |
 | DL5 | Which statements? | **Any statement of an open or closed drive** that was not set aside, closed or withdrawn already: read, empty, waiting, failed, or waiting for staff. Not in a Verified drive (F13). *Cost:* see Stops, 1. | Only read ones. *Cost:* somebody who sees their mistake at once must wait for the file to do its harm first. |
 | DL6 | Which reasons? | **Three fixed ones, no free text:** it belongs to another drive; it is not from this family's account; its list has a wrong line (only for a statement read from a list). *Cost:* no room for an unusual reason. | Free text. *Cost:* the log is permanent, and free text can carry names. |
 | DL7 | Undo? | **None. Add the file again.** With Task 1 that brings everything back: the lines, the late statement, and every confirmation (DL3). *Cost:* somebody must still have the file. | An "un-withdraw" button. *Cost:* a second act with its own races, for a rare case. |
 | DL8 | Saved lines (F1, F2) | **Each statement keeps its own lines** (the statement's id goes into the line's id, as for a list). Where several statements show one deposit, it is used and shown once. *Cost:* more rows: a family that sends six files has up to six copies in the table. | Keep one copy and repair it when a file is withdrawn. *Cost:* the good file must be fetched and read again, and that can fail. |
 | DL9 | Who is told? | **Nobody new.** A member of B who was shown "wrong pool" because of the file goes back to what they saw before it (F7), in words that exist. *Cost:* nobody tells them that the earlier message was our mistake; if the drive is still open they may get the usual reminder. The family is not told either: staff must ask for the right file. | Tell them. *Cost:* new words for members or families: a Panel note first. |
-| DL10 | A guard against withdrawing a GOOD file | **The confirm step says how many confirmed payments would be left without a statement.** For a file of another family that is close to none; a large number means "stop, this may be the right file". *Cost:* one more read before the button. | No number. *Cost:* the one mistake that hurts most looks like any other. |
+| DL10 | A guard against withdrawing a GOOD file | **The confirm step says how many confirmed payments would be left without a statement.** For a file of another family that is close to none; a large number means "stop, this may be the right file". For a wrong line in the right file a large number is normal, and the words say so. *Cost:* one more read before the button. | No number. *Cost:* the one mistake that hurts most looks like any other. |
 
 **The Panel gate (template section 0), applied: no question as recommended.** Who confirms, rejects or reverses does not change; what a member or family is told does not change; the
-test for Verified gets stricter only where a payment has lost its evidence. DL1 B, DL2 B and DL9 B are the Panel's: if one is chosen, stop and write a note.
+test for Verified gets stricter only where a payment has lost its evidence. `-659` keeps one thing for the Panel: one role that both ADDS a statement and decides payments on it. That is not done here.
 
-### Words (staff only, English; PROPOSED with the decisions)
+### Words (staff only, English; answered in `-729`, use them exactly)
 
 | # | Where | Words |
 |---|---|---|
 | W1 | Button | *"Withdraw this statement"* |
 | W2 | Question | *"Why is it being withdrawn?"* |
 | W3 | Reasons | *"It belongs to another drive"* · *"It is not from this family's account"* · *"Its list has a wrong line"* |
-| W4 | Confirm step, always | *"This cannot be undone. The statement will no longer count for this drive, and its payments will no longer be matched. If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add the same file again."* |
-| W5 | Confirm step, the count | none: *"No confirmed payment rests on this statement alone."* One: *"1 confirmed payment rests on this statement alone. A trustee will have to decide about it."* More: *"{count} confirmed payments rest on this statement alone. A trustee will have to decide about each one. If this number is large, check again that this is the wrong statement."* Not to be had: *"We could not count the confirmed payments that rest on it. Close this and try again."* |
+| W4 | Confirm step | always: *"This cannot be undone. The statement will no longer count for this drive, and its payments will no longer be matched."* Then, for the first two reasons: *"If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add the same file again."* For the third: *"Then add the same file again, with a correct list."* |
+| W5 | Confirm step, the count | none: *"No confirmed payment rests on this statement alone."* One: *"1 confirmed payment rests on this statement alone. The finance officer or the Pariwar Admin must decide about it, unless a statement added later shows it."* More: *"{count} confirmed payments rest on this statement alone. The finance officer or the Pariwar Admin must decide about each one, unless a statement added later shows it."* After "More", for the first two reasons: *"If this number is large, check again that this is the wrong statement."* After "One" or "More", for the third: *"Payments that the correct list shows will need no decision."* Not to be had: *"We could not count the confirmed payments that rest on it. Close this and try again."* |
 | W6 | Done | *"The statement has been withdrawn."* |
 | W7 | On the page afterwards | status *"Withdrawn"*, and *"{reason}. Withdrawn on {date} by {who}."* |
 | W8 | Refusals | verified meanwhile: the line that setting aside has today. Set aside or closed meanwhile: *"This statement no longer counts already, so there is nothing to withdraw."* A list waits: *"A list for this file waits for a second person. Send it back first."* Reason does not fit: *"This statement was not read from a list."* Not found, busy, no display name: the lines that setting aside has today. Lost answer: *"The connection was lost, so the statement may have been withdrawn. The list has been reloaded."* |
 | W9 | Review list | *"Confirmed on a withdrawn statement"* |
-| W10 | The case | *"This payment was confirmed on a bank statement that has been withdrawn, and no other statement of this drive shows it."* Then one of: *"No other statement of this drive has been read since. Wait for the right one: the payment may be in it."* / *"Another statement has been read since, and the payment is not in it."* |
+| W10 | The case | *"This payment was confirmed on a bank statement that has been withdrawn, and no other statement of this drive shows it."* Then one of three. Drive open: *"The drive is still open. Unless you know that the payment went to another family, wait for the statement from after the close."* Closed, `statementsChecked` false: *"This drive still needs a statement from after the close, or has one that has not been read yet. Wait for it: the payment may be in it."* Closed, `statementsChecked` true: *"This drive's statement from after the close has been read, and the payment is not in it."* |
 | W11 | Every open member's case of that drive | *"A bank statement was withdrawn from this drive on {date}: {reason}."* |
 | W12 | "Add a bank statement", confirm step (two lines change) | *"A file added to the wrong drive cannot be taken back yet."* becomes *"If it turns out to be the wrong drive, the finance officer or the Pariwar Admin must withdraw it."* |
 
 ## Policy meaning (AI-10-1)
 
 No condition on a member's benefit is added. One condition on a drive becomes stricter: it is not "Verified" while a payment rests only on a withdrawn statement. In the member's
-words: *"If my payment was confirmed on a wrong bank statement, a trustee looks at it before anything changes, and the drive is not called checked until they have."*
+words: *"If my payment was confirmed on a wrong bank statement, a person of the Trust looks at it before anything changes, and the drive is not called checked until they have."*
 **Not checked against the Niyamavali:** its text is not in this repository. Story 7.12 checked its definition of "a skip" on 2026-12-26; nothing here changes when a payment counts as one.
 
 ## Acceptance Criteria
@@ -110,7 +113,8 @@ words: *"If my payment was confirmed on a wrong bank statement, a trustee looks 
 **Given** two statements of one drive that share lines, or the same file added twice
 **When** both are read
 **Then** each has all its own lines, and reading one again adds nothing
-**And** `listEntriesForPools` gives a deposit once: of lines of ONE drive with the same number, amount, date and type it returns the one with the lowest id. A line with no number is never
+**And** `listEntriesForPools` gives a deposit once: of lines of ONE drive with the same number, amount, date and type it returns the one saved FIRST
+(`created_at`, then the id). ⛔ Not the lowest id: ids are random, so the shown one would change when a copy arrives, and a page left open could no longer confirm it. A line with no number is never
 merged, because everybody pays the same amount and two such lines may be two people
 **And** the matcher's verdicts for files that do not overlap are the same as before.
 
@@ -121,68 +125,88 @@ Pariwar, step-up context `statement_withdraw`. It appends `reconciliation.statem
   person; the "wrong line" reason for a statement not read from a list.
 - Unknown, another Pariwar's, or not an upload: one uniform 404. The id is lower-cased. No display name: 409, nothing written.
 - Audited, refusals included: ids and codes only.
-- After the commit the matcher is told (the `pendingMatchEnqueue` hook the upload uses).
+- After the answer the matcher is told: `onResponse: [firePendingMatchEnqueue]`, as an accepted list does. The result therefore carries the `cycleId` too (`setStatementAside`'s does not).
 
 **AC3 - The count (DL10).** `GET …/statements/:statementEventId/withdrawal`: the same key, no step-up, answers `{ confirmed_payments }`: how many live confirmations would be left with no
-other statement of the drive behind them. A number only, no member. It uses AC5's own rule, never a second one. Audited.
+other statement of the drive behind them. A number only, no member. It is AC5's set with this statement withdrawn too, LESS AC5's set now: a payment confirmed on an earlier, already
+withdrawn statement counts when only a copy in THIS one still backs it. It uses AC5's own rule, never a second one. Audited.
 
 **AC4 - It no longer counts.** `ReadStatements` gains a **required** `withdrawn` set, and `isUnread` and `countsAsRead` ask it. So a withdrawn statement:
 - does not hold the drive, is never the statement from after the close, and answers nobody's request to staff; its own request is closed;
 - has the status `withdrawn`, first in `STATEMENT_STATUSES`, in domain and contracts;
 - is never fetched again; its lines are never saved after the withdrawal, never marked read, and it takes no list, no closing and no setting aside;
-- gives no line to the matcher, to the case's list of deposits, or to "which banks were read". **Its saved lines stay in the table**: AC5 and AC6 need them.
+- gives no line to the matcher, to the case's list of deposits, to "which banks were read", or to `handReadStatements` (that one asks only whether a list was accepted, so it needs its own test). **Its saved lines stay in the table**: AC5 and AC6 need them.
 - With it the only late statement, the drive waits as `no_statement` again and offers nobody for rejection.
-- A request closed as "read in another statement" counts as unread again for the trustee's warning once that other statement is withdrawn (F11).
+- A request closed as "read in another statement" counts as unread again for the trustee's warning once that other statement is withdrawn (F11). The event holds its id
+  (`readStatementEventId`), but `STATEMENT_EVENT_COLUMNS` does not read it yet.
 
 **AC5 - A confirmed payment that lost its statement (DL2 to DL4).** One function in domain answers: which live confirmations name a line of a withdrawn statement, where no counting
 line of the SAME drive has the same number and amount and is a `credit`? A confirmation whose number the member typed (`utrFromMember`) has no number of its own: it always needs a person.
 - `foldPaymentStates` takes that set as a **required** argument and gives such a payment its own resolution, `statement_withdrawn`. It is **not resolved**: the settle sweep waits with
   `unresolved_contributions`.
-- The review list shows it as a `mismatch` case, reason `statement_withdrawn`, raised when the statement was withdrawn. It is not offered as "no statement entry" as well.
+- The review list shows it as a `mismatch` case, reason `statement_withdrawn`, raised at the LATEST withdrawal of a statement that held the line or a copy of it.
+  It is not offered as "no statement entry" as well.
+- **A member who already has a row** (an older mismatch, a screenshot) keeps ONE row, and this state wins: type `mismatch`, reason `statement_withdrawn`, no over-payment amount. A screenshot stays attached.
+- The row is `derived`: it sorts last, here and on Trustee-Lite, and shares the one place in five kept for such rows. Otherwise one mistaken withdrawal fills the 50 rows of the page.
 - The case's `status` stays `confirmed` and it keeps `confirmed_event_id`, so today's *Reverse* works on it as it is. The page opens it with Reverse chosen and offers no other action:
-  the other three would answer "already resolved".
-- After the reversal it is an ordinary reversed payment: a trustee confirms it on another line, or rejects it.
+  the other three would answer "already resolved". ⚠ `foldPaymentStates` no longer says `confirmed` for it, so the detail must map the new resolution to `confirmed`.
+- After the reversal it is an ordinary reversed payment: a reviewer confirms it on another line, or rejects it. The page must offer those at once: the action panel keeps its state for as long as
+  the case key is the same, so its React key must also change when the case stops being such a one.
 - When a statement that shows the payment is read, the case goes away by itself.
-- **Until a trustee reverses it, nothing changes for the member or on the public page:** no event, no message, no other status.
+- **Until a reviewer reverses it, nothing changes for the member or on the public page:** no event, no message, no other status.
 - No withdrawn statement in the drives read: no extra query beyond the events already loaded.
 
 **AC6 - A mismatch that rests on a withdrawn line stops counting (DL9).** One shared helper answers "which of these line ids belong to a withdrawn statement?", asked only when there is a
 mismatch at all. All seven readers of F7 use it.
+- ⛔ **It looks in the LINE's own drive, found from the line's id, never in the member's.** A "wrong pool" line is by definition in another drive. The review list does not load the events of a Verified
+  drive, and the case detail loads only its own drive's, so neither may answer this from what it has loaded.
 - A member of B told "wrong pool" because of B's file in A reads what they read before the mismatch, in the history, the note, the self-verify screen and the review list.
 - The matcher may say the same reason again when a GOOD line shows it (F8).
 - A mismatch on any other line is untouched.
 
-**AC7 - Nothing slips through while a statement is being withdrawn (F9).** Under the lock, before any verdict is written, the line's statement is asked once more:
+**AC7 - Nothing slips through while a statement is being withdrawn (F9).** Under the lock, before any verdict is written, the line's statement is asked once more, in the LINE's own drive (AC6; all drives of a cycle share the lock):
 - the matcher writes neither a confirmation nor a mismatch on such a line, does not mark that drive's statements as read in this run, and the next run decides afresh;
-- a trustee's confirm on such a line is refused: 409 `reconciliation_review.statement_withdrawn`, *"That deposit is in a statement that has been withdrawn. Reload and choose again."*
-- On two real connections, a withdrawal against (a) the matcher's save, (b) its confirmation, (c) its read event, (d) a trustee's confirm, (e) settling: whoever is second sees the first.
+- a reviewer's confirm on such a line is refused: 409 `reconciliation_review.statement_withdrawn`, *"That deposit is in a statement that has been withdrawn. Reload and choose again."*
+- ⭐ **the ordinary late press gets the same answer.** A page opened before the withdrawal and used after it never reaches the lock: the line has left the case's list, and `postConfirm` answers 400
+  *"The bank-statement entry does not belong to this case"*. Before that answer, ask whether the line belongs to a withdrawn statement of this drive.
+- On two real connections, a withdrawal against (a) the matcher's save, (b) its confirmation, (c) its read event, (d) a reviewer's confirm, (e) settling: whoever is second sees the first.
 
 **AC8 - The page.** With `can_withdraw` (from the server), every statement DL5 allows has W1. The form asks for a reason (the third only when it was read from a list), shows W5 and W4, then acts.
+The parts of W4 and W5 that depend on the reason appear once one is chosen.
 While the count loads or has failed, the button that acts is off.
 - A step-up holds the act and repeats it after the code, a lost answer reloads the list, "already withdrawn" is shown as done, and the focus goes where it goes for setting aside.
 - An open form whose statement can no longer be withdrawn closes and says so. A `failed` statement shows both buttons.
+- W7's line comes FIRST in `detailOf`: a statement read from a list would otherwise still show its deposit count, and not who withdrew it.
 - The two W12 lines change; nothing else in the helpline's form does.
 
-**AC9 - What a trustee sees.** W9 and W10 on the case. "Read since" means: a statement of the drive that still counts has a read event later on the drive's stream than the withdrawal
-this payment lost its line by. W11 on every open member's case of the drive, as a fact beside the banks line, not a warning: it blocks nothing.
+**AC9 - What a reviewer sees.** W9 and W10 on the case. Which W10 line shows is decided by the review list's own `statementsChecked` (a counting statement from after the close is read, and none is
+unread). ⛔ Not by what was read SINCE the withdrawal: staff may add the right file first and withdraw the wrong one after, and the case would then say "wait" for ever.
+The warnings, the banks line and the list lines that an open case has show on this case too, although its `status` is `confirmed`: they say what else may hold the payment.
+W11 on every open member's case of the drive, as a fact beside the banks line, not a warning: it blocks nothing.
 
-**AC10 - End to end, on a live database, with the real matcher and sweeps.**
+**AC10 - End to end, on a live database, with the real matcher and sweeps.** ⚠ No settle sweep between steps 1 and 2: with a1 rejected and a2 confirmed, A would be Verified, and the withdrawal refused.
 1. B's file is added to A after A's close and read. a2, a member of A who paid B's family, is confirmed; a1, who paid A, is offered as "no statement entry" and rejected.
 2. It is withdrawn: A waits with `no_statement`; a2 is on the review list, still confirmed; a member of B who was "wrong pool" no longer is.
 3. A's own file is added and read: a1 is confirmed, in spite of the rejection (F6). The sweep waits with `unresolved_contributions`, because of a2.
-4. A trustee reverses a2 and rejects them: the sweep settles A.
+4. A reviewer reverses a2 and rejects them, on the screen's own route: the sweep settles A.
+- **The right file first:** A's own file is added and read, then B's is withdrawn: a2's case says that the statement from after the close has been read (AC9).
+- **A wrong line:** a list is withdrawn, the file is added again and a correct list accepted: only the payment of the wrong line is still a case.
+- **Two withdrawals:** files 1 and 2 share a line that confirmed a member; file 1 is withdrawn (no case, count 0), then the count for file 2 is 1, and withdrawing it raises the case.
+- **A Verified neighbour:** B's member is "wrong pool" on a line in A; the file is withdrawn, A settles, and that member's mismatch still does not count.
 - **The mistaken withdrawal:** a right file is withdrawn, then the SAME bytes are added again: lines are saved, no case is left, no confirmation was touched, and the drive settles.
 - **F2:** files 1 and 2 share lines; file 1 is withdrawn; a member whose payment is in both stays resolved, and one not yet matched is confirmed from file 2.
 - Mutations, each must go **red**: the statement's id out of the line's id; `withdrawn` out of `isUnread`, and out of `countsAsRead`; the new resolution counted as resolved; the withdrawn lines
-  given to the matcher; the question of AC7 left out; the matcher's "already said" set unfiltered.
+  given to the matcher; the question of AC7 left out; the matcher's "already said" set unfiltered;
+  the line's statement asked in the MEMBER's drive (AC6, AC7).
 - `statement-wrong-drive-live.test.ts` has a test named *NOT FIXED (row 7-16)*. It stays true without a withdrawal: rename it, and add the withdrawal beside it.
 
-**AC11 - Records.** Row 81 (e) gets its MET line **at landing**, not before. ADR-0035 gets a dated addendum. Both runbooks say how to withdraw. Every item under Stops has an owner.
+**AC11 - Records.** Row 81 (e) gets its MET line **at landing**, not before. ADR-0035 gets a dated addendum. Both runbooks say how to withdraw, and the helpline's
+also says to check that a statement is this family's before anyone is rejected (`-729` item 12). Every item under Stops has an owner.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 - Before any code**
-  - [ ] 0.1 BigDev answers DL1 to DL10 and the words. Record them as one decision, committed alone.
+  - [x] 0.1 DL1 to DL10 and the words are answered: `2026-12-30-729`.
   - [ ] 0.2 `git fetch`; diff `c329403c9..origin/main` over "Files to change"; re-read what moved. `pnpm install` in the worktree.
   - [ ] 0.3 Reproduce on :5433 with the real matcher, before fixing: **F2** (the same file added twice to one drive: the second has no lines of its own) and **F5**. If either does not
         reproduce, stop: DL8 or DL4 rests on it.
@@ -190,42 +214,44 @@ this payment lost its line by. W11 on every open member's case of the drive, as 
 - [ ] **Task 1 - Lines per statement (AC1).** Do this first and alone; it changes what every reader gets.
   - [ ] 1.1 `deriveStatementLineId(poolId, statementEventId, parsedEntryId)`. Keep the namespace: the name inside it changes, so no old id can come out again. ⛔ Do not touch the parsers, their
         `entry_id` or the golden files.
-  - [ ] 1.2 The one-deposit-once rule in `listEntriesForPools`, in SQL (`DISTINCT ON`, a line with no number keyed by its own id), so that the copies never reach Node. Correct the comments that
+  - [ ] 1.2 The one-deposit-once rule in `listEntriesForPools`, in SQL (`DISTINCT ON`, a line with no number keyed by its own id, the first by `created_at` and then the id), so that the copies never reach Node. Correct the comments that
         say a second upload adds nothing (`entries.ts`, the table's header, `ReconciliationStatementReadPayloadSchema`).
   - [ ] 1.3 Time the read on :5433 with one drive, 5,000 lines and six overlapping statements, before and after. Write the numbers here.
 - [ ] **Task 2 - The event and the act (AC2, AC4)**
   - [ ] 2.1 Schema, type, list and map in `events.ts`; `packages/events/src/registry.ts`; the reason codes in domain, mirrored in contracts with a lockstep test.
-  - [ ] 2.2 `ReadStatements.withdrawn`, `STATEMENT_EVENT_TYPES`, `foldStatementFacts`, the status, `isTranscriptionRequestOpen`, F11.
-  - [ ] 2.3 `withdrawStatement` in a new `statement-withdraw-write.ts`, shaped like `setStatementAside`. Then every other writer about a statement refuses a withdrawn one: `appendStatementRead`,
+  - [ ] 2.2 `ReadStatements.withdrawn`, `STATEMENT_EVENT_TYPES`, `foldStatementFacts`, the status, `isTranscriptionRequestOpen`, F11 (with its new column).
+  - [ ] 2.3 `withdrawStatement` in a new `statement-withdraw-write.ts`, shaped like `setStatementAside`, its result with the `cycleId`. Then every other writer about a statement refuses a withdrawn one: `appendStatementRead`,
         `appendStatementReadFailed`, `persistStatementEntriesUnlessSetAside`, `setStatementAside`, and 7.17's writers (they ask `statementStatus`; prove it).
   - [ ] 2.4 The writers fence (`back-prove-input-writers-fence.test.ts`) counts 29 `events_log` insert sites: 30 now, reviewed on purpose. ⛔ Never supply `occurred_at`.
 - [ ] **Task 3 - Payments and mismatches (AC5, AC6)**
   - [ ] 3.1 New `withdrawn-lines-read.ts`: the withdrawn statements of some drives; which line ids belong to one; the confirmations of AC5; the count of AC3 ("as if this one were withdrawn too").
-        ⛔ It imports only `events.ts`, the schemas and ids: `contribution/history.ts` will import it, and `matcher-reads.ts` already imports `history.ts` (a cycle that typecheck does not see).
+        ⛔ It imports only `reconciliation/events.ts`, `contribution/read.ts` (the confirmation's keys and `hasLiveConfirmation`; it does not import `history.ts`), the
+        schemas and ids: `contribution/history.ts` will import it, and `matcher-reads.ts` already imports `history.ts` (a cycle that typecheck does not see).
   - [ ] 3.2 `foldPaymentStates` with its required second argument, and its three callers: `readPoolSettlement`, `listOpenReconciliationCases`, `getReconciliationCaseDetail`.
-        `isNoStatementEntry` leaves the new resolution out, as it does `reversed`.
+        `isNoStatementEntry` leaves the new resolution out, as it does `reversed`. The row for a member who already has one, `derived`, and the detail's `status`: AC5.
   - [ ] 3.3 The seven readers of F7. In the review list the newest mismatch that still COUNTS gives the reason, the date and the amounts, not simply the newest. A case with no mismatch left, and
         no screenshot, is not a case.
   - [ ] 3.4 `listEntriesForPools` leaves out the lines of withdrawn statements, BEFORE it merges copies: a copy in a good statement must survive.
 - [ ] **Task 4 - The matcher (AC4, AC7)**
   - [ ] 4.1 Phase 1 reads the withdrawn statements beside the set-aside ones; Phase 2 skips them.
-  - [ ] 4.2 `claimMatcherVerdict` takes the line's id and can answer `statement_withdrawn`: release the claim, add the drive to `unfinishedPools`, count it as `noop`, no alarm.
+  - [ ] 4.2 `claimMatcherVerdict` takes the line's id (its `poolId` is the MEMBER's drive, not the line's) and can answer `statement_withdrawn`: release the claim, add the drive to `unfinishedPools`, count it as `noop`, no alarm.
         ⛔ Do not `recordResult` as the other skips do.
-  - [ ] 4.3 `appendConfirmedContribution` asks too, under its lock, and throws a typed error: that covers the trustee. `translateWriteError` maps it (AC7). ⛔ `matcher-write.ts` keeps exactly
+  - [ ] 4.3 `appendConfirmedContribution` asks too, under its lock, and throws a typed error: that covers the reviewer's race. `translateWriteError` maps it, and `postConfirm` gives the same answer for the late press (AC7). ⛔ `matcher-write.ts` keeps exactly
         its two exports; the error class lives beside `PaymentAlreadyConfirmedError`.
 - [ ] **Task 5 - The API (AC2, AC3, AC5, AC9)**
   - [ ] 5.1 Contracts: the request, the answer, the count; `StatementStatus`; on a statement `withdrawn: { reason_code, at, by } | null`; `can_withdraw`; on the case `withdrawn_statements` and
-        `statement_read_since_withdrawal`, both optional.
+        `statements_checked`, both optional.
   - [ ] 5.2 The two routes, each with its `preHandler` array written out: the `human-actor` and `access-wrapper` gates read it statically. The handlers copy `postSetAside`. Audit types.
         The names of the people who withdrew join the one lookup in `getDrives`.
   - [ ] 5.3 Regenerate `openapi/v1.yaml`; compare it with anchors resolved.
 - [ ] **Task 6 - The screens (AC8, AC9)**
   - [ ] 6.1 `StatementDrivesList.tsx`: a third kind of open form. Its "is the open form still valid?" test and its frozen copy of the flags name `set-aside` and `failed` today: both need the new kind.
   - [ ] 6.2 Client, hook (`useStatementsChanged` reloads the right lists already), `errors.ts`, `i18n-en.ts`. The count is never served from the cache of an earlier opening.
-  - [ ] 6.3 `ReconciliationReviewRoute.tsx`: W9 to W11, Reverse alone on such a case. ⚠ Trustee-Lite prints the raw reason code; it does so for every reason today.
+  - [ ] 6.3 `ReconciliationReviewRoute.tsx`: W9 to W11, Reverse alone on such a case, and the panel's key (AC5). `StatementFacts` and `warningsOf` ask for `status === 'open'` today: such a case shows them too. ⚠ Trustee-Lite prints the raw reason code; it does so for every reason today.
 - [ ] **Task 7 - The journeys and mutations of AC10.** Record each mutation you ran and what went red. Only those may be called "proven red".
-- [ ] **Task 8 - Walk it** in Chromium and WebKit, by yourself: a finance officer withdraws with the keyboard only; the helpline sees no button; a trustee opens the case from the list and reverses it.
-- [ ] **Task 9 - Records (AC11).** ADR-0035; `helpline-bank-statement-files.md` ("Rollback") and `staff-bank-statement-list.md` ("Rollback"); `epics.md` 7.16; `deferred-work.md`; the ledger.
+- [ ] **Task 8 - Walk it** in Chromium and WebKit, by yourself: a finance officer withdraws with the keyboard only; the helpline sees no button; the same person opens the case from the list, reverses it, and is then offered Confirm and Reject.
+- [ ] **Task 9 - Records (AC11).** ADR-0035; `helpline-bank-statement-files.md` ("Rollback") and `staff-bank-statement-list.md` ("Rollback"); `epics.md` 7.16; `deferred-work.md`; the ledger. Also the three places that say a file cannot be taken back: the head comment of `StatementDrivesList.tsx`, ADR-0035's 7.14 addendum
+  (by the new one) and the comment above the test of AC10.
 - [ ] **Task 10 - Full checks**: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, then `ci:local` on a fresh database, before a PR.
 
 ## Dev Notes
@@ -243,7 +269,8 @@ this payment lost its line by. W11 on every open member's case of the drive, as 
 9. **A strict answer with a new field or status fails in an admin tab opened before the deploy**, until it is reloaded. Accepted since 7.14: nothing is in production.
 10. **`microcopy` scans admin code, comments and test ids:** "receipt", "report" and "invoice" fail there.
 11. **Safari gives a clicked button no focus**, and jsdom keeps the focus on a disabled one. Check the focus in Task 8, not only in tests.
-12. `vitest -t` is a regex: parentheses match nothing, and everything is skipped green. For unit runs type `env -u DATABASE_URL`.
+12. **A line's drive is not always the member's** (AC6, AC7). A check in the member's drive passes every same-drive test and misses exactly the "wrong pool" case.
+13. `vitest -t` is a regex: parentheses match nothing, and everything is skipped green. For unit runs type `env -u DATABASE_URL`.
 
 ### Files to change
 
@@ -295,12 +322,13 @@ one cycle. The close and settle sweeps touch every Pariwar: use `_journey.ts`'s 
 
 | # | Stop | Effect | Owner |
 |---|---|---|---|
-| 1 | **A drive that became Verified on the wrong file stays Verified** (F13). A member rejected on it has no way back: the drive takes no verdict, a rejected case cannot be reopened, and the page does not show the drive | The harm of point 1 above, if nobody notices in the checking period | **BigDev to decide:** accept, or a row. Reopening a Verified drive would change `-652` DL12 |
-| 2 | One deposit with NO payment number can back two members, once per copy (`7.12-CR2-W2`). DL8 makes copies the rule instead of the exception | Only by a trustee's hand, on two copies of one line. Rare: a file whose payments show no number goes to staff | BigDev, with `7.12-CR2-W2` |
+| 1 | **A drive that became Verified on the wrong file stays Verified** (F13). A member rejected on it has no way back: the drive takes no verdict, a rejected case cannot be reopened, and the page does not show the drive | The harm of point 1 above, if nobody notices in the checking period | **Accepted** (BigDev, `-729` item 12): `-652` DL12 stands, and the runbook tells reviewers to check the statement first |
+| 2 | One deposit with NO payment number can back two members, once per copy (`7.12-CR2-W2`). DL8 makes copies the rule instead of the exception | Only by a trustee's hand, on two copies of one line. Rare: a file whose payments show no number goes to staff | BigDev, with `7.12-CR2-W2` (`-729` item 13); no change here |
 | 3 | The helpline has nowhere on the page to say "this is the wrong drive"; they must tell somebody | As today; the runbook says whom | None proposed |
 
 ### References
 
+- [Source: `.decision-log.md`, `2026-12-30-729` (this story's answers)]
 - [Source: `.decision-log.md`, `2026-12-26-652` with its three dated lines, `-659`, `-660`, `-667`; `2026-12-27-691`; `2026-12-28-692`, `-694`]
 - [Source: `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md`, the addenda of 7.12, 7.14, 7.17; "Recovery, not automatic reversal"]
 - [Source: `_bmad-output/implementation-artifacts/7-14-staff-statement-upload-screen.md`, F4, F10, DL6, AC8, Stops; `7-17-…`, "What this story does not do"]
@@ -317,6 +345,7 @@ one cycle. The close and settle sweeps touch every Pariwar: use `_journey.ts`'s 
 ### Completion Notes List
 
 - 2026-12-30: created by `bmad-create-story 7.16`: ultimate context engine analysis completed, comprehensive developer guide created. The code was read at `c329403c9`; nothing was run.
+- 2026-12-30: validated by `bmad-create-story validate 7.16`, reading only, at the same commit; nothing was run. F12 was not checked again.
 
 ### File List
 
@@ -325,3 +354,4 @@ one cycle. The close and settle sweeps touch every Pariwar: use `_journey.ts`'s 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-30 | 1.0 | Created. DL1 to DL10 and W1 to W12 proposed; three stops named, no row minted |
+| 2026-12-30 | 1.1 | Validated: 15 findings applied. DL1-DL10 and W1-W12 answered (`-729`). Which W10 line shows comes from `statementsChecked`, not from what was read since; the late press gets the right refusal; the line's own drive is asked; words by reason, naming who decides; one row per member; first saved copy; the count after an earlier withdrawal; four more journeys |

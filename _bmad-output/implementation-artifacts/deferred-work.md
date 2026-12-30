@@ -17815,6 +17815,7 @@ Both were there before Story 7.12, were found by reading, and were not reproduce
   of the pool; the matcher refuses all three. Older than 7.12. Owner: BigDev.
 - **7.12-CR2-W2 — one bank line with no payment number can back two members across overlapping statements.** It gets a new entry id in
   the later file, so neither check matches. Older than 7.12; narrows what 7.12-F1's fix claims. Owner: BigDev.
+  *(2026-12-30, `2026-12-30-729` item 13)* Story 7.16 will keep a copy of each line per statement, so there will be more copies to choose from. Left here on purpose; 7.16 does not change it.
 - **7.12-CR2-W3 — a busy alert stream at the close is counted as "already closed".** `closeCycleAlert`'s append does not retry and
   the sweep raises no alarm, so the alert and its pools stay `live` until the next hourly run. Older than 7.12. Owner: BigDev.
 - **7.12-CR2-W4 — a member whose payment a trustee rejected stays a matcher candidate.** A late confirmation counts, so this is wanted

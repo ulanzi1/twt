@@ -5234,7 +5234,7 @@ So that a drive is not left "Closed" for good because a family stopped uploading
 
 ### Story 7.16: Withdraw a Bank Statement Added to the Wrong Drive `[CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-659` (row 7-16). Required before the first real drive (Row 81 (e)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-16-withdraw-a-statement-added-to-the-wrong-drive.md` (created 2026-12-30; its build decisions are proposed, not answered).
+> Added 2026-12-26 by Decision `2026-12-26-659` (row 7-16). Required before the first real drive (Row 81 (e)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-16-withdraw-a-statement-added-to-the-wrong-drive.md` (created and validated 2026-12-30; its build decisions are answered, `2026-12-30-729`).
 
 As a member of the Trust's staff who added a family's bank statement to the wrong Sahyog Drive,
 I want to take it back,

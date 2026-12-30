@@ -207,7 +207,7 @@ S15 and S22 with nobody to name: their first sentence, then S16.
 
 ⚠ The note also asks **Q6**: no inspector has visited and the review may end in a final no; may, or must, a visit come first? (We suggest: the people who decide may ask for one.) Built meanwhile: as today. A or B is a row of its own, ⛔ this story.
 
-PQ1 to PQ5 are put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md` (SENT 2026-12-30, ⛔ ruled yet). An answer is read against that file, ⛔ against the drafts below.
+PQ1 to PQ5 are put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md` (RULED 2026-12-30, `2026-12-30-737`). ⚠ **The story does ⛔ carry the ruling yet:** Q2 B, Q3 (darken, ⛔ remove: DL14 is superseded) and Q5 A change it, and Q6 waits for a clarification. ⛔ Start the build before that. An answer is read against that file, ⛔ against the drafts below.
 
 **PQ1 — the person who first refused is later one of those who decide or vote. Do they read what the family sent?**
 **§0:** who reads what a family gives is the Panel's. `-699` item 5 gives them both answers: the option lets those who decide and vote read; its cost line says the first refuser does not.

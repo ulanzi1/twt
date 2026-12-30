@@ -1,5 +1,7 @@
 # Trustee Panel — what a family says and sends when it asks us to look again (six questions)
 
+> **Status: RULED — relayed by BigDev 2026-12-30, Decision `2026-12-30-737` (Trustee-ratified, DR + KB): Q1 A, Q2 B, Q3 B amended, Q4 A, Q5 A; Q6 C with words that need clarifying.** Earlier status lines follow, unedited.
+>
 > **Status: SENT 2026-12-30** (BigDev: *"note sent"*). Not recorded: the channel, the time, and whether the text sent equals this file as committed at `2edbf2a2e`. ⛔ ruled yet. The questions, options and suggestions are frozen from here. E4 was run again when the sending was recorded, on `f2687b47a`: every result as stated. This status line was added AFTER the send: it was never shown to the Panel.
 >
 > **Status (as written): WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.43 under decisions `2026-12-30-734` and `-735` (author-commits). Q6 was added the same day, before any send. It follows your answers of 28 December (`2026-12-28-699`).
@@ -12,9 +14,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-30, Decision `2026-12-30-737` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id. Everything below is then kept **unedited** as the question **as it was put**.
+> Verbatim: *"by DR and KB / Q1 A, Q2 B, Q3 B - A paper showing full Aadhaar will have first 8 digits darkened and then accepted. No additional work for family. / Q4 A, Q5 A, Q6 C - During review it will be decided whether inspector will pay the visit or not. If we feel inspector should pay the visit second meeting will be held before final vote. If we feel no need to pay visit decision will be made in first meeting."*
+>
+> Q1, Q2, Q4, Q5: our suggestion, as put. Q3: option B, amended. ⚠ Q6: the letter is C, the words are nearer to A; BigDev is asked what was meant.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

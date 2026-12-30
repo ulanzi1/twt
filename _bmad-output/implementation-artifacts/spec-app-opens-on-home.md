@@ -76,6 +76,10 @@ Matching checked outside the app before this plan: on main "/" opens `(claim) > 
 
 Android emulator, Hindi, development build, on the reviewed code: signed out, a fresh start shows login and one Back leaves the app; signed in, reopening shows Home and one Back leaves the app; a link to a poll opens it; a recorded cold start goes launch screen, blank, Home, with nothing sliding in. ⛔ Not run: iOS, a release build, a field-worker sign-in.
 
+## Landing
+
+2026-12-30: PR #449 LANDED on main by fast-forward, `c05eda1bc..1eaa9eeba`, 2 commits, `scripts/land.sh 449`; PR run `52795900822` 53/53 on attempt 1; `main`'s run `52798940686` 53/53 on attempt 2 (attempt 1: `test (bank-parsers)`, two 5,000-deposit tests of Story 7.17 over their limits; this change touches no file of that package). Not live: nothing is deployed.
+
 ## Suggested Review Order
 
 **The fix**

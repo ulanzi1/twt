@@ -18268,3 +18268,8 @@ Added the same day by the three review rounds over the patches themselves. All l
   fixed: 2026-12-30 on branch `fix/app-opens-on-home`, not landed (`spec-app-opens-on-home.md`): a root `index` screen owns "/".
 
 - **2026-12-30 — the follow-ups of 7.22 LANDED:** PR #448 LANDED on main by fast-forward, `af6629436..ccac91ee0`, 6 commits, `scripts/land.sh 448`; PR run `52783719365` 53/53 on attempt 1; `main`'s run `52786928069` 53/53 on attempt 1. The lines above that say *"not landed"* are from before.
+
+## Seen at the landing of the app-opens-on-Home fix (2026-12-30)
+
+- **The fresh-start item above is LANDED:** PR #449 LANDED on main by fast-forward, `c05eda1bc..1eaa9eeba`, 2 commits, `scripts/land.sh 449`; PR run `52795900822` 53/53 on attempt 1; `main`'s run `52798940686` 53/53 on attempt 2 (attempt 1: `test (bank-parsers)`, two 5,000-deposit tests of Story 7.17 over their limits; this change touches no file of that package). The line that says *"not landed"* is from before.
+- **`packages/bank-parsers` `tests/work.test.ts`, the 5,000-deposit checks of Story 7.17, ran out of their limits** on a GitHub runner (`not_proved`, reason `limits`) on attempt 1; attempt 2 passed, as did the PR run at the same commit. Owner: NONE.

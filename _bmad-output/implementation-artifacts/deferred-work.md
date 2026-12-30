@@ -18197,19 +18197,6 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **6.41-CR-W4 — after two nominee corrections in one rare order, `member_nominees` keeps the old number** (`nominee-correction-persist.ts`, older than this story). A correction of an OLDER declaration's entry takes the rank's highest `version_no`; a later correction of the CURRENT entry is then not seen as the head, so the projection is not updated. The app's filing code and the helpline's code before filing both read the projection. Needs two claims' corrections on one member. Read from the code; not reproduced.
 - **6.41-D3, dated line 2026-12-30:** it happened on a full run: 16 API files failed with `429` (1,081 of 1,000 in one window). The helpline spec now gives back what it counts. ⚠ Still thin: the suite sits close under the cap, and `registration-draft/_harness.ts` gives back to the LATEST window in the table, which is the wrong one if any file has opened a later one.
 
-## Deferred from: code review of 7-22-polls-approved-by-a-trustee-with-results-members-see (2026-12-30)
-
-- **The poll notice can be lost for good.** If the enqueue after an approval fails, or the process dies between the COMMIT and the send, members are never told and nothing re-sends; on an unknown COMMIT outcome the act's audit lines are lost too, and the retry is refused by the poll's state. Since Story 10.15 (best-effort notice).
-- **A poll notice job that dies part-way** never reaches the members it had already claimed (claims held 24 h; the retry skips them). Since Story 10.15; 7.22 widens the audience to everyone who has joined.
-- **A poll's `response_threshold` above 2,147,483,647** passes the contract and fails in Postgres as a 500. Since Story 10.15.
-- **Polls console: typed text is lost without warning** on leaving the draft, or when another person sends or decides the poll (Story 7.22 Task 7.4 asks that it be kept; needs a design).
-- **Polls console: "Discard draft" acts on one press** (10.15's close had no second press either).
-- **Polls console: a lost answer on create** invites a second draft (no `Idempotency-Key` on create; since 10.15).
-- **Console: cached admin lists survive sign-out** for the next person on the same tab; only the banner keys are dropped (console-wide).
-- **Polls console: the form takes the browser's time zone**, the preview shows India time (since 10.15; matters only off IST).
-- **Polls: Save, Send and Discard take no version**, so two Pariwar Admins on one draft can overwrite each other, or send words one never saw. Deferred by BigDev 2026-12-30 (a trustee reads everything before approving); the refusal would reuse S16's *"This poll has changed since you opened it."*
-- **Polls (app): a vote request that stalls has no time limit**, so "Sending…" stays until the member goes back (since 10.15; React Native `fetch` sets none).
-- **Polls (app): the Panchayat way in reads only when it is drawn**, not on return to the app, so its number can be old (since 10.15).
 ## Deferred from: landing of 6-41-helpline-words-for-a-refused-claim.md (2026-12-30)
 
 - **6.41-CR-W5 — random CI failures in other stories' tests, seen while landing. Test flakes, NOT fixed, no owner.** (1) `apps/api` `medical/medical-disclose.spec.ts`: asserts the stored ciphertext does not contain `ckd`; random base64 can. (2) `packages/domain` `reconciliation/statement-drives-read.spec.ts`: two seeded pools drew the same identifier — ⛔ new: it is `11b.18-CR-W8` (`seedPool` names a pool with 3 random characters), seen again. (3) `apps/mobile` `field-worker-people-render`, `field-worker-visits-render` and `registration-draft-render`: an element not found in time, a different pair on each of two runs.
@@ -18224,3 +18211,17 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **Three of five attempts of `test (rest)` failed, a different set of tests each time** (PR run `52712109981` attempts 1 and 2, `main`'s run `52719704396` attempt 1; attempts 3 and 2 passed): `registration-draft-render.test.ts`, `field-worker-registrations-render.test.ts`, `field-worker-screens-render.test.ts`. 7.16 changes no mobile file; the same suite passed on the branch locally. Already seen at the landings of 6.39d and 6.41; it now costs reruns on most landings. Owner: NONE.
   *(2026-12-30, `2026-12-30-733`)* Owner: BigDev, row `13-10`.
+
+## Deferred from: code review of 7-22-polls-approved-by-a-trustee-with-results-members-see (2026-12-30)
+
+- **The poll notice can be lost for good.** If the enqueue after an approval fails, or the process dies between the COMMIT and the send, members are never told and nothing re-sends; on an unknown COMMIT outcome the act's audit lines are lost too, and the retry is refused by the poll's state. Since Story 10.15 (best-effort notice).
+- **A poll notice job that dies part-way** never reaches the members it had already claimed (claims held 24 h; the retry skips them). Since Story 10.15; 7.22 widens the audience to everyone who has joined.
+- **A poll's `response_threshold` above 2,147,483,647** passes the contract and fails in Postgres as a 500. Since Story 10.15.
+- **Polls console: typed text is lost without warning** on leaving the draft, or when another person sends or decides the poll (Story 7.22 Task 7.4 asks that it be kept; needs a design).
+- **Polls console: "Discard draft" acts on one press** (10.15's close had no second press either).
+- **Polls console: a lost answer on create** invites a second draft (no `Idempotency-Key` on create; since 10.15).
+- **Console: cached admin lists survive sign-out** for the next person on the same tab; only the banner keys are dropped (console-wide).
+- **Polls console: the form takes the browser's time zone**, the preview shows India time (since 10.15; matters only off IST).
+- **Polls: Save, Send and Discard take no version**, so two Pariwar Admins on one draft can overwrite each other, or send words one never saw. Deferred by BigDev 2026-12-30 (a trustee reads everything before approving); the refusal would reuse S16's *"This poll has changed since you opened it."*
+- **Polls (app): a vote request that stalls has no time limit**, so "Sending…" stays until the member goes back (since 10.15; React Native `fetch` sets none).
+- **Polls (app): the Panchayat way in reads only when it is drawn**, not on return to the app, so its number can be old (since 10.15).

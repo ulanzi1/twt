@@ -313,6 +313,8 @@ Dismissed (10): a send is meant to be dropped when the writer leaves mid-save; o
 
 Dismissed (11): no offline or reconnect reload is wired in this app, so the paused states cannot occur; M18 is for the press that cast the vote (seventh dated line); after a failed re-read the form is offered with true words and the next press settles it; after the end a non-voter reads M17 because the server answers 404; "Vote until" on a voted open poll is M15 as approved; more than 50 polls; several questions cannot be made; account changes unmount the screen; the older app's stored list, with no released app; dates were seen on the emulator; screen state across members.
 
+**Rebased** onto main `106c281e8` (7.16 landed, row 13-10 added) after the review, before the full run: 30 commits replayed, subjects in order; no migration, permission or decision number clashed. SHAs written above this line are from before it: the old tip is `a9e2d62c1`, on the local branch `backup/7-22-pre-rebase-2026-12-30`.
+
 ## Dev Notes
 
 ### The tables

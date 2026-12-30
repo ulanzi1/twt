@@ -5236,6 +5236,8 @@ So that a drive is not left "Closed" for good because a family stopped uploading
 
 > Added 2026-12-26 by Decision `2026-12-26-659` (row 7-16). Required before the first real drive (Row 81 (e)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-16-withdraw-a-statement-added-to-the-wrong-drive.md` (created and validated 2026-12-30; its build decisions are answered, `2026-12-30-729`).
 
+> ⭐ **2026-12-30 — Story 7.16 LANDED.** PR #444 LANDED on main by fast-forward, `b527b6ad2..ba93288ce`, 20 commits, `scripts/land.sh 444`; PR run `52712109981` 53/53 on attempt 3; `main`'s run `52719704396` 53/53 on attempt 2. Every failed attempt was the `test (rest)` job, on mobile screen tests of other stories; 7.16 changes no mobile file. Roster Row 81 (e) MET. ⚠ Not live: nothing is deployed.
+
 As a member of the Trust's staff who added a family's bank statement to the wrong Sahyog Drive,
 I want to take it back,
 So that it does not stand in for the right family's statement, or confirm a payment that family never received.

@@ -18189,3 +18189,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **A statement the system read counts as the one from after the close by its upload time, whatever days it covers** (`settlement-read.ts`, `poolsWithLateStatementRead`; a list is checked, a parsed file is not). An old file added after the close can let members be offered for rejection for days it does not hold. Older than 7.16; withdrawing a statement and adding the same file again is a new way to reach it. Owner: row `7-18`.
 - **A confirmation the matcher could not write still holds its number for the rest of that run** (`matcher-worker.ts`: the claim not acquired or failing, a failed append, `pool_settled`, `already_confirmed`), so another member with the same number, in the same drive or a later one, can be told `entry_already_claimed` with nothing confirmed. Older than 7.16, which leaves only its own withdrawn case silent; needs two members with one number. Owner: BigDev.
+
+## Seen at the landing of 7.16 (2026-12-30) — the mobile screen tests again
+
+- **Three of five attempts of `test (rest)` failed, a different set of tests each time** (PR run `52712109981` attempts 1 and 2, `main`'s run `52719704396` attempt 1; attempts 3 and 2 passed): `registration-draft-render.test.ts`, `field-worker-registrations-render.test.ts`, `field-worker-screens-render.test.ts`. 7.16 changes no mobile file; the same suite passed on the branch locally. Already seen at the landings of 6.39d and 6.41; it now costs reruns on most landings. Owner: NONE.

@@ -3632,11 +3632,11 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 - **Added:** a person who rings to hear why a request was refused reads back a code from their own phone. The Panel chose it and accepted its cost: *"A family whose number has changed hears only the short line, and so does one whose request has no claimant on record."*
 - **⛔ Asked of anyone to file, to ask for a review, or to hear where a review stands:** none of these needs a code (DL7, AC8). Before filing the operator asks for the date of death; it can be skipped, and it never holds up the filing.
 - **The app:** one more line is READ during a review (why the request was refused); ⛔ step, tap or question is added. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
+
 **Story 7.22 disposition (one row AMENDED, ⛔ new row, ⛔ row retired; `2026-12-27-674`, `2026-12-27-675`, `2026-12-30-730`; 2026-12-30, branch `story/7-22-polls-approved-by-a-trustee-with-results-members-see`):** friction for a member goes DOWN; voting stays optional, and nothing they hold depends on it.
 1. **The amended row** is Story 10.15's (answering a poll): a poll now asks ONE question, by one or more taps, ⛔ a questionnaire with written answers. That a vote cannot be changed is unchanged, and is said before voting.
 2. **More to read before voting:** one line under each choice saying what it would mean. That is the point of the poll (`-674` item 7), ⛔ a step.
 3. **More members are asked:** everyone who has joined, also while waiting, gets the one message when a poll opens (`-675`). ⛔ No second message at the decision (DL5 A).
 4. **After voting** the result, and later the decision, are read on the same screen; nothing has to be pressed for them. A lost answer to a vote ends on the result by itself.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
-
 **Story 13.10 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-30-733`; 2026-12-30, branch `story/13-10-mobile-screen-tests-stop-failing-at-random`):** ⛔ friction is added to or taken from anything a member, a family or a field worker does. Only test files under `apps/mobile/tests/unit` changed (how five render test files wait for the screen); ⛔ no app file, word or step changed. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.

@@ -6,18 +6,19 @@ baseline_commit: 106c281e8
 Status: ready-for-dev
 
 <!-- v1.0 - 2026-12-30 by bmad-create-story. Worktree `.claude/worktrees/6-43-family-says-why`, branch `story/6-43-family-says-why-it-appeals-and-can-send-a-paper`
-(its upstream is origin/main: push with an explicit refspec), on `main` = `106c281e8` (7.16 and row 13-10 have landed). Read from the code; NO tests were run. DL1-DL22 are APPROVED (`2026-12-30-734`, `-735`).
+(its upstream is origin/main: push with an explicit refspec), on `main` = `106c281e8` (7.16 and row 13-10 have landed). Read from the code; NO tests were run. DL1-DL23 are APPROVED (`2026-12-30-734`, `-735`).
 v1.1 - 2026-12-30 by bmad-create-story validate: one pass, reading only.
 v1.2 - 2026-12-30: BigDev changed DL6, DL10, DL16 and DL18. 
 v1.3 - 2026-12-30: everything approved, the Hindi read (`-734`); the Panel note WRITTEN, ⛔ sent; the staff email is row `6-47`. Task 0.2 to 0.4 are done.
 v1.4 - 2026-12-30: DL22 added (`-735`): whoever decides anew sees the earlier refusal and what the review decided. 
 v1.5 - 2026-12-30: DL22 widened: the next voter also reads a Panel member's written reasons and proof note; S28 approved (`-735`, dated line).
+v1.6 - 2026-12-30: DL23, the pages say whether an inspector has visited (`-735`, dated line 2); Q6 added to the Panel note.
 
 NUMBERS (read 2026-12-30 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: `-734` and `-735` are this story's. `main` ends at `-733`; 7.22 holds `-730`, 13.9a `-732`.
   - Migrations: `main` ends at `0271`; `0272` is on the 7.22 branch. This story needs ONE: `0273`, with a `_journal.json` `when` later than 0272's.
   - Permission keys: none added. DLT templates: none.
-  - Ledger: this file's creation is `2026-12-30ae`, its validation `2026-12-30af`, BigDev's changes `2026-12-30aj`, the approval and the note `2026-12-30ak`, DL22 `2026-12-30am`, `2026-12-30an`.
+  - Ledger: this file's creation is `2026-12-30ae`, its validation `2026-12-30af`, BigDev's changes `2026-12-30aj`, the approval and the note `2026-12-30ak`, DL22 `2026-12-30am`, `2026-12-30an`, DL23 `2026-12-30ao`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key,
 never by line number. Line numbers into code rot too: re-locate by function name. -->
@@ -111,6 +112,7 @@ In the family's words: *"If I ask for a review I may say why and send a paper, b
 - **F19** The Trust holds ⛔ claimant's PAN or Aadhaar digits. They come with row `6-22e`, which counsel gates; the question about checking a caller with them was sent on 2026-12-30 and is not answered (`-698`; `deferred-work.md` `6.41-D1`).
 - **F20** ⚠ **After a won review the refusal cannot be read.** `readRefusalUnderAppeal` answers `null` once the claim is ⛔ refused any more, and it reads LIVE rows only, while the next vote (`retireVoteAfterReversal`) and `undoFinalApproval` supersede them. The review's own steps (`listAppealDecisions`) can still be read.
 - **F21** `pariwar_admin` holds `cycle.freeze`, `claim.r9_vote` and the two later appeal keys, so a later voter can already open the appeal page, by claim number; nothing sends them there. `trustee_panel` holds ⛔ appeal key. An appeal a trustee decided shows S33 and nothing else (6.16a DL15).
+- **F22** A claim can be refused with ⛔ visit: every approval waits for a complete one, *"a refusal still never waits for it"* (`2026-10-06-285`, Trustee-ratified). A visit cannot be written while a review is open (`CLAIM_REVIEW_WINDOW_STATES`), and the appeal page says nothing about one. "Visited" is defined once, inside `groundInspectionApprovalState`: a completed own visit that is ⛔ a `certificate_check`, or one inherited from a refused claim.
 
 ## Who may read (the one definition; AC4 to AC7)
 
@@ -162,6 +164,7 @@ Compare ids with `isSameActorId`. The same function answers who may take a paper
 | DL20 | **The boxes go when a trustee sends the membership check back,** though the app then still says a reviewer is looking (`being_reviewed_again`) | The review itself is finished then, and the claim waits for a new check. Cost: that family is told somebody is looking, and can add nothing; it can only call |
 | DL21 | **A reader with a pending ground visit of their own reads what the family sent** | The rule that hides staff notes from them is about neighbours' answers. Cost: they may read the family's side before their visit, where they would hear it anyway |
 | DL22 | ⭐ **Whoever decides anew sees both sides:** the earlier refusal (who, when, why, the note) and each step the review decided. The final-vote card and the R9 case say so and lead to the appeal page; the lapse page shows the refusal. For a review a Panel member decided, the next voter sees the refusal and the whole answer: what, by whom, when, the reason chosen, the written reasons, the note of the proof seen, and whether the family was asked | BigDev, 2026-12-30 (`-735`): *"new reviewers should be able to listen both party"*. Then: *"we need everything including staff note"*. Cost: the earlier "no" may influence the vote; a Panel member's reasons can hold private things, and more staff read them |
+| DL23 | ⭐ **The appeal page and the lapse page say whether an inspector has visited, and when** (S29, S30) | BigDev, 2026-12-30 (`-735`). A final no can come with ⛔ visit (F22), and nobody deciding would know. Cost: small. Whether a visit may or must come first is the Panel's (Q6 of the note) |
 
 ### Staff sentences, APPROVED word for word (`-734` item 13; English)
 
@@ -195,12 +198,16 @@ Compare ids with `isSameActorId`. The same function answers who may take a paper
 | S26 | helpline, no code can be sent | No code can be sent for this request, so nothing can be written down by phone. **Then, app can open the claim:** The family can write in the app, on the phone where the request was made. **Else:** This request was not made in the app, so the family cannot write there either. |
 | S27 | helpline, wrong code | That code is not right. Nothing was saved, and the words are still here. |
 | S28 | final-vote card, R9 case (approved, `-735`) | This claim was refused before, and a review changed that. / See the refusal and the review |
+| S29 | appeal page, lapse page | An inspector visited on {date}. |
+| S30 | the same, ⛔ visit | No inspector has visited. |
 
 S15 and S22 with nobody to name: their first sentence, then S16.
 
 ## Questions for the Panel (none blocks the build)
 
-Put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md` (WRITTEN 2026-12-30, ⛔ sent). An answer is read against that file, ⛔ against the drafts below.
+⚠ The note also asks **Q6**: no inspector has visited and the review may end in a final no; may, or must, a visit come first? (We suggest: the people who decide may ask for one.) Built meanwhile: as today. A or B is a row of its own, ⛔ this story.
+
+PQ1 to PQ5 are put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what-a-family-says-and-sends.md` (WRITTEN 2026-12-30, ⛔ sent). An answer is read against that file, ⛔ against the drafts below.
 
 **PQ1 — the person who first refused is later one of those who decide or vote. Do they read what the family sent?**
 **§0:** who reads what a family gives is the Panel's. `-699` item 5 gives them both answers: the option lets those who decide and vote read; its cost line says the first refuser does not.
@@ -277,6 +284,8 @@ Put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what
 
 16. **Both sides (DL22).** After a won review the final-vote card and the R9 case show S28, and its link opens the appeal page in a new tab, so nothing typed on the vote is lost. There, for each way a claim is refused (the District Admin, an escalation, the final vote, R9, the Super Admin), the page shows the refusal THE REVIEW WAS ABOUT with its reason and note, and the review's steps: before the next vote, after it, and after an undone approval. A claim refused again shows the newest refusal, as today. A review a Panel member decided: S33, the refusal, and the whole answer (DL22), and only for somebody who may vote on the claim now; anybody else sees S33 alone. The lapse page shows the refusal to the Panel member who may decide. A reader with a pending ground visit sees ⛔ note. ⛔ Any of it on a claim that never had a review.
 
+17. **The visit (DL23).** On every appeal that shows its refusal, and on the lapse page, S29 with the date of the newest completed visit, or S30. A certificate check alone, a visit only arranged, refused or replaced, is ⛔ a visit. A visit inherited from a refused claim counts, with its own date. ⛔ A finding, a name or an address. If it cannot be read, the page says neither, and the rest of the case still opens.
+
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Before any code** (all ACs)
@@ -301,6 +310,7 @@ Put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what
   - [ ] 2.5 `removeAppealPaper` (one way) and `recordAppealPaperObjectDeleted`.
   - [ ] 2.6 `familyUnread(sent, seen)`, pure: `seen` is `{ statements, openedPaperIds } | null`. Unread when the number of texts differs, or a paper that is ⛔ removed is not among the opened ids. `decideAppealStage3` (`upheld`) and `decideLapseException` (`refused`, on the open appeal) take `familySeen` and, **under their existing locks**, ask it when the actor's access is `readable`; else ⛔ checked. Run it after the replay check in the lapse writer.
   - [ ] 2.7 `readRefusalReviewed(db, pariwarId, claimCaseId)` beside `readRefusalUnderAppeal` (AC16; F20): the same walk (`standingDenialEventSql`, given an upper bound) up to `claim_appeals.denial_event_version`, and the row it wrote, superseded or not: the newest `denied` one of that phase decided before `claim_appeals.created_at`; for R9, the session that ended `denied` and each member's last vote. ⛔ Change what `readRefusalUnderAppeal` answers for a claim that is refused now. The page asks the old one first, and this one when it answers `null` and a review exists.
+  - [ ] 2.8 `readLastVisit(db, …)` ⇒ `{ visited, at }`. Take "visited" out of `groundInspectionApprovalState` into one exported pure function that both use, and add `completed_at` (own, or the inherited source's) to its one read; ⛔ a second definition. ⚠ Read that file's import rules first.
 - [ ] **Task 3 — API** (AC2 to AC13)
   - [ ] 3.1 Contracts in `packages/contracts/src/claims/appeal-family.ts`, `.strict()`; limits exported from there. `MemberAppealStatusResponse` gains `family`: `null` unless the review is open, else `{ may_send_words, may_send_paper, last_sent_at, papers_removed }`. `last_sent_at` counts only what came from the app. The stage 3 and lapse decision requests gain an OPTIONAL `family_seen: { statements, opened_paper_ids }` (at most 20 ids); absent reads as "opened nothing", so today's requests and tests stand. `AdminAppealCaseResponse.viewer` gains `may_see_paper_form`: holds `claim.appeal_review` at the district, and the review is open.
   - [ ] 3.2 Routes, in `claims.appeal.routes.ts` with plain string paths:
@@ -316,7 +326,7 @@ Put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what
   - [ ] 3.4 One shared `readClaimPaperFile(request, refused)` for the file checks (type, size, empty, real bytes, strip), so the member's and the District Admin's uploads are one path. A photo `stripPhotoMetadata` refuses ⇒ 415 `appeal.paper_not_readable`.
   - [ ] 3.5 Audit types (closed list in `audit-sink.ts`, and `audit-log-sink.test.ts`): `member_claim.appeal_words_added`, `member_claim.appeal_paper_added`, `helpline_claim.appeal_words_added` (the code itself uses 6.41's `helpline_claim.caller_code_*`), `admin_appeal.family_paper_taken_in`, `admin_appeal.paper_receivers_read`, `admin_appeal.family_read`, `admin_appeal.family_paper_read`, `admin_appeal.family_paper_removed`, `member_claim.appeal_family_rejected`, `admin_appeal.family_rejected`. Locator `claim:<id>` (over 128 characters it is dropped in silence).
   - [ ] 3.6 `claim-adjudication-human-actor-invariant/check.ts`: the new admin routes match the 6.16 entry's first substring; raise its `expectedMethods` by 3 `get` and 4 `post`.
-  - [ ] 3.8 `caseFacts` uses 2.7. For a review a trustee decided, `getCase` gives a reader who may vote now (the access table's last two rows, ⛔ its refuser rule) the refusal and `trustee_answer` (the `decisions` entry of `LapseExceptionCaseResponse`, reused whole: decision, reason code, reasons, proof, family contact, name, date) from `claim_lapse_exceptions`, decrypted with `decryptLapseExceptionText`; every note, the reasons and the proof included, goes through `readClaimsHiddenFromReader`. `LapseExceptionCaseResponse` gains `refusal`, the same shape, with the same withholding, for `may_decide` only. The existing `case_read` audit lines cover both.
+  - [ ] 3.8 `caseFacts` uses 2.7, and `AppealCaseFacts` and `LapseExceptionCaseResponse` gain `inspector_visit: { visited, at } | null` (`null`: could not be read), under a savepoint. For a review a trustee decided, `getCase` gives a reader who may vote now (the access table's last two rows, ⛔ its refuser rule) the refusal and `trustee_answer` (the `decisions` entry of `LapseExceptionCaseResponse`, reused whole: decision, reason code, reasons, proof, family contact, name, date) from `claim_lapse_exceptions`, decrypted with `decryptLapseExceptionText`; every note, the reasons and the proof included, goes through `readClaimsHiddenFromReader`. `LapseExceptionCaseResponse` gains `refusal`, the same shape, with the same withholding, for `may_decide` only. The existing `case_read` audit lines cover both.
 - [ ] **Task 4 — The app** (AC1, AC2, AC12)
   - [ ] 4.1 `AppealFamilySection.tsx`, drawn by `AppealStatusSection` between the stage line and the helpline button, only where `family` is not null.
   - [ ] 4.2 Take the picker half out of `use-death-certificate-upload.ts` into `use-paper-picker.ts` (camera, file, permission, a picker that throws) and use it in both; the certificate screens behave as before.
@@ -343,6 +353,7 @@ Put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what
 - **Domain, live database, through the real writers** (⛔ legs that only append events): refuse at the district, on an escalation, at the final vote, in R9; ask for a review; at each step read as each person of AC4 and AC5; win it; read as the voter and as an R9 member; vote; read again (AC7); undo the approval; read again. An R9 member who changed a no to a yes before the refusal reads; a no in a cancelled session does not bar. The District Admin who approved a claim refused at the final vote takes a paper in; the one who refused cannot. A lapse appeal: the trustee reads, a District Admin does not; after a spent appeal the trustee does not (DL16).
 - **Races:** adding against the last decision, both ways round; adding against a closure that holds only the claim row; two adds at the limit; a paper that arrives between opening and a final no (AC11). Take each lock in the test's own second connection, ⛔ sleep.
 - **Both sides (AC16), live, through the real writers:** each of the five ways to refuse → review → won → read → vote → read → undo → read; refused again; an R9 vote changed before the refusal; a review a trustee allowed and one sent back, as the next voter, as another Pariwar Admin once the vote is over, and as a District Admin: the reasons and the proof note only for the next voter. A pending ground visit hides the notes. 6.16a's own tests for a claim refused now pass unedited.
+- **The visit (AC17):** none; one arranged; a certificate check alone; a full one; two; one inherited; a read that fails. The approval gate's own tests pass unedited.
 - **RLS and guards:** as `claim-nominee-investigation-succession-policy-regression.spec.ts`, as the application role: another Pariwar; every column that must not change; removal twice; DELETE; TRUNCATE.
 - **API, live, over HTTP:** AC6 by comparing whole bodies with nothing and with ten sent, for a refuser, and the mark's date for everybody else; the helpline's words with a right, a wrong, a spent and another purpose's code, no claimant, a claimant found or not cleared, a refusal on suspicion, and a save repeated; each role against each route; replay after a lost answer, also when the review ended or the limit was reached meanwhile; a PDF renamed `.jpg`; a JPEG with a location (stored bytes checked); storage that fails before, and a commit that fails after, the `put`; removal with a delete that fails, then again; ⛔ the words or the key in captured logs and audit lines. `authz.denied`: one line for somebody with none of the keys, none for a holder. Receivers: a claim filed by phone only, one the app joined, a Super Admin, a district with one District Admin who refused. The member limit counts per account, ⛔ per address.
 - **App:** the boxes at each step and ⛔ before, after, or when only being reviewed again; the text stays after a failure; one announcement; a second press; an offline press; an upload that runs out of time and was saved, and one that was not; Hindi at font 1.0 and 2.0 on the emulator. The certificate screens' tests pass unedited.
@@ -355,6 +366,7 @@ Put to the Panel as Q1 to Q5 of `trustee-panel-routing-note-2026-12-30-6-43-what
 ### Do not
 - put words in `InitiateAppealRequest`, an event payload, `claim_appeals` or `claim_documents`;
 - use a permission key alone, or `isOriginalDecider`, as the reading rule after step 1, or `isOriginalDecider` to choose who takes a paper in (F4, F6);
+- let a visit be arranged during a review, or make a refusal wait for one: Q6 of the note, against `-285`;
 - bar anybody from deciding steps 2 or 3, or from voting: that is counsel's question. PQ1 is about reading only;
 - say or hint, to a person who REFUSED the claim, that something was sent;
 - put a PAN or Aadhaar box on the helpline page (DL6: it comes with `6-22e`);
@@ -405,7 +417,7 @@ No library is added or upgraded, so no version research was needed.
 | # | What | Suggested |
 |---|---|---|
 | 1 | Counsel's answer on how long words and papers are kept, and who deletes them | The dated line on Row 80 (d); before the first family sends one in production |
-| 2 | PQ1 to PQ5 answered, and the code follows | The same line |
+| 2 | Q1 to Q6 of the note answered, and the code follows (Q6 A or B: a row of its own) | The same line |
 | 2a | DLT templates 31 and 32 registered; until then the helpline can write nothing down | Already on roster Row 60 |
 | 3 | Real file storage for claim papers must exist in production | Already needed by death certificates; ⛔ a new item |
 
@@ -446,3 +458,4 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting and files in `a
 | 2026-12-30 | 1.3 | DL1–DL21, S1–S27 and the family's labels APPROVED (`-734`), the Hindi read; the Panel note WRITTEN, ⛔ sent; the staff email is row `6-47`; on `main` `106c281e8`. Task 0.1 and 0.5 (the counsel question) are still to do |
 | 2026-12-30 | 1.4 | DL22, AC16, S28 (`-735`): whoever decides anew sees the earlier refusal and what the review decided. After a won review the refusal could not be read at all (F20), so it needs its own read |
 | 2026-12-30 | 1.5 | DL22 widened by BigDev: the next voter also sees a Panel member's written reasons, the proof note and whether the family was asked. The pending ground visit rule stays (`-310` CF2, Trustee-ratified). S28 approved |
+| 2026-12-30 | 1.6 | DL23, AC17, S29, S30: the appeal and lapse pages say whether an inspector has visited (`-735`, dated line 2). Q6 added to the Panel note (⛔ sent): a visit before a final no |

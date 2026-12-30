@@ -33,13 +33,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 
 /**
- * Every path Story 10.15 adds. ⚠ If a later story adds a survey surface, ADD IT HERE — the gate
+ * Every path Story 10.15 adds, and Story 7.22's. ⚠ If a later story adds a survey surface, ADD IT HERE — the gate
  * cannot see what it is not pointed at.
  */
 const SCAN_PATHS: readonly string[] = [
   'packages/domain/src/surveys',
   'packages/domain/src/schema/surveys.ts',
   'packages/domain/migrations/0109_survey-poll.sql',
+  // Story 7.22 — a trustee approves a poll and two trustees decide after it. The words around a DECISION are where "the poll decided" would creep in.
+  'packages/domain/migrations/0272_polls-approved-by-a-trustee.sql',
+  'packages/domain/src/schema/survey_decisions.ts',
+  'packages/domain/src/policies/survey-decisions-rls.ts',
   'packages/contracts/src/surveys',
   'apps/api/src/modules/surveys',
   'apps/admin/src/modules/surveys',
@@ -72,6 +76,8 @@ const SCAN_PATHS: readonly string[] = [
   'apps/api/src/server.ts',
   'apps/jobs/src/boot.ts',
   'apps/admin/src/router.tsx',
+  // Story 7.22 — the lines on every page and the menu link.
+  'apps/admin/src/routes/RootLayout.tsx',
 ];
 
 const SCANNABLE = /\.(ts|tsx|sql|json)$/;

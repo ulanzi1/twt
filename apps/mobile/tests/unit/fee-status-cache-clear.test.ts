@@ -73,6 +73,7 @@ import { inviteSmsKey } from '../../lib/invite-sms-cap'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
+import { pollKey, pollsListKey } from '../../components/polls/polls-cache'
 import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 import { queryClient } from '../../lib/query-client'
 import { SessionProvider, useSession } from '../../lib/session-context'
@@ -108,6 +109,10 @@ function seedMemberA(): void {
   // Story 13.9 (AC17) — a registration a field worker started for A, and A's failed answer to it (in memory only).
   queryClient.setQueryData(memberRegistrationDraftKey('p-a', A), { status: 'accepted', workerName: 'W', contents: { personName: 'Member A' } })
   queryClient.getMutationCache().build(queryClient, { ...MEMBER_REGISTRATION_DRAFT_MUTATION_OPTIONS, gcTime: Infinity })
+  // Story 7.22 — what A may see of a poll: B, who has not voted, must see no number. The last one is as an older app version stored it.
+  queryClient.setQueryData(pollsListKey('p-a', A), { pages: [], pageParams: [] })
+  queryClient.setQueryData(pollKey('p-a', A, 's-1'), { view: 'voted', result: { votes: 3 } })
+  queryClient.setQueryData(['polls', 'list', 'p-a'], { pages: [], pageParams: [] })
   queryClient.setQueryData(CONTROL_KEY, { events: [] })
   // Story 13.7 review round 2 (CR2-P6 (e); AC4) — A's SMS count for today, on the phone: an account change must LEAVE it (a clear would reset the cap).
   mock.store.set(inviteSmsKey(A), SMS_COUNT)
@@ -140,6 +145,8 @@ function expectBothGone(label: string): void {
   // Story 13.9 (AC17) — so are the started registration and the act on it.
   expect(queryClient.getQueryCache().findAll({ queryKey: ['registration-draft'] }), `${label}: the started registration is gone`).toHaveLength(0)
   expect(queryClient.getMutationCache().findAll({ mutationKey: ['registration-draft'] }), `${label}: the act on it is gone`).toHaveLength(0)
+  // Story 7.22 — A's polls are gone, the old version's too.
+  expect(queryClient.getQueryCache().findAll({ queryKey: ['polls'] }), `${label}: the polls are gone`).toHaveLength(0)
   // Story 13.7 review round 2 (CR2-P6 (e); AC4) — today's SMS count is ⛔ cleared: a date and a number, kept per account.
   expect(mock.store.get(inviteSmsKey(A)), `${label}: the SMS count stays`).toBe(SMS_COUNT)
   // The clear is SCOPED: an unrelated member read is untouched (⛔ a `queryClient.clear()`).

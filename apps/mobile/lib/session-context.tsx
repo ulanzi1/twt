@@ -58,6 +58,8 @@ import { clearHomeSectionsCache } from '../components/offer-shelf/home-sections-
 import { clearFeeCardsCache } from '../components/fee/fee-cards-cache'
 // Story 13.7 — the member's invite link and full name (in memory only; cleared on every account change).
 import { clearInviteLinkCache } from '../components/invite/invite-link-cache'
+// Story 7.22 — the member's polls: what they may see depends on whether THEY voted (in memory only; cleared on every account change).
+import { clearPollsCache } from '../components/polls/polls-cache'
 import { clearAnswerKeys } from '../components/workplace/suggestion-answer-key-cache'
 import { clearSavedNames } from './known-people-saved-names'
 // Story 3.15b code review P1 — the per-text announcement counter keys on the announced STRING, which can hold another member's name.
@@ -152,6 +154,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearHomeSectionsCache(queryClient)
       clearFeeCardsCache(queryClient)
       clearInviteLinkCache(queryClient)
+      clearPollsCache(queryClient)
       clearRegistrationDraftCache(queryClient)
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
@@ -186,6 +189,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearHomeSectionsCache(queryClient)
       clearFeeCardsCache(queryClient)
       clearInviteLinkCache(queryClient)
+      clearPollsCache(queryClient)
       clearRegistrationDraftCache(queryClient)
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
@@ -219,6 +223,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearHomeSectionsCache(queryClient)
     clearFeeCardsCache(queryClient)
     clearInviteLinkCache(queryClient)
+    clearPollsCache(queryClient)
     clearRegistrationDraftCache(queryClient)
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()
@@ -257,6 +262,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearHomeSectionsCache(queryClient)
     clearFeeCardsCache(queryClient)
     clearInviteLinkCache(queryClient)
+    clearPollsCache(queryClient)
     clearRegistrationDraftCache(queryClient)
     clearSavedNames()
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).

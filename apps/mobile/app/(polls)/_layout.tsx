@@ -1,7 +1,7 @@
 // The (polls) route GROUP — the member survey/poll surface (Story 10.15, Task 9).
 //
 // A plain Stack (headers hidden, like the sibling member groups); the screens render their own
-// chrome. `index` is the list of open polls, `[surveyId]` the answer screen. Bilingual via the
+// chrome. `index` is the list, `[surveyId]` one poll: the vote, then the result and the decision (Story 7.22). Bilingual via the
 // `polls` i18n namespace.
 //
 // ⚠ DECLARED SUBSTITUTION (Escalation 3): `architecture.md:4234` names

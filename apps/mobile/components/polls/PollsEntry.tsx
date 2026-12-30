@@ -8,25 +8,20 @@
 // noise on a screen whose whole design is a quiet noticeboard, and it would train members to ignore
 // the one place a real question appears.
 //
-// [Review][Patch] — code review of 10-15-survey-poll (2026-08-17): corrected — this used to describe
-// the count as "including answered" unconditionally, which the code never did.
-// The count shown is the UNANSWERED count when any remain (what the member still owes an answer to);
-// once nothing is left unanswered it falls back to the total OPEN, IN-AUDIENCE count instead of
-// vanishing to zero — consistent with the list itself never hiding an answered poll (a member who
-// answered must still see that the question was asked, not a badge that reads as "nothing happened").
+// The number is how many OPEN polls this member has not voted in, and there is none when there are none (Story 7.22). It used to fall back to the total, which
+// would now only grow: ended, decided and stopped polls stay in the list.
 
 import { useRouter } from 'expo-router'
 import { Button, Text, XStack, YStack } from 'tamagui'
 
-import { useSession } from '../../lib/session-context'
 import { usePollT } from '../../lib/poll-i18n'
+import { pollsToVote } from './copy'
 import { flattenPolls, usePollsQuery } from './usePollQueries'
 
 export function PollsEntry(): React.ReactElement | null {
   const t = usePollT()
   const router = useRouter()
-  const { session } = useSession()
-  const { data } = usePollsQuery(session?.pariwarId)
+  const { data } = usePollsQuery()
 
   const polls = flattenPolls(data)
   // Nothing to answer and nothing answered → render nothing at all (see the header). ⚠ A fetch
@@ -37,14 +32,15 @@ export function PollsEntry(): React.ReactElement | null {
   // indefinitely is a real but separately-scoped product question, not patched here.
   if (polls.length === 0) return null
 
-  const unanswered = polls.filter((p) => !p.answered).length
+  // ⚠ The open ones come first, so the first page has them.
+  const toVote = pollsToVote(polls)
 
   return (
     <Button
       unstyled
       onPress={() => router.push('/(polls)')}
       accessibilityRole="button"
-      accessibilityLabel={t('title')}
+      accessibilityLabel={toVote === null ? t('title') : `${t('title')}: ${String(toVote)}`}
       px={16}
       py={12}
     >
@@ -53,9 +49,11 @@ export function PollsEntry(): React.ReactElement | null {
           <Text fontFamily="$body" fontSize="$4" fontWeight="500" color="$color">
             {t('title')}
           </Text>
-          <Text fontFamily="$tabular" fontSize="$3" color="$colorPress">
-            {unanswered > 0 ? unanswered : polls.length}
-          </Text>
+          {toVote !== null && (
+            <Text fontFamily="$tabular" fontSize="$3" color="$colorPress">
+              {toVote}
+            </Text>
+          )}
         </XStack>
         {/* ⭐ LBD-1 reaches the member here too, at the first place they see polls exist. */}
         <Text fontFamily="$body" fontSize="$2" color="$colorPress">

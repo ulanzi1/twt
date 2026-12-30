@@ -77,3 +77,6 @@ Two mitigations:
 That is **a Trustee Panel routing note and a Deed question** (Cl. 19 quorum, Cl. 20 Board powers,
 Niyamavali §8.7) — not a rename here, and not a relaxation of this gate. It arrives with its live
 requirement attached (Story 10.15, Escalation 2).
+
+**2026-12-30 (Story 7.22):** Escalation 2 was answered by `2026-12-27-674`; a poll still decides nothing. Two trustees decide after it ends, and their
+decision changes nothing by itself either. This gate stays as it is, and now also reads Story 7.22's files.

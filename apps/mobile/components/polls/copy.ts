@@ -9,7 +9,9 @@
 // content carried on the row, NOT an i18n catalog key (only the surrounding chrome is). So language
 // selection happens here rather than in `packages/i18n`, exactly as it does for banners.
 
-import type { SurveyAnswer, SurveyQuestion } from '@twt/contracts'
+import type { MemberPollView, MemberSurveyResponse, SurveyAnswer, SurveyQuestion, SurveyQuestionOption } from '@twt/contracts'
+
+import { ApiError } from '@twt/api-client'
 
 /** The four authored copy fields, as they arrive on the member DTO. */
 export interface SurveyCopyFields {
@@ -29,8 +31,8 @@ function orFallback(primary: string | null | undefined, fallback: string | null 
  * HINDI-FIRST selection (AC6). Under the app's default `hi` locale the Hindi variant wins; under
  * `en` the English one does.
  *
- * Either way it FALLS BACK to the other language rather than rendering a blank. Publishing requires
- * all four fields (a domain 422 otherwise), so a gap can only mean partial or legacy data — and
+ * Either way it FALLS BACK to the other language rather than rendering a blank. A poll is sent for
+ * approval only with all four fields, so a gap can only mean partial or legacy data — and
  * showing a member the question in the "wrong" language is strictly better than showing them a blank
  * line where a question should be. A missing field on BOTH sides yields `''`.
  */
@@ -64,20 +66,124 @@ export function selectOptionText(
   )
 }
 
+/** One sentence in the member's language — the same rule, the same fallback. */
+const selectPair = (pair: { text: string; text_hi: string }, locale: string): string =>
+  selectOptionText({ option_text: pair.text, option_text_hi: pair.text_hi }, locale)
+
+/** What one choice would mean, or `''` (Story 7.22). */
+export const selectMeaning = (option: SurveyQuestionOption, locale: string): string =>
+  selectOptionText({ option_text: option.meaning ?? '', option_text_hi: option.meaning_hi ?? '' }, locale)
+
+// ── What a member sees (Story 7.22). ⛔ The SERVER says what that is (`view`); here it only becomes words. ──────────────
+
+/** The words beside a poll in the list. `null`: a stopped poll says it all in its title and its line. */
+export function badgeKey(view: MemberPollView): string | null {
+  switch (view) {
+    case 'to_vote':
+      return 'open_survey'
+    case 'voted':
+      return 'answered_badge'
+    case 'ended':
+      return 'ended_badge'
+    case 'decided_voted':
+    case 'decided':
+      return 'decided_badge'
+    case 'stopped':
+      return null
+  }
+}
+
+/** Is the last date to vote worth showing? Only while the poll is open. */
+export const isOpenView = (view: MemberPollView): boolean => view === 'to_vote' || view === 'voted'
+
+/** The number at the way in: open polls this member has not voted in. `null` when there are none: ⛔ no number then, ⛔ not the total, which only grows. */
+export function pollsToVote(polls: readonly { view: MemberPollView }[]): number | null {
+  const n = polls.filter((p) => p.view === 'to_vote').length
+  return n === 0 ? null : n
+}
+
+/** An instant as members read it: India's date and time, in Latin digits. ⚠ With the time: a poll that ends at 10:00 has not ended at midnight. */
+export function formatPollInstant(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale === 'en' ? 'en-IN' : 'hi-IN-u-nu-latn', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
+  })
+}
+
+/** What the screen of one poll shows. `result_missing`: the vote is in, and what it leads to could not be loaded. */
+export type PollScreen = 'loading' | 'error' | 'gone' | 'result_missing' | 'vote' | 'result' | 'stopped'
+
+export function pollScreen(q: { data: { view: MemberPollView } | undefined; error: unknown; isFetching: boolean; voted: boolean }): PollScreen {
+  // The poll is not there for this member (any more): said also over what was loaded before.
+  if (q.error instanceof ApiError && q.error.status === 404) return 'gone'
+  // ⚠ After their vote, a poll that still says "vote" is OLD: ⛔ never the form again.
+  if (q.voted && (q.data === undefined || q.data.view === 'to_vote')) return q.isFetching ? 'loading' : 'result_missing'
+  if (q.data === undefined) return q.error ? 'error' : 'loading'
+  if (q.data.view === 'to_vote') return 'vote'
+  return q.data.view === 'stopped' ? 'stopped' : 'result'
+}
+
+/**
+ * The words after a vote that was not taken (M14). ⚠ Asked only after the poll was loaded again and does NOT say that this member voted: any 409 can follow a
+ * vote that WAS saved (AC 15).
+ */
+export function voteErrorKey(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'survey.already_responded') return 'already_answered'
+  if (error instanceof ApiError && error.code === 'survey.invalid_state') return 'closed_now'
+  return 'submit_error'
+}
+
+/** Does this failure say that the poll on screen is old? Any conflict, and a poll that is gone. */
+export const isPollStale = (error: unknown): boolean => error instanceof ApiError && (error.status === 409 || error.status === 404)
+
+/** One choice of the result, for the eye and for a screen reader: ⛔ the bar beside it is decoration. */
+export interface ResultLine {
+  readonly optionId: string
+  readonly choice: string
+  readonly meaning: string
+  readonly percent: number
+}
+export function resultLines(poll: Pick<MemberSurveyResponse, 'questions' | 'result'>, locale: string): ResultLine[] {
+  const shares = new Map((poll.result?.choices ?? []).map((c) => [c.option_id, c.share_pct]))
+  return (poll.questions[0]?.options ?? []).map((o) => ({
+    optionId: o.option_id,
+    choice: selectOptionText(o, locale),
+    meaning: selectMeaning(o, locale),
+    percent: shares.get(o.option_id) ?? 0,
+  }))
+}
+
+/** What the trustees decided, in the member's language: the choices in the poll's own order, or their sentence; with the reason when there is one. */
+export function decisionLines(
+  poll: Pick<MemberSurveyResponse, 'questions' | 'decision'>,
+  locale: string,
+): { headingKey: string; lines: string[]; reason: string | null } | null {
+  const d = poll.decision
+  if (d === null) return null
+  return {
+    headingKey: d.heading === 'most_votes' ? 'decision_most_votes' : 'decision_plain',
+    lines:
+      d.other !== null
+        ? [selectPair(d.other, locale)]
+        : (poll.questions[0]?.options ?? []).filter((o) => d.option_ids?.includes(o.option_id)).map((o) => selectOptionText(o, locale)),
+    reason: d.reason === null ? null : selectPair(d.reason, locale),
+  }
+}
+
 /**
  * The in-progress answer draft, keyed by `question_id`.
  *
  * ⚠ Held in component state only — deliberately NOT persisted to MMKV. A survey answer is a
  * one-shot, final submission (LBD-6); persisting a half-finished draft would invite a member to
- * return to it days later and submit against a survey that has since closed, and would put
- * member-authored free text (PII tier 3) into device storage for no requirement.
+ * return to it days later and vote in a poll that has since ended, and would leave their choice
+ * on a shared phone.
  */
 export interface AnswerDraft {
-  [questionId: string]: { selected: string[] } | { text: string }
-}
-
-function isTextDraft(entry: AnswerDraft[string] | undefined): entry is { text: string } {
-  return entry !== undefined && 'text' in entry
+  [questionId: string]: { selected: string[] }
 }
 
 /**
@@ -87,9 +193,7 @@ function isTextDraft(entry: AnswerDraft[string] | undefined): entry is { text: s
  * toggles it in and out. PURE — returns a new draft.
  */
 export function toggleOption(draft: AnswerDraft, question: SurveyQuestion, optionId: string): AnswerDraft {
-  if (question.type === 'free_text') return draft
-  const entry = draft[question.question_id]
-  const current = entry && 'selected' in entry ? entry.selected : []
+  const current = draft[question.question_id]?.selected ?? []
   if (question.type === 'single_choice') {
     // Tapping the SAME option again clears it — a member who tapped by mistake must be able to undo
     // without submitting a choice they did not mean.
@@ -98,11 +202,6 @@ export function toggleOption(draft: AnswerDraft, question: SurveyQuestion, optio
   }
   const next = current.includes(optionId) ? current.filter((id) => id !== optionId) : [...current, optionId]
   return { ...draft, [question.question_id]: { selected: next } }
-}
-
-/** Set the free-text answer for a question. PURE. */
-export function setText(draft: AnswerDraft, questionId: string, text: string): AnswerDraft {
-  return { ...draft, [questionId]: { text } }
 }
 
 /**
@@ -115,14 +214,7 @@ export function setText(draft: AnswerDraft, questionId: string, text: string): A
  * server check is still the authority; this is an affordance, not a substitute.
  */
 export function unansweredQuestionIds(questions: readonly SurveyQuestion[], draft: AnswerDraft): string[] {
-  return questions
-    .filter((q) => {
-      const entry = draft[q.question_id]
-      if (entry === undefined) return true
-      if (q.type === 'free_text') return !isTextDraft(entry) || entry.text.trim() === ''
-      return !('selected' in entry) || entry.selected.length === 0
-    })
-    .map((q) => q.question_id)
+  return questions.filter((q) => (draft[q.question_id]?.selected.length ?? 0) === 0).map((q) => q.question_id)
 }
 
 /** Is the draft complete enough to submit? */
@@ -130,42 +222,17 @@ export function canSubmit(questions: readonly SurveyQuestion[], draft: AnswerDra
   return questions.length > 0 && unansweredQuestionIds(questions, draft).length === 0
 }
 
-/**
- * Project the draft into the wire `answers` array.
- *
- * ⭐ The payload field is chosen by the QUESTION'S TYPE, not by which draft shape happens to be
- * present — the same rule the server's `validateAnswers` applies. A mismatch here would be a 422
- * naming a question the member did answer, which is the most confusing error this surface could
- * produce. Free text is trimmed; a choice question's key is omitted entirely rather than sent empty.
- */
+/** Project the draft into the wire `answers` array, in the order of the questions. An unanswered question is left out rather than sent empty. */
 export function toSubmitPayload(questions: readonly SurveyQuestion[], draft: AnswerDraft): SurveyAnswer[] {
-  const answers: SurveyAnswer[] = []
-  for (const q of questions) {
-    const entry = draft[q.question_id]
-    if (entry === undefined) continue
-    if (q.type === 'free_text') {
-      if (isTextDraft(entry) && entry.text.trim() !== '') {
-        answers.push({ question_id: q.question_id, answer_text: entry.text.trim() })
-      }
-      continue
-    }
-    if ('selected' in entry && entry.selected.length > 0) {
-      answers.push({ question_id: q.question_id, selected_option_ids: entry.selected })
-    }
-  }
-  return answers
+  return questions.flatMap((q) => {
+    const selected = draft[q.question_id]?.selected ?? []
+    return selected.length === 0 ? [] : [{ question_id: q.question_id, selected_option_ids: selected }]
+  })
 }
 
 /** Is this option currently chosen? Drives the radio/checkbox rendering. */
 export function isOptionSelected(draft: AnswerDraft, questionId: string, optionId: string): boolean {
-  const entry = draft[questionId]
-  return entry !== undefined && 'selected' in entry && entry.selected.includes(optionId)
-}
-
-/** The free-text value currently in the draft for a question (or ''). */
-export function textValue(draft: AnswerDraft, questionId: string): string {
-  const entry = draft[questionId]
-  return isTextDraft(entry) ? entry.text : ''
+  return draft[questionId]?.selected.includes(optionId) ?? false
 }
 
 /**

@@ -4,7 +4,7 @@ baseline_commit: c329403c9
 
 # Story 7.16: Withdraw a bank statement added to the wrong drive `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 7.16 at c329403c9 (= origin/main, fetched), worktree .claude/worktrees/7-16-withdraw-a-statement,
@@ -211,48 +211,48 @@ also says to check that a statement is this family's before anyone is rejected (
   - [x] 0.3 Reproduce on :5433 with the real matcher, before fixing: **F2** (the same file added twice to one drive: the second has no lines of its own) and **F5**. If either does not
         reproduce, stop: DL8 or DL4 rests on it.
   - [x] 0.4 Baseline: run the specs under "Tests that will feel this" and write down the result.
-- [ ] **Task 1 - Lines per statement (AC1).** Do this first and alone; it changes what every reader gets.
-  - [ ] 1.1 `deriveStatementLineId(poolId, statementEventId, parsedEntryId)`. Keep the namespace: the name inside it changes, so no old id can come out again. ⛔ Do not touch the parsers, their
+- [x] **Task 1 - Lines per statement (AC1).** Do this first and alone; it changes what every reader gets.
+  - [x] 1.1 `deriveStatementLineId(poolId, statementEventId, parsedEntryId)`. Keep the namespace: the name inside it changes, so no old id can come out again. ⛔ Do not touch the parsers, their
         `entry_id` or the golden files.
-  - [ ] 1.2 The one-deposit-once rule in `listEntriesForPools`, in SQL (`DISTINCT ON`, a line with no number keyed by its own id, the first by `created_at` and then the id), so that the copies never reach Node. Correct the comments that
+  - [x] 1.2 The one-deposit-once rule in `listEntriesForPools`, in SQL (`DISTINCT ON`, a line with no number keyed by its own id, the first by `created_at` and then the id), so that the copies never reach Node. Correct the comments that
         say a second upload adds nothing (`entries.ts`, the table's header, `ReconciliationStatementReadPayloadSchema`).
-  - [ ] 1.3 Time the read on :5433 with one drive, 5,000 lines and six overlapping statements, before and after. Write the numbers here.
-- [ ] **Task 2 - The event and the act (AC2, AC4)**
-  - [ ] 2.1 Schema, type, list and map in `events.ts`; `packages/events/src/registry.ts`; the reason codes in domain, mirrored in contracts with a lockstep test.
-  - [ ] 2.2 `ReadStatements.withdrawn`, `STATEMENT_EVENT_TYPES`, `foldStatementFacts`, the status, `isTranscriptionRequestOpen`, F11 (with its new column).
-  - [ ] 2.3 `withdrawStatement` in a new `statement-withdraw-write.ts`, shaped like `setStatementAside`, its result with the `cycleId`. Then every other writer about a statement refuses a withdrawn one: `appendStatementRead`,
+  - [x] 1.3 Time the read on :5433 with one drive, 5,000 lines and six overlapping statements, before and after. Write the numbers here. **Measured 2026-12-30 (test server, 15 reads each):** before, 5,000 lines saved once, median 10 ms, worst 22 ms; after, 30,000 lines saved, one of each deposit given, median 86 ms, worst 103 ms.
+- [x] **Task 2 - The event and the act (AC2, AC4)**
+  - [x] 2.1 Schema, type, list and map in `events.ts`; `packages/events/src/registry.ts`; the reason codes in domain, mirrored in contracts with a lockstep test.
+  - [x] 2.2 `ReadStatements.withdrawn`, `STATEMENT_EVENT_TYPES`, `foldStatementFacts`, the status, `isTranscriptionRequestOpen`, F11 (with its new column).
+  - [x] 2.3 `withdrawStatement` in a new `statement-withdraw-write.ts`, shaped like `setStatementAside`, its result with the `cycleId`. Then every other writer about a statement refuses a withdrawn one: `appendStatementRead`,
         `appendStatementReadFailed`, `persistStatementEntriesUnlessSetAside`, `setStatementAside`, and 7.17's writers (they ask `statementStatus`; prove it).
-  - [ ] 2.4 The writers fence (`back-prove-input-writers-fence.test.ts`) counts 29 `events_log` insert sites: 30 now, reviewed on purpose. ⛔ Never supply `occurred_at`.
-- [ ] **Task 3 - Payments and mismatches (AC5, AC6)**
-  - [ ] 3.1 New `withdrawn-lines-read.ts`: the withdrawn statements of some drives; which line ids belong to one; the confirmations of AC5; the count of AC3 ("as if this one were withdrawn too").
+  - [x] 2.4 The writers fence (`back-prove-input-writers-fence.test.ts`) counts 29 `events_log` insert sites: 30 now, reviewed on purpose. ⛔ Never supply `occurred_at`.
+- [x] **Task 3 - Payments and mismatches (AC5, AC6)**
+  - [x] 3.1 New `withdrawn-lines-read.ts`: the withdrawn statements of some drives; which line ids belong to one; the confirmations of AC5; the count of AC3 ("as if this one were withdrawn too").
         ⛔ It imports only `reconciliation/events.ts`, `contribution/read.ts` (the confirmation's keys and `hasLiveConfirmation`; it does not import `history.ts`), the
         schemas and ids: `contribution/history.ts` will import it, and `matcher-reads.ts` already imports `history.ts` (a cycle that typecheck does not see).
-  - [ ] 3.2 `foldPaymentStates` with its required second argument, and its three callers: `readPoolSettlement`, `listOpenReconciliationCases`, `getReconciliationCaseDetail`.
+  - [x] 3.2 `foldPaymentStates` with its required second argument, and its three callers: `readPoolSettlement`, `listOpenReconciliationCases`, `getReconciliationCaseDetail`.
         `isNoStatementEntry` leaves the new resolution out, as it does `reversed`. The row for a member who already has one, `derived`, and the detail's `status`: AC5.
-  - [ ] 3.3 The seven readers of F7. In the review list the newest mismatch that still COUNTS gives the reason, the date and the amounts, not simply the newest. A case with no mismatch left, and
+  - [x] 3.3 The seven readers of F7. In the review list the newest mismatch that still COUNTS gives the reason, the date and the amounts, not simply the newest. A case with no mismatch left, and
         no screenshot, is not a case.
-  - [ ] 3.4 `listEntriesForPools` leaves out the lines of withdrawn statements, BEFORE it merges copies: a copy in a good statement must survive.
-- [ ] **Task 4 - The matcher (AC4, AC7)**
-  - [ ] 4.1 Phase 1 reads the withdrawn statements beside the set-aside ones; Phase 2 skips them.
-  - [ ] 4.2 `claimMatcherVerdict` takes the line's id (its `poolId` is the MEMBER's drive, not the line's) and can answer `statement_withdrawn`: release the claim, add the drive to `unfinishedPools`, count it as `noop`, no alarm.
+  - [x] 3.4 `listEntriesForPools` leaves out the lines of withdrawn statements, BEFORE it merges copies: a copy in a good statement must survive.
+- [x] **Task 4 - The matcher (AC4, AC7)**
+  - [x] 4.1 Phase 1 reads the withdrawn statements beside the set-aside ones; Phase 2 skips them.
+  - [x] 4.2 `claimMatcherVerdict` takes the line's id (its `poolId` is the MEMBER's drive, not the line's) and can answer `statement_withdrawn`: release the claim, add the drive to `unfinishedPools`, count it as `noop`, no alarm.
         ⛔ Do not `recordResult` as the other skips do.
-  - [ ] 4.3 `appendConfirmedContribution` asks too, under its lock, and throws a typed error: that covers the reviewer's race. `translateWriteError` maps it, and `postConfirm` gives the same answer for the late press (AC7). ⛔ `matcher-write.ts` keeps exactly
+  - [x] 4.3 `appendConfirmedContribution` asks too, under its lock, and throws a typed error: that covers the reviewer's race. `translateWriteError` maps it, and `postConfirm` gives the same answer for the late press (AC7). ⛔ `matcher-write.ts` keeps exactly
         its two exports; the error class lives beside `PaymentAlreadyConfirmedError`.
-- [ ] **Task 5 - The API (AC2, AC3, AC5, AC9)**
-  - [ ] 5.1 Contracts: the request, the answer, the count; `StatementStatus`; on a statement `withdrawn: { reason_code, at, by } | null`; `can_withdraw`; on the case `withdrawn_statements` and
+- [x] **Task 5 - The API (AC2, AC3, AC5, AC9)**
+  - [x] 5.1 Contracts: the request, the answer, the count; `StatementStatus`; on a statement `withdrawn: { reason_code, at, by } | null`; `can_withdraw`; on the case `withdrawn_statements` and
         `statements_checked`, both optional.
-  - [ ] 5.2 The two routes, each with its `preHandler` array written out: the `human-actor` and `access-wrapper` gates read it statically. The handlers copy `postSetAside`. Audit types.
+  - [x] 5.2 The two routes, each with its `preHandler` array written out: the `human-actor` and `access-wrapper` gates read it statically. The handlers copy `postSetAside`. Audit types.
         The names of the people who withdrew join the one lookup in `getDrives`.
-  - [ ] 5.3 Regenerate `openapi/v1.yaml`; compare it with anchors resolved.
-- [ ] **Task 6 - The screens (AC8, AC9)**
-  - [ ] 6.1 `StatementDrivesList.tsx`: a third kind of open form. Its "is the open form still valid?" test and its frozen copy of the flags name `set-aside` and `failed` today: both need the new kind.
-  - [ ] 6.2 Client, hook (`useStatementsChanged` reloads the right lists already), `errors.ts`, `i18n-en.ts`. The count is never served from the cache of an earlier opening.
-  - [ ] 6.3 `ReconciliationReviewRoute.tsx`: W9 to W11, Reverse alone on such a case, and the panel's key (AC5). `StatementFacts` and `warningsOf` ask for `status === 'open'` today: such a case shows them too. ⚠ Trustee-Lite prints the raw reason code; it does so for every reason today.
-- [ ] **Task 7 - The journeys and mutations of AC10.** Record each mutation you ran and what went red. Only those may be called "proven red".
-- [ ] **Task 8 - Walk it** in Chromium and WebKit, by yourself: a finance officer withdraws with the keyboard only; the helpline sees no button; the same person opens the case from the list, reverses it, and is then offered Confirm and Reject.
-- [ ] **Task 9 - Records (AC11).** ADR-0035; `helpline-bank-statement-files.md` ("Rollback") and `staff-bank-statement-list.md` ("Rollback"); `epics.md` 7.16; `deferred-work.md`; the ledger. Also the three places that say a file cannot be taken back: the head comment of `StatementDrivesList.tsx`, ADR-0035's 7.14 addendum
+  - [x] 5.3 Regenerate `openapi/v1.yaml`; compare it with anchors resolved.
+- [x] **Task 6 - The screens (AC8, AC9)**
+  - [x] 6.1 `StatementDrivesList.tsx`: a third kind of open form. Its "is the open form still valid?" test and its frozen copy of the flags name `set-aside` and `failed` today: both need the new kind.
+  - [x] 6.2 Client, hook (`useStatementsChanged` reloads the right lists already), `errors.ts`, `i18n-en.ts`. The count is never served from the cache of an earlier opening.
+  - [x] 6.3 `ReconciliationReviewRoute.tsx`: W9 to W11, Reverse alone on such a case, and the panel's key (AC5). `StatementFacts` and `warningsOf` ask for `status === 'open'` today: such a case shows them too. ⚠ Trustee-Lite prints the raw reason code; it does so for every reason today.
+- [x] **Task 7 - The journeys and mutations of AC10.** Record each mutation you ran and what went red. Only those may be called "proven red".
+- [x] **Task 8 - Walk it** in Chromium and WebKit, by yourself: a finance officer withdraws with the keyboard only; the helpline sees no button; the same person opens the case from the list, reverses it, and is then offered Confirm and Reject.
+- [x] **Task 9 - Records (AC11).** ADR-0035; `helpline-bank-statement-files.md` ("Rollback") and `staff-bank-statement-list.md` ("Rollback"); `epics.md` 7.16; `deferred-work.md`; the ledger. Also the three places that say a file cannot be taken back: the head comment of `StatementDrivesList.tsx`, ADR-0035's 7.14 addendum
   (by the new one) and the comment above the test of AC10.
-- [ ] **Task 10 - Full checks**: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, then `ci:local` on a fresh database, before a PR.
+- [x] **Task 10 - Full checks**: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, then `ci:local` on a fresh database, before a PR.
 
 ## Dev Notes
 
@@ -340,14 +340,124 @@ one cycle. The close and settle sweeps touch every Pariwar: use `_journey.ts`'s 
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
+
 ### Debug Log References
+
+**Reproduced before any code (Task 0.3), on a live database with the real matcher.** F2: the same file added twice to one drive; the second was marked read and had no line of its own (0 saved). F5: a confirmed member was reversed and the same payment shown again in a new file; the matcher confirmed nobody.
+
+**Baseline (Task 0.4):** domain 431, jobs 75, API 115, contracts, events and admin 121: all green.
+
+**Mutations run (Task 7).** 24, each on a scratch copy, against the two unit files and `statement-withdraw.spec.ts`. All 24 went red; only these may be called "proven red":
+
+| # | What was broken | # | What was broken |
+|---|---|---|---|
+| M1 | the statement's id out of the line's id | M13 | lines with no number merged |
+| M2 | `withdrawn` out of `isUnread` | M14 | a number the member typed counts as backed |
+| M3 | `withdrawn` out of `countsAsRead` | M15 | any type of line backs a payment |
+| M4 | the new resolution counted as resolved | M16 | a waiting list does not stop a withdrawal |
+| M5 | withdrawn lines given to the matcher | M17 | the matcher's save does not ask |
+| M6 | AC7's question left out of the matcher's claim | M18 | the read event does not ask |
+| M7 | AC7's question left out of the confirmation writer | M19 | the self-verify reader forgets |
+| M8 | the "already said" set unfiltered | M20 | F11 forgotten |
+| M9 | the line asked in the MEMBER's drive (AC7) | M21 | no lock |
+| M10 | the same (AC6, review list) | M22 | the latest withdrawal of a copy ignored |
+| M11 | the same (AC6, history) | M23 | the case no longer says `confirmed` |
+| M12 | the shown copy chosen by id | M24 | a screenshot keeps the reason of a dropped mismatch |
+
+M14 survived the first time: the test used a line with no number at all. It now also uses a line whose number cannot be used, with a second statement that shows the same one.
+⚠ Not mutated: the screens, the routes and the worker's own branch (they have ordinary tests).
+
+**Full checks (Task 10), 2026-12-30, test server:** `ci:local` on a fresh copy and a fresh Postgres 16.16, at `bf2b55e7c`: 45 of 45 jobs green, none rerun (lint, typecheck and tests of every package, the live-database suites and a11y among them); `microcopy:check` clean, `microcopy:test` 453.
+
+**Walk (Task 8), 2026-12-30:** the real API, seeded through the shipped routes, reader and matcher; Chromium and WebKit (Playwright, headless, Linux). Same result in both. The finance officer withdrew with the keyboard only: focus on the first reason, back to the button after *Close*, into the code panel when held, on the outcome line at the end.
+The helpline saw no button, and the new words of W12. The same person opened the case from the list, saw W9, W10, W11 and *Reverse* alone, reversed it, and was then offered all four actions with nothing left in the fields.
+One thing seen, there before this story: in Chromium the focus falls to the page after *Send the code* in the shared code panel; WebKit keeps it on the button. It is the same for every act that uses that panel. Not changed here.
 
 ### Completion Notes List
 
 - 2026-12-30: created by `bmad-create-story 7.16`: ultimate context engine analysis completed, comprehensive developer guide created. The code was read at `c329403c9`; nothing was run.
 - 2026-12-30: validated by `bmad-create-story validate 7.16`, reading only, at the same commit; nothing was run. F12 was not checked again.
+- 2026-12-30: built by `bmad-dev-story 7.16`. What it came to:
+  - **Lines:** every statement keeps its own; `listEntriesForPools` gives one deposit once, the first saved, in SQL. It also takes the DAY of a line's date, for the same payment may carry a time in one file and none in another.
+  - **One module for "what rested on it"** (`withdrawn-lines-read.ts`): the settle read, the list, the case and the count ask the same function. No withdrawn statement in the drives read: no query more.
+  - **The act** is `withdrawStatement`. Every other writer about a statement refuses a withdrawn one.
+  - **The list and the case** choose the newest mismatch that still counts by its own date. Before, a screenshot newer than the mismatch could hide its amounts, depending on the order of the rows. A screenshot whose mismatch no longer counts loses the reason it had copied from it.
+  - **The matcher** frees its claim and leaves the drive's statements unread for the next run.
+- **Three things for BigDev to see; none waits for an answer:**
+  1. **One staff sentence that W1 to W12 did not have.** Somebody who sets a statement aside just after a colleague withdrew it now reads: *"This statement has been withdrawn meanwhile, so it cannot be set aside."* Without it the page would say that the connection was lost.
+  2. **W4 says "by mistake", which the wording gate forbids in members' copy.** It is a staff sentence and it was answered, so it is on the gate's allow-list, that sentence in that file only.
+  3. **OpenAPI did not change** (Task 5.3): none of the staff statement routes is in it, before or now.
+- One test of Story 7.12 changed its meaning: a held deposit's copy in a later statement is no longer offered, so naming it answers 400, not 409 (`review-decision-guards.spec.ts`).
+- Row 81 (e) is NOT met yet: at landing (AC11).
 
 ### File List
+
+**New**
+
+- `_bmad-output/implementation-artifacts/7-16-withdraw-a-statement-added-to-the-wrong-drive.md`
+- `apps/admin/src/modules/bank-statements/WithdrawStatement.tsx`
+- `apps/api/tests/integration/reconciliation/statement-withdraw-end-to-end.spec.ts`
+- `apps/api/tests/integration/reconciliation/statement-withdraw.spec.ts`
+- `packages/contracts/src/reconciliation/statement-withdraw.ts`
+- `packages/domain/src/reconciliation/statement-withdraw-write.ts`
+- `packages/domain/src/reconciliation/withdrawn-lines-read.ts`
+- `packages/domain/tests/integration/reconciliation/statement-withdraw.spec.ts`
+
+**Changed**
+
+- `.decision-log.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/bank-statements/StatementDrivesList.tsx`
+- `apps/admin/src/modules/bank-statements/errors.ts`
+- `apps/admin/src/modules/bank-statements/i18n-en.ts`
+- `apps/admin/src/modules/bank-statements/index.ts`
+- `apps/admin/src/modules/bank-statements/write-state.tsx`
+- `apps/admin/src/routes/BankStatementsRoute.tsx`
+- `apps/admin/src/routes/ReconciliationReviewRoute.tsx`
+- `apps/admin/tests/bank-statement-client.test.ts`
+- `apps/admin/tests/bank-statements.test.tsx`
+- `apps/admin/tests/reconciliation-statement-warnings.test.tsx`
+- `apps/admin/tests/statement-file.test.tsx`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/modules/reconciliation-review/handlers.ts`
+- `apps/api/src/modules/reconciliation/routes.ts`
+- `apps/api/src/modules/reconciliation/statement-drives.handlers.ts`
+- `apps/api/tests/integration/reconciliation/_office.ts`
+- `apps/api/tests/integration/reconciliation/review-decision-guards.spec.ts`
+- `apps/api/tests/unit/back-prove-input-writers-fence.test.ts`
+- `apps/jobs/src/matcher/matcher-worker.ts`
+- `apps/jobs/tests/reconciliation-match.test.ts`
+- `apps/jobs/tests/statement-wrong-drive-live.test.ts`
+- `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md`
+- `docs/runbooks/helpline-bank-statement-files.md`
+- `docs/runbooks/staff-bank-statement-list.md`
+- `microcopy.yaml`
+- `packages/contracts/src/reconciliation/index.ts`
+- `packages/contracts/src/reconciliation/reconciliation-review.ts`
+- `packages/contracts/src/reconciliation/statement-drives.ts`
+- `packages/contracts/tests/reconciliation.test.ts`
+- `packages/domain/src/contribution/history.ts`
+- `packages/domain/src/contribution/self-verify.ts`
+- `packages/domain/src/reconciliation/entries.ts`
+- `packages/domain/src/reconciliation/events.ts`
+- `packages/domain/src/reconciliation/index.ts`
+- `packages/domain/src/reconciliation/matcher-reads.ts`
+- `packages/domain/src/reconciliation/matcher-write.ts`
+- `packages/domain/src/reconciliation/payment-decision.ts`
+- `packages/domain/src/reconciliation/reconciliation-review-read.ts`
+- `packages/domain/src/reconciliation/settlement-read.ts`
+- `packages/domain/src/reconciliation/statement-drives-read.ts`
+- `packages/domain/src/reconciliation/statement-read-write.ts`
+- `packages/domain/src/schema/bank_statement_entries.ts`
+- `packages/domain/tests/integration/alert/payment-decision-races.spec.ts`
+- `packages/domain/tests/reconciliation/matcher-invariants.test.ts`
+- `packages/domain/tests/reconciliation/payment-resolution.test.ts`
+- `packages/events/src/registry.ts`
 
 ### Change Log
 
@@ -355,3 +465,4 @@ one cycle. The close and settle sweeps touch every Pariwar: use `_journey.ts`'s 
 |---|---|---|
 | 2026-12-30 | 1.0 | Created. DL1 to DL10 and W1 to W12 proposed; three stops named, no row minted |
 | 2026-12-30 | 1.1 | Validated: 15 findings applied. DL1-DL10 and W1-W12 answered (`-729`). Which W10 line shows comes from `statementsChecked`, not from what was read since; the late press gets the right refusal; the line's own drive is asked; words by reason, naming who decides; one row per member; first saved copy; the count after an earlier withdrawal; four more journeys |
+| 2026-12-30 | 2.0 | Built (`bmad-dev-story`): Tasks 0 to 10 done, row to review. 24 mutations red; walked in Chromium and WebKit; full `ci:local` on a fresh database 45 of 45. Not pushed |

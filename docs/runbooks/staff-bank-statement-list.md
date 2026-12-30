@@ -81,7 +81,7 @@ You are asked only when the system has a doubt, or when it cannot prove the file
 - **A list that was accepted, and a line in it is wrong:** tell the finance officer or the Pariwar Admin the same day which line. They withdraw the whole statement, and the file is added again with a correct list. ⛔ One line alone cannot be changed.
   1. **Bank statements** → the drive → the statement → **Withdraw this statement** → *Its list has a wrong line*.
   2. The number of confirmed payments that rest on it may be large here. That is normal: the payments that the correct list shows will need no decision, except those in step 4 on a line with no usable payment number.
-  3. **Add the same file again**, and add the correct list. Staff keep no copy of a family's file: ask the family to send it again.
+  3. **Get the same file added again**, then add the correct list. Staff keep no copy of a family's file: ask the family to send it again in the app.
   4. A payment that the correct list does not show stays on the **Reconciliation review** list, as *Confirmed on a withdrawn statement*. So does one that a reviewer confirmed on a line with no usable payment number, whatever the new list shows. The finance officer or the Pariwar Admin decides about each.
 - **A request that was closed:** not to be undone. Add the file again as a new statement.
 

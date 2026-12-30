@@ -6,12 +6,12 @@ baseline_commit: 44d781383
 
 Status: ready-for-dev
 
-**Decided:** the warning, its own row, and its two sentences (`2026-12-30-739` items 5 and 7, and its first dated line); DL1 to DL3 as proposed (its second dated line). Nothing is open. No question for the Panel.
+**Decided:** the warning, its own row, and its two sentences (`2026-12-30-739` items 5 and 7, and its first dated line); DL1 to DL3 as proposed (its second dated line); the validation's nine changes (BigDev: "all", 2026-12-30). Nothing is open. No question for the Panel.
 
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 7.28, split from Story 7.26 (its AC7 and Task 1). Branch story/7-28-check-warns-when-numbers-may-stand-on-the-wrong-payments, in the
-worktree .claude/worktrees/7-26-statement-list-program, on top of the 7.26 records (they land with it). No upstream: push the first time with an explicit refspec. NOT validated.
-origin/main is two records-only commits further (106c281e8).
+worktree .claude/worktrees/7-26-statement-list-program, on top of the 7.26 records (they land with it). No upstream: push the first time with an explicit refspec.
+v1.2 (2026-12-30) - VALIDATED: the rule was built again in a second scratch copy, on made-up files that hold lines the samples lack. origin/main is three records-only commits further (106c281e8).
 NUMBERS, seen 2026-12-30: decision id next free -740 | migration, permission key, flag, event type, ADR: NONE | READER_VERSION must NOT change. Re-take before writing one.
 "Tried" = built in a scratch copy of packages/bank-parsers and run there; "Measured" = that copy on BigDev's real samples, counts only. No repo code was written.
 -->
@@ -32,15 +32,18 @@ number. `checkListAgainstFile` (Story 7.17) asks only whether a number is printe
 
 | # | Fact | How known |
 |---|---|---|
-| F1 | On the samples, lists made with the wrong side: Axis 30 wrong numbers and 14 lost, of 39; ICICI 96 and 16, of 130; **Canara 1 and 19, of 58.** No doubt today but ICICI's four `number_twice`, which the right list has too | Measured |
-| F2 | **The sign:** how many payments of the file (money out too) name UPI, IMPS, NEFT or RTGS and get no number, when all texts are taken from one side. Right side 0, 0, 0; wrong side 4, 20, 53 (Axis, Canara, ICICI) | Measured |
+| F1 | On the samples, lists made with the wrong side: Axis 30 wrong numbers and 14 lost, of 47 deposits (39 have a number); ICICI 96 and 16, of 133 (130); **Canara 1 and 19, of 67 (58).** No doubt today but ICICI's four `number_twice`, which the right list has too | Measured |
+| F2 | **The sign:** how many payments of the file (money out too) name UPI, IMPS, NEFT or RTGS and get no number, when all texts are taken from one side. Right side 0, 0, 0; wrong side 4, 19, 53 (Axis, Canara, ICICI; counted as AC1 says) | Measured |
 | F3 | ⛔ **7.26's rule (a), "numbers were taken from both sides", is dropped.** Built, it raised the warning on RIGHT lists (the SBI-like PDF without headings, whose texts stand on both sides) and turned 5 existing tests red. It would also say "many" when one number is wrong | Tried |
 | F4 | ⛔ **"On which side does this deposit's number stand?", asked of today's pairing, has no answer:** with equal amounts on one day, `pairOff` may give a deposit its neighbour's line though the list is right. So the pairing is made anew for each side (AC1) | Read, tried |
-| F5 | **The rule of AC1:** no false warning in the three right lists, nor in any run of 10 to 120 payments cut from them; the whole wrong-side lists 3 of 3. With it all 334 tests of the package pass, none edited | Tried, measured |
-| F6 | ⚠ **It is a second line of defence, ⛔ a proof.** Wrong side unseen, of the cuts that hold a wrong number: Axis 39 of 56 cuts of 10 payments, 53 of 96 of 40, 14 of 56 of 80, 0 of 16 of 120. ICICI 1 of 50 of 10, none from 20 on. Canara none | Measured |
+| F5 | **The rule of AC1:** no false warning in the three right lists, nor in any run of 10 to 120 payments cut from them; the whole wrong-side lists 3 of 3. With it all 334 tests of the package pass, none edited. ⚠ The samples lack the lines of F10 | Tried, measured |
+| F6 | ⚠ **It is a second line of defence, ⛔ a proof.** Wrong side unseen, of the cuts that hold a wrong number: Axis 39 of 56 cuts of 10 payments, 53 of 96 of 40, 14 of 56 of 80, 0 of 16 of 120. ICICI 1 of 50 of 10, none from 20 on. Canara none. **Why Axis is weak:** the sign lives in payments that name the channel on their OWN line, and of its 131 payments without a number there only 14 do (ICICI 345 of 382). A bank that prints the channel in the wrapped text only passes mostly unseen | Measured |
 | F7 | Payments of one day and one amount: a neighbour's number inside such a group is no harm, both members are confirmed either way (an existing test says so), and there is no warning | Tried |
 | F8 | ⛔ **The second person would not see it.** `getList` hands on a doubt only with its line (`d.line === i`) or as `left_out_near`; this one has no line | Read |
 | F9 | Time, 5,000 payments, our own work: 0.13 to 0.18 s before, 0.14 to 0.26 s after, of the 2 s it may take | Tried |
+| F10 | ⛔ **Two ordinary lines made a RIGHT list warn, and its wrong-side twin pass,** when the channel stands in the wrapped text only: a bank's charge on one line (`NEFT CHARGES`: it names a channel, and has a number only on the WRONG side, the neighbour's), and a closing legend (`NEFT - National Electronic Funds Transfer`) under a last cash line. Hence the two conditions of AC1 item 3. With them: no false warning in any made-up file, and F6's counts are the same | Tried, measured |
+| F11 | ⛔ **An open list leaves a button that does nothing:** `CheckList.tsx` draws "Show all … lines" for every `waits_for` but `not_proved`; with the list forced open (DL3) a press changes nothing | Read |
+| F12 | `AddList.tsx` shows the first 200 findings (`SHOWN`), and this one, without a line, is sorted last: on a long list it could be cut off | Read |
 
 ## Build decisions: ANSWERED 2026-12-30, all as proposed (`-739`, dated line; all are the author's)
 
@@ -62,20 +65,22 @@ may stand on the wrong payments, a person looks before the list is used."* Not c
 **AC1 - The rule.** In `compare` (`check-list.ts`), after dates and amounts agree:
 1. For each deposit, what it may take from ONE side: its own numbers, and, only if today's `reach` is `printed` (its own line binds nothing), the numbers in its own text joined with ALL the text on that side, in printed order. A deposit whose line binds it takes the same on both sides.
 2. The lines and the deposits are paired off twice, once for each side, by the same `pairOff`. The side with MORE pairs is the list's side. As many on both: no warning.
-3. `paymentsWithoutNumber(side)` counts the payments of the whole file (every proved line, money out too, inside the days or not) whose own line shows no number (`findPaymentNumber` … `none`), which name a channel on their line or in the text of that side, and which find `none` there too. `two` and `unsure` are numbers shown.
+3. `paymentsWithoutNumber(side)` counts the payments of the whole file (every proved line, money out too, inside the days or not) whose own line shows no number (`findPaymentNumber` … `none`), which name a channel on their line or in the text of that side, and which find `none` there too. `two` and `unsure` are numbers shown. Two conditions (F10):
+   - **A bank's charge is not counted:** money OUT whose own line says `CHARGE`, `CHRG` or `CHG` (also glued: `NEFTCHG`), or, as a word, `FEE`, `FEES`, `GST`, `COMM` or `COMMISSION`. ⛔ Money out only: a member's remark may say "fee".
+   - **The first and the last payment of the file** count only when their OWN line names the channel: the text outside them may be the file's head or its legend.
 4. The list's side leaves MORE such payments than the other: **one doubt `number_other_side`, `line: null`, `date` that of the list's first line** (the field is required; no word shows it).
 - Nothing is asked when no deposit's two sides differ. `inTime` is called in both new loops.
 - ⛔ The other doubts, their order and the pairing that makes them do not change. The new code is the last of the list.
 
 **AC2 - What the reader does stays.** `readStatementFile` gives the same answer for every file: `unchanged.test.ts` passes unedited, `READER_VERSION` stays `table@2`. The two sides are made only under `keepNear`. The text called `near` stays letter for letter what it is. ⛔ The sign never CHOOSES a side for anybody (`2026-12-27-689`).
 
-**AC3 - The sender.** `SendStatementListResponse` `doubts` carries `{ code: 'number_other_side', line: null, date }`. The page shows the approved sentence, without a row. The two ways on are today's: correct the list, or "Send it to a second person"; then it waits with `waits_for: 'numbers'`.
+**AC3 - The sender.** `SendStatementListResponse` `doubts` carries `{ code: 'number_other_side', line: null, date }`. The page shows the approved sentence, without a row, **before every other finding** (F12; in `AddList.tsx`, ⛔ not by changing the order of AC1). The two ways on are today's: correct the list, or "Send it to a second person"; then it waits with `waits_for: 'numbers'`.
 
-**AC4 - The second person (F8).** `TranscriptionResponse` gets `numbers_other_side: z.boolean().optional()`: `true` or `false` for whoever may check, **absent** for everybody else, as `left_out_near`. `CheckList.tsx` shows the sentence first, above the days and the marked lines, and the whole list is open (DL3). ⛔ The sentence is never drawn beside a line.
+**AC4 - The second person (F8).** `TranscriptionResponse` gets `numbers_other_side: z.boolean().optional()`: `true` or `false` for whoever may check, **absent** for everybody else, as `left_out_near`. `CheckList.tsx` shows the sentence first, above the days and the marked lines, and the whole list is open (DL3). **The button "Show all … lines" / "Hide the other lines" is then not drawn** (F11). ⛔ The sentence is never drawn beside a line.
 
 **AC5 - Nothing is given away.** ⛔ The answer, the log and the audit line say no number, no count and no side, nor that a member entered one.
 
-**AC6 - The papers.** The runbook's table of answers (`staff-bank-statement-list.md`) gets the approved row, and its part for the second person one line: look on which side a payment's text stands; if the list took the other, send it back with *A line is wrong*. `packages/bank-parsers/README.md` gets the rule and F6. ADR-0033 a short addendum: ⛔ "the check sees a wrong side"; F6's numbers instead.
+**AC6 - The papers.** The runbook's table of answers (`staff-bank-statement-list.md`) gets the approved row, and its part for the second person one line: look on which side a payment's text stands; if the list took the other, send it back with *A line is wrong*. `packages/bank-parsers/README.md` gets the rule with its two conditions, and F6 with the reason why a bank like Axis is weak. ADR-0033 a short addendum: ⛔ "the check sees a wrong side"; F6's numbers instead.
 
 ### Words: APPROVED 2026-12-30 (`-739` item 7), use exactly
 
@@ -92,12 +97,12 @@ may stand on the wrong payments, a person looks before the list is used."* Not c
   - [ ] 0.1 `git fetch`; rebase if main has code; has `7-27` started? ⛔ Not at the same time. Full `pnpm install` in this worktree.
   - [x] 0.2 DL1 to DL3: the second dated line of `-739`, committed alone.
 - [ ] **Task 1 - The rule** (AC1, AC2)
-  - [ ] 1.1 The made-up files of "Tests" and the failing test: a wrong-side list, nothing entered, `agrees` with no doubt today.
+  - [ ] 1.1 The made-up files of "Tests", those of F10 too, and the failing test: a wrong-side list, nothing entered, `agrees` with no doubt today.
   - [ ] 1.2 `withNear` also hands on the text of each side; its second argument says how many of the text columns are narration (a PDF has one; a table has `narration.length`). `nearInTable` passes it.
-  - [ ] 1.3 The code in `TRANSCRIPTION_DOUBTS` (domain) and `LIST_DOUBTS` (contracts); the rule in `check-list.ts`; `paymentsWithoutNumber` exported from its file for Story 7.26 (its AC5), ⛔ from the package's index until then.
-- [ ] **Task 2 - The two who read it** (AC3, AC4, AC5): the contract's field and its two comments (`line` is `null` for `number_left_out` **and** `number_other_side`), `getList`, `CheckList.tsx`, the sentence in `i18n-en.ts`, `openapi/v1.yaml` by `pnpm contracts:emit-openapi`.
+  - [ ] 1.3 The code in `TRANSCRIPTION_DOUBTS` (domain) and `LIST_DOUBTS` (contracts); the rule in `check-list.ts`; `paymentsWithoutNumber` exported from its file for Story 7.26 (its AC5), ⛔ from the package's index until then. Its two conditions of F10 are part of it, ⛔ not of its caller.
+- [ ] **Task 2 - The two who read it** (AC3, AC4, AC5): the contract's field and its two comments (`line` is `null` for `number_left_out` **and** `number_other_side`), `getList`, `CheckList.tsx` (the sentence, the open list, no button), `AddList.tsx` (this sentence first), the sentence in `i18n-en.ts`. ⛔ Nothing in `openapi/v1.yaml`: it holds none of these routes.
 - [ ] **Task 3 - Real samples,** counts only, with the repo's code: F1 and F5 again.
-- [ ] **Task 4 - Papers** (AC6), then review; lint, typecheck and tests of all packages, `microcopy`, the openapi check; the full gate once, after the review.
+- [ ] **Task 4 - Papers** (AC6), then review; lint, typecheck and tests of all packages, `microcopy`; the full gate once, after the review.
 
 ## Tests
 
@@ -110,11 +115,11 @@ const BELOW = { perPage: 28, wrap: (t: string) => ({ lines: t.split('|'), on: 0 
 const ABOVE = { perPage: 28, wrap: (t: string) => { const [own, off] = t.split('|'); return off ? { lines: [off, own!], on: 1 } : { lines: [t], on: 0 }; } };
 ```
 
-- **`bank-parsers`** (all but the last two tried in the scratch copy, with these answers): text above and text below: the right list `[]`, the wrong side `['number_other_side']`; all on one day: `[]` for both (F7); the right list in the opposite order; a CSV with the number on the row under its payment; the SBI-like PDF (`pdfWithoutHeadings`, `gap: 9`) with the right list `[]` (F3); a right list for a file with one text on the other side `[]`; a wrong-side list with one line corrected still warns (with `number_twice` for that number: it stands on two lines); a file whose numbers all stand on their lines is not asked. 5,000 payments of this shape, wrong side, in `work.test.ts`: it answers, not `limits`.
+- **`bank-parsers`** (tried in the scratch copies with these answers, but for the file whose numbers all stand on their lines, and 5,000 payments of this shape): text above and text below: the right list `[]`, the wrong side `['number_other_side']`; all on one day: `[]` for both (F7); the right list in the opposite order; a CSV with the number on the row under its payment; the SBI-like PDF (`pdfWithoutHeadings`, `gap: 9`) with the right list `[]` (F3); a right list for a file with one text on the other side `[]`; a wrong-side list with one line corrected still warns (with `number_twice` for that number: it stands on two lines); a file whose numbers all stand on their lines is not asked. **The lines of F10, each with the right list (`[]`) and the wrong one,** text above and below, 30 payments, once with the channel on the own line (wrong side: warns) and once in the wrapped text only (`BY TRANSFER|UPI/<number>/MEMBER`; wrong side: often `[]`, F6, ⛔ no test may ask for a warning there): one and three one-line charges in the middle (`NEFT CHARGES`, `IMPS CHG`, `NEFTCHG 01`); a charge as the last payment (text below) or the first (text above); a cash line there, with a legend that names UPI, IMPS and NEFT as the file's `footer`. 5,000 payments of this shape, wrong side, in `work.test.ts`: it answers, not `limits`.
 - **Contracts:** the lockstep of the codes (`reconciliation.test.ts`) and the new field, absent and present.
-- **API** (`statement-lists.spec.ts`): sent: `doubts` with `line: null`, nothing saved; sent on: `waiting`, `numbers`; the second person gets `numbers_other_side: true`, the sender's own view has no such property; a list with another doubt: `false`. ⚠ `unread()`'s two deposits have one day and one amount, so its file can never show it (F7): it needs a file of its own.
-- **Admin** (`statement-file.test.tsx`): the sender's sentence without a row; the second person's page with this doubt alone: sentence first, list open.
-- **Prove red:** the rule taken out; "more" turned into "not fewer"; the count without money out; the field left out of `getList`. Say "proved red" only for those that were run so.
+- **API** (`statement-lists.spec.ts`): sent: `doubts` with `line: null`, nothing saved; sent on: `waiting`, `numbers`; the second person gets `numbers_other_side: true`, the sender's own view has no such property; a list with another doubt: `false`. ⚠ `unread()`'s two deposits have one day and one amount, so its file can never show it (F7). **Give it a file of two deposits on two DIFFERENT days,** text below, the channel on the own line: the reader does not read it, the right list gets `[]`, and the list with `null` and the first deposit's number gets `number_other_side` alone (tried); with both numbers entered by members `number_left_out` comes too.
+- **Admin** (`statement-file.test.tsx`): the sender's sentence without a row, first among several findings, and still shown when there are more than 200; the second person's page with this doubt alone: sentence first, list open, no `check-all` button; with marked lines too: sentence, marked lines, whole list; `numbers_other_side: false`: the list folded and the button there, as today.
+- **Prove red:** the rule taken out; "more" turned into "not fewer"; the count without money out; charges counted; the outer text of the first and last payment counted; the field left out of `getList`; the button left on the page. Say "proved red" only for those that were run so.
 
 ## Dev Notes
 
@@ -127,6 +132,12 @@ return { ...item.row, near, sides: { above: side([...before[at - 1]!, item]), be
 
 // check-list.ts, depositOf: `free` = no number after a channel word, and the line binds nothing
 const on = (s) => (free ? new Set([...own, ...numbersAround([sides[s].narration, ...sides[s].references].join('\n \n'))]) : reach);
+```
+```ts
+// paymentsWithoutNumber: `all` is what the payment's own line says, `text` that and the text of the side
+const CHARGE = /CHARGE|CHRG|CHG|(?<![A-Za-z])(?:FEES?|GST|COMM(?:ISSION)?)(?![A-Za-z])/i;
+const atEnd = i === 0 || i === proved.length - 1;
+if (!saysChannel(atEnd ? all : text) || (line.change < 0 && CHARGE.test(all))) return;
 ```
 `pairOff` gets the name of the set to use (`reach`, `above`, `below`) as its last argument, `reach` unless given.
 
@@ -146,16 +157,18 @@ const on = (s) => (free ? new Set([...own, ...numbersAround([sides[s].narration,
 | `packages/domain/src/schema/statement_transcriptions.ts` | five codes; `doubts` is `jsonb`, no list of codes in the database | the sixth; no migration |
 | `packages/contracts/src/reconciliation/statement-transcription.ts` | `LIST_DOUBTS`, `TranscriptionResponse` (strict) | the code, the field |
 | `apps/api/src/modules/reconciliation/statement-lists.handlers.ts` | `getList`; `doubtsForSender` passes every code but `number_left_out` as it is | the field; the sender's view needs nothing |
-| `apps/admin/src/modules/bank-statements/{CheckList.tsx,i18n-en.ts}` | `isOpen` is true for `not_proved` or for who may not check; the words are a `Record` of every code | the sentence, `isOpen`; `AddList.tsx` already draws a doubt without a line |
-| `openapi/v1.yaml`, the runbook, the README, ADR-0033 | | AC6 |
+| `apps/admin/src/modules/bank-statements/{CheckList.tsx,i18n-en.ts}` | `isOpen` is true for `not_proved` or for who may not check; the words are a `Record` of every code | the sentence, `isOpen`, and no `check-all` button when the list is always open |
+| `…/AddList.tsx` | draws a doubt without a line; the first 200 findings (`SHOWN`) | this doubt first |
+| the runbook, the README, ADR-0033 | | AC6 |
 
 ### Traps
 1. Compare a list with a twin file by date, amount AND balance, ⛔ by position (7.26, Trap 1).
 2. `work.test.ts` and `open-file.test.ts` fail on a busy machine: check the load, run the package alone.
 3. The wording gate reads admin code, test ids and comments ("report", "receipt", "invoice" fail). Two asterisks and a slash close a block comment.
-4. `LIST_DOUBTS`' order is the order of telling; the sort puts `line: null` last.
+4. `LIST_DOUBTS`' order is the order of telling; the sort puts `line: null` last. The two pages put this one first by themselves.
+5. ⛔ "No false warning on the samples" proves little: they hold no one-line charge (F10). A change to the rule is tried on the made-up lines too.
 
-**Other rows:** `7-27` changes the same function: after this one. `7-26` takes `paymentsWithoutNumber`. `7-22` also changes `openapi/v1.yaml` (not on main yet): whoever lands later emits it again.
+**Other rows:** `7-27` changes the same function: after this one. `7-26` takes `paymentsWithoutNumber`.
 
 **Libraries:** none new, none changed.
 
@@ -180,3 +193,4 @@ const on = (s) => (free ? new Set([...own, ...numbersAround([sides[s].narration,
 |---|---|---|
 | 2026-12-30 | 1.0 | Created from Story 7.26's AC7 and Task 1. Its rule (a) dropped after a trial (F3); the side is found by pairing twice (F4). DL1 to DL3 proposed. Not validated |
 | 2026-12-30 | 1.1 | DL1 to DL3 answered, all as proposed |
+| 2026-12-30 | 1.2 | Validated; 3 must-fix and 6 smaller applied (BigDev: "all"). A bank's charge and the text outside the first and last payment no longer make a right list warn (F10); no dead button (F11); the sender reads the sentence first (F12); nothing in `openapi/v1.yaml`; F1's counts corrected; the API test's file named. API, contracts and admin parts: read, not tried |

@@ -5,7 +5,7 @@
 //     number on the latest correction of their entry;
 //   · under BOTH successor rules of `readCorrectionRecipients` (6.42 DL6);
 //   · ⭐ `2026-12-29-716` — while a live finding stands, a NOMINEE claimant whose entry it names is ⛔ this person; one ⛔ yet CLEARED on this claim ⇒ `wait`.
-//     6.42 waits; the helpline treats it as nobody (the story's PQ1 A, built until the Panel answers).
+//     6.42 waits; the helpline treats it as nobody (`2026-12-30-728` Q1 A).
 // ⛔ The agreement to be contacted: each caller's own rule (6.42 DL7 asks for it; Story 6.41 DL2 does ⛔, because the caller is on the line and asks).
 // ⛔ Nothing here decrypts, writes or locks. The deceased is a parameter: every caller has already read its claim row.
 

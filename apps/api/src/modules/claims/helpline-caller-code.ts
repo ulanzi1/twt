@@ -40,7 +40,7 @@ export interface HelplineCodePurpose {
   readonly resolve: (scopeTx: ScopeTx) => Promise<CodeTarget | null>;
 }
 
-/** After a refusal: the claimant now on file. A claimant found to have taken part, or ⛔ yet cleared, is nobody (the story's PQ1 A, until the Panel answers). */
+/** After a refusal: the claimant now on file. A claimant found to have taken part, or ⛔ yet cleared, is nobody (`2026-12-30-728` Q1 A). */
 export function refusalReasonPurpose(pariwarId: ids.PariwarId, claimCaseId: ids.ClaimId, deceasedMemberId: ids.MemberId): HelplineCodePurpose {
   return {
     pariwarId,

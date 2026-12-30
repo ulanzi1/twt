@@ -15,7 +15,7 @@
 //   · when filing now would ⛔ start a new request: the claim door refuses, a re-file needs staff's word, a request is open, or the death's payment is
 //     committed — *"We can file this request for support now"* would be untrue;
 //   · when this death already has a refused request, or one under appeal: the general line is read to ANY caller and would tell a stranger that the refusal was
-//     about the membership, which `-698` item 1 holds back. ⚠ Built so until the Panel answers (the story's PQ3).
+//     about the membership, which `-698` item 1 holds back. Ruled: `2026-12-30-728` Q3 A.
 //
 // ⛔ Locks, ⛔ writes, ⛔ decrypts. The filing itself judges everything again under its lock; this only decides what is READ OUT. ⛔ Log or store the date.
 // ⛔ Import `renewal-scheduler.ts` (it imports the claim module — a runtime cycle).

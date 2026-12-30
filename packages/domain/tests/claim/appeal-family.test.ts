@@ -43,6 +43,7 @@ describe('Story 6.43 — familyAccess', () => {
     ['the R9 member, while the review is still open', { ...ROWS['the R9 panel']!, appealStatus: 'open' }],
     ['a reviewer of step 1, on a trustee’s review', { ...ROWS['step 1']!, trusteeDecides: true }],
     ['a trustee who had a part', { ...ROWS['a trustee’s review']!, lapseStanding: 'had_a_part' }],
+    ['a trustee whose lapse waits for something else than this review', { ...ROWS['a trustee’s review']!, lapseWay: 'after_appeal' }],
     ['a Super Admin on a trustee’s review', { ...ROWS['a trustee’s review']!, lapseStanding: 'not_trustee', work: work({ mayReview: true, mayVote: true, mayDecideFinal: true }) }],
     ['a voter without the key', { ...ROWS['the final vote, sent back']!, holdsFinalVote: false }],
     ['a voter whose claim went to R9', { ...ROWS['the final vote, sent back']!, routedToR9: true }],

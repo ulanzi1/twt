@@ -304,6 +304,24 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
     expect(await access(again)).toEqual({ readable: ['pa', 'pa3', 'super'], refused: ['pa2'] });
   });
 
+  it('AC4, AC7 — a won review that goes to R9: only the members of the OPEN panel read; ⛔ of a cancelled one, ⛔ once it has a result', async () => {
+    const c = await claimIn(await office());
+    await deny(c);
+    await appeal(c);
+    await stage1(c, 'reversed');
+    await openR9(c, [PA2, PA3]);
+    expect((await access(c)).readable).toEqual(['pa2', 'pa3']);
+    await cancelR9VotingSession(c.client, { ...who(c), ...trustee(PA2), reasonCode: 'r9_special_case' });
+    expect((await access(c)).readable).toEqual([]); // the claim is still R9's: the final vote is shut too
+    await openR9VotingSession(c.client, { ...who(c), ...trustee(PA), clauseId: R9_CLAUSE, panelActorIds: [PA, PA3] });
+    expect((await access(c)).readable).toEqual(['pa', 'pa3']);
+    await castR9(c, PA, 'approve');
+    await castR9(c, PA3, 'approve');
+    expect((await access(c)).readable).toEqual(['pa', 'pa3']); // voted, and the panel is still open
+    expect((await closeR9(c, PA)).claimState).toBe('state_trustee_approved');
+    expect((await access(c)).readable).toEqual([]);
+  });
+
   it('AC5 — in R9 only a member whose LAST vote was no; ⛔ a no changed to yes, ⛔ whoever only closed the vote; a cancelled session refused nothing', async () => {
     const at = await office();
     const c = await claimIn(at, 'verifier_approved');

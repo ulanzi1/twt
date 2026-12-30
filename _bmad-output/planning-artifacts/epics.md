@@ -3013,6 +3013,26 @@ have posted ever re-posted; no post reported made without a real `ok: true`; not
 text is stored; one Pariwar's notices never reach another's channel; the app stays official, joining stays a choice, and the app shows
 only links that exist; the frozen channel core and the per-member Telegram mirror do not move.
 
+### Story 5.15: The App Receives Push Messages `[CORRECTIVE / SURFACE]`
+
+> Added 2026-12-30 by BigDev (`2026-12-30-741` item 10; row 5-15, from Story 7.29). Wanted before go-live. Backlog: no story file yet.
+> The server can send push messages since Story 5.2, but the app never asks for permission and never registers the phone, so no member receives any, from any part of the system. A tap would open nothing: the link in the message has no reader ("D8" in `deferred-work.md`).
+
+As a member,
+I want the Trust's messages to reach my phone and open the right page,
+So that I hear of what concerns me without opening the app to look.
+
+**Acceptance Criteria:**
+
+**Given** a signed-in member who agrees to receive messages
+**When** the Trust sends one
+**Then** it reaches that phone, and a tap opens the page it is about
+
+**Given** a member who refuses, signs out, or shares the phone with another member
+**Then** nothing meant for them reaches that phone, and the app works as before
+
+**And** the words that ask for permission are approved before it is built. The accounts at Google and Apple it needs are named when the story is created.
+
 ---
 
 ## Epic 6: Claim Filing, Peer Verification, Ground Inspection & Internal Appeal
@@ -5604,6 +5624,8 @@ So that the trustees decide knowing what members think.
 ### Story 7.29: Members Are Told of a Poll `[CORRECTIVE / SURFACE]`
 
 > Added 2026-12-30 by BigDev (`2026-12-30-740` and its dated line). Backlog: no story file yet. It follows Story 7.22.
+>
+> **2026-12-30: story file created** (v1.0, ready-for-dev). Its build decisions DL1 to DL10 and the member words are answered, all as proposed (`2026-12-30-741`). Found: news has the same gap, and a worse one (a scheduled post can stay unpublished): Story 10.31. No phone receives push messages today, because the app never registers for them: Story 5.15.
 
 As a member,
 I want to learn that a poll is open even when the first message fails, in my own language,
@@ -7206,6 +7228,27 @@ So that the exceptional route rests on my own request rather than on an operator
    `primary_delivery_not_completed` scoping (Decision `2026-08-15-117` clause 3 — scoped to the export's
    own member-direct grant) and the Tier-1 attestation posture are out of scope and must not be edited in
    passing.
+
+---
+
+### Story 10.31: A News Post Is Never Lost `[CORRECTIVE]`
+
+> Added 2026-12-30 by BigDev (`2026-12-30-741` item 9; row 10-31, from Story 7.29). Backlog: no story file yet. It follows Story 7.29 and can use its way of finding lost messages.
+> Read in the code, not reproduced: the job is queued before the post is saved, so a fast worker can find it "not published" and tell nobody; a scheduled post whose job was never queued is never published; a job that dies part-way does not reach the rest.
+
+As a Pariwar Admin,
+I want a news post to be published on time and its message to reach everyone it is for,
+So that a fault nobody sees does not keep news from members.
+
+**Acceptance Criteria:**
+
+**Given** a scheduled post whose time has come and whose job was lost
+**When** the system next checks
+**Then** the post is published, and its members are told
+
+**Given** a published post whose message was never sent, or whose job stopped part-way
+**When** the system next checks
+**Then** those not yet told are told, and no member is told twice
 
 ---
 

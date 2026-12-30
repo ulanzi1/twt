@@ -1,3 +1,5 @@
+# last_updated: 2026-12-30bp (STORY 7.29 v1.1: BigDev answered DL1 to DL10 and the member words, all as proposed (`2026-12-30-741`, committed alone). TWO ROWS ADDED, backlog: 5-15 (the app receives push messages; wanted before go-live) and 10-31 (a news post is never lost). Row 7-29 stays ready-for-dev. Records only.)
+# last_updated: 2026-12-30bo (STORY 7.29 CREATED by bmad-create-story on story/7-29-members-are-told-of-a-poll, own worktree, at a5c28288e: row 7-29 backlog -> ready-for-dev, v1.0. DL1 to DL10 and the member words are PROPOSED, not answered. Found by reading: the marks that say who was told last 24 hours, so a repeated check would tell everyone again; news has the same gap and a scheduled post can stay unpublished; the app never registers for push, so no phone receives any. No code, nothing run. Records only.)
 # last_updated: 2026-12-31l (STORY 6.43 - SECOND CODE REVIEW, after landing, of the two late fixes and their files: 9 findings (1 medium: Android's unknown file size let two files of one name share an id), all patched, and a fault a second reader found in one patch fixed before the commit. PR #451 LANDED on main by fast-forward, 4de35a6e2..de1b221ae, 2 commits, scripts/land.sh 451; PR run 52911556341 53/53 on attempt 1 (the run before, on 077f13b0f, was red: friction-budget, no declaration, added in de1b221ae; and one mobile test this change does not touch, known-people-screen-render, green on the next run); main's run 52913637377 53/53 on attempt 1. Row stays done. Not seen on a device: the words box with emoji. Still open as at 31b: the counsel question to be resent (BigDev); 6.43-D1 to D5; the go-live items. Records only)
 # last_updated: 2026-12-31b (STORY 6.43 - DONE. PR #450 LANDED on main by fast-forward, a5c28288e..316dc4e7f, 42 commits, scripts/land.sh 450; PR run 52814055081 53/53 on attempt 1; main's run 52816805397 53/53 on attempt 1. code-escrow-mirror red as on every push (unset secret). Story and row done. Not live. Still open: the counsel question is to be resent (BigDev); 6.43-D1 to D5; go-live: the jobs service needs CLAIM_DOCUMENT_BUCKET, the right to delete in it and a login that reads across Pariwars. TalkBack, the camera and iOS were not checked. Records only)
 # last_updated: 2026-12-30bm (STORY 6.43 - code review DONE via bmad-code-review, four chunks, on a2d3e3efd, not pushed: every finding fixed, decided or deferred (6.43-D4 a failed read of the marks, 6.43-D5 the picker's copy stays in the app's cache). Fixed among them: a darkening refuses when a drawing library complains, a jobs sweep retries the delete of a darkened paper's first file, the app sends a lost answer once more instead of guessing (BigDev; AC2 changed) and holds a picked paper's bytes (found on the emulator), the staff pages' names, offices and held final 'no'. BigDev: the refused-darkening sentence stays; the counsel question's question 3 extended, to be RESENT by BigDev, not recorded as resent. ci:local 44 of 45 on twt-test, the one red fixed and run again. Story v2.5, row stays review; rebase onto main still to do; ledger 2026-12-30bm.)
@@ -22983,6 +22985,8 @@ development_status:
   # groups 2–4 reviewed together (`-419`); the row stays in-progress until the fix-diff review and the gate. The comments above are kept as written.
   # ⭐ 2026-10-29 (ledger `2026-10-29m`): code review DONE (groups 1–4; `-419`; ci:local 36 / 36 on a fresh container) — in-progress → done. ⛔ Pushed.
   5-14-trust-announcement-channels: done
+  # 2026-12-30: minted by `2026-12-30-741` item 10 (from 7-29). The app never registers a phone, so no member receives any push message. Wanted before go-live.
+  5-15-the-app-receives-push-messages: backlog
   epic-5-retrospective: done
 
   # ==========================================================================
@@ -23978,7 +23982,10 @@ development_status:
   # 2026-12-30 (ledger `2026-12-30bi`): LANDED on main by fast-forward (PR #447, 3a96f643b); row done. Not live.
   7-28-the-check-warns-when-payment-numbers-may-stand-on-the-wrong-payments: done
   # 2026-12-30 (ledger `2026-12-30bj`): row added (`2026-12-30-740`), from the follow-ups of 7.22. Not created, not built.
-  7-29-members-are-told-of-a-poll: backlog
+  # 2026-12-30 (ledger `2026-12-30bo`): CREATED by bmad-create-story 7.29 (v1.0, own worktree, at a5c28288e): backlog -> ready-for-dev. DL1 to DL10 and the member words PROPOSED, not answered.
+  # No Panel question, no migration. Found: news has the same gap; the app never registers for push. ⛔ No code before Task 0.
+  # Same day (ledger `2026-12-30bp`): DL1 to DL10 and the words ANSWERED, all as proposed (`2026-12-30-741`), v1.1. Rows 10-31 and 5-15 added.
+  7-29-members-are-told-of-a-poll: ready-for-dev
   epic-7-retrospective: done
 
   # ==========================================================================
@@ -24109,6 +24116,8 @@ development_status:
   # "immediate" may not be used about this control.
   # ⚠ `backlog` because NO story file exists yet -- owner John to author. ⛔ Not ready-for-dev.
   10-30-directory-publication-kill-switch-admin-ui: done
+  # 2026-12-30: minted by `2026-12-30-741` item 9 (from 7-29). A news message can be lost, and a scheduled post whose job is lost is never published. After 7-29.
+  10-31-a-news-post-is-never-lost: backlog
   epic-10-retrospective: done
 
   # ==========================================================================

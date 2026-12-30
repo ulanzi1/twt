@@ -156,7 +156,7 @@ the fee or not. I see what others chose, and two trustees decide and tell me why
 7. **Nobody sees who chose what.** No screen, answer, log line or audit line joins a member to a choice, the member's own screen included. The one exception is that member's own data download (AC 14).
 8. **After approval nothing changes (DL2 A).** Not the words, the choices or the dates. Only a trustee can stop an approved poll, with a reason, until its decision is approved, also after voting has ended. While a decision waits, it must be withdrawn first. It then disappears for members, except that those who voted read M10, without the poll's words. No
    decision can follow. Discarding a draft stays the writer's.
-9. **Two trustees decide.** After the end, one trustee enters the decision and a different one approves it; until then members read M6 and any trustee can withdraw it. Same refusals as AC 2, by the server and the database. Nothing can be entered before the end.
+9. **Two trustees decide.** After the end, one trustee enters the decision and a different one approves it; until then members read M6 and any trustee can withdraw it. Same refusals as AC 2, by the server and the database, except that a trustee who wrote the poll may enter or approve its decision (`-730`, fifth dated line). Nothing can be entered before the end.
 10. **The reason.** It is asked for, in both languages, exactly when the choice with the most votes is not in the decision (reading 5), and refused when it is not owed. The server works this out from the votes; the page does not send it.
 11. **Then members see it (DL3 A).** Every member who has joined, also one who did not vote or joined later, sees the decision and the reason. The shares are shown only to those who voted. Names of trustees are not shown to members.
     The heading is M7a when every decided option is one with the most votes, otherwise M7b. M8 and the reason stand under it exactly when a reason is owed. The server says which; the app does not work it out.
@@ -224,6 +224,28 @@ the fee or not. I see what others chose, and two trustees decide and tell me why
   - [x] 12.1 PRD FR-58: a dated line. `epics.md` 7.22 and 10.15. The sprint row and the ledger.
   - [x] 12.2 `deferred-work.md`: Task 4.4's item; `3.14b-D2` (reading 3); the 10.15 items about `PublishSurveyRequest` and the missing "load more" for written answers (both stop mattering without written answers). New: written answers are left out **for now** (BigDev), so their unused code stays, as does the code for several questions; the notice is in English only (known since 10.5).
   - [x] 12.3 `docs/runbooks/multi-pariwar-provisioning.md`, where 7.21 asks for two `trustee_panel` accounts: polls need them too.
+
+### Review Findings
+
+Code review 2026-12-30 of `5dbc27719..d4edbe0ae`, in four chunks: A domain and migration · B API, job, wire · C console · D app and words.
+
+**Chunk A** (Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three returned):
+
+- [x] [Review][Decision] May a trustee who wrote the poll also enter or approve its decision? — **Yes** (BigDev, 2026-12-30). Code and trigger unchanged; AC 9 corrected; `-730`, fifth dated line.
+- [x] [Review][Patch] MEDIUM: steady voting keeps a trustee's act waiting: a voter arriving later takes the poll `FOR SHARE` ahead of a waiting `FOR UPDATE` (tried on a throwaway PostgreSQL 18.3) [packages/domain/src/surveys/write.ts:458]
+- [x] [Review][Patch] MEDIUM: two database refusals have no test that can fail: a writer sending a poll back, and a decision inserted already approved or withdrawn [packages/domain/tests/integration/surveys/poll-trustees.spec.ts:211]
+- [x] [Review][Patch] LOW: saving a draft with nothing changed makes the person a writer, so a trustee who is also a Pariwar Admin can no longer approve it [packages/domain/src/surveys/write.ts `updateSurvey`]
+- [x] [Review][Patch] LOW: the database does not hold the send and discard instants to its own clock, though the migration says the instants of acts are its own [packages/domain/migrations/0272_polls-approved-by-a-trustee.sql:214]
+- [x] [Review][Patch] LOW: tests that can pass without testing what they name: "two decisions" passes without the lock (the unique index answers); two timing legs do not assert their precondition; `approveSql` is never run by a trustee though a comment says it passes [packages/domain/tests/integration/surveys/poll-concurrency.spec.ts, poll-trustees.spec.ts]
+- [x] [Review][Patch] LOW: stale or broken comments [packages/domain/src/surveys/content-hash.ts:12; surveys/audience.ts:126; rbac/permissions.ts:482] (the "never exported" notes in `schema/surveys.ts` stay: written answers still are not)
+
+*Fixed, each new test seen to fail without its fix:* the queue (`queueAtPoll`, shared for a vote, alone for an act, the key names the Pariwar) · a save that changes nothing returns the draft as it was · the send and discard instants in 0272 · the two missing database legs, `approveSql` by a trustee, and the two timing preconditions. A second agent read the fix diff: nothing blocking; its one point taken (the Pariwar in the key). Poll suites 164 of 164 on a fresh PostgreSQL 16.16; typecheck and lint of `@twt/domain` clean; the full run is owed after chunk D.
+
+*Known, left:* a vote that hangs while a trustee waits now holds up the votes behind it · no test depends on the row locks any more, the queue stands in front of them · a save that changes nothing still writes a `survey.updated` audit line.
+
+Carried into later chunks: the member read returns whole rows (B) · the phone keeps one `Idempotency-Key` per screen and the server's key has no poll id (B, D) · the console line can ask for an approval that only a withdrawal can answer (C).
+
+Dismissed (11): five need a poll written before 0272, and the app is not in production; a repeated tick is refused by `validateAnswers`; votes and a racing stop written by direct SQL have no app path; the count on each view is the story's measured choice; refusal wording nits; the 0272 backfill follows earlier migrations.
 
 ## Dev Notes
 

@@ -183,9 +183,9 @@ describe.skipIf(!hasDatabase)('from the writer to a trustee (AC 1 to 4)', { time
     const open = await approvedPoll(ctx.tx, w, P);
     const approveSql = (id: string) =>
       client.query(
-        `UPDATE surveys SET status = 'published', published_at = date_trunc('milliseconds', clock_timestamp()), tone_signoff_reviewed_at = date_trunc('milliseconds', clock_timestamp()),
+        `UPDATE surveys SET status = 'published', published_at = date_trunc('milliseconds', now()), tone_signoff_reviewed_at = date_trunc('milliseconds', now()),
                 tone_signoff_content_hash = 'h', tone_signoff_reviewed_by = $2, approved_by_display = 'N', submitted_at = NULL, submitted_by_actor_id = NULL,
-                valid_from = date_trunc('milliseconds', clock_timestamp()) WHERE survey_id = $1`,
+                valid_from = date_trunc('milliseconds', now()) WHERE survey_id = $1`,
         [s.surveyId, id],
       );
     const sendBackSql = (id: string) =>
@@ -200,9 +200,10 @@ describe.skipIf(!hasDatabase)('from the writer to a trustee (AC 1 to 4)', { time
       await expectPgError(client, () => sendBackSql(id), ONLY_TRUSTEES);
       await expectPgError(client, () => stopSql(id), ONLY_TRUSTEES);
     }
-    // The same statements by a trustee pass, so nothing else was refusing them. ⚠ `clock_timestamp()` differs between columns only below a
-    // millisecond, which is why the instants are cut to one.
+    // The same statements by a trustee pass, so nothing else was refusing them.
     await client.query('SAVEPOINT ok');
+    expect((await approveSql(w.t2)).rowCount).toBe(1);
+    await client.query('ROLLBACK TO SAVEPOINT ok');
     expect((await sendBackSql(w.t2)).rowCount).toBe(1);
     await client.query('ROLLBACK TO SAVEPOINT ok');
     expect((await stopSql(w.t2)).rowCount).toBe(1);
@@ -228,6 +229,15 @@ describe.skipIf(!hasDatabase)('from the writer to a trustee (AC 1 to 4)', { time
           client.query(
             `UPDATE surveys SET status = 'published', published_at = now(), tone_signoff_reviewed_at = now(), tone_signoff_content_hash = 'h', tone_signoff_reviewed_by = $2,
                     approved_by_display = 'N', submitted_at = NULL, submitted_by_actor_id = NULL WHERE survey_id = $1`,
+            [surveyId, id],
+          ),
+        guard(/surveys_guard: a trustee who wrote this poll/),
+      );
+      await expectPgError(
+        client,
+        () =>
+          client.query(
+            `UPDATE surveys SET submitted_at = NULL, submitted_by_actor_id = NULL, returned_at = now(), returned_by_actor_id = $2, returned_by_display = 'N', returned_note = 'n' WHERE survey_id = $1`,
             [surveyId, id],
           ),
         guard(/surveys_guard: a trustee who wrote this poll/),
@@ -288,6 +298,7 @@ describe.skipIf(!hasDatabase)('an approved poll does not change, and a trustee c
     const set = (id: string, sql: string) => () => client.query(`UPDATE surveys SET ${sql} WHERE survey_id = $1`, [id]);
     const APPROVED = guard(/surveys_guard: an approved poll cannot be changed, only stopped/);
     const PART = guard(/surveys_guard: this act cannot change that part of a poll/);
+    const CLOCK = guard(/surveys_guard: the instant of an act is the database clock/);
     const SIGNED = `status = 'published', published_at = now(), tone_signoff_reviewed_at = now(), tone_signoff_content_hash = 'h', tone_signoff_reviewed_by = '${w.t1}', approved_by_display = 'N', submitted_at = NULL, submitted_by_actor_id = NULL`;
     const STOPPED = `status = 'closed', closed_at = now(), closed_by_actor_id = '${w.t1}', closed_by_display = 'N', closed_note = 'n'`;
     const cases: [() => Promise<unknown>, ReturnType<typeof guard>][] = [
@@ -315,6 +326,11 @@ describe.skipIf(!hasDatabase)('an approved poll does not change, and a trustee c
       [set(draft.surveyId, `created_by_actor_id = '${w.admin2}', writer_actor_ids = writer_actor_ids || '${w.admin2}'::uuid`), PART],
       [set(draft.surveyId, `status = 'closed', closed_at = now(), title = 'x'`), PART],
       [set(draft.surveyId, `writer_actor_ids = ARRAY['${w.admin2}']::uuid[], created_by_actor_id = '${w.admin2}'`), guard(/surveys_guard: the list of writers of a poll only grows/)],
+      // sending and discarding are dated by the database too
+      [set(draft.surveyId, `status = 'closed', closed_at = now() - interval '1 day'`), CLOCK],
+      [set(draft.surveyId, `status = 'closed'`), CLOCK],
+      [set(draft.surveyId, `submission = 1, submitted_at = now() - interval '1 day', submitted_by_actor_id = '${w.writer}'`), CLOCK],
+      [set(draft.surveyId, `submission = 1, submitted_at = now() + interval '1 day', submitted_by_actor_id = '${w.writer}'`), CLOCK],
       // the end
       [set(gone.surveyId, `status = 'draft', closed_at = NULL`), guard(/surveys_guard: a stopped or discarded poll never changes again/)],
       [set(gone.surveyId, `title = 'x'`), guard(/surveys_guard: a stopped or discarded poll never changes again/)],
@@ -423,6 +439,18 @@ describe.skipIf(!hasDatabase)('two trustees decide after it ends (AC 9, 10)', { 
       await expectPgError(client, () => insertSql(id), ONLY);
     }
     await expectPgError(client, () => insertSql(w.t1, `now() - interval '1 day'`), guard(/survey_decisions_guard: the instant of an act is the database clock/));
+    // A decision is born waiting: without this, one trustee could insert it already approved in another's name.
+    for (const [cols, vals] of [
+      ['approved_by_actor_id, approved_by_display, approved_at', `'${w.t2}', 'N', now()`],
+      ['withdrawn_by_actor_id, withdrawn_by_display, withdrawn_at', `'${w.t2}', 'N', now()`],
+    ] as const) {
+      await expectPgError(
+        client,
+        () =>
+          client.query(`INSERT INTO survey_decisions (pariwar_id, survey_id, option_ids, entered_by_actor_id, entered_by_display, entered_at, ${cols}) VALUES ($1, $2, ARRAY[$3]::uuid[], $4, 'N', now(), ${vals})`, [P, s.surveyId, A, w.t1]),
+        guard(/survey_decisions_guard: a decision is born waiting/),
+      );
+    }
     const d = await enterAs(tx, w.t1, s.surveyId);
     const set = (sql: string) => () => client.query(`UPDATE survey_decisions SET ${sql} WHERE decision_id = $1`, [d.decisionId]);
     for (const [who, id] of people) {

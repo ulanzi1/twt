@@ -140,13 +140,16 @@ describe.skipIf(!hasDatabase)('surveys — drafts + guards', () => {
     await expect(close(tx, PARIWAR_B, toSurveyId('99999999-9999-4999-8999-999999999999'))).rejects.toBeInstanceOf(SurveyNotFoundError);
   });
 
-  it('a DRAFT accepts every edit, re-validated; an empty patch changes nothing and makes nobody a writer', async () => {
+  it('a DRAFT accepts every edit, re-validated; a save that changes nothing makes nobody a writer', async () => {
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const draft = await createDraft(tx, draftInput(PARIWAR_A));
     const editor = toUserId(randomUUID());
     expect(await updateSurvey(tx, PARIWAR_A, draft.surveyId, {}, editor)).toEqual(draft);
     const edit = (patch: Parameters<typeof updateSurvey>[3]) => updateSurvey(tx, PARIWAR_A, draft.surveyId, patch, editor);
+    // The console sends the whole form: saved as it was, nothing changes and nobody becomes a writer.
+    const { title, body, titleHi, bodyHi, questions, audienceScope, audienceScopeValue, validFrom, validUntil, responseThreshold } = draft;
+    expect(await edit({ title, body, titleHi, bodyHi, questions: structuredClone(questions), audienceScope, audienceScopeValue, validFrom, validUntil, responseThreshold })).toEqual(draft);
     expect(await edit({ title: 'Changed', questions: [question('multi_choice')], responseThreshold: 5 })).toMatchObject({
       title: 'Changed',
       questions: [question('multi_choice')],

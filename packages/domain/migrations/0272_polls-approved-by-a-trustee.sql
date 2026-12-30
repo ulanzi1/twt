@@ -213,12 +213,18 @@ BEGIN
 
   ELSIF NEW.status = 'closed' THEN
     -- DISCARD a draft: nobody is named, and nothing was approved.
+    IF NEW.closed_at IS NULL OR NEW.closed_at < since OR NEW.closed_at > clock_timestamp() THEN
+      RAISE EXCEPTION 'surveys_guard: the instant of an act is the database clock (Story 7.22)' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
     moves := ARRAY['status', 'closed_at', 'updated_at'];
 
   ELSIF NEW.submitted_at IS NOT NULL THEN
     -- SEND FOR APPROVAL. ⛔ The words do not move with it: a change of them is an edit, and an edit names its writer.
     IF NEW.submission <> OLD.submission + 1 THEN
       RAISE EXCEPTION 'surveys_guard: each sending of a poll has the next number (Story 7.22)' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    IF NEW.submitted_at < since OR NEW.submitted_at > clock_timestamp() THEN
+      RAISE EXCEPTION 'surveys_guard: the instant of an act is the database clock (Story 7.22)' USING ERRCODE = 'integrity_constraint_violation';
     END IF;
     moves := ARRAY['submission', 'submitted_at', 'submitted_by_actor_id', 'returned_at', 'returned_by_actor_id', 'returned_by_display', 'returned_note', 'updated_at'];
 

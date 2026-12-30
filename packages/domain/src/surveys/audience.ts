@@ -122,8 +122,8 @@ export function isMemberInSurveyAudience(
       if (scopeValue === null) {
         // The survey itself is missing `audience_scope_value` — a data problem, not a member-geo
         // problem. Kept distinct from the branch below so a log reader can grep by ACTUAL cause
-        // (Story 1.19 D6's closed-vocabulary discipline). The write path rejects this case up front
-        //, so this arm is the belt to that braces.
+        // (Story 1.19 D6's closed-vocabulary discipline). The write path rejects this case up front,
+        // so this arm is the belt to that braces.
         logger.info('state-scoped survey denied — survey has no audience_scope_value', {
           audience_scope: audienceScope,
         });

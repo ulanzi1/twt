@@ -479,7 +479,7 @@ export function permissionKey(value: string): PermissionKey {
 // emergency attesting-panel eligibility credential (clause 2) — a consumer of the key, not a change to it.
 // ── Bumped 35 → 36 at Story 10.15 (added ONE key: 43 → 44) ─────────────────────────────────────
 // `survey.manage` — the FR-58 Survey/Poll admin WRITE + READ gate. Gates every admin survey route
-// (GET/POST/PATCH …/p/:pariwarId/surveys[/…] — list/create/update/publish/close + detail + the
+// (GET/POST/PATCH …/p/:pariwarId/surveys[/…] — list/create/update/send/take back/discard + detail + the
 // aggregate + the free-text read; since Story 7.22 ⛔ not approving or stopping, which are `survey.approve`'s). Checked at `dimension: 'pariwar'` (value = scopeTx.pariwarId — the
 // helpdesk.create / news.manage / feature_flag.* / banner.manage pariwar-wide-key precedent; a survey
 // is Pariwar-scoped, the tenant IS the target, and it is resolvable TODAY with no geo-tree).

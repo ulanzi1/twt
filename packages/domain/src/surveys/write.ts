@@ -20,9 +20,10 @@
 //      CREATOR only; anyone who changed the draft is refused as well (`writer_actor_ids`).
 //
 // ── Story 7.22: one lock, one clock ──────────────────────────────────────────────────────────
-// Every act reads the poll `FOR UPDATE`, a vote reads it `FOR SHARE`, and only THEN the DATABASE's clock (`readClockAfterLock`). ⛔ Not `now()`,
-// the start of the transaction: a vote that had waited was stored after the decision (tried). ⛔ Not `clock_timestamp()` inside the locking
-// statement: it is read before the lock is granted (tried). ⛔ Never the API's clock.
+// Every act reads the poll `FOR UPDATE`, a vote reads it `FOR SHARE`, and only THEN the DATABASE's clock (`readClockAfterLock`). Both first take
+// their place in the poll's queue (`queueAtPoll`): the row lock alone lets a later vote in ahead of a trustee who is already waiting.
+// ⛔ Not `now()`, the start of the transaction: a vote that had waited was stored after the decision (tried). ⛔ Not `clock_timestamp()` inside the
+// locking statement: it is read before the lock is granted (tried). ⛔ Never the API's clock.
 //
 // ⛔ Nothing changes in an approved poll (DL2 A), so the sign-off is a ONE-SHOT binding and there is no re-sign path. A vote is an answer TO A
 // QUESTION: change the question and every stored vote becomes an answer to something nobody asked ([[feedback_supersede_never_reinterpret]]).
@@ -31,7 +32,9 @@
 // `tone_review.signoff` audit-sink emission — this module owns only the durable row state (the
 // banners / news-blog / niyamavali domain/api split).
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { isDeepStrictEqual } from 'node:util';
+
+import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { MemberId, PariwarId, SurveyId, UserId } from '../ids/index.js';
@@ -187,8 +190,20 @@ const PATCH_FIELDS: Readonly<Record<keyof UpdateSurveyPatch, string>> = {
   validUntil: 'valid_until',
 };
 
+/**
+ * A place in the queue for this poll, held to the end of the transaction: an act takes it alone, votes share it. ⚠ A row lock does not queue: a
+ * `FOR SHARE` arriving while a `FOR UPDATE` waits is granted ahead of it (tried), so steady voting could keep a trustee's stop waiting. An
+ * advisory lock does queue. ⛔ Always BEFORE the row lock, in both, or two transactions can wait for each other.
+ * ⚠ The key names the Pariwar: a request scoped to another one, which can lock no row here, must not queue in front of this poll either.
+ */
+async function queueAtPoll(db: Db, pariwarId: PariwarId, surveyId: SurveyId, as: 'act' | 'vote'): Promise<void> {
+  const key = sql`hashtextextended(${`survey:${pariwarId}:${surveyId}`}, 0)`;
+  await db.execute(as === 'vote' ? sql`SELECT pg_advisory_xact_lock_shared(${key})` : sql`SELECT pg_advisory_xact_lock(${key})`);
+}
+
 /** The poll, locked against every other act and against every vote; or the 404. */
 export async function lockSurvey(db: Db, pariwarId: PariwarId, surveyId: SurveyId): Promise<SurveyRow> {
+  await queueAtPoll(db, pariwarId, surveyId, 'act');
   const [row] = await db
     .select()
     .from(surveys)
@@ -267,6 +282,8 @@ export async function updateSurvey(db: Db, pariwarId: PariwarId, surveyId: Surve
   assertWindowValid(surveyId, merged.validFrom, merged.validUntil);
   assertAudienceAuthorable(merged.audienceScope, merged.audienceScopeValue);
   validateQuestionnaire(merged.questions);
+  // ⚠ The console sends the whole form. Saving it as it was changes nothing, so it makes nobody a writer (AC 2: "created it or CHANGED").
+  if ((Object.keys(merged) as (keyof typeof merged)[]).every((k) => isDeepStrictEqual(merged[k], survey[k]))) return survey;
 
   const writerActorIds = survey.writerActorIds.includes(actorId) ? survey.writerActorIds : [...survey.writerActorIds, actorId];
   return writeSurvey(db, survey, await readClockAfterLock(db), { ...merged, writerActorIds });
@@ -446,10 +463,11 @@ export interface RecordResponseInput {
  * Every member who has joined (`SURVEY_VOTER_STATES`); for anyone else, and for a poll members were never shown (a draft, a discarded one, one
  * that waits or opens later, one from before Story 7.22), the answer is the 404 of a poll that does not exist. An ended or stopped poll is a 409.
  *
- * ⚠ THE ORDER IS THE GUARD: the poll `FOR SHARE`, the member, THEN the clock, then the insert. Entering a decision takes the poll `FOR UPDATE`, so
- * a vote either lands before the decision is worked out, or waits, and then finds that the poll has ended.
+ * ⚠ THE ORDER IS THE GUARD: the queue, the poll `FOR SHARE`, the member, THEN the clock, then the insert. Entering a decision takes the poll
+ * `FOR UPDATE`, so a vote either lands before the decision is worked out, or waits, and then finds that the poll has ended.
  */
 export async function recordResponse(db: Db, input: RecordResponseInput): Promise<SurveyResponseRow> {
+  await queueAtPoll(db, input.pariwarId, input.surveyId, 'vote');
   const [survey] = await db
     .select()
     .from(surveys)

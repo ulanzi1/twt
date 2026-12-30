@@ -1,7 +1,8 @@
 // Two people act on one poll at the same moment — Story 7.22 (AC 15).
 //
-// ⚠ THE RACE IS FORCED: A is held open until B is SEEN waiting for A's transaction (`_lock-wait.ts`), ⛔ not for a fixed time. Every act runs as
-// `twt_app` on its own connection, with real COMMITs. ⭐ Without the lock on the poll B never waits, and the leg fails whatever the machine's load.
+// ⚠ THE RACE IS FORCED: A is held open until B is SEEN waiting for A (`_lock-wait.ts`), ⛔ not for a fixed time. Every act runs as `twt_app` on its
+// own connection, with real COMMITs. ⭐ An act and a vote wait in the poll's QUEUE (`queueAtPoll`, an advisory lock): without it B never waits
+// there, and the leg fails whatever the machine's load. ⚠ A second decision would also wait at the unique index, so the kind of wait matters.
 
 import { randomUUID } from 'node:crypto';
 
@@ -11,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Db, bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import { type MemberId, type PariwarId, type SurveyId, type UserId, memberId as toMemberId, pariwarId as toPariwarId, userId as toUserId } from '../../../src/ids/index.js';
 import {
+  SurveyNotFoundError,
   approve,
   approveDecision,
   createDraft,
@@ -97,9 +99,9 @@ describe.skipIf(!DATABASE_URL)('polls — two people, one poll (own-committing)'
   }
 
   /**
-   * A acts and is held open; B acts and is seen WAITING for A; `between` runs; then A commits. Returns what B got (`null` = it succeeded).
+   * A acts and is held open; B acts and is seen WAITING for A; then A commits. Returns what B got (`null` = it succeeded).
    */
-  async function race(pid: PariwarId, actA: Act, actB: Act, between: () => Promise<unknown> = async () => undefined): Promise<unknown> {
+  async function race(pid: PariwarId, actA: Act, actB: Act, waitsFor: 'advisory' | 'transactionid' = 'advisory'): Promise<unknown> {
     const a = await begin(pid);
     const b = await begin(pid);
     let bError: unknown = null;
@@ -112,8 +114,7 @@ describe.skipIf(!DATABASE_URL)('polls — two people, one poll (own-committing)'
           bError = err;
         },
       );
-      await waitUntilWaitingForLock(pool, bPid, 'transactionid');
-      await between();
+      await waitUntilWaitingForLock(pool, bPid, waitsFor);
       await a.query('COMMIT');
       await bDone;
     } finally {
@@ -219,7 +220,7 @@ describe.skipIf(!DATABASE_URL)('polls — two people, one poll (own-committing)'
       await until(end + 50);
       const bPid = await backendPid(b);
       const decided = enterBy(w, 0)(bindScopedDb(b)).then(() => null, (e: unknown) => e);
-      await waitUntilWaitingForLock(pool, bPid, 'transactionid');
+      await waitUntilWaitingForLock(pool, bPid, 'advisory');
       await a.query('COMMIT');
       expect(await decided).toEqual(refusedWith('survey.reason_required'));
     } finally {
@@ -235,11 +236,13 @@ describe.skipIf(!DATABASE_URL)('polls — two people, one poll (own-committing)'
   it('⭐⭐ a vote whose transaction began before the end and reached the poll after a decision was entered is refused', async () => {
     const w = await world('open');
     const m = await member(w.pid);
-    await endIn(w, 700);
-    const end = Date.now() + 700;
+    await endIn(w, 1_500);
+    const end = Date.now() + 1_500;
     const voter = await begin(w.pid);
     try {
-      await voter.query('SELECT now()'); // its transaction is older than the end: `now()` would let the vote in
+      // Its transaction is older than the end: `now()` would let the vote in. ⚠ Asked, or a slow machine makes this leg prove nothing.
+      const { rows } = await voter.query('SELECT now() < valid_until AS before FROM surveys WHERE survey_id = $1', [w.surveyId]);
+      expect(rows).toEqual([{ before: true }]);
       await until(end + 50);
       await committed(w.pid, enterBy(w, 0));
       await expect(voteBy(w, m)(bindScopedDb(voter))).rejects.toEqual(OUT_OF_DATE);
@@ -253,8 +256,8 @@ describe.skipIf(!DATABASE_URL)('polls — two people, one poll (own-committing)'
   it('⭐⭐ a vote that WAITED for the poll across the end is refused: the clock is read after the lock', async () => {
     const w = await world('open');
     const m = await member(w.pid);
-    await endIn(w, 1_200);
-    const end = Date.now() + 1_200;
+    await endIn(w, 1_500);
+    const end = Date.now() + 1_500;
     // Something holds the poll across its end (here: a trustee looking at the row for an act that is then given up).
     const holder: Act = (db) => stop(db, { ...by(w, 0), note: 'x' });
     const a = await begin(w.pid);
@@ -263,7 +266,10 @@ describe.skipIf(!DATABASE_URL)('polls — two people, one poll (own-committing)'
       await holder(bindScopedDb(a));
       const bPid = await backendPid(b);
       const voted = voteBy(w, m)(bindScopedDb(b)).then(() => null, (e: unknown) => e);
-      await waitUntilWaitingForLock(pool, bPid, 'transactionid');
+      await waitUntilWaitingForLock(pool, bPid, 'advisory');
+      // It was waiting before the end, or this leg proves nothing.
+      const { rows } = await pool.query('SELECT clock_timestamp() < valid_until AS before FROM surveys WHERE survey_id = $1', [w.surveyId]);
+      expect(rows).toEqual([{ before: true }]);
       await until(end + 50);
       await a.query('ROLLBACK');
       expect(await voted).toEqual(OUT_OF_DATE);
@@ -279,8 +285,64 @@ describe.skipIf(!DATABASE_URL)('polls — two people, one poll (own-committing)'
   it('⭐ the same member votes twice at once: one vote', async () => {
     const w = await world('open');
     const m = await member(w.pid);
-    expect(await race(w.pid, voteBy(w, m), voteBy(w, m, B))).toEqual(expect.objectContaining({ code: 'survey.already_responded' }));
+    expect(await race(w.pid, voteBy(w, m), voteBy(w, m, B), 'transactionid')).toEqual(expect.objectContaining({ code: 'survey.already_responded' }));
     expect(await stored(w)).toMatchObject({ votes: 1 });
+  }, TIMEOUT);
+
+  /** Wait until the session `pid` is held up by another one, whatever the lock. */
+  const blocked = async (pid: number): Promise<void> => {
+    const deadline = Date.now() + 5_000;
+    for (;;) {
+      const { rows } = await pool.query<{ n: number }>('SELECT cardinality(pg_blocking_pids($1)) AS n', [pid]);
+      if (rows[0]!.n > 0) return;
+      if (Date.now() > deadline) throw new Error(`session ${pid} was never held up`);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  };
+
+  it('⭐⭐ a vote that arrives while a stop waits stands behind it: steady voting cannot keep a trustee waiting', async () => {
+    const w = await world('open');
+    const [m1, m2] = [await member(w.pid), await member(w.pid)];
+    const [first, trustee, later] = [await begin(w.pid), await begin(w.pid), await begin(w.pid)];
+    try {
+      await voteBy(w, m1)(bindScopedDb(first));
+      const trusteePid = await backendPid(trustee);
+      const stopped = stopBy(w, 0)(bindScopedDb(trustee)).then(() => trustee.query('COMMIT'));
+      await blocked(trusteePid);
+      // With the row lock alone this vote is let in at once, ahead of the trustee. ⚠ Asked as "is it blocked", ⛔ not by the kind of lock: that is
+      // what the member and the trustee would see.
+      const laterPid = await backendPid(later);
+      const voted = voteBy(w, m2)(bindScopedDb(later)).then(() => null, (e: unknown) => e);
+      await blocked(laterPid);
+      await first.query('COMMIT');
+      await stopped;
+      expect(await voted).toEqual(OUT_OF_DATE);
+    } finally {
+      // ⚠ The trustee LAST: its statement ends only when both voters have let go.
+      for (const c of [first, later, trustee]) {
+        await c.query('ROLLBACK').catch(() => undefined);
+        c.release();
+      }
+    }
+    expect(await stored(w)).toMatchObject({ status: 'closed', votes: 1 });
+  }, TIMEOUT);
+
+  it('⭐ another Pariwar`s request naming this poll is a 404 at once: it never queues in front of this poll`s votes', async () => {
+    const [w, other] = [await world('open'), await world('waiting')];
+    const m = await member(w.pid);
+    const a = await begin(w.pid);
+    const b = await begin(other.pid);
+    try {
+      await voteBy(w, m)(bindScopedDb(a));
+      await b.query(`SET LOCAL lock_timeout = '2s'`); // a key without the Pariwar would wait here for the open vote
+      await expect(stop(bindScopedDb(b), { ...by(other, 0), surveyId: w.surveyId, note: 'x' })).rejects.toBeInstanceOf(SurveyNotFoundError);
+      await a.query('COMMIT');
+    } finally {
+      for (const c of [a, b]) {
+        await c.query('ROLLBACK').catch(() => undefined);
+        c.release();
+      }
+    }
   }, TIMEOUT);
 
   it('⭐ votes do not wait for each other', async () => {

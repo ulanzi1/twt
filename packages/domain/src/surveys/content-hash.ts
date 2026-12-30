@@ -9,9 +9,8 @@
 // on a PUBLISHED banner invalidates the prior sign-off and requires a fresh non-author review. That
 // machinery exists because a published banner's copy can still change.
 //
-// A published survey's copy and questionnaire CANNOT change (LBD-5 — the only permitted post-publish
-// mutation is extending `valid_until`, which is in neither half of the hash). So this hash is a
-// ONE-SHOT BINDING: it is computed once, at publish, against content that is frozen from that instant
+// An approved survey CANNOT change at all (`2026-12-30-730` DL2 A; 0272 refuses it). So this hash is a
+// ONE-SHOT BINDING: it is computed once, at the approval, against content that is frozen from that instant
 // onward. ⛔ There is deliberately NO re-sign-after-edit path here, and its absence is not an
 // oversight to fill in — building one would require unfreezing the questionnaire, which is the thing
 // LBD-5 forbids.

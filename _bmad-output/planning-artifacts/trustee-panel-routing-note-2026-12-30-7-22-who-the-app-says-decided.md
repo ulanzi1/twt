@@ -1,6 +1,6 @@
 # Trustee Panel — after a poll, does the app tell members that the trustees decided?
 
-> **Status: WRITTEN 2026-12-30, NOT SENT.** One question, about words only. Your answers of 27 December on polls (S1 to S5) stand.
+> **Status: SENT to the Panel by BigDev, 2026-12-30** (*"note sent"*; channel and time not recorded), as committed at `233001862`. **Not ruled yet.** The question, options and suggestion are frozen from here. One question, about words only. Your answers of 27 December on polls (S1 to S5) stand.
 > ⭐ **Nothing is live.** The system is not in production, and the new polls are not built yet.
 > **Checked:** every command in E4 was run on 2026-12-30 on the code and records at `0ef380708`, and each result is as stated.
 

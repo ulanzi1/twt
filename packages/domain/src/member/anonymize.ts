@@ -59,6 +59,7 @@ import { claimDeathCertificateReviews } from '../schema/claim_death_certificate_
 import { claimRefileConfirmations } from '../schema/claim_correction_closure.js';
 import { claimFraudInvestigationSteps } from '../schema/claim_fraud_investigation_steps.js';
 import { claimNomineeInvestigationSteps } from '../schema/claim_nominee_investigation_steps.js';
+import { claimAppealPapers, claimAppealStatements } from '../schema/claim_appeal_family.js';
 import { claimSuccessionClaims, claimSuccessionProofs } from '../schema/claim_succession.js';
 import { fraudRegisterBanSteps } from '../schema/fraud_register_bans.js';
 import { claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
@@ -81,6 +82,7 @@ import { memorialWithdrawals } from '../schema/memorial_withdrawals.js';
 import {
   CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS,
   CLAIM_NOMINEE_INVESTIGATION_FIELD_CLASS,
+  CLAIM_APPEAL_FAMILY_FIELD_CLASS,
   CLAIM_SUCCESSION_FIELD_CLASS,
   CLAIM_REFILE_CONFIRMATION_FIELD_CLASS,
   FRAUD_REGISTER_BAN_FIELD_CLASS,
@@ -120,6 +122,11 @@ export interface AnonymizeMemberResult {
    * scrub. Both erasure callers delete the OBJECTS after COMMIT, best-effort and logged.
    */
   readonly successionProofKeyCiphertexts: readonly string[];
+  /**
+   * Story 6.43 (AC15) — the papers a family sent with a review: every storage key still held, AS STORED — the file that opens, and a darkened paper's first
+   * file where it still waits to be deleted. Read before the scrub; both erasure callers delete the OBJECTS after COMMIT, best-effort and logged.
+   */
+  readonly appealPaperKeyCiphertexts: readonly string[];
 }
 
 export interface AnonymizeMemberParams {
@@ -425,6 +432,26 @@ export async function anonymizeMember(
     .update(claimSuccessionProofs)
     .set({ objectKeyCiphertext: successionSentinel })
     .where(eq(claimSuccessionProofs.deceasedMemberId, memberId));
+
+  // ── ⭐ Story 6.43 (AC15) — what a family wrote and sent with a review, by the same key: every text → sentinel; the papers' storage keys → sentinel, after they
+  // are read for the caller to delete the objects (a darkened paper's first file too, while it still waits). That something was sent, when, and who took it in is
+  // the record, kept. 0273's column grants and guards exist for exactly this.
+  const familySentinel = await encSentinel(pariwarId, CLAIM_APPEAL_FAMILY_FIELD_CLASS, enc);
+  await client
+    .update(claimAppealStatements)
+    .set({ familyWordsCiphertext: familySentinel })
+    .where(eq(claimAppealStatements.deceasedMemberId, memberId));
+  const appealPapers = await client
+    .select({ key: claimAppealPapers.objectKeyCiphertext, originalKey: claimAppealPapers.originalKeyCiphertext })
+    .from(claimAppealPapers)
+    .where(eq(claimAppealPapers.deceasedMemberId, memberId));
+  await client
+    .update(claimAppealPapers)
+    .set({
+      objectKeyCiphertext: familySentinel,
+      originalKeyCiphertext: sql`CASE WHEN ${claimAppealPapers.originalKeyCiphertext} IS NULL THEN NULL ELSE ${familySentinel} END`,
+    })
+    .where(eq(claimAppealPapers.deceasedMemberId, memberId));
 
   // ── ⭐ Story 6.39c (AC11) — a trustee's decision about a lapsed membership, by the same key: the reasons → sentinel, the proof note → sentinel WHERE PRESENT,
   // and the reason CODE → `erased` WHERE PRESENT (`hospital_stay` says something about a named person's health; ⛔ another real reason, which would be a false
@@ -955,5 +982,10 @@ export async function anonymizeMember(
   // them itself, and the erasure fence keeps it callable only from those two callers. The objects are deleted after COMMIT.
   const identityDocuments = await markIdentityDocumentsForMemberExit(client, pariwarId, memberId, 'erased');
 
-  return { memorialPhotoKeys, identityDocuments, successionProofKeyCiphertexts: successionProofs.map((p) => p.key) };
+  return {
+    memorialPhotoKeys,
+    identityDocuments,
+    successionProofKeyCiphertexts: successionProofs.map((p) => p.key),
+    appealPaperKeyCiphertexts: appealPapers.flatMap((p) => (p.originalKey === null ? [p.key] : [p.key, p.originalKey])),
+  };
 }

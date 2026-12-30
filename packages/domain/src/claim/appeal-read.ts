@@ -10,6 +10,7 @@
 //     rather than in a new `appeal-queue.ts` module.
 //   · listAppealCasesForStaff     — ⭐ Story 6.16a (DL2): the appeal page's two lists, each person's own, paged by keyset.
 //   · readRefusalUnderAppeal      — ⭐ Story 6.16a (DL4): who refused the claim, when, why and in what words (ciphertext AS STORED).
+//   · readRefusalReviewed         — ⭐ Story 6.43 (AC16): the refusal a review was ABOUT, for whoever decides the claim anew.
 //   · listAppealDecisions / wasAppealDecidedByTrustee — ⭐ Story 6.16a (DL4, DL15): the earlier steps; and whether they are a trustee's.
 //   · resolveEligibleAppealPanel / listAppealReviewers — ⭐ Story 6.16a (DL6, DL7): people by NAME, ⛔ a typed id.
 //
@@ -37,6 +38,7 @@ import { roleGrants } from '../schema/role_grants.js';
 import { users } from '../schema/users.js';
 import { type AppealStage } from './appeal.js';
 import { tookPartInClaimSql } from './appeal-eligibility.js';
+import { reviewAskedAtSql } from './appeal-family-sent.js';
 import { type AppealNextStep, appealWork } from './appeal-work.js';
 import { latestPostingDistrictSql } from './fraud-flag-approval.js';
 import { type LapseListCursor, type LapsePage, trusteeDecidesAppeal } from './lapse-exception-read.js';
@@ -423,6 +425,75 @@ export async function readRefusalUnderAppeal(db: Db, pariwarId: PariwarId, claim
   if (!t) return null;
   const office = fromVerifier ? 'escalation' : SUPER_ADMIN_DENIAL_TRIGGERS.includes(String(denial.payload['trigger'])) ? 'super_admin' : 'final_vote';
   return { kind: 'one_person', office, ...t };
+}
+
+/**
+ * ⭐ Story 6.43 (DL22, AC16; F20) — the refusal THE REVIEW WAS ABOUT, for whoever decides anew: before the next vote, after it, and after an undone approval.
+ * {@link readRefusalUnderAppeal} answers `null` there, because the claim is ⛔ refused any more, and it reads LIVE rows, which the next vote (`retireVoteAfterReversal`)
+ * and `undoFinalApproval` supersede. So: the same walk ({@link standingDenialEventSql}) up to the event the review was opened on, and the newest `denied` row of that
+ * office written before the review, superseded or not. For R9: the session that ended `denied`, and each member's LAST vote in it.
+ * ⚠ Ask the old one FIRST: a claim refused AGAIN shows its newest refusal. `null` — ⛔ a review on the claim.
+ */
+export async function readRefusalReviewed(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<RefusalUnderAppeal | null> {
+  const [p, c] = [sql`${pariwarId}::uuid`, sql`${claimCaseId}::uuid`];
+  const [review] = (
+    await db.execute<{ event_type: string; payload: Record<string, unknown>; asked_at: string }>(sql`
+      SELECT d.event_type, d.payload, (${reviewAskedAtSql(sql`rr_a`)})::text AS asked_at
+        FROM claim_appeals rr_a, LATERAL (${standingDenialEventSql(pariwarId, claimCaseId, sql`rr_a.denial_event_version`)}) d
+       WHERE rr_a.pariwar_id = ${p} AND rr_a.claim_case_id = ${c}`)
+  ).rows;
+  if (!review) return null;
+  const before = sql`${review.asked_at}::timestamptz`;
+
+  if (review.event_type === 'claim.r9_outcome') {
+    const [session] = (
+      await db.execute<{ session_id: string; finalized_at: Date | string; approve_count: number; deny_count: number }>(sql`
+        SELECT session_id, finalized_at, approve_count, deny_count FROM claim_r9_voting_sessions
+         WHERE pariwar_id = ${p} AND claim_case_id = ${c} AND outcome = 'denied' AND finalized_at <= ${before}
+         ORDER BY finalized_at DESC, session_id DESC LIMIT 1`)
+    ).rows;
+    if (!session) return null;
+    const { rows: denials } = await db.execute<{ voter_display: string; rationale_ciphertext: string }>(sql`
+      SELECT v.voter_display, v.rationale_ciphertext FROM claim_r9_votes v
+       WHERE v.pariwar_id = ${p} AND v.session_id = ${session.session_id}::uuid AND v.vote = 'deny'
+         AND NOT EXISTS (SELECT 1 FROM claim_r9_votes n WHERE n.pariwar_id = v.pariwar_id AND n.supersedes_vote_id = v.vote_id)
+       ORDER BY v.cast_at, v.vote_id`);
+    return {
+      kind: 'r9_panel',
+      at: new Date(session.finalized_at),
+      approveCount: Number(session.approve_count),
+      denyCount: Number(session.deny_count),
+      denials: denials.map((v) => ({ byDisplay: v.voter_display, noteCiphertext: v.rationale_ciphertext })),
+    };
+  }
+
+  // `claim.verifier_denied` is written by the District Admin AND by an escalation's denial: whichever of the two wrote last (`readStandingRefusal`'s CASE, over
+  // every row rather than the live one).
+  const fromVerifier = review.event_type === 'claim.verifier_denied';
+  if (!fromVerifier && review.event_type !== 'claim.state_trustee_denied') return null;
+  const [row] = (
+    await db.execute<{ desk: 'verifier' | 'trustee'; actor_display: string; decided_at: Date | string; reason_code: string | null; rationale_ciphertext: string | null }>(sql`
+      SELECT * FROM (
+        SELECT 'verifier' AS desk, actor_display, decided_at, reason_code::text, rationale_ciphertext, created_at, (superseded_at IS NULL) AS live
+          FROM claim_verifier_decisions
+         WHERE ${fromVerifier} AND pariwar_id = ${p} AND claim_case_id = ${c} AND outcome = 'denied' AND decided_at <= ${before}
+        UNION ALL
+        SELECT 'trustee', actor_display, decided_at, reason_code::text, rationale_ciphertext, created_at, (superseded_at IS NULL)
+          FROM claim_state_trustee_decisions
+         WHERE pariwar_id = ${p} AND claim_case_id = ${c} AND outcome = 'denied' AND decided_at <= ${before}
+           AND phase = ${fromVerifier ? 'escalation_resolution' : 'frozen_vote'}) r
+       ORDER BY decided_at DESC, live DESC, created_at DESC LIMIT 1`)
+  ).rows;
+  if (!row) return null;
+  return {
+    kind: 'one_person',
+    office:
+      row.desk === 'verifier' ? 'district_admin' : fromVerifier ? 'escalation' : SUPER_ADMIN_DENIAL_TRIGGERS.includes(String(review.payload['trigger'])) ? 'super_admin' : 'final_vote',
+    byDisplay: row.actor_display,
+    at: new Date(row.decided_at),
+    reasonCode: row.reason_code,
+    noteCiphertext: row.rationale_ciphertext,
+  };
 }
 
 /** Every step of the claim's appeal decided so far, in order (ciphertext AS STORED). ⛔ Ask {@link wasAppealDecidedByTrustee} first: a trustee's answer is a row here too. */

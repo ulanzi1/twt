@@ -60,12 +60,18 @@ export interface GroundInspectionApprovalState {
   readonly waitReason: GroundInspectionWaitReason | null;
 }
 
+/**
+ * ⭐ THE ONE "an inspector has VISITED": an own `completed` assignment that is ⛔ a `certificate_check`, or one inherited from a refused claim. A visit only
+ * arranged, refused or replaced is ⛔ one. Taken out of the predicate below by Story 6.43 (DL23), so the pages where a review is decided say the same. Pure.
+ */
+export function hasInspectorVisited(facts: Pick<GroundInspectionApprovalFacts, 'ownAssignments' | 'inheritedSourceClaimId'>): boolean {
+  return facts.ownAssignments.some((a) => a.status === 'completed' && a.inspectionStage !== 'certificate_check') || facts.inheritedSourceClaimId !== null;
+}
+
 /** The ONE definition of "complete" (GI2 + `-283` A2 / A7). Pure. */
 export function groundInspectionApprovalState(facts: GroundInspectionApprovalFacts): GroundInspectionApprovalState {
   const completed = facts.ownAssignments.filter((a) => a.status === 'completed');
-  const visited =
-    completed.some((a) => a.inspectionStage !== 'certificate_check') || facts.inheritedSourceClaimId !== null;
-  if (!visited) return { complete: false, waitReason: 'no_completed_inspection' };
+  if (!hasInspectorVisited(facts)) return { complete: false, waitReason: 'no_completed_inspection' };
   const current = facts.currentUploadId?.toLowerCase() ?? null;
   // ⭐ Null never matches (`-283` A7): both sides must be non-null and equal.
   const originalSeen =
@@ -88,15 +94,31 @@ export async function readGroundInspectionApprovalFacts(
   pariwarId: PariwarId,
   claimCaseId: ClaimId,
 ): Promise<GroundInspectionApprovalFacts> {
+  return (await readInspections(db, pariwarId, claimCaseId)).facts;
+}
+
+/** The facts, and — BESIDE them, ⛔ an input of the predicate (its exact shape is pinned) — when the newest visit was completed. */
+async function readInspections(
+  db: Db,
+  pariwarId: PariwarId,
+  claimCaseId: ClaimId,
+): Promise<{ readonly facts: GroundInspectionApprovalFacts; readonly lastVisitAt: Date | null }> {
   const p = sql`${pariwarId}::uuid`;
   const c = sql`${claimCaseId}::uuid`;
   const result = await db.execute<{
     current_upload_id: string | null;
     inherited_source_claim_id: string | null;
+    last_visit_at: Date | string | null;
     assignments: { id: string; status: string; stage: string; compared: string | null }[] | null;
   }>(sql`
     SELECT ${currentDeathCertificateUploadIdSql(p, c)} AS current_upload_id,
-           ${inheritedGroundInspectionSourceSql(p, c)} AS inherited_source_claim_id,
+           inherited.claim_case_id AS inherited_source_claim_id,
+           (SELECT max(lv_gi.completed_at)
+              FROM claim_ground_inspections lv_gi
+             WHERE lv_gi.pariwar_id = ${p}
+               AND lv_gi.claim_case_id IN (${c}, inherited.claim_case_id)
+               AND lv_gi.status = 'completed'
+               AND lv_gi.inspection_stage <> 'certificate_check') AS last_visit_at,
            (SELECT json_agg(json_build_object(
                      'id', own_gi.ground_inspection_id,
                      'status', own_gi.status,
@@ -106,9 +128,10 @@ export async function readGroundInspectionApprovalFacts(
               FROM claim_ground_inspections own_gi
              WHERE own_gi.pariwar_id = ${p}
                AND own_gi.claim_case_id = ${c}) AS assignments
+      FROM (SELECT ${inheritedGroundInspectionSourceSql(p, c)} AS claim_case_id) inherited
   `);
   const row = result.rows?.[0];
-  return {
+  const facts = {
     ownAssignments: (row?.assignments ?? []).map((a) => ({
       groundInspectionId: a.id,
       status: a.status,
@@ -118,6 +141,14 @@ export async function readGroundInspectionApprovalFacts(
     inheritedSourceClaimId: (row?.inherited_source_claim_id ?? null) as ClaimId | null,
     currentUploadId: row?.current_upload_id ?? null,
   };
+  return { facts, lastVisitAt: row?.last_visit_at ? new Date(row.last_visit_at) : null };
+}
+
+/** ⭐ Story 6.43 (DL23, AC17) — has an inspector visited, and when last? For the pages where a review is decided. ⛔ A finding, a name, an address. */
+export async function readLastVisit(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<{ readonly visited: boolean; readonly at: Date | null }> {
+  const { facts, lastVisitAt } = await readInspections(db, pariwarId, claimCaseId);
+  const visited = hasInspectorVisited(facts);
+  return { visited, at: visited ? lastVisitAt : null };
 }
 
 /**

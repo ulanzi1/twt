@@ -73,6 +73,8 @@ export {
   // Story 6.22c — a nominee's investigation (notes, the reason read out) and a payment on proof of succession (the person, papers, notes).
   CLAIM_NOMINEE_INVESTIGATION_FIELD_CLASS,
   CLAIM_SUCCESSION_FIELD_CLASS,
+  // Story 6.43 — what a family writes and sends with its review.
+  CLAIM_APPEAL_FAMILY_FIELD_CLASS,
   // Story 6.22f (H3) — a re-file confirmation's note (relocated from the API for the erasure).
   CLAIM_REFILE_CONFIRMATION_FIELD_CLASS,
   FRAUD_REGISTER_BAN_FIELD_CLASS,

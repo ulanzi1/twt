@@ -18,7 +18,7 @@
 //   (2) the AUTHORITY — a trustee of THIS Pariwar, who had no part in the refusal;
 //   (3) the REPLAY — the same id, actor and decision answers with the first result, whatever the claim has become since;
 //   (4) the CASE — still waiting for a trustee, and on the membership check the trustee read;
-//   (5) what the outcome needs — the family asked, the 90 days, no opposite decision;
+//   (5) what the outcome needs — the family asked, the 90 days, no opposite decision, and (⭐ Story 6.43 DL12) for a final no, what the family sent has been opened;
 //   (6) the row → the event (at the state the claim is in) → the appeal's transition, its decision row and its anchor. ONE transaction.
 //
 // ⛔ PII (DL11a): the reasons and the proof note arrive ALREADY ENCRYPTED; they and the reason code go into the row only.
@@ -28,7 +28,6 @@ import type pg from 'pg';
 
 import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, ClaimLapseExceptionId, PariwarId } from '../ids/index.js';
-import { holdsPariwarRole } from '../rbac-grants/holds-pariwar-role.js';
 import {
   LAPSE_EXCEPTION_DECISIONS,
   LAPSE_EXCEPTION_FAMILY_CONTACTS,
@@ -41,15 +40,19 @@ import {
 } from '../schema/claim_lapse_exceptions.js';
 import { claims } from '../schema/claims.js';
 import type { AppealDispositionCategory, PreparedAppealCiphertext } from './appeal.js';
-import { getOriginalDeciderActorIds } from './appeal-eligibility.js';
+import { assertFamilyRead, type FamilySeen } from './appeal-family.js';
 import { appealAdvisoryLockKey } from './appeal-lock.js';
 import { type AppealDecisionResult, applyAppealStage1Outcome } from './appeal-persist.js';
 import { isSameActorId } from './approver-own-visit.js';
 import { type LapseExceptionRefusal, LapseExceptionRefusedError } from './errors.js';
 import type { ClaimEventActor } from './events.js';
-import { type LapseCase, readLapseCase } from './lapse-exception-read.js';
+import { readLapseCase } from './lapse-exception-read.js';
+import { lapseCaseViewerStanding } from './lapse-exception-standing.js';
 import { projectClaimState } from './project.js';
 import { acquireSuspicionReversalLockForClaim } from './suspicion-refusal-persist.js';
+
+// Moved to its own file by Story 6.43 (an import cycle); every caller keeps its import.
+export { type LapseCaseViewerStanding, lapseCaseViewerStanding } from './lapse-exception-standing.js';
 
 /** The fixed reason a won appeal must carry (DL8; F11). The trustee does ⛔ choose it, and the public no longer sees it (AC13). */
 const DISPOSITION: Record<'allowed' | 'check_again', AppealDispositionCategory> = {
@@ -83,6 +86,8 @@ export interface DecideLapseExceptionInput {
   /** Snapshotted server-side — ⛔ email-derived, ⛔ from the request. */
   readonly actorDisplay: string;
   readonly actor: ClaimEventActor;
+  /** ⭐ Story 6.43 (DL12) — what the page says the trustee had open of the family's words and papers. Absent: nothing. Asked for `refused` only. */
+  readonly familySeen?: FamilySeen | null;
   readonly auditId?: string;
 }
 
@@ -145,30 +150,6 @@ async function readById(db: Db, pariwarId: PariwarId, exceptionId: ClaimLapseExc
     .from(claimLapseExceptions)
     .where(and(eq(claimLapseExceptions.pariwarId, pariwarId), eq(claimLapseExceptions.exceptionId, exceptionId)));
   return row;
-}
-
-/** DL10 — a part in the refusal: anyone who decided the claim, recorded the live membership check, or filed the appeal. ACCOUNTS, ⛔ people. */
-async function hadAPart(db: Db, pariwarId: PariwarId, lapseCase: LapseCase, actorId: string): Promise<boolean> {
-  const deciders = await getOriginalDeciderActorIds(db, pariwarId, lapseCase.claimCaseId);
-  const people = [...deciders.verifierIds, ...deciders.trusteeIds];
-  if (lapseCase.liveCheck !== null) people.push(lapseCase.liveCheck.decidedByActorId);
-  if (lapseCase.appeal !== null) people.push(lapseCase.appeal.initiatedByActor);
-  // ⛔ `isOriginalDecider`: it is a raw `Set.has`, and an actor id's case can differ.
-  return people.some((p) => isSameActorId(p, actorId));
-}
-
-/**
- * Could this trustee decide this case (DL10)? The page asks BEFORE it offers a form, with the same two tests the writer refuses on — so no one is asked for a
- * step-up code for an act that was never theirs.
- */
-export async function lapseCaseViewerStanding(
-  db: Db,
-  pariwarId: PariwarId,
-  lapseCase: LapseCase,
-  actorId: string,
-): Promise<'may_decide' | 'not_trustee' | 'had_a_part'> {
-  if (!(await holdsPariwarRole(db, actorId, pariwarId, 'trustee_panel'))) return 'not_trustee';
-  return (await hadAPart(db, pariwarId, lapseCase, actorId)) ? 'had_a_part' : 'may_decide';
 }
 
 /**
@@ -260,6 +241,8 @@ export async function decideLapseException(client: pg.PoolClient, input: DecideL
   if (input.decision === 'refused' && within90 && lapseCase.counted?.decision === 'allowed') {
     throw refuse('allowed_before', 'a trustee already allowed an exception for this lapse');
   }
+  // ⭐ Story 6.43 (DL12; AC11) — a final no waits until the trustee has opened what the family sent, on the open appeal and after a spent one. ⛔ For the other two.
+  if (input.decision === 'refused' && lapseCase.appeal !== null) await assertFamilyRead(db, input.pariwarId, lapseCase.appeal, input.actorId, input.familySeen ?? null);
 
   // (6) The row, the event, the appeal.
   let row: ClaimLapseExceptionRow;

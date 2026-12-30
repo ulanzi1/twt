@@ -1064,3 +1064,13 @@ export const fixedAmountProposalId = uuidBrand('FixedAmountProposalId');
 export type SurveyDecisionId = Brand<'SurveyDecisionId'>;
 /** Smart constructor: validates UUID shape, returns a branded `SurveyDecisionId` in lower case. */
 export const surveyDecisionId = uuidBrand('SurveyDecisionId');
+
+// ── Story 6.43 (migration 0273) — what a family writes and sends with its review ──
+/** One text (`claim_appeal_statements.statement_id`). Minted by the page or the phone. */
+export type ClaimAppealStatementId = Brand<'ClaimAppealStatementId'>;
+/** Smart constructor: validates UUID shape, returns a branded, lower-cased `ClaimAppealStatementId`. */
+export const claimAppealStatementId = uuidBrand('ClaimAppealStatementId');
+/** One paper (`claim_appeal_papers.paper_id`). Minted by the page or the phone. */
+export type ClaimAppealPaperId = Brand<'ClaimAppealPaperId'>;
+/** Smart constructor: validates UUID shape, returns a branded, lower-cased `ClaimAppealPaperId`. */
+export const claimAppealPaperId = uuidBrand('ClaimAppealPaperId');

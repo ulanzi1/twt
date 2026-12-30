@@ -133,6 +133,13 @@ export const CLAIM_NOMINEE_INVESTIGATION_FIELD_CLASS = 'claim_nominee_investigat
 export const CLAIM_SUCCESSION_FIELD_CLASS = 'claim_succession';
 
 /**
+ * ⭐ NEW (Story 6.43, DL2) — what a FAMILY writes and sends with its review: the text (`claim_appeal_statements`) and the storage keys of each paper, the one
+ * that opens and the one still to delete after a darkening (`claim_appeal_papers`). ⚠ Often about people who are ⛔ members. Keys on the claim's REAL
+ * `pariwarId`. Declared ONCE here — the API and `anonymizeMember`'s scrub both bind it. ⛔ Never re-declare it.
+ */
+export const CLAIM_APPEAL_FAMILY_FIELD_CLASS = 'claim_appeal_family';
+
+/**
  * ⭐ NEW (Story 6.22d, DL1) — the fraud register BAN's Tier-1 field class: the reasons written at each ban step (the Pariwar
  * Admin's referral, the trustee's imposition or decline, the Super Admin's lift — `fraud_register_ban_steps.rationale_ciphertext`).
  * Keys on the ban's ORIGIN `pariwarId` (every step is written there); matches `piiColumn(1, FRAUD_REGISTER_BAN_FIELD_CLASS)`.

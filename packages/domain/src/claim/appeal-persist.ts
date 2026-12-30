@@ -46,6 +46,7 @@ import {
   getOriginalDeciderActorIds,
   isOriginalDecider,
 } from './appeal-eligibility.js';
+import { assertFamilyRead, type FamilySeen } from './appeal-family.js';
 import { appealAdvisoryLockKey } from './appeal-lock.js';
 import { acquireSuspicionAppealLock, readSuspicionChainStart } from './suspicion-refusal.js';
 import { type ClaimEventActor } from './events.js';
@@ -228,6 +229,8 @@ export interface ReviewAppealStage1Input extends AppealDecisionWriteBase {
 export interface DecideAppealStage3Input extends AppealDecisionWriteBase {
   /** Stage 3 outcome — reverse OR uphold-final ONLY (the appealFinalDecisionSchema; no `advance`, D-C). */
   decision: 'reversed' | 'upheld';
+  /** ⭐ Story 6.43 (DL12) — what the page says the decider had open of the family's words and papers. Absent: nothing. Asked for `upheld` only. */
+  familySeen?: FamilySeen | null;
 }
 
 export interface AppealDecisionResult {
@@ -564,6 +567,8 @@ export async function decideAppealStage3(
   }
   const anchor = await getAnchor(db, input.pariwarId, input.claimCaseId);
   if (!anchor) throw new AppealNoJourneyError(input.claimCaseId);
+  // ⭐ Story 6.43 (DL12; AC11) — the family's only review ⛔ ends with its paper unread, one that came a minute ago included. ⛔ For a yes. BEFORE any write.
+  if (input.decision === 'upheld') await assertFamilyRead(db, input.pariwarId, anchor, input.reviewerActorId, input.familySeen ?? null);
 
   const toState = input.decision === 'reversed' ? 'reversed' : 'denied';
   const projected = await projectClaimState(client, {

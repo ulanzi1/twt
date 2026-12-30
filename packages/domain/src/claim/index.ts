@@ -268,3 +268,7 @@ export * from './appeal-panel-persist.js';
 // Story 6.16a — whose turn it is on an appeal, and when a step is late (pure; the list, the case and the Trustee worklist).
 export * from './appeal-work.js';
 export * from './appeal-read.js';
+// Story 6.43 — what a family writes and sends with its review: who refused the claim and the staff pages' mark, who may open it, and the writers.
+export * from './appeal-family-sent.js';
+export * from './appeal-family.js';
+export * from './appeal-family-persist.js';

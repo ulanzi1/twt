@@ -295,8 +295,9 @@ export type StandingRefusal =
  * page's {@link readRefusalUnderAppeal} (`appeal-read.ts`) reads the SAME refusal, ⛔ a second copy. The latest event into denied from another state. An appeal review
  * (claim.appeal_stageN_reviewed, decision upheld) also lands in denied, but it UPHOLDS the denial it reviewed, so it is skipped and the denial it upheld is the
  * one that stands. ⛔ Never asks whether the claim is refused NOW: the caller filters on its state.
+ * `upToVersion` (⭐ Story 6.43) — the walk as it stood at that event: the refusal a review was ABOUT, whatever has been decided since.
  */
-export function standingDenialEventSql(pariwarId: PariwarId, claimCaseId: ClaimId): SQL {
+export function standingDenialEventSql(pariwarId: PariwarId, claimCaseId: ClaimId, upToVersion?: SQL): SQL {
   return sql`
       SELECT fr_e.event_type, fr_e.payload, fr_e.occurred_at
         FROM events_log fr_e
@@ -304,7 +305,8 @@ export function standingDenialEventSql(pariwarId: PariwarId, claimCaseId: ClaimI
          AND fr_e.stream_id = ${claimCaseId}::uuid
          AND fr_e.payload->>'to_state' = 'denied'
          AND fr_e.payload->>'from_state' IS DISTINCT FROM 'denied'
-         AND fr_e.event_type NOT IN ('claim.appeal_stage1_reviewed', 'claim.appeal_stage2_reviewed', 'claim.appeal_stage3_reviewed')
+         AND fr_e.event_type NOT IN ('claim.appeal_stage1_reviewed', 'claim.appeal_stage2_reviewed', 'claim.appeal_stage3_reviewed')${upToVersion === undefined ? sql`` : sql`
+         AND fr_e.event_version <= ${upToVersion}`}
        ORDER BY fr_e.event_version DESC
        LIMIT 1`;
 }

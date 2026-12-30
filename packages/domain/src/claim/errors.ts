@@ -679,6 +679,40 @@ export class SuccessionRefusedError extends Error {
   }
 }
 
+/** Story 6.43 — why something a family sends with its review, or an act on it, is refused. The API gives each its own code. */
+export const APPEAL_FAMILY_REFUSAL_REASONS = [
+  'claim_not_found',
+  // ⛔ Review was ever asked for on the claim.
+  'no_appeal',
+  // …or it has ended: nothing can be added (AC2).
+  'review_finished',
+  // Ten of these from this channel already (DL3).
+  'full',
+  // The page's id was used for something else.
+  'id_conflict',
+  // DL7 — who takes a paper in: the person refused the claim, or is ⛔ on the list.
+  'paper_receiver_refused',
+  'not_a_paper_receiver',
+  // DL14 — the stored file is ⛔ the one the person drew on; or the last one darkened is ⛔ deleted yet.
+  'paper_not_found',
+  'paper_changed',
+  'original_waiting',
+  // DL12 — a final no waits.
+  'unread',
+] as const;
+export type AppealFamilyRefusalReason = (typeof APPEAL_FAMILY_REFUSAL_REASONS)[number];
+
+export class AppealFamilyRefusedError extends Error {
+  public readonly name = 'AppealFamilyRefusedError';
+  public constructor(
+    public readonly claimCaseId: string,
+    public readonly reason: AppealFamilyRefusalReason,
+    detail: string,
+  ) {
+    super(`[appeal-family] claim ${claimCaseId}: ${reason} — ${detail}`);
+  }
+}
+
 /** D4 / D6 / D17 — the District Admin's determination is refused. A GUARD, ⛔ never a default: the
  *  writer never fixes a mark, it refuses the whole submission (invariant 1). → 409. */
 export class NomineeDeterminationRefusedError extends Error {

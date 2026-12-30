@@ -4,7 +4,7 @@ baseline_commit: 44d781383
 
 # Story 7.28: The Check Warns When Payment Numbers May Stand on the Wrong Payments `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 **Decided:** the warning, its own row, and its two sentences (`2026-12-30-739` items 5 and 7, and its first dated line); DL1 to DL3 as proposed (its second dated line); the validation's nine changes (BigDev: "all", 2026-12-30). Nothing is open. No question for the Panel.
 
@@ -96,12 +96,12 @@ may stand on the wrong payments, a person looks before the list is used."* Not c
 - [x] **Task 0 - Before any code**
   - [x] 0.1 `git fetch`; rebase if main has code; has `7-27` started? ⛔ Not at the same time. Full `pnpm install` in this worktree.
   - [x] 0.2 DL1 to DL3: the second dated line of `-739`, committed alone.
-- [ ] **Task 1 - The rule** (AC1, AC2)
-  - [ ] 1.1 The made-up files of "Tests", those of F10 too, and the failing test: a wrong-side list, nothing entered, `agrees` with no doubt today.
-  - [ ] 1.2 `withNear` also hands on the text of each side; its second argument says how many of the text columns are narration (a PDF has one; a table has `narration.length`). `nearInTable` passes it.
-  - [ ] 1.3 The code in `TRANSCRIPTION_DOUBTS` (domain) and `LIST_DOUBTS` (contracts); the rule in `check-list.ts`; `paymentsWithoutNumber` exported from its file for Story 7.26 (its AC5), ⛔ from the package's index until then. Its two conditions of F10 are part of it, ⛔ not of its caller.
-- [ ] **Task 2 - The two who read it** (AC3, AC4, AC5): the contract's field and its two comments (`line` is `null` for `number_left_out` **and** `number_other_side`), `getList`, `CheckList.tsx` (the sentence, the open list, no button), `AddList.tsx` (this sentence first), the sentence in `i18n-en.ts`. ⛔ Nothing in `openapi/v1.yaml`: it holds none of these routes.
-- [ ] **Task 3 - Real samples,** counts only, with the repo's code: F1 and F5 again.
+- [x] **Task 1 - The rule** (AC1, AC2)
+  - [x] 1.1 The made-up files of "Tests", those of F10 too, and the failing test: a wrong-side list, nothing entered, `agrees` with no doubt today.
+  - [x] 1.2 `withNear` also hands on the text of each side; its second argument says how many of the text columns are narration (a PDF has one; a table has `narration.length`). `nearInTable` passes it.
+  - [x] 1.3 The code in `TRANSCRIPTION_DOUBTS` (domain) and `LIST_DOUBTS` (contracts); the rule in `check-list.ts`; `paymentsWithoutNumber` exported from its file for Story 7.26 (its AC5), ⛔ from the package's index until then. Its two conditions of F10 are part of it, ⛔ not of its caller.
+- [x] **Task 2 - The two who read it** (AC3, AC4, AC5): the contract's field and its two comments (`line` is `null` for `number_left_out` **and** `number_other_side`), `getList`, `CheckList.tsx` (the sentence, the open list, no button), `AddList.tsx` (this sentence first), the sentence in `i18n-en.ts`. ⛔ Nothing in `openapi/v1.yaml`: it holds none of these routes.
+- [x] **Task 3 - Real samples,** counts only, with the repo's code: F1 and F5 again.
 - [ ] **Task 4 - Papers** (AC6), then review; lint, typecheck and tests of all packages, `microcopy`; the full gate once, after the review.
 
 ## Tests
@@ -179,13 +179,43 @@ if (!saysChannel(atEnd ? all : text) || (line.change < 0 && CHARGE.test(all))) r
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`)
+
 ### Debug Log References
 
+- Base: 3e1967479. `origin/main` (19bb1ae3d) is three commits ahead, records only: not rebased. `7-27` has not started.
+- **Red first:** the parser tests (17 failed, `[]` where the warning belongs), the contract's (1) and the page's (3), before their code. The API test was written before its code but first run after it.
+- **Proved red by a change to the code, then put back:** the rule taken out; "more" turned into "not fewer"; money out not counted; charges counted; the outer text of the first and last payment counted; the two sides swapped; a charge on money IN left out too; `FEE`, `GST`, `COMM` anywhere in a word; the payment's own number not asked; the side without the payment's own text; the field left out of `getList`; the button left on the page. Three of these first survived and got a test of their own (money out, a charge on money in, the last two together).
+- **Real samples, the repo's code, counts only (Task 3).** Sign, right side against wrong side: Axis 0 / 4, Canara 0 / 19, ICICI 0 / 53, as F2. Right lists: no false warning, whole or in ANY run of 10, 20, 40, 80 or 120 payments. Whole wrong-side lists: 3 of 3 doubted. Against an Excel or CSV twin (by date, amount and balance): Axis 25 wrong, 14 lost; ICICI 93 and 16; Canara 1 and 19 (F1 says 30, 96 and 1: it was counted in another way).
+- ⚠ **F6 is too good for short files.** Counted over every possible run, of those whose wrong-side list puts a number on a day and amount that does not have it, unseen: Axis 80 of 110 (10 payments), 76 of 116 (20), 55 of 96 (40), 15 of 56 (80), 0 of 16 (120); ICICI 76 of 362 (10), 7 of 397 (20), then none; Canara 1 of 10, 1 of 20, then none. F6 has ICICI 1 of 50 and Canara none. In every unseen run the sign is equal on both sides: the limit of the sign, not a fault of the rule. The README and ADR-0033 carry THESE numbers.
+
+- **Tests, on the Mac:** `bank-parsers` 363 (the 334 before, unedited, and 29 new), run alone; every other package's suite green (38 of 38 tasks); lint and typecheck of all packages (42 of 42); `microcopy`, friction budget, OpenAPI unchanged. On a fresh database of its own: the API's three `statement-lists` specs (37) and the domain's four specs about lists (84). The other live-database specs were NOT run: they come with the full gate, after the review.
+
 ### Completion Notes List
+
+- 2026-12-30, BUILT. The check pairs a list off twice, once for each side, and compares how many payments name a channel without a number (AC1). `near`, today's doubts and their pairing are unchanged; `unchanged.test.ts` unedited, `READER_VERSION` still `table@2` (AC2).
+- The sender reads the sentence first, without a row, also past 200 findings (AC3). The second person reads it first, with the whole list open and no "Show all" button; the sender's own view has no such field (AC4). The answer and the audit lines say no number, count or side (AC5).
+- **Differs from "Tests":** the API test uses two AMOUNTS on one day, not two days: a drive in that harness has one day, today. The check groups by day and amount, so it is the same case.
+- The sides are compared as sets only by being the same object (a deposit bound by its own line): with equal sets both sides give as many pairs, and there is no warning either way.
+- **Task 4 stays open:** the papers, lint, typecheck, `microcopy` and the tests are done; the code review and, after it, the one full gate are not. The pages were not looked at in a browser.
 
 - 2026-12-30: ultimate context engine analysis completed - comprehensive developer guide created. The rule was built in a scratch copy of `packages/bank-parsers`: 334 tests pass unedited; real samples, counts only. API, contracts and admin parts: read, not tried.
 
 ### File List
+
+- `packages/bank-parsers/src/cells.ts`, `pdf-rows.ts`, `pdf-without-headings.ts`, `read-file.ts`, `check-list.ts`
+- `packages/bank-parsers/tests/check-list.test.ts`, `work.test.ts`
+- `packages/bank-parsers/README.md`
+- `packages/domain/src/schema/statement_transcriptions.ts`
+- `packages/contracts/src/reconciliation/statement-transcription.ts`
+- `packages/contracts/tests/reconciliation.test.ts`
+- `apps/api/src/modules/reconciliation/statement-lists.handlers.ts`
+- `apps/api/tests/integration/reconciliation/statement-lists.spec.ts`
+- `apps/admin/src/modules/bank-statements/CheckList.tsx`, `AddList.tsx`, `i18n-en.ts`
+- `apps/admin/tests/statement-file.test.tsx`
+- `docs/runbooks/staff-bank-statement-list.md`
+- `docs/adr/ADR-0033-bank-statement-intake-pipeline.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`, this file
 
 ## Change Log
 
@@ -194,3 +224,4 @@ if (!saysChannel(atEnd ? all : text) || (line.change < 0 && CHARGE.test(all))) r
 | 2026-12-30 | 1.0 | Created from Story 7.26's AC7 and Task 1. Its rule (a) dropped after a trial (F3); the side is found by pairing twice (F4). DL1 to DL3 proposed. Not validated |
 | 2026-12-30 | 1.1 | DL1 to DL3 answered, all as proposed |
 | 2026-12-30 | 1.2 | Validated; 3 must-fix and 6 smaller applied (BigDev: "all"). A bank's charge and the text outside the first and last payment no longer make a right list warn (F10); no dead button (F11); the sender reads the sentence first (F12); nothing in `openapi/v1.yaml`; F1's counts corrected; the API test's file named. API, contracts and admin parts: read, not tried |
+| 2026-12-30 | 2.0 | Built via bmad-dev-story: AC1 to AC6. The numbers of F6 counted again over every run, and worse for short files (Debug Log) |

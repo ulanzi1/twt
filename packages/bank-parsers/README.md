@@ -102,7 +102,7 @@ number, and a neighbour's number does stand "next to it". So there is one more d
    channel and never has a number), and **the first and the last payment count only when their own line names the channel** (outside them stands the file's head, or its legend).
 
 **⚠ A second line of defence, ⛔ a proof.** On BigDev's samples no right list was doubted, neither whole nor in any run of 10 to 120 payments cut from them, and the three whole lists of the wrong
-side were. But of the runs whose wrong-side list holds a wrong number, this many showed nothing:
+side were. But of the runs whose wrong-side list puts a number on a day and amount that does not have it, this many showed nothing:
 
 | Payments in the run | 10 | 20 | 40 | 80 | 120 |
 |---|---|---|---|---|---|

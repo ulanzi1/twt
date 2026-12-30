@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { deleteClaimPapersAfterErasure } from '../../../src/modules/claims/claim-paper-erasure.js';
+import { decryptFindingField } from '../../../src/modules/claims/nominee-finding-crypto.js';
 import { encryptKycField } from '../../../src/modules/kyc/kyc-crypto.js';
 import { buildServer } from '../../../src/server.js';
 import { inScope } from '../_death-report-fixture.js';
@@ -257,6 +258,26 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
       delete (h.deps.pool as { connect?: unknown }).connect;
     }
     expect([await rows(), storedFor(w).length]).toEqual([1, 1]);
+  });
+
+  it('AC2, AC9 — the same press twice at the same moment: both pass the first check and store a file; one row, and only ITS file is left', async () => {
+    const { w } = await reviewed();
+    const paperId = randomUUID();
+    let waiting = 0;
+    let bothHere: () => void = () => undefined;
+    const both = new Promise<void>((resolve) => { bothHere = resolve; });
+    h.td.claimDocumentStorage.put = async (...args: Parameters<Harness['td']['claimDocumentStorage']['put']>) => {
+      if ((waiting += 1) === 2) bothHere();
+      await both;
+      return realPut(...args);
+    };
+    const codes = (await Promise.all([memberPaper(w, jpeg, 'image/jpeg', paperId), memberPaper(w, jpeg, 'image/jpeg', paperId)])).map((r) => r.statusCode);
+    expect(codes.sort()).toEqual([200, 201]);
+    expect(storedFor(w)).toHaveLength(1);
+    // …and it is the row's own: a reader opens it.
+    const { rows } = await h.td.pool.query<{ k: string }>('SELECT object_key_ciphertext AS k FROM claim_appeal_papers WHERE claim_case_id = $1', [w.claimCaseId]);
+    expect(rows).toHaveLength(1);
+    expect(await decryptFindingField(rows[0]!.k, encryption.CLAIM_APPEAL_FAMILY_FIELD_CLASS, w.pariwarId, h.deps.encryption)).toBe(storedFor(w)[0]![0]);
   });
 
   // ── AC4 to AC7 — reading ────────────────────────────────────────────────────────────────────────────────────────────────────────────

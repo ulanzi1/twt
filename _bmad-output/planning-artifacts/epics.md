@@ -10260,7 +10260,7 @@ So that v1 launches with explicit substrate-pivot pathways documented for the ar
 
 > Added 2026-12-30 by Decision `2026-12-30-739` item 8 (row 14-8; found while validating Story 7.26). Before the first deployment. The full acceptance criteria are written by its own create-story.
 > `infra/dokploy/compose.yaml` sends only addresses that start with `/admin` to the admin server, and nothing takes that prefix off. The site asks for `/login`, `/assets/`, `/p/<id>/…` and others; `/p/` goes to the public site. Read in the files, not tried on a server.
-> 2026-12-30: story file created (v1.1), ready-for-dev; the full acceptance criteria are there. BigDev's answers: Decision `2026-12-30-742` (the site gets its own address, `admin.<the Trust's domain>`). The empty page was reproduced on a Mac, not on a server.
+> 2026-12-30: story file created (v1.1) and validated (v1.2), ready-for-dev; the full acceptance criteria are there. BigDev's answers: Decision `2026-12-30-742` (the site gets its own address, `admin.<the Trust's domain>`). The empty page was reproduced on a Mac, not on a server.
 
 As the Trust's staff,
 I want the admin site to open at its real address,
@@ -10280,6 +10280,7 @@ So that the first deployment does not end in a blank page.
 
 > Added 2026-12-30 by Decision `2026-12-30-742` item 4 (row 14-9; found while creating Story 14.8). Before the first deployment. The full acceptance criteria are written by its own create-story.
 > The api and jobs images hold no `node_modules`, so they cannot start; packages are missing from their Dockerfiles and there is no `.dockerignore`. The public site's pages stand at the root while only `/p/` and a few exact paths are sent to it, and its `DATABASE_URL` and `PUBLIC_API_ORIGIN` are not set. Read in the files, not tried. Sources: deferred-work D-12, D-14, CR-D2-1.12, 14.7a-D2, and the item on the `public` service (dev of 6-30).
+> 2026-12-30, from the validation of 14.8 (`-742`, dated line): the main domain's certificate belongs here too. Its routes (`/api/v1`, `/p/`, the app-link paths) name no host, so Traefik asks for no certificate for it, and Cloudflare's `strict` setting then refuses the site. Read, not tried.
 
 As the Trust,
 I want every server of the first deployment to start and every public page to open,

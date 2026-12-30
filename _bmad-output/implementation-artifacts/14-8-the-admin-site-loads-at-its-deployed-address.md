@@ -6,14 +6,15 @@ baseline_commit: a5c28288e
 
 Status: ready-for-dev
 
-**Decided:** the row, and that it comes before the first deployment (`2026-12-30-739` item 8); DL1 to DL5, all as proposed (`2026-12-30-742`). Nothing is open. No question for the Panel.
+**Decided:** the row, and that it comes before the first deployment (`2026-12-30-739` item 8); DL1 to DL5, all as proposed, and what the validation added (`2026-12-30-742` and its dated line). Nothing is open. No question for the Panel.
 
 <!--
 v1.0 (2026-12-30) - CREATED by bmad-create-story 14.8. Branch story/14-8-the-admin-site-loads-at-its-deployed-address, worktree .claude/worktrees/14-8-admin-site-address, cut from origin/main a5c28288e.
 No upstream: push the first time with an explicit refspec.
 v1.1 (2026-12-30) - DL1 to DL5 answered by BigDev, all as proposed (-742); row 14-9 minted.
-NUMBERS, seen 2026-12-30: decision id next free -743 (-741 is on 7.29's branch) | migration, permission key, flag, event type, ADR: NONE. Re-take before writing one.
-"Tried" = run on this Mac in throwaway containers (Traefik v3.6, the repo's nginx.conf and built admin site, stand-ins for the api and the public site, rules given as a file; the image built from `git archive HEAD`). The labels themselves (F4) were NOT tried: AC7 does that.
+v1.2 (2026-12-30) - VALIDATED (bmad-create-story validate 14.8): 9 findings and one question, all applied by BigDev ("all"; "repair it here"). HTTPS only on all four routes (F11); a mistyped address stops the api (F12); a second dead link (F13); the link check reads foundRoute. The labels were tried.
+NUMBERS, seen 2026-12-30: decision id next free -744 (-741 is on 7.29's branch, -743 on 7.27's) | migration, permission key, flag, event type, ADR: NONE. Re-take before writing one.
+"Tried" = run on this Mac in throwaway containers (Traefik v3.6, the repo's nginx.conf and built admin site, stand-ins for the api and the public site, rules given as a file; the image built from `git archive HEAD`). At the validation the labels of AC1 were tried too: Traefik 3.8.3 reading them from Docker, stand-ins for all three servers. The real compose.yaml with the real admin image is AC7.
 "Read" = read in the file or the official page named. Nothing was tried on a server.
 -->
 
@@ -30,13 +31,16 @@ so that the first deployment does not end in a blank page.
 | F1 | **Today's rules:** `/`, `/login` and `/assets/…` answer 404; `/p/<id>/members` goes to the PUBLIC site; `/admin` gives the admin page, whose script then answers 404. In a headless browser: an empty page, also after a reload | Tried |
 | F2 | **Traefik ranks routers by the length of their rule** when no priority is set, the longest first. So ``Host(`admin.example.org`)`` beats ``PathPrefix(`/api/v1`)``: `/api/v1/auth/session` answered the admin PAGE with status 200. A shorter name loses to it, and even to `/p/`. ⇒ priorities are written down, ⛔ left to the length | Read (Traefik, Rules & Priority), tried |
 | F3 | With ``Host(…)`` and explicit priorities (api above admin above the rest) every admin address reaches the admin server, `/api/v1` the api, and on the main domain `/p/`, `/peer-request` and `/api/v1` go where they go today. In a headless browser, with the repaired image of F5: `/login` and `/p/<id>/members` open and reload, no failed script or style (signed out, so both show the sign-in form; the api was a stand-in) | Tried |
-| F4 | ⛔ **Dokploy's Traefik ignores a container without `traefik.enable=true`** (`exposedByDefault: false`), and must share the network `dokploy-network`. `compose.yaml` has neither, on any service: as written, NOTHING is routed. Also, `api`'s image has no `EXPOSE`, so Traefik needs its port as a label (3000) | Read (Dokploy `traefik-setup.ts`, `domain.ts`; Traefik, Docker provider) |
+| F4 | ⛔ **Dokploy's Traefik ignores a container without `traefik.enable=true`** (`exposedByDefault: false`), and must share the network `dokploy-network`. `compose.yaml` has neither, on any service: as written, NOTHING is routed. Also, `api`'s image has no `EXPOSE`, so Traefik needs its port as a label (3000). **With the labels and priorities of AC1, every address went where F3 says** | Read (Dokploy `traefik-setup.ts`, `domain.ts`; Traefik, Docker provider); the labels tried |
 | F5 | ⛔ **The admin image does not build from a clean checkout.** (a) `packages/logger/package.json` is not copied (14.7a added it to the other three Dockerfiles): `Cannot find type definition file for 'node'`. (b) With that added: `.npmrc` (`node-linker=hoisted`) is not copied, and `@twt/domain` finds `zod`, which it does not declare, only through hoisting: 43 × `Cannot find module 'zod'`. **With both copied it builds.** GitHub's build may hide this, because `COPY . .` brings the runner's `node_modules` in (no `.dockerignore`) | Tried; the last sentence read |
 | F6 | **The code already expects an address without a path.** The staff emails link to `${ADMIN_APP_ORIGIN}/p/<id>/…`, and `resolveHttpsOrigin` refuses a base with a path (`-299` RE7). `ADMIN_APP_ORIGIN` is not in the `jobs` service (deferred-work, dev of 6-30) | Read |
 | F7 | ⛔ **Sign-in fails unless one setting matches the address:** `originCheckHook` refuses every POST whose `Origin` is not `WEBAUTHN_EXPECTED_ORIGIN`; the passkey check compares it too. The public site sends no POST from a browser today (its two forms are GET), and the phone app sends no `Origin` | Read |
 | F8 | `nginx.conf` says "never cache the HTML shell" but sends no `Cache-Control` for it. A browser may keep the old page after a deployment and ask for scripts that are gone: a blank page again | Tried (headers) |
 | F9 | A wrong address inside the site: "View appeals for this member" (`MemberStatusPanel.tsx`) links to `/moderation/appeals?member=…`. No such route; the real one is `/p/$pariwarId/moderation/appeals`. That page reads no `member` | Read |
 | F10 | Cloudflare: Turnstile already covers subdomains of the main domain. `zone.tf` has records for the main name and `www` only | Read (Cloudflare docs; the file) |
+| F11 | ⛔ **Dokploy's Traefik also listens on port 80 (`web`), and a router that names no entry point answers there too.** With `websecure` on the admin router only: `http://<any host>/api/v1/…` reached the api, and `http://<admin host>/p/…` the PUBLIC site. With `websecure` on all four routers nothing answered on port 80, and HTTPS was unchanged | Tried |
+| F12 | A mistyped `ADMIN_HOST` passes the api's start-up check, which asks only for a valid URL. A capital letter: the site opens and passwords work, but every passkey is refused, because the library compares the text exactly. `https://` typed in front: Traefik refuses the rule, so the site does not open, and the api would refuse every POST from it | Read (`config.ts`, `csrf-protection`, `@simplewebauthn/server`, Traefik's `Host` matcher); the URL cases tried |
+| F13 | A second dead link on the same panel: "Policy clause: …" goes to `#/niyamavali/<clause>`. The site has no `#` addresses, so nothing happens. The rules page is `/p/$pariwarId/niyamavali`; it reads no clause | Read |
 
 ## Build decisions: ANSWERED 2026-12-30, all as proposed (`-742`; all are the author's: nothing here is seen by a member)
 
@@ -48,6 +52,8 @@ so that the first deployment does not end in a blank page.
 | **DL4** | The images of the api and the jobs worker build, but cannot START: they hold no `node_modules` (deferred-work D-14, CR-D2-1.12, 14.7a-D2; no owner). Without the api nobody signs in | **A: a new row, `14-9`, before the first deployment, for the images and for the public site's pages** (its root pages have no route and its settings are missing: deferred-work, dev of 6-30). This story repairs the admin image only. Cost: this story alone does not make a working deployment | **B:** all in this story. Cost: a much larger one; the api's image needs its browser and its PDF fonts checked too |
 | **DL5** | The wrong link of F9 | **A: repaired here,** to the Pariwar's appeals page, without `member` | **B:** left. Cost: the button opens "Not Found" |
 
+**Added at the validation (the dated line of `-742`):** all four routes on HTTPS only (F11) · a mistyped address stops the api (F12) · the "Policy clause" link is repaired too (F13); cost: it opens the top of the rules page, not the clause.
+
 ## Policy meaning (AI-10-1)
 
 No predicate that gates a member's access to a benefit is added or changed.
@@ -55,10 +61,11 @@ No predicate that gates a member's access to a benefit is added or changed.
 ## Acceptance Criteria
 
 **AC1 - Every admin address reaches the admin server.** In `infra/dokploy/compose.yaml`:
-1. `twt-admin`: rule ``Host(`${ADMIN_HOST:?…}`)``, `priority=10000`, `entrypoints=websecure`, service port 80.
+1. `twt-admin`: rule ``Host(`${ADMIN_HOST:?…}`)``, `priority=10000`, service port 80.
 2. `twt-api`: rule unchanged, ``PathPrefix(`/api/v1`)`` on every host, `priority=20000`, service port 3000. ⛔ Above admin (F2).
 3. `twt-public`, `twt-public-app-links`: rules unchanged, service port 4321.
 4. `api`, `admin`, `public`: `traefik.enable=true`, `traefik.docker.network=dokploy-network`, `networks: [dokploy-network, default]`; at the root `dokploy-network` is `external: true`. ⛔ `jobs` gets none of it.
+5. **All four routers** (`twt-api`, `twt-admin`, `twt-public`, `twt-public-app-links`): `entrypoints=websecure`, and only that (F11). Nothing of ours answers on port 80.
 - The `PathPrefix(/admin)` rule is gone. `/admin` on the main domain answers 404.
 
 **AC2 - The public site keeps its addresses.** On any other host, `/p/…`, the app-link paths and `/_astro/` reach `public`, and `/api/v1` the api. `app-link-pages-lockstep.test.ts` passes unedited.
@@ -67,30 +74,32 @@ No predicate that gates a member's access to a benefit is added or changed.
 - `api`: `WEBAUTHN_EXPECTED_ORIGIN: https://${ADMIN_HOST:?…}` (replaces its own variable, F7).
 - `jobs`: `ADMIN_APP_ORIGIN: https://${ADMIN_HOST:?…}` (new). ⛔ `STAFF_EMAIL_PROVIDER` stays unset: roster Row 24 is open, and this sends no email.
 - Unset or empty: `docker compose config` fails and names it (DL2).
+- Mistyped (F12): `loadConfig` in `apps/api/src/config.ts` refuses to start, naming `WEBAUTHN_EXPECTED_ORIGIN` and `ADMIN_HOST`, unless the value equals its own `new URL(value).origin`. Unit legs: `https://admin.example.org` and `http://localhost:3001` start; a capital letter, `https://https://…`, a closing slash and a path each refuse. ⛔ Do not repair the value silently.
 
-**AC4 - A test fails when an address would not arrive.** A new unit test in `apps/admin` takes EVERY path of the real router (`router.routesByPath`), fills its parameters, adds `/`, an `/assets/` file and an unknown path, and asks the rules of the real `compose.yaml`, with their priorities, which service answers on the admin host: always `admin`. It also asserts AC1's items and AC2's addresses on another host.
-- The reader of rules knows `Host`, `Path`, `PathPrefix`, `&&`, `||` and priority (none: the length of the rule). ⛔ Anything else throws; it is never skipped.
-- **It must be able to fail,** shown inside the test on changed copies of the rules: today's rules (F1); no priority on `twt-api` (F2); a route `/api/v1/x` added to the list of pages; `traefik.enable` taken out.
-- Every in-site link written as text in `apps/admin/src` (`href="/…"`, ``href={`/…`}``) matches a route of the router (F9). It finds the three there are; finding none is a failure.
+**AC4 - A test fails when an address would not arrive.** A new unit test in `apps/admin` takes EVERY path of the real router (`router.routesByPath`), fills its parameters, adds `/`, an `/assets/` file and an unknown path, and asks the rules of the real `compose.yaml`, with their priorities, which service answers on the admin host over HTTPS: always `admin`; and over HTTP: none, on any host. It also asserts AC1's items, AC2's addresses on another host, and that every use of `ADMIN_HOST` among the parsed file's values (three; comments do not count) is written `${ADMIN_HOST:?…}`. An empty list of paths is a failure.
+- The reader of rules knows `Host`, `Path`, `PathPrefix`, `&&`, `||`, the entry point (none named: `web` and `websecure` both) and priority (none: the length of the rule). ⛔ Anything else throws; it is never skipped.
+- **It must be able to fail,** shown inside the test on changed copies of the rules: today's rules (F1); no priority on `twt-api` (F2); a route `/api/v1/x` added to the list of pages; `traefik.enable` taken out; `entrypoints` taken off `twt-public`, and off `twt-api` (F11); one `${ADMIN_HOST:?…}` turned into `${ADMIN_HOST}`.
+- Every in-site link written as text in `apps/admin/src` (`href="/…"`, ``href={`/…`}``) matches a route of the router (F9), each `${…}` filled and the `?…` taken off. There are three today and four after AC6; finding none is a failure. A link that starts with `#/` is a failure (F13); a jump inside a page (``href={`#${…}`}``) is not.
+- ⚠ **Ask `router.getMatchedRoutes(path).foundRoute`, ⛔ not `matchedRoutes`:** for an address that does not exist, `matchedRoutes` still holds `/`, so a check on it always passes (tried with `/moderation/appeals`). The test shows that `/moderation/appeals` is refused.
 
-**AC5 - The image builds from a clean checkout and serves the site (F5, F8).** `apps/admin/Dockerfile` copies `.npmrc` and `packages/logger/package.json`. A test asserts that it copies `.npmrc` and the `package.json` of every workspace package that `@twt/admin` needs, directly or through another (dev dependencies too). `nginx.conf` sends `Cache-Control: no-cache` for the HTML page, on every address that answers with it; `/assets/` stays a year, and a missing asset stays 404, ⛔ never the HTML page.
+**AC5 - The image builds from a clean checkout and serves the site (F5, F8).** `apps/admin/Dockerfile` copies `.npmrc` and `packages/logger/package.json`. A test asserts that it copies `.npmrc` and the `package.json` of every workspace package that `@twt/admin` needs, directly or through another (dev dependencies too). `nginx.conf` sends `Cache-Control: no-cache` for the HTML page, on every address that answers with it; `/assets/` stays a year, and a missing asset stays 404, ⛔ never the HTML page. The same test reads `nginx.conf`: the header stands in `location /`, and `location /assets/` has no fallback to `index.html`. (``add_header Cache-Control "no-cache";`` in `location /` was tried: right on `/`, `/index.html` and `/p/<id>/members`.)
 
-**AC6 - The wrong link (DL5).** "View appeals for this member" opens `/p/<this Pariwar>/moderation/appeals`. The test presses for the exact address.
+**AC6 - The two wrong links (DL5, F13).** "View appeals for this member" opens `/p/<this Pariwar>/moderation/appeals`; "Policy clause: …" opens `/p/<this Pariwar>/niyamavali`, its words unchanged. The tests ask for each exact address.
 
-**AC7 - Tried once with real programs,** and written into the Debug Log: the image built from `git archive`, behind a real Traefik that reads the labels of the real `compose.yaml`; the F1 addresses answered as F3; the page opened in a headless browser on the admin host at `/login` and at `/p/<id>/members`, reloaded, with no failed script or style (Chromium's `--host-resolver-rules` maps the name to this machine). The api may be a stand-in. ⛔ Say "tried on this machine", never "deployed".
+**AC7 - Tried once with real programs,** and written into the Debug Log: the admin image built from `git archive HEAD` (so commit first), behind Traefik 3.8.3 reading the labels of the real `compose.yaml`; the F1 addresses answered as F3; on port 80 nothing answered, on both hosts (F11); the page opened in a headless browser on the admin host at `/login` and at `/p/<id>/members`, reloaded, with no failed script or style (Chromium's `--host-resolver-rules` maps the name to this machine). The real api, jobs and public images do not start (row 14-9): a second compose file, kept outside the repo, gives those three a stand-in image listening on 3000 and 4321 (`docker compose -f infra/dokploy/compose.yaml -f <that file>`; tried, the labels stay). ⛔ Say "tried on this machine", never "deployed".
 
-**AC8 - The papers.** `infra/dokploy/README.md`: the table of applications, the address, `ADMIN_HOST`, `WEBAUTHN_RP_ID` (DL3, with its warning), why the priorities are there, and *"⛔ Do not also add the admin address under Dokploy's Domains: its label has no priority"*. `apps/admin/README.md` and the comments in `nginx.conf`, `Dockerfile` and `vite.config.ts` say the real address. `infra/cloudflare`: a proxied record `admin` with the two there are; `.terraform-plan-expectations.md` says +3 and 10. Deferred-work: the `ADMIN_APP_ORIGIN` half of the 6-30 item closed, the rest left open. ⛔ `docs/runbooks/deploy.md` is not edited: it is signed, and an edit needs two trustees again.
+**AC8 - The papers.** `infra/dokploy/README.md`: the table of applications, the address, `ADMIN_HOST`, `WEBAUTHN_RP_ID` (DL3, with its warning), why the priorities are there, and *"⛔ Do not also add the admin address under Dokploy's Domains: its label has no priority"*, that all routes are HTTPS only, and how `ADMIN_HOST` is written: the bare name in small letters, no `https://`, no slash. `apps/admin/README.md` and the comments in `nginx.conf`, `Dockerfile` and `vite.config.ts` say the real address. `infra/cloudflare`: a proxied record `admin` with the two there are; `.terraform-plan-expectations.md` says +3 and 10. Deferred-work: the `ADMIN_APP_ORIGIN` half of the 6-30 item closed, the rest left open. ⛔ `docs/runbooks/deploy.md` is not edited: it is signed, and an edit needs two trustees again.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; rebase if main has code. Full `pnpm install` in this worktree.
+  - [ ] 0.1 `git fetch`; rebase if main has code. `pnpm install` was run in this worktree on 2026-12-30; run it again after a rebase.
   - [x] 0.2 BigDev's answers to DL1 to DL5: `-742`, committed alone.
   - [x] 0.3 Row `14-9` (`backlog`) in `sprint-status.yaml` and `epics.md`, with the deferred items pointing at it.
-- [ ] **Task 1 - The test first** (AC4, AC5): `apps/admin/tests/deployed-address.test.ts` and its reader of rules; red on today's files. `turbo.json`, `@twt/admin#test` `inputs`: add `infra/dokploy/compose.yaml`, `.npmrc` and `packages/*/package.json`, or a change there runs nothing.
-- [ ] **Task 2 - The rules and the settings** (AC1, AC2, AC3).
+- [ ] **Task 1 - The test first** (AC4, AC5): `apps/admin/tests/deployed-address.test.ts` and its reader of rules; red on today's files. `turbo.json`, `@twt/admin#test` `inputs`: add `infra/dokploy/compose.yaml`, `.npmrc` and `packages/*/package.json` (each with `$TURBO_ROOT$/` in front; tried, turbo takes the pattern), or a change there runs nothing.
+- [ ] **Task 2 - The rules and the settings** (AC1, AC2, AC3), with the api's start-up check in `apps/api/src/config.ts` and its unit test (`tests/unit/admin-origin-config.test.ts`; `in-memoriam-config.test.ts` shows the shape).
 - [ ] **Task 3 - The image and the server** (AC5).
-- [ ] **Task 4 - The wrong link** (AC6): `pariwarId` as a property from `MemberSearchPage`.
+- [ ] **Task 4 - The two wrong links** (AC6): `pariwarId` as a REQUIRED property from `MemberSearchPage`. `member-status-panel.test.tsx` draws the panel in 14 places: each needs it, or the typecheck fails.
 - [ ] **Task 5 - The real trial** (AC7).
 - [ ] **Task 6 - Papers and Cloudflare** (AC8): `terraform fmt -check` and `terraform validate` (`init -backend=false`; ⛔ do not commit the lock file); ⛔ no `plan`, no `apply`.
 - [ ] **Task 7 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review.
@@ -101,11 +110,12 @@ No predicate that gates a member's access to a benefit is added or changed.
 
 | File | Today | Change |
 |---|---|---|
-| `infra/dokploy/compose.yaml` | four services; one label or two each; no network, port or `enable` | AC1, AC3. ⛔ Keep every comment and every other variable |
+| `infra/dokploy/compose.yaml` | four services; one label or two each; no network, port, entry point or `enable` | AC1, AC3. ⛔ Keep every comment and every other variable |
 | `apps/admin/Dockerfile` | copies `package.json` files one by one, then `COPY . .` | two additions |
 | `apps/admin/nginx.conf` | `/assets/` a year; everything else falls back to `index.html` | one header |
+| `apps/api/src/config.ts` | `WEBAUTHN_EXPECTED_ORIGIN` need only be a valid URL | AC3: it must equal its own origin. ⛔ The rest unchanged |
 | `apps/admin/src/router.tsx` | exports `router`, no base path | ⛔ none |
-| `apps/admin/src/modules/member-status/{MemberStatusPanel,MemberSearchPage}.tsx` | the panel does not know the Pariwar | AC6. The link stays a plain `<a>`; `appeal-cta` stays |
+| `apps/admin/src/modules/member-status/{MemberStatusPanel,MemberSearchPage}.tsx` | the panel does not know the Pariwar | AC6. Both links stay a plain `<a>`; `appeal-cta` stays |
 | `infra/cloudflare/{zone.tf,.terraform-plan-expectations.md}` | two records | a third, same `count` |
 | `turbo.json` | the public site's test already lists `compose.yaml` | the same for admin |
 
@@ -116,12 +126,12 @@ No predicate that gates a member's access to a benefit is added or changed.
 4. nginx: an `add_header` in a `location` drops those inherited from above. There are none today.
 5. `try_files` falls back to `/index.html` by a second pass through the locations: check the header on `/p/<id>/members`, not only on `/`.
 6. The app-link rule is 157 characters long and beats a plain `Host(…)` rule: hence a priority on `twt-admin` too.
-7. `websecure` has no plain HTTP: for the trial give Traefik a `websecure` entry point with TLS and use `curl -k`. ⛔ Do not weaken the label for the trial.
+7. `websecure` has no plain HTTP: for the trial give Traefik BOTH entry points, as Dokploy does: `web` on 80 and `websecure` on 443 with TLS (`--entrypoints.websecure.http.tls=true`), and use `curl -k`. ⛔ Do not weaken the label for the trial.
 8. The trial needs Traefik to read Docker's labels, so it is given Docker's socket: on this Mac or `twt-test` only, read-only, removed afterwards. `dokploy-network` must exist (`docker network create`), and be removed if you made it.
 9. The wording gate reads admin code, test ids and comments ("report", "receipt", "invoice" fail).
 10. The image build needs several minutes and most processors. Check the load first.
 
-**Other rows:** `14-9` repairs the api, jobs and public images (`.npmrc` is missing there too), `.dockerignore` and the public site's routes: ⛔ not here.
+**Other rows:** `14-9` repairs the api, jobs and public images (`.npmrc` is missing there too), `.dockerignore`, the public site's routes and the main domain's certificate: ⛔ not here.
 
 ### What the operator (BigDev) does later, ⛔ not this story
 The DNS record, the certificate, `ADMIN_HOST` and `WEBAUTHN_RP_ID` in Dokploy, `VITE_TURNSTILE_SITE_KEY` at build time (not passed to the image build today; roster Row 72 (h)).
@@ -140,5 +150,6 @@ The DNS record, the certificate, `ADMIN_HOST` and `WEBAUTHN_RP_ID` in Dokploy, `
 ### Completion Notes List
 
 - 2026-12-30: ultimate context engine analysis completed - comprehensive developer guide created. No repo code written.
+- 2026-12-30: validated (v1.2). No repo code written.
 
 ### File List

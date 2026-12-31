@@ -1,18 +1,18 @@
 ---
-baseline_commit: 4de35a6e2
+baseline_commit: 951b769e8
 ---
 # Story 6.45: Staff Can Say Who a Person Is on a Refused Request Too
 
 Status: ready-for-dev
 
 <!-- v1.0 - 2026-12-31 by bmad-create-story. Worktree `.claude/worktrees/6-45-refused-request-answer`, branch `story/6-45-staff-say-who-a-person-is-on-a-refused-request`
-(its upstream is origin/main: push with an explicit refspec), on `main` = `4de35a6e2`. v1.1 - 2026-12-31: validated; Tasks 1 to 3 and the DL3 guard were tried in a throwaway copy on a live database (domain only; the api, admin and jobs suites were not run). v1.2 - 2026-12-31: a second validation, reading only. v1.3 - 2026-12-31: DL1-DL8 and S1-S5 APPROVED by BigDev (`2026-12-31-748`). v1.7 - 2026-12-31: PQ2 (b), ruled B, is built HERE (BigDev: "yes"); DL9, tried on a live database, APPROVED (`2026-12-31-751`).
+(its upstream is origin/main: push with an explicit refspec), on `main` = `951b769e8` since the rebase of 2026-12-31 (written on `4de35a6e2`). v1.1 - 2026-12-31: validated; Tasks 1 to 3 and the DL3 guard were tried in a throwaway copy on a live database (domain only; the api, admin and jobs suites were not run). v1.2 - 2026-12-31: a second validation, reading only. v1.3 - 2026-12-31: DL1-DL8 and S1-S5 APPROVED by BigDev (`2026-12-31-748`). v1.7 - 2026-12-31: PQ2 (b), ruled B, is built HERE (BigDev: "yes"); DL9, tried on a live database, APPROVED (`2026-12-31-751`).
 PQ1 and PQ2 are the Panel's, in one note, RULED 2026-12-31 (`2026-12-31-750`): Q1 B, Q2 (a) A, Q2 (b) B. DL3 (b) has ended with it; DL9 takes its place.
 
 NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: this story's are `2026-12-31-748`, `-750`, `-751` (`-745` to `-747` are on the 7.18 branch, `-749` on another).
   - Migrations, permission keys, event types, DLT templates, flags: none needed.
-  - Ledger: this file's creation is `2026-12-31f`, v1.1 is `2026-12-31h`, v1.2 is `2026-12-31m`, v1.3 is `2026-12-31z` (the letters between are on other branches or `main`).
+  - Ledger: this file's creation is `2026-12-31f`, v1.1 is `2026-12-31ai` (it was `h`, which `main` now has), v1.2 is `2026-12-31m`, v1.3 is `2026-12-31z` (the letters between are on other branches or `main`).
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key,
 never by line number. Line numbers into code rot too: re-locate by function name. -->
@@ -53,7 +53,7 @@ Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not
 
 DL9 changes when an approval already given goes on counting. In the relative's words: *"Once my payment is approved, nothing staff say later about somebody else's refused request takes that approval away."* It keeps `-649` Q5 A; Niyamavali ⛔ read again.
 
-## What is true today (read on `4de35a6e2`; F13 and F14 also tried on a live database)
+## What is true today (read on `4de35a6e2`; none of these files changed up to `951b769e8`; F13 and F14 also tried on a live database)
 
 **The answer**
 - **F1** `answerNomineePerson` (`nominee-investigation-persist.ts`) checks in this order: locks, investigation found, the raiser is refused (`answerer_is_raiser`), replay, `assertActsOpen`, a live finding, then `nothing_to_answer` unless the person stands **on the claim the caller is looking at** and is unanswered for this finding.
@@ -154,7 +154,8 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
 - [ ] **Task 0 — Decisions first** (governance, committed alone, before code)
   - [x] 0.1 BigDev approved DL1 to DL8 and S1 to S5 as written; recorded as the author-commit `2026-12-31-748`, committed alone. It names the dated line on `-715` that DL5 widens, and says that DL3 (b) narrows `-717` B until the Panel answers PQ2 (b).
   - [x] 0.2 PQ1 and PQ2: RULED (`2026-12-31-750`), the entry committed alone. Q2 (b) B is built in this story (BigDev, 2026-12-31). DL9 approved: `2026-12-31-751`, committed alone. ⛔ A second note (BigDev).
-  - [ ] 0.3 `git fetch` and rebase onto `main` (it was 21 commits ahead on 2026-12-31, none in this story's files). `deferred-work.md` and `sprint-status.yaml` conflict, records only: keep both sides. Then re-read `main` and the open branches for changes to the files listed below.
+  - [x] 0.3 Rebased onto `main` = `951b769e8` on 2026-12-31: 49 commits, none in this story's files. ⛔ Tests run after it: only records are on the branch. `git fetch` again before the first code commit.
+    Commit ids: `0986e7834` is now `b2a910d74`, `046f2b653` is now `ba90f8d3a`, `f5e165481` is now `4708110a0`, `0e7853ac1` is now `9345f41b1`, `fe8087212` is now `dfe59f412`, `6a04074d9` is now `cb0f530d1`, `f08368dd8` is now `8b507b454`, `663e20f2c` is now `6b1eb40f9`, `5fdf29aec` is now `ee9f3ad52`, `a897cc249` is now `33f7b9a4c`, `d9fb0c112` is now `3ac34994c`. The entries `-748` and `-750` and the Panel note name the old ids; the branch `backup/6-45-pre-rebase-2026-12-31` keeps them.
 - [ ] **Task 1 — The answer** (AC1 to AC4)
   - [ ] 1.1 `nominee-lock.ts`: add `nomineePersonAnswerStateRefusal(own, lookedAt, all)`: the result of `nomineeActStateRefusal(own, all)`, except that `claim_not_open` becomes `null` when `lookedAt.currentState === 'denied'`. Leave `nomineeActStateRefusal` and `NOMINEE_ACT_CLOSED_STATES` untouched.
   - [ ] 1.2 `answerNomineePerson`: use it in place of `assertActsOpen`, at the same point in the order, with `act.claim` as `lookedAt`.
@@ -265,3 +266,4 @@ Rules live in `packages/domain/src/claim/` and are transport-free; the API trans
 | 2026-12-31 | 1.6 | The Panel ruled (`2026-12-31-750`): Q1 B, Q2 (a) A, Q2 (b) B. DL3 (b) has ended; where Q2 (b) B is built is open |
 | 2026-12-31 | 1.7 | PQ2 (b) built here: DL9 proposed in place of DL3's second half (AC2, Tasks 1.2a and 3.2, the tests), after a trial on a live database |
 | 2026-12-31 | 1.8 | DL9 approved (`2026-12-31-751`), no second note to the Panel. Task 0 is open only at 0.3, the rebase |
+| 2026-12-31 | 1.9 | Rebased onto `main` = `951b769e8`; the ledger letter of v1.1 relabelled; Task 0 done |

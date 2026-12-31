@@ -1,6 +1,6 @@
 # Story 6.44: the words, for BigDev to read
 
-**Status: Parts 0 to 2 APPROVED by BigDev 2026-12-31, both languages (*"approved"*, `2026-12-31-769`). Parts 3 to 5 wait for the Panel; the note was sent the same day.** Written 2026-12-31 by the create-story session. ⛔ Reword: a changed word needs a new reading. Text 62's reading counts as its review (`2026-12-31-768` item 15). The Hindi was written by the session, except in Part 0. "Today" was read from the locale files at `976855e96`. Counts are English words, today → proposed.
+**Status: Parts 0 to 2 APPROVED by BigDev 2026-12-31, both languages (*"approved"*, `2026-12-31-769`). Parts 3 to 5 RULED as proposed (`2026-12-31-770`, Q1 A, Q2 A, Q3 A). The whole file may be built.** Written 2026-12-31 by the create-story session. ⛔ Reword: a changed word needs a new reading. Text 62's reading counts as its review (`2026-12-31-768` item 15). The Hindi was written by the session, except in Part 0. "Today" was read from the locale files at `976855e96`. Counts are English words, today → proposed.
 
 **The rule used.** Where a text stands alone (a text message, a page title, a first mention) it says *"request for support"* / *"सहायता का अनुरोध"*. After that, *"request"* / *"अनुरोध"*. "Claimant" becomes *"the person making this request"*. Texts over 30 words are also shortened (`2026-12-31-755` DL3). "Not said any more" names every fact or phrase a person would lose.
 
@@ -650,7 +650,7 @@ If the Panel says no to the shorter words, only the word changes: "This claim" �
 
 Not said any more, in all of Part 4: nothing. In the two lapse lines "membership fee" becomes "fee" in English; the Hindi keeps "सदस्यता शुल्क".
 
-## Part 5. After the collection has closed (PQ3, new, ⛔ built before the Panel answers)
+## Part 5. After the collection has closed (new; the sentence RULED, `-770` Q3 A; the short name is BigDev's)
 
 | Key (`claim:`) | English | Hindi |
 |---|---|---|

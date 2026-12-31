@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31dg (STORY 6.44 - the Panel RULED, Q1 A, Q2 A, Q3 A (`2026-12-31-770`, Trustee-ratified, DR + KB, committed alone): the word in eight more messages, shorter refusal lines, a line for a closed collection. Story v1.6, row stays ready-for-dev; no Panel question is open. Next: `bmad-dev-story 6.44`. Not pushed. Records only.)
 # last_updated: 2026-12-31df (STORY 6.44 - the WORDS approved by BigDev in both languages (`2026-12-31-769`, committed alone); the Panel note SENT, three questions, not ruled. Story v1.5, row stays ready-for-dev. Next: `bmad-dev-story 6.44`; Parts 3 to 5 of the words wait for the Panel. Not pushed. Records only.)
 # last_updated: 2026-12-31de (STORY 6.44 - v1.4: the check for a confirmed payment uses the indexes of migration 0185 and stops at the first, not a count (Tasks 1.2, 1.3); DL6 and DL12 kept. Row stays ready-for-dev. Not pushed. Records only.)
 # last_updated: 2026-12-31dd (STORY 6.44 - v1.3: the family's status read moves from `GET .../appeal` to `GET .../status`, in a commit of its own (Task 2.0; `2026-12-31-768`, dated line, BigDev: "yes"); the needless openapi step removed. Row stays ready-for-dev. Not pushed. Records only.)
@@ -24035,6 +24036,7 @@ development_status:
   # 2026-12-31 (ledger `2026-12-31cz`): validated, v1.1; question 1 of the note now has eight messages. DL1-DL14 and the words of 77 texts and 6 helpline lines wait for BigDev. Next: Task 0 (BigDev).
   # 2026-12-31 (ledger `2026-12-31dc`): DL1-DL14 approved (`2026-12-31-768`), v1.2. The words file waits for BigDev's reading; the Panel note is not sent.
   # 2026-12-31 (ledger `2026-12-31df`): the words approved (`2026-12-31-769`), the Panel note SENT, not ruled; v1.5. Nothing waits for BigDev before the build. Next: `bmad-dev-story 6.44`.
+  # 2026-12-31 (ledger `2026-12-31dg`): RULED (`2026-12-31-770`): Q1 A, Q2 A, Q3 A; v1.6 carries it. ⛔ Panel question open. Counsel's question is still to be written (Task 0.5).
   6-44-family-claim-status-line-and-request-for-support-word: ready-for-dev
   # 6-45 — NEW 2026-12-29 (`2026-12-29-717`, Trustee-ratified, B): staff can record whether a person is the one found on a REFUSED request too, so the answer text 6-42 holds (`-716` Q2 B) can go.
   # Today `nomineeActStateRefusal` refuses it (`claim_not_open`) once no request for the death is open. Its scope also: a claim with no determination counts nobody as cleared (`deferred-work.md`, 6-42 review). Its date is BigDev's.

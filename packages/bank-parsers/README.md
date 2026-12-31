@@ -105,7 +105,7 @@ For a file that `readStatementFile` could not prove, a program on an office comp
 - **At most 8 narration and 8 reference columns are read** (`TEXT_COLUMNS`), and `withNear` pauses between them. Without both, a 215 KB file with thousands of
   "Narration" headings held the server 186 s and took 3.3 GB; with them, 24 ms and under 400 MB (the test server).
 - **A side's text over 32 KB** (a file's head or foot) is asked by `paymentsWithoutNumber` line by line only. There it does not see a number that only the whole
-  rule finds: one broken over three lines or more, a mobile's shape after a channel word, a 16-character word with no NEFT. With a long foot under its last payment
+  rule finds: one broken over three lines or more, a mobile's shape in its place (after a channel word, or in a reference column), a 16-character word with no NEFT. With a long foot under its last payment
   (a 4.7 MB CSV) the longest step went from 410 ms to 46 ms.
 - **A payment's line with very many cells** is asked about NEFT once, ⛔ once for each cell.
 - **No place is held while a locked file's passwords are fetched**: it takes a place twice, by one deadline.

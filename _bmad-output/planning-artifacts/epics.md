@@ -5548,7 +5548,8 @@ So that my payment can be matched like anyone else's.
 ### Story 7.25: The Family Can Open and Send Its Statement `[CORRECTIVE]`
 
 > Added 2026-12-27 by Decision `2026-12-27-685` (row 7-25). Required before the first real drive (Row 81 (k)). The full acceptance criteria are written by its own create-story, which also writes a Panel note for every new sentence a family reads.
-> ⭐ 2026-12-31: story file created (`_bmad-output/implementation-artifacts/7-25-the-family-can-open-and-send-its-statement.md`, v1.0). Its seven build decisions and the family's words are proposed, not answered; the Panel note is written, not sent.
+> ⭐ 2026-12-31: story file created (`_bmad-output/implementation-artifacts/7-25-the-family-can-open-and-send-its-statement.md`, v1.0). Its build decisions and the family's words are proposed, not answered; the Panel note is written, not sent.
+> ⭐ 2026-12-31 (`2026-12-31-760`, BigDev): **no code is asked for when a statement is sent.** The second criterion below is replaced by the one marked; the story's *"be asked there for the code it needs"* falls with it.
 
 As a nominee whose drive is open or being checked,
 I want to find the page for my bank statement in the app, and be asked there for the code it needs,
@@ -5563,7 +5564,7 @@ So that I can send the statement myself, weeks after the claim was filed.
 
 **Given** the handover code has lapsed
 **When** the family sends a statement
-**Then** the app asks for a new code there, and sends the same file (and its password) once the code is right, without the family choosing it again
+**Then** the app asks for a new code there, and sends the same file (and its password) once the code is right, without the family choosing it again *(replaced 2026-12-31, `2026-12-31-760`: the statement is taken without a code)*
 
 **Given** any answer the family cannot act on by waiting
 **When** the upload is refused

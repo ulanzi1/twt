@@ -1,5 +1,7 @@
 # Trustee Panel — how does a family find the page for its bank statement, and what does it read when something does not work there?
 
+> **Status: RULED — relayed by BigDev 2026-12-31, Decision `2026-12-31-762` (Trustee-ratified, DR + KB): Q1 A, Q2 A.** Earlier status lines follow, unedited.
+>
 > **Status: SECOND VERSION SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `8a69f6775`; the channel, the time and whether the text sent was that file are not recorded. The questions, options and suggestions are frozen from here: a change is a follow-up note. Earlier status lines follow, unedited.
 >
 > **Status (as written): SECOND VERSION, 2026-12-31; READY TO BE SENT AGAIN by BigDev, not sent yet.** It takes the place of the first version, which was sent the same day and not ruled (its text: commit `9a30f699a`). Two changes, both in Q1: the page's first line goes whole, where the first version only shortened it; and the line above the button now asks for a statement twice a week (BigDev's words; BigDev has approved the Hindi). Earlier status lines follow, unedited.
@@ -15,9 +17,14 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-31, Decision `2026-12-31-762` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, the ruling is written here and in `.decision-log.md`. Everything below is then kept **unedited** as the question **as it was put**.
+> Verbatim: *"by DR and KB / Q1 A, Q2 A"*
+>
+> **Q1 A:** one line that asks for a statement twice a week, and a button. **Q2 A:** the four texts.
+> **Not covered:** any reminder or message to a family that sends none; any other new sentence for a family.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

@@ -493,6 +493,31 @@ FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX`
   Dokploy stack), `-W11` (words), `13.9-KD2` (the data download lists no open draft, now with photos). `3.16-W1` stays open for the member's own
   upload: P6 mends only the draft's. `epics.md` line. Ledger.
 
+### Review Findings
+
+Code review 2026-12-31 of `3a05196bb~1..602608a66`, in three parts (database and job; API; app), each read by a Blind Hunter, an Edge Case Hunter and an
+Acceptance Auditor. Checked against the code; no test run. 2 decisions (both answered, now patches: 18 patches), 1 deferred, 28 dismissed. `M` medium, `L` low.
+
+- [ ] [Review][Patch] M - A slow upload the worker or person gave up on can replace the newer photo. Back and "Go back without a new photo" stay usable while an upload is out; the next capture has a new key; `holdDraftPhoto` compares no times, so the last to finish wins. `13.9a-D3` records only the person's side, and only against the worker's photo [packages/domain/src/registration-draft/photos.ts:79] - BigDev 2026-12-31, 1A: the app takes no new photo of that kind until the earlier send has finished or failed, showing the approved "Sending…" line; no server change; an app restart forgets the hold
+- [ ] [Review][Patch] L - The "status could not be read" screen shows `started_for_you.read_failed` ("We could not open your registration just now."), which is not in the approved or reused lines; what failed is the photo status read [apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx:358] - BigDev 2026-12-31, 2B: a new line in English and Hindi; the words wait for BigDev
+- [ ] [Review][Patch] M - "No longer here" is not announced after a refused consent, a refused link or "Use" (Task 8, family 13 d); after the worker consent and after "Try again" the line is not shown at all; the `gone` spinner has no label [apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx:409]
+- [ ] [Review][Patch] M - If reading the expired drafts or purging refusals throws, no photo is deleted and no photo alarm fires, every hour the fault lasts [apps/jobs/src/scheduler/registration-draft-purge.ts:74]
+- [ ] [Review][Patch] M - No test tries another Pariwar on upload, link or "Use", or no token / a field worker's token on link and "Use" (family 3) [apps/api/tests/integration/registration-draft/photos-person.spec.ts]
+- [ ] [Review][Patch] M - Roster Row 61 (d) says "the Panel is asked"; the note is written and not sent [docs/launch-gate-inventory/inventory-roster.md:2042]
+- [ ] [Review][Patch] M - Breach runbook: "ask the two tables which row points at the file" cannot be done, both hold the path only encrypted; say to decrypt, or to search the audit lines by photo id [docs/runbooks/personal-data-breach-response.md:208]
+- [ ] [Review][Patch] M - At the rebase onto 14.9: `REGISTRATION_DRAFT_PHOTOS_ENABLED` is in neither `infra/dokploy/compose.yaml` nor `scripts/deploy-settings/exceptions.ts`, so the deployment-settings test goes red (Task 4) [apps/api/src/config.ts:474]
+- [ ] [Review][Patch] L - The field-worker consent takes the intake lock but not `member_joining`, so "This wasn't me" or a typed identity at the same moment leaves a consent recorded for no photo (AC5) [apps/api/src/modules/kyc-documents/handlers.ts:214]
+- [ ] [Review][Patch] L - Stop and "This wasn't me" wait for every store delete with no time limit; the phone gives up at 15 s although the act has happened [apps/api/src/modules/registration-draft/photo-objects.ts:45]
+- [ ] [Review][Patch] L - The worker-photo consent call has no time limit: on a dead line Continue spins for ever [apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx:379]
+- [ ] [Review][Patch] L - A status read that fails during a Retake leaves `retaking` set, so the phone's Back jumps to the old photos [apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx:239]
+- [ ] [Review][Patch] L - The worker's draft screen never clears `ended`: an old "photos cannot be added" shows during a re-read, "not available" stays for good, and a second same refusal is not announced [apps/mobile/app/(field-worker)/field-worker/registrations/draft.tsx:92]
+- [ ] [Review][Patch] L - `askPhotoStore` keeps only the error's name, so a permission, missing-bucket and network fault read alike; keep a safe code [apps/api/src/modules/registration-draft/photo-objects.ts:24]
+- [ ] [Review][Patch] L - ADR-0034 addendum says it is built on `-709` Q6 A without saying that sentence is NOT shown and the Panel is to be asked; its list of what deletes a draft photo leaves out Submit, replacement and erasure [docs/adr/ADR-0034-object-storage-tier-policy.md:249]
+- [ ] [Review][Patch] L - Comment still says every upload needs the CURRENT consent version; either version is accepted now [packages/domain/src/schema/consent_records.ts:190]
+- [ ] [Review][Patch] L - Untested: `kyc_documents.idempotency_in_progress` keeping Retake locked (family 17); the upload's 429 and "in progress"; link and "Use" on an undecided or stopped draft [apps/mobile/tests/unit/field-worker-photo-render.test.ts]
+- [ ] [Review][Patch] L - Family 14: the record names no reader for the earlier fixes, and none read `feb0235dc`; this review's app auditor has read it, record that [_bmad-output/implementation-artifacts/13-9a-field-worker-draft-id-photos.md]
+- [x] [Review][Defer] An offline or refused retry after a timed-out upload unlocks Retake, though the first try may still land [apps/mobile/components/identity-documents/CaptureStep.tsx:301] - deferred, pre-existing (3.16)
+
 ## Dev Notes
 
 ### Current state, what changes, what must be preserved

@@ -16,15 +16,18 @@ v1.4 (2026-12-31) - the page's first line (`intro`) goes whole (BigDev; `-761`, 
 v1.5 (2026-12-31) - the line on Home and on the page asks for statements at regular intervals (BigDev; `-761`, third dated line).
 v1.6 (2026-12-31) - that line says "twice a week" (BigDev; `-761`, fourth dated line); its Hindi is approved.
 v1.7 (2026-12-31) - the Panel has RULED (`2026-12-31-762`, Trustee-ratified, DR + KB): Q1 A, Q2 A. The words below are in force.
+v1.8 (2026-12-31) - VALIDATED (bmad-create-story validate 7.25, a second reader, by reading only: nothing was run). 17 findings, all applied (BigDev: "all"). New: an upload's answer stays on screen (AC3); which answers are final, and when the
+  phone's copy goes (AC6, AC9); text 3 also where the phone kept an old answer (AC2); every answer is said aloud (AC8); 10 uploads a minute (AC4). No ruled word changed.
 OPEN: nothing. Every question is answered.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: next free -763 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
-  ⚠ Branch 2.8 has taken decision id -760 too (seen 2026-12-31). Whichever lands second renumbers: here -760, -761 and -762 with every mention (story, note, epics, Row 81, ledger, the words test of Task 7).
-  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31cc (all before it are taken)
+  ⚠ Branch 2.8 has taken decision id -760 too (seen 2026-12-31). 2.8 is in code review, so it may land first. Whichever lands second renumbers: here -760, -761 and -762 with every mention (story, note, epics, Row 81, ledger, the words test of Task 7).
+  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31cd (all before it are taken)
+  `main` moved to b0da2bc52 (14.9 landed, with -753, -757 and -759): no clash in the app or server files of this story; the records need a rebase.
 
 ORDER: 7.18 has landed (PR #457), so the wait set by `-745` is over.
-  Open branches that touch the same files: 5.15 (`(tabs)/index.tsx`, `app/_layout.tsx`, `top-bar-titles-render.test.ts`), 2.8 (`(tabs)/index.tsx`, `memorial.json`). Small merges, no order needed.
+  Open branches that touch the same files: 5.15 (`(tabs)/index.tsx`, `app/_layout.tsx`, `top-bar-titles-render.test.ts`), 2.8 (`(tabs)/index.tsx`, `memorial.json`), 13.9a and 5.15 (`packages/api-client/src/index.ts`). Small merges, no order needed.
 
 "Read" = read in the code at 2cdcda6a5. "Seen" = seen on the emulator by Story 7.19. "Inferred" = follows from the code, not run. Nothing was run for this story: Task 0 does that.
 Line numbers drift, so functions are named instead.
@@ -123,12 +126,17 @@ A re-read that FAILS keeps the last answer: a missing button is the worse mistak
 **AC2 — the page opens on something, always.**
 **Then** the page has the app's bar with its back arrow, titled `upload.title`, and no text runs under the status bar
 **And** when the read fails or takes too long: text 3, *Try again*, and the helpline button
-**And** when the answer is "no": text 4, *Try again*, and the helpline button. ⛔ Never a blank page.
+**And** when the answer is "no": text 4, *Try again*, and the helpline button. ⛔ Never a blank page
+**And** text 3 also stands where the read failed and the only answer is the one kept on the phone. That one has no accounts (`accountsKnown` is `false`), so the page would show a file button that cannot be pressed and no reason
+**And** the page asks afresh each time it opens. An old "no" from the phone is not shown: the loading line stands until the new answer is there
+**And** *Try again* shows the loading line at once, and the answer is said aloud. The re-read every 60 seconds does neither.
 
 **AC3 — nothing takes the upload away.**
 **Given** a file that is on its way, or waits for its password
 **When** the console's next answer is "no", or fails
-**Then** the upload stays as it is, with its file and password. The server's answer to the upload itself says what is so. Once nothing waits, the page follows the console again.
+**Then** the upload stays as it is, with its file and password. The server's answer to the upload itself says what is so
+**And** ⛔ that answer is not taken away either: whatever an upload ended with (read, a person will read it, refused, texts 1 and 2, "try again") stays on screen until the family leaves the page or chooses another file. After text 2 the console always says "no": without this rule text 4 would replace it within a second.
+The same holds while the phone's file window is open. Otherwise the page follows the console.
 
 **AC4 — no code.**
 **Given** the signed-in account of a member whose drive takes statements, and no `claim_handover` step-up, or one that has lapsed
@@ -136,33 +144,44 @@ A re-read that FAILS keeps the last answer: a missing button is the worse mistak
 **Then** it is taken as today: same checks, same answers, same events
 **And** a request without a session is still refused, and so is the account of anybody without such a drive
 **And** claim filing, its papers, bank details and the memorial still answer `auth.step_up_required` without a fresh code
-**And** the route has the per-member limit other member writes have (`writeRateMax` a minute, counted after the session check). Over it: 429, before the file is read.
+**And** the route takes 10 uploads a minute from one member, counted after the session check. Over it: 429, before the file is read. (Not the usual `writeRateMax`, 30: the server opens and reads each file, as it re-encodes each memorial photo, which has 10 too. *Cost:* a family that tries more than 10 times in a minute waits a moment.)
 
 **AC5 — one file, one choice.** A locked file whose password is typed ten minutes later is sent without being chosen again (built in 7.19; until now the lapsed code stopped it). It works on a phone that has emptied its cache meanwhile.
 
 **AC6 — "try again in a little while" only where waiting helps.** All answers of the route:
 
-| Answer | What the family reads |
-|---|---|
-| `reconciliation.no_active_pool` (404) | text 2; the held file is forgotten and no file button stays |
-| `reconciliation.empty`, `reconciliation.no_file` (400) | the words for a file we could not accept (`upload.error.quarantined`) |
-| the picked file is gone from the phone and was not held | the same words: choosing it again is what helps |
-| `reconciliation.password_malformed` (400) | `upload.password.wrong`, on the password screen, the file kept |
-| too large · quarantined · not a statement · locked · wrong password · the account | as today |
-| `storage_unavailable`, `append_contention` (503), 429, any other 5xx, no connection, 401 | *"… try again in a little while"*, as today |
-| any other 4xx | text 1 and the helpline |
+| Answer | What the family reads | Final? | Then |
+|---|---|---|---|
+| read · a person will read it | as today | yes | as today, the next file below it |
+| `reconciliation.no_active_pool` (404) | text 2 | yes | ⛔ no file button |
+| not a statement | as today | yes | as today |
+| too large: `reconciliation.too_large`, or any 413 | `upload.error.too_large` | yes | choose a file |
+| `reconciliation.file_quarantined`, `.empty`, `.no_file` (400) | `upload.error.quarantined` | yes | choose a file |
+| the picked file is gone from the phone and was not held | `upload.error.quarantined`: choosing it again is what helps | yes | choose a file |
+| any other 4xx | text 1 and the helpline | yes | choose a file |
+| locked · wrong password | as today | no | the password screen, the file kept |
+| `reconciliation.password_malformed` (400) | `upload.password.wrong` | no | the password screen, the file kept |
+| the account (four codes) | as today | no | as today |
+| `storage_unavailable`, `append_contention` (503), 429, 408, 401, any 5xx, no connection, no answer after two minutes | *"… try again in a little while"*, as today | no | with a password typed: the password screen, the file kept; else choose a file, as today |
+
+**A final answer** ends that file: the file, its bytes, the password and the saved note of it (`clearNomineeConsoleUploadDraft`) are forgotten, on the password screen too. ⛔ Today a locked file refused for good stays there, to be sent again in vain, and a refused file brings up *"You have a statement you started sharing"* on the next visit.
 
 A 401 stays with waiting: on a poor connection the app sends no token, and the next try works (read: `refreshAccessToken`).
 
-**AC7 — the three boxes** (DL5, DL6). The list of helpers with its heading, the "being prepared" box and the "looking after" box are gone from the page, and their unused texts from both languages. The staff's review list is untouched.
+**AC7 — the three boxes** (DL5, DL6). The list of helpers with its heading, the "being prepared" box and the "looking after" box are gone from the page. From both languages go: `intro`, `contributors_heading`, `status_slot.*`, `takeover.*`, and `upload_slot.*`, which nothing has used since 9.3. The staff's review list is untouched, and the server goes on sending `takeover` (no contract change).
 
 **AC8 — it can be read and used by everyone.**
-The waiting line is an announced status, ⛔ a `progressbar` without a value. Texts 1 and 2 are said aloud when they appear. At letter size 2.0, in Hindi, no word or vowel sign is cut, on Home too, and the keyboard covers neither the password field nor its button.
+The waiting line is an announced status, ⛔ a `progressbar` without a value. **Every** answer to an upload is said aloud when it appears: texts 1 and 2, and also "read", "a person will read it", too large, not accepted and "try again", which are silent today. Texts 3 and 4 too, when they appear while the page is open.
+At letter size 2.0, in Hindi, no word or vowel sign is cut, on Home too, and the keyboard covers neither the password field nor its button. The phone's own bar at the top may shorten its title: the same words stand in full on the page.
 
 **AC9 — nothing is left behind.**
-The file's bytes and the password are forgotten after a final answer, and when the page closes. The picker's copy is deleted after a final answer, and kept while a password is awaited.
+The file's bytes and the password are forgotten after a final answer (AC6), and when the page closes. The picker's copy is on the phone only for as long as the page can still send it:
+- it is kept while the password screen holds the file;
+- it is deleted after a final answer, after "try again" or the account question where the family chooses the file anew, when another file is chosen instead, and when the page closes;
+- ⛔ it is never deleted while a request is still reading it, also one given up after two minutes or left behind by closing the page: then it goes when that request ends.
+An app that is killed can leave a copy, as today; the phone clears that folder by itself.
 
-**AC10 — the helpline's page tells the truth.** `helpline-bank-statement-files.md`: the ⚠ about row `7-25` goes; where the button is; that the phone must be signed in with the MEMBER's account; that no code is needed, and nobody from the Trust asks for one there; what to say, also to *"how often?"* and *"must I?"* (nothing depends on it; after the close a full statement is needed).
+**AC10 — the helpline's page tells the truth.** `helpline-bank-statement-files.md`: the ⚠ about row `7-25` goes; where the button is; that the phone must be signed in with the MEMBER's account (section 2, step 3 says *"where the nominee is signed in"*: correct it); that no code is needed, and nobody from the Trust asks for one there; what to say, also to *"how often?"* and *"must I?"* (nothing depends on it; after the close a full statement is needed).
 
 ## Tasks / Subtasks
 
@@ -171,31 +190,36 @@ The file's bytes and the password are forgotten after a final answer, and when t
 - [ ] **Task 0 — before any code**
   - [ ] 0.1 Fetch, rebase if `main` moved; `pnpm install` in this worktree; re-take the numbers in the header.
 - [ ] **Task 1 — the server** (AC4)
-  - [ ] 1.1 `modules/reconciliation/routes.ts`: take `requireMemberStepUp` off the member route, with its constant and import; add the limit (copy `memberWrite` from `modules/memorial/routes.ts`: `perMemberKey`, `hook: 'preHandler'`). ⛔ The staff route keeps its own step-up.
+  - [ ] 1.1 `modules/reconciliation/routes.ts`: take `requireMemberStepUp` off the member route, with its constant and import; add the limit (copy `membersAppPhotoRate` from `modules/memorial/routes.ts`: `max: 10`, `perMemberKey`, `hook: 'preHandler'`). ⛔ The staff route keeps its own step-up.
   - [ ] 1.2 Comments that say the upload needs the code: `reconciliation/routes.ts` and `handlers.ts`, `nominee-console/routes.ts` and `handlers.ts`, `self-verify/routes.ts`, `member-auth.handlers.ts` (`stepUpRequest`), `packages/domain`: `nominee-console/read.ts`, `claim/nominee-handover.ts`; `packages/api-client`: `memberUploadBankStatement`. ⛔ Comments only in those.
-  - [ ] 1.3 Tests: a statement with no step-up and with a lapsed one is taken; no session 401; no drive 404; the 429. `handover(…)` goes out of `upload-core.spec.ts` and `_journey.ts` where only the statement needed it: ⛔ left in, no test would notice the code coming back.
+  - [ ] 1.3 Tests: a statement with no step-up and with a lapsed one is taken; no session 401; no drive 404; the 429 on the 11th in a minute. ⚠ The bank test in `upload-core.spec.ts` sends about ten as one member: if a test meets the limit, use a second drive, ⛔ do not raise the number. `handover(…)` goes out of `upload-core.spec.ts` and `_journey.ts` where only the statement needed it: ⛔ left in, no test would notice the code coming back.
 - [ ] **Task 2 — the upload's answers** (AC5, AC6, AC9)
-  - [ ] 2.1 The answers of AC6 as pure functions in `upload-view.ts`, and in the component where each leads: words, stage, helpline button, whether the file is kept.
-  - [ ] 2.2 DL7: `withTimeout(…, UPLOAD_TIMEOUT_MS)`; delete the picker's copy after a final answer.
+  - [ ] 2.1 The answers of AC6 as pure functions in `upload-view.ts`, and in the component where each leads: words, stage, helpline button, final or not. One place ends a file (AC6's last paragraph), ⛔ not each branch for itself.
+  - [ ] 2.2 DL7: `withTimeout(…, UPLOAD_TIMEOUT_MS)` around the call, with the call's own promise kept: the clean-up of AC9 waits for THAT one, ⛔ not for the limit. `dropRestored` deletes any address, the picker's too.
+  - [ ] 2.3 A copy written back by `fileToSend` gets a new name for each try (its `copyName`), and is deleted when its own request ends. ⛔ Today's `finally` would delete it at two minutes, and the next try would write over the file that the old request is still reading.
 - [ ] **Task 3 — the page** (AC2, AC3, AC7)
-  - [ ] 3.1 `resolveNomineeConsoleView` tells "no" from "the read failed"; the read gets a limit (`CALL_TIMEOUT_MS`).
-  - [ ] 3.2 The bar: `title` for `(nominee)` in `app/_layout.tsx`, as `(claim)` has. `top-bar-titles-render.test.ts` covers it.
-  - [ ] 3.3 While the upload holds something, keep the last console on screen (AC3).
-  - [ ] 3.4 Take the three boxes off; delete unused keys in both languages; with the list gone the page is one scrolling column. `contributor-list-render.test.ts` and `family13-11b-scan.test.ts` name this file as a place of the list: change them on purpose, and keep the page in the second one's scan.
+  - [ ] 3.1 `resolveNomineeConsoleView` tells "no" from "the read failed"; the read gets a limit (`CALL_TIMEOUT_MS`) and `refetchOnMount: 'always'`. "Failed" includes: failed, and `accountsKnown` is `false`; and failed with only an old "no" from the phone. `isFetchedAfterMount` tells an old answer from a new one. ⚠ With an old answer in hand TanStack keeps `isLoading` `false` and the status `error` during a re-read: *Try again* needs its own "asking" state (`MemorialViewMissing.tsx` has one, with a guard against two taps).
+  - [ ] 3.2 The bar: `title` for `(nominee)` in `app/_layout.tsx`, as `(claim)` has. `(nominee)/_layout.tsx` hides its own bar with `screenOptions={{ headerShown: false }}`, as `(claim)/_layout.tsx` does, and the screen's own `<Stack.Screen>` goes: else two bars can flash. `top-bar-titles-render.test.ts` covers the title.
+  - [ ] 3.3 The upload tells the page when it holds something: the file window open, a file on its way, a password awaited, an answer on screen. For as long as it does, the page keeps the last console on screen (AC3).
+  - [ ] 3.4 Take the three boxes off; delete the keys named in AC7; delete `staffTakeover` and `isStaffTakeoverActive` from `console-view.ts` with their tests in `nominee-console-view.test.ts`; with the list gone the page is one scrolling column. `contributor-list-render.test.ts` and `family13-11b-scan.test.ts` name this file as a place of the list: change them on purpose, and keep the page in the second one's scan.
   - [ ] 3.5 Correct the stale comments at the top of `NomineeConsole.tsx` and `(nominee)/index.tsx`.
 - [ ] **Task 4 — Home** (AC1)
   - [ ] 4.1 `memberNomineeConsoleEntry()` in the api client: the same address without `with=`.
   - [ ] 4.2 `useStatementEntryQuery`: key `['member', 'nominee-console', 'entry', pariwarId, memberId]`, `gcTime: 0`, `staleTime: 0`, `withTimeout`, re-read on focus and on return to the app (copy the shape of `useAnnouncementChannelsQuery`).
   - [ ] 4.3 `<StatementEntry />` in `(tabs)/index.tsx` right after `<SahyogVivranEntry />` (DL2).
-- [ ] **Task 5 — reading and hearing** (AC8). `BankStatementUpload.tsx` joins the 13 (b) scan.
+- [ ] **Task 5 — reading and hearing** (AC8)
+  - [ ] 5.1 Move `WideButton` out of `BankStatementUpload.tsx` to `components/common/WideButton.tsx` and use it on Home and for *Try again*: a Tamagui `Button` cuts its words to one line. ⛔ No Tamagui `Paragraph` in these texts (it cuts Hindi vowel signs at 2.0).
+  - [ ] 5.2 Say every answer aloud with `announce()`, the same words as the box's `accessibilityLabel`.
+  - [ ] 5.3 `BankStatementUpload.tsx` and `StatementEntry.tsx` join `family13-11b-scan.test.ts`. Its list runs 13 (a) too, which does not know `WideButton`: add it to `ACCESSIBLE_BY_DEFAULT` in `_a11y-walker.ts` (it is a `Button`). Correct the header comment that names the upload as owned elsewhere.
 - [ ] **Task 6 — records** (AC10): the runbook; `friction-budget.md` (one new row, optional: a statement twice a week; the disposition block also says that the code goes); a row in `docs/tone-review-checklist.md`; `epics.md` (7.25 built; dated notes at 9.1 for DL5 and DL6); `deferred-work.md` (`7.19-D1`, `-D2`, the progressbar item, "lasts 5 minutes" (its cause is gone), 9.1's
-  list item, the cache and timeout items discharged by name; `11b.8-D14` in part).
+  list item, the cache and timeout items discharged by name; `11b.8-D14` in part; `6.22c-CR-W8`: its upload half ends, because no code is needed, and its memorial half stays; `6.22c-CR-W3`: no longer touches statements; *"Nominee Console reads the member contributor list"* ends with DL5;
+  `6.43-D5`: its trigger, *"the first screen that clears them"*, is this story: say so there. The appeal's paper is ⛔ not changed here; its owner stays BigDev).
 - [ ] **Task 7 — the words** (PQ1, PQ2): put in the ruled words, the new `upload.intro` and the removed `intro` included, with a test that reads them from the entry `2026-12-31-762` (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
 - [ ] **Task 8 — prove it**
   - [ ] 8.1 Unit, render and API tests (below), typecheck after writing them, lint, the wording gates.
-  - [ ] 8.2 ⭐ Emulator, Hindi and English, letter size 1.0 and 2.0, with a real API and a made-up drive whose code has lapsed: Home → page → file → read; a locked file with more than five minutes before its password; both accounts one after the other; airplane mode; the drive settled while the page is open; the arrow
+  - [ ] 8.2 ⭐ Emulator, Hindi and English, letter size 1.0 and 2.0, with a real API and a made-up drive whose code has lapsed: Home → page → file → read; a locked file with more than five minutes before its password; both accounts one after the other; airplane mode, on a phone that has opened the page before and on one that has not; the drive settled while the page is open, and text 2 still there a minute later; the arrow
     back. TalkBack does not block (`-568`).
-  - [ ] 8.3 One full `ci:local` on the server, after the code review.
+  - [ ] 8.3 After the code review: the pull request's CI run, green on its last commit. Write its run id here. ⛔ No `ci:local` beside it (BigDev, 2026-12-31).
 
 ## Traps
 
@@ -206,8 +230,9 @@ The file's bytes and the password are forgotten after a final answer, and when t
 5. With a bar above, `KeyboardAvoidingView` needs the page's own `pageY` as offset (`(claim)/shepherd.tsx`).
 6. ⛔ No `<Stack.Screen options>` for the bar inside the group's layout: it is re-sent while the group is being left (comment in `app/_layout.tsx`).
 7. An upload given up after two minutes is still running and may be filed (`CallTimeoutError`): ask the console again, as after any lost answer.
-8. ⛔ The picker's copy must outlive "locked": delete it only after a final answer. The bytes held in memory are the second line, not the first.
+8. ⛔ The picker's copy must outlive "locked" (AC9). The bytes held in memory are the second line, not the first.
 9. A mocked Tamagui shows neither cut words nor a covered field. Only the emulator does.
+10. ⛔ After every upload the page asks the console again, so "nothing is on its way" is not the moment to follow a "no": an answer on screen counts as held (AC3).
 
 ## Dev Notes
 
@@ -215,12 +240,14 @@ The file's bytes and the password are forgotten after a final answer, and when t
 
 | File (`apps/mobile/` unless said) | Now | Change | Must stay |
 |---|---|---|---|
-| `components/nominee-console/BankStatementUpload.tsx` | picks, holds and sends a file; password; account; what is asked | AC6, status line, DL7 | all of 7.18 and 7.19: the pick cleared after an answer, requests hidden until a newer answer, password before the file, ruled words |
+| `components/nominee-console/BankStatementUpload.tsx` | picks, holds and sends a file; password; account; what is asked | AC3, AC6, AC8, AC9, DL7; `WideButton` out | all of 7.18 and 7.19: the pick cleared after an answer, requests hidden until a newer answer, password before the file, ruled words |
+| `components/common/WideButton.tsx` | private to the upload | MOVED here, unchanged | two lines, pale when it cannot be pressed |
+| `lib/held-file.ts` | a restored copy, always under one name | nothing, or a small helper for AC9 | the appeal's papers use it too |
 | `components/nominee-console/upload-view.ts` | pure mapping of answers | AC6 | account and request functions |
 | `components/nominee-console/NomineeConsole.tsx`, `console-view.ts`, `useNomineeConsoleQuery.ts` | the page, `null` on "no" | AC2, AC3, AC7 | the 60-second re-read; no numbers saved |
 | `components/nominee-console/StatementEntry.tsx`, `useStatementEntryQuery.ts` | — | NEW | |
 | `apps/api/src/modules/reconciliation/routes.ts` | session, then step-up | the step-up off, a limit on | the staff route; the order of all later checks |
-| `app/(tabs)/index.tsx`, `app/_layout.tsx`, `app/(nominee)/index.tsx` | | entry, bar, comments | My Pool stays topmost (8.2) |
+| `app/(tabs)/index.tsx`, `app/_layout.tsx`, `app/(nominee)/_layout.tsx`, `app/(nominee)/index.tsx` | | entry, bar, comments | My Pool stays topmost (8.2) |
 | `packages/api-client/src/index.ts` | `memberNomineeConsole()` | one method | `with=accounts` for the page |
 | `packages/i18n/locales/{en,hi}/nominee-console.json` | | four texts and one button in, unused out | the ruled ones, letter for letter |
 
@@ -233,12 +260,14 @@ No new library. In use: Expo 55, React Native 0.83.6, expo-router 55, Tamagui 2.
 Extend `bank-statement-upload-render.test.ts` (it runs the component with a real locale and a fake file system) and `upload-core.spec.ts`. Each of these must be red without its line of code:
 
 - the server: taken with no step-up and with a lapsed one; 401; 404; 429; and one claim or memorial route still 403
-- the console says "no", or fails, while a file is on its way or waits for its password: nothing is lost; when nothing waits, text 4
-- the picker's copy: kept while the password is awaited, gone after read, after "a person will read it" and after a refusal
-- an upload that never answers: the words after two minutes, and the console asked again
-- every row of AC6, from one table, in both languages; a code the app does not know with 4xx and with 5xx
+- the console says "no", or fails, while a file is on its way or waits for its password: nothing is lost; ⭐ a 404 to the upload and then a "no" from the console: text 2 stays; the same after "read"; with nothing held, text 4
+- the picker's copy: kept while the password is awaited, gone after each final answer, after "try again" without a password, after *a different file*, and after the page closes on the password screen
+- an upload that never answers: the words after two minutes, the console asked again, and ⛔ no file deleted until that request ends; a second try with a restored copy writes to another name
+- a locked file that is then too large, not accepted or refused with another 4xx: back to choosing a file, no password screen, no saved note
+- each answer said aloud once, in both languages
+- every row of AC6, from one table, in both languages; a code the app does not know with 4xx and with 5xx; a bare 413 and a 408
 - Home: shown for yes; not for no, not signed in, a field worker; kept after a failed re-read; gone after a "no"; gone on each of the four account-change paths; nothing written to the phone's storage; the request carries no `with=`
-- the page: failed, "no", loading; the bar's title in both languages
+- the page: failed, "no", loading; failed with the phone's old answer (text 3, ⛔ no pale button); an old "no" kept on the phone is not shown; *Try again* shows the loading line and asks once for two taps; the bar's title in both languages
 
 ### What earlier stories taught
 
@@ -273,5 +302,6 @@ Extend `bank-statement-upload-render.test.ts` (it runs the component with a real
 ### Completion Notes List
 
 - 2026-12-31: Ultimate context engine analysis completed - comprehensive developer guide created. Not validated by a second reader.
+- 2026-12-31: validated by a second reader (v1.8): 17 findings, all applied. By reading only; nothing was run.
 
 ### File List

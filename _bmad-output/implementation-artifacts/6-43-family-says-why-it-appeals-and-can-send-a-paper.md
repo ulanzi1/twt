@@ -376,6 +376,20 @@ _Emulator pass after the review (Pixel_9, Hindi; a proxy that takes one answer f
 
 _The full run after the review (Task 7), `twt-test`, a fresh database: `ci:local` 44 of 45 jobs, the integration tests and `a11y-axe` among them. The one red, `domain-invariants` (the retry job's read had an uncapped page size), is fixed. Changed after the run started, and run again there: that gate and its tests, the three 6.43 domain specs (28), the retry job's spec (6), and the app's tests, lint and typecheck (4,311)._
 
+_Second code review, 2026-12-31, after landing: only the two late fixes (the app's second send of a paper; the retry job's capped read) and their files. Three read-only layers; no tests run. 0 to decide, 9 to patch, 0 deferred, 11 dismissed._
+
+- [x] [Review][Patch] Two different files can share one id (medium) — Android reports a size of `null`, the code asks for `undefined`: after a press whose answer never came, another file of the same name reuses the id, and the server answers "received" for a file it never saved [apps/mobile/components/claim/AppealFamilySection.tsx:157]
+- [x] [Review][Patch] A proxy's 520, 522 or 524 is read as the server's own "no", so there is no second send (low). Whether the API host is behind Cloudflare is not confirmed [apps/mobile/components/claim/AppealFamilySection.tsx:50]
+- [x] [Review][Patch] The words box counts an emoji as two letters, the server as one (low; Task 4.4, DL3) — removing `maxLength` alone would bring back the cut-off end of a full box [apps/mobile/components/claim/AppealFamilySection.tsx:214]
+- [x] [Review][Patch] The written-back copy's size is not checked (low; not seen) — Android's `write` is one channel write with no length check, so a nearly full phone could send a cut file; the bank statement upload shares it [apps/mobile/lib/held-file.ts:33]
+- [x] [Review][Patch] Past 500 rows that never leave the queue (erased, or always failing) the retry job never reaches newer ones, and says nothing (low) — log when the run cap is reached [apps/jobs/src/appeal-paper-original-sweep.ts:104]
+- [x] [Review][Patch] Go-live item 4 does not say the jobs bucket must be the API's own (low) — with another bucket the delete "succeeds" by finding nothing, and the key of the file with the full number is lost [this file, Go-live items]
+- [x] [Review][Patch] "⛔ written to disk" is no longer true of a paper (low) — `fileToSend` writes a copy to the app's cache, which stays if the app is killed mid-send; correct the header and add it to `6.43-D5` [apps/mobile/components/claim/AppealFamilySection.tsx:11]
+- [x] [Review][Patch] No test fails if the "paper box is full" line or its announcement is removed, or if the written-back copy is kept after a failed send (low) [apps/mobile/tests/unit/appeal-family-section-render.test.ts]
+- [x] [Review][Patch] No test covers the retry job's second page or its run cap (low) [apps/jobs/tests/appeal-paper-original-sweep-live.test.ts]
+
+_All nine patched, 2026-12-31. A reader who had not written the fixes then found one fault in the emoji fix: in a full box, replacing a selected emoji with two letters cut the last character. Fixed (over the limit, only what was added at the END is cut; any other change is refused), with four small points (the test's leftovers of a killed run, two comments, one type). The same reader read that change: left as it is, one rare case — a paste far too long over a selection that holds an emoji does nothing and says nothing. Run on `twt-test`: the new tests failed on the old code (6 app, 1 jobs) and pass with the fixes; the guards behind the tests that already passed were broken one by one and each was caught; lint and typecheck (32 tasks), the app's tests (197 files), the retry job's spec and `domain-invariants` green on the final code; the jobs package's full tests (127 files) green before the reader's fixes, which touch only the sweep's spec and one comment there. ⛔ Not seen on a device or the emulator: the words box's limit with emoji and where the cursor lands after a refusal._
+
 ## Tests
 
 - **Domain, pure:** the whole access table, each "no" word, and each row's near miss. `familyUnread`: list opened and a paper not; a paper added since; a darkened one still counts as opened.
@@ -451,7 +465,7 @@ No library is added or upgraded, so no version research was needed.
 | 2 | Row `6-49` (a visit before a final no) is `done` before reviews are switched on (`-738` item 4) | Appeal README §3, condition 7 |
 | 2a | DLT templates 31 and 32 registered; until then the helpline can write nothing down | Already on roster Row 60 |
 | 3 | Real file storage for claim papers must exist in production | Already needed by death certificates; ⛔ a new item |
-| 4 | The **jobs** service needs `CLAIM_DOCUMENT_BUCKET`, the right to delete in it, and a login that reads across Pariwars (roster Row 26), or the retry of a darkened paper's first copy deletes nothing (it says so in the log) | With item 3's set-up (code review) |
+| 4 | The **jobs** service needs `CLAIM_DOCUMENT_BUCKET`, naming the SAME bucket as the API's (with another one a delete "succeeds" by finding nothing, and the key of the file with the full number is lost), the right to delete in it, and a login that reads across Pariwars (roster Row 26), or the retry of a darkened paper's first copy deletes nothing (it says so in the log) | With item 3's set-up (code review) |
 
 ### Previous work to read first
 `6-16a-…` (the appeal page, its four review lessons: what is offered, stale forms, audited reads, lost answers); `6-39c-…` (the trustee's page); `6-22c-…` task 5 (papers); `6-40-…` (the card and its mutation); `6-41-…` (the helpline card's reset rules).
@@ -555,7 +569,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 - `packages/domain/tests/integration/rls/claim-appeal-family-policy-regression.spec.ts`
 - `packages/i18n/tests/appeal-family-copy.test.ts`
 
-**Changed (83):**
+**Changed (84):**
 - `.decision-log.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
@@ -598,6 +612,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-30.
 - `apps/mobile/components/claim/AppealStatusCard.tsx`
 - `apps/mobile/components/claim/AppealStatusSection.tsx`
 - `apps/mobile/lib/held-file.ts`
+- `apps/mobile/tests/unit/bank-statement-upload-render.test.ts`
 - `apps/mobile/lib/use-death-certificate-upload.ts`
 - `apps/mobile/lib/with-timeout.ts`
 - `apps/mobile/tests/unit/appeal-status-section-render.test.ts`
@@ -679,3 +694,4 @@ The branch was rebased from `106c281e8` onto `a5c28288e` after the review, befor
 | 2026-12-30 | 2.5 | Code review DONE: the chunk 4 fixes read by another (and the fixes of that reading), the emulator pass (one fault found and fixed: a paper's second send), the full run. Every finding fixed, decided or deferred (6.43-D4, D5). Stays `review` until it lands; next is the rebase onto `main` |
 | 2026-12-30 | 2.6 | Rebased onto `main` for the pull request (the id table above). Conflicts: the decision log, the friction budget, `deferred-work.md`, the migration journal and `ids/index.ts`, each two sides adding their own entry; both kept |
 | 2026-12-31 | 3.0 | PR #450 LANDED on main by fast-forward, `a5c28288e..316dc4e7f`, 42 commits, `scripts/land.sh 450`; PR run `52814055081` 53/53 on attempt 1; `main`'s run `52816805397` 53/53 on attempt 1. `code-escrow-mirror` red as on every push (unset secret). Row done. ⚠ Not live: nothing is deployed; the go-live items stand |
+| 2026-12-31 | 3.1 | Second code review, after landing, of the two late fixes and their files: nine findings (one medium: Android's unknown file size let two files share an id), all patched, and a reader's fault in one patch fixed before the commit. Stays `done` |

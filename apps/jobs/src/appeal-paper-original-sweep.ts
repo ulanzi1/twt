@@ -9,7 +9,8 @@
 // BYPASSRLS (roster Row 26), or when a hold on deleting family papers is ruled.
 //
 // A row tried this run is ⛔ tried again this run, so one always-failing row never blocks the rows behind it; a row still waiting a day after its darkening is
-// REPORTED. The jobs login is BYPASSRLS ⇒ one read across the Pariwars, and each record in that row's own scope. ⛔ A key, a member or a claim in a log line.
+// REPORTED. Every run starts again from the oldest, so rows that never leave (erased, or always failing) fill the run's cap once there are that many: a run that
+// reaches the cap says so. The jobs login is BYPASSRLS ⇒ one read across the Pariwars, and each record in that row's own scope. ⛔ A key, a member or a claim in a log line.
 
 import type { ClaimDocumentStorage } from '@twt/contracts';
 import { bindScopedDb, claim, encryption, ids, member as memberDomain, smsDelivery, withPariwarScope } from '@twt/domain';
@@ -24,7 +25,7 @@ export const DEFAULT_APPEAL_PAPER_ORIGINAL_SWEEP_CRON = '*/15 * * * *';
 export const APPEAL_PAPER_ORIGINAL_SWEEP_TZ = 'Asia/Kolkata';
 /** Rows read per query. */
 export const APPEAL_PAPER_ORIGINAL_SWEEP_BATCH = 50;
-/** The most rows one run touches — the rest wait 15 minutes. */
+/** The most rows one run touches (the header: a run that reaches it says so). */
 export const APPEAL_PAPER_ORIGINAL_SWEEP_RUN_CAP = 500;
 /** A first file still stored this long after its darkening is reported. */
 export const APPEAL_PAPER_ORIGINAL_STUCK_MS = 24 * 60 * 60 * 1000;
@@ -122,6 +123,11 @@ export async function runAppealPaperOriginalSweep(deps: AppealPaperOriginalSweep
         }
       }
     }
+  }
+  if (tried.length >= APPEAL_PAPER_ORIGINAL_SWEEP_RUN_CAP) {
+    alarm(
+      `[jobs] appeal-paper-original-sweep: appeal_paper.run_cap_reached — ${tried.length} rows tried (${failed} failed, ${erased} erased); any newer waiting row was ⛔ read`,
+    );
   }
   return { deleted, failed, stuck, erased };
 }

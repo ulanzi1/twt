@@ -8,7 +8,9 @@
 //   the first result if it arrived and saves it if it did not (code review, BigDev 2026-12-30). ⛔ Guessed from the card's date: that date is the last one READ, and
 //   words and papers share it, so it said "received" of words that never came, and cleared them. Else `appeal.add_failed`, and the text STAYS in the box.
 // · A review that ended meanwhile: the card is read again and shows the outcome, ⛔ an error line.
-// · ⛔ The words or the paper are ever shown back (DL5: a shared phone), ⛔ written to disk (`meta.persist: false`, `gcTime: 0`), ⛔ announced.
+// · ⛔ The words or the paper are ever shown back (DL5: a shared phone) or announced, and ⛔ kept by the query cache (`meta.persist: false`, `gcTime: 0`). The words
+//   are ⛔ written to disk. A paper is in the app's cache as the picker's own copy and, where the phone emptied that before a send, as a copy written back and
+//   deleted after it; an app killed mid-send leaves it there (`6.43-D5`).
 
 import { useRef, useState } from 'react'
 
@@ -47,7 +49,8 @@ export interface AppealFamilySectionProps {
   reread: () => Promise<MemberAppealFamily | null | undefined>
 }
 
-const GATEWAY_GAVE_UP: readonly number[] = [408, 502, 503, 504]
+/** Statuses a proxy answers with on its own when it has no good answer from behind it; 520, 522 and 524 are Cloudflare's. */
+const GATEWAY_GAVE_UP: readonly number[] = [408, 502, 503, 504, 520, 522, 524]
 
 /** The server's own "no" about a file, else the general line. */
 function failureKey(err: unknown): OutcomeKey {
@@ -69,7 +72,7 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
   const opening = useRef(false)
   /** The text last sent and its id, until it is confirmed. */
   const unconfirmed = useRef<{ text: string; id: string } | null>(null)
-  /** …and the file. The same file picked again after a press that failed keeps its id; the camera makes another file every time. */
+  /** …and the file. The same file picked again after a press that failed keeps its id, where the phone states its size; the camera makes another file every time. */
   const unconfirmedFile = useRef<{ file: string; id: string } | null>(null)
 
   const words = useMutation({
@@ -109,7 +112,7 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
       try {
         await send()
       } catch (err) {
-        // An answer is the server's own "no". ⛔ A gateway that gave up (408, 502, 503, 504 with ⛔ code of ours): the request may still be running.
+        // An answer is the server's own "no". ⛔ A gateway that gave up (`GATEWAY_GAVE_UP`, with ⛔ code of ours): the request may still be running.
         if (err instanceof ApiError && !(GATEWAY_GAVE_UP.includes(err.status) && err.code === `http.${err.status}`)) throw err
         await send() // ⛔ no answer: the same id once more, and the server says what is so
       }
@@ -152,9 +155,9 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
     if (pick.kind === 'failed') say('paper', 'appeal.add_failed')
     if (pick.kind !== 'picked') return
     // ⛔ Ten megabytes sent to be refused, on a slow phone ending as "please try again", which could never help.
-    if (pick.size !== undefined && pick.size > APPEAL_PAPER_MAX_BYTES) return say('paper', 'appeal.paper_too_large')
-    // The name alone is ⛔ the file: two scans can both be "scan.pdf".
-    const same = pick.size === undefined ? null : `${pick.file.name}|${pick.file.type}|${pick.size}`
+    if (typeof pick.size === 'number' && pick.size > APPEAL_PAPER_MAX_BYTES) return say('paper', 'appeal.paper_too_large')
+    // The name alone is ⛔ the file: two scans can both be "scan.pdf". ⛔ `=== undefined`: Android says `null` where it does not know the size.
+    const same = typeof pick.size !== 'number' ? null : `${pick.file.name}|${pick.file.type}|${pick.size}`
     const id = same !== null && unconfirmedFile.current?.file === same ? unconfirmedFile.current.id : newIdempotencyKey()
     unconfirmedFile.current = same === null ? null : { file: same, id }
     // ⭐ The bytes wait in memory: a nearly full phone empties the app's cache by itself, the picked copy with it, and the second send then failed ON THE
@@ -208,10 +211,17 @@ export function AppealFamilySection({ claimCaseId, family, reread }: AppealFamil
           <TextArea
             accessibilityLabel={t('appeal.tell_why')}
             value={text}
-            onChangeText={(v: string) => setText(appealWordsLength(v) > APPEAL_WORDS_MAX_CHARS ? Array.from(v).slice(0, APPEAL_WORDS_MAX_CHARS).join('') : v)}
+            // Over the limit, only what was added at the END is cut to fit; any other change is refused, ⛔ paid for with the end of the text.
+            onChangeText={(v: string) =>
+              setText((kept) => {
+                if (appealWordsLength(v) <= APPEAL_WORDS_MAX_CHARS) return v
+                return v.startsWith(kept) ? Array.from(v).slice(0, APPEAL_WORDS_MAX_CHARS).join('') : kept
+              })
+            }
             disabled={busy === 'words'}
-            // The phone's own limit: it refuses the typing, ⛔ cuts the END of a full text to let a letter in the middle.
-            maxLength={APPEAL_WORDS_MAX_CHARS}
+            // The phone's own limit: it refuses the typing in a full box. It counts most emoji as two where the server counts one, so the limit is raised by the
+            // difference. A paste of emoji can still stop early, and the very last place does ⛔ take one.
+            maxLength={APPEAL_WORDS_MAX_CHARS + text.length - appealWordsLength(text)}
             numberOfLines={5}
             testID="appeal-words-input"
           />

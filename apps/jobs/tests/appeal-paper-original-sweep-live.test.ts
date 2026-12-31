@@ -9,11 +9,13 @@ import { encryption } from '@twt/domain';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { appealPaperSweepStorage, runAppealPaperOriginalSweep } from '../src/appeal-paper-original-sweep.js';
+import { APPEAL_PAPER_ORIGINAL_SWEEP_RUN_CAP, appealPaperSweepStorage, runAppealPaperOriginalSweep } from '../src/appeal-paper-original-sweep.js';
 import { buildJobsEncryptionDeps } from '../src/deps.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const enc = buildJobsEncryptionDeps('appeal-paper-original-sweep-live-pepper');
+/** Marks this file's rows. */
+const DARKENED_BY = 'appeal-paper-original-sweep-live-test';
 
 describe('the store the sweep may delete from', () => {
   const real = { delete: async () => undefined };
@@ -45,8 +47,10 @@ describe.skipIf(!DATABASE_URL)('Story 6.43 — the retry of a darkened paper’s
   const run = (over: Partial<Parameters<typeof runAppealPaperOriginalSweep>[0]> = {}) =>
     runAppealPaperOriginalSweep({ pool, storage, encryption: enc, alarm: (l) => alarms.push(l), ...over });
 
-  beforeAll(() => {
+  beforeAll(async () => {
     pool = new pg.Pool({ connectionString: DATABASE_URL, max: 4 });
+    // What a run killed part way left behind: its rows would never leave (their keys are another run's), and would fill the cap.
+    await pool.query('DELETE FROM claims WHERE claim_case_id IN (SELECT claim_case_id FROM claim_appeal_papers WHERE darkened_by_actor_id = $1)', [DARKENED_BY]);
   });
   beforeEach(() => {
     failing.clear();
@@ -80,8 +84,8 @@ describe.skipIf(!DATABASE_URL)('Story 6.43 — the retry of a darkened paper’s
       await client.query(
         `INSERT INTO claim_appeal_papers (paper_id, appeal_id, claim_case_id, pariwar_id, deceased_member_id, object_key_ciphertext, content_type, size_bytes, channel, uploaded_by_actor_id,
            darkened_at, darkened_by_actor_id, darkened_by_display, original_key_ciphertext)
-         VALUES ($1, $2, $3, $4, $5, $6, 'image/jpeg', 10, 'member_app', $8, clock_timestamp(), 'r', 'R', $7)`,
-        [paperId, appealId, claimId, pariwarId, memberId, ...keys, memberId],
+         VALUES ($1, $2, $3, $4, $5, $6, 'image/jpeg', 10, 'member_app', $8, clock_timestamp(), $9, 'R', $7)`,
+        [paperId, appealId, claimId, pariwarId, memberId, ...keys, memberId, DARKENED_BY],
       );
       await client.query('UPDATE claim_appeals SET status = $2 WHERE appeal_id = $1', [appealId, status]);
       await client.query('COMMIT');
@@ -100,6 +104,7 @@ describe.skipIf(!DATABASE_URL)('Story 6.43 — the retry of a darkened paper’s
     const won = await waitingPaper('reversed');
     const lost = await waitingPaper('upheld_final');
     await run();
+    expect(alarms.filter((l) => l.includes('run_cap_reached'))).toEqual([]);
     expect([...deleted].sort()).toEqual([won.first, lost.first].sort());
     for (const p of [won, lost]) expect(await stateOf(p.paperId)).toEqual({ waiting: false, gone: true });
     deleted.length = 0;
@@ -134,6 +139,27 @@ describe.skipIf(!DATABASE_URL)('Story 6.43 — the retry of a darkened paper’s
     expect(alarms.filter((l) => l.includes(p.paperId))).toEqual([]);
     expect(deleted).not.toContain(p.first);
     expect(await stateOf(p.paperId)).toEqual({ waiting: true, gone: false });
+  });
+
+  it('more rows than one run takes: it reads page after page up to its cap, says that it stopped there, and the next run takes the rest', async () => {
+    const p = await waitingPaper();
+    // Copies of that one row, so that there are more than one run's worth.
+    await pool.query(
+      `INSERT INTO claim_appeal_papers (paper_id, appeal_id, claim_case_id, pariwar_id, deceased_member_id, object_key_ciphertext, content_type, size_bytes, channel, uploaded_by_actor_id,
+         darkened_at, darkened_by_actor_id, darkened_by_display, original_key_ciphertext)
+       SELECT gen_random_uuid(), appeal_id, claim_case_id, pariwar_id, deceased_member_id, object_key_ciphertext, content_type, size_bytes, channel, uploaded_by_actor_id,
+         darkened_at, darkened_by_actor_id, darkened_by_display, original_key_ciphertext
+       FROM claim_appeal_papers, generate_series(1, $2::int) WHERE paper_id = $1`,
+      [p.paperId, APPEAL_PAPER_ORIGINAL_SWEEP_RUN_CAP],
+    );
+    const stillWaiting = async () =>
+      (await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM claim_appeal_papers WHERE claim_case_id = $1 AND original_key_ciphertext IS NOT NULL', [claimIds.at(-1)])).rows[0]!.n;
+    const first = await run();
+    expect(first.deleted + first.failed + first.erased).toBe(APPEAL_PAPER_ORIGINAL_SWEEP_RUN_CAP);
+    expect(alarms.filter((l) => l.includes('run_cap_reached'))).toHaveLength(1);
+    expect(await stillWaiting()).toBeGreaterThan(0);
+    await run();
+    expect(await stillWaiting()).toBe(0);
   });
 
   it('under a login that cannot read across Pariwars it says so, ⛔ a silent nothing', async () => {

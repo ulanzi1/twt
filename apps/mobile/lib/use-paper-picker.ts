@@ -16,7 +16,7 @@ export interface PickedFile {
 }
 
 /** `denied` — the camera is not allowed; `failed` — the picker itself broke. */
-export type PaperPick = { readonly kind: 'picked'; readonly file: PickedFile; /** In bytes, where the phone says. */ readonly size?: number | undefined } | { readonly kind: 'cancelled' | 'denied' | 'failed' }
+export type PaperPick = { readonly kind: 'picked'; readonly file: PickedFile; /** In bytes, where the phone says (Android: `null` where it does not). */ readonly size?: number | null | undefined } | { readonly kind: 'cancelled' | 'denied' | 'failed' }
 
 export interface UsePaperPickerResult {
   /** A native picker is OPEN — the surfaces count it as busy (⛔ a second picker while one is open). */

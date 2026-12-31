@@ -31,6 +31,8 @@ export function fileToSend(uri: string, held: Uint8Array | null, copyName = 'sta
     written = copy.uri
     copy.create({ overwrite: true })
     copy.write(held)
+    // Android writes with one channel write and does ⛔ check how much of it went: a nearly full phone could leave a cut file, which would be sent.
+    if (copy.size !== held.byteLength) throw new Error('short write')
     return { uri: copy.uri, restored: true }
   } catch {
     // Gone, and no room to write it back: ⛔ never the missing one, and ⛔ no half of a statement left on the phone.

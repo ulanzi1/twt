@@ -296,7 +296,7 @@ describe('AC2 — the words', () => {
     expect(spoken()).toEqual([claimT('appeal.add_failed')])
   })
 
-  it.each([408, 502, 503, 504])('a gateway that gave up (%i, ⛔ a code of ours) is ⛔ an answer: the same id once more', async (status) => {
+  it.each([408, 502, 503, 504, 520, 522, 524])('a gateway that gave up (%i, ⛔ a code of ours) is ⛔ an answer: the same id once more', async (status) => {
     await show()
     mock.sendWords.mockRejectedValueOnce(new ApiError(status, `http.${status}`, 'gateway'))
     type('why')
@@ -353,6 +353,23 @@ describe('AC2 — the words', () => {
     expect(box().value).toBe('क'.repeat(APPEAL_WORDS_MAX_CHARS))
     // The phone's own limit, so a letter typed in the MIDDLE of a full box is refused instead of its last one being cut.
     expect(box()).toHaveAttribute('maxlength', String(APPEAL_WORDS_MAX_CHARS))
+  })
+
+  it('an emoji is one character, as the server counts it: the phone’s limit, which counts two, is raised by the difference', async () => {
+    await show()
+    type('🙏'.repeat(10) + 'क')
+    expect(box()).toHaveAttribute('maxlength', String(APPEAL_WORDS_MAX_CHARS + 10))
+    type('क')
+    expect(box()).toHaveAttribute('maxlength', String(APPEAL_WORDS_MAX_CHARS))
+  })
+
+  it('a full box with an emoji, the emoji replaced by two letters: the change is refused, ⛔ the last letter cut', async () => {
+    await show()
+    const full = `🙏${'क'.repeat(APPEAL_WORDS_MAX_CHARS - 2)}ख`
+    type(full)
+    expect(box().value).toBe(full)
+    type(full.replace('🙏', 'ab')) // as many units as before, so the phone's limit lets it through
+    expect(box().value).toBe(full)
   })
 })
 
@@ -437,6 +454,49 @@ describe('AC2 — the paper', () => {
     const ids = mock.sendPaper.mock.calls.map(([, id]) => id)
     expect([ids[1], ids[2]]).toEqual([ids[0], ids[0]])
     expect(ids[3]).not.toBe(ids[0])
+  })
+
+  it('⭐ Android states no size (`null`): two files of one name are ⛔ taken for one, or the second would be answered "received" with the first’s result', async () => {
+    await show()
+    mock.files.mockResolvedValue({ canceled: false, assets: [{ uri: 'file://doc', name: 'scan.pdf', mimeType: 'application/pdf', size: null }] })
+    mock.sendPaper.mockReturnValueOnce(new Promise(() => undefined)).mockReturnValueOnce(new Promise(() => undefined))
+    press('appeal-paper-file')
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.add_failed')))
+    await waitFor(() => expect(off('appeal-paper-file')).toBe('false'))
+    press('appeal-paper-file')
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.paper_received')))
+    const ids = mock.sendPaper.mock.calls.map(([, id]) => id)
+    expect(ids).toHaveLength(3)
+    expect(ids[2]).not.toBe(ids[0])
+  })
+
+  it('a send that failed also deletes the copy it wrote back', async () => {
+    await show()
+    mock.fileToSend.mockReturnValue({ uri: 'file://cache/appeal-paper-to-send', restored: true })
+    mock.sendPaper.mockRejectedValue(new ApiError(500, 'internal', 'boom'))
+    press('appeal-paper-file')
+    await waitFor(() => expect(outcome()).toBe(claimT('appeal.add_failed')))
+    expect(mock.dropRestored.mock.calls).toEqual([['file://cache/appeal-paper-to-send']])
+  })
+
+  it('a full paper box is replaced by the line that says to call; the words box stays', async () => {
+    await show(status({ family: { ...FREE, may_send_paper: false } }))
+    expect(screen.queryByTestId('appeal-paper-file')).toBeNull()
+    expect(screen.queryByTestId('appeal-paper-photo')).toBeNull()
+    expect(screen.getByTestId('appeal-add-full').textContent).toBe(claimT('appeal.add_full'))
+    expect(screen.getByTestId('appeal-words-input')).toBeInTheDocument()
+  })
+
+  it('both boxes full: the line is there once', async () => {
+    await show(status({ family: { ...FREE, may_send_words: false, may_send_paper: false } }))
+    expect(screen.getAllByTestId('appeal-add-full')).toHaveLength(1)
+  })
+
+  it('the tenth paper sent: "received", and that no more can be taken here, both spoken', async () => {
+    await show()
+    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, may_send_paper: false, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
+    press('appeal-paper-file')
+    await waitFor(() => expect(spoken()).toEqual([claimT('document.uploading'), claimT('appeal.paper_received'), claimT('appeal.add_full')]))
   })
 
   it('a chosen file over the limit is ⛔ sent: it says so at once', async () => {

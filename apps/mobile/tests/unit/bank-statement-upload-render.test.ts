@@ -19,6 +19,7 @@ const mock = vi.hoisted(() => ({
   askAgain: vi.fn(),
   stored: new Map<string, string>(),
   full: false,
+  short: false,
   input: {} as Record<string, unknown>,
   files: new Map<string, Uint8Array>(),
 }))
@@ -33,7 +34,7 @@ vi.mock('expo-file-system', () => ({
     create() { mock.files.set(this.uri, new Uint8Array()) }
     write(b: Uint8Array) {
       if (mock.full) throw new Error('no space left on device')
-      mock.files.set(this.uri, b)
+      mock.files.set(this.uri, mock.short ? b.slice(0, b.length - 1) : b)
     }
     delete() { mock.files.delete(this.uri) }
   },
@@ -86,6 +87,7 @@ beforeEach(() => {
   mock.pick.mockResolvedValue({ canceled: false, assets: [FILE] })
   mock.files.clear()
   mock.full = false
+  mock.short = false
   mock.files.set(FILE.uri, new Uint8Array([1, 2, 3]))
   // React Native's FormData keeps `{ uri, name, type }` as it is; jsdom's would turn it into "[object Object]".
   vi.stubGlobal('FormData', class { parts: [string, unknown][] = []; append(name: string, value: unknown) { this.parts.push([name, value]) } })
@@ -241,6 +243,18 @@ describe('the password', () => {
     expect(screen.queryByTestId('statement-password')).toBeNull()
     expect(screen.getByText(words()['upload.choose_file']!)).toBeInTheDocument()
     expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.error.generic'])
+    expect(mock.files.size).toBe(0)
+  })
+
+  it('gone, and only part of it could be written back: the cut file is ⛔ sent, and ⛔ left on the phone', async () => {
+    mock.upload.mockRejectedValue(refusal('password_needed'))
+    mount()
+    await chooseFile()
+    mock.files.clear()
+    mock.short = true // Android's one channel write can stop part way and say nothing
+    await send('RAME1987')
+    expect(mock.upload).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(words()['upload.choose_file']!)).toBeInTheDocument()
     expect(mock.files.size).toBe(0)
   })
 

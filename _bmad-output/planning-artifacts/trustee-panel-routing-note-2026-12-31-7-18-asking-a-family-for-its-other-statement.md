@@ -2,7 +2,7 @@
 
 > **Status: WRITTEN 2026-12-31; READY TO SEND, not sent.** Two questions, about words for a family. BigDev has read the Hindi (*"all fine"*).
 > ⭐ **Nothing is live.** The system is not in production, and this is not built yet.
-> **Checked:** every command in E4 was run on 2026-12-31 on the code and records at `0759a596e`, and each result is as stated.
+> **Checked:** every command in E4 was run on 2026-12-31 on the code and records at `85137cd03`, and each result is as stated.
 
 **§0 gate (applied before writing):** the Panel's. It is what the Trust asks of a family in mourning, and what it tells it. **Not asked (ours):** which statement counts, when a drive is marked "Verified", how files are read, and the staff's pages.
 
@@ -97,7 +97,8 @@ BigDev has decided these. Tell us if you see one differently.
 
 1. **We do not ask every family.** The other statement is asked for only while a payment that a member entered is not confirmed. If everyone who entered a payment is confirmed, one statement from after the close is enough.
 2. **We ask for the days from one week before the drive opened.** So we see one more week of the family's account.
-3. **The last four digits.** The family sees those of its own account. So do the staff who add or check a statement, because two accounts at one bank cannot be told apart otherwise. Members who pay already see the full numbers in the app.
+3. **Our staff see the whole account number; the family's page shows the last four digits.** Only where both accounts are at one bank, because they cannot be told apart otherwise. The staff are the helpline, the finance officer and the Pariwar Admin. They can then compare the number with the one printed in a file.
+   *Cost:* their page lists all open and closed drives, so one photo of the screen could take several families' numbers. Members who pay already see the whole numbers in the app, as you decided in September.
 4. **No text message is sent.** The family sees the request only when it opens the page. Our helpline can phone.
 
 ---
@@ -113,7 +114,7 @@ BigDev has decided these. Tell us if you see one differently.
 # How much to trust this note
 
 - **Earlier versions of this question:** none was sent to you. Our first draft asked every family for two statements; that was changed before this note.
-- **Corrected in this note:** nothing so far.
+- **Corrected in this note:** point 3 above first said that staff see only the last four digits. BigDev changed that the same day, before the note was sent.
 - **Still uncertain:**
   - How many families will be asked. We have not counted, because no drive has run.
   - Whether a family can always get the second statement. If its bank gives none, the drive stays "Closed" while a payment is not confirmed. Any other way out would come to you as a new question.
@@ -143,19 +144,21 @@ And when they send a file, we suggest not promising that nothing more is needed,
 >
 > **`2026-09-10-212`** (Trustee-ratified), cl. 2: the payment screen shows *"account holder, bank, **full account number**, IFSC"*, and the drive's detail page *"account number, IFSC, holder name, bank, branch"*.
 
+> **`2026-09-04-190`** (Trustee-ratified), cl. 3: *"A LOGGED-IN MEMBER SEES THE COMPLETE BANKING INFORMATION."*
+
 **What each answer would change.** No answer to Q1 or Q2 narrows either ruling. Q2 A replaces two sentences of Story 9.3, on a closed drive only; no ruling on those two was found in the decision log.
 
 ## E2 — What is NOT ratified
 
 - The words above, in either language.
-- When both accounts are needed, the week before the drive, and who sees the last four digits: `2026-12-31-745` (author-commit, BigDev), items 1, 4 and 6 and its dated line. It narrows `2026-12-26-660` item 2, an author-commit that said the app's question *"is new family wording and probably a short Panel note"*.
+- When both accounts are needed, the week before the drive, and who sees which digits: `2026-12-31-745` (author-commit, BigDev), items 1, 4 and 6 and its two dated lines. No ruling was found that keeps the whole number from these staff. It narrows `2026-12-26-660` item 2, an author-commit that said the app's question *"is new family wording and probably a short Panel note"*.
 - The reason in option B has no Hindi yet. It would be written, and read by BigDev, if you choose it.
 
 ## E3 — What the code actually does (read, not run)
 
 - Story 7.18 is not built. A claim's accounts are written as exactly two (`recordClaimNomineeBankAccounts`).
 - One statement from after the close is enough today, whichever account it is from (`poolsWithLateStatementRead`).
-- The page asks which BANK, and only when the two banks differ (`bankToSend`). It shows no account digits.
+- The page asks which BANK, and only when the two banks differ (`bankToSend`). It shows no account digits, and neither does the staff's page.
 - Nothing in the app opens the page yet (row `7-25`).
 
 ## E4 — Commands to re-verify every claim
@@ -164,6 +167,7 @@ And when they send a file, we suggest not promising that nothing more is needed,
 # E1 — each prints 1
 grep -c '^### Decision 2026-12-27-683:' .decision-log.md
 grep -c '^### Decision 2026-09-10-212:' .decision-log.md
+grep -c 'A LOGGED-IN MEMBER SEES THE COMPLETE BANKING INFORMATION' .decision-log.md
 grep -c 'Not covered:\*\* any other new sentence for a family' _bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-19-words-for-a-refused-or-locked-statement.md
 # E1 — today's two sentences in the log: prints 0
 grep -cE 'nothing more you need to do right now|You do not need to do anything more' .decision-log.md

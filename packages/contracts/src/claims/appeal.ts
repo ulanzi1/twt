@@ -315,6 +315,13 @@ export const ToldRefusalReason = z.enum(['not_a_member_when_died', 'not_through_
 export type ToldRefusalReason = z.output<typeof ToldRefusalReason>;
 
 /**
+ * ⭐ Story 6.44 — which line stands on top of the family's request page (`2026-12-16-596` item 2; `2026-12-31-770` Q3 A). ⚠ MIRRORED, ⛔ imported: the domain owns
+ * `REQUEST_STEPS` and the rule; `request-step-lockstep.test.ts` (apps/api) pins the pair. *Document needed* is ⛔ here: the phone knows it.
+ */
+export const RequestStep = z.enum(['received', 'being_checked', 'approved', 'collection_open', 'collection_closed', 'completed', 'closed']);
+export type RequestStep = z.output<typeof RequestStep>;
+
+/**
  * The family's status response (AC7). Non-PII narrative: eligibility (no deadline, D-E), the
  * current stage/status, and whether the D-G external-remedy disclosure applies (always true — surfaced
  * prominently on a Stage-3-uphold). NO reviewer identity / rationale (those are Tier-1 / staff-only).
@@ -323,6 +330,11 @@ export const MemberClaimStatusResponse = z
   .object({
     claim_case_id: z.string().uuid(),
     claim_state: z.string(),
+    /**
+     * ⭐ Story 6.44 — the step the family reads. `null` — ⛔ line: a refused request or one under review (its card says it), and one whose member was found alive, or whose
+     * collection ended with ⛔ confirmed payment. ⛔ Why a request waits.
+     */
+    request_step: RequestStep.nullable(),
     /**
      * True when the family may file the appeal NOW, from the app — judged by the appeal write's own initiation guard
      * (⭐ Story 6.40, `2026-12-15-592` item 2: ⛔ a second copy of it) — a "file appeal" affordance is shown. False for a

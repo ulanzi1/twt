@@ -311,6 +311,47 @@ export interface ActedMemberIdsForPool {
   readonly attested: readonly string[];
 }
 
+/**
+ * ⭐ Story 6.44 — has any of these pools at least ONE live confirmation: a `contribution.confirmed` that ⛔ reversal names? The rule is {@link hasLiveConfirmation}'s,
+ * asked of the database, which stops at the first (`LIMIT 1`). ⛔ A count and ⛔ who paid.
+ *
+ * ⚠ It compares migration 0185's generated columns, ⛔ `payload ->> …`: under RLS a JSON comparison never becomes an index condition, so it would read every event of
+ * the Pariwar. The two `OFFSET 0` fences are {@link listActedMemberIdsForPool}'s, for the reasons written there. One lookup per pool: a claim has one, at most two.
+ */
+export async function poolHasLiveConfirmation(
+  db: Db,
+  { pariwarId, poolIds }: { readonly pariwarId: PariwarId; readonly poolIds: readonly PoolId[] },
+): Promise<boolean> {
+  for (const poolId of poolIds) {
+    const result = await db.execute<{ live: boolean }>(sql`
+      SELECT EXISTS (
+        SELECT 1
+          FROM (
+            SELECT c.event_id::text AS confirmed_event_id
+              FROM events_log c
+             WHERE c.pariwar_id = ${pariwarId}
+               AND c.contribution_pool_id = ${poolId}
+               AND c.event_type = ${CONFIRMED_EVENT_TYPE}
+               AND COALESCE(c.contribution_member_id, '') <> ''
+            OFFSET 0
+          ) held
+         WHERE NOT EXISTS (
+            SELECT 1
+              FROM events_log r
+             WHERE r.pariwar_id = ${pariwarId}
+               AND r.contribution_pool_id = ${poolId}
+               AND r.event_type = ${RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE}
+               AND r.contribution_reversed_event_id = held.confirmed_event_id
+            OFFSET 0
+         )
+         LIMIT 1
+      ) AS live
+    `);
+    if (result.rows[0]?.live === true) return true;
+  }
+  return false;
+}
+
 /** The bounded read's subquery alias and its column — named once so the correlated reversal lookup can qualify them. */
 const SELECTED_CONFIRMATIONS = 'selected_confirmations';
 const SELECTED_CONFIRMATION_ID = 'confirmed_event_id';

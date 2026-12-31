@@ -175,6 +175,8 @@ export * from './claimant-recipient.js';
 export * from './prefile-outlook.js';
 // Story 6.46 — what the helpline can tell a family whose answer is ⛔ a refusal: approved, a won review, a closed request. READ only.
 export * from './helpline-answer.js';
+// Story 6.44 — which of the five steps a family's request is at. READ only.
+export * from './request-step.js';
 // Story 6.27c — the neighbours' text: the detail grammar, the locked begin, the replacement, the sweep's reads (`-311` PM1 / PM4 / PM5).
 export * from './peer-mesh-request.js';
 // Story 6.31 — the neighbours' WhatsApp reminder: the locked begin, the marker, the finalise / park, the sweep's reads (0171).

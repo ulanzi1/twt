@@ -845,7 +845,7 @@ describe.skipIf(!hasDatabase)('the correction closure — routes (Story 6.19c)',
     const familyToken = signAccessToken(t.app, { memberId: String(memberId), pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000);
     const familyRead = await t.app.inject({ method: 'GET', url: `/api/v1/member/claims/${claimCaseId}/status`, headers: { authorization: `Bearer ${familyToken}` } });
     expect(familyRead.statusCode, familyRead.body).toBe(200);
-    expect(familyRead.json()).toMatchObject({ closed_no_response: true, can_initiate: false, appeal_via_helpline: false });
+    expect(familyRead.json()).toMatchObject({ closed_no_response: true, can_initiate: false, appeal_via_helpline: false, claim_state: 'denied', request_step: 'closed' }); // ⭐ Story 6.44 (F8)
     const familyAsk = await t.app.inject({ method: 'POST', url: `/api/v1/member/claims/${claimCaseId}/appeal`, payload: {}, headers: { authorization: `Bearer ${familyToken}` } });
     expect(familyAsk.statusCode, familyAsk.body).toBe(409);
     expect(errCode(familyAsk)).toBe('appeal.closed_no_response');

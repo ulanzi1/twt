@@ -497,11 +497,14 @@ export function createAppealHandlers(deps: AppDeps) {
         const beingReviewedAgain = await claim.isWonAppealStillUnderReview(tx.tx, pariwarId, claimRow);
         // ⭐ Story 6.43 (AC1; DL1, DL5) — the two boxes, while the review is open. ⛔ A word, a paper or a count, and only what came from the app.
         const family = await claim.readMemberFamilyState(tx.tx, pariwarId, claimCaseId);
+        // ⭐ Story 6.44 (DL2) — the step comes from the same read as the won-review line, so the two cannot contradict each other.
+        const requestStep = await claim.readRequestStep(tx.tx, pariwarId, claimRow, closedNoResponse);
         ok = true;
         void reply.status(200);
         return {
           claim_case_id: claimCaseId,
           claim_state: claimRow.currentState,
+          request_step: requestStep,
           can_initiate: initiable && !onSuspicionChain,
           appeal_via_helpline: initiable && onSuspicionChain,
           appeal_status: journey?.status ?? null,

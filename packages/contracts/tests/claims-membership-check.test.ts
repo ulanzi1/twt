@@ -328,6 +328,7 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
   const appeal = {
     claim_case_id: '00000000-0000-4000-8000-000000000001',
     claim_state: 'denied',
+    request_step: null, // Story 6.44
     can_initiate: true,
     appeal_via_helpline: false, // ⭐ Story 6.40 (`2026-12-15-592` item 2)
     appeal_status: null,
@@ -376,6 +377,17 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     delete without['being_reviewed_again'];
     expect(MemberClaimStatusResponse.safeParse(without).success).toBe(false);
     expect(MemberClaimStatusResponse.safeParse({ ...appeal, being_reviewed_again: 'check_again' }).success).toBe(false);
+  });
+
+  it('⭐ Story 6.44 (AC7) — `request_step` is REQUIRED, nullable and closed: ⛔ a reason for waiting, ⛔ a claim state, ⛔ the phone’s own "document needed"', () => {
+    for (const request_step of [null, 'received', 'being_checked', 'approved', 'collection_open', 'collection_closed', 'completed', 'closed']) {
+      expect(MemberClaimStatusResponse.safeParse({ ...appeal, request_step }).success, String(request_step)).toBe(true);
+    }
+    for (const request_step of ['verifier_review', 'under_correction', 'document_needed', '']) {
+      expect(MemberClaimStatusResponse.safeParse({ ...appeal, request_step }).success, request_step).toBe(false);
+    }
+    const { request_step: _step, ...without } = appeal;
+    expect(MemberClaimStatusResponse.safeParse(without).success).toBe(false);
   });
 
   it('AC17 — `identity_check_waiting` is a REQUIRED boolean — ⛔ the gate\'s reason', () => {

@@ -20,6 +20,7 @@ v1.8 (2026-12-31) - VALIDATED (bmad-create-story validate 7.25, a second reader,
   phone's copy goes (AC6, AC9); text 3 also where the phone kept an old answer (AC2); every answer is said aloud (AC8); 10 uploads a minute (AC4). No ruled word changed.
 OPEN: nothing. Every question is answered.
 v2.0 (2026-12-31) - BUILT (bmad-dev-story). Decision -760 of this story is now -763: Story 2.8 landed first with -760. Task 8.3 waits for the code review and the pull request.
+v2.1 (2026-12-31) - CODE REVIEW done (see Review Findings). Task 8.3 waits for the pull request.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: next free -764 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
@@ -222,6 +223,31 @@ An app that is killed can leave a copy, as today; the phone clears that folder b
     back. TalkBack does not block (`-568`).
   - [ ] 8.3 After the code review: the pull request's CI run, green on its last commit. Write its run id here. ⛔ No `ci:local` beside it (BigDev, 2026-12-31).
 
+### Review Findings
+
+Code review 2026-12-31 (`878975b92` against `feb2a1d69`): Blind Hunter, Edge Case Hunter, Acceptance Auditor, all three ran, by reading only. It gave 0 decisions, 6 patches, 2 deferred, 11 dismissed. BigDev chose "apply every patch".
+What came of it: 4 patches applied, 1 looked at and not so, 1 built and then taken out (BigDev); 2 more faults found while applying them, both fixed; 6 items deferred in all.
+
+- [x] [Review][Patch] MEDIUM: the helpline button might cut its words at letter size 2.0 (AC8). **Looked at, ⛔ not so, no change:** Hindi and English at 2.0, at 411 dp and (Hindi) at 360 dp, it stands whole on one line [components/common/CallHelplineCTA.tsx]
+- [x] [Review][Patch] LOW: the runbook now has a line for "it could not open this page" (text 3) [docs/runbooks/helpline-bank-statement-files.md]
+- [x] [Review][Patch] LOW: the comments that spoke of the "staff is helping" box and of a page that vanishes are corrected; `packages/contracts` untouched [nominee-console/handlers.ts; domain takeover.ts, read.ts]
+- [x] [Review][Patch] LOW: a test: the drive's own member id under another Pariwar's session is refused [apps/api/tests/integration/reconciliation/upload-core.spec.ts]
+- [x] [Review][Patch] LOW: English at 2.0 was not recorded for Task 8.2. It has now been run (Debug Log, below the emulator table)
+- [x] [Review][Patch] LOW, found on the emulator while applying: after the keyboard closed a band of 205 px stayed under the page. Android puts a hidden keyboard short of the screen's bottom, and this story's
+  `keyboardVerticalOffset` turned that into padding. The room is now made only while the keyboard is up (iOS as before) [apps/mobile/components/nominee-console/NomineeConsole.tsx]
+- [x] [Review][Patch] LOW, found while applying: leaving while a file is on its way and coming back showed "you started sharing"; when the first upload was then taken, the card lost its prompt and had no file button, with
+  an account still picked. It now goes back to choosing, with nothing picked [apps/mobile/components/nominee-console/BankStatementUpload.tsx]
+- [x] [Review][Defer] LOW: an upload that succeeds after the two-minute limit leaves "try again" on screen and the saved note behind (7.25-CR-W6) — deferred, BigDev 2026-12-31 (*"yes"*, to taking the fix out): a fix that showed
+  the late answer was built, each round of review found a new fault in it, and a second send does no harm (DL7)
+- [x] [Review][Defer] LOW: a request with no session now meets no rate limit on this route: a route's own limit replaces the global per-address one, and it counts after the session check [apps/api/src/modules/reconciliation/routes.ts:173] — deferred: the other member routes with a limit per member have the same shape; to be fixed in one place
+- [x] [Review][Defer] LOW: leaving the page while a file is on its way and coming back: the first answer is never shown, and its success forgets the note of a second try [apps/mobile/components/nominee-console/BankStatementUpload.tsx] — deferred: how the upload card was built before this story; a second send does no harm (DL7)
+- [x] [Review][Defer] LOW: the shepherd page gives the keyboard the same offset and may keep the same band; not looked at [apps/mobile/app/(claim)/shepherd.tsx:60] — deferred, pre-existing
+- [x] [Review][Defer] LOW: at letter size 2.0 the sign-in screens cut the Hindi headings' vowel signs and the typed number and code [the app's sign-in screens] — deferred, pre-existing; seen on the way in
+- [x] [Review][Defer] LOW: comments in `packages/contracts` still describe the "staff is helping" box and a page that vanishes; the story does not touch that package — deferred, comments only
+
+**Who read the fixes.** A second reader, three times, and then the three layers again on the whole fix diff, all by reading only. They found faults in the late-answer fix every time, which is why it was taken out. A further reader, who had
+written none of it, then read the result: no fault in the code, nothing left of the removed fix; one record and three comments corrected after that read (comments and records only, nothing run again).
+
 ## Traps
 
 1. ⛔ Do not touch `claim_handover` anywhere else: the same guard protects bank details and the memorial.
@@ -327,6 +353,12 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 
 **Found on the emulator and fixed:** (1) the keyboard covered *Continue* and half the field: React Native tells a keyboard's height once, and Gboard adds a row afterwards; (2) *Show* lost the top of its Hindi vowel sign at 2.0; (3) after text 2 the page still asked for a statement twice a week.
 
+**After the code review** (Pixel_9, letter size 2.0, the same build with the review's fixes; a seeded drive on `twt-test`, made-up files): Hindi: Home and the page, at 411 and 360 dp, nothing cut in either. English: Home, the page,
+a plain file read, a locked file (field, *Show* and *Continue* above the keyboard), read. The band under the page seen, fixed, and gone after the fix.
+
+**Tests after the code review,** on `twt-test`, on the final code: the whole app 4,597 passed, `upload-core` and `statement-lists` 60; build, typecheck (app, API, domain), app and API lint, microcopy, governance, friction and
+CI-wiring green. The lines that protect the no-button guard (two) and the keyboard room (two), each taken out in turn, turned a test red. ⛔ The whole API suite was not run: the pull request's CI runs it.
+
 **Not run:** TalkBack (does not block, `-568`); iOS; a real phone; *"no answer after two minutes"* and text 1 on a device (unit tests only).
 
 ### Completion Notes List
@@ -392,6 +424,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 - `packages/api-client/tests/member-statement-client.test.ts`
 - `packages/domain/src/claim/nominee-handover.ts`
 - `packages/domain/src/nominee-console/read.ts`
+- `packages/domain/src/nominee-console/takeover.ts` (code review: comments)
 - `packages/i18n/locales/en/nominee-console.json`
 - `packages/i18n/locales/hi/nominee-console.json`
 - `packages/i18n/tests/statement-page-copy.test.ts` (new)
@@ -402,4 +435,5 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-31 | 2.1 | Code review: three readers, then readers of the fixes. 4 patches applied, 1 looked at and not so, 1 taken out and deferred, 2 more faults found while applying and fixed; 6 deferred, 11 dismissed. Status stays review: 8.3 (the pull request's CI run) open, and not landed |
 | 2026-12-31 | 2.0 | Built: Tasks 0 to 7, 8.1 and 8.2. Decision `-760` renumbered `-763`. Status in-progress -> review; 8.3 open |

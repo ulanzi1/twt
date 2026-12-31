@@ -54,6 +54,7 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 | "How often must I send one?" | "The app asks for one twice a week. That helps us, but nothing depends on it. After the last day of the drive we need one that shows all its days." |
 | "Must I? I sent none so far." | "You lose nothing by that. After the last day of the drive we need a full one." |
 | "It asks me to call you." | "Thank you for calling. What kind of file was it, and from which bank?" *(A file of another kind: step 2. Otherwise tell the engineering on-call the bank, the kind of file and the time.)* |
+| "It says it could not open this page." | "Is the phone online? Please press *Try again*, or close the app and open it again." *(If it still does not open, tell the engineering on-call the drive's code and the time.)* |
 | "It says there is nothing to do here." | "Is the app open with *(the member's)* number?" *(If it is, look at the drive on the page: a Verified drive takes no more statements.)* |
 | "It says someone will read it for me." | "Your file has arrived. A person will read it. You need not send it again." |
 

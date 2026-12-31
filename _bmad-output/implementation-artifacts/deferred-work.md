@@ -4,6 +4,23 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 7-25-the-family-can-open-and-send-its-statement.md (2026-12-31)
+
+- **7.25-CR-W1 — a request with no session meets no rate limit on a member route that has a limit per member.** `@fastify/rate-limit` gives a route with its own `config.rateLimit` only that limiter, not the global
+  per-address one, and with `hook: 'preHandler'` a 401 is thrown before it counts. The statement route had the global ceiling until this story. Each such request costs a token check; the file is not read.
+  The other member routes with a limit per member (memorial, known people and others) have the same shape. ⭐ Trigger: any work on the rate-limit plugin, or the go-live look at abuse limits.
+- **7.25-CR-W3 — the shepherd page may keep an empty band at the bottom after the keyboard closes (Android).** `apps/mobile/app/(claim)/shepherd.tsx` gives `KeyboardAvoidingView` the page's own offset, as the
+  statement page did, where it was seen on the emulator (205 px) and fixed in this review. ⛔ Not looked at on the shepherd page. ⭐ Trigger: the next change to that page.
+- **7.25-CR-W4 — the sign-in screens cut Hindi at letter size 2.0.** Seen on the emulator (Pixel_9) on the way to the statement page: the vowel signs above "अपना मोबाइल नंबर दर्ज करें" and "कोड दर्ज करें" are cut, and the typed
+  mobile number and code show only their lower half. Older than this story. A family that enlarges its letters meets this before anything else. ⭐ Trigger: before the first real drive (Row 81), or the next change to sign-in.
+- **7.25-CR-W6 — an upload that succeeds after the two-minute limit.** The family reads "try again", the saved note stays, and the next visit says "You have a statement you started sharing", for a file that arrived. A second send does
+  no harm (`2026-12-31-761`, DL7). A fix that showed the late answer was built in the code review and taken out (BigDev, 2026-12-31): the answer kept meeting something newer on the screen (a second try, an open file window, a page
+  that was left), and each round of review found a new fault. ⭐ Trigger: families or the helpline report double sends, or the upload card is rebuilt.
+- **7.25-CR-W5 — comments in `packages/contracts` describe what Story 7.25 removed** (`nominee-console/nominee-console.ts`: the grey "staff is helping" box, a page that suppresses itself to nothing). Comments only; the story
+  did not touch that package. ⭐ Trigger: the next change to that file.
+- **7.25-CR-W2 — leaving the statement page while a file is on its way, then coming back.** The new visit reads the saved note and says "You have a statement you started sharing", while the first request still runs:
+  its answer is never shown, and its success forgets the note of a second try. (The card itself no longer loses its file button when that note goes: fixed in the same review.) A second send does no harm (`2026-12-31-761`, DL7). ⭐ Trigger: a family or the helpline reports it, or the next change to the upload card's saved note.
+
 ## Deferred from: dev-story of 7-29-members-are-told-of-a-poll.md (2026-12-31, `2026-12-30-741`, `-744`; landed 2026-12-31, PR #452)
 
 - **7.29-D1 — a large Pariwar: members with a phone are sent to one after another.** Not measured. A run stops after 10 minutes and the next check goes on, so a long audience takes many checks. ⭐ Trigger: a Pariwar with more than about 10,000 registered phones, or the first measured run over an hour.

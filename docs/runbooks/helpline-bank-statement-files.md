@@ -35,7 +35,8 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
    - Name the **bank** of the account and the days; where both accounts are at one bank, also the **last four digits**, which tell them apart. ⛔ Never the whole number.
    - It is needed even if no money came into that account.
    - ⛔ **Do not say why,** and never that a member's payment has not been found, or whose.
-   - The line goes away when that account's statements show every day of the drive and one added after the drive closed reaches the last day, or when every payment that members entered is confirmed. It comes back if that stops being true (a file is withdrawn). It is also not there while a statement added after the drive closed waits to be read or waits for staff (or, where one already reaches the last day, while any statement of that account waits to be read), nor while both accounts show the same payments: nobody is to be phoned then.
+   - **Where every payment that members entered is confirmed** (`2026-12-31-758`), one statement is enough and the page names **one** account. A full statement of the other one completes the drive too.
+   - The line goes away when that account's statements show every day of the drive and one added after the drive closed reaches the last day; where every payment that members entered is confirmed, as soon as one statement of either account, added after the drive closed, reaches the last day. It comes back if that stops being true (a file is withdrawn). It is also not there while a statement added after the drive closed waits to be read or waits for staff (or, where one already reaches the last day, while any statement of that account waits to be read), nor while both accounts show the same payments: nobody is to be phoned then.
 
 ### What to say
 
@@ -86,7 +87,7 @@ On **Bank statements**, under the drive:
 - *Withdrawn*: a reviewer took it back; the line says who, when and why. It counts for nothing.
 - **A drive that has closed** needs a statement added after it closed. If every payment that members entered is confirmed, one is enough, and the page says so. If one is not confirmed, **each of the family's two accounts** needs one, and every day of the drive must be covered: the page then has a line for each account, which says what is missing.
 - *Its statement stops on …*, *no statement shows …*, *covers no day of this drive*: ask for a file of that account with the days that the page names.
-- *Its statement shows the same payments as the other account's:* one file was added under the wrong account. ⛔ Do not phone the family. A reviewer withdraws the wrong one (section 3).
+- *Its statement shows the same payments as the other account's*, or under a drive *The statements of both accounts show the same payments. One must be withdrawn:* one file was added under the wrong account. ⛔ Do not phone the family. A reviewer withdraws the wrong one (section 3).
 
 ## 5. Contact escalation list
 

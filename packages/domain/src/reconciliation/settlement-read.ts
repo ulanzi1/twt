@@ -524,7 +524,11 @@ export function accountCoverage(drive: ClosedDrive, facts: StatementFacts): Driv
   const bothNeeded = accounts.length > 1 && !drive.everyoneConfirmed;
 
   const reaches = (u: FoldedStatement): boolean => u.days !== null && last !== undefined && u.days.from <= last && u.days.to >= last;
-  const coverageOf = (accountRank: number | null): { readonly account: AccountCoverage; readonly reachesTheEnd: boolean } => {
+  const isEndReached = all.some((u) => isLate(u) && countsAsRead(u.statementEventId, facts.read) && accountOf(u, accounts) !== undefined && reaches(u));
+  // ⭐ Where a statement is still needed, a payment shown by both accounts outranks what days are missing: staff are told, and nobody is asked, until one
+  // file is withdrawn (DL10). Needed: somebody is not confirmed, or everybody is and no statement from after the close reaches the last day (`-758`).
+  const isShared = drive.samePayments && accounts.length > 1 && (bothNeeded || !isEndReached);
+  const coverageOf = (accountRank: number | null): AccountCoverage => {
     const own = all.filter((u) => accountOf(u, accounts) === accountRank);
     const counted = own.filter((u) => countsAsRead(u.statementEventId, facts.read));
     const late = own.filter(isLate);
@@ -533,9 +537,6 @@ export function accountCoverage(drive: ClosedDrive, facts: StatementFacts): Driv
     const gap = first === undefined || last === undefined ? null : firstGap(counted, { first, last }, isLate);
     const isDriveDay = ({ days }: FoldedStatement): boolean => days !== null && first !== undefined && last !== undefined && days.from <= last && days.to >= first;
 
-    // ⭐ Where somebody is not confirmed, a payment shown by both accounts outranks what days are missing: staff are told, and nobody is asked, until one
-    // file is withdrawn (DL10).
-    const isShared = drive.samePayments && bothNeeded;
     const state = ((): AccountState => {
       if (reachesTheEnd) {
         if (own.some((u) => isUnread(u, facts.read))) return 'unread'; // it may fill the gap, and nobody is listed over it
@@ -558,30 +559,41 @@ export function accountCoverage(drive: ClosedDrive, facts: StatementFacts): Driv
       askedFor: !isAsked ? null : counted.length === 0 ? 'none' : 'days',
       newestPrintsDays: counted[counted.length - 1]?.days?.printed ?? null, // the uploads stand in the order of the stream
     };
-    return { account, reachesTheEnd };
+    return account;
   };
 
   const found = accountRanks(accounts).map(coverageOf);
   const isNoneUnread = !all.some((u) => isUnread(u, facts.read));
-  const isEveryAccountCovered = found.every((a) => a.account.state === 'covered');
-  const isEndReached = found.some((a) => a.reachesTheEnd);
+  const isEveryAccountCovered = found.every((a) => a.state === 'covered');
   const mayBeListed = isEveryAccountCovered && isNoneUnread;
   const hasWhatItNeeds = mayBeListed || (drive.everyoneConfirmed && isEndReached && isNoneUnread);
   const missing = ((): DriveCoverage['missing'] => {
     if (hasWhatItNeeds) return null;
-    const states = found.map((a) => a.account.state);
+    const states = found.map((a) => a.state);
     // One statement is enough here, so the account that is furthest on says what is missing.
-    if (drive.everyoneConfirmed) return isEndReached ? 'unread' : (FURTHEST_FIRST.find((state) => states.includes(state)) ?? 'after_close');
+    if (drive.everyoneConfirmed) {
+      if (isEndReached || states.includes('unread')) return 'unread';
+      return isShared ? 'same_payments' : (FURTHEST_FIRST.find((state) => states.includes(state)) ?? 'after_close');
+    }
     return states.find((state) => state !== 'covered') ?? 'unread'; // every account covered: a statement that names no account waits
   })();
+  // Everybody confirmed, yet no statement from after the close reaches the last day: the drive cannot be Verified, and ONE account is asked for, though a
+  // statement of either would do (`2026-12-31-758`, Trustee-ratified). ⛔ As above, nobody over a waiting file or the same payments.
+  const isOneAsked = accounts.length > 1 && drive.everyoneConfirmed && !isEndReached && !nobodyAsked && !drive.samePayments && first !== undefined && last !== undefined;
+  const oneAsked = isOneAsked ? accountToAsk(found) : null;
   return {
-    accounts: found.map((a) => a.account),
+    accounts: found.map((account) => (account === oneAsked ? { ...account, askedFor: account.state === 'after_close' ? 'none' : 'days' } : account)),
     mayBeListed, hasWhatItNeeds, everyoneConfirmed: drive.everyoneConfirmed, bothNeeded,
     askFrom: first === undefined ? null : addCalendarDays(first, -ASK_DAYS_BEFORE),
     missing,
   };
 }
 const NOTHING_SAVED: ReadonlySet<string> = new Set();
+/** Which one account, where one statement is enough: the one whose statement stops short (of two, the further on), else the one sent without a day of the drive, else the first. */
+function accountToAsk(accounts: readonly AccountCoverage[]): AccountCoverage | undefined {
+  const short = accounts.filter((a) => a.state === 'stops_early').sort((a, b) => (b.stopsOn ?? '').localeCompare(a.stopsOn ?? ''));
+  return short[0] ?? accounts.find((a) => a.state === 'wrong_days') ?? accounts[0];
+}
 const FURTHEST_FIRST = ['unread', 'by_hand', 'stops_early', 'wrong_days'] as const;
 
 /** The first days in a row, from `first` to `last`, that none of these statements shows. */
@@ -687,7 +699,7 @@ export async function readDriveCoverage(
 
 /**
  * Has a LATER statement of the pool been read? It then answers a transcription request made at `version` on that pool's stream. `mayAnswer`
- * narrows WHICH statements can: the trustee's warning takes only one of the same bank (`2026-12-26-667`); the review list takes any. ⛔ A list
+ * narrows WHICH statements can: the trustee's warning takes only one of the same bank (`2026-12-26-667`); the review list takes any but the family's other account (7.18). ⛔ A list
  * with NO deposits answers nothing but its own file: it says nothing about what another one holds (as an `empty` file never did). PURE.
  */
 export function isTranscriptionAnswered(

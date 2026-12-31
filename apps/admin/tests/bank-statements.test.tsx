@@ -603,6 +603,20 @@ describe('Story 7.18 — which account, and what each of them lacks', () => {
     }
   });
 
+  it('`-758` — everybody confirmed and the family is asked for one account: that account’s line and whom to phone, and ⛔ not the drive’s own line too', async () => {
+    showing({
+      both_accounts_needed: false, missing_statement: 'stops_early',
+      accounts: [account(1), account(2, { state: 'stops_early', stops: { on: '2026-12-10', last_day: '2026-12-15' }, ask: { from: '2026-11-24', prints_no_days: false } })],
+    });
+    mount();
+    const list = await screen.findByTestId('drive-accounts');
+    expect(list.querySelectorAll('li')).toHaveLength(1);
+    expect(list.textContent).toContain('its statement stops on 10 Dec 2026, before the last day to pay (15 Dec 2026).');
+    expect(list.textContent).toContain('Phone the family and ask for a statement from 24 Nov 2026 to today. The app asks them too.');
+    expect(screen.queryByTestId('drive-missing')).toBeNull();
+    expect(screen.queryByTestId('drive-enough')).toBeNull();
+  });
+
   it.each([['days_missing', 'Some days of the drive are in no statement.'], ['same_payments', 'The statements of both accounts show the same payments. One must be withdrawn.']] as const)('W9, W12 — %s, on a claim without two accounts', async (missing_statement, words) => {
     showing({ both_accounts_needed: false, accounts: [], missing_statement });
     mount();

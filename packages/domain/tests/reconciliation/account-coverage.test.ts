@@ -163,7 +163,13 @@ describe('the same payment under both accounts (DL10)', () => {
       expect([got.accounts.map((a) => a.state), got.accounts.map((a) => a.askedFor), got.missing]).toEqual([['same_payments', 'same_payments'], [null, null], 'same_payments']);
     }
   });
-  it('… but not one that waits to be read, and ⛔ not where everybody is confirmed: there the day states stay', () => {
+  it('⭐ everybody confirmed and no statement from after the close reaches the last day: staff are told of the same payments too (`-758`)', () => {
+    const short = () => [file({ id: 'a', days: [1, 10] }), file({ id: 'b', account: 2, days: [1, 10] })];
+    const got = cover(short(), { samePayments: true, everyoneConfirmed: true });
+    expect([got.accounts.map((a) => a.state), got.accounts.map((a) => a.askedFor), got.missing]).toEqual([['same_payments', 'same_payments'], [null, null], 'same_payments']);
+    expect(cover([...short(), file({ id: 'c', account: 2, then: [] })], { samePayments: true, everyoneConfirmed: true }).missing).toBe('unread');
+  });
+  it('… but not one that waits to be read, and ⛔ not where everybody is confirmed and one statement reaches the last day', () => {
     expect(cover([file({ id: 'a', then: [] }), SECOND()], { samePayments: true }).accounts.map((a) => a.state)).toEqual(['unread', 'same_payments']);
     expect(first([file({ id: 'a', days: [1, 10] })], { samePayments: true, everyoneConfirmed: true }).state).toBe('stops_early');
   });
@@ -181,7 +187,7 @@ describe('is the family asked (AC8), and are staff told to phone (W3)?', () => {
     expect(asked([file({ id: 'a' }), file({ id: 'b', account: 2, days: [1, 10], at: onDay(12) })])).toEqual([null, 'days']); // from before the close
     expect(asked([file({ id: 'a' }), file({ id: 'b', account: 2, then: ['read', 'withdrawn'] })])).toEqual([null, 'none']);
   });
-  it('⛔ not when everybody is confirmed, and ⛔ not of a claim with one account or none', () => {
+  it('⛔ not when everybody is confirmed and one statement reaches the last day, and ⛔ not of a claim with one account or none', () => {
     expect(asked([file({ id: 'a' })], { everyoneConfirmed: true })).toEqual([null, null]);
     expect(asked([], { accounts: ACCOUNTS.slice(0, 1) })).toEqual([null]);
     expect(asked([], { accounts: [] })).toEqual([null]);
@@ -191,6 +197,22 @@ describe('is the family asked (AC8), and are staff told to phone (W3)?', () => {
     expect(asked([file({ id: 'a', byHand: true, then: [] })])).toEqual([null, null]);
     expect(asked([file({ id: 'x', account: null, then: [] })])).toEqual([null, null]); // nobody's
     expect(asked([file({ id: 'a', byHand: true, then: [], at: onDay(3) })])).toEqual(['none', 'none']); // one from before the close holds nobody up
+  });
+  it('⭐ everybody confirmed and no statement from after the close reaches the last day: ONE account is asked for (`2026-12-31-758`)', () => {
+    const one = (...files: StatementEvent[][]) => asked(files, { everyoneConfirmed: true });
+    expect(one()).toEqual(['none', null]); // none sent: the first account
+    expect(one(file({ id: 'a', at: onDay(14) }))).toEqual(['none', null]); // one from before the close is none since it
+    expect(one(file({ id: 'b', account: 2, days: [1, 10] }))).toEqual([null, 'days']); // the one that stops short
+    expect(one(file({ id: 'a', days: [1, 10] }), file({ id: 'b', account: 2, days: [1, 12] }))).toEqual([null, 'days']); // of two, the further on
+    expect(one(file({ id: 'a', days: [1, 12] }), file({ id: 'b', account: 2, days: [1, 10] }))).toEqual(['days', null]);
+    expect(one(file({ id: 'b', account: 2, days: [16, 17] }))).toEqual([null, 'days']); // none of the drive's days
+    expect(one(file({ id: 'a', days: [1, 10] }), file({ id: 'b', account: 2 }))).toEqual([null, null]); // the other reaches the end: either is enough
+  });
+  it('… ⛔ not over a waiting file, the same payments, or a day of the drive that nobody knows', () => {
+    expect(asked([file({ id: 'a', then: [] })], { everyoneConfirmed: true })).toEqual([null, null]);
+    expect(asked([file({ id: 'a', byHand: true, then: [] })], { everyoneConfirmed: true })).toEqual([null, null]);
+    expect(asked([file({ id: 'a', days: [1, 10] })], { everyoneConfirmed: true, samePayments: true })).toEqual([null, null]);
+    expect(asked([], { everyoneConfirmed: true, days: { startInclusive: day(1) } })).toEqual([null, null]);
   });
   it('⭐ a request to staff is answered only by a later statement of the same account, where both name one (`-745`, seventh dated line)', () => {
     const open = (asked: 1 | null, answers: 1 | 2 | null) => {

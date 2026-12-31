@@ -298,21 +298,23 @@ function coversOf(s: DriveStatement): string | null {
 }
 
 /**
- * What a drive's statements lack. Where BOTH of the family's accounts are needed, one line for each, and whom to phone; the drive's own line then says only that a
- * file cannot be read, so that nothing stands there twice (Story 7.18, AC5).
+ * What a drive's statements lack. Where BOTH of the family's accounts are needed, one line for each, and whom to phone; where one statement is enough and the
+ * family is asked for it (`2026-12-31-758`), the line of that account alone. The drive's own line then says only that a file cannot be read, so that nothing
+ * stands there twice (Story 7.18, AC5).
  */
 function DriveNeeds({ drive: d }: { readonly drive: StatementDrive }): ReactElement {
   const isEnough = d.state === 'closed' && d.accounts.length > 1 && !d.both_accounts_needed && d.missing_statement === null;
+  const lines = d.both_accounts_needed ? d.accounts : d.accounts.filter((a) => a.ask !== null);
   return (
     <>
-      {d.missing_statement !== null && (!d.both_accounts_needed || d.missing_statement === 'failed') ? (
+      {d.missing_statement !== null && (lines.length === 0 || d.missing_statement === 'failed') ? (
         <p className="text-sm font-medium" data-testid="drive-missing">
           {t.missing[d.missing_statement]}
         </p>
       ) : null}
-      {d.both_accounts_needed ? (
+      {lines.length > 0 ? (
         <ul className="flex flex-col gap-1" data-testid="drive-accounts">
-          {d.accounts.map((a) => (
+          {lines.map((a) => (
             <li key={a.account_rank} className="text-sm" data-testid={`drive-account-${a.account_rank}`}>
               <p className="font-medium">{accountWords(a)}</p>
               {askWords(a).map((words) => (

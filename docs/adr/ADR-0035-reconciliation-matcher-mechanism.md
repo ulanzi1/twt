@@ -271,7 +271,7 @@ A file the system cannot prove is no longer skipped for ever. Staff add a list o
 - **The days covered.** A statement read from a list counts as the one from after the close only if it reaches the drive's LAST day ([`2026-12-27-691`](../../.decision-log.md#decision-2026-12-27-691), DL7).
   A statement whose days hold none of the drive's never counts, and the drive is told so in its own words ([`2026-12-28-694`](../../.decision-log.md#decision-2026-12-28-694)). Before a list from a late file that ends before the last day is accepted, the person is asked whether the statement prints a later day.
   Its lines match all the same. The first day is shown to the trustee and blocks nothing. ⚠ A statement the system reads by itself has no such test yet (row `7-18`).
-- **Requests are answered one by one:** by their own file's list, by a reviewer, or by a later statement as before; ⛔ a list with no deposits answers no other file's request.
+- **Requests are answered one by one:** by their own file's list, by a reviewer, or by a later statement as before, but ⛔ never one of the family's other account (Story 7.18, `2026-12-31-745`, seventh dated line); ⛔ a list with no deposits answers no other file's request.
 
 ### Addendum (Story 7.16, 2026-12-30) — a statement that a reviewer withdraws
 
@@ -295,7 +295,7 @@ Author-commit, Decision [`2026-12-30-729`](../../.decision-log.md#decision-2026-
   other account's statements. A file does not show the evening of the day it was taken.
 - **Two answers, one function** (`accountCoverage`): *may anyone be listed?* only when EVERY account is covered; *has the drive what it needs?* also when everybody who entered a number is confirmed and one statement
   reaches the last day. ⛔ Never one flag: the first in the settle read would keep every drive waiting for two files, the second in the list would offer members on one. ⛔ `rejected` is not `confirmed`.
-- **Five readers, with required arguments:** the settle read, the review list, the case, the Bank statements page and the family's own page. The app asks the family, and staff are told to phone, by one condition.
+- **Five readers, with required arguments:** the settle read, the review list, the case, the Bank statements page and the family's own page. The app asks the family, and staff are told to phone, by one condition. Where everybody is confirmed and no statement from after the close reaches the last day, ONE account is asked for ([`-758`](../../.decision-log.md#decision-2026-12-31-758), Trustee-ratified).
 - **The same payment under both accounts** (number, date, amount, direction) covers neither until one file is withdrawn. One query; twice within one account is nothing, because daily files overlap.
 - **The matcher is not changed.** It matches a payment in whichever account's file it stands, as before.
 - **The wait reasons stay.** `no_statement` is now said only where nothing is unread, else `unread_statement`.

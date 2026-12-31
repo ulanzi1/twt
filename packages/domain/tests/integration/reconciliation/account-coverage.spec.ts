@@ -187,6 +187,15 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
       });
     });
 
+    it('⭐ everybody is confirmed and account 2’s stops early: the page and the family’s own read ask for that one (`-758`)', async () => {
+      const { tx } = getTx();
+      const d = await drive(tx);
+      const member = await d.attest();
+      await d.confirm(member);
+      await d.statement(2, [], { days: { coversFrom: day(1), coversTo: day(15) } });
+      expect(await everyone(tx, d, member)).toMatchObject({ settles: 'no_statement', listed: false, missing: thrice('stops_early'), asked: [[null, 'days'], [null, 'days']] });
+    });
+
     it('both, for every day: the one who did not pay is listed', async () => {
       const { tx } = getTx();
       const d = await drive(tx);

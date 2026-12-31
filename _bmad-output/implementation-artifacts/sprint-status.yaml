@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31ap (am to ao are on other branches) (STORY 14.9 - CREATED via bmad-create-story 14.9 (v1.0) on story/14-9-the-four-images-start-and-the-public-pages-are-reachable, own worktree: row backlog -> ready-for-dev. Tried on the test server in throwaway containers, Google and MSG91 answered by a stand-in: none of the api, jobs and public images builds from a clean checkout; the built files cannot run (three reasons), the source can (both servers up in about 10 s); with today's settings the api and jobs stop at the start. Also found: in production the api starts on stand-in encryption keys without a word and asks for development secrets; two secret names it needs cannot exist in Google; uploads without a bucket go to the container's own disk; behind Traefik all visitors share one request limit. One rule by host name reaches every public page. DL1 to DL7 OPEN, put to BigDev; no code before the answers. Not validated. No repo code; records only)
 # last_updated: 2026-12-31bo (STORY 7.18 - DONE. PR #457 LANDED on main by fast-forward, 53cbfb652..1b1458174, 46 commits, scripts/land.sh 457; PR run 52965615244 53/53; main's run 52968535960 53/53 on attempt 1. Row review -> done. A drive is checked against both of the family's accounts for every day before anyone is listed as not paid; the family is asked and staff phone. Migration 0275, no flag. Row 81 (g) met. Records only.)
 # last_updated: 2026-12-31bn (STORY 7.18 - the Panel ruled the all-confirmed case A (`-758`), built; every review item closed; rebased onto main 53cbfb652 for the pull request; row in-progress -> review.)
 # last_updated: 2026-12-31bm (RELABELLED from at, which main holds) (STORY 7.18 - the Panel routing note 'may we ask a family for a statement when every payment is confirmed' is SENT (BigDev), not ruled; frozen. Row stays in-progress. Records only.)
@@ -25264,7 +25265,8 @@ development_status:
   # 2026-12-31a: BUILT by `bmad-dev-story 14.8` - ready-for-dev -> in-progress -> review; Task 7 (code review, one full gate) open.
   14-8-the-admin-site-loads-at-its-deployed-address: done
   # 2026-12-30br: MINTED by `2026-12-30-742` item 4. Before the first deployment. The api and jobs images hold no node_modules and cannot start; most public pages have no route and the public site's settings are not wired.
-  14-9-the-four-images-start-and-the-public-pages-are-reachable: backlog
+  # 2026-12-31ap: CREATED by `bmad-create-story 14.9` (own worktree) - backlog -> ready-for-dev; DL1 to DL7 open.
+  14-9-the-four-images-start-and-the-public-pages-are-reachable: ready-for-dev
   epic-14-retrospective: optional
 
 # Added 2026-12-25 by the Epic 11b retrospective: bmad-sprint-status reads this section. Earlier retros kept actions in their documents.

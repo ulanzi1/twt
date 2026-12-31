@@ -14,7 +14,7 @@ Three files belong together: this story; the words, `_bmad-output/planning-artif
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's) => next free `-768`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cy`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->

@@ -15,11 +15,12 @@ v1.3 (2026-12-31) - "There is no hurry" goes from Home's line and from the page 
 v1.4 (2026-12-31) - the page's first line (`intro`) goes whole (BigDev; `-761`, second dated line).
 v1.5 (2026-12-31) - the line on Home and on the page asks for statements at regular intervals (BigDev; `-761`, third dated line).
 v1.6 (2026-12-31) - that line says "twice a week" (BigDev; `-761`, fourth dated line); its Hindi is approved.
-OPEN: PQ1 and PQ2, the family's words (the Panel; the note's SECOND version is SENT (BigDev, 2026-12-31), as committed at `8a69f6775`; it replaces the first; not ruled; frozen).
+v1.7 (2026-12-31) - the Panel has RULED (`2026-12-31-762`, Trustee-ratified, DR + KB): Q1 A, Q2 A. The words below are in force.
+OPEN: nothing. Every question is answered.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
-  decision id: next free -762 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
-  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31cb (all before it are taken)
+  decision id: next free -763 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
+  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31cc (all before it are taken)
 
 ORDER: 7.18 has landed (PR #457), so the wait set by `-745` is over.
   Open branches that touch the same files: 5.15 (`(tabs)/index.tsx`, `app/_layout.tsx`, `top-bar-titles-render.test.ts`), 2.8 (`(tabs)/index.tsx`, `memorial.json`). Small merges, no order needed.
@@ -63,6 +64,7 @@ whose password took ten minutes to find works too. Nothing on the page tells the
 - **`2026-12-27-683`** (Trustee-ratified): the words for a refused photo and a locked file. ⛔ Not a word changes.
 - **`2026-12-27-681` DL4:** staff never ask for a file's password, so a locked file can come only from the family.
 - **`2026-12-31-745`**, sixth dated line: the account numbers are not saved on the phone.
+- **`2026-12-31-762`** (Trustee-ratified, DR + KB): *"Q1 A, Q2 A"*: the line and button on Home, `intro` gone, the four texts.
 - **`2026-12-31-760`** (BigDev, *"B"*): no code for sending a statement. Claim filing, its papers, bank details and the memorial keep it.
 - **`2026-12-27-685`:** both gaps in one story; every new sentence for a family is the Panel's. Its asking for the code is narrowed by `-760`.
 
@@ -77,10 +79,10 @@ whose password took ten minutes to find works too. Nothing on the page tells the
 | **DL6** | The box "Someone from our team is looking after …" (F12) | **It comes off open drives too.** The line on the staff's list stays. *Cost:* after a quiet week the page says nothing of it. Narrows Story 9.1's takeover criterion. | Leave it. *Cost:* every family that sends nothing for a week reads something that is not so. |
 | **DL7** | Two older gaps that real families would meet | **Both closed here:** the phone's copy of the file is deleted once it was sent or refused; an upload that hangs ends after two minutes (`UPLOAD_TIMEOUT_MS`). *Cost:* a file given up after two minutes may have arrived; sending it again does no harm. | Left in `deferred-work.md`. *Cost:* bank statements stay in the app's cache; the wheel can turn for ever. |
 
-**The Panel gate (template section 0), applied.** Where the button stands, whether a code is needed and what comes off are the author's. What the family READS is the Panel's:
+**The Panel gate (template section 0), applied; both questions RULED (`-762`).** Where the button stands, whether a code is needed and what comes off are the author's. What the family READS is the Panel's:
 `trustee-panel-routing-note-2026-12-31-7-25-the-way-to-the-statement-page.md`. **PQ1:** the words on Home (one line that asks for a statement twice a week; the same with a line while a statement is needed; others). PQ1 also holds the page's first line going. **PQ2:** the four texts below. The note tells the Panel of `-760`, DL5 and DL6.
 
-### Words (PROPOSED; ⛔ not in force before the Panel answers)
+### Words (RULED, `2026-12-31-762`: ⛔ not a word is changed)
 
 Home: `upload.intro` and `upload.title`. ⭐ `upload.intro` gets new words (BigDev, `-761`, third and fourth dated lines), on Home and on the page:
 
@@ -163,11 +165,10 @@ The file's bytes and the password are forgotten after a final answer, and when t
 
 ## Tasks / Subtasks
 
-⛔ **Tests run on the server (`twt-test`), never on the Mac.** The Panel's answer comes before Task 7 is closed and before landing; everything else may be built with the proposed words.
+⛔ **Tests run on the server (`twt-test`), never on the Mac.** No answer is waited for.
 
 - [ ] **Task 0 — before any code**
   - [ ] 0.1 Fetch, rebase if `main` moved; `pnpm install` in this worktree; re-take the numbers in the header.
-  - [ ] 0.2 The Panel's ruling, when it comes: its own decision entry, committed alone.
 - [ ] **Task 1 — the server** (AC4)
   - [ ] 1.1 `modules/reconciliation/routes.ts`: take `requireMemberStepUp` off the member route, with its constant and import; add the limit (copy `memberWrite` from `modules/memorial/routes.ts`: `perMemberKey`, `hook: 'preHandler'`). ⛔ The staff route keeps its own step-up.
   - [ ] 1.2 Comments that say the upload needs the code: `reconciliation/routes.ts` and `handlers.ts`, `nominee-console/routes.ts` and `handlers.ts`, `self-verify/routes.ts`, `member-auth.handlers.ts` (`stepUpRequest`), `packages/domain`: `nominee-console/read.ts`, `claim/nominee-handover.ts`; `packages/api-client`: `memberUploadBankStatement`. ⛔ Comments only in those.
@@ -188,7 +189,7 @@ The file's bytes and the password are forgotten after a final answer, and when t
 - [ ] **Task 5 — reading and hearing** (AC8). `BankStatementUpload.tsx` joins the 13 (b) scan.
 - [ ] **Task 6 — records** (AC10): the runbook; `friction-budget.md` (one new row, optional: a statement twice a week; the disposition block also says that the code goes); a row in `docs/tone-review-checklist.md`; `epics.md` (7.25 built; dated notes at 9.1 for DL5 and DL6); `deferred-work.md` (`7.19-D1`, `-D2`, the progressbar item, "lasts 5 minutes" (its cause is gone), 9.1's
   list item, the cache and timeout items discharged by name; `11b.8-D14` in part).
-- [ ] **Task 7 — the words** (PQ1, PQ2): put in what the Panel ruled, the new `upload.intro` and the removed `intro` included, with a test that reads them from the decision entry (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
+- [ ] **Task 7 — the words** (PQ1, PQ2): put in the ruled words, the new `upload.intro` and the removed `intro` included, with a test that reads them from the entry `2026-12-31-762` (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
 - [ ] **Task 8 — prove it**
   - [ ] 8.1 Unit, render and API tests (below), typecheck after writing them, lint, the wording gates.
   - [ ] 8.2 ⭐ Emulator, Hindi and English, letter size 1.0 and 2.0, with a real API and a made-up drive whose code has lapsed: Home → page → file → read; a locked file with more than five minutes before its password; both accounts one after the other; airplane mode; the drive settled while the page is open; the arrow

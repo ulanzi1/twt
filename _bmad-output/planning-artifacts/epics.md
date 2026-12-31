@@ -5029,6 +5029,8 @@ As a family that asked for support by phone, I want the helpline to tell me that
 
 **Ruled ([`-728`](../../.decision-log.md#decision-2026-12-30-728) Q2 A):** only the person who made the request, after a code; the words for an approved and for a closed request. **To settle at create-story:** the code of Story 6.41 is reused; what a person found to have taken part, or not yet cleared, hears about such an answer (⛔ put to the Panel).
 
+> ⭐ **2026-12-31 — story file written** (`bmad-create-story 6.46`, ledger `2026-12-31cl`): `_bmad-output/implementation-artifacts/6-46-helpline-words-for-an-approved-or-closed-request.md` (v1.0, `ready-for-dev`); its ACs are the full set. Found while writing it: the approved line stops being true once the collection is open; not every closed request is being paid on another one; a won review is texted too and has no words on the phone. Three questions for the Panel in one note, `trustee-panel-routing-note-2026-12-31-6-46-other-answers-on-the-helpline.md` (WRITTEN, ⛔ sent); none blocks the build. **Validated the same day (v1.1, ledger `2026-12-31cn`):** once the member was found alive, ⛔ line is read in any state, also on a request that stays `approved`.
+
 ### Story 6.47: Staff Are Emailed When a Family Asks for a Review, or Adds to It `[OPS]`
 
 > ⚠ **Added 2026-12-30** — row `6-47-staff-are-emailed-when-a-family-asks-for-a-review-or-adds-to-it` (`backlog`) minted by author-commit [`-734`](../../.decision-log.md#decision-2026-12-30-734) item 5. A stub: `bmad-create-story` writes it. It takes over `deferred-work.md` `6.16a-D1`. Its date is BigDev's.

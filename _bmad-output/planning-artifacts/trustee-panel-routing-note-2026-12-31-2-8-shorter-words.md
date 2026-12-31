@@ -1,6 +1,6 @@
 # Trustee Panel — may eight messages you approved be made shorter?
 
-> **Status: SENT to the Panel by BigDev, recorded 2026-12-31** (*"note sent"*). Not recorded: the channel, the time, and whether the text sent equals this file as committed at `56d718d9d`. **Not ruled yet.** The questions, options and suggestions are frozen from here. Three questions, about words only.
+> **Status: UPDATED 2026-12-31, NOT SENT.** For BigDev to send. **It replaces the note sent to you earlier on 31 December;** please answer this one. What changed: the leaving pages no longer name the amount of the fee (Question 2). Three questions, about words only.
 > ⭐ **Nothing is live.** The system is not in production; no member has read these messages.
 > **Checked:** every command in E4 was run on 2026-12-31 and each result is as stated.
 
@@ -16,7 +16,7 @@
 
 # The question
 
-**In one sentence:** may these eight messages say the same in fewer words, and may one of them stop saying something that is not true?
+**In one sentence:** may these eight messages say the same in fewer words, and may the leaving pages stop saying something that is not true?
 
 **Why it cannot be decided without you:** the words are yours. We never change them ourselves.
 
@@ -24,7 +24,7 @@
 
 **The longest of these messages has 68 words, and the page that opens next says half of them again.** BigDev's rule, after looking at all our messages: say a thing once, where the person makes the choice, in about 25 words. Three things always stay on the screen: sharing one's details, anything that costs money, and anything that cannot be undone.
 
-**One message is also untrue.** It tells a person who leaves that their history *"is anonymised later"*. The system does that only if the person asks for it.
+**One message is also untrue.** It tells a person who leaves that their history *"is anonymised later"*. The system does that only if the person asks for it. The same pages also name the fee as ₹110. The fee can change, and the words would then be wrong.
 
 ---
 
@@ -73,31 +73,31 @@ Not said any more: which photos to take, and that only four digits of the Aadhaa
 
 ## Question 2 — the member who wants to leave (three messages)
 
-**2a. First page** (53 English words → 35)
+**2a. First page** (53 English words → 34)
 
 | | English | Hindi |
 |---|---|---|
 | Today | We understand. Here is exactly what happens if you withdraw:<br>• Your ₹110 Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record, and is anonymised later.<br>• You will not be able to rejoin under the same identity for 12 months.<br>Take your time. Nothing happens until you confirm. | हम समझते हैं। यदि आप वापस लेते हैं तो ठीक-ठीक यह होगा:<br>• आपका ₹110 व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा, और बाद में गुमनाम कर दिया जाएगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>अपना समय लें। जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
-| Shorter | If you leave:<br>• Your ₹110 Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record.<br>• You cannot rejoin under the same identity for 12 months.<br>Nothing happens until you confirm. | यदि आप सदस्यता छोड़ते हैं:<br>• आपका ₹110 व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
+| Shorter | If you leave:<br>• Your Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record.<br>• You cannot rejoin under the same identity for 12 months.<br>Nothing happens until you confirm. | यदि आप सदस्यता छोड़ते हैं:<br>• आपका व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
 
-Not said any more: "We understand", "Take your time", and that the history is anonymised later.
+Not said any more: "We understand", "Take your time", the amount of the fee, and that the history is anonymised later.
 
-**2b. First page, for a member who never paid:** the same without the ₹110 line, as you ruled on 12 December.
+**2b. First page, for a member who never paid:** the same without the line about the fee, as you ruled on 12 December.
 
-**2c. Last page** (27 English words → 25)
+**2c. Last page** (27 English words → 26)
 
 | | English | Hindi |
 |---|---|---|
 | Today | When you confirm, your membership ends: the ₹110 is forfeited, your history is retained then anonymised, and rejoining under the same identity is paused for 12 months. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाती है: ₹110 वापस नहीं होगा, आपका इतिहास रखा जाकर बाद में गुमनाम कर दिया जाएगा, और उसी पहचान से दोबारा शामिल होना 12 महीने के लिए रुक जाएगा। |
-| Shorter | When you confirm, your membership ends. The ₹110 is not refunded, and you will have to wait 12 months to rejoin under the same identity. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी। ₹110 वापस नहीं होगा, और उसी पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा। |
+| Shorter | When you confirm, your membership ends. Your Vyawastha Shulk is not refunded, and you will have to wait 12 months to rejoin under the same identity. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी। आपका व्यवस्था शुल्क वापस नहीं होगा, और उसी पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा। |
 
-Not said any more: the history; the first page says it.
+Not said any more: the amount of the fee, and the history (the first page says it).
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | The shorter words. | They read the three things that matter: no refund, the history stays, twelve months. | They are not told that they may ask for their history to be anonymised. |
-| **B** | The shorter words, and the history line says: *"Your contribution history stays on record. After leaving, you can ask the Trust to anonymise it."* / *"आपका योगदान इतिहास रिकॉर्ड में रहेगा। छोड़ने के बाद आप ट्रस्ट से इसे गुमनाम करने को कह सकते हैं।"* | They also learn of that right. | One more sentence. The app has no page for asking, so they must call the helpline. |
-| **C** | Keep today's words. | Nothing. | The page goes on promising something that does not happen by itself. |
+| **A** | The shorter words. | They read the three things that matter: no refund, the history stays, twelve months. | They do not read how much the fee was. They are not told that they may ask for their history to be anonymised. |
+| **B** | The shorter words, and the history line says: *"Your contribution history stays on record. After leaving, you can ask the Trust to anonymise it."* / *"आपका योगदान इतिहास रिकॉर्ड में रहेगा। छोड़ने के बाद आप ट्रस्ट से इसे गुमनाम करने को कह सकते हैं।"* | They also learn of that right. | They do not read how much the fee was. One more sentence. The app has no page for asking, so they must call the helpline. |
+| **C** | Keep today's words. | Nothing. | The page goes on promising something that does not happen by itself, and names an amount that may change. |
 
 **Our reading:** **B**. It is true, and it tells a person of a right at the moment it matters. If you want the page as short as possible, choose **A**.
 
@@ -131,7 +131,7 @@ Not said any more: that the fee is held during the lock-in, and that this keeps 
 
 # How much to trust this note
 
-- **Earlier versions of this question:** none. The words themselves came to you on 26 November, 2 December and 12 December.
+- **Earlier versions of this question:** one, sent earlier on 31 December. Its shorter leaving pages still said *"₹110"*. Nothing else in the three questions has changed. The words themselves came to you on 26 November, 2 December and 12 December.
 - **Corrected in this note:** the notes of those days did not tell you that *"is anonymised later"* is untrue. We found it now. For members who paid, the note of 12 December said *"unchanged"* and showed only the lines about ₹110.
 - **Still uncertain:** no member has been asked which words they understand better.
 - **Not asked, but you should know:** after the twelve months a member who left still cannot join again with the same mobile number; that has not been built. The page says only that they must wait twelve months.
@@ -140,7 +140,7 @@ Not said any more: that the fee is held during the lock-in, and that this keeps 
 
 # In plain English
 
-You approved careful, complete messages. Together with all our other messages they have become a lot to read, and people stop reading. We ask to say the same with fewer words, to leave out what the next page says anyway, and to correct one line that is not true. We suggest: **1 A, 2 B, 3 A**.
+You approved careful, complete messages. Together with all our other messages they have become a lot to read, and people stop reading. We ask to say the same with fewer words, to leave out what the next page says anyway, to correct one line that is not true, and to leave out an amount that may change. We suggest: **1 A, 2 B, 3 A**.
 
 *If this section and the evidence below ever disagree, the evidence is the record.*
 
@@ -157,7 +157,7 @@ You approved careful, complete messages. Together with all our other messages th
 >
 > **`2026-12-12-584`** (Trustee-ratified) — **item 2 (a):** *"Once the lock-in has ended and the Trust has confirmed who you are, your family can receive your colleagues' support."* **(c1):** *"the leaving explanation without the ₹110 sentence"*. **(b) A** uses message 1a again, on the card of a member waiting for the check.
 
-**What each answer would change.** 1 A supersedes, by name, the words of `-508` item 3 (three lines) and of `-547` item 1 (one line); the choices Q1 A and Q2 (ii) of `-508` stand. 2 A or B supersedes the words of `-584` item 2 (c1) for the first page; the line for a member who never paid (`confirm_body_unpaid`, 20 words) stays. 3 A narrows what `-584` item 2 (a) left unchanged; its last sentence stays.
+**What each answer would change.** 1 A supersedes, by name, the words of `-508` item 3 (three lines) and of `-547` item 1 (one line); the choices Q1 A and Q2 (ii) of `-508` stand. 2 A or B supersedes the words of `-584` item 2 (c1) for the first page; the line for a member who never paid (`confirm_body_unpaid`, 20 words) stays. The amount goes from the first and the last page in 2 A and 2 B. 3 A narrows what `-584` item 2 (a) left unchanged; its last sentence stays.
 
 ## E2 — What is NOT ratified
 

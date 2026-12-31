@@ -336,14 +336,14 @@ Not said any more: "You can ask for help here to arrange it" (the button below s
 
 Not said any more: which photos to take and that the Aadhaar is covered (the photo pages say both); the examples of an ID.
 
-### 37. `common:withdrawal.ack_body` (53 → 35)
+### 37. `common:withdrawal.ack_body` (53 → 34)
 
 | | English | Hindi |
 |---|---|---|
 | Today | We understand. Here is exactly what happens if you withdraw:<br>• Your ₹110 Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record, and is anonymised later.<br>• You will not be able to rejoin under the same identity for 12 months.<br>Take your time. Nothing happens until you confirm. | हम समझते हैं। यदि आप वापस लेते हैं तो ठीक-ठीक यह होगा:<br>• आपका ₹110 व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा, और बाद में गुमनाम कर दिया जाएगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>अपना समय लें। जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
-| **Proposed** | If you leave:<br>• Your ₹110 Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record.<br>• You cannot rejoin under the same identity for 12 months.<br>Nothing happens until you confirm. | यदि आप सदस्यता छोड़ते हैं:<br>• आपका ₹110 व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
+| **Proposed** | If you leave:<br>• Your Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record.<br>• You cannot rejoin under the same identity for 12 months.<br>Nothing happens until you confirm. | यदि आप सदस्यता छोड़ते हैं:<br>• आपका व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
 
-Not said any more: "We understand"; "Take your time"; "and is anonymised later", which is not what happens: it is done only if the member asks for it.
+Not said any more: the amount of the fee, which can change (BigDev, 2026-12-31, after the Hindi was read); "We understand"; "Take your time"; "and is anonymised later", which is not what happens: it is done only if the member asks for it.
 
 ### 38. `common:withdrawal.ack_body_unpaid` (44 → 26)
 
@@ -354,14 +354,14 @@ Not said any more: "We understand"; "Take your time"; "and is anonymised later",
 
 Not said any more: the same, without the fee.
 
-### 39. `common:withdrawal.confirm_body` (27 → 25)
+### 39. `common:withdrawal.confirm_body` (27 → 26)
 
 | | English | Hindi |
 |---|---|---|
 | Today | When you confirm, your membership ends: the ₹110 is forfeited, your history is retained then anonymised, and rejoining under the same identity is paused for 12 months. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाती है: ₹110 वापस नहीं होगा, आपका इतिहास रखा जाकर बाद में गुमनाम कर दिया जाएगा, और उसी पहचान से दोबारा शामिल होना 12 महीने के लिए रुक जाएगा। |
-| **Proposed** | When you confirm, your membership ends. The ₹110 is not refunded, and you will have to wait 12 months to rejoin under the same identity. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी। ₹110 वापस नहीं होगा, और उसी पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा। |
+| **Proposed** | When you confirm, your membership ends. Your Vyawastha Shulk is not refunded, and you will have to wait 12 months to rejoin under the same identity. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी। आपका व्यवस्था शुल्क वापस नहीं होगा, और उसी पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा। |
 
-Not said any more: the history (the page before says it).
+Not said any more: the amount of the fee, for the same reason; the history (the page before says it).
 
 ### 40. `common:lock_in.rationale` (38 → 27)
 

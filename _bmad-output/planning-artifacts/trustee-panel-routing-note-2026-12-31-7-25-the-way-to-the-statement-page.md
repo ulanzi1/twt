@@ -155,3 +155,5 @@ grep -n "^### Decision 2026-12-31-760" .decision-log.md
 grep -n "The words that lead a family there" .decision-log.md
 grep -n "Family should have option to upload" .decision-log.md
 ```
+
+> **Dated line, 2026-12-31 (after the ruling; nothing above is changed).** The decision this note calls `2026-12-31-760` is now [`2026-12-31-763`](../../.decision-log.md#decision-2026-12-31-763): Story 2.8 landed first with the old number.

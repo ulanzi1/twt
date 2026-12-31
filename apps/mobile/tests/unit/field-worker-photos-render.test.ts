@@ -112,6 +112,8 @@ const w = (key: string, locale: 'hi' | 'en' = 'en') => t(key, undefined, { local
 const d = (key: string, locale: 'hi' | 'en' = 'en') => w(`kyc_documents.${key}`, locale)
 const photoName = (k: string, locale: 'hi' | 'en' = 'en') => w(`started_for_you.photo_${k}`, locale)
 const refusal = (status: number, code: string) => new ApiError(status, code, 'server words')
+/** A call limit a test can wait out. */
+const SHORT = 60
 const said = (text: string) => mock.announce.mock.calls.filter(([x]) => String(x).includes(text)).length
 
 /** The server, as far as this flow can tell. */
@@ -188,7 +190,9 @@ beforeEach(() => {
   mock.back.length = 0
   mock.native = {}
   mock.permission = { granted: true, canAskAgain: true, status: 'granted' }
-  mock.limits = { call: 60, upload: 120_000 }
+  // LONG by default: a send or a read a test holds back and then answers must not be given up on first, on any machine (red twice on CI with 60 ms,
+  // 2026-12-31 and 2027-01-01). A test that waits for a time limit sets `SHORT` itself.
+  mock.limits = { call: 10_000, upload: 120_000 }
 })
 afterEach(cleanup)
 
@@ -282,6 +286,7 @@ describe('the photos (AC6, AC12)', () => {
   })
 
   it('a photo that takes longer than the app’s usual limit arrives; its link has only the usual limit', async () => {
+    mock.limits.call = SHORT
     mock.fetch.mockImplementation(() => new Promise((r) => setTimeout(r, 150)))
     await open(server({ taken: ['pan_card'], agreedWorker: true }))
     expect(screen.getByTestId('field-worker-photo-pan_card-loading')).toBeInTheDocument()
@@ -355,6 +360,7 @@ describe('Use, when it is not simply answered (AC7)', () => {
   }
 
   it('no answer, but the server has them: on we go, ⛔ "could not be saved"', async () => {
+    mock.limits.call = SHORT
     const api = server({ agreedWorker: true })
     api.kycUseFieldWorkerPhotos.mockImplementationOnce(async (kinds) => {
       api.s.held.push(...kinds)
@@ -369,6 +375,7 @@ describe('Use, when it is not simply answered (AC7)', () => {
   })
 
   it('refused or unanswered, and the server does not have them: said, and the same press works again', async () => {
+    mock.limits.call = SHORT
     const api = server({ agreedWorker: true })
     api.kycUseFieldWorkerPhotos.mockRejectedValueOnce(refusal(500, 'x')).mockImplementationOnce(() => new Promise(() => undefined))
     await ready(api)
@@ -882,12 +889,13 @@ describe('"no longer here" is shown AND said, however the flow learns it (code r
   })
 
   it('a consent that is never answered ends at the time limit: Continue is there again', async () => {
+    mock.limits.call = SHORT
     const api = server({ taken: ['pan_card'] })
     api.kycDocumentsConsent.mockImplementationOnce(() => new Promise(() => undefined))
     await open(api)
     press('identity-documents-consent-tick')
     press('identity-documents-consent-continue')
-    await turn(150) // the test's call limit is 60 ms
+    await turn(150) // past the SHORT limit
     await settle()
     expect(screen.getByTestId('identity-documents-consent-continue')).toBeEnabled()
   })
@@ -896,8 +904,6 @@ describe('"no longer here" is shown AND said, however the flow learns it (code r
 describe('the person’s own send that is still out (second review)', () => {
   /** A retake of the PAN card sent and not answered; the person goes back to the worker's photos without it. */
   async function leftBehind(upload?: (kind: IdentityDocumentKind) => Promise<{ document_id: string; kind: IdentityDocumentKind }>) {
-    // The send here is OUT, not given up on: the file's 60 ms limit ends it before a slow machine has pressed the next button (red on CI, 2026-12-31).
-    mock.limits = { call: 10_000, upload: 120_000 }
     const api = server({ taken: ['pan_card', 'selfie'], agreedWorker: true })
     let land!: () => void
     api.kycDocumentUpload.mockImplementationOnce((_f, kind) => (upload !== undefined ? upload(kind) : new Promise((r) => { land = () => { api.s.held.push(kind); r({ document_id: 'x', kind }) } })))
@@ -940,6 +946,7 @@ describe('the person’s own send that is still out (second review)', () => {
   })
 
   it('a send given up on and then sent again, successfully, holds nothing', async () => {
+    mock.limits.call = SHORT
     const api = server({ taken: ['pan_card'], agreedWorker: true })
     api.kycDocumentUpload.mockImplementationOnce(() => new Promise(() => undefined))
     await open(api)
@@ -948,7 +955,7 @@ describe('the person’s own send that is still out (second review)', () => {
     press('identity-documents-take')
     await settle()
     press('identity-documents-use')
-    await turn(150) // the test's call limit is 60 ms
+    await turn(150) // past the SHORT limit
     expect(uploadIsOut(memberPhotoScope('pan_card'))).toBe(true)
     press('identity-documents-use') // the same photo, the same key
     await settle()

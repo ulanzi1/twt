@@ -3656,3 +3656,9 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **By phone**, the person who made the request reads back a code before their words are saved: the check of Story 6.41's row above, for a second purpose. The family can use the app, or say nothing.
 4. **The death-certificate screens** share their file picker with the new box; their steps and words are unchanged.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story 6.43-review2 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; 2026-12-31, the second code review's fixes, after landing):** ⛔ step, word or choice is added. The files are the appeal card's two boxes and the picked-file helpers: `apps/mobile/components/claim/AppealFamilySection.tsx`, `lib/{held-file,use-paper-picker}.ts` and their tests.
+1. **A paper** whose answer a proxy lost (520, 522, 524) is now sent once more, as the other gateway errors already are: the payer is a family on a slow or poor line (up to one more upload of 10 MB), and it protects their paper from being reported as not sent. A second file of the same name is no longer taken for the first where the phone states no size.
+2. **The words box** counts most emoji as one character, as the server does, and refuses a change that would cut the end of a full text.
+3. **A copy written back short** (a nearly full phone) is not sent; the family is told it did not go through, as before. The bank statement upload shares this.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

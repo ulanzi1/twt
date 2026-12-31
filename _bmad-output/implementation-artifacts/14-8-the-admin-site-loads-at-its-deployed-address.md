@@ -245,6 +245,26 @@ Headless Chromium on `https://admin.example.org`: `/login` and `/p/<id>/members`
 | `5fc29762f` | `1191660b1` |
 | `62b3ee5d9` | `6f5426d01` |
 
+**Commit ids after the second rebase, onto `origin/main` `951b769e8` (2026-12-31, for the pull request).** Same changes; the ids above this line, `da77b7199` and `ccc15205c` among them, are the old ones. Conflicts only in the record files (newest-first ledgers and appended sections; `main`'s edits kept). Checked against `backup/14-8-pre-rebase-2026-12-31b`: the same 23 files with the same changed lines, the `-742` entry and `main`'s entries byte-identical. ⚠ The trial and the full gate ran BEFORE this rebase; `main`'s newer code meets this story first in the pull request's CI.
+
+| Before | After |
+|---|---|
+| `cf1517e96` | `92aebf6e0` |
+| `293c4c068` | `86f1185d7` |
+| `72398925d` | `0630f4543` |
+| `d3fb47857` | `6ccecc319` |
+| `858d1ce24` | `88cee410c` |
+| `2093050bb` | `11fe6e773` |
+| `6dc83223d` | `f55bcc4de` |
+| `aba189b07` | `68736ec21` |
+| `1191660b1` | `35f2d9705` |
+| `6f5426d01` | `cb75c3c93` |
+| `ccc15205c` | `02af3ee46` |
+| `4ed5db82f` | `ffcd30ce5` |
+| `8b73b2962` | `5008d39f3` |
+| `da77b7199` | `5c1a083af` |
+| `99f14163e` | `9c0e9074e` |
+
 ### Completion Notes List
 
 - 2026-12-30: ultimate context engine analysis completed - comprehensive developer guide created. No repo code written.

@@ -213,6 +213,7 @@ async function main(): Promise<void> {
     const generated = process.env['ADMIN_PASSWORD'] === undefined;
 
     let userId: string;
+    let created = false;
     if (existing) {
       userId = existing.userId;
       console.log(`[provision-admin] admin already exists for this email — reusing ${userId}`);
@@ -221,6 +222,7 @@ async function main(): Promise<void> {
       console.log(`[provision-admin] DRY RUN — would create admin ${userId} (${displayName})`);
     } else {
       userId = await createAdminAccount(deps, { email, password, displayName });
+      created = true;
       console.log(`[provision-admin] created admin ${userId} (${displayName})`);
     }
 
@@ -230,6 +232,10 @@ async function main(): Promise<void> {
     const { scopeDimension, scopeValue } = grantShapeFor(bundle.scopeCeiling, pariwarId);
     const client = await pool.connect();
     try {
+      // `role_grants` answers only inside its Pariwar's scope, to its owner too (FORCE ROW LEVEL SECURITY). A deployment's login is no
+      // superuser: without this the grant is refused and leaves an account that has no role (Story 14.9; development never showed it).
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.pariwar_id', $1, true)`, [pariwarId]);
       const dup = await client.query(
         `SELECT id FROM role_grants
           WHERE user_id = $1 AND pariwar_id = $2 AND role = $3
@@ -252,6 +258,14 @@ async function main(): Promise<void> {
           `[provision-admin] granted ${role} @ ${scopeDimension}=${scopeValue ?? 'NULL'} in ${pariwarId}`,
         );
       }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      if (created) {
+        // The account stands already, and a second run will not make another password.
+        console.error(`[provision-admin] the account was created, its role was NOT granted. Password: ${generated ? password : 'as given'}`);
+      }
+      throw err;
     } finally {
       client.release();
     }
@@ -267,7 +281,8 @@ async function main(): Promise<void> {
     console.log('');
     console.log('  ── hand these to the account holder, over a channel you trust ──');
     console.log(`  email            : ${email}`);
-    if (generated) console.log(`  password         : ${password}   (generated; shown ONCE)`);
+    if (!created) console.log('  password         : unchanged (the account existed already)');
+    else if (generated) console.log(`  password         : ${password}   (generated; shown ONCE)`);
     console.log(`  enrollment token : ${token}`);
     console.log('  (POST it to /api/v1/auth/passkey/register/options as `enrollmentToken`)');
     console.log('');

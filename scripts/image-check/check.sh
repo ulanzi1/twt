@@ -8,7 +8,7 @@
 #
 # The image must be built already, from the root of the checkout:
 #   docker build -f apps/<app>/Dockerfile -t twt-check/<app>:check .
-# Needs Docker 25 with Compose 2.24, Node, and `pnpm install` done (for the migrations). IMAGE_TAG names another tag; COMPOSE another
+# Needs Bash 4, Docker 25 with Compose 2.24, Node, and `pnpm install` done (for the migrations). IMAGE_TAG names another tag; COMPOSE another
 # command for `docker compose`.
 #
 # ⛔ What this does not prove: that a value the operator sets is right, that Google answers as the stand-in does, or that a job does its work.
@@ -21,8 +21,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 export IMAGE_TAG="${IMAGE_TAG:-check}" CHECK_INSIDE="$here/inside"
 
+# ⛔ Only these: Compose ranks the shell's own variables above check.env, and a SERVICE_DATABASE_URL set there would be used.
+clean=(env -i "PATH=$PATH" "HOME=$HOME" "IMAGE_TAG=$IMAGE_TAG" "CHECK_INSIDE=$CHECK_INSIDE")
+for name in DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG DOCKER_CERT_PATH DOCKER_TLS_VERIFY XDG_RUNTIME_DIR; do
+  [ -z "${!name:-}" ] || clean+=("$name=${!name}")
+done
 compose() {
-  ${COMPOSE:-docker compose} -p "twt-check-$app-$IMAGE_TAG" --env-file "$here/check.env" -f "$root/infra/dokploy/compose.yaml" -f "$here/compose.check.yaml" "$@" \
+  # shellcheck disable=SC2086 # COMPOSE may be two words
+  "${clean[@]}" ${COMPOSE:-docker compose} -p "twt-check-$app-$IMAGE_TAG" --env-file "$here/check.env" -f "$root/infra/dokploy/compose.yaml" -f "$here/compose.check.yaml" "$@" \
     2> >(grep -v 'variable is not set' >&2) # an optional setting: Compose says so each time
 }
 say() { printf '\n── %s\n' "$*"; }
@@ -68,7 +74,8 @@ case "$app" in
     docker exec -i "$container" node --input-type=module - "${pages[@]}" <"$here/ask-public.mjs" || fail "a page is not answered as it should be"
     ;;
   admin)
-    docker exec "$container" wget -qO- http://127.0.0.1/login | grep -q '<div id="root"' || fail "/login is not the admin site"
+    page="$(docker exec "$container" wget -qO- http://127.0.0.1/login)"
+    [[ "$page" == *'<div id="root"'* ]] || fail "/login is not the admin site"
     echo "/login shows the admin site"
     ;;
 esac

@@ -60,9 +60,9 @@ export async function resolveConnectionString(secretName?: string): Promise<stri
 }
 
 /**
- * The name a secret has IN Google Secret Manager. Our setting names have dots (`sms.dlt.template_id.otp_login`); Google allows
- * letters, digits, "-" and "_" only, so each dot becomes "-" here, at the one place that asks, and the operator creates
- * `sms-dlt-template_id-otp_login` (Story 14.9, F9). The names in the database and in the DLT sheet keep their dots.
+ * The name a secret has IN Google Secret Manager. Our setting names have dots (those of the SMS template ids, for one); Google allows
+ * letters, digits, "-" and "_" only, so each dot becomes "-" here, at the one place that asks, and the operator creates the secret
+ * with dashes (Story 14.9, F9; infra/dokploy/README.md). The names in the database and in the DLT sheet keep their dots.
  */
 export function secretManagerName(secretName: string): string {
   return secretName.replaceAll('.', '-');

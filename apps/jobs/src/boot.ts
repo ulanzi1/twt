@@ -24,7 +24,7 @@
 // ── NOT merged into src/index.ts ──────────────────────────────────────────────
 // index.ts is the apps/api-facing barrel (verifyAuditChain + observability). boot.ts
 // is a separate runtime entrypoint so importing the barrel never pulls pg-boss into
-// apps/api. The Dockerfile CMD points at dist/src/boot.js.
+// apps/api. The Dockerfile CMD runs this file through tsx (Story 14.9).
 
 import http from 'node:http';
 

@@ -1,7 +1,7 @@
 // apps/api entry point + boot guard (AC-5, Task 1.5).
 //
 // Re-exports `buildServer` (the test surface imports it from here or server.ts)
-// and, when run directly (`node dist/index.js` / `tsx src/index.ts`), wires
+// and, when run directly (`node --import tsx src/index.ts`), wires
 // production deps and listens. The boot guard prevents `main()` from running when
 // the module is imported (e.g. by tests).
 

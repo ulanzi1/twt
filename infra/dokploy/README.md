@@ -90,7 +90,7 @@ In the project of `GOOGLE_CLOUD_PROJECT`, with exactly these names:
 
 | Name | Holds |
 | --- | --- |
-| `twt-<ENV>-cloud-sql-conn-string` | the database address of the app login (production does not read `DATABASE_URL`) |
+| `twt-<ENV>-cloud-sql-conn-string` | the database address of the app login (production does not read `DATABASE_URL`). ⚠ Terraform (`../gcp/modules/cloud-sql`) makes and fills this one: only check that it is there |
 | `twt-<ENV>-argon2-pepper` | a long random text. ⛔ Never change it: no password would fit any more |
 | `twt-<ENV>-member-jwt-private-key` | an ES256 private key in PKCS8 PEM: `openssl ecparam -name prime256v1 -genkey -noout \| openssl pkcs8 -topk8 -nocrypt` |
 | the name in `SMS_GATEWAY_API_KEY_SECRET_NAME` | the MSG91 key |
@@ -108,7 +108,9 @@ On the Dokploy machine the servers sign in to Google as the machine itself. Its 
 - on the encryption key: "Cloud KMS CryptoKey Encrypter/Decrypter" AND "Cloud KMS Viewer";
 - on the signing key: "Cloud KMS CryptoKey Signer/Verifier" AND "Cloud KMS Viewer". ⚠ Before its first use of a key the code asks Google
   whether it is a hardware (HSM) key; without "Viewer" that question is refused, and every sign-in with it (`../gcp/README.md`);
-- to read, write and delete in each bucket.
+- to read, write and delete in each bucket;
+- "Service Account Token Creator" ON ITSELF, with the IAM Service Account Credentials API switched on. A link to a stored file is signed, and
+  the machine's account has no key of its own to sign with. ⚠ Without this, uploads work and no paper can be opened. ⛔ Not tried.
 
 ### 4. The certificate
 
@@ -129,7 +131,7 @@ From a checkout with `pnpm install` done, on a machine that reaches the database
 
 ```
 NODE_ENV=production KMS_TEST_MODE=live PROVISION_ALLOW_REMOTE=yes \
-ADMIN_EMAIL=… ADMIN_DISPLAY_NAME='…' ADMIN_ROLE=… \
+ADMIN_EMAIL=… ADMIN_DISPLAY_NAME='…' ADMIN_ROLE=… ADMIN_PARIWAR_ID=… \
   pnpm provision:admin
 ```
 
@@ -138,6 +140,8 @@ with the api's own settings beside them, spelled as the api gets them: `DATABASE
 `SESSION_SECRET`, `OTP_AUDIT_CORRELATION_KEY`, `GOOGLE_CLOUD_PROJECT` and the four `ADMIN_…` of the keys. ⛔ Without
 `NODE_ENV=production` and `KMS_TEST_MODE=live` the account is stored under stand-in keys, and that person can never sign in.
 `PROVISION_DRY_RUN=1` shows what it would do and writes nothing; without `ADMIN_ROLE` the account is a `pariwar_admin`.
+⚠ Without `ADMIN_PARIWAR_ID` the role is given in the built-in Bihar Pariwar: use the same id as `PUBLIC_PARIWAR_ID`. The password is
+shown once, when the account is made; a second run does not make another.
 
 A production run of the migrations (`pnpm db:migrate`) needs `DATABASE_URL_SECRET_NAME` too: ⛔ the development database is no longer
 the default there.
@@ -145,7 +149,8 @@ the default there.
 ### Starting, stopping, checking
 
 - **The api and jobs take about 10 s to start.** Their health checks (`/api/v1/_meta/health` on 3000, `/health` on 8080) tell Docker when
-  they are ready. Until then, and after six failed checks, Traefik leaves the api out and `/api/v1` answers 503. `public` has none on
+  they are ready. Until then, and after six failed checks, Traefik leaves the api out and `/api/v1` answers 503. (Tried: for 1 to 2 s
+  before that, while the old api finishes, the answer is 502.) `public` has none on
   purpose: a visitor would get "no such page" (404) while it starts, instead of a 502.
 - jobs gets 40 s to finish its running work. `public` runs under Docker's own first process (`init`), because Astro's server ignores
   the stop signal.

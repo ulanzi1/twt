@@ -2,7 +2,7 @@
 //
 // Run INSIDE the deployed jobs container (the jobs env, Secret Manager access and egress IP) — ONLY that run is Row 32 (e)'s
 // evidence:
-//   node apps/jobs/dist/src/sms-otp-preflight-cli.js
+//   node --import tsx apps/jobs/src/sms-otp-preflight-cli.ts
 // `pnpm --filter @twt/jobs sms:preflight` (tsx src/sms-otp-preflight-cli.ts) runs it from a checkout — another egress IP and,
 // off production, a local key, so ⛔ evidence (roster Row 32 note (6.3)).
 // READ-ONLY: MSG91's `getTemplateVersions` for templates 15 / 16 — ⛔ a text is sent. Prints ONE JSON line (⛔ the authkey,

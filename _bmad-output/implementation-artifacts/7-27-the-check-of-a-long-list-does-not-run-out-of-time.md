@@ -144,7 +144,8 @@ Claude Opus 5.6 / Sonnet 5.6 session: Blind Hunter, Edge Case Hunter and Accepta
 - W4, W5, W7, W8, W11: each new test was seen red with its fix taken out.
 - **Run on `twt-test`** (⛔ not on the Mac, BigDev): `bank-parsers` 426 of 426, `admin` 4,068 of 4,068, typecheck and lint of both, `microcopy:check` and `microcopy:test`.
 - **Full gate, on `twt-test`, 2026-12-31** (05:54 to 06:53 UTC), on a server-only merge of this worktree, uncommitted files included, with `origin/main` `4de35a6e2` (conflicts: the journal, 0273 before 0274, and three record files, both sides kept). Every job green but `test (unit)`: one `admin` test, `disaster-window.test.tsx` (a page this story does not touch), passed its 5 s limit on a busy server, and the job stopped at 35 of 39 tasks. `integration-tests`: `domain` 11,672 (1 skipped), `api` 5,283 (2 skipped), `jobs` 2,845, all passed. The unit job again with `--continue`: 39 of 39 tasks, `admin` 4,119 of 4,119.
-- ⛔ Not done: the admin page was not looked at again in a browser after W8. The status stays `review` until the story lands.
+- **W8 seen in a browser** (`twt-test`, Chromium and WebKit, the real admin app, every API answer scripted): after an unfinished check, a second-person send answered `reader_busy` leaves the sentence and the button; pressed again by keyboard, the same list is sent with no new check, and saved. The status stays `review` until the story lands.
+- **Rebased onto `main` `d897cebbf`** (7.29 landed after the gate's `4de35a6e2`; ⛔ the gate has not run with its code). Conflicts: the decision log and the sprint ledger (both entries kept, this story's on top), the journal (0273 before 0274), `deferred-work.md`. The same changed lines in each file as before. Old → new: `d5cf6482d` → `66df3e54e` (`-743`) · `bec604619` → `09471377c` · `aaa0f6080` → `438a225de` · `87b5b3fd2` → `15ea4ad22` · `92a28f8d3` → `8d0f96723` · `a5877a50a` → `7e7f93c8b` · `f6eb5aa1f` → `d4ac3e26e` · `46b75347b` → `fd829512e` · `a93165466` → `f88c8c2b5`.
 
 ## Tests
 
@@ -288,3 +289,4 @@ Test server `twt-test`: `~/work-7-27*`, `~/out-7-27`, container `twt-7-27-pg` (:
 | 2026-12-31 | 2.1 | Code review: three medium patches applied (deadline completion, footer scanning and workbook discovery). Boundary tests and compatibility checks green; full gate running. No decision changed |
 | 2026-12-31 | 2.2 | Second code review: 7.27-CR-W4 to W11 applied, two of them high (a small file could stop the server for minutes, as on `main`); two older points deferred. The gate of 2.1 has no recorded result: it is still to be run. No decision changed |
 | 2026-12-31 | 2.3 | Full gate run on the test server after the review: green but for one `admin` timeout in the unit job, which passed on the rerun (39 of 39). Task 6 done. No decision changed |
+| 2026-12-31 | 2.4 | Rebased onto `main` `d897cebbf`; W8 looked at in Chromium and WebKit; for the pull request. No decision changed |

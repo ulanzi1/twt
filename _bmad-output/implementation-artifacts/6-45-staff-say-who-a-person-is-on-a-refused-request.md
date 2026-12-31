@@ -197,6 +197,9 @@ Code review 2026-12-31 (`bmad-code-review 6.45`), range `740a3ead4..46c2afe49` w
 - **Proven red,** each with that fix switched off, the control green: the commit check, and its mirror arm; the statement's found-claimant part, its "same person" half and both halves of its release list; the `settled` half of DL9; `since` taking the oldest; the first refused claim taken instead of the claimant's own.
 
 
+**Rebased 2026-12-31 onto `main` = `6c196196e`** (two records-only commits of the Epic 12 retrospective; only ledger hunks conflicted, `main`'s kept under this branch's). Every commit kept its changed lines; `.decision-log.md`, `apps`, `packages` and `docs` are byte-equal to before. The ids written above, in the records and in the decision entries are the old ones; `backup/6-45-pre-rebase2-2026-12-31` keeps them.
+`b2a910d74` is now `4b53ef104`, `ba90f8d3a` `6ecfae94c`, `4708110a0` `8f4448fa4`, `9345f41b1` `e854baf20`, `dfe59f412` `c960a5363`, `cb0f530d1` `6717d2569`, `8b507b454` `f4b57a7ae`, `6b1eb40f9` `be6fc6a25`, `ee9f3ad52` `2ed3fee40`, `33f7b9a4c` `d46fa498e`, `3ac34994c` `04c865518`, `171f725d1` `ab3b418c7`, `35baadd95` `6da4a14a9`, `46c2afe49` `b57b8e264`, `0b4a2e0cf` `df79ac3bd`, `7f94075f5` `316969881`, `53a0124d8` `042e30276`, `e29c45dcb` `fa7807e35`.
+
 ## Tests
 
 | Where | Legs |

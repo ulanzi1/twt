@@ -163,7 +163,7 @@ export const EXCEPTIONS: readonly Exception[] = [
   {
     servers: ['api'],
     reason: 'a switch that stays off until its roster row closes (Row 41: family memorials; Rows 73 and 74: In Memoriam; Row 78: registrations a field worker starts)',
-    names: ['IN_MEMORIAM_ENABLED', 'MEMORIAL_AUTHORSHIP_ENABLED', 'REGISTRATION_DRAFTS_ENABLED', 'REGISTRATION_DRAFT_SMS_READY'],
+    names: ['IN_MEMORIAM_ENABLED', 'MEMORIAL_AUTHORSHIP_ENABLED', 'REGISTRATION_DRAFTS_ENABLED', 'REGISTRATION_DRAFT_PHOTOS_ENABLED', 'REGISTRATION_DRAFT_SMS_READY'],
   },
   { servers: ['jobs'], reason: 'staff emails stay off until roster Row 24 closes', names: STAFF_EMAIL },
   { servers: ['jobs'], reason: 'row 5-15 passes it, with the messages to the phone app', names: ['PUSH_FIREBASE_SA_SECRET_NAME'] },

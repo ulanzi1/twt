@@ -76,6 +76,7 @@
   "kyc_documents.worker_photos_not_shown": "This photo could not be shown.",
   "kyc_documents.worker_photos_saving": "Saving…",
   "kyc_documents.worker_photos_not_saved": "This could not be saved. Check your connection and try again.",
+  "kyc_documents.status_failed": "We could not open the photo step just now.",
   "kyc_documents.worker_photos_gone": "What the field worker photographed is no longer here. You can take your own photos.",
   "kyc_documents.review_title": "Check and send",
   "kyc_documents.resend_submit": "Send these photos",

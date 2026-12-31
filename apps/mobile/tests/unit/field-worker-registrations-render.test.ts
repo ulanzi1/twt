@@ -32,6 +32,7 @@ const mock = vi.hoisted(() => ({
   back: vi.fn(),
   replace: vi.fn(),
   push: vi.fn(),
+  setParams: vi.fn(),
   params: {} as Record<string, string>,
 }))
 
@@ -54,7 +55,7 @@ vi.mock('../../lib/field-worker-api', () => ({
 vi.mock('../../components/life-events/NomineeMarkControl', () => ({ NomineeMarkControl: () => null }))
 vi.mock('../../components/known-people/known-people-cache', () => ({ invalidateKnownPeoplePrompts: vi.fn() }))
 vi.mock('expo-router', () => ({
-  useRouter: () => ({ back: mock.back, replace: mock.replace, push: mock.push, canGoBack: () => true }),
+  useRouter: () => ({ back: mock.back, replace: mock.replace, push: mock.push, setParams: mock.setParams, canGoBack: () => true }),
   useLocalSearchParams: () => mock.params,
   useFocusEffect: (fn: () => void) => useEffect(fn, [fn]),
 }))
@@ -358,7 +359,23 @@ describe('the photos on the list and on the registration (Story 13.9a, AC4, AC13
     expect(group).toHaveTextContent(fw('registration_photo.note', undefined, locale))
     for (const k of ['pan_card', 'aadhaar_masked', 'selfie']) expect(group).toHaveTextContent(photo(k, k === 'pan_card', locale))
     press('field-worker-registration-open-aadhaar_masked')
+    // Code review: the reason the camera last closed goes with the visit, so it is not shown again and is said again if it happens again.
+    expect(mock.setParams).toHaveBeenCalledWith({ ended: undefined })
     expect(mock.push).toHaveBeenCalledWith({ pathname: '/(field-worker)/field-worker/registrations/photo', params: { draftId: id(1), kind: 'aadhaar_masked' } })
+  })
+
+  it('"not available" stays while the list cannot be read again, although photos were open at the last good read', async () => {
+    mock.params = { draftId: id(1), ended: 'registration_draft.not_available' }
+    page(line(1))
+    show(DraftScreen)
+    await settle()
+    expect(screen.queryByTestId('field-worker-registration-photo-ended')).toBeNull() // read again, and open: over with
+    mock.registrations.mockRejectedValue(apiError(404, 'registration_draft.not_available'))
+    await act(async () => {
+      await client.refetchQueries()
+    })
+    await settle()
+    expect(screen.getByTestId('field-worker-registration-photo-ended')).toHaveTextContent(fw('registrations.unavailable'))
   })
 
   it('no photo part where photos are closed, nor once the person has it', async () => {

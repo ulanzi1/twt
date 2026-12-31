@@ -221,6 +221,7 @@ describe('the consent before a field worker’s photos (AC5, P2)', () => {
     await agree()
     expect(api.s).toMatchObject({ agreed: false, agreedWorker: false })
     expect(screen.getByTestId('identity-documents-gone')).toHaveTextContent(d('worker_photos_gone'))
+    expect(said(d('worker_photos_gone'))).toBe(1)
     expect(document.body).toHaveTextContent(d('consent_who'))
     expect(screen.getByTestId('identity-documents-consent-continue')).toBeDisabled()
     await agree()
@@ -511,8 +512,8 @@ describe('a status that cannot be read (AC5)', () => {
     const api = server()
     for (let n = 0; n < 3; n += 1) api.kycDocumentsStatus.mockRejectedValueOnce(new TypeError('offline'))
     await open(api)
-    expect(document.body).toHaveTextContent(w('started_for_you.read_failed'))
-    expect(said(w('started_for_you.read_failed'))).toBe(1)
+    expect(document.body).toHaveTextContent(d('status_failed'))
+    expect(said(d('status_failed'))).toBe(1)
     expect(screen.queryByTestId('identity-documents-consent-tick')).toBeNull()
     press('identity-documents-status-retry')
     await settle()
@@ -663,7 +664,7 @@ describe('answers that arrive late (the independent read of the build)', () => {
     props({ inFront: false })
     await act(async () => fail())
     await settle()
-    expect(said(w('started_for_you.read_failed'))).toBe(0)
+    expect(said(d('status_failed'))).toBe(0)
     props({ inFront: true })
     await settle()
     expect(screen.getByTestId('field-worker-photos')).toBeInTheDocument()
@@ -733,20 +734,27 @@ describe('answers that arrive late (the independent read of the build)', () => {
     let land!: () => void
     api.kycDocumentUpload.mockImplementationOnce((_f, kind) => new Promise((r) => { land = () => { api.s.held.push(kind); r({ document_id: 'x', kind }) } }))
     await open(api)
-    for (let n = 0; n < 2; n += 1) {
-      press('field-worker-photo-pan_card-retake')
-      await settle()
-      press('identity-documents-take')
-      await settle()
-      if (n > 0) break
-      press('identity-documents-use')
-      await turn()
-      press('identity-documents-go-back')
-      await settle()
-    }
-    const mine = pictures()[0]!.src
+    press('field-worker-photo-pan_card-retake')
+    await settle()
+    press('identity-documents-take')
+    await settle()
+    press('identity-documents-use')
+    await turn()
+    press('identity-documents-go-back')
+    await settle()
+    press('field-worker-photo-pan_card-retake')
+    await settle()
+    // BigDev 2026-12-31 (1A): no new photo of it while the first is out, or the old one could land last.
+    expect(screen.getByTestId('identity-documents-take')).toBeDisabled()
+    expect(screen.getByTestId('identity-documents-take')).toHaveTextContent(d('review_busy'))
+    expect(screen.getByTestId('identity-documents-capture-alternative')).toBeInTheDocument() // the wait is never a dead end here
+    expect(pictures()).toEqual([])
     await act(async () => land())
     await settle()
+    // What they are doing now is not interrupted: the same camera, free again.
+    press('identity-documents-take')
+    await settle()
+    const mine = pictures()[0]!.src
     expect(pictures().map((p) => p.src)).toEqual([mine])
     expect(mock.files.has(mine)).toBe(true)
     // Leaving now: nothing is offered any more, so on to what is missing, ⛔ an empty list with a "Use".
@@ -767,6 +775,120 @@ describe('answers that arrive late (the independent read of the build)', () => {
     expect(mock.back).toEqual([])
     props({ inFront: true })
     expect(mock.back).toHaveLength(1)
+  })
+})
+
+describe('"no longer here" is shown AND said, however the flow learns it (code review)', () => {
+  const gone = async () => {
+    await settle()
+    expect(screen.getByTestId('identity-documents-gone')).toHaveTextContent(d('worker_photos_gone'))
+    expect(said(d('worker_photos_gone'))).toBe(1)
+  }
+
+  it('a refused link, with nothing left on offer', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true, agreed: true })
+    api.kycFieldWorkerPhotoLink.mockImplementationOnce(async () => {
+      api.s.taken = []
+      throw refusal(404, 'kyc_documents.not_found')
+    })
+    await open(api)
+    await gone()
+  })
+
+  it('"Use", when the server no longer has them', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    await open(api)
+    drawAll()
+    api.s.taken = []
+    press('field-worker-photos-use')
+    await gone()
+  })
+
+  it('after the consent, when the next read has none', async () => {
+    const api = server({ taken: ['pan_card'], agreed: true })
+    await open(api)
+    api.kycDocumentsConsent.mockImplementationOnce(async () => {
+      api.s.taken = []
+      return { consent_current: true as const }
+    })
+    await agree()
+    await gone()
+  })
+
+  it('after "Try again", when the read that failed had photos on the screen before it', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    await open(api)
+    drawAll()
+    api.kycUseFieldWorkerPhotos.mockRejectedValueOnce(refusal(500, 'x'))
+    for (let n = 0; n < 3; n += 1) api.kycDocumentsStatus.mockRejectedValueOnce(new TypeError('offline'))
+    press('field-worker-photos-use')
+    await settle()
+    api.s.taken = []
+    press('identity-documents-status-retry')
+    await gone()
+  })
+
+  it('the draft goes while its photos are on screen and the next read fails: the line stays above the ordinary consent', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    const { props } = await open(api)
+    for (let n = 0; n < 3; n += 1) api.kycDocumentsStatus.mockRejectedValueOnce(new TypeError('offline'))
+    props({ draftGone: true, mayHaveDraftPhotos: false })
+    await gone()
+    expect(screen.getByTestId('identity-documents-consent-tick')).toBeInTheDocument()
+  })
+
+  it('"Try again" is showing and the draft read then says the draft is gone: the line, above the ordinary consent', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    const { props } = await open(api)
+    drawAll()
+    api.kycUseFieldWorkerPhotos.mockRejectedValueOnce(refusal(500, 'x'))
+    for (let n = 0; n < 3; n += 1) api.kycDocumentsStatus.mockRejectedValueOnce(new TypeError('offline'))
+    press('field-worker-photos-use')
+    await settle()
+    expect(screen.getByTestId('identity-documents-status-failed')).toBeInTheDocument()
+    props({ draftGone: true, mayHaveDraftPhotos: false })
+    await gone()
+    expect(screen.getByTestId('identity-documents-consent-tick')).toBeInTheDocument()
+  })
+
+  it('said once at once, the server still offering them, and they go later: it is said again then', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true, agreed: true })
+    const { props } = await open(api)
+    api.kycFieldWorkerPhotoLink.mockImplementationOnce(async () => {
+      api.s.taken = []
+      throw refusal(404, 'kyc_documents.not_found')
+    })
+    // The draft read says gone; the status read still offers the photo, whose link is then refused.
+    props({ draftGone: true })
+    await settle()
+    expect(screen.getByTestId('identity-documents-gone')).toHaveTextContent(d('worker_photos_gone'))
+    expect(said(d('worker_photos_gone'))).toBe(2)
+  })
+
+  it('a status that cannot be read during a Retake: the phone’s Back is no longer the Retake’s', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    await open(api)
+    press('field-worker-photo-pan_card-retake')
+    await settle()
+    press('identity-documents-take')
+    await settle()
+    api.kycDocumentUpload.mockRejectedValueOnce(refusal(409, 'kyc_documents.consent_required'))
+    for (let n = 0; n < 3; n += 1) api.kycDocumentsStatus.mockRejectedValueOnce(new TypeError('offline'))
+    press('identity-documents-use')
+    await settle()
+    expect(screen.getByTestId('identity-documents-status-failed')).toBeInTheDocument()
+    expect(mock.back).toEqual([])
+  })
+
+  it('a consent that is never answered ends at the time limit: Continue is there again', async () => {
+    const api = server({ taken: ['pan_card'] })
+    api.kycDocumentsConsent.mockImplementationOnce(() => new Promise(() => undefined))
+    await open(api)
+    press('identity-documents-consent-tick')
+    press('identity-documents-consent-continue')
+    await turn(150) // the test's call limit is 60 ms
+    await settle()
+    expect(screen.getByTestId('identity-documents-consent-continue')).toBeEnabled()
   })
 })
 

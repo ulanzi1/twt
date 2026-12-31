@@ -554,6 +554,14 @@ describe('Story 3.16 — what the capture step does with each kind of upload fai
     expect(keys[0]).not.toBe(keys[1]) // the second try is a NEW request, ⛔ a replay of the refused one
   })
 
+  it('⭐ "still in progress" is no answer about the photo: Retake stays locked (Story 13.9a)', async () => {
+    mock.upload.mockRejectedValueOnce(new ApiError(409, 'kyc_documents.idempotency_in_progress', 'x'))
+    renderCapture({ gated: false, kind: 'pan_card' })
+    await takeAndUse()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByTestId('identity-documents-retake')).toBeDisabled()
+  })
+
   it('⭐ `consent_required` hands the person back to the consent step; `kyc.not_pending` says they are already past this one — neither shows a try-again line', async () => {
     mock.upload.mockRejectedValueOnce(new ApiError(409, 'kyc_documents.consent_required', 'x'))
     const consentRequired = vi.fn()

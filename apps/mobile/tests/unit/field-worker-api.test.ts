@@ -61,6 +61,7 @@ vi.mock('../../lib/worker-session', () => ({
 const { ApiError } = await import('@twt/api-client')
 const { fieldWorkerApi } = await import('../../lib/field-worker-api')
 const { CallTimeoutError } = await import('../../lib/with-timeout')
+const { uploadIsOut, workerPhotoScope } = await import('../../lib/unsettled-uploads')
 
 const err = (status: number, code: string) => new (ApiError as unknown as new (s: number, c: string) => Error)(status, code)
 
@@ -247,6 +248,38 @@ describe('field-worker-api — the visit plan (Story 13.3c, Task 4.1; AC9)', () 
 })
 
 describe('a photo of someone’s registration (Story 13.9a, AC12)', () => {
+  it('⭐ a send given up on at two minutes is still OUT until the request itself settles (BigDev 2026-12-31, 1A)', async () => {
+    vi.useFakeTimers()
+    try {
+      let answer!: () => void
+      m.getToken.mockResolvedValue('t')
+      m.uploadPhoto.mockReset().mockImplementation(() => new Promise<void>((r) => { answer = r }))
+      const result = fieldWorkerApi.uploadRegistrationPhoto('d-9', 'selfie', new FormData(), 'key-9').catch((e: unknown) => e)
+      await vi.advanceTimersByTimeAsync(121_000)
+      expect(await result).toBeInstanceOf(CallTimeoutError)
+      expect([uploadIsOut(workerPhotoScope('d-9', 'selfie')), uploadIsOut(workerPhotoScope('d-9', 'pan_card'))]).toEqual([true, false])
+      answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(uploadIsOut(workerPhotoScope('d-9', 'selfie'))).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('the send stays OUT between a refused first try and its resend, while the token is renewed', async () => {
+    let renewed!: (v: unknown) => void
+    m.getToken.mockResolvedValue('t')
+    m.uploadPhoto.mockReset().mockRejectedValueOnce(err(401, 'auth.session_required')).mockResolvedValue({})
+    m.resolve.mockReset().mockImplementationOnce(() => new Promise((r) => { renewed = r }))
+    const sent = fieldWorkerApi.uploadRegistrationPhoto('d-8', 'selfie', new FormData(), 'key-8')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(uploadIsOut(workerPhotoScope('d-8', 'selfie'))).toBe(true)
+    renewed({ kind: 'token', token: 'fresh' })
+    await sent
+    await new Promise((r) => setTimeout(r, 0))
+    expect(uploadIsOut(workerPhotoScope('d-8', 'selfie'))).toBe(false)
+  })
+
   it('has two minutes, ⛔ the fifteen seconds of every other call — also after a refresh; then a CallTimeoutError', async () => {
     vi.useFakeTimers()
     try {

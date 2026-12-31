@@ -43,8 +43,8 @@ export interface Person {
 /** The form's one field, as the phone sends it: a JPEG with a place in its metadata. */
 export const photoFile = (bytes: Buffer = jpegWithGps(), contentType = 'image/jpeg'): Part => ({ kind: 'file', name: 'file', filename: 'photo.jpg', contentType, bytes });
 
-export async function draftHarness() {
-  const h: Harness = await createHarness({ env: { REGISTRATION_DRAFTS_ENABLED: '1', REGISTRATION_DRAFT_SMS_READY: '1', REGISTRATION_DRAFT_PHOTOS_ENABLED: '1' } });
+export async function draftHarness(env: Record<string, string> = {}) {
+  const h: Harness = await createHarness({ env: { REGISTRATION_DRAFTS_ENABLED: '1', REGISTRATION_DRAFT_SMS_READY: '1', REGISTRATION_DRAFT_PHOTOS_ENABLED: '1', ...env } });
   const pariwarId = h.freshPariwar();
   const config = h.deps.config as { defaultSignupPariwarId: string | null; registrationDraftsEnabled: boolean; registrationDraftSmsReady: boolean; registrationDraftPhotosEnabled: boolean };
   config.defaultSignupPariwarId = pariwarId;

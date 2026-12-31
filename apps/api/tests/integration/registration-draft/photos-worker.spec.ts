@@ -111,6 +111,34 @@ describe.skipIf(!hasDatabase)('Story 13.9a — a field worker adds photos (live 
     expect(await d.photoRows(draftId)).toEqual([]);
   });
 
+  it('the same key while the first upload is still being stored is 409 "in progress", and nothing more is stored (AC2)', async () => {
+    const { w, draftId } = await started();
+    const real = store().put.bind(store());
+    let release!: () => void;
+    let reached!: () => void;
+    const arrived = new Promise<void>((r) => {
+      reached = r;
+    });
+    const spy = vi.spyOn(store(), 'put').mockImplementationOnce(
+      (...a) =>
+        new Promise((resolve, reject) => {
+          release = () => void real(...a).then(resolve, reject);
+          reached();
+        }),
+    );
+    const key = randomUUID();
+    const first = d.photo(w, draftId, 'selfie', { key });
+    try {
+      await arrived;
+      expect(said(await d.photo(w, draftId, 'selfie', { key }))).toEqual([409, 'field_worker.idempotency_in_progress']);
+    } finally {
+      release();
+      spy.mockRestore();
+    }
+    expect((await first).status).toBe(200);
+    expect(await d.photoRows(draftId)).toHaveLength(1);
+  });
+
   it('the body, by the member upload’s own codes; then the draft; nothing is stored for any of them (AC2)', async () => {
     const mobile = mobileNumber();
     const { w, draftId } = await started({ mobile });
@@ -322,5 +350,24 @@ describe.skipIf(!hasDatabase)('Story 13.9a — a field worker adds photos (live 
       down.mockRestore();
     }
     expect([await d.photoRows(draftId), store().store.size]).toEqual([[], before]);
+  });
+});
+
+// A harness of its own: the others set the write limit far out of reach.
+describe.skipIf(!hasDatabase)('Story 13.9a — the upload’s write limit (live DB)', { timeout: 60_000 }, () => {
+  let d: DraftHarness;
+  beforeAll(async () => {
+    d = await draftHarness({ WRITE_RATE_MAX: '3' });
+  }, 60_000);
+  afterAll(async () => d.cleanup(), 60_000);
+
+  it('past it, 429 and nothing stored (AC2)', async () => {
+    const w = await d.worker();
+    const draftId = (await d.start(w)).body.draftId as string;
+    const junk = () => d.call('POST', `${START}/${draftId}/photos?kind=pan_card`, w.token, { not: 'a photo' }, null);
+    for (let n = 0; n < 3; n += 1) expect((await junk()).status).toBe(400);
+    const past = await junk();
+    expect([past.status, codeOf(past)]).toEqual([429, 'rate_limit.exceeded']);
+    expect(await d.photoRows(draftId)).toEqual([]);
   });
 });

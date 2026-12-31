@@ -32,6 +32,7 @@ import {
 } from '@twt/api-client'
 import type { IdentityDocumentKind, RegistrationDraftStartBody, RegistrationDraftWriteResponse, RegistrationDraftsPage, WorkplaceDistrictsResponse, WorkplaceSearchResponse } from '@twt/contracts'
 
+import { trackUpload, workerPhotoScope } from './unsettled-uploads'
 import { CALL_TIMEOUT_MS, CallTimeoutError, UPLOAD_TIMEOUT_MS, withTimeout } from './with-timeout'
 import {
   currentWorkerSessionEpoch,
@@ -126,7 +127,12 @@ export const fieldWorkerApi = {
   ): Promise<RegistrationDraftWriteResponse> => workerCall((c) => c.saveRegistrationSection(draftId, section, body, key)),
   /** Story 13.9a — one photo: up to 10 MB on a slow line, so two minutes and not fifteen seconds. ⛔ A mutation: `CaptureStep` keeps its one key. */
   uploadRegistrationPhoto: (draftId: string, kind: IdentityDocumentKind, form: FormData, key: string): Promise<RegistrationDraftWriteResponse> =>
-    workerCall((c) => c.uploadRegistrationPhoto(draftId, kind, form, key), UPLOAD_TIMEOUT_MS),
+    // Counted as out until each REQUEST settles, not until the two minutes are up (BigDev 2026-12-31, 1A) — and over the whole call, so that the gap
+    // between a 401 and its resend, while the token is renewed, is not a free camera.
+    trackUpload(
+      workerPhotoScope(draftId, kind),
+      workerCall((c) => trackUpload(workerPhotoScope(draftId, kind), c.uploadRegistrationPhoto(draftId, kind, form, key)), UPLOAD_TIMEOUT_MS),
+    ),
   stopRegistration: (draftId: string, key: string): Promise<unknown> => workerCall((c) => c.stopRegistration(draftId, key)),
   /** The Pariwar's listed workplaces, on the WORKER's session (the picker's reads). */
   registrationDistricts: (): Promise<WorkplaceDistrictsResponse> => workerCall((c) => c.registrationWorkplaceDistricts()),

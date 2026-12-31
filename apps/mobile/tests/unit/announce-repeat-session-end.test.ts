@@ -56,6 +56,7 @@ vi.mock('tamagui', () => ({ Text: () => null, YStack: () => null, Button: () => 
 import { distinctAnnouncement, resetAnnouncementRepeats } from '../../lib/announce-repeat'
 import { queryClient } from '../../lib/query-client'
 import { SessionProvider, useSession } from '../../lib/session-context'
+import { memberPhotoScope, trackUpload, uploadIsOut, workerPhotoScope } from '../../lib/unsettled-uploads'
 
 const P = '00000000-0000-4000-8000-0000000000aa'
 const A = '00000000-0000-4000-8000-000000000001'
@@ -144,5 +145,31 @@ describe('every session boundary clears the announcement counter (code review P1
   it('control — with no session boundary the counter keeps counting (the clear is not constant)', () => {
     sendTwice()
     expect(distinctAnnouncement(LINE, 'android')).toBe(`${LINE}${NBSP}${NBSP}`)
+  })
+})
+
+// Story 13.9a code review — the upload hold is module state too: one account's unanswered send must not hold the next account's camera.
+describe('every session boundary lets go of a member’s unanswered photo send (Story 13.9a)', () => {
+  const hang = () => new Promise<void>(() => undefined)
+  it.each([
+    ['signOut', () => ctx.current!.signOut()],
+    ['signIn over a session', () => ctx.current!.signIn(full(B))],
+    ['a refused refresh', async () => mock.rejected!()],
+    ['a termination found during a refresh', async () => mock.terminated!({})],
+  ])('%s', async (_what, cross) => {
+    void trackUpload(memberPhotoScope('pan_card'), hang())
+    void trackUpload(workerPhotoScope('d-1', 'pan_card'), hang())
+    await act(cross)
+    expect([uploadIsOut(memberPhotoScope('pan_card')), uploadIsOut(workerPhotoScope('d-1', 'pan_card'))]).toEqual([false, true])
+  })
+
+  it('a send that ends after it was let go does not release a newer one', async () => {
+    let answer!: () => void
+    void trackUpload(memberPhotoScope('selfie'), new Promise<void>((r) => { answer = r }))
+    await act(() => ctx.current!.signOut())
+    void trackUpload(memberPhotoScope('selfie'), hang())
+    answer()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(uploadIsOut(memberPhotoScope('selfie'))).toBe(true)
   })
 })

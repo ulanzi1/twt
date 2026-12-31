@@ -3,7 +3,7 @@
 // I2: the still is moved into the flow's own cache folder at once and deleted after a 2xx upload, on a re-take and when the
 // step unmounts; the raw Aadhaar still (which may show the whole number) is deleted the moment the gate has run.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState, Image, Linking, ScrollView } from 'react-native'
 import { useT } from '@twt/i18n/react'
 import type { IdentityDocumentKind } from '@twt/contracts'
@@ -13,6 +13,7 @@ import { ApiError } from '@twt/api-client'
 import { H2, Paragraph, Text, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
+import { onUploadsChanged, uploadIsOut } from '../../lib/unsettled-uploads'
 import { ERROR_COLOR } from './colors'
 import { newIdempotencyKey } from '../../lib/idempotency-key'
 import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from '../../lib/with-timeout'
@@ -75,6 +76,8 @@ export interface CaptureStepProps {
   readonly uploadTimeoutMs?: number
   /** Story 13.9a — a way back out of this photo, on every view of the step, the refused camera's included. */
   readonly goBack?: { readonly label: string; readonly onPress: () => void }
+  /** Story 13.9a — which photo this is: while an earlier send of it is unanswered, no new one is taken (`lib/unsettled-uploads.ts`). */
+  readonly uploadScope?: string
 }
 
 /** Failures that retrying the SAME photo can never mend (a type, a size, an unreadable file): a retake, ⛔ "check your connection". */
@@ -109,6 +112,7 @@ export function CaptureStep({
   words,
   uploadTimeoutMs = CALL_TIMEOUT_MS,
   goBack,
+  uploadScope,
 }: CaptureStepProps) {
   const shared = useT()
   const t = (key: string): string => words?.of(key) ?? shared(key)
@@ -123,6 +127,9 @@ export function CaptureStep({
   // photo under a new key and the slow first one could land AFTER it and replace it — so only the SAME photo is retried ("Use", the
   // same key, a replay), until the server has answered once.
   const [unknownOutcome, setUnknownOutcome] = useState(false)
+  // An EARLIER send of this photo, from a visit the person or worker left, is still out. ⛔ `busy`/`phase`: those are this visit's own.
+  const isOut = (): boolean => uploadScope !== undefined && uploadIsOut(uploadScope)
+  const held = useSyncExternalStore(onUploadsChanged, isOut, isOut)
   const files = useRef<Set<string>>(new Set())
   const key = useRef<string>(newIdempotencyKey())
   const busy = useRef(false)
@@ -200,6 +207,12 @@ export function CaptureStep({
     // deps: once per photo TAKEN — ⛔ a return to the preview after a failed upload
   }, [phase])
 
+  // Said when the camera is on screen and cannot be used yet: the approved "sending…" line, `shared` also for a field worker (`-732`, dated line).
+  useEffect(() => {
+    if (held && phase === 'camera') announce(shared('kyc_documents.review_busy'))
+    // deps: each time the camera is held — ⛔ `t`
+  }, [held, phase === 'camera'])
+
   /** Delete every file this step made — ⛔ state (the preview stays until the parent swaps the step). */
   function deleteFiles(): void {
     for (const f of files.current) deleteCapture(f)
@@ -211,7 +224,7 @@ export function CaptureStep({
   }
 
   async function takePhoto(): Promise<void> {
-    if (busy.current || camera.current === null) return
+    if (busy.current || camera.current === null || isOut()) return
     busy.current = true
     // The camera's own still, until it has been MOVED into the flow's folder — if the move throws it is still this path.
     let shotUri: string | undefined
@@ -408,13 +421,14 @@ export function CaptureStep({
         <CameraView ref={camera} style={{ flex: 1 }} facing={facing} mirror={false} animateShutter />
       </YStack>
       {refusalLine}
-      {refusal !== null && onUseTypedRoute !== undefined ? (
+      {(refusal !== null || held) && onUseTypedRoute !== undefined ? (
         // D1 (option A): after a refusal the typed-in route is one tap away — the consent screen's approved link, ⛔ a new word.
         <BigButton testID="identity-documents-capture-alternative" label={t('kyc_documents.consent_alternative_link')} onPress={onUseTypedRoute} />
       ) : null}
       <BigButton
         testID="identity-documents-take"
-        label={t('kyc_documents.camera_take')}
+        label={held ? shared('kyc_documents.review_busy') : t('kyc_documents.camera_take')}
+        disabled={held}
         busy={phase === 'checking'}
         onPress={() => void takePhoto()}
         accent

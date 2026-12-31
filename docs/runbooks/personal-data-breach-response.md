@@ -205,7 +205,9 @@ plaintext facts beside them. Each line is a table and what it holds.
 **Files in object storage** — method: the adapters in `packages/platform-adapters/src/`: claim documents (death certificates),
 memorial photos, identity photos (PAN card, masked Aadhaar, face: a member's own, and those a field worker took for a person who has not joined yet), helpdesk attachments, bank statements, self-verify payment screenshots, contribution-note PDFs, snapshots.
 ⚠ **A file under `…/registration-drafts/` in the identity photos' storage may be a member's own photo** (Story 13.9a: using one moves the row, ⛔ the file). Never delete by that path, and never
-put a lifecycle rule on it: ask the two tables which row points at the file.
+put a lifecycle rule on it. To learn whose a file is: both tables
+(`registration_draft_photos`, `member_identity_documents`) hold its path only ENCRYPTED, so no query finds a row by path. The last part of the path is the draft photo's id: an unused photo's row has it in `registration_draft_photos.photo_id`; for a used one, whose draft row is deleted, search the
+audit log for a `resource_locator` ending `/photo/<that id>` (written when the person looked at it), or decrypt the rows' keys (the decrypt sites below).
 
 **Where encrypted fields are decrypted** — method: `decrypt…(` call sites under `apps/` and `packages/domain/src`.
 

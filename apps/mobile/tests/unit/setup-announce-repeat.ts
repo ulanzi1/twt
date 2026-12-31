@@ -6,7 +6,9 @@
 import { beforeEach } from 'vitest'
 
 import { resetAnnouncementRepeats } from '../../lib/announce-repeat'
+import { resetUnsettledUploads } from '../../lib/unsettled-uploads'
 
 beforeEach(() => {
   resetAnnouncementRepeats()
+  resetUnsettledUploads() // Story 13.9a: a test that leaves an upload unanswered would hold the next one's camera
 })

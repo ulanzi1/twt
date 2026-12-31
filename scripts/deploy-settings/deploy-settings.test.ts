@@ -206,7 +206,7 @@ describe('the form of each setting', () => {
 
   it('⛔ no switch is turned on, or could be, from this file: each waits for its roster row', () => {
     const text = JSON.stringify(compose);
-    for (const name of ['MEMORIAL_AUTHORSHIP_ENABLED', 'IN_MEMORIAM_ENABLED', 'REGISTRATION_DRAFTS_ENABLED', 'REGISTRATION_DRAFT_SMS_READY', 'STAFF_EMAIL_PROVIDER']) {
+    for (const name of ['MEMORIAL_AUTHORSHIP_ENABLED', 'IN_MEMORIAM_ENABLED', 'REGISTRATION_DRAFTS_ENABLED', 'REGISTRATION_DRAFT_PHOTOS_ENABLED', 'REGISTRATION_DRAFT_SMS_READY', 'STAFF_EMAIL_PROVIDER']) {
       expect(text).not.toContain(name);
     }
   });

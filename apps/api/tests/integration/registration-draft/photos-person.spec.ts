@@ -7,9 +7,10 @@ import { claim, ids, kyc, registrationDraft as drafts } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { decryptIdentityDocumentKey } from '../../../src/modules/kyc-documents/crypto.js';
+import { DOOMED_PHOTO_DELETE_WAIT_MS } from '../../../src/modules/registration-draft/photo-objects.js';
 import { failIntakeCommitOnce } from '../_commit-fault.js';
 import { hasDatabase } from '../_setup.js';
-import { codeOf, draftHarness, type DraftHarness, MINE, mobileNumber, type Person, personName, type Res } from './_harness.js';
+import { codeOf, draftHarness, type DraftHarness, MINE, mobileNumber, type Person, personName, type Res, START } from './_harness.js';
 
 const KINDS = ['pan_card', 'aadhaar_masked', 'selfie'] as const;
 const BASE = '/api/v1/member/kyc/documents';
@@ -290,6 +291,74 @@ describe.skipIf(!hasDatabase)('Story 13.9a — the person and the field worker�
       if (u.status === 200) expect([left, own.length]).toEqual([[], 1]);
       else expect([said(u), left.map((x) => x.doomed), own.length]).toEqual([[409, 'kyc.not_pending'], [true], 0]);
     }
+  });
+
+  // ── Code review of 13.9a ───────────────────────────────────────────────────────────────────────────────────────────────────
+  it('no session, or a field worker’s, has no link and no Use; another Pariwar sees and touches nothing of it (families 3, 12)', async () => {
+    const { p, w, draftId } = await taken({ kinds: ['pan_card'] });
+    await agree(p);
+    const links = store().signedUrlCalls.length;
+    for (const token of ['no token', w.token]) {
+      const answers = [await d.call('GET', `${FROM}/pan_card`, token), await d.call('POST', FROM, token, { kinds: ['pan_card'] }, null)];
+      for (const r of answers) expect([401, 403], r.raw).toContain(r.status);
+    }
+    const other = d.h.freshPariwar();
+    d.config.defaultSignupPariwarId = other;
+    try {
+      const theirs = await d.worker({ pariwarId: other });
+      const q = await d.person(mobileNumber());
+      expect(said(await link(q, 'pan_card'))).toEqual([404, 'kyc_documents.not_found']);
+      const used = await use(q, ['pan_card']);
+      expect([used.status, used.body.from_field_worker]).toEqual([200, null]);
+      expect(said(await agree(q))).toEqual([409, 'kyc_documents.no_field_worker_photos']);
+      expect(said(await d.photo(theirs, draftId, 'selfie'))).toEqual([404, 'registration_draft.not_found']);
+    } finally {
+      d.config.defaultSignupPariwarId = d.pariwarId;
+    }
+    expect(store().signedUrlCalls.length).toBe(links);
+    expect((await d.photoRows(draftId)).map((x) => [x.kind, x.stored, x.doomed])).toEqual([['pan_card', true, false]]);
+    expect(await copies(p)).toEqual([]);
+  });
+
+  it.each(['undecided', 'stopped'])('a draft that is %s: no link, and nothing to use', async (what) => {
+    const { p, w, draftId } = await taken({ kinds: ['pan_card'], accept: false });
+    if (what === 'stopped') expect((await d.call('POST', `${START}/${draftId}/stop`, w.token, {})).status).toBe(200);
+    expect(said(await link(p, 'pan_card'))).toEqual([404, 'kyc_documents.not_found']);
+    const r = await use(p, ['pan_card']);
+    expect([r.status, r.body.from_field_worker]).toEqual([200, null]);
+    expect(await copies(p)).toEqual([]);
+  });
+
+  it('⭐ the field-worker consent waits behind "This wasn’t me" and the typed way, and records nothing once the photos have gone (AC5)', async () => {
+    const { p } = await taken({ kinds: ['pan_card'] });
+    const person = { pariwarId: ids.pariwarId(d.pariwarId), memberId: ids.memberId(p.memberId) };
+    const holder = await d.pool.connect();
+    let asked: Promise<Res>;
+    try {
+      await holder.query('BEGIN');
+      await drafts.lockMemberJoining(holder, person.memberId);
+      await drafts.doomDraftPhotosOfMember(holder, person);
+      asked = agree(p);
+      await new Promise((r) => setTimeout(r, 750)); // long enough to have answered, had it not waited
+      await holder.query('COMMIT');
+    } finally {
+      holder.release();
+    }
+    expect(said(await asked)).toEqual([409, 'kyc_documents.no_field_worker_photos']);
+    expect(await versions(p)).toEqual([]);
+  });
+
+  it('⭐ "This wasn’t me" answers although the store never does: the photo is left to the hourly job', async () => {
+    const { p, draftId } = await taken({ kinds: ['pan_card'] });
+    const hung = vi.spyOn(store(), 'delete').mockImplementationOnce(() => new Promise<never>(() => undefined));
+    try {
+      const at = Date.now();
+      expect((await refuse(p)).status).toBe(200);
+      expect(Date.now() - at).toBeLessThan(DOOMED_PHOTO_DELETE_WAIT_MS + 10_000);
+    } finally {
+      hung.mockRestore();
+    }
+    expect((await d.photoRows(draftId)).map((x) => x.doomed)).toEqual([true]);
   });
 
   // ── A COMMIT whose answer is lost ──────────────────────────────────────────────────────────────────────────────────────────

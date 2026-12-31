@@ -109,6 +109,7 @@ vi.mock('tamagui', () => {
 
 const { ApiError } = await import('@twt/api-client')
 const { default: PhotoScreen } = await import('../../app/(field-worker)/field-worker/registrations/photo')
+const { trackUpload, workerPhotoScope } = await import('../../lib/unsettled-uploads')
 
 const KINDS = ['pan_card', 'aadhaar_masked', 'selfie'] as const
 const ID = '00000000-0000-4000-8000-000000000001'
@@ -299,6 +300,22 @@ describe('the upload (AC2, AC4, AC12)', () => {
     await settle()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(mock.back).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['hi', 'en'] as const)('[%s] ⭐ an earlier send of this photo is still out: no new one is taken until it ends (BigDev 2026-12-31, 1A)', async (locale) => {
+    let answer!: () => void
+    void trackUpload(workerPhotoScope(ID, 'pan_card'), new Promise<void>((r) => { answer = r }))
+    show(locale)
+    await settle()
+    const take = screen.getByTestId('identity-documents-take')
+    const sending = t('kyc_documents.review_busy', undefined, { locale })
+    expect(take).toBeDisabled()
+    expect(take).toHaveTextContent(sending)
+    expect(said(sending)).toBe(1)
+    expect(screen.getByTestId('field-worker-registration-back')).toBeEnabled()
+    await act(async () => answer())
+    await settle()
+    expect(screen.getByTestId('identity-documents-take')).toBeEnabled()
   })
 
   it('not answered in its two minutes: the outcome is unknown, the list is read again, Retake stays locked and the same photo goes out under the same key', async () => {

@@ -23,6 +23,7 @@ import { announce } from '../../../../lib/announce'
 import { fieldWorkerApi } from '../../../../lib/field-worker-api'
 import { useFieldWorkerT } from '../../../../lib/field-worker-i18n'
 import { workerRegistrationsKey } from '../../../../lib/registration-draft-cache'
+import { workerPhotoScope } from '../../../../lib/unsettled-uploads'
 import { UPLOAD_TIMEOUT_MS } from '../../../../lib/with-timeout'
 import { parsePhotoParams, PHOTO_ENDS, photoFailureKey } from '../../../../lib/worker-registration'
 import { useWorkerSession } from '../../../../lib/worker-session-context'
@@ -130,6 +131,7 @@ function Capture({ draft, kind }: { readonly draft: RegistrationDraftLine; reado
           facing="back"
           gated={gated}
           upload={upload}
+          uploadScope={workerPhotoScope(draft.draftId, kind)}
           uploadTimeoutMs={UPLOAD_TIMEOUT_MS}
           words={words}
           onUploaded={() => {

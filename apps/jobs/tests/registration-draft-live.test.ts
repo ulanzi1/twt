@@ -414,6 +414,32 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
       expect([await left(mid, abandoned), [...b.objects]]).toEqual([[], []]);
     });
 
+    it.each([
+      ['the expired drafts cannot be read', 'FROM registration_drafts WHERE expires_at', 'the expired registrations could not be read'],
+      ['the old refusals cannot be deleted', 'DELETE FROM registration_draft_refusals', 'what old refusals kept could not be deleted'],
+    ])('%s: the run says so, and the photos are deleted all the same', async (_what, sql, words) => {
+      const b = bucket();
+      const d = await started();
+      const doomed = await photo(b, d, 'pan_card');
+      await withPariwarScope(pool, d.pariwarId, (db) => drafts.removeRegistrationDrafts(db, d.pariwarId, [d.draftId]));
+      const faulty = new Proxy(pool, {
+        get(target, prop) {
+          if (prop === 'query') {
+            return (text: unknown, ...rest: unknown[]) =>
+              typeof text === 'string' && text.includes(sql)
+                ? Promise.reject(Object.assign(new Error('planted'), { code: '57014' }))
+                : (target.query as (...a: unknown[]) => unknown).call(target, text, ...rest);
+          }
+          const value = Reflect.get(target, prop, target) as unknown;
+          return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+        },
+      }) as pg.Pool;
+      const run = await purge({ pool: faulty, storage: b.storage });
+      expect(run.failed).toBeGreaterThanOrEqual(1);
+      expect(alarms).toEqual(expect.arrayContaining([expect.stringContaining(`${words} [code:57014]`)]));
+      expect([await left(doomed), [...b.objects]]).toEqual([[], []]);
+    });
+
     it('a used photo is the person’s: its row has gone, and no run touches its object (P4)', async () => {
       const b = bucket();
       const d = await started();

@@ -212,6 +212,9 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       let closed = false; // the scope transaction was already closed (COMMITTED) inside the audit chain
       try {
         await lockIntake(scopeTx, pariwarId, memberId);
+        // Story 13.9a (AC5): BEFORE the state is read. "This wasn't me" and the other ways of sending identity take this lock and not the intake lock, so
+        // without it a consent could be recorded for photos that had just gone.
+        if (body.for === 'field_worker_photos') await drafts.lockMemberJoining(scopeTx.client, memberId);
         const { mode } = await gate(scopeTx, request, pariwarId, memberId, { locked: true });
         // Story 13.9a (AC5) — the field-worker version is recorded only while such a photo is offered, so that no record claims it for nothing.
         const version = body.for === 'field_worker_photos' ? kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER : kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION;

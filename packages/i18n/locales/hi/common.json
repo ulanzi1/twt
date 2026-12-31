@@ -76,6 +76,7 @@
   "kyc_documents.worker_photos_not_shown": "यह फ़ोटो नहीं दिखाई जा सकी।",
   "kyc_documents.worker_photos_saving": "सहेजा जा रहा है…",
   "kyc_documents.worker_photos_not_saved": "यह सहेजा नहीं जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।",
+  "kyc_documents.status_failed": "हम अभी फ़ोटो वाला हिस्सा नहीं खोल सके।",
   "kyc_documents.worker_photos_gone": "फील्ड वर्कर की ली हुई फ़ोटो अब यहाँ नहीं है। आप अपनी फ़ोटो ले सकते हैं।",
   "kyc_documents.review_title": "जाँचें और भेजें",
   "kyc_documents.resend_submit": "ये फ़ोटो भेजें",

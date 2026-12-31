@@ -187,7 +187,8 @@ export const consentTypeEnum = pgEnum('consent_type', [
   'module_lead_handoff',
   // Story 3.16 (0222; `-532` DL2 (f); `-482` item 2 — the person's own tick) — storing photos of their PAN card, masked Aadhaar
   // and face for the staff identity check. Recorded with `consentPayload.copyVersion` = the consent text's version
-  // (`IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION`); every upload requires an OPEN consent of the CURRENT version. APPENDED at
+  // (`IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION`); every upload requires an OPEN consent of that version or of
+  // the field-worker one (Story 13.9a: `…_VERSION_FIELD_WORKER`, which alone lets a person see and use a field worker's photos). APPENDED at
   // the END — never reorder. Migration 0222, its OWN file (and ⛔ named anywhere else in the migration run — F35).
   'identity_document_storage',
 ]);

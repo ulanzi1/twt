@@ -58,11 +58,17 @@ export async function runRegistrationDraftPurge(deps: RegistrationDraftPurgeDeps
     return { refused: true, drafts: 0, refusals: 0, failed: 0, ...NO_PHOTOS };
   }
   const byPariwar = new Map<ids.PariwarId, ids.RegistrationDraftId[]>();
-  for (const { pariwarId, draftId } of await drafts.expiredRegistrationDrafts(deps.pool, REGISTRATION_DRAFT_PURGE_MAX)) {
-    byPariwar.set(pariwarId, [...(byPariwar.get(pariwarId) ?? []), draftId]);
-  }
   let deleted = 0;
   let failed = 0;
+  // ⚠ Neither this read nor the refusals' delete may stop the photos: a fault that lasts would then keep every ID photo stored, with no alarm of theirs.
+  try {
+    for (const { pariwarId, draftId } of await drafts.expiredRegistrationDrafts(deps.pool, REGISTRATION_DRAFT_PURGE_MAX)) {
+      byPariwar.set(pariwarId, [...(byPariwar.get(pariwarId) ?? []), draftId]);
+    }
+  } catch (err) {
+    failed += 1;
+    alarm(`[jobs] registration-draft-purge: the expired registrations could not be read [${faultOf(err)}]; the next run tries again`);
+  }
   for (const [pariwarId, due] of byPariwar) {
     try {
       deleted += (await withPariwarScope(deps.pool, pariwarId, (db) => drafts.removeRegistrationDrafts(db, pariwarId, due))).length;
@@ -71,7 +77,13 @@ export async function runRegistrationDraftPurge(deps: RegistrationDraftPurgeDeps
       alarm(`[jobs] registration-draft-purge: ${due.length} expired registrations could not be deleted [${faultOf(err)}]; the next run tries again — pariwar ${pariwarId}`);
     }
   }
-  const refusals = await drafts.purgeExpiredRefusals(deps.pool);
+  let refusals = 0;
+  try {
+    refusals = await drafts.purgeExpiredRefusals(deps.pool);
+  } catch (err) {
+    failed += 1;
+    alarm(`[jobs] registration-draft-purge: what old refusals kept could not be deleted [${faultOf(err)}]; the next run tries again`);
+  }
   return { refused: false, drafts: deleted, refusals, failed, ...(await deletePhotos(deps, alarm)) };
 }
 

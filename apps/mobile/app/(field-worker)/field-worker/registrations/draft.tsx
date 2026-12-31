@@ -27,7 +27,7 @@ export default function RegistrationScreen() {
   const params = parseDraftParams(raw)
   // The camera screen closed by itself: why, said here (Story 13.9a, AC4).
   const ended = parsePhotoEnd(raw)
-  const { line, gone, failed, reading, retry, photosOpen } = useWorkerRegistration(params?.draftId ?? null)
+  const { line, gone, failed, reading, readFailed, retry, photosOpen } = useWorkerRegistration(params?.draftId ?? null)
   const { write, busy } = useRegistrationWrite()
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,7 +90,7 @@ export default function RegistrationScreen() {
   const open = line !== null && line.state === 'undecided'
   // Shown until the list, read again, says it itself or says otherwise.
   const endedLine =
-    ended === null || (ended === 'registration_draft.already_accepted' && accepted) || (ended === 'registration_draft.not_found' && gone) || (ended === 'registration_draft.photos_closed' && photosOpen && !reading)
+    ended === null || (ended === 'registration_draft.already_accepted' && accepted) || (ended === 'registration_draft.not_found' && gone) || ((ended === 'registration_draft.photos_closed' || ended === 'registration_draft.not_available') && photosOpen && !reading && !readFailed)
       ? null
       : t(photoEndKey(ended))
 
@@ -142,7 +142,11 @@ export default function RegistrationScreen() {
                   key={k}
                   label={photoLine(t, line, k)}
                   disabled={busy}
-                  onPress={() => router.push({ pathname: '/(field-worker)/field-worker/registrations/photo', params: { draftId: line.draftId, kind: k } })}
+                  onPress={() => {
+                    // The last reason the camera closed is over with: ⛔ shown again on the way back, and the same one next time is SAID again.
+                    router.setParams({ ended: undefined })
+                    router.push({ pathname: '/(field-worker)/field-worker/registrations/photo', params: { draftId: line.draftId, kind: k } })
+                  }}
                   testID={`field-worker-registration-open-${k}`}
                 />
               ))}

@@ -19,13 +19,18 @@ export function registrationDraftPhotoObjectKey(pariwarId: string, photoId: ids.
 }
 
 const errorName = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
+/** A store's own code, where it has one that cannot carry a path: a status number, or a short word such as `ECONNRESET`. */
+const errorCode = (err: unknown): string => {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'number' || (typeof code === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(code)) ? ` ${code}` : '';
+};
 
 /** Ask the store. ⛔ Its own error passed on: a store names the object in it, and an error nobody catches is logged with its message (P8). */
 export async function askPhotoStore<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (err) {
-    throw new Error(`the photo store failed [${errorName(err)}]`);
+    throw new Error(`the photo store failed [${errorName(err)}${errorCode(err)}]`);
   }
 }
 
@@ -38,11 +43,29 @@ export async function deleteUnheldDraftPhotoObject(deps: AppDeps, log: FastifyBa
   }
 }
 
+/** How long a Stop or a "This wasn't me" waits for the store before it answers. The phone gives up at 15 seconds, and the act has already happened. */
+export const DOOMED_PHOTO_DELETE_WAIT_MS = 5_000;
+
+type DraftOfPhotos = { readonly pariwarId: ids.PariwarId; readonly draftId: ids.RegistrationDraftId };
+
 /**
  * Right after the COMMIT of a Stop or a "This wasn't me": the draft's doomed photos, the object first and then the row. Best effort, never throws: whatever
- * is left is the hourly job's. A photo not yet confirmed stored is skipped, because its upload may still be writing the object (AC10).
+ * is left is the hourly job's. A photo not yet confirmed stored is skipped, because its upload may still be writing the object (AC10). The caller is held
+ * no longer than `DOOMED_PHOTO_DELETE_WAIT_MS`; the deleting goes on by itself after that.
  */
-export async function deleteDoomedDraftPhotos(deps: AppDeps, log: FastifyBaseLogger, s: { readonly pariwarId: ids.PariwarId; readonly draftId: ids.RegistrationDraftId }): Promise<void> {
+export async function deleteDoomedDraftPhotos(deps: AppDeps, log: FastifyBaseLogger, s: DraftOfPhotos): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, DOOMED_PHOTO_DELETE_WAIT_MS);
+  });
+  try {
+    await Promise.race([deleteEachDoomedPhoto(deps, log, s), waited]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function deleteEachDoomedPhoto(deps: AppDeps, log: FastifyBaseLogger, s: DraftOfPhotos): Promise<void> {
   const inScope = async <T>(run: (tx: ScopeTx) => Promise<T>): Promise<T> => {
     const tx = await openScopeTx(deps, s.pariwarId);
     let ok = false;

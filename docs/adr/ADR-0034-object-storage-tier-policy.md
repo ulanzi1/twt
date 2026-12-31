@@ -246,7 +246,8 @@ delete" (`docs.cloud.google.com/storage/docs/disable-soft-delete`).
 ### Addendum to Amendment A (Story 13.9a, 2026-12-31) — the photos a field worker takes
 
 > **Status:** **drafted — UNRATIFIED**, as the amendment it belongs to; the two trustees sign both together (roster Row 61 (c)). Built under
-> [`2026-12-30-732`](../../.decision-log.md#decision-2026-12-30-732) on `2026-12-29-709` Q6 A. Behind its own switch, off.
+> [`2026-12-30-732`](../../.decision-log.md#decision-2026-12-30-732). ⚠ The sentence `2026-12-29-709` Q6 A approved (who saw and who sees these photos) is
+> ⛔ SHOWN, by BigDev; the Trustee Panel is to be asked to agree, and the photos stay off until they answer (the note is written, ⛔ sent). Behind its own switch, off.
 
 A field worker may photograph a person's PAN card, masked Aadhaar and face into the registration they started for them. The files go to the SAME bucket,
 as they are, with the same limits. Four statements of Amendment A are then no longer true as written:
@@ -255,7 +256,8 @@ as they are, with the same limits. Four statements of Amendment A are then no lo
    time, by the same 300-second link, with the audit line written before the link is made. The field worker never sees one again.
 2. **"Three photos per person who joins."** Photos are now also held of people who have not joined, and who have not agreed yet.
 3. **"Any unused draft … 30 days after the last photo."** An unused photo of a DRAFT goes with the draft, 30 days after the draft was STARTED; earlier when the
-   worker stops it, the person says "This wasn't me", or identity is sent another way.
+   worker stops it, the person says "This wasn't me", identity is sent another way, a newer photo of the same kind replaces it, the registration is submitted or
+   started again, or the member is erased.
 4. **"A deletion is a row transition … a 15-minute sweep."** So for a draft's photo too, but it is tried at once after Stop and "This wasn't me", and then by an
    HOURLY job, which deletes the file first and then the row.
 

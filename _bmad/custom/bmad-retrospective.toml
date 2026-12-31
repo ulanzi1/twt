@@ -1,0 +1,12 @@
+# Team override for bmad-retrospective.
+#
+# AI-12-4 (Epic 12 retrospective, accepted by BigDev 2026-12-31): of Epic 11b's twelve
+# actions, the four done within the week were exactly the four that had a story row.
+#
+# Merge rules (per _bmad/scripts/resolve_customization.py): arrays append.
+
+[workflow]
+
+persistent_facts = [
+  "AI-12-4 (BigDev 2026-12-31): every action a retrospective accepts either gets a row in sprint-status.yaml or is done the same day. Before closing, name for each action which of the two it is. An entry in the action_items section alone is not enough.",
+]

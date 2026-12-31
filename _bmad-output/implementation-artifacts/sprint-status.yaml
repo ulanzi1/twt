@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31an (am is on another branch) (EPIC 12 RETROSPECTIVE - epic-12-retrospective optional -> done; epic-12-retro-2026-12-31.md. 8 of 8 done; 6 planned. BigDev accepted five actions (AI-12-1..5). THREE ROWS ADDED, backlog: 2-8 (short member notices, the terms carry the rest), 12-7 (fixes before the first offer is published), 12-8 (ready for the first partner, PARKED: no partner yet). Checklist families 14 to 17 added; AI-11b-4 and AI-11b-6 done with them. No other row moves; no code. Not pushed)
 # last_updated: 2026-12-31al (af to ak are on other branches) (STORY 14.8 - DONE. PR #454 LANDED on main by fast-forward, 951b769e8..740a3ead4, 16 commits; the PR's run and main's run 53/53 on attempt 1; story and row done. Not deployed. Row 14-9 is still needed before anyone can sign in)
 # last_updated: 2026-12-31ae (STORY 14.8 REBASED onto main 951b769e8 for the pull request, 15 commits; conflicts in the record files only; old and new ids in the story. The trial and the full gate ran before the rebase; the pull request's CI is the first run on the combined code. Row stays review)
 # last_updated: 2026-12-31p (STORY 14.8 - THE OPEN ITEMS CLOSED (BigDev: 'close open items first'); row stays review. While the api has no container, /api/v1 now answers 503 from the admin server, not Traefik's 404 (the twt-api-down route), uploads over 1 MB too - a fresh reader found the 413. The real-program trial run again on the test server with the api stopped. Full ci:local at da77b7199: 44 of 45, the red one bank-parsers time limits under load; that package alone and every other unit task then green. Not pushed; main has moved, rebase before the pull request)
@@ -22492,6 +22493,8 @@ development_status:
   2-5-public-astro-ssr-shell-foundation-niyamavali-public-render-with-version-diff: done
   2-6-tc-version-pinning-mechanism-public-render: done
   2-7-consent-registry-granular-revocable: done
+  # 2026-12-31: MINTED by the Epic 12 retrospective (AI-12-1, BigDev: disclosures short and few, the terms carry the rest). epics.md "Story 2.8".
+  2-8-member-notices-are-short-and-the-terms-carry-the-rest: backlog
   epic-2-retrospective: done
 
   # ==========================================================================
@@ -24873,7 +24876,11 @@ development_status:
   # 2026-12-06a: the gate on the patched tree (3fdd84be) - attempt 1 41/42 jobs, integration red on known intermittent #13; attempt 2 (that job alone) green. See the ledger entry of that label.
   # 2026-12-06b: LANDED on main by fast-forward (PR #376, eae6f7f2..4c9cdf05); Task 8 done; review -> done. See the ledger entry of that label.
   12-6-time-bombed-module-lifecycle-auto-archive: done
-  epic-12-retrospective: optional
+  # 2026-12-31: MINTED by the Epic 12 retrospective (AI-12-2). Lands before the first partner offer is published.
+  12-7-offer-pages-tell-the-truth-and-unworkable-offers-are-refused: backlog
+  # 2026-12-31: MINTED by the Epic 12 retrospective (AI-12-5). PARKED: no partner yet (BigDev). Starts when a partner is close to agreeing terms.
+  12-8-ready-for-the-first-partner: backlog
+  epic-12-retrospective: done
 
   # ==========================================================================
   # Epic 13: Growth — Field-Worker Attribution & Member Invite Loop
@@ -25219,7 +25226,7 @@ action_items:
   - epic: 11b
     action: "AI-11b-4: Rule in the review checklist: an urgent finding gets a sprint row the same day; no story is done with unticked review boxes"
     owner: "BigDev"
-    status: open
+    status: done
   - epic: 11b
     action: "AI-11b-5: Go through 11b.3a's 66 unticked review boxes: fix, or close with a reason"
     owner: "Murat"
@@ -25227,7 +25234,7 @@ action_items:
   - epic: 11b
     action: "AI-11b-6: Put AI-11a-4 (a pattern fix is tested in both directions) into the story template and the review checklist"
     owner: "Murat"
-    status: open
+    status: done
   - epic: 11b
     action: "AI-11b-7: Bring the Epic 11b section of epics.md up to date (also closes AI-11a-1)"
     owner: "John"
@@ -25250,5 +25257,25 @@ action_items:
     status: open
   - epic: 11b
     action: "AI-11b-12: Show the pages to the Trustees with sample data, before more polish; record their comments"
+    owner: "BigDev"
+    status: open
+  - epic: 12
+    action: "AI-12-1: Story 2-8: a rule for short notices in the tone guide and review checklist, then shorter member wording, en and hi; BigDev approves the words"
+    owner: "John"
+    status: open
+  - epic: 12
+    action: "AI-12-2: Story 12-7: the untrue admin sentence, partner addresses that cannot work, signing-key names, the withdraw warning"
+    owner: "Amelia"
+    status: open
+  - epic: 12
+    action: "AI-12-3: Review checklist families 14 to 17: review every fix, test with the production database role, done only after landing, both directions"
+    owner: "Murat"
+    status: done
+  - epic: 12
+    action: "AI-12-4: Every retro action gets a sprint row or is done the same day (bmad-retrospective.toml)"
+    owner: "BigDev"
+    status: done
+  - epic: 12
+    action: "AI-12-5: Row 12-8, parked until a partner is close: failed-lead screen and runbook, counsel question, policy section, one full walk, showing the Trustees"
     owner: "BigDev"
     status: open

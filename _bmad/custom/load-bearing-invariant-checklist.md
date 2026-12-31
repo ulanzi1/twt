@@ -20,6 +20,10 @@ The Acceptance Auditor audits every diff against the families it touches.
 > it live immediately — `bmad-code-review.toml:9` already loads this file, so ⛔ no wiring
 > is owed.
 
+> **Extended 2026-12-31 — families 14 to 17 added** (Epic 12 retrospective, AI-12-3; 16 also carries AI-11b-4,
+> 17 carries AI-11a-4 / AI-11b-6). Families 1–13 are byte-unchanged. 14 and 16 are about how the work is run, so
+> they apply to every story.
+
 1. **State-machine totality & guards** — every new event has a reducer case
    (identity transitions annotated; reducer stays TOTAL); terminal states block
    dependent mutations on EVERY path (guards + aggregates), not just the obvious one.
@@ -104,3 +108,19 @@ The Acceptance Auditor audits every diff against the families it touches.
     noticeboard (the walker shared with the memorial scan). ⛔ Not mechanized: **(c)**, **(d)** (a spoken state cannot be judged
     from source), the admin pages (Row 74 (m)), app-wide mobile. The two noticeboard defects above are FIXED (`6f484a88`).
     Record: `_bmad-output/research/epic-11b-validation-gates.md` §9.
+14. **A fix is reviewed too (AI-12-3)** — a patch made after a review is read by someone
+    other than its author before it lands, and the story says who read it. The reader
+    looks for what the fix broke or left half done. Source: Epic 12 — fixes caused new
+    defects in at least 7 of 8 stories.
+15. **The production database role (AI-12-3)** — a job, sweep or export that runs under a
+    login other than the API's has a test that runs its real statements as a role shaped
+    like that login, never only as the superuser CI connects with. Source: 12.5b — the
+    90-day clean-up could not run at all, and every test was green.
+16. **`done` means landed (AI-12-3, AI-11b-4)** — a story and its row become `done` only
+    after the code is on `main`. No story is `done` with an unticked review box; a
+    deferred item is written as deferred, with its owner, and is not ticked as if built.
+    An urgent finding gets a sprint row the same day.
+17. **A changed pattern is tested in both directions (AI-11a-4, AI-11b-6)** — a change to a
+    detection or matching pattern has a test that it still catches what it must AND a test
+    that it still lets through what it must, and both exercise the changed pattern. The
+    story template asks for both; the Acceptance Auditor checks they were written.

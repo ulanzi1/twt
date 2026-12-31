@@ -1719,6 +1719,30 @@ So that every consent transaction is independently auditable, revocable, and res
 
 ---
 
+### Story 2.8: Member Notices Are Short, and the Terms Carry the Rest `[GOVERNANCE]`
+
+> **Added 2026-12-31** by the Epic 12 retrospective (action **AI-12-1**, BigDev). A stub: its create-story writes the full text.
+
+As **a member**,
+I want to be told only what I need at the moment I choose, in a few plain words,
+So that the app stays easy to use and I can still read the full terms when I want to.
+
+**Acceptance Criteria:**
+
+**Given** the tone guide and the review checklist
+**When** the rule is written
+**Then** both say: say it once, where the choice is made, in about 25 words; the terms carry the rest, behind a link
+**And** three kinds of notice stay on screen: agreeing to share details, anything that costs money, anything that cannot be undone
+
+**Given** the texts over 25 words in the English wording files (105 on 2026-12-31, some of them for staff or field workers)
+**When** the member-facing ones are gone through
+**Then** each is shortened, moved to the terms, or kept with a reason, in English and Hindi, and BigDev approves the new words
+
+**And** nothing leaves a screen before the terms really say it
+**And** a text the Panel approved changes only by a new Panel decision (one note for all of them), and a notice the law requires is checked with counsel before it is shortened
+
+---
+
 ## Epic 3: Member Identity & Lifecycle
 
 Bihar teacher Sushil installs the app, picks Hindi, completes mobile + OTP, types eHRMS manually, runs DigiLocker KYC (or manual fallback → `pending-valid`), declares nominees + medical disclosure, pastes a Reference Code, pays ₹110 via UPI Intent, lands in `lock-in` with the clock running. From there: renewal with 3-month grace; Life Events (nominee, medical, address, transfer-in/out); voluntary withdrawal; DPDPA data export and RTBF anonymization.
@@ -8971,6 +8995,48 @@ So that modules don't linger on shelves past their valid window or after slot ex
 > ⭐ **2026-12-04 — DECIDED by Story 12.6's author-commit** ([`2026-12-04-552`](../../.decision-log.md#decision-2026-12-04-552)). BUILT and landed (PR #376, `4c9cdf05`; the build `9dbb7f2c`). Three VARIANCES from the AC above, by name: **(V1)** *"a pg-boss cron job runs daily"* → every 5 minutes (IST, its own queue and pool — the 12.2 activation sweep's twin); **(V2)** *"(iii) can be restored by trustee within a grace window … with `module.restored` event"* → ⛔ built: `archived` stays terminal (and the DB guard enforces it); a mistaken withdraw is corrected by "Start a corrected copy"; **(V3)** *"archived counts surface in admin analytics only (Story 10.7 reports library)"* → the archive reason on the admin detail page, ⛔ 10.7 template. The "only" half holds. The *"Story 9.5 / Story 11b.3 canonical-truth patterns"* clause is MET: the shelf's three readers are the only member-side counters of offers, and they exclude an archived offer (Story 12.6 AC6). Also decided: an offer is ⛔ archived while any of its sends is pending, so the Trust's withdraw — and the cancel it brings — stays available while there is something to stop (QE11 B); `valid_until_reached` wins when both reasons hold; the shelf's own filter stays the member-facing gate (KC-3, accepted).
 
 > ⭐ **2026-12-05 — a FOURTH variance, by name** ([`2026-12-05-553`](../../.decision-log.md#decision-2026-12-05-553), the code review of this story). **(V4)** the AC's *"archive when `valid_until < now()` or `slots_remaining == 0`"* → the archive is RECORDED at the first tick after the offer's last pending send settles (at most ≈ 33 h after the last lead, or until the transport recovers if it is down; `-552` item 4 and its "Not covered", QE11 (B)) — decided in `-552` but named there only in item 4. The job also rechecks under the module lock, so a lead that commits across the end date still keeps the Trust's stop. BUILT and landed (PR #376, `4c9cdf05`; the job's recheck `d2bc56db`).
+
+---
+
+### Story 12.7: The Offer Pages Tell the Truth, and an Offer That Cannot Work Is Refused `[CORRECTIVE]`
+
+> **Added 2026-12-31** by the Epic 12 retrospective (action **AI-12-2**). A stub: its create-story writes the full text. ⭐ Lands before the first partner offer is published.
+
+As **an admin who writes or publishes a partner offer**,
+I want the pages to say what is true and to refuse an offer that cannot work,
+So that no offer goes out that fails for every member who shows interest.
+
+**Acceptance Criteria:**
+
+**Given** the offer list and the offer page
+**Then** neither says *"Members cannot see offers yet"* (`deferred-work.md` 12.6-KD2)
+
+**Given** a partner address with a port number, or with a dot at the end of its host
+**When** the offer is written
+**Then** it is refused with a clear message (12.5's K-6)
+
+**Given** the name of a signing key
+**When** it is not one set aside for partner offers
+**Then** the offer is refused, and the sender refuses it too (code review of 12.5)
+
+**Given** an offer with leads still waiting to be sent
+**When** an admin is about to withdraw it
+**Then** the page says those leads are cancelled for good (12.5's K-11)
+
+### Story 12.8: Ready for the First Partner `[SURFACE]`
+
+> **Added 2026-12-31** by the Epic 12 retrospective (action **AI-12-5**). ⛔ PARKED: there is no partner (BigDev, 2026-12-31). It starts when a partner is close to agreeing terms, and its create-story may split it.
+
+As **the Trust**,
+I want everything a first partner needs to be ready and tried once from end to end,
+So that a member's details are sent only when staff, the terms and the Trustees are ready.
+
+**What it holds:**
+
+- A staff screen that shows failed leads and can send one again, and the partner runbook (12.5's K-3 and K-10); who on staff tells a partner to delete a member's details (K-13).
+- The counsel question written 2026-11-21, sent and answered (roster Row 54 (b)), and the partner section of the privacy policy (Row 54 (c)).
+- One offer walked from the wizard to a phone to a test partner server, on real code with no seeded states, with the TalkBack submit done by hand (Row 62 (d)) and a look on iOS.
+- The offer screens shown to the Trustees, and their comments recorded.
 
 ---
 

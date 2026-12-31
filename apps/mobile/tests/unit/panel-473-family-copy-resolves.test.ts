@@ -29,6 +29,7 @@ describe('Story 6.39 — the family is told (`-473` Q3 B, Q4 B)', () => {
     it(`[${locale}] Q3 B — the appeal card's line for a refusal for a fee ⛔ paid before the death is the approved words`, () => {
       const view = deriveAppealView({
         claim_state: 'denied',
+        request_step: null, // Story 6.44
         can_initiate: true,
         appeal_via_helpline: false, // ⭐ Story 6.40
         appeal_status: null,

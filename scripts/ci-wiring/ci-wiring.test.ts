@@ -142,7 +142,12 @@ describe('ci.yml — every image is built and started (Story 14.9)', () => {
 
 describe('a unit test that reads a text file still runs on a text-only change', () => {
   it('the ruled words are compared with the decision log in the pii-scrape job', () => {
-    expect(JSON.stringify(jobs['pii-scrape'])).toContain('@twt/i18n exec vitest run tests/statement-refusal-copy.test.ts tests/statement-page-copy.test.ts');
+    const line = /@twt\/i18n exec vitest run ([^"\\]+)/.exec(JSON.stringify(jobs['pii-scrape']))?.[1]?.split(' ');
+    // Every test there that reads the log, found by what it reads: one that is added and forgotten here fails (6.41's was).
+    const dir = 'packages/i18n/tests';
+    const readers = fs.readdirSync(path.join(repoRoot, dir)).filter((f) => f.endsWith('.test.ts') && read(`${dir}/${f}`).includes('.decision-log.md'));
+    expect(readers).toEqual(expect.arrayContaining(['helpline-answer-copy.test.ts', 'helpline-refusal-copy.test.ts', 'statement-page-copy.test.ts', 'statement-refusal-copy.test.ts', 'status-line-copy.test.ts']));
+    expect(line).toEqual(expect.arrayContaining(readers.map((f) => `tests/${f}`)));
   });
 });
 

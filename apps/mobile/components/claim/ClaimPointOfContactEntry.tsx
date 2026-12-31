@@ -5,9 +5,12 @@
 // the member has a filed claim on record (the filed-claim pointer, stamped at acknowledgement), and opens
 // the dedicated (claim)/shepherd re-entry screen. It self-suppresses (renders null) otherwise — no filed
 // claim, no entry.
+//
+// ⭐ Story 6.44 — it reads "Your request for support": the page opens with the status line. The longer words need the one-line fix (a Tamagui 2 Button cuts its string child to
+// ONE line on native): `height="auto"`, `noTextWrap` and its own wrapping <Text>, as <AppealStatusCard> does.
 
 import { useRouter } from 'expo-router'
-import { Button } from 'tamagui'
+import { Button, Text } from 'tamagui'
 
 import { getFiledClaimCaseId } from '../../lib/filed-claim'
 import { useClaimT } from '../../lib/claim-i18n'
@@ -25,11 +28,17 @@ export function ClaimPointOfContactEntry(): React.ReactElement | null {
     <Button
       chromeless
       size="$4"
+      height="auto"
+      minH={48}
+      py="$2"
+      noTextWrap
       accessibilityRole="button"
       accessibilityLabel={t('shepherd.entry')}
       onPress={() => router.push(`/(claim)/shepherd?claimCaseId=${encodeURIComponent(claimCaseId)}`)}
     >
-      {t('shepherd.entry')}
+      <Text shrink={1} text="center">
+        {t('shepherd.entry')}
+      </Text>
     </Button>
   )
 }

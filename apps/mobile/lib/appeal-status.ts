@@ -3,9 +3,13 @@
 // the dignified "fursat"-register copy keys the card renders). Kept pure so it is unit-testable without a
 // render harness.
 
+import type { MemberClaimStatusResponse } from '@twt/contracts'
+
 /** The shape the mobile appeal-status card renders (mirrors @twt/contracts MemberClaimStatusResponse). */
 export interface MemberAppealStatus {
   claim_state: string
+  /** ⭐ Story 6.44 (DL8) — the step on top of the page. This card asks it only whether a won review is still at "being checked". */
+  request_step: MemberClaimStatusResponse['request_step']
   can_initiate: boolean
   /** ⭐ Story 6.40 (`2026-12-15-592` item 2) — a still-initiable refusal whose appeal is filed through the HELPLINE (the server
    *  says so from the appeal write's own guard): the card shows the "you can ask" line and its helpline CTA, ⛔ the button. */
@@ -69,7 +73,8 @@ export interface AppealView {
   /** ⭐ Story 6.41 (`2026-12-28-698` item 2, Q2 B) — *"The reason stays"*: the told reason's first sentence, above the stage line of an OPEN review. `null`
    *  for a refusal with no told reason, and once the review is decided (⛔ over the review line of a won appeal still being looked at). */
   reasonKey: ReasonKey | null
-  /** Show the reversed-outcome message — ⛔ once the claim was refused again or closed since (Story 6.39c). */
+  /** Show the reversed-outcome message — ⛔ once the claim was refused again or closed since (Story 6.39c), and ⭐ Story 6.44 (F5, DL8) only at step 2: from "Approved" on the
+   *  step says more, and "is being taken forward again" would be old news. */
   showReversed: boolean
   /** Show the exhausted (Stage-3 uphold) outcome, or ⭐ Story 6.39c (`2026-12-26-656` item 14) a claim refused AGAIN after its won appeal — the external-remedy disclosure is surfaced with it. */
   showExhausted: boolean
@@ -103,7 +108,7 @@ export function deriveAppealView(status: MemberAppealStatus): AppealView {
   const refusedAgain = status.appeal_status === 'reversed' && status.claim_state === 'denied' && notClosed
   // ⭐ `-669`, `-672` — the appeal reads `reversed` but the claim is still being looked at: the review line, ⛔ "Good news".
   const sentBack = status.being_reviewed_again && notClosed
-  const showReversed = status.appeal_status === 'reversed' && status.claim_state !== 'denied' && status.claim_state !== 'closed' && notClosed && !sentBack
+  const showReversed = status.appeal_status === 'reversed' && status.request_step === 'being_checked' && status.claim_state !== 'denied' && status.claim_state !== 'closed' && notClosed && !sentBack
   // A closure is ⛔ an exhausted appeal: the family files again through the helpline (the re-file state), ⛔ appeals.
   // Story 6.24a (RF4) — a claim CLOSED mid-appeal (`appeal_status: 'closed'`) is the SAME "nothing to show" rule,
   // defensively guarded here too (⛔ never trusting `can_initiate` / `appeal_exhausted` alone — the `closed_no_response`

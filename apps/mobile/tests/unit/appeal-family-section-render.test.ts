@@ -95,7 +95,7 @@ vi.mock('../../lib/claim-api', () => ({
 }))
 vi.mock('../../components/claim/ShepherdContactCard', () => ({ ShepherdContactCard: () => null }))
 vi.mock('../../lib/filed-claim', () => ({ getFiledClaimCaseId: vi.fn(), setFiledClaimCaseId: vi.fn(), cacheShepherd: vi.fn(), clearCachedShepherd: vi.fn(), loadCachedShepherd: () => null }))
-vi.mock('../../lib/use-death-certificate-status', () => ({ useDeathCertificateStatus: () => ({ notice: null, refetch: vi.fn() }) }))
+vi.mock('../../lib/use-death-certificate-status', () => ({ useDeathCertificateStatus: () => ({ phase: 'loading', freshRead: null, notice: null, refetch: vi.fn() }) }))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: { memberId: 'm-1', pariwarId: 'p-1' }, isLoading: false }) }))
 vi.mock('../../lib/held-file', () => ({
   holdFile: (...a: unknown[]) => mock.holdFile(...a),
@@ -115,7 +115,7 @@ import { APPEAL_PAPER_MUTATION_OPTIONS, APPEAL_WORDS_MUTATION_OPTIONS } from '..
 const claimT = (key: string, params?: Record<string, unknown>) => realT(key, params as never, { locale: mock.locale, namespace: 'claim' })
 const FREE: Family = { may_send_words: true, may_send_paper: true, last_sent_at: null }
 const status = (over: Partial<MemberClaimStatusResponse> = {}): MemberClaimStatusResponse => ({
-  claim_case_id: CLAIM, claim_state: 'appeal_stage_1', can_initiate: false, appeal_via_helpline: false, appeal_status: 'open', current_stage: '1', appeal_exhausted: false,
+  claim_case_id: CLAIM, claim_state: 'appeal_stage_1', request_step: null, can_initiate: false, appeal_via_helpline: false, appeal_status: 'open', current_stage: '1', appeal_exhausted: false,
   closed_no_response: false, refusal_reason: null, being_reviewed_again: false, family: FREE, ...over,
 })
 const SAVED = { saved_at: '2026-12-30T10:00:00.000Z', replayed: false }
@@ -177,8 +177,8 @@ describe('AC1 — when the two boxes stand', () => {
   it.each<[string, Partial<MemberClaimStatusResponse>]>([
     ['before a review is asked for', { claim_state: 'denied', can_initiate: true, appeal_status: null, current_stage: null, family: null }],
     ['once it was lost', { claim_state: 'denied', appeal_status: 'upheld_final', appeal_exhausted: true, family: null }],
-    ['once it was won', { claim_state: 'reversed', appeal_status: 'reversed', family: null }],
-    ['while a won review is only being looked at again', { claim_state: 'reversed', appeal_status: 'reversed', being_reviewed_again: true, family: null }],
+    ['once it was won', { claim_state: 'reversed', request_step: 'being_checked', appeal_status: 'reversed', family: null }],
+    ['while a won review is only being looked at again', { claim_state: 'reversed', request_step: 'being_checked', appeal_status: 'reversed', being_reviewed_again: true, family: null }],
   ])('⛔ %s', async (_, over) => {
     await show(status(over))
     expect(screen.queryByTestId('appeal-family')).toBeNull()
@@ -320,7 +320,7 @@ describe('AC2 — the words', () => {
   it('a review that ended meanwhile: the card shows the outcome, ⛔ an error line', async () => {
     await show()
     mock.sendWords.mockRejectedValue(new ApiError(409, 'appeal.review_finished', 'finished'))
-    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'reversed', appeal_status: 'reversed', family: null }))
+    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'reversed', request_step: 'being_checked', appeal_status: 'reversed', family: null }))
     type('why')
     press('appeal-words-send')
     await waitFor(() => expect(screen.queryByTestId('appeal-reversed')).not.toBeNull())

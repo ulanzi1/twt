@@ -14,6 +14,7 @@ import {
 
 const base: MemberAppealStatus = {
   claim_state: 'denied',
+  request_step: null,
   can_initiate: false,
   appeal_via_helpline: false,
   appeal_status: null,
@@ -92,8 +93,8 @@ describe('deriveAppealView (AC7)', () => {
       expect(v).toMatchObject({ showReversed: false, showExhausted: true, showExternalRemedy: true, showFileAffordance: false })
     }
     // Still on its way after the won appeal: the good news stands.
-    for (const claim_state of ['reversed', 'verifier_approved', 'state_trustee_freeze', 'approved', 'settled']) {
-      expect(deriveAppealView({ ...base, claim_state, appeal_status: 'reversed' }), claim_state).toMatchObject({ showReversed: true, showExhausted: false, showExternalRemedy: false })
+    for (const claim_state of ['reversed', 'verifier_approved', 'state_trustee_freeze']) {
+      expect(deriveAppealView({ ...base, claim_state, request_step: 'being_checked', appeal_status: 'reversed' }), claim_state).toMatchObject({ showReversed: true, showExhausted: false, showExternalRemedy: false })
     }
   })
 
@@ -101,6 +102,14 @@ describe('deriveAppealView (AC7)', () => {
     const neither = { showReversed: false, showExhausted: false, showExternalRemedy: false }
     expect(deriveAppealView({ ...base, claim_state: 'denied', appeal_status: 'reversed', closed_no_response: true })).toMatchObject(neither)
     expect(deriveAppealView({ ...base, claim_state: 'closed', appeal_status: 'reversed' })).toMatchObject(neither)
+  })
+
+  it('⭐ Story 6.44 (F5, DL8) — "Good news … is being taken forward again" only while the request is being checked: from "Approved" on the step says more, and with ⛔ step nothing does', () => {
+    const won = { ...base, claim_state: 'approved', appeal_status: 'reversed' as const }
+    expect(deriveAppealView({ ...won, claim_state: 'reversed', request_step: 'being_checked' }).showReversed).toBe(true)
+    for (const request_step of ['received', 'approved', 'collection_open', 'collection_closed', 'completed', 'closed', null] as const) {
+      expect(deriveAppealView({ ...won, request_step }), String(request_step)).toMatchObject({ showReversed: false, showExhausted: false, statusKey: null })
+    }
   })
 
   it('a denied claim with no prior journey shows the file affordance (no deadline, D-E)', () => {
@@ -119,14 +128,14 @@ describe('deriveAppealView (AC7)', () => {
   })
 
   it('a reversed appeal shows the reversed message', () => {
-    const v = deriveAppealView({ ...base, claim_state: 'reversed', appeal_status: 'reversed' })
+    const v = deriveAppealView({ ...base, claim_state: 'reversed', request_step: 'being_checked', appeal_status: 'reversed' })
     expect(v.showReversed).toBe(true)
     expect(v.showExhausted).toBe(false)
   })
 
   it('⭐ `-669`, `-672` — a claim still being looked at after a won appeal reads so, ⛔ "Good news": the appeal says `reversed` but nothing is decided', () => {
     for (const claim_state of ['reversed', 'verifier_approved', 'state_trustee_freeze']) {
-      const v = deriveAppealView({ ...base, claim_state, appeal_status: 'reversed', current_stage: '1', being_reviewed_again: true })
+      const v = deriveAppealView({ ...base, claim_state, request_step: 'being_checked', appeal_status: 'reversed', current_stage: '1', being_reviewed_again: true })
       expect([v.showReversed, v.statusKey, v.showExhausted, v.showFileAffordance], claim_state).toEqual([false, 'appeal.status_stage1', false, false])
     }
     // A closed claim still shows nothing.

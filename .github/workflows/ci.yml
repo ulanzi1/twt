@@ -412,8 +412,8 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run contracts:check-pii-scrape
-      # Stories 7.19, 7.25: the Panel's words for a family are compared with `.decision-log.md` (`-683`, `2026-12-31-762`). A log-only change runs no `test` job, so here.
-      - run: pnpm --filter @twt/i18n exec vitest run tests/statement-refusal-copy.test.ts tests/statement-page-copy.test.ts
+      # Stories 7.19, 7.25, 6.41, 6.46, 6.44: the Panel's words for a family are compared with `.decision-log.md` (`-683`, `2026-12-31-762`, `-698`, `-767`, `-596`, `-770`). A log-only change runs no `test` job, so here.
+      - run: pnpm --filter @twt/i18n exec vitest run tests/statement-refusal-copy.test.ts tests/statement-page-copy.test.ts tests/helpline-refusal-copy.test.ts tests/helpline-answer-copy.test.ts tests/status-line-copy.test.ts
 
   friction-budget:
     name: friction-budget (UX-DR3 friction-as-budget gate)

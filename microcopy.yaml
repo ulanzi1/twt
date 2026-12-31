@@ -335,6 +335,11 @@ scope:
     - apps/mobile/components/claim/AppealStatusSection.tsx
     - apps/mobile/components/claim/useMemberClaimStatusQuery.ts
     - apps/mobile/components/claim/member-claim-status-cache.ts
+    # ⭐ Story 6.44 (Task 3.7) — the status line on top of the same screen, its pure rule, the contact card and the button on Home that opens the page.
+    - apps/mobile/lib/request-status.ts
+    - apps/mobile/components/claim/RequestStatusLine.tsx
+    - apps/mobile/components/claim/ShepherdContactCard.tsx
+    - apps/mobile/components/claim/ClaimPointOfContactEntry.tsx
     # ⭐ Story 6.38 (DL10, DL18, DL19) — the "a claim cannot be filed" state, its pure key map, and the pure map of the two
     # after-death refusals (withdrawal; the Life Events / medical / workplace writes). `relationship.tsx` is above; the
     # strings (`cannot_file.*` in claim.json, `withdrawal.error_death_reported` / `lifeEvents.error_death_reported` in

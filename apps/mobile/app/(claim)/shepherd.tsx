@@ -1,4 +1,4 @@
-// Point-of-contact re-entry screen (Story 6.12, Task 5; AC3 / R3).
+// The family's request page (Story 6.44: the status line on top) — first built as the point-of-contact re-entry screen (Story 6.12, Task 5; AC3 / R3).
 //
 // The persistent, re-reachable shepherd view opened from the home-surface <ClaimPointOfContactEntry>
 // (R3 — the acknowledgement card alone is a one-shot end-of-wizard terminal; this makes the point-of-
@@ -6,19 +6,26 @@
 // the SAME <ShepherdContactCard>. Read-only; grief-mode.
 //
 // ── Story 6.21b (D3) — the death-certificate notice ──────────────────────────────────────────────
-// Beside the shepherd card: a `<DeathCertificateNotice>` fed by the SAME `useDeathCertificateStatus`
+// Above the shepherd card (below it until Story 6.44): a `<DeathCertificateNotice>` fed by the SAME `useDeathCertificateStatus`
 // hook the replacement screen uses (D1's marker precedence, pure/tested). REFETCHES ON FOCUS
 // (`useFocusEffect`) — `router.back()` from the replacement screen does not remount this screen, so a
 // focus-only refetch is the only way the family sees the post-upload state without a manual reload.
 //
 // ── Story 6.40 (`2026-12-15-592` item 3, DL3) — the family's appeal card ────────────────────────────────────────
 // <AppealStatusSection> BELOW the certificate notice: it renders only for a refused claim, an appeal journey, or a
-// closure for no response — a live claim shows this screen exactly as before. This is how a refused family reaches
+// closure for no response — a live claim shows ⛔ card. This is how a refused family reaches
 // the card: from Home (the claim ENTRY routes a `denied` claim to the wizard, `-249` §2 — ⛔ changed). The stack sits
 // in a ScrollView: at font 2.0 the card would push its button and "back to home" off screen. Since Story 6.43 the card has a text box:
 // `keyboardShouldPersistTaps`, or the first press on "Send" would only close the keyboard; and `KeyboardAvoidingView`, or the keyboard covers the box (seen on the
 // emulator: the window does ⛔ shrink). It counts from the top of the WINDOW, so it is told where
 // this screen starts, below the status bar AND the header (`measureInWindow` leaves the first out on Android).
+//
+// ── Story 6.44 (`2026-12-16-596` item 2; `2026-12-31-770` Q3 A) — the status line ───────────────────────────────────────────
+// From top to bottom: the title, <RequestStatusLine>, the certificate notice, the contact card, the appeal card. The notice follows the line, because "We need a
+// document from you to go on." must have its button right under it; for a refused claim it renders nothing, so that page keeps its order.
+//   · a CLOSED request says so once (DL9): the line and ONE helpline button. The certificate notice ("This request has been closed…") is left out while the line
+//     stands — ⛔ when the step could ⛔ be read — and the line has ⛔ button where the appeal card brings its own.
+//   · closed or completed, nobody ever named ⇒ ⛔ contact card: "Their name will appear here" would be a promise.
 
 import { useCallback, useRef, useState } from 'react'
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
@@ -28,8 +35,11 @@ import { Button, H2, Paragraph, YStack } from 'tamagui'
 
 import { AppealStatusSection } from '../../components/claim/AppealStatusSection'
 import { DeathCertificateNotice } from '../../components/claim/DeathCertificateNotice'
+import { RequestStatusLine } from '../../components/claim/RequestStatusLine'
 import { ShepherdContactCard } from '../../components/claim/ShepherdContactCard'
+import { appealStatusToRender, hasAppealSomethingToSay, useMemberClaimStatusQuery } from '../../components/claim/useMemberClaimStatusQuery'
 import { useClaimT } from '../../lib/claim-i18n'
+import { requestStatusView } from '../../lib/request-status'
 import { useDeathCertificateStatus } from '../../lib/use-death-certificate-status'
 
 export default function ShepherdScreen(): React.ReactElement {
@@ -39,6 +49,13 @@ export default function ShepherdScreen(): React.ReactElement {
   const claimCaseId = typeof params.claimCaseId === 'string' ? params.claimCaseId : undefined
   // Re-read on foreground too (a shepherd can sit open in the background — `-249` §1's class).
   const certificate = useDeathCertificateStatus(claimCaseId, { refetchOnForeground: true })
+
+  // The same key as <AppealStatusSection>'s, so ONE request serves both. The line needs the last read to have SUCCEEDED; the appeal card keeps its last good one.
+  const claimStatus = useMemberClaimStatusQuery(claimCaseId)
+  const line = requestStatusView(claimStatus.data, claimStatus.isSuccess, certificate)
+  const shown = appealStatusToRender(claimStatus)
+  const hasAppealCard = shown !== undefined && hasAppealSomethingToSay(shown)
+  const isOver = line.kind === 'closed' || (line.kind === 'step' && line.step === 5)
 
   // ONE replacement screen per press — a double tap would push two, and after the top one's upload the
   // lower one's stale read would still offer the picker (a second upload while the first is processing,
@@ -63,8 +80,8 @@ export default function ShepherdScreen(): React.ReactElement {
         <H2>{t('shepherd.screen_title')}</H2>
         {claimCaseId ? (
           <>
-            <ShepherdContactCard claimCaseId={claimCaseId} />
-            {certificate.notice ? (
+            <RequestStatusLine view={line} helplineButton={!hasAppealCard} />
+            {certificate.notice && line.kind !== 'closed' ? (
               <DeathCertificateNotice
                 notice={certificate.notice}
                 onUploadPress={() => {
@@ -74,6 +91,7 @@ export default function ShepherdScreen(): React.ReactElement {
                 }}
               />
             ) : null}
+            <ShepherdContactCard claimCaseId={claimCaseId} hideWhenUnassigned={isOver} />
             <AppealStatusSection claimCaseId={claimCaseId} />
           </>
         ) : (

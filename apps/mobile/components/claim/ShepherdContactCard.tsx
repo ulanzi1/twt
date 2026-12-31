@@ -9,7 +9,7 @@
 //   · assigned, ≥1 channel  → name + role + Call / WhatsApp deep-links.
 //   · assigned, no channel  → name + role + "contact being arranged" + the helpline CTA (AC3 defensive —
 //                             never a dead "your point of contact" with no action).
-//   · not_assigned          → the reassuring pre-verification copy (nothing to do).
+//   · not_assigned          → "not named yet, the name will appear here"; ⭐ Story 6.44 (DL9): nothing at all on a closed or completed request (`hideWhenUnassigned`).
 //   · offline / error       → the last cached read (read-only) with an offline note, else an error + CTA.
 //
 // The contact snapshot is deliberately member-facing controlled staff-contact data (that IS the feature),
@@ -39,6 +39,8 @@ export interface ShepherdContactCardProps {
   claimCaseId: string
   /** Injectable fetcher (tests pass a fake); defaults to the live member-claim client. */
   fetchShepherd?: (claimCaseId: string) => Promise<MemberShepherdResponse>
+  /** ⭐ Story 6.44 (DL9) — the request is closed or completed: when nobody was ever named, ⛔ card (⛔ promise of a name). Every other state stays. */
+  hideWhenUnassigned?: boolean
 }
 
 type LoadState =
@@ -54,7 +56,8 @@ function waLink(e164: string): string {
 export function ShepherdContactCard({
   claimCaseId,
   fetchShepherd,
-}: ShepherdContactCardProps): React.ReactElement {
+  hideWhenUnassigned = false,
+}: ShepherdContactCardProps): React.ReactElement | null {
   const t = useClaimT()
   const [state, setState] = useState<LoadState>({ phase: 'loading' })
 
@@ -106,6 +109,7 @@ export function ShepherdContactCard({
   const { data, offline } = state
 
   if (data.status === 'not_assigned') {
+    if (hideWhenUnassigned) return null
     return (
       <YStack borderWidth={1} borderColor="$borderColor" p="$4" gap="$2" testID="shepherd-card-not-assigned">
         <H4>{t('shepherd.title')}</H4>

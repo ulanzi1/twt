@@ -124,7 +124,7 @@ vi.mock('../../lib/filed-claim', () => ({
   clearCachedShepherd: vi.fn(),
   loadCachedShepherd: () => null,
 }))
-vi.mock('../../lib/use-death-certificate-status', () => ({ useDeathCertificateStatus: () => ({ notice: null, refetch: vi.fn() }) }))
+vi.mock('../../lib/use-death-certificate-status', () => ({ useDeathCertificateStatus: () => ({ phase: 'loading', freshRead: null, notice: null, refetch: vi.fn() }) }))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: mock.session, isLoading: false }) }))
 vi.mock('../../lib/announce', () => ({ announce: (text: string) => mock.announce(text) }))
 vi.mock('../../lib/with-timeout', async (importActual) => ({
@@ -155,6 +155,7 @@ const LAPSED = {
 const status = (over: Partial<MemberClaimStatusResponse> = {}): MemberClaimStatusResponse => ({
   claim_case_id: CLAIM,
   claim_state: 'denied',
+  request_step: null, // ⭐ Story 6.44 — the status line has its own file, `request-status-render.test.ts`
   can_initiate: true,
   appeal_via_helpline: false,
   appeal_status: null,
@@ -311,7 +312,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
 
 describe('AC4 — when the card renders (DL3, DL4)', () => {
   it('a live claim renders ⛔ card — the screen as before', async () => {
-    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'verification_in_progress', can_initiate: false }))
+    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'verification_in_progress', request_step: 'being_checked', can_initiate: false }))
     app()
     await waitFor(() => expect(client.getQueryState(memberClaimStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('success'))
     expect(card()).toBeNull()
@@ -357,7 +358,7 @@ describe('AC4 — when the card renders (DL3, DL4)', () => {
   })
 
   it('a journey CLOSED by another claim\'s appeal (RF4) renders a card holding ONLY its helpline CTA (`-592` item 3)', async () => {
-    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'closed', can_initiate: false, appeal_status: 'closed', current_stage: '1' }))
+    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'closed', request_step: 'closed', can_initiate: false, appeal_status: 'closed', current_stage: '1' }))
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
@@ -375,7 +376,7 @@ describe('AC4 — when the card renders (DL3, DL4)', () => {
   })
 
   it('a claim closed for no response renders a card with ⛔ ask — its CTA only', async () => {
-    mock.getClaimStatus.mockResolvedValue(status({ can_initiate: false, closed_no_response: true }))
+    mock.getClaimStatus.mockResolvedValue(status({ request_step: 'closed', can_initiate: false, closed_no_response: true }))
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()

@@ -1,0 +1,274 @@
+---
+baseline_commit: 976855e96
+---
+# Story 6.44: A Family Sees Where Its Request Stands, in the Word "Request for Support" `[SURFACE]`
+
+Status: ready-for-dev
+
+<!-- v1.1 - 2026-12-31, validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
+on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run. DL1-DL14 and the words are PROPOSED.
+
+Three files belong together: this story; the words, `_bmad-output/planning-artifacts/6-44-words-for-bigdev-2026-12-31.md` ("the words file"); the Panel note,
+`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-44-the-word-the-refusal-lines-and-the-closed-collection.md`.
+
+NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
+  - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's) => next free `-768`.
+  - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cy`.
+
+Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
+Line numbers into code rot too: re-locate by function name. -->
+
+## Story
+
+As **a family that asked for support**,
+I want **to see in the app which step my request is at and whether a document is missing**,
+so that **I know where I stand, also when it is approved, without having to call.**
+
+**In short.** Two things. **(1)** The page a family opens for its request gets one line on top: *Step 3 of 5: Approved*, and the sentence the Panel ruled for it. **(2)** Everywhere a family reads or hears *"claim"* / *"दावा"*, it reads *"request for support"* / *"सहायता का अनुरोध"*, or *"request"*; long texts among them become shorter.
+
+**Done when:** a family that filed in the app sees a true line at every step, from filing to completed; and a check in CI fails when a family's text says "claim" and nobody gave a reason.
+
+⛔ **Not changed:** who decides anything, any claim state or event, who can open the page, any push or text message on a change of step, and what a refused family reads but for the words.
+
+## The rulings (quote them, do not paraphrase)
+
+| Source | Words as put | Status |
+|---|---|---|
+| ⭐ `2026-12-16-596` item 2 (Q2 C) | *"A five-step line for every family, filing to completed (below), plus a 'Document needed' status when a document is missing."* The seven lines are in the words file, Part 0 | Trustee-ratified |
+| `-596` item 2 | *Document needed* is *"shown instead of step 1 or 2 while the death certificate is missing, or a replacement was asked for, and the family can upload now"*, *"followed by the notice the app already shows"* | Trustee-ratified |
+| `-596` item 2 | ⛔ shown: *"a date or countdown; who is checking; how many have voted; how much has been collected or what the target is; the reason a request was closed. Every internal reason a request waits … reads as step 2 and is never named."* | Trustee-ratified |
+| `-596` item 2 | *"A request that was not approved keeps the screen it has today (the reason, and the way to ask for a review) — unchanged."* | Trustee-ratified |
+| ⭐ `-596` item 3 (Q3 B) | *"'Request for support' / 'सहायता का अनुरोध' (as drafted above)."* | Trustee-ratified |
+| `-596` item 4 | Leave to change the word, *"the word only"*, in `-536` item 1's sentence. The swap everywhere else is *"the session's reading, for the record — ⛔ a new ruling"* | Trustee-ratified for that sentence only ⇒ **PQ1** |
+| `-596` item 5, item 7 | The server works out the step; the app never sees a state name. It shows *"⛔ only to the people who can already open the claim screen"* | the session's reading; `-593` item 1 |
+| `2026-12-31-767` Q2 A (on 6.46's branch) | After the code the helpline reads *"The lines of the app"* for a won review (`appeal.reversed`) and an open collection. Cost accepted: *"The first line still says "claim"; it changes together with the app's other lines."* ⇒ in `appeal.reversed` only the word changes. ⛔ Covered: the time after the close (PQ3) | Trustee-ratified |
+| `2026-12-31-755` item 3 | This story also shortens these texts and takes them off the list of long texts | author-commit |
+
+## Policy meaning (AI-10-1)
+
+No predicate that gates a member's or a family's access to a benefit is introduced or changed. In the family's words: *"The app tells me which of five steps my request is at, and when it needs a document from me. It gives no date and does not say why I wait."* ⛔ Checked against the Niyamavali: there is no benefit condition to check.
+
+**A matching pattern is added** (the check for the word, DL12): AI-11a-4 asks for two tests, one that it catches what it must and one that it lets through what it must. Task 5.3 names both.
+
+## What is true today (read on `976855e96`; ⛔ run)
+
+- **F1** The page is `apps/mobile/app/(claim)/shepherd.tsx`, opened from Home. It has the contact card, the certificate notice and the appeal card. **An approved family sees nothing that says so.** Only a phone on which the family filed in the app has the way in (`getFiledClaimCaseId`).
+- **F2** ⭐ **The state alone does ⛔ say which line is true.** The claim stays `approved` from the cycle commit on, for ever: no production code emits `claim.settled` (row `7-15`, backlog). The collection has its own states (`pools.current_state`: `spawned → live → closed → settled`).
+  So `approved` can mean: not opened yet, open, closed and being checked, or checked. The proposal of 16 December mapped `approved` to *Collection open* and `settled` to *Completed*; built that way, a family would read *"is open"* for ever.
+- **F3** ⭐ **No ruled line fits the time after the close** (day 15) until every payment is checked ⇒ **PQ3**. How long that takes is not known: nothing is live. Story 6.46 found the same for the phone and left it to this story (its DL5); `-767` names it as not covered.
+- **F4** `pool.settled` means that every entered payment is confirmed or rejected against a statement (`2026-09-04-192` cl. 1: ⛔ "paid out"; the Trust pays nobody). Row 7-15 will emit `claim.settled` at that same moment. So a `settled` pool is the *Completed* of `-596`, but for one case: ⭐ **a pool also settles when ⛔ payment was confirmed** (nobody entered a number, or all were rejected: `readPoolSettlement` asks only that nothing is open). *"The support has been paid"* is then untrue.
+- **F5** ⭐ After a won review the app goes on saying *"Good news … is being taken forward again"*, also once the request is approved (`deriveAppealView.showReversed` rules out only `denied` and `closed`).
+- **F6** ⭐ **The page would contradict itself.** A family that has just filed has no contact person yet, and the card says *"There's nothing you need to do."* (`shepherd.not_assigned`), under *"We need a document from you to go on."* The words file drops that sentence. ⭐ Its other half, *"once we begin verifying"*, contradicts step 2: `claim-shepherd-assign` is a job that runs AFTER the claim enters `verification_in_progress`, and fails when no District Admin can be reached. A claim closed before the checking never gets a contact person at all.
+- **F7** A closed request already shows *"This claim has been closed. Please call the helpline."* through the certificate notice (`closed.body`). With the ruled *Closed* line it would say it twice.
+- **F8** A request closed because the corrected bank details never came is `denied` with a closure row (`closed_no_response`). Its page shows a helpline button and ⛔ a word.
+- **F9** ⭐ **A request can stay `approved` although the member was found alive** (6.46 F11: `recordFraudFinding` closes only a closable claim; row `6-22g`). `NO_LATER_ALIVE_FINDING` (`packages/domain/src/pool/public-read.ts`) is the rule that fits every state.
+- **F10** The word: 65 texts in `claim.json`, 11 in `common.json`, 2 in `helpdesk.json`, 1 in `field_worker_app.json`. 4 of the 79 are ⛔ a family's or belong to a versioned consent and stay (words file, Part 6). Two texts change without saying "claim": the page's title, and *"Your request has been sent"* after a nominee correction, because "your request" now means another thing.
+- **F11** Some of these words stand in a second place: 12 registered SMS texts (templates 1 to 12) and 4 WhatsApp bodies in `apps/jobs`, the DLT sheet, the stored consent text in `apps/api`, the versioned agreement in `packages/domain`, and six English lines on the helpline page. **The DLT sheet is NOT STARTED**, so no registration is lost.
+- **F12** ⭐ **The vocabulary register cannot hold this word.** `checkVocabulary` matches whole raw lines with `\b…\b`. In JavaScript `\b` knows ASCII letters only: `/\bदावा\b/` never matches (tried), so the Hindi half would be green for ever. And it reads the `$comment` lines, 8 of which say "claim".
+
+## Which line stands when (the one definition; AC1 to AC6)
+
+On the server, first row that applies. "Pool" is the claim's collection.
+
+| Request | `request_step` | The family reads |
+|---|---|---|
+| `closed`; or `denied` with `closed_no_response` | `closed` | the *Closed* line, no step number |
+| `denied`, `appeal_stage_1/2/3` | `null` | the page of today |
+| `intake_pending`, `intake_converged`, `documents_pending` | `received` | Step 1 of 5 |
+| `verification_in_progress`, `verifier_review`, `verifier_approved`, `state_trustee_freeze`, `reversed` | `being_checked` | Step 2 of 5 |
+| ⭐ any state below, the member found alive (F9) | `null` | no line |
+| `state_trustee_approved`; or `approved` with ⛔ pool or a `spawned` one | `approved` | Step 3 of 5 |
+| `approved`, pool `live` | `collection_open` | Step 4 of 5 |
+| `approved`, pool `closed` | `null`; with PQ3 A `collection_closed` | no line; with PQ3 A *Step 4 of 5: Collection closed* |
+| `approved` with a `settled` pool, or the claim `settled`; at least one confirmed payment | `completed` | Step 5 of 5 |
+| ⭐ the same, ⛔ payment confirmed (F4) | `null` | no line |
+
+On the phone, on top of that: step 1 or 2, and the certificate notice the page already has says `missing` or `replacement_requested` with `uploadAllowed` ⇒ *"We need a document from you to go on."* **instead of** the step, and the notice with its button right under it.
+
+The database does ⛔ prevent two pools for one claim: `live` wins, then `closed`, then `settled`, then `spawned` (⛔ "Completed" while another one is still being checked). With two settled pools, a confirmed payment in either is enough.
+
+## Build decisions: PROPOSED (BigDev to approve at Task 0; all are the author's)
+
+| # | Decision | Why, and what it costs |
+|---|---|---|
+| DL1 | **The line and the words land together,** as separate commits | One reading for you, one for counsel. Cost: a large change to review; a doubt about one word holds the line too |
+| DL2 | **The step comes with the answer the page already asks for** (`GET …/member/claims/:id/appeal`), as a new field `request_step`, ⛔ a route of its own | The good news and the step come from one read, so they cannot contradict each other, and the page makes no fourth request. Cost: that route's name says "appeal", and its answer still carries `claim_state`, as today |
+| DL3 | **The table above,** worked out by one pure function over all 16 states | F2. Cost: one more read (the pool, and found alive) when the request is approved |
+| DL4 | **"Completed" does ⛔ wait for row 7-15:** it reads the settled pool, and needs at least one confirmed payment | F4. Cost: a family that got no confirmed payment at all sees no step at the end, and will call |
+| DL5 | **After the close: no line until the Panel answers PQ3** | No ruled line is true. Cost: until then the step disappears after "Collection open". Nothing is live |
+| DL6 | **"Document needed" is put together on the phone,** from the notice the page has | After an upload the phone already knows it is on its way and hides the button; the server does not know yet, and would ask again. Cost: the rule for one line lives on the phone |
+| DL7 | **When the last reading failed, the line goes** (as the certificate notice does), and steps 1 and 2 wait until the certificate was read | An old *"We are checking"* could stand over a refusal; *"You do not need to do anything"* could stand over a missing document. Cost: offline a family sees no step |
+| DL8 | **"Good news" stands only at step 2** | F5. From *Approved* on the step says more. Cost: the word "review" is gone from the page then; the appeal card stays, with its helpline button only |
+| DL9 | **A closed request says so once:** the ruled line and one helpline button. The certificate notice's sentence is left out there. A closure for no response shows the same line. ⭐ On a closed or completed request the contact card is left out when nobody was ever named | F6, F7, F8. Cost: that family learns the reason only by calling, as the ruled line says |
+| DL10 | **Found alive: no step from "Approved" on** | F9. Cost: a page without a line for a living member, until row 6-22g settles the request |
+| DL11 | **The word changes also in the member's own pages** (nominees, leaving, helpdesk), in the field worker's twin of one of them, and in what staff READ ALOUD or tell a caller: from `claim.json`, the five certificate lines and `helpline.intake.refused.tellCaller`. ⛔ Other staff words | A member reads those before a death, the family after it. Cost: staff pages say "claim" while staff say "request" on the phone. The Hindi scripts for the calls about fraud (`nominee-finding/i18n-en.ts`, approved word for word) keep "दावा" ⇒ question 3 |
+| DL12 | **A check of its own in the wording gate** (`i18n:check-parity`), with a list of exceptions and their reasons, ⛔ an entry in `microcopy.yaml` as roster Row 69 (c) says | F12. It also runs on a push that changes only texts. Cost: Row 69 (c) needs a dated line. The rule for people goes into the tone guide |
+| DL13 | **The contact agreement gets a version 3;** versions 1 and 2 stay. The data consent's stored text changes with the app's | A saved agreement must always show the words that were agreed to. Cost: counsel reads one more version |
+| DL14 | **The build waits for ⛔ answer of the Panel or counsel.** Unanswered at landing: those texts keep "claim", listed as exceptions, and move to a new row `6-44a` | As 2.8 did (its DL4). `-536`'s sentence gets the new word anyway: its leave is given. Cost: two words in the app until then |
+
+**The words, PROPOSED:** the words file, Parts 0 (labels), 1 and 2.
+
+## Questions for the Panel (one note, WRITTEN, ⛔ sent; none blocks the build)
+
+- **PQ1** Eight messages the Panel approved or chose also say "claim". **A**: the word in all eight. **B**: only in the app and on the phone. **C**: none. ⭐ Among them `refile.held_title` and `refile.held_body` (`-637` Q3 (b) A, *"with the English and Hindi lines as put"*) and `closed.body` (quoted in the option of `-318` Q3 A); `closed.title` and `helpline.certificate.line.closed` go with it.
+- **PQ2** The five lines about a refusal. **A**: the new word, and shorter. **B**: only the word.
+- **PQ3** The time after the collection closes. **A**: a new line, step 4. **B**: no line. **C**: other words.
+
+## Acceptance Criteria
+
+**The line**
+
+1. **Every state has its answer.** `request_step` is the table's for all 16 states; a 17th state does ⛔ compile until it has one, and a test over `CLAIM_LIFECYCLE_STATES` fails too.
+2. **The ruled words.** Each step shows its sentence byte for byte in English and Hindi, under *"Step 3 of 5: Approved"* / *"5 में से चरण 3: स्वीकृत"*. The step is text, ⛔ colour or a picture alone. Latin digits in both languages.
+3. **Document needed.** At step 1 or 2 with a certificate missing or turned back and an upload allowed, the family reads the headline ⛔ the step, and the existing notice and button directly below. After the upload the step is back at once, also before the server has read the file. At any other step it never shows.
+4. **Never an untrue line.** *"The next step is to open its collection"* is ⛔ shown once the pool is `live`; *"is open"* ⛔ once it is `closed`; *"has been paid"* ⛔ before it is `settled`, and ⛔ when no payment was confirmed; none of these three once the member was found alive; *"Good news"* only at step 2; the contact card never says that the checking has yet to begin; and ⛔ line at all when the last reading failed.
+5. **A refused family's page stays as it is:** no line, the same cards in the same order. Only words differ.
+6. **A closed request says it once,** with one helpline button, for all closures (F7, F8), and ⛔ promise of a contact person when nobody was named.
+7. **Nothing more gets out.** The answer carries the step and ⛔ why a request waits: a correction, a review by nine trustees, an open doubt, a check of the death and an ordinary wait give the same step, and, for claims in the same `claim_state`, the same whole answer but for `claim_case_id`. The line shows to ⛔ more people than today: another member's claim answers 404 as before.
+8. **It is up to date:** read again when the page gets the focus and when the app comes back to the front.
+9. **Usable.** With TalkBack the step and its sentence are read in order, before the certificate notice; at font size 2.0 nothing is cut, in Hindi and English.
+
+**The word**
+
+10. **No text of a family says "claim" / "दावा"** in a member-facing namespace, but for the listed exceptions, each with a reason.
+11. **Only approved words are built,** letter for letter, in both languages: Parts 0 to 2 as BigDev approved them, Parts 3 to 5 as the Panel ruled them.
+12. **Short.** Every changed text has at most 30 English words, but `appeal.refused_lapsed_within_90` and any text an open question holds; their lines in `long-texts.json` say why, and the other lines of this story leave that list.
+13. **What stands in two places changes in both:** the registered SMS texts, the DLT sheet with its MSG91 column, the WhatsApp bodies, the stored consent, the agreement. An agreement saved under version 1 or 2 still resolves to its own words and still allows, or does ⛔ allow, WhatsApp as before.
+14. **The check bites both ways** (AI-11a-4): it fails for "claim", "Claims", "claimant", "दावा", "दावे", "दावों", "दावेदार" in a member-facing text without an exception, and for an exception that is empty, gone or no longer needed; it passes "reclaim", "दावत", "पैदावार", a `$comment` and a staff namespace.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 — Before any code** (all ACs)
+  - [ ] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*). ⭐ Has 6.46 landed? Then its keys, its pool read and its found-alive read exist: use them, ⛔ a second copy. Its note is RULED (`-767`), so it may land first.
+  - [ ] 0.2 Put DL1–DL14 with their costs and the words file to BigDev, who reads all of its Hindi. Ask the questions at the end of this story.
+  - [ ] 0.3 BigDev sends the Panel note; run its E4 again on the sending tip first.
+  - [ ] 0.4 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code. It names the earlier author-commits whose words change (`-249`, `-292`, `-367`, `-410`, `-425`, `-474`, `-635`, `-755`; grep each text once more).
+  - [ ] 0.5 Write the counsel question (the five lines, *Closed*, *Document needed*, the word, the two consents) from the APPROVED words; ⛔ from the proposal. It holds go-live, ⛔ the merge.
+- [ ] **Task 1 — The step on the server** (AC1, AC4, AC7)
+  - [ ] 1.1 `packages/domain/src/claim/request-step.ts`: `REQUEST_STEPS`; the pure `requestStep({ claimState, poolState, hasConfirmedPayment, foundAlive, closedNoResponse })`, its states in a `Record<ClaimLifecycleState, …>` or a `switch` that ends in `never`; `readRequestStep(db, pariwarId, claimRow, closedNoResponse, now)`.
+  - [ ] 1.2 The pool and the found-alive rule are read only for `state_trustee_approved`, `approved` and `settled`. Read `pools` by `claim_case_id` AND `pariwar_id`, all rows, and pick by the order under the table. `NO_LATER_ALIVE_FINDING` names the bare `"claims"`: select from `claims` UNALIASED. ⭐ The confirmed payment: `CONFIRMED_CONTRIBUTION_COUNT(now)` (`pool/public-read.ts`; it takes reversals off and names the bare `"pools"`), asked only for a `settled` pool, ⛔ a count of your own. Import both from `../pool/public-read.js`: that file reaches ⛔ `claim/index.ts`, so ⛔ cycle (traced).
+  - [ ] 1.3 Tests, pure: every row; all 16 states × each pool state and none × a confirmed payment or not × found alive or not. Live database: a `spawned`, `live`, `closed`, `settled` pool; a settled one with ⛔ payment, with only a rejected one, and with one confirmed and then reversed; no pool; two pools in each pair; a finding on the claim, on another claim of the member, and one OLDER than the claim (⇒ the ordinary step).
+- [ ] **Task 2 — The answer** (AC1, AC7)
+  - [ ] 2.1 `request_step: RequestStep.nullable()` in `MemberAppealStatusResponse` (`packages/contracts/src/claims/appeal.ts`), required. A lockstep test pins the enum to the domain's tuple. Regenerate `openapi/v1.yaml`.
+  - [ ] 2.2 `getMemberStatus` (`claims.appeal.handlers.ts`) reads it in the SAME transaction, after the ownership check.
+  - [ ] 2.3 Every fixture of that response gets the field; the contracts tests are ⛔ typechecked, so grep `being_reviewed_again`.
+  - [ ] 2.4 Over HTTP: the step at filing, in review, after the vote, after the commit, with the pool opened, closed and settled; a won review; both closures; ⭐ three claims in the SAME `claim_state`, one that waits for a correction, one with an open doubt and one that simply waits: the whole answer is equal but for `claim_case_id`; 404 for another member's claim.
+- [ ] **Task 3 — The page** (AC2 to AC6, AC8, AC9)
+  - [ ] 3.1 `apps/mobile/lib/request-status.ts`, pure: from the answer, whether its last read succeeded, and the certificate hook's state ⇒ `{ kind: 'none' } | { kind: 'document_needed' } | { kind: 'step', step, … } | { kind: 'closed' }`. "The certificate was read" is `freshRead != null` (`undefined` counts as unread), ⛔ `phase === 'ready'`: the phase goes back to `loading` on every focus and the line would blink.
+  - [ ] 3.2 `components/claim/RequestStatusLine.tsx`: `useMemberAppealStatusQuery` (the same key, so one request), the step as a heading, the sentence under it. The keys come from a `Record<RequestStep, …>`.
+  - [ ] 3.3 `shepherd.tsx`, from top to bottom: title, the line, the certificate notice, the contact card, the appeal card. The notice moves up so that it follows the headline; for a refused claim it renders nothing, so AC5 holds.
+  - [ ] 3.4 `closed`: the line and `<CallHelplineCTA label={t('closed.call')}>`; ⛔ the certificate notice while the line shows (if the step could not be read, the notice stays as today); ⛔ the button when the appeal card is there, which has its own. ⭐ `ShepherdContactCard` gets `hideWhenUnassigned`, set when the line shows `closed` or `completed`: with `not_assigned` it then renders nothing. Every other state of the card stays.
+  - [ ] 3.5 `deriveAppealView`: `showReversed` only when `request_step === 'being_checked'`. The write after an ask (`setQueryData`) spreads the old answer: `null` stays `null`, which is right.
+  - [ ] 3.6 Tests with the real `t()` in both languages, in the pattern of `appeal-status-section-render.test.ts`: every step; step 2 and a closed request with nobody named, and with somebody; document needed before and after the upload marker; a failed re-read takes the line off and ⛔ the appeal card; each closure; a won review at step 2 and at step 3; a refused family's page compared with today's order. ⚠ Two files mock `use-death-certificate-status` with `{ notice: null, refetch }` and ⛔ `freshRead` (`appeal-status-section-render`, `appeal-family-section-render`): in the new tests the mock must carry `freshRead` as `null` and as a read, or DL7's rule is never tried.
+  - [ ] 3.7 The new files into `scope.code_globs` of `microcopy.yaml`.
+- [ ] **Task 4 — The words** (AC2, AC10 to AC13)
+  - [ ] 4.1 Both locale files, from the words file. ⛔ No own improvements. `status_line.approved` and `status_line.collection_open` may exist already (6.46).
+  - [ ] 4.2 A test beside `helpline-refusal-copy.test.ts` that reads the seven lines out of `-596` itself, ⛔ typed a second time; and one that the three `reason_*` lines are still the first sentence of their parents (it exists: it must stay green). ⭐ The new test reads `.decision-log.md`, so it must also run on a change of texts only: add it to the `pii-scrape` job's vitest line in `.github/workflows/ci.yml`, and to its check in `scripts/ci-wiring/ci-wiring.test.ts`. That line holds `statement-refusal-copy` only: add `helpline-refusal-copy` too, which was forgotten.
+  - [ ] 4.3 The places that repeat the words (F11): `claim-correction-sms-templates.ts`, `suspicion-notice-sms-templates.ts` (`registeredText`), `claim-contact-wa-templates.ts`, templates 1 to 12 of `dlt-template-requests-6-19.md` (text and MSG91 column; its shape shares change: run the real `checkDltTemplateShape`), `dpdpa-consent-copy.ts` (⛔ its three retired texts), the six lines of `helpline-claims/i18n-en.ts` (a to f of the words file; ⛔ the operator's own five `helpline.intake.refused.*` reasons). The sheet's section *The cost per message* counts characters and parts for templates 1 to 12: count again. Known: the closure notice in Hindi goes from 4 parts to 3; the English appeal date (12) with the longest names from 1 to 2.
+  - [ ] 4.4 `claim-contact-agreement-copy.ts`: add `2026-12-31.v3-pending-story-0.13` (`namesWhatsapp: true`; `hiReviewed: false`, unless BigDev says at Task 0 that the reading closes roster Row 36 (a): then `true`, and the `$comment.contact_agreement` marker goes in the same commit). ⛔ Touch v1 or v2.
+  - [ ] 4.5 The tests that pin old words (list in Dev Notes): replace the words, ⛔ loosen the test. The `$comment` lines that name a decision for a text gain the new id.
+  - [ ] 4.6 `long-texts.json`: lines leave with their texts (AC12).
+- [ ] **Task 5 — The check** (AC10, AC14)
+  - [ ] 5.1 `checkFamilyWord({ en, hi, classification, exceptions })` in `packages/i18n/scripts/lib.ts`, beside `checkLength` and shaped like it. English `/\bclaim/i`; Hindi `/(?<![\p{L}\p{M}])दाव(ा|े|ों)/u` (⛔ `\b`, F12; without the part in front, "पैदावार" is caught). Keys starting with `$` and admin-facing namespaces are ⛔ read.
+  - [ ] 5.2 `packages/i18n/claim-word-exceptions.json`: Part 6 of the words file, and what the Panel has not answered. Run it from `check-parity.ts`, printed with the others before the exit; add the file to that task's `inputs` in `turbo.json`, or a cached pass hides a change.
+  - [ ] 5.3 Tests in both directions (AC14), and one over the real files.
+  - [ ] 5.4 The rule for people: one bullet in `docs/tone-guide.md` §1, and the "Automated floor" row of §5.
+- [ ] **Task 6 — When the Panel answers**
+  - [ ] 6.1 Record each ruling first, alone. PQ1 and PQ2: words only; what the Panel keeps becomes an exception with its reason, and the texts that go with it too. PQ3 A: `collection_closed` joins the tuple between `collection_open` and `completed`, shown as step 4 of 5, with its two keys.
+  - [ ] 6.2 Unanswered at landing: row `6-44a` (DL14).
+- [ ] **Task 7 — Records**
+  - [ ] 7.1 Roster, dated lines only: Row 69 (c), with DL12's departure; (a) and (b) as they stand; Row 82 (d); Row 36 (the agreement has a v3); Rows 20 and 21 (the Hindi of the reminders changed and was read by BigDev on …).
+  - [ ] 7.2 `deferred-work.md`: `14.1-P-2` closed by name; 6.46's item on the time after the close; the call scripts that keep "दावा" (question 3).
+  - [ ] 7.3 `docs/disaster-window/README.md`: its two sentences that say a family is told nothing new. One row in the ad-hoc table of `docs/tone-review-checklist.md`.
+- [ ] **Task 8 — Proof.** ⛔ On the Mac: every test runs on the server `twt-test`.
+  - [ ] 8.1 Turn each guard off once and see its test fail, at least: the pool read, the pool order, the confirmed payment, found alive, the failed-read rule, the certificate marker, the good-news rule, each half of the word check. Say "proven red" only for those actually broken.
+  - [ ] 8.2 Emulator, Hindi and English, font 1.0 and 2.0: each step, document needed before and after an upload, closed, refused, a won review; step 2 with nobody named; the changed button and header title; the nominee pages. TalkBack does ⛔ hold the landing (`-568`).
+  - [ ] 8.3 `turbo` lint and typecheck, `pnpm microcopy:test`, the wording gate, the OpenAPI determinism check; then a green CI run on the pull request.
+
+## Dev Notes
+
+### Do not
+- add a table, a migration, a flag, a permission key, a push or a text message on a change of step (⛔ asked of the Panel);
+- show a date, a count, an amount, a reason for waiting, or who is checking;
+- read *Document needed* from the state `documents_pending`: it means the document has ARRIVED (`-596` item 5);
+- emit `claim.settled`, or read it as the only sign of completion;
+- translate a second time what the words file has, or swap the word in `$comment`s, keys, code, API error codes, staff pages or the rulebook seed.
+
+### Traps
+1. **Two readings, one page.** The step and the certificate come from two requests. Until the certificate was read, steps 1 and 2 show nothing (DL7); the other steps do ⛔ wait for it.
+2. TanStack keeps the old data after a failed re-read and sets `status: 'error'`. The appeal card shows it on purpose; the line must ⛔ (`isSuccess`, ⛔ `data !== undefined`). Until the query's one retry has failed too, the status still reads `success`: that is accepted.
+3. `useMemberAppealStatusQuery` will have two users on the page. Both re-read on focus with `cancelRefetch: false`, so one request goes out; keep it so, and pin it with a call count.
+4. A request can go BACK from step 3 to 2 (`claim.nominee_disqualified` and its two siblings) and from 2 to refused. ⛔ "Never goes back" logic, ⛔ a remembered highest step.
+5. A request approved by the vote and then sent to the nine trustees keeps `state_trustee_approved` and reads *Approved*. That is the ruled reading (⛔ named); 6.42's text counts it the same way.
+6. `appeal.refused_within_wait` has the Panel's leave for the word, ⛔ for being shorter (PQ2).
+7. A label that is a sentence in Hindi: a Tamagui button cuts its text to one line on Android. `shepherd.entry` is longer now: `height="auto"`, `noTextWrap` and its own `<Text>`, as `AppealStatusCard` does. The header title `screenBar.claim` too: look at it at 2.0.
+8. The SMS words must equal the sheet, the registry and `t()` byte for byte; the lockstep tests say so in three files. `{helpline}` is ⛔ the last word of the new closure text, on purpose.
+9. "Request" / "अनुरोध" has older meanings: a helpdesk question, a correction, a review of a member's standing. Those texts stay as they are, but for the one the words file names (text 77).
+10. A comment holding two asterisks followed by a slash closes a block comment. The microcopy gate reads comments and test ids of the files in its scope.
+
+### Files
+
+| Change | Files |
+|---|---|
+| New | `packages/domain/src/claim/request-step.ts` · `apps/mobile/lib/request-status.ts` · `apps/mobile/components/claim/RequestStatusLine.tsx` · `packages/i18n/claim-word-exceptions.json` · tests |
+| Changed, code | `packages/domain/src/claim/index.ts` · `packages/contracts/src/claims/appeal.ts` · `openapi/v1.yaml` · `apps/api/src/modules/claims/claims.appeal.handlers.ts` · `apps/mobile/app/(claim)/shepherd.tsx` · `apps/mobile/lib/appeal-status.ts` · `apps/mobile/components/claim/{ClaimPointOfContactEntry,ShepherdContactCard}.tsx` · `.github/workflows/ci.yml` · `scripts/ci-wiring/ci-wiring.test.ts` · `packages/i18n/scripts/{lib,check-parity}.ts` · `turbo.json` · `microcopy.yaml` |
+| Changed, words | `packages/i18n/locales/{en,hi}/{claim,common,helpdesk,field_worker_app}.json` · `packages/i18n/long-texts.json` · the places of Task 4.3 and 4.4 |
+
+**Tests that hold old words** (searched for the Hindi word and the commonest English phrases; run the suites for the rest): `apps/mobile/tests/unit/{appeal-status-section-render,claim-contact,claim-member-name,closed-copy-resolves,joining-wait-family-copy-resolves,panel-473-family-copy-resolves,refile-copy-resolves,top-bar-titles-render}.test.ts` · `apps/jobs/tests/{claim-correction-sms-templates,suspicion-notice-sms-templates,claim-contact-ladder-whatsapp,claim-correction-reminders-live,claim-certificate-reminders-live,claim-suspicion-notices-live}.test.ts` · `apps/api/tests/unit/{dpdpa-consent-copy,claim-contact-copy}.test.ts` · `apps/api/tests/integration/claims/{claim-contact,dpdpa-consent}.spec.ts` · `apps/admin/tests/{helpline-claim-contact,helpline-bank-details,helpline-claim-page}.test.tsx` · `packages/channels/tests/{dlt-variables,sms-preflight,providers}.test.ts`.
+⛔ To change: `claim-answer-sms-templates`, `claim-suspicion-staff-emails-live`, `staff-email-client`, `nominee-finding`, `medical-disclose`, `questionnaires.test.ts` (the neighbours' note).
+
+**What the changed files do today, and must go on doing**
+- `claims.appeal.handlers.ts` `getMemberStatus`: one scope transaction; the ownership check is FIRST (404, no oracle); who may ask is the write's own guard. Add one read, ⛔ touch the rest.
+- `shepherd.tsx`: `KeyboardAvoidingView` counts from the measured top of the screen, the scroll view keeps taps while the keyboard is up (6.43's text box), `openingRef` lets one press open one upload page. Moving the notice must leave all three alone.
+- `appeal-status.ts`: a refusal's first line, the review line of a won review still being looked at (`being_reviewed_again`), a claim refused AGAIN after a won review (⛔ "Good news"), closures without an offer to appeal. Only `showReversed` narrows.
+- `use-death-certificate-status.ts`, `death-certificate-view.ts`: the upload marker, 24 hours, the server wins when it has moved on. Read them; ⛔ change them.
+
+**Shared files (open branches, read 2026-12-31):** ⭐ **6.46** (its note RULED, `-767`; ⛔ built) adds two of the same keys and needs the same pool and found-alive reads; it also reads `appeal.reversed` on the phone. Best order: 6.46 first; either works. If this story lands first, add a dated line to 6.46's story: its DL5 is answered by PQ3. **7.25** (in review) changes the home page and `top-bar-titles-render.test.ts`. **13.9a** changes `common.json` and `field_worker_app.json`; **5.15** changes `common.json`. After every rebase run the new check: a text another story added may say "claim". Every open branch changes the records.
+
+No library is added or upgraded, so no version research was needed. There is no `project-context.md` in this repository.
+
+### Go-live items for BigDev
+
+| # | What | Suggested |
+|---|---|---|
+| 1 | Counsel has read the lines and the word, both languages; BigDev has read the Hindi | Row 69 (a), (b): they exist |
+| 2 | The Panel's answers to PQ1 to PQ3 | Row 69, a dated line, ⛔ a new row |
+| 3 | The DLT sheet is sent only with the new words of templates 1 to 12 | A line on the sheet itself |
+
+### Previous work to read first
+`6-40…`: how the appeal card came onto this page, and its findings on stale readings. `6-43…`: the page's keyboard and focus traps. `2-8…`: how the length check was built and tested both ways, and that "Hindi is fine" was asked for with all texts in view. `6-46…` (in its worktree): the same table for the phone.
+The commonest finding in those reviews: a guard copied without its test, and a comment or reason that says something untrue.
+
+### Project Structure Notes
+The rule and its read live in `packages/domain/src/claim/`; the phone's part is pure logic in `apps/mobile/lib/` with a thin component; words in `packages/i18n/locales`. One departure from a record: DL12 against roster Row 69 (c).
+
+### References
+- `.decision-log.md`: `-596`, `-593`, `-592`, `-714`, `-755`, `-536`, `-656`, `-698`, `-728`, `-192`, `-652`, `-625`, `-637`, `-318`, `-767`
+- `_bmad-output/planning-artifacts/epics.md` § Story 6.44; `proposal-2026-12-16-family-claim-status-tracker.md` (⚠ its map predates F2); roster Rows 36, 69, 82
+- Code: named in F1 to F12
+
+## Questions for BigDev (answered at Task 0)
+
+1. DL1 to DL14, and the words file.
+2. **The contact agreement, version 3:** does your reading of its Hindi count as the human review of roster Row 36 (a)?
+3. **The call scripts about fraud** keep "दावा". They were approved word for word on 25 and 26 December. Should they say "अनुरोध" too? Suggested: yes, in a row of their own, because each sentence is read to a person at a hard moment and needs its own reading.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- 2026-12-31 (create-story): Ultimate context engine analysis completed - comprehensive developer guide created. Written from the code and the rulings; nothing was run.
+
+### File List
+
+## Change Log
+
+| Date | Version | What |
+|---|---|---|
+| 2026-12-31 | 1.1 | Validated. PQ1 has eight messages: two texts ratified by `-637` and one quoted in `-318` stood in BigDev's list. "Completed" needs a confirmed payment (F4, DL4). The contact card no longer contradicts step 2 or a closed request (F6, DL9). A sixth helpline line. `-767` taken in. The test of equal answers made possible; the certificate mock; the new test runs on a change of texts only; two texts whose "request" was ambiguous; the Hindi pattern; costs, test files and open branches completed |
+| 2026-12-31 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL14 and the words proposed; PQ1 to PQ3 are the Panel's, in one note, ⛔ sent; none blocks the build |

@@ -3169,6 +3169,23 @@ So that the Trust does not ask the dead for money.
 
 **And** the story first settles what a wrongly reported member misses: they still owe the contribution. If they would lose a notice they are owed, that question is the Trustee Panel's.
 
+### Story 5.19: An Old Phone Does Not Keep a Member Counted as Reached `[CORRECTIVE]`
+
+> Added 2026-12-31 by BigDev (`2026-12-31-772` item 1; row 5-19, from the code review of Story 5.15). Wanted before go-live (roster Row 84). Backlog: no story file yet.
+> An address stays active until another one of the same platform is registered for the member, or Google refuses it, and an active one is never purged. Google accepts a message for it, so WhatsApp and SMS do not follow.
+
+As a member who has moved to a new phone,
+I want the Trust not to count my old one as reaching me,
+So that its messages still get to me by WhatsApp or SMS.
+
+**Acceptance Criteria:**
+
+**Given** a member whose registered Android phone is left signed in and not opened
+**When** they now use an iPhone, or an Android that registers nothing
+**Then** a message to them is not counted as delivered by the old phone, and WhatsApp and SMS are used as if they had no app
+
+**And** the story first settles how the server knows that an address no longer reaches the member.
+
 ---
 
 ## Epic 6: Claim Filing, Peer Verification, Ground Inspection & Internal Appeal

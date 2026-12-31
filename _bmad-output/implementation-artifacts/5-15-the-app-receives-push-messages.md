@@ -6,7 +6,7 @@ baseline_commit: d897cebbf
 
 Status: review
 
-**Decided:** DL1 to DL9 and the words W1 to W10 (BigDev, `2026-12-31-749`), all as proposed. **Still needed from BigDev:** the two files from Google (Task 0.2). Tasks 1, 2, 4, 5 and 6 can be written without them; ⛔ Task 7 cannot. No question for the Trustee Panel (see "Why no Panel question").
+**Decided:** DL1 to DL9 and the words W1 to W10 (BigDev, `2026-12-31-749`), all as proposed. The two files from Google (Task 0.2) are on BigDev's Mac, ⛔ in the repository. No question for the Trustee Panel (see "Why no Panel question").
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 5.15 at d897cebbf (= origin/main, fetched), worktree .claude/worktrees/5-15-app-receives-push, branch
@@ -180,12 +180,41 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
   - [x] 6.3 It goes when a member is signed in and the screen in front is in this list: `(tabs)`, `(polls)/index`, `(membership)/index`, `(settings)`, `(contribution)` except `pay`, `(helpdesk)/index`. ⛔ Not one poll (chosen answers), ⛔ not `(membership)/appeal` nor one ticket (written text). ⚠ `useSegments()` gives a group's index as the group alone, `['(polls)']`, and one poll as `['(polls)', '[surveyId]']`: seen in the tests' mocks, check it on the emulator. On any other member page the tap is dropped (AC 11). In `(auth)` and on `index` it waits: so the login comes first, with ⛔ no change to `link-target.ts` or `otp.tsx`.
   - [x] 6.4 Home: nothing to do on a tab other than showing the first tab; from a page above, `router.dismissTo('/(tabs)')`. ⛔ Not `push`: a second Home. Another page: `router.push`. A sign-out drops a waiting link.
   - [x] 6.5 ⚠ A departure from `architecture.md` §4.7 item 2, to be said in the header of `push-tap.ts`: for another Pariwar's link it wants an offer to change over. The app has one Pariwar for each sign-in and nothing to change over to, so Home opens.
+  - ⚠ Changed by the code review (2026-12-31): 6.1, a `tickets` link opens Home (`-749` item 7); 6.3, a tap no longer leaves a `(membership)` page or `(contribution)/yogdaan`: each has a form (AC 11).
 - [x] **Task 7: emulator pass** (Pixel with Google Play, a NEW dev build with the Firebase file; ⚠ check the Mac's load first). A real message through `createFcmProvider` with the test project. Seen with own eyes: the pop-up in both languages and at font 2.0; both buttons; Android's question; a message with the app closed, behind and in front; the tap to a poll, to membership and to Home; a sign-out, then a message to the first member that does NOT arrive; a second member; notifications switched off, then opening the app; no poll pop-up right after Android's question (F15); a registration that fails without internet and works on return to the running app (F14); after a tap, the app closed by Android (`adb shell am kill`) and reopened from the recent apps: the tap does not come again (F16); the icon. **Write down what Google answers** for (a) an address whose phone has notifications switched off, and (b) a deleted address: F2, F9 and DL5 rest on it. If (b) is accepted, stop and ask: the server must then strike the address too (DL5 B). BigDev looks at the pop-up and at a message in the tray. TalkBack does not block landing (`-568`).
 - [ ] **Task 8: tests, gates, records**
   - [x] 8.1 The tests of the next section. ⛔ On the test server, never on the Mac.
   - [x] 8.2 `friction-budget.md`: a heading `**Story 5.15 disposition (…):**` and a row or the reason why none. CI reads committed history.
   - [ ] 8.3 Lint and typecheck of everything, then the root gates (`microcopy:test`, survey-advisory with the changed poll files, i18n parity, `app-config:check`, friction). The full `ci:local` once, after the code review.
   - [x] 8.4 `deferred-work.md`: close D8, the `twt://` consumer item and "`parseDeepLink` accepts pairings…" (Task 6.1 checks the id), for Android; **KD-4** (notices still on the phone of a member reported dead) goes to row `5-18`; "Duplicated … `fcm.ts` and `apns.ts`": its trigger is met, one field in one file, left as it is, one dated line; the items below. `epics.md`, sprint row, ledger. `third-party-dependency-inventory.md`: what is set up now.
+
+### Review Findings
+
+Code review 2026-12-31 (`976855e96..82f846888`, code and tests; Blind Hunter, Edge Case Hunter, Acceptance Auditor). Read only: no test run, nothing seen on a device.
+
+- [x] [Review][Defer] (high) An old phone keeps the member "reached": left signed in and not opened while the member uses an iPhone, or an Android that registers nothing, it stays `active`, Google accepts, and no WhatsApp or SMS follows. [packages/domain/src/device-token/registration.ts:44] — deferred to row `5-19`, required before go-live (`-772` item 1: this story does not change sending)
+- [x] [Review][Patch] (medium) Any unusable Firebase key is treated as no key (`-772` item 2): a name with no secret behind it, or a secret that is not a usable service-account key, refuses push, logs one error line and lets WhatsApp and SMS go on. Another fault in reading the secret still throws. [packages/channels/src/composition/provider-composition.ts:397, apps/jobs/src/scheduler/contribution-providers.ts]
+- [ ] [Review][Patch] (low) Turn Firebase auto-init off (`-772` item 3): it makes an address at every start of the app, also signed out. A small config plugin, a new dev build and an emulator check. [apps/mobile/app.config.ts] ⏳ Code in (the manifest read through `expo config --type introspect` carries the entry); the new dev build and the emulator check are OPEN.
+- [x] [Review][Patch] (medium) A message that arrives with the app in front goes to the library's own channel, "Miscellaneous", at high importance (a banner over the page; our channel's settings do not apply). `fcm.ts` sends no `channelId`; send `default` and update the exact-message test. Read in the library source (55.0.25). [packages/channels/src/providers/fcm.ts:33]
+- [x] [Review][Patch] (medium) The next member can see the last member's notices: A signs out without internet, notices keep arriving, B signs in. The tray is cleared only on a change from a member; clear it also when `forget()` succeeds for a note that is not the signed-in member's. [apps/mobile/lib/push-registration.ts:113]
+- [x] [Review][Patch] (medium) A tap that leads Home closes a page with a chosen answer: `(membership)` and `(contribution)/yogdaan` hold the personal-event form (AC 11, DL7). Task 6.3 listed them as safe; `push-tap.test.ts` changes with it. [apps/mobile/lib/push-tap.ts:39]
+- [x] [Review][Patch] (low) A `tickets` link opens the ticket, though `-749` item 7 says all but a poll and a moderation notice opens Home. Nothing sends such a push today (F12). Follow the decision (Task 6.1 asked for the branch). [apps/mobile/lib/push-tap.ts:33]
+- [x] [Review][Patch] (low) The Home entry has a fixed height of 40, which can cut Hindi at a large font (not seen on a device). [apps/mobile/components/notifications/AppNotificationsEntry.tsx:19]
+- [x] [Review][Patch] (low) A later build made without `extra.pushAndroid` never deletes an address registered by an earlier one: `once()` returns before it reads the note. Needs a build set up wrongly (Task 3.1). [apps/mobile/lib/push-registration.ts:105]
+- [x] [Review][Patch] (low) Records: the header still says the two files from Google are needed and Task 7 cannot be done; the File List leaves out `.decision-log.md` and `inventory-roster.md`. [this file]
+
+**The fixes were read by the same three layers before the commit** (2026-12-31). Taken from that round: the tray is cleared also AFTER the deletion; the wiring of the unusable-key line and a secret that is there got tests; the channel's name is tied to the app's by a test; sentences in ADR-0027, Row 84, `epics.md` and `deferred-work.md` corrected. Left as limits, not patched:
+- A build WITHOUT the Firebase file cannot delete an earlier address (Google's library refuses without it). The `extra.pushAndroid` fix works where the file is in the build.
+- ⚠ AC 11 is not met in one case: a tap can still close a form page that lies UNDER the page in front (Yogdaan Bahi or membership, then "Talk to someone", then a notice that leads Home), and the chosen answer is lost. Put to BigDev; `deferred-work.md`.
+- A Firebase secret that answers "permission denied", or a disabled version, still throws (`-772` item 2 as worded): the jobs service's messages then go out on no channel. Row 84 (a) says so.
+- ⛔ Not seen on a device: the channel of a message in front, the auto-init entry, the Home entry at a large font.
+
+
+The changes made after that round were read by the Acceptance Auditor alone (2027-01-01): nothing above low.
+
+**Tests of the fixes** (test server): app 4,629 passed, channels 473 (4 skipped), the affected jobs files 219; typecheck, lint and `app-config:check` passed. With the fixes taken out, 20 of the new or changed tests fail; the others guard what must not change. ⚠ The whole jobs suite has 6 failures in 4 cycle-close files that also fail without the fixes (likely the New Year; row 7.25 fixes them).
+
+Dismissed (11): switched off and not opened (DL4, accepted); two Android phones (DL6, accepted); other senders still on the accepting stand-in (only the jobs service sends, and every worker gets the real resolver); Android's question never answering (no path shown); a dead "Turn on" on Android 12 (the library answers `canAskAgain` false when off); a timed-out deletion (the next send is refused and falls back); the private module name (chosen, F14); a blank secret held until restart (the documented posture); meaningless `opens` pairs (nothing makes them); `extra` replaced (nothing else sets it); the poll turn of a member who replaces another (trivial).
 
 ## Tests
 
@@ -237,8 +266,10 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
 - The family of a member whose death is reported can see the pop-up on that phone. It asks for nothing of theirs.
 - One Firebase project serves all Pariwars (deferred, AI-8-3).
 
+- **Since the code review:** a build without the Firebase file cannot delete an earlier address; a tap can close a form page that lies under the page in front.
+
 ### Roster Row 84 `app-notifications-live` (blocks no merge; the roster's text counts)
-(a) the production Firebase project, for the app's real package name (Row 29 (a)); its file in the EAS production build, its key in Secret Manager, the NAME set for the jobs service. (b) Row `5-18` landed (F11); Row 40 (g) waits for the same control. (c) A message seen on a real Android phone from a production build, app closed, on a phone with a battery saver. (d) The privacy notice names Google as receiver of the phone's address and the text of the notices. (e) `5-17` landed, or BigDev records that iPhone members start without app notifications.
+(a) the production Firebase project, for the app's real package name (Row 29 (a)); its file in the EAS production build, its key in Secret Manager, the NAME set for the jobs service. (b) Row `5-18` landed (F11); Row 40 (g) waits for the same control. (c) A message seen on a real Android phone from a production build, app closed, on a phone with a battery saver. (d) The privacy notice names Google as receiver of the phone's address and the text of the notices. (e) `5-17` landed, or BigDev records that iPhone members start without app notifications. (f) `5-19` landed (`-772` item 1).
 
 ### New items for `deferred-work.md`
 - **Helpdesk replies are not sent as a push** (F12). Trigger: the first complaint, or the story that gives the API member keys.
@@ -379,7 +410,10 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 - `packages/i18n/locales/en/common.json` (changed)
 - `packages/i18n/locales/hi/common.json` (changed)
 - `pnpm-lock.yaml` (changed)
+- `apps/mobile/plugins/with-push-auto-init-off.js` (new), `apps/mobile/tests/unit/push-auto-init.test.ts` (new)
 - `_bmad-output/`: this file, `sprint-status.yaml`, `deferred-work.md`, `epics.md` (changed)
+- `.decision-log.md` (changed: `-749`, `-772`)
+- `docs/launch-gate-inventory/inventory-roster.md` (changed: Row 84)
 
 ## Change Log
 
@@ -392,3 +426,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 | 2026-12-31 | 1.4 | Emulator pass without Google; one fault found and fixed: an old tap came back after a newer one (F16) |
 | 2026-12-31 | 2.0 | Rebased; Task 7 done with real messages, but for BigDev's look; Google's two answers bear out F2, F9 and DL5. Status: review |
 | 2026-12-31 | 2.1 | BigDev looked at the pictures: fine. Task 7 closed |
+| 2026-12-31 | 2.2 | Code review: 1 finding to row `5-19`, 2 decided (`-772`), 9 patches applied and read again; 11 dismissed. Open: the emulator check of the channel and of auto-init; rebase once `main` has the New Year test fix |

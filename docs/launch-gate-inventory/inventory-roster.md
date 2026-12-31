@@ -3009,19 +3009,20 @@ a production build, the browser console (⛔ captured), the member app.
 
 ### Row 84 — `app-notifications-live`
 
-- **gate_name:** ⛔ a real member's phone is registered for push messages in production until (a) to (e) are met.
+- **gate_name:** ⛔ a real member's phone is registered for push messages in production until (a) to (f) are met.
 - **architecture_source_line:** Architecture §3.4 (push; "Lifecycle-driven dispatch suppression"); [`-749`](../../.decision-log.md#decision-2026-12-31-749) items 1 and 9.
 - **owner:** BigDev (gate).
-- **support:** Story 5.15; rows `5-17`, `5-18`.
-- **closure_criteria:** ALL FIVE, each recorded as a Decision or a dated line here:
-  **(a)** ⏳ OPEN — the PRODUCTION Firebase project made for the app's real package name (Row 29 (a)); its file in the production build, its key in Secret Manager, and the key's NAME set for the jobs service (`PUSH_FIREBASE_SA_SECRET_NAME`).
+- **support:** Story 5.15; rows `5-17`, `5-18`, `5-19`.
+- **closure_criteria:** ALL SIX, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the PRODUCTION Firebase project made for the app's real package name (Row 29 (a)); its file in the production build, its key in Secret Manager, and the key's NAME set for the jobs service (`PUSH_FIREBASE_SA_SECRET_NAME`). ⚠ Restart the jobs service after the secret is made or changed. ⚠ If Google answers "permission denied" for the name (as it may for a mistyped one where leave to read is given secret by secret), or the secret's version is disabled, the jobs service's messages (contributions, news, polls, moderation) go out on NO channel. Check the name with (c). Giving leave to read every secret would soften a mistyped name, and would also open every other secret to the service. Push is switched off by unsetting the name.
   **(b)** ⏳ OPEN — row `5-18-no-contribution-messages-to-a-member-reported-dead` landed.
   **(c)** ⏳ OPEN — a message seen on a real Android phone from a production build, with the app closed and a battery saver on.
   **(d)** ⏳ OPEN — the privacy notice names Google as a receiver of the phone's address and of the text of the notices.
   **(e)** ⏳ OPEN — row `5-17-iphones-receive-push-messages` landed, or BigDev records that iPhone members start without app notifications.
+  **(f)** ⏳ OPEN — row `5-19-an-old-phone-does-not-keep-a-member-reached` landed ([`-772`](../../.decision-log.md#decision-2026-12-31-772) item 1).
 - **target_date:** before the production app is given to the first real member (relative-to-fact).
-- **current_status:** `open` — (a)–(e) ⏳ OPEN at creation.
+- **current_status:** `open` — (a)–(e) ⏳ OPEN at creation; (f) added the same day, ⏳ OPEN.
 - **closure_evidence_link:** (empty)
 - **missed_target_escalation_log:** (empty)
-- **cross_story_discharge_path:** (a), (c), (d) BigDev; (b) row `5-18` — Row 40 (g) waits for the same control, for SMS: settle both there; (e) row `5-17`.
+- **cross_story_discharge_path:** (a), (c), (d) BigDev; (b) row `5-18` — Row 40 (g) waits for the same control, for SMS: settle both there; (e) row `5-17`; (f) row `5-19`.
 - **notes:** the control is the Firebase file: a production build without it registers no phone. A push that Google accepts ends the ladder, so WhatsApp and SMS do not follow it; a phone whose notifications were switched off is noticed only when the app is next opened (`-749` item 4).

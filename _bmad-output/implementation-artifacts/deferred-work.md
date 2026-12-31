@@ -18311,3 +18311,8 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **A show-once pop-up or banner of the Trust vanishes a moment after it appears** (Story 10.9, pre-existing). `BannerHost` reports `shown` on the first render, then reads the banners again, and the server leaves out what was shown (`listVisibleBannersForMember`), so the member may not have read it. Read in the code, ⛔ run. Since 7.29 the poll pop-up can then appear in its place. ⭐ Trigger: before the first show-once announcement to members.
   - *Dated 2026-12-31:* Owner: Story 7.27. **FIXED on its branch,** not landed.
+
+## Deferred from: code review of 7-27-the-check-of-a-long-list-does-not-run-out-of-time.md (2026-12-31)
+
+- **A family file that only ran out of time counts at the matcher as a failed reading** (low). `readStatementFile` answers `not_proved`, `limits`, without `outOfTime` (Story 7.27, AC3: its answers stay), and `matcher-worker.ts` records a `parse` failure, which counts toward letting staff set the file aside; `not_opened` there is treated as "nobody tried". Older than 7.27, which only gives the work more time. Not traced further. Owner: NONE.
+- **After `doubts`, a second-person send that fails takes the doubts and the button away** (low). `AddList.tsx` `submit()` clears the answer before it sends; the list must be checked again. Older than 7.27 (7.17); 7.27-CR-W8 keeps the answer after `not_finished` only. Owner: NONE.

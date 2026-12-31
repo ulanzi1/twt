@@ -4961,6 +4961,8 @@ As a family that asked for support, I want to see in the app which step my reque
 > ⭐ *Dated note, 2026-12-31:* **story file written** (`bmad-create-story 6.45`, ledger `2026-12-31f`): `_bmad-output/implementation-artifacts/6-45-staff-say-who-a-person-is-on-a-refused-request.md` (v1.0, `ready-for-dev`; AC1–AC8 are there; its build decisions are proposed, ⛔ approved).
 >
 > ⭐ *Dated note, 2026-12-31:* its build decisions and staff sentences are **approved** by BigDev ([`2026-12-31-748`](../../.decision-log.md#decision-2026-12-31-748), story v1.3).
+>
+> ⭐ *Dated note, 2026-12-31:* **built** (`bmad-dev-story 6.45`, row `review`, ⛔ landed), with the Panel's ruling [`2026-12-31-750`](../../.decision-log.md#decision-2026-12-31-750): staff may answer also while a relative who proved succession is being paid on another request, and that payment is not touched ([`2026-12-31-751`](../../.decision-log.md#decision-2026-12-31-751)).
 
 As an honest nominee whose request was refused while staff were looking into a fraud, I want staff to be able to say that I am not the person they found, so that I am told that there is an answer on my request.
 

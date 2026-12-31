@@ -3,7 +3,7 @@ baseline_commit: 951b769e8
 ---
 # Story 6.45: Staff Can Say Who a Person Is on a Refused Request Too
 
-Status: ready-for-dev
+Status: review
 
 <!-- v1.0 - 2026-12-31 by bmad-create-story. Worktree `.claude/worktrees/6-45-refused-request-answer`, branch `story/6-45-staff-say-who-a-person-is-on-a-refused-request`
 (its upstream is origin/main: push with an explicit refspec), on `main` = `951b769e8` since the rebase of 2026-12-31 (written on `4de35a6e2`). v1.1 - 2026-12-31: validated; Tasks 1 to 3 and the DL3 guard were tried in a throwaway copy on a live database (domain only; the api, admin and jobs suites were not run). v1.2 - 2026-12-31: a second validation, reading only. v1.3 - 2026-12-31: DL1-DL8 and S1-S5 APPROVED by BigDev (`2026-12-31-748`). v1.7 - 2026-12-31: PQ2 (b), ruled B, is built HERE (BigDev: "yes"); DL9, tried on a live database, APPROVED (`2026-12-31-751`).
@@ -151,31 +151,31 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Decisions first** (governance, committed alone, before code)
+- [x] **Task 0 — Decisions first** (governance, committed alone, before code)
   - [x] 0.1 BigDev approved DL1 to DL8 and S1 to S5 as written; recorded as the author-commit `2026-12-31-748`, committed alone. It names the dated line on `-715` that DL5 widens, and says that DL3 (b) narrows `-717` B until the Panel answers PQ2 (b).
   - [x] 0.2 PQ1 and PQ2: RULED (`2026-12-31-750`), the entry committed alone. Q2 (b) B is built in this story (BigDev, 2026-12-31). DL9 approved: `2026-12-31-751`, committed alone. ⛔ A second note (BigDev).
   - [x] 0.3 Rebased onto `main` = `951b769e8` on 2026-12-31: 49 commits, none in this story's files. ⛔ Tests run after it: only records are on the branch. `git fetch` again before the first code commit.
     Commit ids: `0986e7834` is now `b2a910d74`, `046f2b653` is now `ba90f8d3a`, `f5e165481` is now `4708110a0`, `0e7853ac1` is now `9345f41b1`, `fe8087212` is now `dfe59f412`, `6a04074d9` is now `cb0f530d1`, `f08368dd8` is now `8b507b454`, `663e20f2c` is now `6b1eb40f9`, `5fdf29aec` is now `ee9f3ad52`, `a897cc249` is now `33f7b9a4c`, `d9fb0c112` is now `3ac34994c`. The entries `-748` and `-750` and the Panel note name the old ids; the branch `backup/6-45-pre-rebase-2026-12-31` keeps them.
-- [ ] **Task 1 — The answer** (AC1 to AC4)
-  - [ ] 1.1 `nominee-lock.ts`: add `nomineePersonAnswerStateRefusal(own, lookedAt, all)`: the result of `nomineeActStateRefusal(own, all)`, except that `claim_not_open` becomes `null` when `lookedAt.currentState === 'denied'`. Leave `nomineeActStateRefusal` and `NOMINEE_ACT_CLOSED_STATES` untouched.
-  - [ ] 1.2 `answerNomineePerson`: use it in place of `assertActsOpen`, at the same point in the order, with `act.claim` as `lookedAt`.
-  - [ ] 1.2a DL9, in `nominee-effective.ts`. `readRaw`: the `authorisation` JSON gets `paid_to_them`: `c.current_state IN ('approved', 'settled') AND EXISTS (a claim_contacts row of this claim and Pariwar whose claimant_succession_claim_id = sc.succession_claim_id)`. `resolveEffectiveNomineeDeclaration`: `authorisation.paidToThem?: boolean`; the yes counts when its token is the current one **or** `paidToThem`. ⛔ Touch the token, `emptiedBy`, or the branches before it: with somebody standing the claim is still not `succession`. Correct the comments that say a yes counts only on its token (`nominee-effective.ts`, `schema/claim_succession.ts`; ⛔ the applied migration).
-  - [ ] 1.3 Correct the comments that say otherwise: the file header, `nomineeActStateRefusal`, and `claim_not_open` in `errors.ts`.
-- [ ] **Task 2 — Cleared** (AC5, AC8)
-  - [ ] 2.1 `nominee-effective.ts`: expose `clearedRootVersionIds` on `EffectiveNomineeDeclaration`: the roots in the `settled` set of EVERY live finding, less `foundRootVersionIds`; `[]` when no finding is live. Compute it in `base`, so every status carries it. ⛔ Put it in a token.
-  - [ ] 2.2 `claimant-recipient.ts`: `cleared` becomes that list. Keep the order (found first, then cleared, else `wait`) and rewrite the comment above it.
-  - [ ] 2.3 Update the header line of `answer-notice.ts` about "not yet cleared". No logic changes there.
-- [ ] **Task 3 — The work-list** (AC6)
-  - [ ] 3.1 In `nominee-investigation-read.ts`, a second read called by `listNomineeWork`. Candidates in one statement: `denied` claims of this Pariwar whose contact record names a nominee version, with that version's root (`nomineeVersionRootSql`) and the district (`latestPostingDistrictSql`), **and for whose death some finding has left that root unanswered**: a `found_took_part` step whose finding's `beside_root_version_id` is another root (`IS DISTINCT FROM`), with no `found_took_part` / `version_same_person` / `version_different_person` step for that root in its investigation, and no `review_set_aside` of the person found. So a claim leaves the statement when it is answered. A cap of its own; a full cap sets `truncated`. The statement only narrows: `readClaimantOnFile` decides.
-  - [ ] 3.2 For each candidate for which `readClaimantOnFile` says `wait`: read **every** claim of that death (⛔ only the candidates) and their declarations (`getEffectiveNomineeDeclarationBulk`). If the root is unanswered on an open claim whose status is `person_unconfirmed`, stop: it is listed already. Else take a `denied` claim where the root is in `standing` with `unansweredFindingIds`, the claimant's own first, and add one `identify` item for each such finding, with `investigation`, `rootVersionId` and `since` = the newest finding's date (`foundAt` in `listNomineeWork`). Skip an investigation whose own claim is `approved` / `settled`. The same item for two candidates is added once.
-  - [ ] 3.3 Merge into the same sorted list. Correct the comments that say every item is an open claim (`NomineeWorkItem.claimCaseId`, `listNomineeWork`). The API handler and the contract need no change: check `notYours` and the district filter by test.
-- [ ] **Task 4 — The words** (AC7)
-  - [ ] 4.1 `i18n-en.ts`: S1 to S5 as new keys. `NomineeFindingPanel.tsx` (`Standing`) picks them by `data.claim_state === 'denied'`. S5: the answer form gets `refusals={{ ...t.refusal, claim_committed: <S5> }}` there; ⛔ change `refusal.claim_committed` itself, which other forms and claims use.
-  - [ ] 4.2 `OpenPanel`: do not show `nominee-wait` when `audience === 'console'`, the claim is `denied` and `data.wait.reason` is `nominee_review_period`.
-- [ ] **Task 5 — Tests** (the table below)
+- [x] **Task 1 — The answer** (AC1 to AC4)
+  - [x] 1.1 `nominee-lock.ts`: add `nomineePersonAnswerStateRefusal(own, lookedAt, all)`: the result of `nomineeActStateRefusal(own, all)`, except that `claim_not_open` becomes `null` when `lookedAt.currentState === 'denied'`. Leave `nomineeActStateRefusal` and `NOMINEE_ACT_CLOSED_STATES` untouched.
+  - [x] 1.2 `answerNomineePerson`: use it in place of `assertActsOpen`, at the same point in the order, with `act.claim` as `lookedAt`.
+  - [x] 1.2a DL9, in `nominee-effective.ts`. `readRaw`: the `authorisation` JSON gets `paid_to_them`: `c.current_state IN ('approved', 'settled') AND EXISTS (a claim_contacts row of this claim and Pariwar whose claimant_succession_claim_id = sc.succession_claim_id)`. `resolveEffectiveNomineeDeclaration`: `authorisation.paidToThem?: boolean`; the yes counts when its token is the current one **or** `paidToThem`. ⛔ Touch the token, `emptiedBy`, or the branches before it: with somebody standing the claim is still not `succession`. Correct the comments that say a yes counts only on its token (`nominee-effective.ts`, `schema/claim_succession.ts`; ⛔ the applied migration).
+  - [x] 1.3 Correct the comments that say otherwise: the file header, `nomineeActStateRefusal`, and `claim_not_open` in `errors.ts`.
+- [x] **Task 2 — Cleared** (AC5, AC8)
+  - [x] 2.1 `nominee-effective.ts`: expose `clearedRootVersionIds` on `EffectiveNomineeDeclaration`: the roots in the `settled` set of EVERY live finding, less `foundRootVersionIds`; `[]` when no finding is live. Compute it in `base`, so every status carries it. ⛔ Put it in a token.
+  - [x] 2.2 `claimant-recipient.ts`: `cleared` becomes that list. Keep the order (found first, then cleared, else `wait`) and rewrite the comment above it.
+  - [x] 2.3 Update the header line of `answer-notice.ts` about "not yet cleared". No logic changes there.
+- [x] **Task 3 — The work-list** (AC6)
+  - [x] 3.1 In `nominee-investigation-read.ts`, a second read called by `listNomineeWork`. Candidates in one statement: `denied` claims of this Pariwar whose contact record names a nominee version, with that version's root (`nomineeVersionRootSql`) and the district (`latestPostingDistrictSql`), **and for whose death some finding has left that root unanswered**: a `found_took_part` step whose finding's `beside_root_version_id` is another root (`IS DISTINCT FROM`), with no `found_took_part` / `version_same_person` / `version_different_person` step for that root in its investigation, and no `review_set_aside` of the person found. So a claim leaves the statement when it is answered. A cap of its own; a full cap sets `truncated`. The statement only narrows: `readClaimantOnFile` decides.
+  - [x] 3.2 For each candidate for which `readClaimantOnFile` says `wait`: read **every** claim of that death (⛔ only the candidates) and their declarations (`getEffectiveNomineeDeclarationBulk`). If the root is unanswered on an open claim whose status is `person_unconfirmed`, stop: it is listed already. Else take a `denied` claim where the root is in `standing` with `unansweredFindingIds`, the claimant's own first, and add one `identify` item for each such finding, with `investigation`, `rootVersionId` and `since` = the newest finding's date (`foundAt` in `listNomineeWork`). Skip an investigation whose own claim is `approved` / `settled`. The same item for two candidates is added once.
+  - [x] 3.3 Merge into the same sorted list. Correct the comments that say every item is an open claim (`NomineeWorkItem.claimCaseId`, `listNomineeWork`). The API handler and the contract need no change: check `notYours` and the district filter by test.
+- [x] **Task 4 — The words** (AC7)
+  - [x] 4.1 `i18n-en.ts`: S1 to S5 as new keys. `NomineeFindingPanel.tsx` (`Standing`) picks them by `data.claim_state === 'denied'`. S5: the answer form gets `refusals={{ ...t.refusal, claim_committed: <S5> }}` there; ⛔ change `refusal.claim_committed` itself, which other forms and claims use.
+  - [x] 4.2 `OpenPanel`: do not show `nominee-wait` when `audience === 'console'`, the claim is `denied` and `data.wait.reason` is `nominee_review_period`.
+- [x] **Task 5 — Tests** (the table below)
 - [ ] **Task 6 — Records and gates**
-  - [ ] 6.1 Dated lines: roster Row 82 (after the `-717` line; ⛔ a new criterion), the two 6.42 items in `deferred-work.md` that name this row, `epics.md` Story 6.45, the ledger and the row.
-  - [ ] 6.2 Typecheck, lint and tests of `domain`, `api` and `admin`; `pnpm microcopy:test`; a browser look at a refused claim's console page and the work-list (`project_admin_browser_pass_launcher`), WebKit too.
+  - [x] 6.1 Dated lines: roster Row 82 (after the `-717` line; ⛔ a new criterion), the two 6.42 items in `deferred-work.md` that name this row, `epics.md` Story 6.45, the ledger and the row.
+  - [x] 6.2 Typecheck, lint and tests of `domain`, `api` and `admin`; `pnpm microcopy:test`; a browser look at a refused claim's console page and the work-list (`project_admin_browser_pass_launcher`), WebKit too.
   - [ ] 6.3 `ci:local` once, after the code review.
 
 ## Tests
@@ -242,7 +242,12 @@ Rules live in `packages/domain/src/claim/` and are transport-free; the API trans
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`bmad-dev-story`, 2026-12-31)
+
 ### Debug Log References
+
+- 2026-12-31: seven red legs on the first run and one API leg on the second were all fixtures (a closure that ends `denied`, a missing warning reason, an address not topped up, one transaction's single `now()`, a name check that asks about the person found). ⛔ Product fault among them.
+- The first run of the admin mutants was worthless: the copy step had left out the test runner, so all eight were "red". A control was added; the results below are from the run in which the control passed.
 
 ### Completion Notes List
 
@@ -250,8 +255,27 @@ Rules live in `packages/domain/src/claim/` and are transport-free; the API trans
 - 2026-12-31 (validate): Tasks 1.1, 1.2, 2 and 3 tried in a throwaway copy: domain typecheck clean; of 209 tests in seven affected files one failed, the `-716` leg this story turns round. The guard of 1.2a was then added to that copy: its probe passed, and `nominee-investigation.spec.ts` and `succession.spec.ts` stayed green (49).
 - 2026-12-31 (DL9 trial): Tasks 1.1, 1.2 and 1.2a in a throwaway copy on twt-test, live database, removed since. Without 1.2a both answers ended B's authorisation; with it both left B as approved and its text went. The lapsed-yes leg passed, and failed with the contact condition taken out. Domain typecheck clean; 68 files, 1375 tests: one failed, the `-716` leg this story turns round. The api, admin and jobs suites were not run.
 - 2026-12-31 (second validate): read against the code, the rulings and the open branches; no test run.
+- 2026-12-31 (dev-story, BUILT): Tasks 1 to 5, 6.1 and 6.2. The branch sits on `origin/main` = `740a3ead4` (Story 14.8's code, none of it in this story's files); `main` has since taken one records-only commit. ⛔ Migration, contract field, permission key, event type or family sentence; `apps/api/src`, `apps/jobs/src` and `packages/contracts/src` are unchanged.
+  - **The answer:** `nomineePersonAnswerStateRefusal` (`nominee-lock.ts`), used by `answerNomineePerson` and by the work-list, so the list never sends anybody to an answer the writer refuses for the claim's state.
+  - **DL9:** `paid_to_them` in `readRaw`, `paidToThem` in the resolver. The token still moves with an answer; the yes no longer hangs on it once the claim is paid to that person.
+  - **Cleared:** `clearedRootVersionIds`, by death, in no token. The pinned token leg is green, unedited.
+  - **The work-list:** `readRefusedClaimantCandidates` (the statement) and a loop that decides with `readClaimantOnFile`. One person is listed ONCE for a death, also with two refused claims of their own. `listNomineeWork` takes optional caps, for the tests only.
+- **Tests, all on twt-test:** domain 11,729, api 5,310, jobs 2,904, admin 4,179, contracts 2,186, all green (three skipped, by their own conditions); typecheck, lint, `microcopy:check`, `microcopy:test`, `i18n:check` green. After the full run only comments and two unused test imports changed; the touched specs, the domain typecheck and lint ran again.
+- **Proven red, each in a scratch copy:** the `denied` condition; `claim_committed` let through; the function used by one more act; `every` to `some`; found less cleared; the list's `wait` condition (it SURVIVED at first: a leg was added, a claimant displaced by an authorised person); the list's `claim_committed` skip; the separate cap; both halves of `paid_to_them`, and all of it; the statement's "left unanswered", "beside" and "set aside" parts; every claim narrowed to the candidates; "listed already"; one item for one person; cleared only where they stand. Admin: the three conditions of the banner; S2, S3, S4, S5; "refused" taken as always true.
+- **Browser, Chromium and WebKit** (real API, seeded database): the refused claim on the list, its console, the step-up, both answers, the words, the focus, the list empty after. With everybody told apart the server says `nominee_review_period` and the page shows no banner. ⛔ Seen in a browser: S5, and the raiser's view (tests only).
+- **Noticed, as DL6 accepted:** after the claimant is answered about, the second entry on that claim can still be unanswered. The claim leaves the list, and its page goes on saying that a District Admin must say who that person is.
+- Open: 6.3, `ci:local` once, after the code review.
 
 ### File List
+
+- `packages/domain/src/claim/nominee-lock.ts`, `nominee-investigation-persist.ts`, `nominee-effective.ts`, `claimant-recipient.ts`, `nominee-investigation-read.ts`
+- `packages/domain/src/claim/answer-notice.ts`, `errors.ts`, `succession-persist.ts`, `packages/domain/src/schema/claim_succession.ts` (comments only)
+- `apps/admin/src/modules/nominee-finding/i18n-en.ts`, `NomineeFindingPanel.tsx`
+- `packages/domain/tests/claim/nominee-effective.test.ts`
+- `packages/domain/tests/integration/claim/_nominee-finding-fixtures.ts`, `nominee-investigation.spec.ts`, `answer-notice.spec.ts`, `claimant-recipient.spec.ts`, `succession.spec.ts`, `nominee-work-refused.spec.ts` (new)
+- `apps/api/tests/integration/claims/_nominee-finding-world.ts`, `nominee-investigation-routes.spec.ts`
+- `apps/admin/tests/nominee-finding.test.tsx`
+- Records: this file, `sprint-status.yaml`, `deferred-work.md`, `epics.md`, `docs/launch-gate-inventory/inventory-roster.md`
 
 ## Change Log
 
@@ -267,3 +291,4 @@ Rules live in `packages/domain/src/claim/` and are transport-free; the API trans
 | 2026-12-31 | 1.7 | PQ2 (b) built here: DL9 proposed in place of DL3's second half (AC2, Tasks 1.2a and 3.2, the tests), after a trial on a live database |
 | 2026-12-31 | 1.8 | DL9 approved (`2026-12-31-751`), no second note to the Panel. Task 0 is open only at 0.3, the rebase |
 | 2026-12-31 | 1.9 | Rebased onto `main` = `951b769e8`; the ledger letter of v1.1 relabelled; Task 0 done |
+| 2026-12-31 | 2.0 | Built (`bmad-dev-story 6.45`); status `review`. Open: the code review, then `ci:local` once |

@@ -5,16 +5,16 @@ baseline_commit: 976855e96
 
 Status: ready-for-dev
 
-<!-- v1.1 - 2026-12-31, validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
-on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run. DL1-DL14 and the words are PROPOSED.
+<!-- v1.2 - 2026-12-31, DL1-DL14 APPROVED (`-768`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
+on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run. The words are PROPOSED.
 
 Three files belong together: this story; the words, `_bmad-output/planning-artifacts/6-44-words-for-bigdev-2026-12-31.md` ("the words file"); the Panel note,
 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-44-the-word-the-refusal-lines-and-the-closed-collection.md`.
 
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
-  - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's) => next free `-768`.
+  - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's); this story holds `-768` => next free `-769`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -88,7 +88,7 @@ On the phone, on top of that: step 1 or 2, and the certificate notice the page a
 
 The database does ⛔ prevent two pools for one claim: `live` wins, then `closed`, then `settled`, then `spawned` (⛔ "Completed" while another one is still being checked). With two settled pools, a confirmed payment in either is enough.
 
-## Build decisions: PROPOSED (BigDev to approve at Task 0; all are the author's)
+## Build decisions: APPROVED by BigDev, all as proposed (`2026-12-31-768`; all are the author's)
 
 | # | Decision | Why, and what it costs |
 |---|---|---|
@@ -102,12 +102,12 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
 | DL8 | **"Good news" stands only at step 2** | F5. From *Approved* on the step says more. Cost: the word "review" is gone from the page then; the appeal card stays, with its helpline button only |
 | DL9 | **A closed request says so once:** the ruled line and one helpline button. The certificate notice's sentence is left out there. A closure for no response shows the same line. ⭐ On a closed or completed request the contact card is left out when nobody was ever named | F6, F7, F8. Cost: that family learns the reason only by calling, as the ruled line says |
 | DL10 | **Found alive: no step from "Approved" on** | F9. Cost: a page without a line for a living member, until row 6-22g settles the request |
-| DL11 | **The word changes also in the member's own pages** (nominees, leaving, helpdesk), in the field worker's twin of one of them, and in what staff READ ALOUD or tell a caller: from `claim.json`, the five certificate lines and `helpline.intake.refused.tellCaller`. ⛔ Other staff words | A member reads those before a death, the family after it. Cost: staff pages say "claim" while staff say "request" on the phone. The Hindi scripts for the calls about fraud (`nominee-finding/i18n-en.ts`, approved word for word) keep "दावा" ⇒ question 3 |
+| DL11 | **The word changes also in the member's own pages** (nominees, leaving, helpdesk), in the field worker's twin of one of them, and in what staff READ ALOUD or tell a caller: from `claim.json`, the five certificate lines and `helpline.intake.refused.tellCaller`. ⛔ Other staff words | A member reads those before a death, the family after it. Cost: staff pages say "claim" while staff say "request" on the phone. The Hindi scripts for the calls about fraud (`nominee-finding/i18n-en.ts`, approved word for word) keep "दावा" until row `6-50` (`-768` item 16) |
 | DL12 | **A check of its own in the wording gate** (`i18n:check-parity`), with a list of exceptions and their reasons, ⛔ an entry in `microcopy.yaml` as roster Row 69 (c) says | F12. It also runs on a push that changes only texts. Cost: Row 69 (c) needs a dated line. The rule for people goes into the tone guide |
 | DL13 | **The contact agreement gets a version 3;** versions 1 and 2 stay. The data consent's stored text changes with the app's | A saved agreement must always show the words that were agreed to. Cost: counsel reads one more version |
 | DL14 | **The build waits for ⛔ answer of the Panel or counsel.** Unanswered at landing: those texts keep "claim", listed as exceptions, and move to a new row `6-44a` | As 2.8 did (its DL4). `-536`'s sentence gets the new word anyway: its leave is given. Cost: two words in the app until then |
 
-**The words, PROPOSED:** the words file, Parts 0 (labels), 1 and 2.
+**The words, ⛔ approved yet:** the words file, Parts 0 (labels), 1 and 2. BigDev has read the Hindi of texts 31, 59, 62 and 77 only. ⛔ Build Task 4 before the file says APPROVED.
 
 ## Questions for the Panel (one note, WRITTEN, ⛔ sent; none blocks the build)
 
@@ -141,9 +141,10 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
 
 - [ ] **Task 0 — Before any code** (all ACs)
   - [ ] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*). ⭐ Has 6.46 landed? Then its keys, its pool read and its found-alive read exist: use them, ⛔ a second copy. Its note is RULED (`-767`), so it may land first.
-  - [ ] 0.2 Put DL1–DL14 with their costs and the words file to BigDev, who reads all of its Hindi. Ask the questions at the end of this story.
+  - [x] 0.2a DL1–DL14 with their costs and the questions at the end of this story: answered 2026-12-31 (`-768`).
+  - [ ] 0.2b The words file: BigDev reads it, all of its Hindi, and approves it.
   - [ ] 0.3 BigDev sends the Panel note; run its E4 again on the sending tip first.
-  - [ ] 0.4 Record the answers as an author-commit in `.decision-log.md`, committed ALONE, before records and code. It names the earlier author-commits whose words change (`-249`, `-292`, `-367`, `-410`, `-425`, `-474`, `-635`, `-755`; grep each text once more).
+  - [ ] 0.4 (DL1–DL14 and the two questions are recorded: `-768`.) Record the approved WORDS as an author-commit in `.decision-log.md`, committed ALONE, before records and code. It names the earlier author-commits whose words change (`-249`, `-292`, `-367`, `-410`, `-425`, `-474`, `-635`, `-755`; grep each text once more).
   - [ ] 0.5 Write the counsel question (the five lines, *Closed*, *Document needed*, the word, the two consents) from the APPROVED words; ⛔ from the proposal. It holds go-live, ⛔ the merge.
 - [ ] **Task 1 — The step on the server** (AC1, AC4, AC7)
   - [ ] 1.1 `packages/domain/src/claim/request-step.ts`: `REQUEST_STEPS`; the pure `requestStep({ claimState, poolState, hasConfirmedPayment, foundAlive, closedNoResponse })`, its states in a `Record<ClaimLifecycleState, …>` or a `switch` that ends in `never`; `readRequestStep(db, pariwarId, claimRow, closedNoResponse, now)`.
@@ -166,7 +167,7 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
   - [ ] 4.1 Both locale files, from the words file. ⛔ No own improvements. `status_line.approved` and `status_line.collection_open` may exist already (6.46).
   - [ ] 4.2 A test beside `helpline-refusal-copy.test.ts` that reads the seven lines out of `-596` itself, ⛔ typed a second time; and one that the three `reason_*` lines are still the first sentence of their parents (it exists: it must stay green). ⭐ The new test reads `.decision-log.md`, so it must also run on a change of texts only: add it to the `pii-scrape` job's vitest line in `.github/workflows/ci.yml`, and to its check in `scripts/ci-wiring/ci-wiring.test.ts`. That line holds `statement-refusal-copy` only: add `helpline-refusal-copy` too, which was forgotten.
   - [ ] 4.3 The places that repeat the words (F11): `claim-correction-sms-templates.ts`, `suspicion-notice-sms-templates.ts` (`registeredText`), `claim-contact-wa-templates.ts`, templates 1 to 12 of `dlt-template-requests-6-19.md` (text and MSG91 column; its shape shares change: run the real `checkDltTemplateShape`), `dpdpa-consent-copy.ts` (⛔ its three retired texts), the six lines of `helpline-claims/i18n-en.ts` (a to f of the words file; ⛔ the operator's own five `helpline.intake.refused.*` reasons). The sheet's section *The cost per message* counts characters and parts for templates 1 to 12: count again. Known: the closure notice in Hindi goes from 4 parts to 3; the English appeal date (12) with the longest names from 1 to 2.
-  - [ ] 4.4 `claim-contact-agreement-copy.ts`: add `2026-12-31.v3-pending-story-0.13` (`namesWhatsapp: true`; `hiReviewed: false`, unless BigDev says at Task 0 that the reading closes roster Row 36 (a): then `true`, and the `$comment.contact_agreement` marker goes in the same commit). ⛔ Touch v1 or v2.
+  - [ ] 4.4 `claim-contact-agreement-copy.ts`: add `2026-12-31.v3-pending-story-0.13` (`namesWhatsapp: true`; `hiReviewed: true`: BigDev's reading counts as the review, `-768` item 15; the sentence must be the one quoted there, letter for letter; the `$comment.contact_agreement` marker goes in the same commit). ⛔ Touch v1 or v2.
   - [ ] 4.5 The tests that pin old words (list in Dev Notes): replace the words, ⛔ loosen the test. The `$comment` lines that name a decision for a text gain the new id.
   - [ ] 4.6 `long-texts.json`: lines leave with their texts (AC12).
 - [ ] **Task 5 — The check** (AC10, AC14)
@@ -178,8 +179,8 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
   - [ ] 6.1 Record each ruling first, alone. PQ1 and PQ2: words only; what the Panel keeps becomes an exception with its reason, and the texts that go with it too. PQ3 A: `collection_closed` joins the tuple between `collection_open` and `completed`, shown as step 4 of 5, with its two keys.
   - [ ] 6.2 Unanswered at landing: row `6-44a` (DL14).
 - [ ] **Task 7 — Records**
-  - [ ] 7.1 Roster, dated lines only: Row 69 (c), with DL12's departure; (a) and (b) as they stand; Row 82 (d); Row 36 (the agreement has a v3); Rows 20 and 21 (the Hindi of the reminders changed and was read by BigDev on …).
-  - [ ] 7.2 `deferred-work.md`: `14.1-P-2` closed by name; 6.46's item on the time after the close; the call scripts that keep "दावा" (question 3).
+  - [ ] 7.1 Roster, dated lines only: Row 69 (c), with DL12's departure; (a) and (b) as they stand; Row 82 (d); Row 36 (the agreement has a v3; leg (a) is met by `-768` item 15 once it lands, (b) stays open); Rows 20 and 21 (the Hindi of the reminders changed and was read by BigDev on …).
+  - [ ] 7.2 `deferred-work.md`: `14.1-P-2` closed by name; 6.46's item on the time after the close; the call scripts that keep "दावा" (row `6-50`).
   - [ ] 7.3 `docs/disaster-window/README.md`: its two sentences that say a family is told nothing new. One row in the ad-hoc table of `docs/tone-review-checklist.md`.
 - [ ] **Task 8 — Proof.** ⛔ On the Mac: every test runs on the server `twt-test`.
   - [ ] 8.1 Turn each guard off once and see its test fail, at least: the pool read, the pool order, the confirmed payment, found alive, the failed-read rule, the certificate marker, the good-news rule, each half of the word check. Say "proven red" only for those actually broken.
@@ -248,11 +249,11 @@ The rule and its read live in `packages/domain/src/claim/`; the phone's part is 
 - `_bmad-output/planning-artifacts/epics.md` § Story 6.44; `proposal-2026-12-16-family-claim-status-tracker.md` (⚠ its map predates F2); roster Rows 36, 69, 82
 - Code: named in F1 to F12
 
-## Questions for BigDev (answered at Task 0)
+## Questions for BigDev
 
-1. DL1 to DL14, and the words file.
-2. **The contact agreement, version 3:** does your reading of its Hindi count as the human review of roster Row 36 (a)?
-3. **The call scripts about fraud** keep "दावा". They were approved word for word on 25 and 26 December. Should they say "अनुरोध" too? Suggested: yes, in a row of their own, because each sentence is read to a person at a hard moment and needs its own reading.
+1. DL1 to DL14: **approved** (`2026-12-31-768`). The words file: **open**.
+2. Does BigDev's reading of the Hindi of the agreement's version 3 count as the review of roster Row 36 (a)? **Yes** (`-768` item 15).
+3. Should the call scripts about fraud say "अनुरोध" too? **Yes, in a row of their own**, `6-50` (`-768` item 16).
 
 ## Dev Agent Record
 
@@ -270,5 +271,6 @@ The rule and its read live in `packages/domain/src/claim/`; the phone's part is 
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-31 | 1.2 | DL1–DL14 approved as proposed; the agreement's version 3 is built as reviewed; the fraud call scripts get row `6-50` (`2026-12-31-768`). The words file is ⛔ approved yet |
 | 2026-12-31 | 1.1 | Validated. PQ1 has eight messages: two texts ratified by `-637` and one quoted in `-318` stood in BigDev's list. "Completed" needs a confirmed payment (F4, DL4). The contact card no longer contradicts step 2 or a closed request (F6, DL9). A sixth helpline line. `-767` taken in. The test of equal answers made possible; the certificate mock; the new test runs on a change of texts only; two texts whose "request" was ambiguous; the Hindi pattern; costs, test files and open branches completed |
 | 2026-12-31 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL14 and the words proposed; PQ1 to PQ3 are the Panel's, in one note, ⛔ sent; none blocks the build |

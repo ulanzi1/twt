@@ -5206,6 +5206,14 @@ As a family that asked for a review, I want the people who look again to ask the
 
 **To settle at create-story:** which step holds the first meeting (step 1 is one person; step 2 is the panel); how "no visit needed" is recorded, and by whom; who may go, and that they do not also decide; the visit's own states, as none can be written during a review today (`CLAIM_REVIEW_WINDOW_STATES`); how long a review waits for a visit that cannot be made; whether a Panel member who decides about a lapse may ask for one (⛔ ruled: the §0 gate); what the family is told about the visit (the Panel's words). Story 6.43 already shows whether an inspector has visited.
 
+### Story 6.50: The Call Scripts About Fraud Say "Request" `[OPS]`
+
+> ⚠ **Added 2026-12-31** — row `6-50-fraud-call-scripts-say-request` (`backlog`) minted by author-commit [`-768`](../../.decision-log.md#decision-2026-12-31-768) item 16, found writing Story 6.44. A stub: `bmad-create-story` writes it. After Story 6.44. Its date is BigDev's.
+
+As a person called about a suspected fraud, I want the caller to use the same word as the app and the messages, so that I know which request they mean.
+
+**To settle at create-story, the §0 gate FIRST:** which of the sentences in `apps/admin/src/modules/nominee-finding/i18n-en.ts` are the Panel's ([`-651`](../../.decision-log.md#decision-2026-12-26-651)) and which BigDev's ([`-648`](../../.decision-log.md#decision-2026-12-25-648)); each sentence is read again by BigDev in Hindi, because it is said to a person at a hard moment; the English line beside it.
+
 ### Story 6.51: The Ground Inspector Sees the Member's Face Photo and May Show It to the Family and Neighbours `[SURFACE]`
 
 > ⚠ **Added 2027-01-01** from [`2027-01-01-773`](../../.decision-log.md#decision-2027-01-01-773) (`-773` item 4), placed by [`2027-01-01-774`](../../.decision-log.md#decision-2027-01-01-774). The row is `6-51-the-inspector-uses-the-members-face-photo` (`backlog`). A stub — its create-story writes the story.

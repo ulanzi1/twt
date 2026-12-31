@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Story 3.14 (`2026-12-12-584` Q2 (c1), Trustee-ratified) — the leaving screens for a member who NEVER paid the joining fee:
-// the explanation without the ₹110 sentence, and BigDev's confirm line. EXECUTED with a REAL `QueryClient` and the REAL `t()` in
+// the explanation without the sentence about the fee, and BigDev's confirm line. The words of both explanations since
+// `2026-12-31-756` Q2 B (Story 2.8): ⛔ neither names an amount. EXECUTED with a REAL `QueryClient` and the REAL `t()` in
 // both languages. While the status read is loading or has failed: today's words (the author's choice — a consent screen never
 // hides a loss from a member who did pay).
 import '@testing-library/jest-dom/vitest'
@@ -41,6 +42,10 @@ const tr = (key: string) => realT(key, undefined, { locale: mock.locale, namespa
 /** Testing Library normalises the ELEMENT's text (whitespace collapsed) but not a string matcher — the ack bodies hold line breaks. */
 const shown = (key: string) => tr(key).replace(/\s+/g, ' ').trim()
 const never = <T,>() => new Promise<T>(() => undefined)
+/** `-756` Q2 — ⛔ an amount on a leaving page: the fee can change. */
+const noAmount = () => {
+  for (const key of ['ack_body', 'ack_body_unpaid', 'confirm_body', 'confirm_body_unpaid']) expect(tr(`withdrawal.${key}`), key).not.toMatch(/₹|110|११०/)
+}
 const st = (paid: boolean): Status => ({ paid, lockInEntered: true, outstanding: [], feeOptional: true })
 
 let client: QueryClient
@@ -61,16 +66,20 @@ afterEach(() => {
 })
 
 describe('Story 3.14 — the leaving words for a member who never paid (`-584` Q2 (c1))', () => {
-  it('the ruled words: the explanation without the ₹110 sentence (its others unchanged), and BigDev’s confirm line (en + hi)', () => {
-    expect(tr('withdrawal.ack_body_unpaid')).toBe(tr('withdrawal.ack_body').replace('• Your ₹110 Vyawastha Shulk will not be refunded.\n', ''))
-    expect(tr('withdrawal.ack_body_unpaid')).not.toContain('₹110')
+  it('the ruled words (`-756` Q2 B): the explanation without the sentence about the fee (its others unchanged), and BigDev’s confirm line (en + hi)', () => {
+    expect(tr('withdrawal.ack_body_unpaid')).toBe(tr('withdrawal.ack_body').replace('• Your Vyawastha Shulk will not be refunded.\n', ''))
+    expect(tr('withdrawal.ack_body')).toContain('Your Vyawastha Shulk will not be refunded.')
+    expect(tr('withdrawal.ack_body_unpaid')).not.toContain('Vyawastha Shulk')
+    noAmount()
     expect(tr('withdrawal.confirm_body_unpaid')).toBe('When you confirm, your membership ends and you will have to wait 12 months to rejoin under the same identity.')
     mock.locale = 'hi'
-    expect(tr('withdrawal.ack_body_unpaid')).not.toContain('₹110')
+    expect(tr('withdrawal.ack_body')).toContain('आपका व्यवस्था शुल्क वापस नहीं किया जाएगा।')
+    expect(tr('withdrawal.ack_body_unpaid')).not.toContain('व्यवस्था शुल्क')
+    noAmount()
     expect(tr('withdrawal.confirm_body_unpaid')).toBe('पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी और उसी पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा।')
   })
 
-  it.each(['en', 'hi'] as const)('⭐ `paid: false` ⇒ both screens without the ₹110 (%s)', async (locale) => {
+  it.each(['en', 'hi'] as const)('⭐ `paid: false` ⇒ both screens without the fee (%s)', async (locale) => {
     mock.locale = locale
     mock.status.mockResolvedValue(st(false))
     app()
@@ -81,7 +90,7 @@ describe('Story 3.14 — the leaving words for a member who never paid (`-584` Q
     expect(screen.queryByText(shown('withdrawal.confirm_body'))).toBeNull()
   })
 
-  it('`paid: true` ⇒ today’s words (the ₹110 is forfeited)', async () => {
+  it('`paid: true` ⇒ the payer’s words (the fee is not refunded)', async () => {
     mock.status.mockResolvedValue(st(true))
     app()
     await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))

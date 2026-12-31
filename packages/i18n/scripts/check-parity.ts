@@ -6,6 +6,9 @@
 // any violation. Wired as the `i18n:check-parity` turbo task → `i18n-parity` CI job →
 // `ci-local.sh` registration (the active merge gate while GitHub Actions is suspended).
 //
+// Story 2.8 (AC 2, 3) — the same entry also runs `checkLength` over the English texts and `long-texts.json`. Both kinds
+// are printed before it exits, so one run shows everything there is to fix.
+//
 // Read-only from the repo's POV: the working tree is never altered.
 
 import fs from 'node:fs';
@@ -13,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseClassificationConfig } from '../src/classification.js';
-import { checkParity, formatFinding, type LocaleCatalogs } from './lib.js';
+import { checkLength, checkParity, formatFinding, parseLongTexts, type LocaleCatalogs } from './lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkgRoot = path.resolve(here, '..');
@@ -61,20 +64,29 @@ function main(): void {
       `admin-facing overrides: ${Object.values(classification.namespaces).filter((c) => c === 'admin-facing').length}\n`,
   );
 
-  const findings = checkParity({ en, hi, classification });
+  const longTexts = parseLongTexts(JSON.parse(fs.readFileSync(path.join(pkgRoot, 'long-texts.json'), 'utf8')));
 
-  if (findings.length === 0) {
+  const parity = checkParity({ en, hi, classification });
+  if (parity.length === 0) {
     console.log('✓ i18n parity gate passed — every member-facing en/ key has non-empty Hindi parity');
-    return;
+  } else {
+    for (const f of parity) console.error(`  ✗ ${formatFinding(f)}`);
+    console.error(
+      `\n✗ i18n parity gate FAILED with ${parity.length} finding(s). Add the named Hindi parity ` +
+        `entr${parity.length === 1 ? 'y' : 'ies'} in locales/hi/, or declare the namespace ` +
+        `admin-facing in locales/classification.json.`,
+    );
   }
 
-  for (const f of findings) console.error(`  ✗ ${formatFinding(f)}`);
-  console.error(
-    `\n✗ i18n parity gate FAILED with ${findings.length} finding(s). Add the named Hindi parity ` +
-      `entr${findings.length === 1 ? 'y' : 'ies'} in locales/hi/, or declare the namespace ` +
-      `admin-facing in locales/classification.json.`,
-  );
-  process.exit(1);
+  const length = checkLength({ en, classification, longTexts });
+  if (length.length === 0) {
+    console.log(`✓ length check passed — ${Object.keys(longTexts).length} long texts, each with its reason in long-texts.json`);
+  } else {
+    for (const f of length) console.error(`  ✗ ${formatFinding(f)}`);
+    console.error(`\n✗ length check FAILED with ${length.length} finding(s). The rule: docs/tone-guide.md §1, "Short notices".`);
+  }
+
+  if (parity.length > 0 || length.length > 0) process.exit(1);
 }
 
 try {

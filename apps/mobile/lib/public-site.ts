@@ -25,6 +25,11 @@ export function publicSiteHomeUrl(locale: string): string {
   return `${publicSiteOrigin}/?lang=${encodeURIComponent(locale)}`
 }
 
+/** The public Terms & Conditions page — the one place the terms can be read again after joining (Story 2.8). */
+export function termsUrl(locale: string): string {
+  return `${publicSiteOrigin}/terms?lang=${encodeURIComponent(locale)}`
+}
+
 /**
  * Build the public Niyamavali URL for `clauseId` in `locale`. The clauseId is SERVER-returned (the
  * lock-in-status read), never hardcoded in the widget — keeping the policy source server-authoritative.

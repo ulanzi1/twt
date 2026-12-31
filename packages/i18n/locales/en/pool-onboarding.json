@@ -9,8 +9,8 @@
   "screen2.progress_a11y": "Screen two: your pool's letter code",
 
   "screen3.title": "If you help a family directly",
-  "screen3.body": "Sometimes you hear of a colleague's passing yourself and help the family directly. That is your own act of support, and the trust holds it in respect. It stays between you and that family; the trust keeps no record of it. Your assigned pool's contribution for this cycle still stands separately.",
-  "screen3.body2": "Separately: if a payment reaches a different pool than the one you were assigned, the helpdesk works with you to sort it out — your pool assignment stays as it is.",
+  "screen3.body": "You may sometimes help a colleague's family directly. The trust respects this as your own act of support and keeps no record of it. Your assigned pool's contribution stands separately.",
+  "screen3.body2": "If a payment reaches a pool other than yours, the helpdesk works with you to sort it out. Your pool assignment stays as it is.",
   "screen3.progress_a11y": "Screen three: if you help a family directly",
 
   "button.next": "Next",

@@ -179,6 +179,7 @@ vi.mock('../../components/notifications/NotificationSettingsEntry', () => ({
   TelegramNotificationSettingsEntry: () => null,
 }))
 vi.mock('../../components/settings/LanguageSettingsEntry', () => ({ LanguageSettingsEntry: () => null }))
+vi.mock('../../components/settings/TermsEntry', () => ({ TermsEntry: () => null }))
 vi.mock('../../components/member-status/MembershipStatusEntry', () => ({ MembershipStatusEntry: () => null }))
 vi.mock('../../components/pool-onboarding/PoolOnboardingSettingsEntry', () => ({ PoolOnboardingSettingsEntry: () => null }))
 vi.mock('../../components/lock-in/LockInClockWidget', () => ({ LockInClockWidget: () => null }))

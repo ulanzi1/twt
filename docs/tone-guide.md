@@ -47,6 +47,18 @@ neighbour sitting with you, not the bureaucracy moving you through a queue* (UX 
 - **Anti-principle — `delight through novelty` is explicitly rejected** (UX L304): no
   gamification, streaks, badges, achievement unlocks, or leaderboards. "Delight comes from
   reliability, dignity, and the felt sense of community participation."
+- **Short notices.** Say it once, where the choice is made, in about 25 English words. The terms
+  carry the rest, behind a link (Story 2.8, `2026-12-31-755`;
+  [checklist §1](./tone-review-checklist.md#1-voice--warm-plain-dignified-never-sales-y--guide-1)).
+  - **Three kinds stay on the screen:** agreeing to share details, anything that costs money,
+    anything that cannot be undone.
+  - **Before adding a notice, ask:** do the terms already say it clearly? Would building the
+    protection remove the need for it?
+  - **Nothing leaves a screen before the terms really say it.** A notice never replaces the
+    Trust's own duty.
+  - **Words the Panel approved** change only by a new Panel decision. A notice the law requires is
+    checked with counsel first.
+  - A text over 30 words needs a line, with its reason, in `packages/i18n/long-texts.json`.
 
 The architecture frames this as the four felt goals, in priority order: **dignified
 belonging → quiet trust → agency without anxiety → held-ness under grief** (UX L307–L316).
@@ -190,7 +202,7 @@ Tone enforcement in TWT is **two layers, both required before publish**:
 
 | Layer | What it is | Where it lives | What it catches |
 |---|---|---|---|
-| **Automated floor** | Story 1.17 `microcopy` CI gate | `scripts/microcopy/` (pure `lib.ts` + impure `check.ts`) + root `microcopy.yaml`; `microcopy:check` / `microcopy:test`; the `microcopy` `ci.yml` job | The **automatable** subset: vocabulary register (`passbook → Yogdaan Bahi`, `receipt`/`invoice` → `Contribution Note`, `report → Sahyog Vivran`, `user`/`customer`/`donor` → colleague), tone prohibitions (scarcity / panic / Pool-Reality comparison-to-target), and numeral discipline. Every finding names file + line + the canonical replacement. |
+| **Automated floor** | Story 1.17 `microcopy` CI gate | `scripts/microcopy/` (pure `lib.ts` + impure `check.ts`) + root `microcopy.yaml`; `microcopy:check` / `microcopy:test`; the `microcopy` `ci.yml` job | The **automatable** subset: vocabulary register (`passbook → Yogdaan Bahi`, `receipt`/`invoice` → `Contribution Note`, `report → Sahyog Vivran`, `user`/`customer`/`donor` → colleague), tone prohibitions (scarcity / panic / Pool-Reality comparison-to-target), and numeral discipline. Every finding names file + line + the canonical replacement. **Length** (Story 2.8) is checked by the `i18n-parity` job: a member-facing English text over 30 words fails unless `packages/i18n/long-texts.json` gives its reason. It counts words, not clarity. |
 | **Human check** (this guide) | The tone-review sign-off | `docs/tone-guide.md` + [`docs/tone-review-checklist.md`](./tone-review-checklist.md) + the runtime tone-review publish gate (Story 2.2, consumer = Story 2.4) | The **human-judgment** dimensions a lint cannot evaluate: warmth, dignity, register-fit per surface, grief-context appropriateness, and the **variants** of prohibited frames the lint's literal patterns miss (template-literal interpolations, spelled-out numerals, paraphrased scarcity). |
 
 **The `microcopy` gate is the floor — this guide is the layer above it.** The lint guarantees

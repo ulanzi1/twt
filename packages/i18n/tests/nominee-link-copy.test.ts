@@ -100,12 +100,13 @@ describe('nominee_link copy (real t())', () => {
       }
     }
     // the declarer is told BEFORE saving, per mark, and the marked member is told what a "yes" shows
+    // (the words since Story 2.8, `2026-12-31-755`)
     // … and says so honestly for a member who has ALREADY answered THIS mark (a carry — nobody is asked again), ⛔ more: a member
     // whose earlier mark ENDED is asked again, so the line must not promise "unless they have already answered" in general
     expect(t('form.will_ask', PARAMS['form.will_ask'], { locale: 'en', namespace: NS })).toBe(
-      'When you save, Meena K. will see your name in the app and be asked to confirm it is them. A member who has already answered this same mark is not asked to confirm again.',
+      'When you save, Meena K. will see your name in the app and be asked to confirm. If they have already answered this same mark, they are not asked again.',
     );
-    expect(t('form.will_ask_no_name', undefined, { locale: 'en', namespace: NS })).toContain('A member who has already answered this same mark is not asked to confirm again.');
+    expect(t('form.will_ask_no_name', undefined, { locale: 'en', namespace: NS })).toContain('If they have already answered this same mark, they are not asked again.');
     // Hindi carries the SAME qualifier (a clause that names "this same mark" — ⛔ the old blanket "if they have answered before")
     for (const key of ['form.will_ask', 'form.will_ask_no_name']) {
       const hi = t(key, key === 'form.will_ask' ? PARAMS['form.will_ask'] : undefined, { locale: 'hi', namespace: NS });

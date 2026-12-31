@@ -76,7 +76,6 @@ const KEYS = [
   'pagination.label',
   'pagination.previous',
   'pagination.next',
-  'consent.note',
 ] as const;
 
 const LOCALES: readonly Locale[] = ['en', 'hi'];

@@ -207,7 +207,7 @@
   "registration_nominees.relationship": "नॉमिनी का उनसे संबंध",
   "registration_nominees.relationship_help": "चुनें कि यह नॉमिनी उनसे कैसे संबंधित हैं।",
   "registration_nominees.relationship_required": "कृपया चुनें कि यह नॉमिनी उनसे कैसे संबंधित हैं।",
-  "registration_nominees.relationship_other_warning": "अगर आप “अन्य” चुनते हैं, तो इस नॉमिनी का गलत दर्ज हुआ विवरण बाद में सुधारा नहीं जा सकेगा। अगर ऊपर कोई नज़दीकी संबंध ठीक बैठता है, तो कृपया वही चुनें।",
+  "registration_nominees.relationship_other_warning": "“अन्य” चुनने पर, दावा दर्ज होने के बाद इस नॉमिनी के विवरण की गलती सुधारी नहीं जा सकेगी। ऊपर कोई नज़दीकी संबंध ठीक बैठता हो, तो वही चुनें।",
   "registration_nominees.mobile_help": "नॉमिनी का 10 अंकों का मोबाइल नंबर दर्ज करें।",
   "registration_nominees.mobile_required": "कृपया नॉमिनी का मोबाइल नंबर दर्ज करें।",
   "registration_nominees.address_help": "आप नॉमिनी का पता अभी जोड़ सकते हैं, या इसे उनके लिए छोड़ सकते हैं।",

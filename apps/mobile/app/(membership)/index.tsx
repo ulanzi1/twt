@@ -130,7 +130,7 @@ export default function MembershipStatusScreen() {
 
           ⭐ Story 10.22 gave this button a destination. It rendered with NO `onPress` at all from
           Story 4.7 until now, while the shipped notice copy promised a suspended member they could
-          "request a review from your membership status page" in both locales. Niyamavali §8.8
+          "ask for a review from your membership status page" in both locales. Niyamavali §8.8
           (Decision `2026-08-15-121`) is what makes that sentence true.
 
           ⚠ TWO predicates, deliberately. `showAppealCta` covers every failure state INCLUDING the

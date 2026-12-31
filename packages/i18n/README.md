@@ -126,6 +126,11 @@ asserts:
 2. … for **member-facing** namespaces (they cannot ship a string missing Hindi);
 3. **admin-facing** namespaces may ship English-only.
 
+The same entry also checks **length** (Story 2.8): a member-facing English text over **30 words**
+needs a line in `long-texts.json` (`"<namespace>:<key>": "<why it stays long>"`), and a line whose
+text is gone, is short again or has no reason fails too. `$` keys are not counted. The rule behind it
+is `docs/tone-guide.md` §1, "Short notices".
+
 On a violation it **names the offending file + key** and exits non-zero:
 
 ```text

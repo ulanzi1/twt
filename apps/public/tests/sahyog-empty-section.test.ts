@@ -67,7 +67,6 @@ const labels = {
   paginationLabel: 'Pages',
   paginationPrevious: 'Previous',
   paginationNext: 'Next',
-  consentNote: 'consent',
   viewDrive: 'View drive',
   driveLinkA11y: (code: string) => `View drive ${code}`,
   contributionsCount: (n: number) => `${n} confirmed`,

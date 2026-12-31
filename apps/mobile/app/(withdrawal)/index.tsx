@@ -1,8 +1,9 @@
 // Voluntary withdrawal — the staged flow (Story 3.10, Task 8; AC1/AC2). ONE screen, four internal
 // stages so the free-text reason (Tier-1 PII) never leaves component state (never a route param, never
 // a draft — the 3.9 PII-in-draft lesson):
-//   ack     — AC1a: states plainly what withdrawal does (forfeit ₹110, history retained then
-//             anonymised, 12-month rejoin lock). Dignified Pattern-4 copy (AC2) — NO retention theater.
+//   ack     — AC1a: states plainly what withdrawal does (the fee is not refunded, the history stays and the member may
+//             ask for it to be anonymised, 12-month rejoin lock — the words: `2026-12-31-756` Q2 B, ⛔ an amount).
+//             Dignified Pattern-4 copy (AC2) — NO retention theater.
 //   reason  — AC1b: an OPTIONAL bounded reason (radio-style, non-PII WithdrawalReasonCode) + an
 //             OPTIONAL free-text note. A member may continue with neither.
 //   confirm — AC1d: an EXPLICIT confirm distinct from the acknowledgment (two-step intent). The confirm
@@ -40,11 +41,11 @@ export default function WithdrawalScreen() {
   const { signOut } = useSession()
   const stepUp = useStepUpGate('withdrawal')
   // ⭐ Story 3.14 (`2026-12-12-584` Q2 (c1), Trustee-ratified) — a member who NEVER paid the joining fee reads the leaving words
-  // WITHOUT the ₹110 sentence (it would be untrue: nothing is forfeited). ONLY once the status read SUCCEEDED with `paid: false`;
+  // WITHOUT the sentence about the fee (it would be untrue: nothing is forfeited). ONLY once the status read SUCCEEDED with `paid: false`;
   // while it is loading or has failed, today's words — on a consent screen the loss is never hidden from a member who did pay
-  // (the author's choice for an unruled state; the cost: a never-paid member on a failed read sees the ₹110 line).
+  // (the author's choice for an unruled state; the cost: a never-paid member on a failed read sees the line about the fee).
   // Code review R2c-P1 — "SUCCEEDED" is not enough: `isSuccess` is true for a CACHED answer (`staleTime` 1 h, persisted 7 days) while a
-  // refetch is in flight, and a member whose payment landed elsewhere would read the words WITHOUT the ₹110 on a consent screen. So the
+  // refetch is in flight, and a member whose payment landed elsewhere would read the words WITHOUT the fee on a consent screen. So the
   // answer is taken only from a read made AFTER this screen mounted and no longer in flight (`refetchOnMount: 'always'`), and it is
   // LATCHED at the first moment it is known: one leaving flow never shows two sets of words (a later refetch, or one that errors,
   // moves nothing).

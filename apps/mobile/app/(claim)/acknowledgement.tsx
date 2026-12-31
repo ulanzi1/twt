@@ -1,9 +1,10 @@
 // Acknowledgement (Story 6.2, Task 6) — UX Journey 2 `Ack`.
 //
-// The dignified close of the Ravi-mode flow: "Verification usually takes 2–3 weeks; a field worker
-// will visit." No countdown, no next-action pressure — the claim is filed and the account is frozen
-// server-side (irreversible-by-client). Clears the local claim draft (the flow is complete) and
-// returns Ravi home. Bereaved register throughout.
+// The dignified close of the Ravi-mode flow: "Verification usually takes 2–3 weeks, and someone
+// from the Trust will visit" (Story 2.8: field workers do not visit families). No countdown, no
+// next-action pressure — the claim is filed and the account is frozen server-side
+// (irreversible-by-client). Clears the local claim draft (the flow is complete) and returns Ravi
+// home. Bereaved register throughout.
 
 import { useEffect, useState } from 'react'
 

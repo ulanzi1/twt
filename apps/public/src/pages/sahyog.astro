@@ -912,10 +912,6 @@ if (!driveStatusVisible) {
           </section>
         )}
 
-        {/* ⚠ Stated on the surface itself, ⛔ not only in a decision record: the family's choice is
-            theirs, it is revocable, and revoking removes a NAME rather than a DRIVE. */}
-        {view.model.hasDrives && <p class="sahyog__consent-note">{tr('consent.note')}</p>}
-
         {view.links.length > 0 && (
           <nav class="sahyog__pagination" aria-label={labels.paginationLabel}>
             <ul class="sahyog__pagination-list">
@@ -1053,7 +1049,6 @@ if (!driveStatusVisible) {
     font-size: 0.9em;
     margin: var(--space-row) 0 0;
   }
-  .sahyog__consent-note { color: var(--color-rule-heavy); font-size: 0.9em; }
   .sahyog__pagination { margin: var(--space-block) 0; }
   .sahyog__pagination-list {
     display: flex;

@@ -481,10 +481,10 @@ describe('Story 3.17 — the lock-in widget’s line (DL6 (c))', () => {
     expect(screen.queryByText(tr('lock_in.rationale_unpaid'))).toBeNull()
   })
 
-  it('Story 3.14 (`-584` Q2 (a)) — the ruled words through the real `t()`: "Lock-in ends on" and the colleagues’-support sentence (en + hi)', async () => {
+  it('Story 3.14 (`-584` Q2 (a); the first sentence since `-756` Q3 A) — the ruled words through the real `t()`: "Lock-in ends on" and the colleagues’-support sentence (en + hi)', async () => {
     expect(tr('lock_in.unlock_date_label')).toBe('Lock-in ends on')
     expect(tr('lock_in.rationale')).toBe(
-      "Your one-time membership fee is held during the lock-in period. This keeps the pool fair for every member. Once the lock-in has ended and the Trust has confirmed who you are, your family can receive your colleagues' support.",
+      "Your membership starts with a lock-in period. Once the lock-in has ended and the Trust has confirmed who you are, your family can receive your colleagues' support.",
     )
     mock.locale = 'hi'
     expect(tr('lock_in.unlock_date_label')).toBe('लॉक-इन अवधि समाप्त होने की तिथि')

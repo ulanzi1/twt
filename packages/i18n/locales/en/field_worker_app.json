@@ -207,7 +207,7 @@
   "registration_nominees.relationship": "The nominee is the person's…",
   "registration_nominees.relationship_help": "Choose how this nominee is related to the person.",
   "registration_nominees.relationship_required": "Please choose how this nominee is related to the person.",
-  "registration_nominees.relationship_other_warning": "If you choose “Other”, a detail entered incorrectly for this nominee cannot be corrected later. Please choose the closest relationship above if one fits.",
+  "registration_nominees.relationship_other_warning": "If you choose “Other”, a mistake in this nominee's details cannot be corrected after a claim is filed. Choose a closer relationship above if one fits.",
   "registration_nominees.mobile_help": "Enter the nominee's 10-digit mobile number.",
   "registration_nominees.mobile_required": "Please enter the nominee's mobile number.",
   "registration_nominees.address_help": "You can add the nominee's address now, or leave it for the person.",

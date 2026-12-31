@@ -24,6 +24,9 @@ The Acceptance Auditor audits every diff against the families it touches.
 > 17 carries AI-11a-4 / AI-11b-6). Families 1–13 are byte-unchanged. 14 and 16 are about how the work is run, so
 > they apply to every story.
 
+> **Extended 2026-12-31 — family 18 added** (AI-12-1, Story 2.8, `2026-12-31-755` DL2). Families 1–17 are
+> byte-unchanged. The word count itself is a gate (`i18n-parity`); this family asks what a count cannot see.
+
 1. **State-machine totality & guards** — every new event has a reducer case
    (identity transitions annotated; reducer stays TOTAL); terminal states block
    dependent mutations on EVERY path (guards + aggregates), not just the obvious one.
@@ -124,3 +127,6 @@ The Acceptance Auditor audits every diff against the families it touches.
     detection or matching pattern has a test that it still catches what it must AND a test
     that it still lets through what it must, and both exercise the changed pattern. The
     story template asks for both; the Acceptance Auditor checks they were written.
+18. **Short member notices (AI-12-1)** — a story that adds or changes a member's notice says it
+    once, in about 25 words, and removes no fact about sharing details, money or what cannot
+    be undone. A new line in `long-texts.json` has a real reason, not "needed".

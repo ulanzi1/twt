@@ -95,7 +95,7 @@ export function registerModerationAppealRoutes(app: FastifyInstance, deps: AppDe
   // ── MEMBER, in-portal (AC7) ────────────────────────────────────────────────────────────────────
   // ⭐ The destination the appeal CTA has never had. `showAppealCta` has computed correctly since
   // 10.10 while both apps rendered a handler-less button, and the shipped notice copy has promised a
-  // suspended member they may "request a review from your membership status page" in both locales the
+  // suspended member they may "ask for a review from your membership status page" in both locales the
   // whole time. This route is what makes that sentence true.
   r.post(
     '/api/v1/p/:pariwarId/member/moderation/appeals',

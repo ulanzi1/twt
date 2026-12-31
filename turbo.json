@@ -104,6 +104,7 @@
       "dependsOn": [],
       "inputs": [
         "locales/**",
+        "long-texts.json",
         "scripts/**/*.ts",
         "src/**/*.ts",
         "package.json",

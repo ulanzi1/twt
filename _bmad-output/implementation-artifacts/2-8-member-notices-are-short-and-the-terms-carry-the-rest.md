@@ -4,7 +4,7 @@ baseline_commit: 6c196196e
 
 # Story 2.8: Member Notices Are Short, and the Terms Carry the Rest `[GOVERNANCE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 **Decided:** DL1 to DL9 and the 32 texts of Part 1 (BigDev, `2026-12-31-755`), and the 8 texts of Part 2 (the Trustee Panel, `2026-12-31-756`: 1 A, 2 B, 3 A). **All 40 are built in this story. Nothing is open for the build.** The counsel question (6 texts, Part 3) is written, not recorded as sent; it does not hold up the build (DL4).
 

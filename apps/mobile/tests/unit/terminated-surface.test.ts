@@ -142,12 +142,13 @@ describe('AC10 — the copy exists in both locales, Hindi included', () => {
 
   it('⛔ the copy does NOT tell the member their code was wrong — it says the opposite', () => {
     const en = JSON.parse(read('packages/i18n/locales/en/common.json')) as Record<string, string>;
-    // The whole point of AC10: identity verification SUCCEEDED. The copy affirms it explicitly
-    // rather than merely omitting the false claim, because "your membership ended" alone would still
+    // The whole point of AC10: identity verification SUCCEEDED. The copy affirms it explicitly ("your code was
+    // correct" — since Story 2.8, `2026-12-31-755`, said once) rather than merely omitting the false claim, because "your membership ended" alone would still
     // leave a member wondering whether they mistyped.
-    expect(en['auth.terminated_body']).toMatch(/verified your identity/i);
     expect(en['auth.terminated_body']).toMatch(/code was correct/i);
     expect(en['auth.terminated_body']).not.toMatch(/isn't right|invalid/i);
+    const hi = JSON.parse(read('packages/i18n/locales/hi/common.json')) as Record<string, string>;
+    expect(hi['auth.terminated_body']).toContain('आपका कोड सही था');
   });
 
   it('⚠ the further-communication copy is honest about what exists TODAY', () => {

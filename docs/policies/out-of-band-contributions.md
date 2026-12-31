@@ -72,7 +72,7 @@ When the member raises the situation via Madad (Contact page), the Helpline Oper
 
 | Surface | Status |
 | --- | --- |
-| Pool-onboarding tutorial **Screen 3** (`pool-onboarding` namespace, en + hi) | **Live.** Re-authored by Story 8.10; in `microcopy.yaml` `scope.copy_globs`. The gift and the wrong-pool payment are kept distinct: a wrong-pool payment genuinely *is* a recoverable mistake and is framed as one (Story 7.6 facilitated recovery — "your pool assignment stays as it is"); a direct-to-family gift is not, and must never inherit that frame. |
+| Pool-onboarding tutorial **Screen 3** (`pool-onboarding` namespace, en + hi) | **Live.** Re-authored by Story 8.10; its two texts made shorter by Story 2.8 (`2026-12-31-755`, see §7); in `microcopy.yaml` `scope.copy_globs`. The gift and the wrong-pool payment are kept distinct: a wrong-pool payment genuinely *is* a recoverable mistake and is framed as one (Story 7.6 facilitated recovery — "your pool assignment stays as it is"); a direct-to-family gift is not, and must never inherit that frame. |
 | **Helpline out-of-band script** (`contribution` namespace, en + hi) | **Live** as bilingual i18n keys (the Story 6.3 read-back precedent). The **helpdesk console that displays it is Epic 10's**; Story 8.10 authored the text only. |
 | **Sahyog Vivran** (Epic 11b, Story 11b.3) | **Forward commitment — declared, not wired.** When the report renderer is built, it must never claim credit for out-of-band gifts, and must not surface them as a category, a footnote, or an aggregate. Recorded in `deferred-work.md`. |
 | **Analytics / measurement** (incl. Story 8.12 loop instrumentation) | Same constraint: out-of-band gifts are not a metric, a funnel step, or a denominator. There is nothing to measure, because there is nothing recorded. |
@@ -88,3 +88,7 @@ A change here is a change to what the trust says to a grieving member about an a
 2. The Niyamavali is **not** amended by editing this file. R7 clause changes go through Story 2.4's audit-logged amendment workflow.
 3. Any change that would add a data path for out-of-band gifts must first retire the §4(a) fence **explicitly and in the same change**, so the deletion is visible in review rather than incidental.
 4. Copy changes re-enter the tone gate and still require the non-author human tone-review.
+
+### Changes made under this section
+
+- **2026-12-31, Story 2.8** (`2026-12-31-755`, author-commit, BigDev): the two texts of tutorial **Screen 3** (`pool-onboarding:screen3.body`, `screen3.body2`, en + hi) are shorter. Superseded: Story 8.10's wording of both. Why: member notices are short (`docs/tone-guide.md` §1). The five stances (§2), the separation of the gift from the wrong-pool payment, and the separate expectation of the assigned pool's contribution (§3) are unchanged. Not said any more on the screen: "It stays between you and that family" and "for this cycle". The non-author human tone review is still owed.

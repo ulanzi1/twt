@@ -101,14 +101,14 @@ describe('known_people copy (real t())', () => {
     }
   });
 
-  // `2026-10-24-402` (BigDev): the "people who know you" screen says WHAT each named person is asked and a GENERIC purpose — ⛔ the
+  // `2026-10-24-402` (BigDev), shortened by `2026-12-31-755` (Story 2.8): the "people who know you" screen says WHAT each named person is asked and a GENERIC purpose — ⛔ the
   // order in which the Trust asks people (colleagues first, these people only when none can be), ⛔ "agree" with nothing said to agree to.
   it('⭐ the intro says what each named person is asked and states a generic purpose (en + hi), verbatim', () => {
     expect(t('intro', undefined, { locale: 'en', namespace: NS })).toBe(
-      'Name up to three members who know you well. Each person will first be asked whether they know you. The Trust may contact them to check on your wellbeing if it cannot reach you directly.',
+      'Name up to three members who know you well. Each is first asked whether they know you. The Trust may ask them about your wellbeing if it cannot reach you.',
     );
     expect(t('intro', undefined, { locale: 'hi', namespace: NS })).toBe(
-      'ऐसे तीन तक सदस्यों के नाम दें जो आपको अच्छी तरह जानते हैं। हर व्यक्ति से पहले पूछा जाएगा कि क्या वे आपको जानते हैं। अगर ट्रस्ट आपसे सीधे संपर्क न कर पाए, तो वह आपका हालचाल जानने के लिए उनसे संपर्क कर सकता है।',
+      'ऐसे तीन तक सदस्यों के नाम दें जो आपको अच्छी तरह जानते हैं। हर व्यक्ति से पहले पूछा जाएगा कि क्या वे आपको जानते हैं। ट्रस्ट आपसे संपर्क न कर पाए, तो वह उनसे आपका हालचाल पूछ सकता है।',
     );
   });
 

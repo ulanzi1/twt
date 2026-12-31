@@ -16,7 +16,7 @@
   "new.category_empty": "We couldn't load the topic list right now. Please try again in a moment.",
   "new.subcategory_label": "More detail (optional)",
   "new.staff_mediation_label": "I want a staff member to hand my records to me directly",
-  "new.staff_mediation_help": "Normally we send a one-time code to your phone and you open your records yourself. Tick this only if you cannot receive or open that code — then a staff member will handle it for you instead.",
+  "new.staff_mediation_help": "Normally you open your records yourself, with a code sent to your phone. Tick this only if you tried and could not. A staff member will then help you.",
   "new.staff_mediation_on": "Yes — I am asking staff to handle it",
   "new.staff_mediation_off": "No — I will open it myself",
   "new.subject_label": "A short title",

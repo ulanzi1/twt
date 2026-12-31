@@ -4954,6 +4954,16 @@ As a family that asked for support, I want to see in the app which step my reque
 
 **Ruled:** five steps for every family, from filing to completed, plus *Document needed* (Q2 C); *request for support* / *सहायता का अनुरोध* instead of *claim* (Q3 B); a refused request keeps the screen it has. **Before it is shown to a family:** counsel has reviewed the lines in both languages, and BigDev has read the Hindi. **To settle at create-story:** what a family sees after a won review and a final approval (today still "taken forward again"), and whether the word swap ships with the line or on its own.
 
+### Story 6.45: Staff Can Say Who a Person Is on a Refused Request Too `[OPS]`
+
+> ⚠ **Added 2026-12-31** — row `6-45-staff-say-who-a-person-is-on-a-refused-request`, minted 2026-12-29 from the Panel's ruling [`-717`](../../.decision-log.md#decision-2026-12-29-717) B, found reviewing Story 6.42; it had no section here. Its date is BigDev's.
+>
+> ⭐ *Dated note, 2026-12-31:* **story file written** (`bmad-create-story 6.45`, ledger `2026-12-31f`): `_bmad-output/implementation-artifacts/6-45-staff-say-who-a-person-is-on-a-refused-request.md` (v1.0, `ready-for-dev`; AC1–AC8 are there; its build decisions are proposed, ⛔ approved).
+
+As an honest nominee whose request was refused while staff were looking into a fraud, I want staff to be able to say that I am not the person they found, so that I am told that there is an answer on my request.
+
+**Ruled ([`-717`](../../.decision-log.md#decision-2026-12-29-717) B):** staff record their answer on a refused request too, and it counts on every request for that death. **Also in scope** (`deferred-work.md`, the review of Story 6.42): on a claim with no determination, a person whom every finding has already told apart counts as cleared.
+
 ### Story 6.46: The Helpline Can Tell a Family That Its Request Was Approved or Closed `[SURFACE]`
 
 > ⚠ **Added 2026-12-30** — row `6-46-helpline-words-for-an-approved-or-closed-request` (`backlog`) minted by author-commit [`-726`](../../.decision-log.md#decision-2026-12-30-726) item 19, found writing Story 6.41. A stub: `bmad-create-story` writes it AFTER the Panel answers Q2 of `trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md`. **RULED 2026-12-30, Q2 A** ([`-728`](../../.decision-log.md#decision-2026-12-30-728)): the words and who hears them are in the decision; create-story may start. The text of Story 6.42 is ⛔ switched on before it is `done` (roster Row 82 (e)).

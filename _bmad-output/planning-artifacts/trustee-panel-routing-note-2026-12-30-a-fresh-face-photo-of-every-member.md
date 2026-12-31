@@ -1,6 +1,6 @@
 # Trustee Panel — what every new member gives us to prove who they are, and who may see it (six questions)
 
-> **Status: WRITTEN 2026-12-30, ⛔ NOT SENT** (BigDev reads the new Hindi in question 5 first, then sends).
+> **Status: WRITTEN 2026-12-30, changed 2026-12-31, ⛔ NOT SENT** (BigDev reads the new Hindi in question 5 first, then sends).
 > **It blocks no build in progress.** Nothing below is built. Questions 1 to 5 need their own piece of work after you answer; question 6 is about work in progress.
 > **Nothing is live.** The system is not in production, so no member has joined under the old rules.
 
@@ -66,14 +66,15 @@ DigiLocker shows that the Aadhaar account is real, not who was holding the phone
 - **Photos of cards:** the number is read from the photo, the person checks it, and it is kept **with** the photo.
 - **Typing the details:** they type both numbers. On the call or at the meeting they show the original cards and the officer compares the numbers and the
   face. They send no photo of a card, only of their face.
-- **DigiLocker:** it already gives the last four Aadhaar digits. The PAN may come later, any time before the 15-day waiting period ends.
+- **DigiLocker:** it already gives the last four Aadhaar digits. If their PAN is in their DigiLocker too, they can share it from there. We ask first, and
+  they may say no. Otherwise the PAN may come later, any time before the 15-day waiting period ends.
 
 **What the numbers are for:** if the PAN is that of a person you banned, they cannot join, with the words you approved in November. If it is that of
 another member, staff look into it. The four Aadhaar digits never decide anything alone: many people share them. We never keep the full Aadhaar number.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Yes, everyone, as above.** Someone who has not given a PAN when the waiting period ends is still a member but **not confirmed** until they do: if they die, the family goes through an identity check first. Nobody is refused for it. | Two numbers more. DigiLocker users are reminded to add the PAN. | A person with no PAN stays unconfirmed for as long as they have none. The Trust holds the PAN of every member. 15 days is short, and reminders have to be built. |
+| **A** | **Yes, everyone, as above.** Someone who has not given a PAN when the waiting period ends is still a member but **not confirmed** until they do: if they die, the family goes through an identity check first. Nobody is refused for it. | Two numbers more. DigiLocker users can share the PAN from there, if they say yes, or are reminded to add it. | A person with no PAN stays unconfirmed for as long as they have none. The Trust holds the PAN of every member. 15 days is short, and reminders have to be built. |
 | **B** | **Yes, and no one can finish joining without a PAN.** | People without a PAN cannot join until they get one. | It shuts out some teachers' families over a card. |
 | **C** | **No.** Only people who file a claim give a PAN, as you ruled. | Nothing. | A banned person can join again with a new mobile number, as today. |
 
@@ -113,7 +114,7 @@ cards. From now on, only the District Admin for your district and the Pariwar Ad
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Leave it out.** The rest of the screen stays: what is kept, why, for how long, and that they need not send photos. | A shorter screen. | They are not told there who sees their photos, nor reminded that the field worker saw their cards. |
+| **A** | **Leave it out.** The rest of the screen stays: what is kept, why, for how long, and that they need not send photos. | A shorter screen. | They are not told there who sees their photos, nor reminded that the field worker saw their cards. This stays so if they then send only photos they took themselves, now or later. |
 | **B** | **Keep it as you approved it.** If you choose A or B in question 4, its end becomes *"the photos of your cards"* / *"आपके कार्ड की फोटो"*. | They are told who saw and who will see the photos before they agree. | One more line on a long screen. |
 
 **Our reading:** **A** — because the person handed the cards to the field worker themselves, and the screen is already long. Until you answer, field
@@ -145,15 +146,17 @@ digits, and cannot start unless both are the same.
 - **Earlier versions of this question:** none was sent.
 - **Corrected in this note, before sending:** it first asked only about the face photo and suggested that a DigiLocker user stays confirmed while staff
   compare the faces. BigDev decided to propose the stricter rule (question 2 A) and added the two numbers (question 3). The words in question 5 were
-  first one long text; what the short lines leave out is now their stated cost.
+  first one long text; what the short lines leave out is now their stated cost. On 31 December: a PAN may be shared from DigiLocker (question 3), and the
+  cost of question 6 A was wider than first written.
 - **Still uncertain:**
   - **The law.** A lawyer must say whether a face photo and a PAN may be asked of every member and used this way, whether the Aadhaar photo from
     DigiLocker may be used for the comparison, whether the photo may be used after a death, and whether the short lines tell people enough. The question
     about PAN for people who file claims is already waiting for a lawyer. If the answer is no, we come back to you.
   - **Whether DigiLocker always sends the Aadhaar photo.** Other companies' documents say it does and our system is ready for it, but we have only tried
     made-up data. If no photo comes, there is nothing to compare, and the person would show an original ID instead.
-  - **Who checks a DigiLocker user's PAN.** If they only type it, nobody has seen the card. They could photograph the card, or DigiLocker may be able to
-    give it; we have not checked.
+  - **Who checks a DigiLocker user's PAN.** If they share it from DigiLocker, nobody has to check the number. Other companies take a PAN that way, with
+    the person's permission. We have not tried it, and the Trust's own access to DigiLocker must allow it. If they only type it, nobody has seen the
+    card; they could photograph it.
   - **How much work it is for staff.** Every member needs one look within 15 days. Nothing is measured.
   - How people who cannot or will not be photographed finish joining (question 1 A).
 - **What we do not propose:** no computer compares faces; people do. Inspectors never see the PAN card or the Aadhaar card.
@@ -217,6 +220,8 @@ is dropped from the screen about card photos (6 A). If this section and the evid
 - The inspector's routes resolve the deceased member's NAME and no photo (`claims.ground-inspection.handlers.ts`).
 - `mapEaadhaarToKycProfile` reads the photo in DigiLocker's reply (`Pht`) and stores it encrypted; when absent the person is still `aadhaar_kyc`, that is,
   confirmed. No live reply has been seen: the tests build their own.
+- `createDigiLockerProvider` reads the Aadhaar profile only; no code asks DigiLocker for a PAN. The line people read first says *"We only read your name,
+  date of birth and photo"* (`kyc.consent_explainer`): it must change before a PAN is read there.
 - `3.16-DL11c` in `deferred-work.md` already records that the after-death check cannot see the copies.
 - No column holds a member's PAN. `aadhaar_masked_id` holds the last four Aadhaar digits, and only DigiLocker fills it.
 - `lock-in-expiry.ts`: at the end of the waiting period a member whose identity is not confirmed goes to `pending-valid`; the claim side then needs an
@@ -238,6 +243,8 @@ grep -c "Not offered there either, as the photo route is not" .decision-log.md  
 grep -c "facts.deathReported && facts.kind !== 'aadhaar_masked'" packages/domain/src/kyc/identity-documents.ts           # 1
 grep -ciE "photoCiphertext|identityDocumentStorage" apps/api/src/modules/claims/claims.ground-inspection.handlers.ts     # 0
 grep -c "text(doc, 'Pht')" apps/api/src/modules/kyc/providers/digilocker/mapper.ts                  # 1
+grep -rciE "pancr|panUrl|fetchPan" apps/api/src/modules/kyc/providers/digilocker | grep -vc ":0"                          # 0
+grep -c "We only read your name, date of birth and photo" packages/i18n/locales/en/common.json                          # 1
 grep -c "standing.verificationStrength === 'aadhaar_kyc'" packages/domain/src/kyc/identity-verified.ts                   # 1
 grep -c "Only the District Admin for your district and the Pariwar Admin see them" packages/i18n/locales/en/common.json  # 1
 ```

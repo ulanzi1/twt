@@ -110,6 +110,11 @@ describe('the way to the statement page (AC1)', () => {
     mock.entry.mockResolvedValueOnce(YES)
     const { rerender } = mount()
     await waitFor(() => expect(entry()).not.toBeNull())
+    // Another account's answer is not this one's, even before anything is cleared.
+    mock.session = { memberId: 'm-3', pariwarId: 'p-1' }
+    mock.entry.mockReturnValueOnce(new Promise(() => undefined))
+    rerender(tree('en'))
+    expect(entry()).toBeNull()
     clearNomineeConsoleCache(client) // what each of the four account changes calls (`fee-status-cache-clear.test.ts`)
     expect(client.getQueryCache().find({ queryKey: statementEntryKey('p-1', 'm-1') })).toBeUndefined()
     mock.session = { memberId: 'm-2', pariwarId: 'p-1' }

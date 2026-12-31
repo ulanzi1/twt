@@ -33,7 +33,7 @@ export function useNomineeConsoleQuery() {
   return {
     data,
     answered: isFetchedAfterMount,
-    // ⚠ Not `isError` alone: while a read is on its way TanStack takes the error back where the phone holds no answer, or only the one it kept (its date is 0).
+    // ⚠ Not `isError` alone: where there is no answer at all, TanStack takes the error back while the next read is on its way, and the line would flicker every minute.
     failed: isFetchedAfterMount && (isError || errorUpdatedAt > dataUpdatedAt),
     refetch,
   }

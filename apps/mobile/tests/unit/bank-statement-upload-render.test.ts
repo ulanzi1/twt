@@ -47,7 +47,7 @@ vi.mock('../../lib/member-api', () => ({ memberAuth: { memberUploadBankStatement
 vi.mock('../../lib/announce', () => ({ announce: mock.announce }))
 vi.mock('expo-document-picker', () => ({ getDocumentAsync: mock.pick }))
 vi.mock('expo-linking', () => ({ openURL: vi.fn() }))
-vi.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 } }))
+vi.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 }, View: ({ children }: { children?: ReactNode }) => children ?? null }))
 vi.mock('tamagui', async () => {
   const { createElement, forwardRef, useImperativeHandle } = await import('react')
   type Props = Record<string, unknown> & { children?: ReactNode; testID?: string }
@@ -657,11 +657,14 @@ describe('what the family reads after each answer (Story 7.25, AC6, AC8)', () =>
 
     it('text 2 — the drive was Verified meanwhile: thanks, and ⛔ no file button', async () => {
       mock.upload.mockRejectedValueOnce(coded(404, 'no_active_pool'))
-      mount(locale, { accounts: [{ ...ONE_BANK[0]!, ask: { why: 'none', from: '2026-12-24', printsNoDays: false } }], driveClosed: true })
+      const given = { accounts: [{ ...ONE_BANK[0]!, ask: { why: 'none', from: '2026-12-24', printsNoDays: false } }], driveClosed: true } as const
+      const { answer } = mount(locale, given)
       await chooseFile(locale)
+      answer({ ...given, answeredAt: '2026-12-31T06:01:00.000Z' }) // ⛔ a console answer that was overtaken does not ask for another statement beside the thanks
       const w = words(locale)
       expect(screen.getByTestId('statement-checked')).toHaveTextContent(w['upload.error.checked']!)
-      expect([screen.queryByText(w['upload.choose_file']!), screen.queryByTestId('statement-ask-1')]).toEqual([null, null])
+      // ⛔ Nor anything that asks for a statement: not what was asked for, not the line that asks twice a week.
+      expect([screen.queryByText(w['upload.choose_file']!), screen.queryByTestId('statement-ask-1'), screen.queryByText(w['upload.intro']!)]).toEqual([null, null, null])
       expect(saidAfter(locale)).toEqual([w['upload.error.checked']])
       expect([copyIsThere(), note().includes('s.pdf')]).toEqual([false, false])
     })

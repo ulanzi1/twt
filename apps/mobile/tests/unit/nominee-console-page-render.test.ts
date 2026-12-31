@@ -137,8 +137,8 @@ describe('an answer the phone kept (AC2)', () => {
     await opened()
   })
 
-  it.each([['a page without its accounts', KEPT], ['an old “no”', NO]] as const)('%s, and the read fails: text 3, ⛔ no file button that cannot be pressed — also while it is read again', async (_name, old) => {
-    kept(old)
+  it.each([['nothing', undefined], ['a page without its accounts', KEPT], ['an old “no”', NO]] as const)('%s, and the read fails: text 3, ⛔ no file button that cannot be pressed — also while it is read again', async (_name, old) => {
+    if (old !== undefined) kept(old)
     mock.read.mockRejectedValue(LOST)
     mount()
     await waitFor(() => expect(line()).toContain(words()['page.not_opened']))

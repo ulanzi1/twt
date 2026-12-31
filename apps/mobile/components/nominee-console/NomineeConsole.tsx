@@ -29,6 +29,11 @@ import { formatLastUpdated, resolveNomineeConsoleView, type NomineeConsoleShown 
 import { useNomineeConsoleQuery } from './useNomineeConsoleQuery'
 
 const NS = { namespace: 'nominee-console' } as const
+/**
+ * Room under the password's button when the keyboard is up. ⚠ React Native tells a keyboard's height once, as it opens; the row of tools that Gboard adds a moment
+ * later (about 34) is not in it, and covered the field (seen on the emulator).
+ */
+const BELOW_THE_BUTTON = 64
 
 export function NomineeConsole(): React.ReactElement {
   const t = useT()
@@ -81,6 +86,22 @@ export function NomineeConsole(): React.ReactElement {
   // The page starts below the bar: without its own offset the keyboard covers the password field by the bar's height (`(claim)/shepherd.tsx`).
   const pageRef = useRef<RNView>(null)
   const [top, setTop] = useState(0)
+  // The phone scrolls the focused field into sight when the keyboard comes, but only the field: its button stayed under the keyboard (seen on the emulator).
+  const scrollRef = useRef<ScrollView>(null)
+  const contentRef = useRef<RNView>(null)
+  const passwordBox = useRef<RNView>(null)
+  const scrolled = useRef(0)
+  const height = useRef(0)
+  const onHeight = (now: number): void => {
+    const shrank = now < height.current
+    height.current = now
+    const content = contentRef.current
+    if (!shrank || content === null) return
+    passwordBox.current?.measureLayout(content, (_x, y, _width, boxHeight) => {
+      const bottom = y + boxHeight + BELOW_THE_BUTTON
+      if (bottom > scrolled.current + now) scrollRef.current?.scrollTo({ y: bottom - now, animated: true })
+    })
+  }
 
   if (view.kind !== 'console') {
     const waiting = view.kind === 'loading'
@@ -118,48 +139,60 @@ export function NomineeConsole(): React.ReactElement {
     <RNView ref={pageRef} style={{ flex: 1 }} onLayout={() => pageRef.current?.measure((_x, _y, _w, _h, _pageX, pageY) => setTop(pageY))}>
       {/* Story 7.19 — a locked statement's password is typed here: without this the keyboard covers its field. */}
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          <YStack flex={1} gap="$4" pb="$4" bg="$background">
-            <YStack px="$5" pt="$6" pb="$2" gap="$2">
-              <Text fontFamily="$body" fontSize="$8" color="$color" accessibilityRole="header">
-                {own('title')}
-              </Text>
-              <Text fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityRole="text">
-                {own('pool_label', { code: view.pool.letterCode })}
-              </Text>
-              {lastUpdated !== '' ? (
-                <Text
-                  fontFamily="$body"
-                  fontSize="$2"
-                  color="$colorPress"
-                  accessibilityRole="text"
-                  accessibilityLabel={own('last_updated_a11y', { time: lastUpdated })}
-                >
-                  {own('last_updated', { time: lastUpdated })}
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            scrolled.current = e.nativeEvent.contentOffset.y
+          }}
+          onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
+        >
+          <RNView ref={contentRef} collapsable={false} style={{ flex: 1 }}>
+            <YStack flex={1} gap="$4" pb="$4" bg="$background">
+              <YStack px="$5" pt="$6" pb="$2" gap="$2">
+                <Text fontFamily="$body" fontSize="$8" color="$color" accessibilityRole="header">
+                  {own('title')}
                 </Text>
-              ) : null}
-            </YStack>
+                <Text fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityRole="text">
+                  {own('pool_label', { code: view.pool.letterCode })}
+                </Text>
+                {lastUpdated !== '' ? (
+                  <Text
+                    fontFamily="$body"
+                    fontSize="$2"
+                    color="$colorPress"
+                    accessibilityRole="text"
+                    accessibilityLabel={own('last_updated_a11y', { time: lastUpdated })}
+                  >
+                    {own('last_updated', { time: lastUpdated })}
+                  </Text>
+                ) : null}
+              </YStack>
 
-            <View px="$5">
-              <BankStatementUpload
-                poolCanonicalIdentifier={view.pool.canonicalIdentifier}
-                accounts={view.accounts}
-                accountsKnown={view.accountsKnown}
-                driveClosed={view.driveClosed}
-                answeredAt={view.lastUpdatedIso}
-                onAskAgain={() => void refetch()}
-                onHolds={setHolds}
-              />
-            </View>
+              <View px="$5">
+                <BankStatementUpload
+                  poolCanonicalIdentifier={view.pool.canonicalIdentifier}
+                  accounts={view.accounts}
+                  accountsKnown={view.accountsKnown}
+                  driveClosed={view.driveClosed}
+                  answeredAt={view.lastUpdatedIso}
+                  onAskAgain={() => void refetch()}
+                  onHolds={setHolds}
+                  passwordBox={passwordBox}
+                />
+              </View>
 
-            {/* Story 8.11 <CallHelplineCTA> — the BUILT cross-cutting helpline fallback. */}
-            <YStack px="$5" gap="$2">
-              <Text fontFamily="$body" fontSize="$3" color="$colorPress">
-                {own('helpline_intro')}
-              </Text>
-              <CallHelplineCTA />
+              {/* Story 8.11 <CallHelplineCTA> — the BUILT cross-cutting helpline fallback. */}
+              <YStack px="$5" gap="$2">
+                <Text fontFamily="$body" fontSize="$3" color="$colorPress">
+                  {own('helpline_intro')}
+                </Text>
+                <CallHelplineCTA />
+              </YStack>
             </YStack>
-          </YStack>
+          </RNView>
         </ScrollView>
       </KeyboardAvoidingView>
     </RNView>

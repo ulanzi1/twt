@@ -25,8 +25,8 @@ import { BANK_STATEMENT_MAX_BYTES, BANK_STATEMENT_PASSWORD_FIELD, BANK_STATEMENT
 import { useT } from '@twt/i18n/react'
 import * as DocumentPicker from 'expo-document-picker'
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, type TextInput } from 'react-native'
-import { Button, Input, Spinner, Text, XStack, YStack } from 'tamagui'
+import { StyleSheet, View, type TextInput } from 'react-native'
+import { Input, Spinner, Text, XStack, YStack } from 'tamagui'
 
 import { CallHelplineCTA } from '../common/CallHelplineCTA'
 import { WideButton } from '../common/WideButton'
@@ -57,7 +57,7 @@ import {
 } from './upload-view'
 
 const NS = { namespace: 'nominee-console' } as const
-// ⛔ No Tamagui `Paragraph` on this card: its line height cuts the tops off Hindi vowel signs at letter size 2.0 (seen on the emulator).
+// ⛔ No Tamagui `Paragraph` and no plain `Button` on this card: they cut the tops off Hindi vowel signs at letter size 2.0 (seen on the emulator).
 
 /** The RN file descriptor FormData accepts for a multipart upload. */
 interface PickedFile {
@@ -81,6 +81,7 @@ export function BankStatementUpload({
   answeredAt,
   onAskAgain,
   onHolds,
+  passwordBox,
 }: {
   poolCanonicalIdentifier: string
   /** The family's accounts, and whether a statement of each is asked for. ⛔ A number goes on the screen and nowhere else. */
@@ -95,6 +96,8 @@ export function BankStatementUpload({
   onAskAgain: () => void
   /** `true` while something here must not be taken away (Story 7.25, AC3): the file window, a file on its way, a password awaited, an answer on screen. */
   onHolds: (holds: boolean) => void
+  /** The password field and its button, which the page keeps above the keyboard. */
+  passwordBox?: React.RefObject<View | null>
 }): React.ReactElement {
   const t = useT()
   const own = (key: string, params?: Record<string, string>): string => t(key, params, NS)
@@ -387,9 +390,12 @@ export function BankStatementUpload({
       <Text fontFamily="$body" fontSize="$5" color="$color" accessibilityRole="header">
         {t('upload.title', undefined, NS)}
       </Text>
-      <Text fontFamily="$body" fontSize="$3" color="$colorPress">
-        {t('upload.intro', undefined, NS)}
-      </Text>
+      {/* It stands until the drive is Verified (`2026-12-31-762`, Q1): ⛔ not above "we do not need another statement". */}
+      {stage !== 'checked' ? (
+        <Text fontFamily="$body" fontSize="$3" color="$colorPress">
+          {t('upload.intro', undefined, NS)}
+        </Text>
+      ) : null}
 
       {/* Save-and-resume (UX-DR50): a paused draft was noted, but raw file bytes are never persisted
           client-side, so there is nothing to actually continue from — one honest "start again" action
@@ -401,7 +407,8 @@ export function BankStatementUpload({
           <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.resume.prompt', undefined, NS)}
           </Text>
-          <Button
+          <WideButton
+            label={t('upload.resume.discard', undefined, NS)}
             size="$3"
             accessibilityLabel={t('upload.resume.discard', undefined, NS)}
             onPress={() => {
@@ -409,9 +416,7 @@ export function BankStatementUpload({
               setPicked(null) // the draft's account goes with it
               setStage('default')
             }}
-          >
-            {t('upload.resume.discard', undefined, NS)}
-          </Button>
+          />
         </YStack>
       ) : null}
 
@@ -490,47 +495,49 @@ export function BankStatementUpload({
               {notice.words}
             </Text>
           ) : null}
-          <XStack gap="$2" items="center">
-            <Input
-              ref={passwordRef as never}
-              testID="statement-password-input"
-              flex={1}
+          <View ref={passwordBox} collapsable={false}>
+            <XStack gap="$2" items="center">
+              <Input
+                ref={passwordRef as never}
+                testID="statement-password-input"
+                flex={1}
+                size="$4"
+                height="auto" // at large letter sizes a fixed height cuts the typed password in half
+                minH={44}
+                py="$2"
+                value={password}
+                onChangeText={setPassword}
+                returnKeyType="done"
+                onSubmitEditing={sendWithPassword} // the keyboard covers the button below
+                accessibilityLabel={t('upload.password.ask', undefined, NS)}
+                secureTextEntry={!passwordShown}
+                maxLength={BANK_STATEMENT_PASSWORD_MAX_CHARS}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                textContentType="none"
+                importantForAutofill="no"
+              />
+              <WideButton
+                label={t(passwordShown ? 'upload.password.hide' : 'upload.password.show', undefined, NS)}
+                size="$3"
+                chromeless
+                testID="statement-password-show"
+                accessibilityLabel={t(passwordShown ? 'upload.password.hide' : 'upload.password.show', undefined, NS)}
+                onPress={() => setPasswordShown((shown) => !shown)}
+              />
+            </XStack>
+            <WideButton
+              label={t('upload.password.continue', undefined, NS)}
               size="$4"
-              height="auto" // at large letter sizes a fixed height cuts the typed password in half
-              minH={44}
-              py="$2"
-              value={password}
-              onChangeText={setPassword}
-              returnKeyType="done"
-              onSubmitEditing={sendWithPassword} // the keyboard covers the button below
-              accessibilityLabel={t('upload.password.ask', undefined, NS)}
-              secureTextEntry={!passwordShown}
-              maxLength={BANK_STATEMENT_PASSWORD_MAX_CHARS}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              textContentType="none"
-              importantForAutofill="no"
+              testID="statement-password-send"
+              mt="$2"
+              disabled={password === '' || accountMissing}
+              accessibilityLabel={t('upload.password.continue', undefined, NS)}
+              accessibilityState={{ disabled: password === '' || accountMissing }}
+              onPress={sendWithPassword}
             />
-            <Button
-              size="$3"
-              chromeless
-              testID="statement-password-show"
-              accessibilityLabel={t(passwordShown ? 'upload.password.hide' : 'upload.password.show', undefined, NS)}
-              onPress={() => setPasswordShown((shown) => !shown)}
-            >
-              {t(passwordShown ? 'upload.password.hide' : 'upload.password.show', undefined, NS)}
-            </Button>
-          </XStack>
-          <WideButton
-            label={t('upload.password.continue', undefined, NS)}
-            size="$4"
-            testID="statement-password-send"
-            disabled={password === '' || accountMissing}
-            accessibilityLabel={t('upload.password.continue', undefined, NS)}
-            accessibilityState={{ disabled: password === '' || accountMissing }}
-            onPress={sendWithPassword}
-          />
+          </View>
           <WideButton
             label={t('upload.fallback.retry', undefined, NS)}
             size="$3"

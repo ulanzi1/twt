@@ -5548,6 +5548,7 @@ So that my payment can be matched like anyone else's.
 ### Story 7.25: The Family Can Open and Send Its Statement `[CORRECTIVE]`
 
 > Added 2026-12-27 by Decision `2026-12-27-685` (row 7-25). Required before the first real drive (Row 81 (k)). The full acceptance criteria are written by its own create-story, which also writes a Panel note for every new sentence a family reads.
+> ⭐ 2026-12-31: story file created (`_bmad-output/implementation-artifacts/7-25-the-family-can-open-and-send-its-statement.md`, v1.0). Its seven build decisions and the family's words are proposed, not answered; the Panel note is written, not sent.
 
 As a nominee whose drive is open or being checked,
 I want to find the page for my bank statement in the app, and be asked there for the code it needs,

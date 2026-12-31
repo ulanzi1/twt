@@ -10157,6 +10157,8 @@ without paying), and presses Submit — only Submit makes them a member. After s
 
 > **2026-12-30 — story file written** (`13-9a-field-worker-draft-id-photos.md`, v1.8, `ready-for-dev`, not built). It differs from the scope line below in two ways it found in the code: the photos get their own switch, and a used photo needs the person's consent under a new version (without the `-709` Q6 A sentence: BigDev, 2026-12-30; the note that asks the Panel is not sent yet). It also makes the worker type the mobile number twice when starting (BigDev, 2026-12-30), and shortens the line people read before DigiLocker and corrects where the last four Aadhaar digits are read from (BigDev, 2026-12-31).
 
+> **2026-12-31 — BUILT on `story/13-9a-field-worker-draft-id-photos`, ⛔ landed.** Off by default behind `REGISTRATION_DRAFT_PHOTOS_ENABLED`; go-live is roster Row 78.
+
 As a field worker, I want to photograph a person's PAN card, masked Aadhaar and face into the registration I started for them, so that they only have to check the photos and agree.
 
 **Scope (in brief):** the three photos taken in the app (⛔ gallery copy; the Aadhaar check runs on the worker's phone); the person sees them after giving their OWN storage consent, and uses

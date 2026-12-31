@@ -17294,6 +17294,7 @@ blocks the build or the merge; go-live of the uploads is held by roster Row 61 `
   printout or the screen. Owner: BigDev. Trigger: members report they cannot take the photo, or the field-worker capture (row `13-9`)
   needs it.
   - **2026-12-29 — Story 13.9 (KD8): row `13-9` is one of the two triggers.** Its Part 1 captures no photo; ⛔ needed by the ruled design (photos are taken in the app). Stays open, to be looked at again at row `13-9a`.
+  - *Dated 2026-12-31 (Story 13.9a):* looked at again, as asked. ⛔ Needed: a field worker photographs the card itself, in the app. Stays open for the person alone at home; trigger unchanged, its first half only.
 
 ## Deferred from: code review of story 3-16-document-upload-identity-when-digilocker-unavailable (2026-11-30, HEAD `e390ef5c`)
 
@@ -17302,10 +17303,12 @@ Source: `bmad-code-review 3.16 on worktree`, round 1 — the findings and the 27
 - **3.16-W1 — a rowless identity object is never reconciled.** The upload puts the object before its transaction; if the transaction fails or its
   outcome is unknown AND the compensating delete fails, an object with no row stays in the bucket, outside the sweep and the erasure helper
   (Z1 keeps the object on an unknown COMMIT by design, AC 19). The ADR rules out a lifecycle rule. Owner: BigDev. Trigger: before Row 61 (g) closes.
+  - *Dated 2026-12-31 (Story 13.9a):* mended for a DRAFT's photos only: their row is written before the file, so the hourly job always finds it. ⛔ Closed for the member's own upload.
 - **3.16-W2 — the Aadhaar gate is Android-only; the photos button shows on iOS.** A cost BigDev took at Task 1.6 ("an iOS release needs a Swift twin
   first"). The app is configured for iOS and the button is gated only by `manualEnabled`: on an iPhone every Aadhaar photo is refused after the PAN is
   uploaded; the iOS-only camera text ("not saved to your phone") is outside DL12a's approved words. Not on any Row until the review's R25 (c).
   Owner: BigDev. Trigger: before any iOS build is released.
+  - *Dated 2026-12-31 (Story 13.9a):* the two new screens ask whether the phone can check an Aadhaar BEFORE the camera opens (`isAadhaarGateAvailable`). ⛔ Closed: a person's own first photo step still does not ask.
 - **3.16-W3 — the `signup_not_finished` mark does not serialise against 3.17's Submit** (`enter-lock-in.ts` takes `member_joining:`, not the intake
   key). A mark can destroy the copies of a set whose Submit is mid-flight; the member reaches `lock-in` with `documents_uploaded` and no copies and
   falls to the A form. Disclosed in the story's Debug Log Task 3.3. Owner: BigDev. Trigger: the next change to `enter-lock-in.ts`.
@@ -17335,10 +17338,12 @@ Source: `bmad-code-review 3.16 on worktree`, round 1 — the findings and the 27
 - **3.16-W8 — photo size on high-resolution phones.** `IDENTITY_DOCUMENT_MAX_BYTES` is 10 MiB and the stripper's pixel cap (50 MP) is the memorial's;
   a 50 MP capture at `quality: 0.8` can approach the byte cap and be refused `photo_too_large`. Unmeasured (the AVD's stills are black). Owner: BigDev.
   Trigger: the real-phone pass (Row 61 (e)). *(Round 2: the Kotlin `blank` re-encodes the full-resolution bitmap at quality 90 — larger than the q0.8 still, see W13.)*
+  - *Dated 2026-12-31 (Story 13.9a):* a field worker's upload has the same limit, and two minutes to go through; still unmeasured on a real phone (Row 78 (h)).
 - **3.16-W9 — the Dokploy compose stack has no `IDENTITY_DOCUMENT_BUCKET`.** `infra/dokploy/compose.yaml` sets `NODE_ENV: production` and no bucket,
   so in that stack every identity-photo upload refuses (the fail-closed store of review item R7) until the bucket exists. A deploy step, held by roster
   Row 61 (g) with the bucket's settings (soft delete ZERO). Nothing is in production. Owner: BigDev. Trigger: the first deploy that serves the photos route.
   - ⭐ **2026-12-31 — the `compose.yaml` half is CLOSED by Story 14.9 (AC3): the setting is passed to the api and jobs. The bucket itself is still roster Row 61 (g).** (on its branch, ⛔ landed)
+  - *Dated 2026-12-31 (Story 13.9a):* a field worker's photos use the same bucket, in the API and in the jobs service (as the 15-minute sweep already does): both need the setting.
 - **3.16-W10 — the document link's audit line is written before the signed URL is made.** `getDocumentLink` records `identity_document_viewed` and then asks
   the store for the link; with the refusing store (or any storage failure) a line stands for a link never issued and the answer is a 500. The order is
   DL9 (c)'s (audit first, so a link is never issued unrecorded). Owner: BigDev. Trigger: the first storage outage in a pass, or a decision to record a
@@ -17346,6 +17351,7 @@ Source: `bmad-code-review 3.16 on worktree`, round 1 — the findings and the 27
 - **3.16-W11 — words nobody approved.** A non-retryable Submit failure (409 `manual_fallback_disabled`, a 4xx) still reads "check your connection"; the
   staff destroy form has no visible Cancel (Escape works) and no spoken expiry / destroy line. New copy is BigDev's to approve — the member lines' Hindi is
   shown to them before anything goes out. Owner: BigDev. Trigger: the next copy pass on the photo flow. *(Round 2: also — the PAN / selfie preview line and image label are the capture INSTRUCTION; a failed consent post reads "The photo could not be sent…" before any photo exists; the review step's only way back is the hardware Back button, none on iOS; and a destroy answered 409 `not_eligible` while its tile survives (a failed re-read) shows staff nothing — W16.)* ⭐ 2026-11-30 — PART DISCHARGED: the last clause (a destroy answered 409 `not_eligible` while its tile survives) is **Closed by** `07744291` under W16 (BigDev's D5, decision log `2026-11-30-534`). ⛔ Everything else here stays DEFERRED, owner BigDev: the non-retryable Submit failure line, the destroy form's visible Cancel and its spoken expiry / destroy line, the preview instruction and image label, the consent-post failure line, the review's way back on iOS. (A PAN / selfie upload that is out is now spoken — `f39e17ba` — a different item.)
+  - *Dated 2026-12-31 (Story 13.9a):* the preview line and the picture's name have words of their own on the field worker's camera. ⛔ Changed for a person's own photos.
 - **3.16-W12 — the API's build needs almost the whole default heap on an 8 GB machine.** `apps/api`'s `build` is `tsc -p tsconfig.json` and its `tsconfig` includes `tests/**`; on this Mac (8 GB, Node's default heap 2,096 MB) it needs ≈ 2,060 MB on the 3.16 branch and ≈ 2,040 MB on `origin/main` — measured with `tsc` ALONE and `--outDir` to a scratch folder (`--max-old-space-size` bisected: branch fails 2,040 / passes 2,060; `main` fails 2,020 / passes 2,040). That does NOT explain the failure it was found by: `ci:local`'s `build` job (`pnpm turbo run build`) was RED twice (V8 heap message, then exit 137), and `pnpm turbo run build --force` alone is red at the default heap and 20 / 20 green with `NODE_OPTIONS=--max-old-space-size=4096` — so the build under turbo needs MORE than the standalone bisect shows (cause not isolated). Any growth of the API tree reaches it. Not checked: the cloud runner's memory and heap — `ci.yml` uses `ubuntu-latest` with no heap option, `main`'s cloud `build` was green at `f6011d6b`, and this tip has no cloud run. Options: a larger heap in the build script or on `ci-local.sh`'s build line, or a build `tsconfig` without `tests/**` (`typecheck` covers them). Owner: BigDev. Trigger: the next `ci:local` on an 8 GB machine. ⭐ 2026-11-30 — **Closed by** `1aa97aa8` (BigDev's D5 (3), decision log `2026-11-30-534` item 3): `apps/api`'s `build` runs `tsc` with `--max-old-space-size=4096`. Proof: `ci:local` with `NODE_OPTIONS` UNSET on the final code, 41 / 41 jobs green, ≈ 18 min (run 10). ⛔ The cause under turbo is still not isolated and the cloud CI machine's memory is still not checked — the script no longer depends on either.
 
 ## Deferred from: code review of story 3-16-document-upload-identity-when-digilocker-unavailable (2026-11-30, round 2 — the round-1 delta, working tree vs HEAD `e390ef5c`)
@@ -18177,6 +18183,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Story 13.9 — left open at the end of the build (2026-12-29, on `story/13-9-field-worker-assisted-registration-draft`)
 
 - **13.9-KD2 — a person's data download lists neither an open draft nor the "disowned" mark** (the story's KD2, KD14). Owner: BigDev, with counsel's answer to Row 78 (b). Trigger: that answer.
+  - *Dated 2026-12-31 (Story 13.9a):* the open draft may now hold photos of their ID documents, which the download does not list either.
 - **13.9-KD3 — unfinished self-signup data other than photos has no deletion date** (the Panel, `-709` Q2 A, ruled nothing more is deleted on day 30). Pre-existing. Owner: NONE YET. Trigger: counsel's view on Row 78 (b).
 - **13.9-KD4 — drafts are not counted in 13.6's patterns.** The caps (15 a day, 40 open) are the only brake. Owner: NONE YET. Trigger: a worker found starting drafts without asking.
 - **13.9-D1 — the attempt limit (10 an hour) counts in memory, per API instance, and resets on a restart** (QE7's recorded cost). Owner: NONE YET. Trigger: a second API instance in production.
@@ -18390,6 +18397,11 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **Refused claims that can never be listed stay candidates of the refused work-list.** The doubt's own claim being paid, the claimant's entry standing on no claim, a claimant displaced by an authorised person: `readRefusedClaimantCandidates` still selects them and `listRefusedIdentifyWork` reads and skips each on every request. 500 of them in one Pariwar would hide newer claimants and show "more is waiting" with nothing to do. Owner: NONE. Trigger: a Pariwar with more than a few dozen such claims, or a slow work-list.
 - **A "same person" answer changes how a claim already approved for nominees reads.** The entry drops and the other nominee takes rank 1, with no event on that claim. Story 6.45's DL9 keeps only a relative's yes. As AC2 and `-649` Q7 A have it; possible since 6.22c with any claim of the death open, and since 6.45 with none. Owner: NONE. Trigger: the first reader that pays or texts from the declaration of an approved claim.
+
+## Story 13.9a — left open at the end of the build (2026-12-31, on `story/13-9a-field-worker-draft-id-photos`)
+
+- **13.9a-D1 — staff who check a person's photos are not told that a paid field worker took them** (`2026-12-30-732` QD7 A). The worker gains from the registration; the audit log can answer it afterwards. Owner: BigDev (probably a question for the Panel, as a disclosure). Trigger: before `REGISTRATION_DRAFT_PHOTOS_ENABLED` goes on.
+- **13.9a-D2 — which of its two formats DigiLocker really sends is not known.** ⛔ A live reply has ever been seen. An offline file carries a reference id (the last four Aadhaar digits come FIRST); an e-Aadhaar may carry a `uid` (they come LAST). Each has its own reader now. Owner: BigDev. Trigger: the first live reply; keep its shape, ⛔ its content.
 
 ## Deferred from: code review of 7-18-a-late-statement-for-each-family-account (2026-12-31)
 

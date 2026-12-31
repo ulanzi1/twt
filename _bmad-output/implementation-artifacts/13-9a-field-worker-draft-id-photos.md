@@ -36,7 +36,7 @@ later lander renumbers):
 
 # Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 > **Task 0:** QD1-QD9 and the new lines are decided (`2026-12-30-732`, committed alone) and the branch is rebased (2026-12-31). At dev-story: fetch again and
 > re-take the floors. **One Panel question holds only go-live:** BigDev removed the sentence the Panel approved about who saw and who sees the photos

@@ -3672,6 +3672,13 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **Fewer messages:** a poll no longer sends anything to a member's own WhatsApp, Telegram or SMS (`-744`); the one app notification is in their own language and never comes twice.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
 
+**Story 13.9a disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-30-732`; 2026-12-31, branch `story/13-9a-field-worker-draft-id-photos`):** the work moves from the person to the field worker, and every photo stays optional.
+1. **A field worker, starting a registration:** one more box (the mobile number is typed twice, the first time hidden) and one screen FEWER (*"Is this number right?"* is gone). It protects the person whose number would be mistyped: a stranger would get their name.
+2. **A field worker, on a registration:** up to three OPTIONAL photos, one press each to open the camera, take, and send. A registration is finished without them; the screen never says one is needed.
+3. **The person:** one more list to look at, and one press to use what is on it. In return up to three photos FEWER to take. They can take any photo again, or type their details as before. The consent is theirs to give, one tick, as for their own photos.
+4. **Before DigiLocker:** one sentence fewer to read; where a worker's photos are waiting, one line that says so.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
 **Story 7.18 disposition (two rows added, ⛔ row retired, ⛔ row amended; `2026-12-31-745`, `-746`, `-747`, `-758`; 2026-12-31, branch `story/7-18-a-late-statement-for-each-family-account`):** the family's statement page asks more of a family than before.
 1. **Which account:** where both accounts are at one bank the family now says which one a file is from, by bank and account number. With two banks the bank question stands as before (7.19).
 2. **Another statement:** asked only after the drive has closed, for the account or days that are missing, while a payment is not confirmed; and, where every payment is confirmed, only while no statement reaches the last day (`-758`). Staff phone for the same. Nothing is asked while a file waits to be read.

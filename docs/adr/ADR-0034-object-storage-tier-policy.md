@@ -243,12 +243,32 @@ mirror (a separate project). Before sign-off, BigDev (or a session with `gcloud`
 **Sources** (2026-11-29): Google Cloud docs — "Soft delete" (`docs.cloud.google.com/storage/docs/soft-delete`) and "Disable soft
 delete" (`docs.cloud.google.com/storage/docs/disable-soft-delete`).
 
+### Addendum to Amendment A (Story 13.9a, 2026-12-31) — the photos a field worker takes
+
+> **Status:** **drafted — UNRATIFIED**, as the amendment it belongs to; the two trustees sign both together (roster Row 61 (c)). Built under
+> [`2026-12-30-732`](../../.decision-log.md#decision-2026-12-30-732) on `2026-12-29-709` Q6 A. Behind its own switch, off.
+
+A field worker may photograph a person's PAN card, masked Aadhaar and face into the registration they started for them. The files go to the SAME bucket,
+as they are, with the same limits. Four statements of Amendment A are then no longer true as written:
+
+1. **"Only the two checkers may read a copy."** The PERSON also sees the photos taken of them, before they use them: after their own consent, one photo at a
+   time, by the same 300-second link, with the audit line written before the link is made. The field worker never sees one again.
+2. **"Three photos per person who joins."** Photos are now also held of people who have not joined, and who have not agreed yet.
+3. **"Any unused draft … 30 days after the last photo."** An unused photo of a DRAFT goes with the draft, 30 days after the draft was STARTED; earlier when the
+   worker stops it, the person says "This wasn't me", or identity is sent another way.
+4. **"A deletion is a row transition … a 15-minute sweep."** So for a draft's photo too, but it is tried at once after Stop and "This wasn't me", and then by an
+   HOURLY job, which deletes the file first and then the row.
+
+**One file, one owner.** When the person uses a photo, their own copy points at the same file and the draft's row is deleted in one transaction. The file keeps its
+path (`…/registration-drafts/<id>`), so ⛔ rule, script or person may delete by path. The day of a used photo is the day it was used (`-732` QD6 A).
+
 ---
 
 ## Changelog
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-31 | Addendum to Amendment A (Story 13.9a) — drafted, UNRATIFIED | BigDev (Solo Builder) | The photos a field worker takes: four statements of the amendment that stop being true, and one file, one owner. Decision `2026-12-30-732`. |
 | 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | The read link has a caller; what is audited; the one exception for a password; the lists. Decisions `2026-12-27-691`, `2026-12-28-692`, `-695`, `-700`. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The life of a locked statement's password. Decisions `2026-12-27-681`, `-683`. |
 | 2026-11-29 | Amendment A (KYC identity-document copies) — drafted, UNRATIFIED | BigDev (Solo Builder), via Story 3.16 | Authors the KYC-document portion this ADR's ratification left unauthored, under author-commit `2026-11-29-532` (building `-502` items 2–3 and `-531`). Plain bytes in their own bucket under the provider's at-rest encryption + audited 300 s signed reads (O2's answer; costs stated); retention per `-502` / `-531`; deletion by the app, ⛔ lifecycle rule; soft-delete retention ZERO, ⛔ versioning. The ratified bank-statement portion is unchanged. Live GCP state UNVERIFIED (⛔ `gcloud` in the session). Two-trustee sign-off = roster Row 61 (c). |

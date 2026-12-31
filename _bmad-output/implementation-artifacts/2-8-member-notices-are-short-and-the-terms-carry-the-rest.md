@@ -125,6 +125,20 @@ No predicate that gates a member's access to a benefit is added or changed. Only
   - [x] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser.
   - [x] 6.3 `docs/tone-review-checklist.md`, the ad-hoc table: one row for these words. BigDev did not write them and may sign; until then it says NONE.
 
+### Review Findings
+
+Code review 2026-12-31 (`6c196196e..5f833ba9a`; Blind Hunter, Edge Case Hunter, Acceptance Auditor; nothing was run on the Mac).
+
+- [ ] [Review][Patch] `helpdesk:new.staff_mediation_help` gives the wrong condition and drops a sharing fact (AC 6) [high] — decided (BigDev, 2026-12-31, option 1). "Tick this only if you tried and could not" is wrong because the box is ticked when the request is filed (`2026-08-15-120` D2), and "will then help you" no longer says staff handle the records. New words, en: "You normally open your records yourself, with a code sent to your phone. If you cannot get that code, tick this and a staff member will open them for you." hi: "आम तौर पर आप अपने फ़ोन पर आए कोड से अपने रिकॉर्ड स्वयं खोलते हैं। अगर आपको वह कोड न मिल सके, तो इसे चुनिए। तब कोई कर्मचारी आपके लिए रिकॉर्ड खोलेगा।"
+- [ ] [Review][Patch] The two ended-membership notices name the page again [low] — decided (BigDev, 2026-12-31, option 2). `moderation.notice.terminated.body_access_retained` and `.body_banned_access_retained`, en: "ask for a review there" becomes "ask for a review from your membership status page". hi: "वहीं समीक्षा माँग सकते हैं" becomes "अपने सदस्यता स्थिति पृष्ठ से समीक्षा माँग सकते हैं". The first goes to 34 words and needs a `long-texts.json` line; the ban lines stay letter for letter.
+- [ ] [Review][Patch] `contribution:wrong_pool.body`, Hindi [low] — decided (BigDev, 2026-12-31, option 2). "हम इसे अपने-आप नहीं बदल सकते।" becomes "हम इसे अपने-आप दूसरे पूल में नहीं ले जा सकते।"
+- [ ] [Review][Patch] The terms link has no `accessible={true}`, and tamagui's `Button` sets `role="button"` by default, so it is likely not announced as a link (AC 9, family 13 REAL GAP; read in source, not checked on a device). The unit test mocks tamagui and cannot see it [`apps/mobile/components/settings/TermsEntry.tsx:27`] [medium]
+- [ ] [Review][Patch] After the rebase the length check fails: `nominee-console:upload.fallback.body_closed` (32 words, from Story 7.18, words of `-746` Q2 A) has no line. Add the line when rebasing, not before [`packages/i18n/long-texts.json`] [medium]
+- [ ] [Review][Patch] Two reasons say the SMS texts are registered with the telecom system. They are not: the DLT sheet is NOT STARTED. The same claim is in F9 and in the list table above (family 18, "a real reason") [`packages/i18n/long-texts.json:6`] [low]
+- [ ] [Review][Patch] Six reasons say "With counsel", and the question is not recorded as sent. Say that they wait for counsel's answer [`packages/i18n/long-texts.json:18`] [low]
+- [ ] [Review][Patch] Task 6.2 is ticked, but the identity card at en 2.0 and the payment that did not match at hi 2.0 and en 2.0 were not seen (family 16). See them or say so on the task [this file, Task 6.2] [low]
+- [x] [Review][Defer] Other links built on tamagui's `Button` are likely announced as "button" too [`apps/mobile/components/sahyog-vivran/SahyogVivranEntry.tsx:113`] — deferred, pre-existing
+
 ## The rule text (Task 1)
 
 > **Short notices.** Say it once, where the choice is made, in about 25 English words. The terms carry the rest, behind a link.

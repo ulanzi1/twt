@@ -18378,3 +18378,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **The queue's schema (`pgboss`) has one owner and no grant for the other server's login.** The api starts pg-boss on the app's login, jobs on `SERVICE_DATABASE_URL`; whichever starts first on a new database creates the schema. The only grant step (`infra/gcp/README.md`, D3-1.12) gives `CREATE` to the app's login; `docs/runbooks/job-queue-operations.md` says the service login needs it. Read, not tried. Owner: roster Row 26 (the service login), to be looked at with row `14-13`.
 
 ⭐ **2026-12-31 — Story 14.9 LANDED on `main`** (PR #458, `b0da2bc52`): each closure above marked "(on its branch, ⛔ landed)" for Story 14.9 is now on `main`. The lines themselves are not edited.
+
+## Deferred from: code review of 2-8-member-notices-are-short-and-the-terms-carry-the-rest (2026-12-31)
+
+- **Links built on tamagui's `Button` are likely announced as "button"** [`apps/mobile/components/sahyog-vivran/SahyogVivranEntry.tsx`, and other `accessibilityRole="link"` uses on a tamagui `Button`]. `Button` 2.1.0 sets `role="button"` by default, and `role` wins over `accessibilityRole`. Read in the library source, not checked on a device. Passing `role="link"` is the fix to try.

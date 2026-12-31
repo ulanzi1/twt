@@ -6,13 +6,13 @@ baseline_commit: 4de35a6e2
 Status: ready-for-dev
 
 <!-- v1.0 - 2026-12-31 by bmad-create-story. Worktree `.claude/worktrees/6-45-refused-request-answer`, branch `story/6-45-staff-say-who-a-person-is-on-a-refused-request`
-(its upstream is origin/main: push with an explicit refspec), on `main` = `4de35a6e2`. Read from the code; NO tests were run. DL1-DL8 and S1-S3 are PROPOSED (not committed).
+(its upstream is origin/main: push with an explicit refspec), on `main` = `4de35a6e2`. v1.1 - 2026-12-31: validated; Tasks 1 to 3 and the DL3 guard were tried in a throwaway copy on a live database (domain only; the api, admin and jobs suites were not run). DL1-DL8 and S1-S4 are PROPOSED (not committed).
 PQ1 and PQ2 are the Panel's, no note is written, and neither blocks the build.
 
 NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: highest on any branch `-744` (7.29) => next free `-745`.
   - Migrations, permission keys, event types, DLT templates, flags: none needed.
-  - Ledger: this file's creation is `2026-12-31f` (`c` to `e` are on the 7.29 branch).
+  - Ledger: this file's creation is `2026-12-31f`, v1.1 is `2026-12-31h` (`g` is on the 7.18 branch).
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key,
 never by line number. Line numbers into code rot too: re-locate by function name. -->
@@ -50,7 +50,7 @@ No predicate on a benefit is added, and no answer gets a new effect. But the sto
 *"Staff can decide, also after my request was refused, whether I am the person they found to have taken part in a fraud. If I am, I am paid nothing on any request for that death, a later one too, and I may ask once for a review. If I am not, nothing is held against me."*
 Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not read again for this story.
 
-## What is true today (read on `4de35a6e2`; ⛔ run)
+## What is true today (read on `4de35a6e2`; F13 and F14 also tried on a live database)
 
 **The answer**
 - **F1** `answerNomineePerson` (`nominee-investigation-persist.ts`) checks in this order: locks, investigation found, the raiser is refused (`answerer_is_raiser`), replay, `assertActsOpen`, a live finding, then `nothing_to_answer` unless the person stands **on the claim the caller is looking at** and is unanswered for this finding.
@@ -68,7 +68,12 @@ Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not
 - **F9** `listNomineeWork` (`nominee-investigation-read.ts`) lists only deaths with an open claim, and for those only the open claims. A refused claim is on nobody's list, also when another claim of the death is open.
 - **F10** `NomineeFindingPanel` already shows the answer form on a refused claim: the server's `can_answer` and `to_tell_apart` do not look at the state. Pressing it gives *"This claim is not open, so this cannot be recorded."* The console opens for a refused claim (no state filter found in its handler; the browser pass confirms it).
 - **F11** Two of the panel's lines are untrue on a refused claim: *"Nobody is paid until they do."* and *"Recorded. This person can be paid."*
+- **F11a** After "a different person" the same block reads *"Receives the whole amount."* or *"Receives the share the member declared."* (`standing.whole`, `standing.declaredShare`), also on a refused claim.
 - **F12** The daily sweep asks again by itself: `beginAnswerNotice` answers `waiting` and leaves the answer due. Nothing in `apps/jobs` has to change.
+
+**What else an answer reaches**
+- ⭐ **F13** Every answer adds its step id to the declaration token of **every** claim of the death (`a=` in `resolveEffectiveNomineeDeclaration`). An authorisation to pay a person who proved succession counts only on the token it was given on. So an answer on refused claim A turns approved claim B from `succession` to `empty`: B's authorised person is no longer the claimant on file, and B's approval text, if not yet sent, ends `no_target:claimant_not_authorised` for good. It is so today when a third claim is open; this story would open it with every claim finished.
+- **F14** The app's filing code (`resolveClaimNomineeRecipient`) goes to nobody while anybody standing on the refused claim is not told apart. Once **everybody** there has been answered about and one can be paid, it goes to them (`survivor`).
 
 ## Build decisions: PROPOSED (BigDev to approve at Task 0; all are the author's)
 
@@ -76,12 +81,12 @@ Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not
 |---|---|---|
 | DL1 | **Only the "same person?" answer opens on a refused claim.** The finding, the calls, the review decision and a new doubt keep today's rule | `-717` is about this answer and nothing else |
 | DL2 | **"Refused" = the claim the District Admin is looking at is `denied`.** With no open claim of the death, a `closed`, `approved` or `settled` one still answers `claim_not_open` | The ruling's *Not covered*. The claim looked at is the one whose declaration is asked (F1), so it is the one that must be refused |
-| DL3 | **`claim_committed` stays as it is:** if the doubt was raised on a claim that is now `approved` / `settled`, no answer is taken, also from a refused claim of the same death | `-717`: *"stays shut"*. Cost: that refused claimant's text still waits. See PQ2 |
+| DL3 | **`claim_committed` stays as it is:** if the doubt was raised on a claim that is now `approved` / `settled`, no answer is taken, also from a refused claim of the same death. **The same answer, `claim_committed`, where no claim is open and another `approved` / `settled` claim of the death pays an authorised person (`succession`)** | `-717`: *"stays shut"*; `-649` Q5 A: after approval *"nothing changes in the system"*, and F13 would change it. Cost: in both cases that refused claimant's text still waits. See PQ2 |
 | DL4 | One new function beside `nomineeActStateRefusal`, called by `answerNomineePerson` alone. ⛔ A changed `NOMINEE_ACT_CLOSED_STATES`, ⛔ a flag on `assertActsOpen` | Changing the shared list would open five other acts in silence (F3) |
 | DL5 | **Cleared = every live finding has settled this root, and none names it**, whether or not the person stands on this claim. **Widens the dated line on `-715`, by name** | It keeps `-716` as ruled ("until staff have said"): a re-declared entry, and one nobody has answered about, still wait. For somebody standing on the claim the result is the same as today |
-| DL6 | **The work-list shows a refused claim only when a claimant is waiting for the answer** (`readClaimantOnFile` says `wait`), as the existing kind `identify`. The answer can be *recorded* for any unanswered person on a refused claim | Otherwise every refused claim with an old question stays on the list, though nothing depends on it. Cost: such a question is seen only by opening the claim |
-| DL7 | The refused claims are read by **their own statement with their own cap**, ⛔ by widening the existing query | That query takes the 500 oldest deaths. Refused claims never leave the database, so in one query they would in time push out deaths whose claims still wait to be paid |
-| DL8 | Three staff sentences for a refused claim (S1 to S3) | F11 |
+| DL6 | **The work-list shows a refused claim only when a claimant is waiting for the answer** (`readClaimantOnFile` says `wait`), as the existing kind `identify`. The answer can be *recorded* for any unanswered person on a refused claim | Otherwise every refused claim with an old question stays on the list. Cost: such a question is seen only by opening the claim, and until it is answered the app sends that death's filing code to nobody (F14); the family files through the helpline |
+| DL7 | The refused claims are read by **their own statement with their own cap**, ⛔ by widening the existing query | That query takes the 500 oldest deaths. Refused claims never leave the database, so in one query they would in time push out deaths whose claims still wait to be paid. For the same reason the new statement itself leaves out a claim with nothing left to answer |
+| DL8 | Four staff sentences for a refused claim (S1 to S4) | F11, F11a |
 
 ### The staff words (English, as the rest of that page; BigDev to approve)
 
@@ -90,6 +95,7 @@ Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not
 | S1 | in place of `standing.tellApart` when the claim is refused | *"Staff must still say whether this is the person found to have taken part. This claim stays refused either way."* |
 | S2 | in place of `answer.done.different_person` when the claim is refused | *"Recorded: a different person. This claim stays refused."* |
 | S3 | above the answer form, when the claim is refused (the form's `intro`) | *"Your answer counts on every claim for this death, also a later one."* |
+| S4 | in place of `standing.whole` and `standing.declaredShare`, when the claim is refused | *"This claim is refused, so nobody is paid on it."* |
 
 `answer.done.same_person` (*"Recorded. This entry receives nothing either."*) is true on a refused claim and stays. ⛔ Promise in S2 that a text goes out: that also depends on the agreement and the templates.
 
@@ -99,7 +105,7 @@ Both are the Panel's by the §0 gate, because each is about whether a person is 
 
 - **PQ1 — a person named on a finished request: does the helpline call them then?** `-649` Q3 (b) says the helpline calls each person found. The code (Story 6.22c) makes no call about a refused claim: "told" is refused until a claim for the death is open. That is already so for the person first found; this story adds people named after everything is finished.
   **Built meanwhile: as today.** Nothing is lost: the 15 days start only when they are told, and a claim opened later waits for that at every approval. Cost: until then they do not hear that staff decided against them.
-- **PQ2 — the doubt was raised on a request that has since been approved, and the honest claimant is on another, refused one: may staff still answer?** `-717` leaves a paid claim shut. **Built meanwhile: no** (DL3), so that text waits.
+- **PQ2 — the doubt was raised on a request that has since been approved, and the honest claimant is on another, refused one: may staff still answer?** `-717` leaves a paid claim shut. The same question arises where another claim of the death was approved for a person who proved succession. **Built meanwhile: no** in both cases (DL3), so that text waits.
 
 ## Acceptance Criteria
 
@@ -110,44 +116,46 @@ Both are the Panel's by the §0 gate, because each is about whether a person is 
 **AC2 — Nothing else opens.** With every claim of the death finished:
 - on a refused claim, the finding, "told", "not reached" and the review decision still answer `claim_not_open`, and a new doubt `claim_not_in_window`;
 - the same answer looked at from a `closed` claim is `claim_not_open`, and from an `approved` or `settled` one it is refused as today;
-- where the doubt's own claim is `approved` or `settled`, the answer is `claim_committed` from any claim.
+- where the doubt's own claim is `approved` or `settled`, the answer is `claim_committed` from any claim;
+- where another claim of the death is `approved` or `settled` and pays an authorised person, the answer is `claim_committed`, that claim's declaration stays `succession`, and its approval text still goes. Where that other claim pays nominees, the answer is taken.
 
 **AC3 — Who, and in what order.** Unchanged: `claim.record_nominee_finding` at the claim's district, the step-up, a note, never the person who raised the doubt. The raiser is refused before anything about the claim's state is said. A repeat of the same step id replays.
 
 **AC4 — "The same person" on a refused claim changes no decision.** The claim stays `denied`; one `claim.nominee_same_person_recorded` is on the doubt's own claim, with `from_state` = `to_state`; no decision row is superseded; the person's review reads `not_told`. When a claim for the death is open again, its approval waits for them (`nominee_review_period`).
 
 **AC5 — Cleared without a determination.** On a refused claim with no determination, while a finding stands:
-- a claimant who stood beside the person found, or was answered "a different person" on another claim, is `claimant`: the text goes;
+- a claimant who stood beside the person found, or was answered "a different person" on another claim, is `claimant`: the text goes. The same holds on a claim whose determination does not leave that person's entry standing;
 - a claimant whom a finding names is `claimant_not_authorised`;
 - a claimant on an entry declared again after the finding, or one that any one live finding has not settled, is `wait`.
 
-**AC6 — The work-list.** A refused claim appears as `identify` for the District Admins of its district (and the Super Admin) while a claimant waits for that answer, also when another claim of the death is open. It is listed on the refused claim where the person stands and can be answered about.
-It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody can be asked (`nothing_to_answer`); or the answer would be `claim_committed`. It goes when the answer is given. The raiser sees it marked "not yours". Items of open claims, their order and their cap do not change.
+**AC6 — The work-list.** A refused claim appears as `identify` for the District Admins of its district (and the Super Admin) while a claimant waits for that answer, also when another claim of the death is open. It is listed on the refused claim where the person stands and can be answered about, which may be **another** claim than the claimant's own, with no contact record.
+It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody can be asked (`nothing_to_answer`); or the answer would be `claim_committed`. It goes when the answer is given. The raiser sees it marked "not yours". Its `since` is the finding's date, as for an open claim. The items of open claims, their order among themselves and the cap of their query do not change; refused ones stand among them by date, and the API still cuts the page (200, oldest first) after the viewer's filter.
 
-**AC7 — The words.** On a refused claim the panel shows S1, S2 and S3; on every other claim, and for "the same person", the words are the ones of today.
+**AC7 — The words.** On a refused claim the panel shows S1 to S4, for all three readers of the panel, and never says there that somebody receives an amount; on every other claim, and for "the same person", the words are the ones of today.
 
-**AC8 — What must not move.** No declaration token changes (a name check on file stays current). `withheldNomineeRoots` and its other callers behave as before. No migration, contract field, permission key, event type or family sentence is added.
+**AC8 — What must not move.** The new field is in no token: with no new answer recorded, every declaration's token is the one of before, and a name check on file stays current. (An answer moves the token of every claim of the death, as it does today: F13.) `withheldNomineeRoots` and its other callers behave as before. No migration, contract field, permission key, event type or family sentence is added.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Decisions first** (governance, committed alone, before code)
-  - [ ] 0.1 BigDev approves or changes DL1 to DL8 and S1 to S3; record them as one author-commit (`-745`, re-read the number). It names the dated line on `-715` that DL5 widens.
+  - [ ] 0.1 BigDev approves or changes DL1 to DL8 and S1 to S4; record them as one author-commit (`-745`, re-read the number). It names the dated line on `-715` that DL5 widens.
   - [ ] 0.2 BigDev decides on PQ1 and PQ2: a Panel note from `trustee-panel-routing-note-TEMPLATE.md`, or left as built and recorded in `deferred-work.md` with an owner.
   - [ ] 0.3 `git fetch`; re-read `main` and the open branches for changes to the files listed below.
 - [ ] **Task 1 — The answer** (AC1 to AC4)
   - [ ] 1.1 `nominee-lock.ts`: add `nomineePersonAnswerStateRefusal(own, lookedAt, all)`: the result of `nomineeActStateRefusal(own, all)`, except that `claim_not_open` becomes `null` when `lookedAt.currentState === 'denied'`. Leave `nomineeActStateRefusal` and `NOMINEE_ACT_CLOSED_STATES` untouched.
   - [ ] 1.2 `answerNomineePerson`: use it in place of `assertActsOpen`, at the same point in the order, with `act.claim` as `lookedAt`.
+  - [ ] 1.2a The second half of DL3: a helper beside it, `paysAuthorisedPersonOnCommittedClaim(db, pariwarId, all)`: true when an `approved` / `settled` claim in `all` has the declaration status `succession`. `answerNomineePerson` asks it only where `nomineeActStateRefusal(own, all)` was not `null` (no open claim), and refuses `claim_committed`. Task 3.2 calls the same helper.
   - [ ] 1.3 Correct the comments that say otherwise: the file header, `nomineeActStateRefusal`, and `claim_not_open` in `errors.ts`.
 - [ ] **Task 2 — Cleared** (AC5, AC8)
   - [ ] 2.1 `nominee-effective.ts`: expose `clearedRootVersionIds` on `EffectiveNomineeDeclaration`: the roots in the `settled` set of EVERY live finding, less `foundRootVersionIds`; `[]` when no finding is live. Compute it in `base`, so every status carries it. ⛔ Put it in a token.
   - [ ] 2.2 `claimant-recipient.ts`: `cleared` becomes that list. Keep the order (found first, then cleared, else `wait`) and rewrite the comment above it.
   - [ ] 2.3 Update the header line of `answer-notice.ts` about "not yet cleared". No logic changes there.
 - [ ] **Task 3 — The work-list** (AC6)
-  - [ ] 3.1 In `nominee-investigation-read.ts`, a second read called by `listNomineeWork`. Candidates in one statement: `denied` claims of this Pariwar whose contact record names a nominee version and whose death has a `found_took_part` step, with the district (`latestPostingDistrictSql`), under a cap of their own; a full cap sets `truncated`.
-  - [ ] 3.2 For each death with a live finding: call `readClaimantOnFile` for each candidate claim; for each `wait`, take the root of the claimant's entry; add one `identify` item for each unanswered finding, on a refused claim where that root is in `standing` with `unansweredFindingIds`, preferring the claimant's own claim. Skip an investigation whose own claim is `approved` / `settled`. An open claim where they stand is listed already.
+  - [ ] 3.1 In `nominee-investigation-read.ts`, a second read called by `listNomineeWork`. Candidates in one statement: `denied` claims of this Pariwar whose contact record names a nominee version, with that version's root (`nomineeVersionRootSql`) and the district (`latestPostingDistrictSql`), **and for whose death some finding has left that root unanswered**: a `found_took_part` step whose finding's `beside_root_version_id` is another root (`IS DISTINCT FROM`), with no `found_took_part` / `version_same_person` / `version_different_person` step for that root in its investigation, and no `review_set_aside` of the person found. So a claim leaves the statement when it is answered. A cap of its own; a full cap sets `truncated`. The statement only narrows: `readClaimantOnFile` decides.
+  - [ ] 3.2 For each candidate for which `readClaimantOnFile` says `wait`: read **every** claim of that death (⛔ only the candidates) and their declarations (`getEffectiveNomineeDeclarationBulk`). If the root is unanswered on an open claim, stop: it is listed already. Else take a `denied` claim where the root is in `standing` with `unansweredFindingIds`, the claimant's own first, and add one `identify` item for each such finding, with `investigation`, `rootVersionId` and `since` = the finding's date. Skip an investigation whose own claim is `approved` / `settled`, and, with no open claim, a death for which 1.2a's helper is true. The same item for two candidates is added once.
   - [ ] 3.3 Merge into the same sorted list. Correct the comments that say every item is an open claim (`NomineeWorkItem.claimCaseId`, `listNomineeWork`). The API handler and the contract need no change: check `notYours` and the district filter by test.
 - [ ] **Task 4 — The words** (AC7)
-  - [ ] 4.1 `i18n-en.ts`: S1 to S3 as new keys. `NomineeFindingPanel.tsx` (`Standing`) picks them by `data.claim_state === 'denied'`.
+  - [ ] 4.1 `i18n-en.ts`: S1 to S4 as new keys. `NomineeFindingPanel.tsx` (`Standing`) picks them by `data.claim_state === 'denied'`.
 - [ ] **Task 5 — Tests** (the table below)
 - [ ] **Task 6 — Records and gates**
   - [ ] 6.1 Dated lines: roster Row 82 (after the `-717` line; ⛔ a new criterion), the two 6.42 items in `deferred-work.md` that name this row, `epics.md` Story 6.45, the ledger and the row.
@@ -158,15 +166,15 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
 
 | Where | Legs |
 |---|---|
-| `packages/domain/tests/claim/nominee-effective.test.ts` | `clearedRootVersionIds`: beside; answered different; added by "same person" and then set aside; ⛔ the person found; ⛔ a root only one of two live findings has settled; the same on an `undetermined` claim; `[]` with no finding and after the finding is set aside. The pinned pre-6.22c token leg stays green, unedited |
-| `packages/domain/tests/integration/claim/nominee-investigation.spec.ts` | AC1 both answers with every claim refused; AC2 each other act, and the answer from a `closed` claim; own claim approved ⇒ `claim_committed`; AC3 the raiser on a refused claim ⇒ `answerer_is_raiser`, a replay after it; AC4 state, event, decision rows, review state, and the wait once an appeal is open |
+| `packages/domain/tests/claim/nominee-effective.test.ts` | `clearedRootVersionIds`: beside; answered different; added by "same person" and then set aside; ⛔ the person found; ⛔ a root only one of two live findings has settled; a settled root the determination discards; the same on an `undetermined` claim; `[]` with no finding and after the finding is set aside. The pinned pre-6.22c token leg stays green, unedited |
+| `packages/domain/tests/integration/claim/nominee-investigation.spec.ts` | AC1 both answers with every claim refused; AC2 each other act, and the answer from a `closed` claim; own claim approved ⇒ `claim_committed`; another claim committed for an authorised person ⇒ `claim_committed` and still `succession`, committed for nominees ⇒ taken; F14: with two people to tell apart, the filing code goes to nobody after the first answer and to the survivor after the second; AC3 the raiser on a refused claim ⇒ `answerer_is_raiser`, a replay after it; AC4 state, event, decision rows, review state, and the wait once an appeal is open |
 | `packages/domain/tests/integration/claim/answer-notice.spec.ts` | The `-716` leg that pins *"The recorded limit"* (`claim_not_open` for `different_person` on the refused claim) is **turned round**: both answers are now taken there, with no appeal, then `begun` / `no_target`. ⛔ Delete the appeal half. The re-declared-entry leg stays as it is and must stay green |
-| `packages/domain/tests/integration/claim/claimant-recipient.spec.ts` | AC5: a second claim with no determination, claimant beside the person found ⇒ `claimant` (today `wait`); the other three cases |
-| `packages/domain/tests/integration/claim/succession.spec.ts` or a new spec | AC6: listed; gone after the answer; each "⛔ listed" case; refused claim beside an open one; two refused claims with one waiting person ⇒ one item; another Pariwar's claim is not seen |
+| `packages/domain/tests/integration/claim/claimant-recipient.spec.ts` | AC5: a second claim with no determination, claimant beside the person found ⇒ `claimant` (today `wait`); the same where the determination discards their entry; the other cases |
+| `packages/domain/tests/integration/claim/succession.spec.ts` or a new spec | AC6: listed; gone after the answer; each "⛔ listed" case; refused claim beside an open one; two refused claims with one waiting person ⇒ one item; the claimant's own claim has no determination and the entry stands on another refused claim with no contact record ⇒ listed on that other claim; an answered claim is no longer a candidate of the statement (read the statement itself, ⛔ only the list); another Pariwar's claim is not seen |
 | `apps/api/tests/integration/claims/nominee-investigation-routes.spec.ts` | Over HTTP: the answer on a refused claim ⇒ 201; the work-list for the District Admin, one of another district, and the raiser |
-| `apps/admin/tests/nominee-finding.test.tsx` | S1 to S3 on `denied`; the old words on `verifier_review`; "the same person" unchanged |
+| `apps/admin/tests/nominee-finding.test.tsx` | S1 to S4 on `denied`, with no "Receives …" line after "a different person"; the old words on `verifier_review`; "the same person" unchanged |
 
-**Prove each guard red** by switching it off in a scratch copy, and record only the ones really tried: the `denied` condition; the function used by one more act; `every` changed to `some` in the cleared rule; found less cleared; the `wait` condition of the list; the `claim_committed` skip; the separate cap.
+**Prove each guard red** by switching it off in a scratch copy, and record only the ones really tried: the `denied` condition; the function used by one more act; `every` changed to `some` in the cleared rule; found less cleared; the `wait` condition of the list; the `claim_committed` skip; the separate cap; the authorised-person guard (writer and list); the "left unanswered" part of the statement; "every claim of the death" narrowed to the candidates.
 
 ## Dev Notes
 
@@ -179,6 +187,7 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
 ### Traps
 - `own` and the claim looked at differ when the doubt was raised on another claim. A test with one claim proves neither DL2 nor DL3.
 - The `closed` leg of AC2 needs a claim closed by its real writer; ⛔ `forceClaimState`.
+- For the authorised-person leg: determine claim B before the entry is declared again, so that only the person found stands there; claim A, determined again after it, has the unanswered entry. Then authorise, vote and commit B through the real writers (`succession.spec.ts` has the steps).
 - `seedClaimContact` makes the rank-1 entry the claimant. For AC5's "beside" case find rank **2**.
 - `nominee-investigation-read.ts` will import `claimant-recipient.ts`, which reaches `suspicion-notice.ts` and `nominee-handover.ts`. `nominee-effective.ts` and `nominee-finding-approval.ts` must ⛔ import either (the cycle rule in their headers; `approval-warnings.test.ts` scans it).
 - A new required field on `EffectiveNomineeDeclaration` breaks any hand-built literal: run the typecheck of every package, tests included.
@@ -194,6 +203,7 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
 ### Known, and left
 - On a claim that is `closed` with nothing open, the panel still offers the answer form and the server refuses it. It was so before; the refusal has its words.
 - A wrong "same person" answer cannot be taken back by staff: one answer for each person and finding (`0254`). The way back is the person's review.
+- An answer given while a third claim is open still ends the authorisation on an approved claim (F13). It was so before this story: `deferred-work.md`, with owner none and a trigger.
 - If a review later clears that person, the text for the old answer does not go: its row is finished (`-716` Q1 A's accepted cost).
 
 ### Previous work to read first
@@ -217,6 +227,7 @@ Rules live in `packages/domain/src/claim/` and are transport-free; the API trans
 ### Completion Notes List
 
 - 2026-12-31 (create-story): Ultimate context engine analysis completed - comprehensive developer guide created. Written from the code and the rulings; no test run.
+- 2026-12-31 (validate): Tasks 1.1, 1.2, 2 and 3 tried in a throwaway copy: domain typecheck clean; of 209 tests in seven affected files one failed, the `-716` leg this story turns round. The guard of 1.2a was then added to that copy: its probe passed, and `nominee-investigation.spec.ts` and `succession.spec.ts` stayed green (49).
 
 ### File List
 
@@ -225,3 +236,4 @@ Rules live in `packages/domain/src/claim/` and are transport-free; the API trans
 | Date | Version | What |
 |---|---|---|
 | 2026-12-31 | 1.0 | Created (`bmad-create-story 6.45`) |
+| 2026-12-31 | 1.1 | Validated, nine findings applied: an answer no longer ends an approved payment to an authorised person (DL3, F13, AC2); the list finds the claim where the person stands and drops answered ones (AC6, Task 3); S4; DL6's cost (the filing code); AC5 and AC8 worded exactly |

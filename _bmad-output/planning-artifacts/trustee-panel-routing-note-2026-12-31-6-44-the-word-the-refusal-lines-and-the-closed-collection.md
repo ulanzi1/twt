@@ -1,9 +1,9 @@
 # Trustee Panel — the word "claim" in messages you approved, shorter refusal lines, and one missing line (three questions)
 
-> **Status: WRITTEN 2026-12-31, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.44. It follows your answers of 16 December (`2026-12-16-596`).
+> **Status: SENT to the Panel by BigDev, recorded 2026-12-31** (*"note sent"*), ⛔ ruled. Not recorded: the channel, the time, and whether the text sent equals this file as committed at `8de90c5bd`. The questions, options and suggestions are frozen from here. Written for Story 6.44. It follows your answers of 16 December (`2026-12-16-596`).
 > **Nothing is live.** The system is not in production; no family has read any of these messages.
 > **None of the three blocks the build.** Until you decide, questions 1 and 2 leave your words as they are, and question 3 shows no line.
-> **Before it is sent:** BigDev reads the Hindi, and the commands in E4 are run again on the tip it is sent from.
+> **Before sending:** BigDev approved the words file, which holds the same Hindi, in the same message (*"approved, note sent"*). The commands in E4 were run again right after that message, on `0fac2dc1f`; each gave what is written there.
 
 **§0 gate (applied before writing):** the Panel's. Questions 1 and 2 are words you approved, so only you can change them. Question 3 is what the Trust tells a family. **Not asked (ours):** how the step is worked out, the page, and about 60 other messages whose words you did not approve; BigDev decides those.
 **Stripped of every reference, the questions read:** *"may your other messages also say 'request for support'?"*, *"may the lines that say why a request was refused be shorter?"* and *"what does a family read after its collection has closed?"*

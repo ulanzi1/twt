@@ -1,0 +1,182 @@
+---
+baseline_commit: 4898bfcb3
+---
+
+# Story 14.13: The Migrations Run on a Real Database `[CORRECTIVE]`
+
+Status: ready-for-dev
+
+**Decided:** the row, and that it comes before the first deployment (code review of 14.9). **Still open:** DL1 to DL4 below, PROPOSED, for BigDev (Task 0.1). ⛔ No code before that. No question for the Trustee Panel.
+
+<!--
+v1.0 (2026-12-31) - CREATED by bmad-create-story 14.13 at 4898bfcb3 (= origin/main, fetched the same day), worktree .claude/worktrees/14-13-migrations-real-db,
+branch story/14-13-the-migrations-run-on-a-real-database, no upstream: push the first time with an explicit refspec. No node_modules yet: `pnpm install` in the worktree first. Not validated.
+NUMBERS, seen 2026-12-31 on every local and fetched branch: decision id: -762 is the highest, -763 is free | migration: NONE (0276 is 13.9a's) | permission key, flag, event type, ADR, roster row: NONE. Re-take before writing one.
+"Tried" = run on the test server twt-test, 2026-12-31, in throwaway containers (postgres:16.16-alpine, removed afterwards), with this commit's migration folder and drizzle's own migrator called as
+scripts/migrate.ts calls it (drizzle-orm 0.45.4; the repo has 0.45.2). The "deployment login" was shaped after Google's page on database users: a login with CREATEROLE and CREATEDB, member of a role
+`cloudsqlsuperuser` that owns the database; no superuser, no BYPASSRLS; no role `twt_dev_app` in the cluster. ⛔ Nothing was tried against Cloud SQL itself.
+"Read" = read in the file or the page named. The trial's scripts are on the server in ~/t1413 (shape.sql, fix.py, run.mjs, go.sh, go2.sh, go3.sh).
+-->
+
+## Story
+
+As the **operator**,
+I want the database migrations to run under the login a deployment has,
+so that a new database can be made at all.
+
+## What was found
+
+| # | Fact | How known |
+|---|---|---|
+| F1 | ⛔ **Under a deployment's login the migrations stop at `0002`,** at `ALTER ROLE twt_app NOBYPASSRLS`: *"Only roles with the BYPASSRLS attribute may change the BYPASSRLS attribute"* (42501). Postgres refuses the statement even when it changes nothing. `CREATE ROLE … NOBYPASSRLS`, a few lines above it, is allowed | Tried |
+| F2 | ⛔ **The next stop is `GRANT twt_app TO twt_dev_app`:** only the development database has that role. Terraform names the login `twt_<env>_app` | Tried in 14.9; `modules/cloud-sql/main.tf` read |
+| F3 | **Those two are the only stops.** With both repaired in `0002`, all 272 migrations run under the deployment login, and the result is the same as in development: no difference in 21,651 lines of schema (owner names aside), and the same one seeded row | Tried |
+| F4 | **The repair changes nothing where the migrations already ran.** The migrator compares only the date of the last applied migration, ⛔ not the file's hash. On a development database made by the old file, the new one is not run again; a new development database gets the same schema and the same memberships as before | Tried |
+| F5 | **All pending migrations run in ONE transaction.** When one fails, nothing of any of them stays, the roles included. Only an empty `drizzle.__drizzle_migrations` is left, which does no harm | Tried |
+| F6 | **The login that made `twt_app` may give itself the right to switch into it:** `GRANT twt_app TO CURRENT_USER`. After that `SET LOCAL ROLE twt_app`, which every request does, works. `SET ROLE twt_service` stays refused | Tried |
+| F7 | ⚠ **Roles belong to the whole database server, not to one database.** A second, different login that runs the migrations into another database of the same server is refused at `GRANT twt_app` (*"Only roles with the ADMIN option…"*). The same login may make a second database | Tried |
+| F8 | ⛔⛔ **A LATER migration that changes stored data does nothing, and says nothing.** The tables force row security on their owner too. On a table with one row: `UPDATE` under the deployment login answers `UPDATE 0`; no error. In development and CI the login is a superuser, so the same migration works there. Nine migrations so far have an `UPDATE` of stored rows (0093, 0114, 0153, 0154, 0155, 0168, 0176, 0237, 0272); on an empty database it does not matter | Tried (a table made for it); the files read |
+| F9 | **`SET row_security = off` turns that silence into an error** (*"query would be affected by row-level security policy"*), and a migration that means it writes `ALTER TABLE … NO FORCE ROW LEVEL SECURITY` before its change and `FORCE` after it. ⚠ It cannot be on for an EMPTY database: the old migrations then stop at the foreign key of `pariwar_passport` | Tried, both |
+| F10 | **The queue's schema:** the deployment login can make `pgboss` without any grant, because it is a member of the role that owns the database. The service login cannot, until `GRANT CREATE ON DATABASE … TO` it | Tried; ⚠ that Cloud SQL's databases belong to `cloudsqlsuperuser` is assumed |
+| F11 | ⛔⛔ **The deployment login cannot make the service login that the papers ask for.** They want one with `BYPASSRLS`; only a superuser or a login that has `BYPASSRLS` may make one, and Google gives nobody a superuser. Its page lists CREATEROLE, CREATEDB and LOGIN for a built-in user and does not name BYPASSRLS. Whether ANY login on Cloud SQL can make one is not known. This is roster Row 26's, ⛔ not this story's | Tried (the refusal); [Google's page](https://docs.cloud.google.com/sql/docs/postgres/users) read |
+| F12 | The login that runs the migrations owns every table. It may switch off the triggers that keep the audit log and other histories unchangeable | Tried |
+| F13 | CI never meets any of this: every database job, the image check too, connects as `twt_dev_app`, a superuser | `ci.yml`, `scripts/image-check/` read |
+
+## Build decisions: PROPOSED (all are the author's)
+
+| # | Question | **Proposed** and its cost | Not chosen and its cost |
+|---|---|---|---|
+| DL1 | Where is it repaired? | **In migration `0002` itself.** Cost: an old migration file is edited, against our habit; allowed here because it has never run in a deployment and existing databases do not notice (F4). A new migration cannot help: it would come after the stop | B: the operator makes the roles by hand first. No file changes; but steps to forget, and one of them needs a right Google may not give (F11) |
+| DL2 | Which login runs the migrations? | **The app's own login, as the papers and the secret have it today.** Nothing more to make, and `0002` gives it the switch into `twt_app` by itself, so the operator's `GRANT` step goes. Cost: the servers' login owns the tables, so someone who breaks into the api could switch off the guards of the audit log (F12). The copy of the audit log outside the database stays | B: a login of its own for migrations. The app's login then owns nothing. A second Terraform login and secret, one grant by hand, and the api must be tried under a login that owns nothing: about twice the work. The repair works for B too, so it can come later |
+| DL3 | How does CI prove it? | **In the image check that exists:** its database is migrated by a login shaped like the deployment's, and the api in it runs under that login. No new CI job. Cost: that the api starts and answers a sign-in that way was not tried (Task 3.4) | B: a job of its own that only migrates. Simple; one more job, and the api stays untried under such a login |
+| DL4 | A later migration that would silently change nothing (F8) | **`migrate.ts` makes it stop with an error, on every database that already has migrations.** A few lines. Cost: such a migration can pass CI and stop at the staging deployment, where its author adds two lines and tries again; nothing is half done (F5) | B: only a line in the papers. The first forgotten one leaves wrong data in production, and nobody is told |
+
+## Acceptance Criteria
+
+**A new database**
+
+1. **Given** an empty database, a login shaped like the deployment's (no superuser, no `BYPASSRLS`, with `CREATEROLE`) and no role `twt_dev_app`, **when** `pnpm db:migrate` runs, **then** every migration is applied, in one run and with nothing done by hand before it.
+2. **And** that login can `SET LOCAL ROLE twt_app` and cannot `SET ROLE twt_service`; neither role can log in or has `BYPASSRLS`.
+3. **And** the checks at the end of `0002`, `0007`, `0009`, `0011` and `0013` still stop a run when `twt_app` has `BYPASSRLS` (in `0002` also `twt_service`).
+
+**Development and CI**
+
+4. **Given** a new development database, **when** the migrations run as `twt_dev_app`, **then** its schema and its role memberships are the same as before this story: `twt_app` AND `twt_service`.
+5. **Given** a database migrated before this story, **when** they run again, **then** nothing is applied and nothing changes.
+
+**Later migrations** (DL4)
+
+6. **Given** a database that already has applied migrations, and a login that row security binds, **when** a new migration reads or changes rows of a table with forced row security, **then** it stops with Postgres's error, nothing of the run stays, and the exit code is not 0.
+7. **And** the same migration with `NO FORCE` before the change and `FORCE` after it changes the rows, and the table is forced again.
+8. **And** the first run on an empty database, and every run as a superuser, work as today.
+
+**The proof and the papers**
+
+9. CI's image check migrates as in AC1, checks AC2 and runs the api under that login. With `0002` as it was, the check fails (tried once, written down).
+10. The operator's papers no longer say that the migrations do not run. They say which login runs them, and what F7, F8 and F11 mean for the operator. ⛔ They still say that the first deployment cannot be made: row `14-12` and Row 26 are open.
+
+**Policy meaning (AI-10-1):** no condition on a member's benefit is added or changed. **Both directions (AI-11b-6):** no detection or matching pattern is changed.
+
+## Tasks
+
+- [ ] **Task 0: before code**
+  - [ ] 0.1 BigDev answers DL1 to DL4. The decision entry is committed ALONE and first; take the next free number then.
+  - [ ] 0.2 Fetch, rebase, `pnpm install`. Look again at `0002`, `migrate.ts` and `scripts/image-check/`: row `14-12` will change `check.env` too.
+- [ ] **Task 1: `packages/domain/migrations/0002_events-log-rls.sql`** (AC1 to AC5; DL1, DL2)
+  - [ ] 1.1 Step (2): run each `ALTER ROLE … NOBYPASSRLS` only when `pg_roles.rolbypassrls` is true, in one `DO` block. ⛔ Do not drop it: where somebody set the attribute, it must still be taken away, or the run must stop.
+  - [ ] 1.2 Step (3): `GRANT twt_app TO CURRENT_USER;` then a `DO` block: if `twt_dev_app` exists, grant it `twt_app` and `twt_service`, as today. ⛔ Never `twt_service` to a deployment's login.
+  - [ ] 1.3 Keep the `--> statement-breakpoint` marks and step (5). ⛔ No change to the `CREATE POLICY` lines, `meta/_journal.json` or the snapshots. Rewrite the header's points 2 and 3, and say there that this file was edited, when and why that was safe (F4).
+  - [ ] 1.4 `pnpm turbo run db:check` and `pnpm schema:check` stay green.
+- [ ] **Task 2: `packages/domain/scripts/migrate.ts`** (AC6 to AC8; DL4)
+  - [ ] 2.1 Before `migrate()`: when `drizzle.__drizzle_migrations` exists and has a row, `SET row_security = off` on the same connection (the pool has `max: 1`). Otherwise not (F9). A comment says why.
+  - [ ] 2.2 To test it, the work must be callable with a folder and an address, and importing the file must not start a run. Keep `pnpm db:migrate`, its log lines and exit codes.
+  - [ ] 2.3 When the error is 42501 and speaks of row-level security, add one line that names the way out (AC7).
+  - [ ] 2.4 A live spec in `packages/domain/tests/integration/`: a database and logins of its own with random names, dropped afterwards; a temporary folder with two small migrations of its own. Cases: AC6, AC7, the empty database, a superuser. ⛔ Not the real folder: in CI's cluster `twt_app` was made by the superuser, so a second login is refused there (F7). The real folder is Task 3's.
+- [ ] **Task 3: the image check** (AC1, AC2, AC9; DL3)
+  - [ ] 3.1 `compose.check.yaml`: the cluster's superuser gets another name, so that no `twt_dev_app` exists; a small mounted start script makes the owner role, the deployment login and the database, as in the trial's `shape.sql`. The health check follows.
+  - [ ] 3.2 `check.sh`: migrate as the deployment login. Then ask the database: may it switch into `twt_app`, not into `twt_service`; is it no superuser. ⚠ `| tail -1` hides why a migration failed: show the error.
+  - [ ] 3.3 `STAND_IN_DATABASE_URL` (the app's address, from the stand-in for Google) becomes the deployment login. `SERVICE_DATABASE_URL` and `PUBLIC_DATABASE_URL` stay the superuser's, with a comment: their logins are Row 26's and row `14-12`'s.
+  - [ ] 3.4 Run `check.sh` for all four images on the server. ⚠ If the api does not start or answers the sign-in with 500, find out whether that is this story's (a missing right of the app's login) or Row 26's. ⛔ Do not go back to the superuser without BigDev: that is a finding about the first deployment.
+  - [ ] 3.5 Put the old `0002` back once, see the check fail, write down the message.
+- [ ] **Task 4: the papers** (AC10)
+  - [ ] 4.1 `infra/dokploy/README.md`: take the migrations out of "four things"; the queue's schema: who can make it, tried (F10); "The database logins": the app's login gets `twt_app` from the migrations when it runs them itself, the `GRANT` is needed only for another login; always the same login for one server (F7).
+  - [ ] 4.2 `packages/domain/README.md` §12 (it says production's login is `twt_dev_app`, a member of both groups), the comment in `src/policies/_roles.ts`, and in the README's part on migrations: how to write one that changes data (AC7).
+  - [ ] 4.3 `deferred-work.md`: close "The migrations do not run for a deployment's login" and W11-CR1.6 when this lands; a dated line under "The queue's schema". ⛔ D9-1.6 stays open.
+  - [ ] 4.4 Roster Row 26: a dated line with F10 and F11, and the one question to ask a real instance first: `SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname IN ('postgres', 'cloudsqlsuperuser')`. ⛔ No leg moves.
+  - [ ] 4.5 ⛔ Not `docs/runbooks/deploy.md` or `job-queue-operations.md`: two trustees signed them, and a material change needs their signature again. If a sentence there becomes wrong, tell BigDev.
+  - [ ] 4.6 If DL2 is A: F12 goes to `deferred-work.md` with BigDev as owner and a trigger (before the first real member's data).
+- [ ] **Task 5: finish**
+  - [ ] 5.1 On the server ⛔ never on the Mac: the new spec, the domain, events and api suites, the RLS specs, `pnpm lint`, `typecheck`; AC4 and AC5 by comparing `pg_dump --schema-only` and `pg_auth_members` before and after.
+  - [ ] 5.2 `bmad-code-review 14.13`; every patch is read by somebody other than its author; `ci:local` once, with `IMAGES=1`.
+
+## Dev Notes
+
+### The repair that was tried (F3), as a start
+
+```sql
+-- (2)
+DO $$ BEGIN
+  IF (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'twt_app') THEN ALTER ROLE twt_app NOBYPASSRLS; END IF;
+  IF (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'twt_service') THEN ALTER ROLE twt_service NOBYPASSRLS; END IF;
+END $$;--> statement-breakpoint
+-- (3)
+GRANT twt_app TO CURRENT_USER;--> statement-breakpoint
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'twt_dev_app') THEN
+    GRANT twt_app TO twt_dev_app;
+    GRANT twt_service TO twt_dev_app;
+  END IF;
+END $$;--> statement-breakpoint
+```
+
+### Traps
+
+1. ⛔ **Giving the app's login `BYPASSRLS` is no repair.** Every request that does not switch its role would then read all Pariwars.
+2. ⛔ **`CURRENT_USER`, not a name.** The login is called differently in each environment.
+3. **Since Postgres 16** the login that makes a role gets only the right to give it away, ⛔ not the right to switch into it. That is why the grant to itself is needed (F6).
+4. **Two databases in one cluster share the roles.** A test that makes or changes `twt_app` disturbs every other test: use a cluster of its own (the image check) or other names (Task 2.4).
+5. **`SET row_security = off` does not switch row security off** for a login it binds: it makes the query fail instead of leaving rows out. For a superuser it changes nothing.
+6. The image check runs with `env -i` and empties two settings so that no cloud database is touched. Keep that.
+7. `ADMIN_…` and the other settings in `check.env` are guarded by `scripts/deploy-settings`: run `pnpm deploy-settings:test` after Task 3.
+
+### What must stay as it is
+
+The two policies on `events_log`, `FORCE ROW LEVEL SECURITY`, every grant, the five self-checks, `resolveConnectionString()` (production takes the address from the secret named in `DATABASE_URL_SECRET_NAME`), and the superuser `twt_dev_app` in development and in CI's other database jobs.
+
+### Files
+
+| File | Change |
+|---|---|
+| `packages/domain/migrations/0002_events-log-rls.sql` | steps 2 and 3, header |
+| `packages/domain/scripts/migrate.ts` | the guard for later migrations; callable from a test |
+| `packages/domain/tests/integration/…` | NEW: one spec for the guard |
+| `scripts/image-check/` `compose.check.yaml`, `check.sh`, `check.env`, a start script (NEW) | the deployment login |
+| `infra/dokploy/README.md`, `packages/domain/README.md`, `packages/domain/src/policies/_roles.ts` (comment) | the papers |
+| `deferred-work.md`, `inventory-roster.md`, `sprint-status.yaml` | records |
+
+### From Story 14.9
+
+- A fault under a deployment's login passed every test and was found by hand (`provision:admin`). Its spec, `apps/api/tests/integration/provision-admin.spec.ts`, is the pattern for logins made in a test.
+- The server has no Compose plugin and no BuildKit: `docker:cli` does both (`COMPOSE` names the command for `check.sh`).
+- Three fresh readers of the patches found this row's fault. Plan for the same.
+
+### References
+
+- [epics.md, Story 14.13](../planning-artifacts/epics.md); [`deferred-work.md`](deferred-work.md): code review of 14-9, W11-CR1.6, D9-1.6
+- [`2026-12-31-759`](../../.decision-log.md) (row 14-12); roster Row 26 (`jobs-db-role`); checklist family 15 (`_bmad/custom/load-bearing-invariant-checklist.md`)
+- ADR-0003 (forward-only migrations; the app's login has no `BYPASSRLS`)
+- [Google: about PostgreSQL users and roles](https://docs.cloud.google.com/sql/docs/postgres/users); [PostgreSQL 16: ALTER ROLE](https://www.postgresql.org/docs/16/sql-alterrole.html)
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+- 2026-12-31: created (v1.0). DL1 to DL4 proposed, not answered. Not validated.

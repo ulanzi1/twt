@@ -205,16 +205,17 @@ Code review 2026-12-31 (`976855e96..82f846888`, code and tests; Blind Hunter, Ed
 
 **The fixes were read by the same three layers before the commit** (2026-12-31). Taken from that round: the tray is cleared also AFTER the deletion; the wiring of the unusable-key line and a secret that is there got tests; the channel's name is tied to the app's by a test; sentences in ADR-0027, Row 84, `epics.md` and `deferred-work.md` corrected. Left as limits, not patched:
 - A build WITHOUT the Firebase file cannot delete an earlier address (Google's library refuses without it). The `extra.pushAndroid` fix works where the file is in the build.
-- ⚠ AC 11 is not met in one case: a tap can still close a form page that lies UNDER the page in front (Yogdaan Bahi or membership, then "Talk to someone", then a notice that leads Home), and the chosen answer is lost. Put to BigDev; `deferred-work.md`.
+- ⚠ AC 11 is not met in one case: a tap can still close a form page that lies UNDER the page in front (Yogdaan Bahi or membership, then "Talk to someone", then a notice that leads Home), and the chosen answer is lost. Put to BigDev, not answered; recorded, ⛔ accepted by anyone. `deferred-work.md`.
 - A Firebase secret that answers "permission denied", or a disabled version, still throws (`-772` item 2 as worded): the jobs service's messages then go out on no channel. Row 84 (a) says so.
-- Seen on a device only after this round: the three lines below.
 
 
 The changes made after that round were read by the Acceptance Auditor alone (2027-01-01): nothing above low.
 
 **Tests of the fixes** (test server): app 4,629 passed, channels 473 (4 skipped), the affected jobs files 219; typecheck, lint and `app-config:check` passed. With the fixes taken out, 20 of the new or changed tests fail; the others guard what must not change. The whole jobs suite had 6 failures in 4 cycle-close files, also without the fixes (the New Year; fixed on `main` by `8104dce19`); after the rebase it passed, 2,924 tests.
 
-**Emulator check of the fixes** (Pixel 9, Android 15, 2027-01-01; a new dev build of the rebased code with the test Firebase project; API on the test server): signed out, and signed in before permission, the app has NO address file; it appears only after "Allow". A real message with the app in front used the channel `default` (importance 3), with no banner and no "Miscellaneous" channel. The Home entry reads in full in Hindi at font 2.0. ⛔ Not tried: the tap on the membership and Yogdaan Bahi pages, a real phone.
+**Emulator check of the fixes** (Pixel 9, Android 15, 2027-01-01; a new dev build of the rebased code with the test Firebase project; API on the test server): signed out, and signed in before permission, the app has NO address file; it appears only after "Allow". A real message with the app in front used the channel `default` (importance 3), with no banner and no "Miscellaneous" channel. The Home entry reads in full in Hindi at font 2.0. ⛔ Not tried on a device: the tap on the membership and Yogdaan Bahi pages, a `tickets` link, the last member's tray at the next sign-in, a later build's deletion, an unusable key; a real phone.
+
+**Last review, three fresh readers (2027-01-01):** one fault that would have failed CI, from the story's first feature commit: `scripts/deploy-settings` still excepted `PUSH_FIREBASE_SA_SECRET_NAME` for jobs, which `compose.yaml` passes. The exception is removed and compose passes the name in the `NAME:` form (unset stays unset; Task 2.4). Everything else was low.
 
 Dismissed (11): switched off and not opened (DL4, accepted); two Android phones (DL6, accepted); other senders still on the accepting stand-in (only the jobs service sends, and every worker gets the real resolver); Android's question never answering (no path shown); a dead "Turn on" on Android 12 (the library answers `canAskAgain` false when off); a timed-out deletion (the next send is refused and falls back); the private module name (chosen, F14); a blank secret held until restart (the documented posture); meaningless `opens` pairs (nothing makes them); `extra` replaced (nothing else sets it); the poll turn of a member who replaces another (trivial).
 
@@ -323,7 +324,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 ### Completion Notes List
 
 - **Built, and seen working with real messages.** BigDev looked at pictures of the pop-up (also in large letters), of a message in the tray and of the settings page, 2026-12-31: *"They are fine"*. One thing is open on purpose: the full `ci:local`, which runs once after the code review (Task 8.3).
-- **For the reviewer:** rebased 2026-12-31 onto main `976855e96`; the story's diff is `976855e96..HEAD`, ⛔ not from `baseline_commit`, which is older than the rebase. One conflict in code: Home, beside Story 2.8's terms link.
+- **For the reviewer:** rebased 2026-12-31 onto main `976855e96`; the story's diff is `976855e96..HEAD`, ⛔ not from `baseline_commit`, which is older than the rebase. (Rebased again 2027-01-01: the story's commits are those on the branch that `main` does not have.) One conflict in code: Home, beside Story 2.8's terms link.
 - **Seen on the emulator (Pixel 9, Android 15, 2026-12-31), a dev build with a PLACEHOLDER Firebase file; taps were started through `adb` as Google's library hands them over, ⛔ by a real message:**
   - The pop-up in Hindi and English, and in Hindi at font 2.0; both buttons; it comes before an open poll. Android's question: after a yes, a no and a second no. **F15 holds:** no poll follows, from the pop-up or from the page, and it comes at the next real return.
   - The page: on, off with "Turn on", off with the phone's settings (after a second no), only our channel blocked, and W9, since the placeholder can register nothing. Font 2.0 in Hindi. The channel has its name (W10) in Android's settings.
@@ -428,4 +429,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 | 2026-12-31 | 1.4 | Emulator pass without Google; one fault found and fixed: an old tap came back after a newer one (F16) |
 | 2026-12-31 | 2.0 | Rebased; Task 7 done with real messages, but for BigDev's look; Google's two answers bear out F2, F9 and DL5. Status: review |
 | 2026-12-31 | 2.1 | BigDev looked at the pictures: fine. Task 7 closed |
-| 2026-12-31 | 2.2 | Code review: 1 finding to row `5-19`, 2 decided (`-772`), 9 patches applied and read again; 11 dismissed. Emulator check of the three fixes done; rebased onto `8104dce19` (the New Year test fix), the whole jobs suite 2,924 passed |
+| 2027-01-01 | 2.2 | Code review: 1 finding to row `5-19`, 2 decided (`-772`), 9 patches applied and read again; 11 dismissed. Emulator check of the three fixes done; rebased onto `8104dce19` (the New Year test fix), the whole jobs suite 2,924 passed |

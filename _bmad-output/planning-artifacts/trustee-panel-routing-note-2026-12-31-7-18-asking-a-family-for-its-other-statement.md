@@ -1,5 +1,7 @@
 # Trustee Panel — what does the app say when we need a statement for the family's other account?
 
+> **Status: RULED — relayed by BigDev 2026-12-31, Decision `2026-12-31-746` (Trustee-ratified, DR + KB): Q1 A and C together, amended; Q2 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `577754ab2`; the channel, the time and whether the text sent was that file are not recorded. The questions,
 > options and suggestions are frozen from here: a change is a follow-up note. The original status follows, unedited.
 >
@@ -11,9 +13,14 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-31, Decision `2026-12-31-746` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.**
+> Verbatim: *"by DR and KB / Q1 Ask in the app as well as our staff will phone the family. Family should have option to upload both account statement from first day itself. / Q2 A"*
+>
+> **Q1:** the words of A in the app, **and** a phone call from our staff; and, added by the Panel, the family can send the statements of both accounts from the first day. **Q2:** A, as put.
+> **Not covered:** any other new sentence for a family; a family whose bank gives no second statement.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

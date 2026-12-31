@@ -15,7 +15,7 @@ OPEN: only PQ1 and PQ2, the family's words, the Panel's. Only Task 6 waits for t
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: this branch holds -745, so next free -746 | migration: NONE | permission key: NONE | feature flag: NONE
-  ADR: none new (0035 and 0033 get an addendum) | roster row: none new (Row 81 (g) gets a dated line at landing) | ledger letter: 2026-12-31o (a to n are taken)
+  ADR: none new (0035 and 0033 get an addendum) | roster row: none new (Row 81 (g) gets a dated line at landing) | ledger letter: 2026-12-31r (a to q are taken)
 
 ORDER: row 7-27 (review, not landed) rewrites `prove.ts`, `read-file.ts`, `check-list.ts` and `statement-lists.handlers.ts`. ⛔ Task 1 starts only on a main that holds it.
   ⛔ Row 7-25 does not land before this story's Task 6 (`-745`).
@@ -93,7 +93,7 @@ In each case the review list says "no statement entry", and a trustee may reject
 | **DL1** | When is a drive Verified? | As `-660` ruled: only when both accounts are covered, even if every payment number that members entered is already confirmed. *Cost:* every family sends two files (F1), and one bank that gives no file keeps the drive Closed for good, although nobody is missing. | **⭐ CHOSEN.** Both accounts are needed before anyone is LISTED as missing. Where every entered number is CONFIRMED, one account's late statement is enough, as today. ⛔ A payment that stands rejected is not confirmed: such a drive needs both accounts, because a screenshot case can be rejected before any statement is read (F15). *Cost:* money that came into the other account with no number entered is never looked at; a drive with a rightly rejected member waits for the other account. |
 | DL2 | How are a file's days known? | **⭐ The period the bank prints above the headings, widened by the first and last line; where none is printed, the first and last line.** ⛔ Not believed when a line stands more than one day outside it. Used for a list's check too. *Cost:* we trust what the bank prints: a file taken on Day 15 at noon that prints "to Day 15" counts for the whole of Day 15. | Lines only. *Cost:* measured, in three of the four files that print a period it would say "stops early" by 2 to 7 days (F5); worst for a quiet account. |
 | DL3 | The first days | **⭐ Every day of the drive must be covered for the account, by one file or by several together.** *Cost:* one missing day holds the whole list back until a file with it comes. | Only tell the trustee, as 7.17 does. *Cost:* the member who paid on Day 3 can still be rejected; the epic's third criterion is not met. |
-| DL4 | Which account is a file from? | **⭐ The person adding it says.** With two banks, the bank's name, as today. With one bank, *"State Bank of India, account ending 4321"*. *Cost:* a person can pick the wrong one (DL5). | The system finds the account number in the file. *Cost:* some files print none (7.19), and the samples have theirs removed, so it cannot be proved. |
+| DL4 | Which account is a file from? | **⭐ The person adding it says.** With two banks, the bank's name, as today. With one bank, staff see the bank and the whole account number, the family the bank and the last four digits. *Cost:* a person can pick the wrong one (DL5); a photo of the staff list can take several families' numbers. | The system finds the account number in the file. *Cost:* some files print none (7.19), and the samples have theirs removed, so it cannot be proved. |
 | DL5 | A wrong pick | **⭐ A fourth reason for withdrawing: "It was added under the wrong account".** Then the file is added again. *Cost:* two steps, and a reviewer is needed. | Let staff change the account. *Cost:* a new act with its own races, for a rare mistake. |
 | DL6 | A quiet account's file with no payment line | **⭐ One member of staff says "no deposit in these days"; the printed period then proves the days, so no second person is needed** (DL2). *Cost:* one staff step for such a file. | The system accepts it alone. *Cost:* no sample to prove it on, and it changes "a file with no rows never counts" (`-652`). |
 | DL7 | Which days do we ask for? | **⭐ From seven days before the drive opened, to today.** A bank that prints no period (F5) then usually shows a line before Day 1. *Cost:* we see one more week of a family's account. | From the drive's first day. *Cost:* for such banks a file whose first line is on Day 2 leaves Day 1 open, and the family is asked again. |
@@ -107,12 +107,12 @@ In each case the review list says "no statement entry", and a trustee may reject
 **The Panel gate (template section 0), applied.** Which file counts, how days are read, who picks and what staff read are the author's. What a FAMILY is asked and told is the Panel's:
 
 - **PQ1 - F1, F2, F3 and F6 below; PQ2 - F4 and F5.** WRITTEN, not sent: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`. PQ1's options: the words as drafted; the same with the reason; nothing in the app and staff phone; other words. PQ2's: the new words; today's; other words. The note also states as facts: a family is asked for a second
-  statement only where a payment is not confirmed; the app never says so, and never names a member; the page's own first lines say *"nothing here is due"* (`intro`), right above such a request; the family sees the last four digits of its own account number, and so do staff who add a statement; one more week of the account is asked for (DL7).
+  statement only where a payment is not confirmed; the app never says so, and never names a member; the page's own first lines say *"nothing here is due"* (`intro`), right above such a request; the family sees the last four digits of its own account number, staff the whole number; one more week of the account is asked for (DL7).
   BigDev has read the Hindi (`-745`, dated line). Only Task 6 waits for the ruling.
 
 ### Words
 
-**For a family (DRAFTS for PQ1 and PQ2; `{account}` is DL4's label):**
+**For a family (DRAFTS for PQ1 and PQ2; `{account}` is the family's label, AC5):**
 
 | # | When | English | Hindi |
 |---|---|---|---|
@@ -123,7 +123,7 @@ In each case the review list says "no statement entry", and a trustee may reject
 | F5 | Drive closed, a file goes to staff: in place of *"You do not need to do anything more."* | *"If we need anything more, you will see it here."* | *"अगर हमें और कुछ चाहिए होगा, तो वह आपको यहीं दिखेगा।"* |
 | F6 | After F3, when that account's newest statement prints no days (DL11) | *"The file you sent does not say which days it covers. If your bank also gives a PDF, please share that one."* | *"आपकी भेजी हुई फ़ाइल में यह नहीं लिखा है कि वह किन दिनों की है। अगर आपका बैंक PDF भी देता है, तो कृपया वही साझा कीजिए।"* |
 
-**For staff (English; ANSWERED, all of them: `-745` and its dated line):**
+**For staff (English; ANSWERED, all of them: `-745` and its dated lines; `{account}` is the staff's label, AC5):**
 
 | # | Where | Words |
 |---|---|---|
@@ -203,9 +203,11 @@ else the first account that is not covered; `null` when the drive has what it ne
 **AC5 - Staff add and see (W1 to W8).** The Bank statements page asks for the account whenever the claim has two, shows W2, W3 and W13 for each account of a closed drive
 where both are needed, W11 where they are not, and W7 on each statement.
 - ⛔ Not twice: where W2 stands, the drive's own line (`missing`) shows only for `failed`. It stays for an open drive, for a claim without two accounts, and for `after_close` when everybody is confirmed.
-- The last four digits are decrypted on the server, and ONLY when both accounts are at one bank. ⛔ Never the whole number, the holder or the IFSC on the wire; the contract's head comment and
-  `family-banks-read.ts`'s say so and are corrected. ⭐ A label must tell the two apart: when the last
-  four digits are the same, or a number cannot be decrypted, the branch is added; when that is the same or missing too, *"first account"* / *"second account"*, as the page lists them. Never a 500.
+- ⭐ **The label** (`-745`, second dated line), made on the server. Banks differ: the bank's name, no number. Both accounts at one bank: for STAFF *"{bank}, account {the whole number}"*; for the FAMILY *"{bank}, account
+  ending {last4}"* (F1). A number is decrypted ONLY in the second case. ⛔ Never the holder, the IFSC or the UPI id. The head comments of the contract and of `family-banks-read.ts` say *"never an account number"* and are corrected.
+- ⛔ The whole number stands in the staff's answers and nowhere else: not in the family's console, an event, an audit line, a log, an error or an address. The list and the case answer with `cache-control: no-store` (neither does today).
+- A label must tell the two apart. A number that cannot be decrypted, or (the family's page) the same last four digits: the branch is added; when that is the same or missing too, *"first account"* / *"second account"*, as the
+  page lists them. Never a 500.
 - Withdrawing offers the fourth reason (domain, contracts, lockstep test) only where the claim has two accounts.
 - A request to staff is answered, for the trustee's warning, only by a later statement of the SAME account, where both name one (it narrows `-667` item 2, which says the same bank). The request's account is its upload's (F23).
 - Withdrawing for `wrong_account` shows W8's two sentences, and ⛔ not *"If this number is large…"*: the right file under the wrong account leaves many payments, and they come back when it is added again.
@@ -245,7 +247,7 @@ statement from after the close, of either account, waits for the system or for s
   with a line two days outside believed; a withdrawn file counted; the shared payment left out; a rejected payment taken for a confirmed one; the two answers of AC3 swapped; each of the five readers given yesterday's rule.
 
 **AC10 - Records.** ADR-0035 and ADR-0033 get an addendum each. `helpline-bank-statement-files.md`: two accounts, DL7's days, and the ⚠ paragraph *"A file that the system reads counts … by the day it arrives, whatever days it
-holds"*, which is untrue from now on; which files print no days, and to ask for the PDF (DL11); the count of banks that give no file (Stops, 1). `staff-bank-statement-list.md`: the days. Section 4's *"one statement added after it closed"*. Row 81 (g) gets its MET line **at landing**, not before.
+holds"*, which is untrue from now on; which files print no days, and to ask for the PDF (DL11); before adding a file, compare the account number on the page with the one the file prints, if it prints one, and ⛔ never read a number out on the phone; the count of banks that give no file (Stops, 1). `staff-bank-statement-list.md`: the days. Section 4's *"one statement added after it closed"*. Row 81 (g) gets its MET line **at landing**, not before.
 
 ## Tasks / Subtasks
 
@@ -268,7 +270,8 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 - [ ] **Task 2 - The account and the days on the event (AC2)**
   - [ ] 2.1 `ReconciliationStatementUploadedPayloadSchema`: the four optional fields. `FamilyBank` gains `accountRank`. `chooseStatementAccount` beside `chooseStatementBank`, which it uses.
   - [ ] 2.2 `bankOf` in `routes.ts` becomes `accountOf`, for both routes; `UploadTarget` carries the rank. Contracts: `account_rank`, the two refusals. Regenerate `openapi/v1.yaml`, compare with anchors resolved.
-  - [ ] 2.3 A last-four reader beside `listFamilyBanks`, that returns ciphertext and only for claims whose accounts are at one bank. The API decrypts.
+  - [ ] 2.3 A reader of the account numbers beside `listFamilyBanks`, that returns ciphertext and only for claims whose accounts are at one bank. The API decrypts and makes the label: one function with two callers, staff (whole)
+        and family (last four). A test for each says that the other form is not in its answer; one that no event, audit line or log holds a number.
 - [ ] **Task 3 - The rule (AC3, AC4)**
   - [ ] 3.1 `accountCoverage` in `settlement-read.ts`: pure, both answers, unit-tested by AC3's table first. `foldStatementFacts` keeps each statement's account and days; `coversFrom` and `coversTo` are read already (F10),
         `accountRank` and `daysPrinted` join `STATEMENT_EVENT_COLUMNS`.
@@ -318,7 +321,7 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 | `packages/domain/src/reconciliation/events.ts` | strict upload payload | four optional fields, one reason code | older events parse |
 | `…/settlement-read.ts` | (c): any late read file | AC3's rule, per account; its payment half as a reader of its own | `isUnread`, `countsAsRead`, the order of `missing`, `foldPaymentStates` |
 | `…/reconciliation-review-read.ts` | list and case ask (c) | the new rule, accounts on the case | one place in five for derived rows; reversed and withdrawn cases |
-| `…/statement-drives-read.ts`, `…/family-banks-read.ts` | banks and branches only | accounts, last four ciphertext | a fixed number of queries |
+| `…/statement-drives-read.ts`, `…/family-banks-read.ts` | banks and branches only | accounts, their numbers as ciphertext | a fixed number of queries |
 | `…/matcher-reads.ts` | `resolveAlertLiveWindow` | its arithmetic as a pure function | its answers |
 | `…/statement-withdraw-write.ts` | three reasons | the fourth | lock order, "already withdrawn" first |
 | `apps/api/src/modules/reconciliation/{routes,handlers,statement-drives.handlers,statement-lists.handlers}.ts` | bank by name | account by rank, days on the event | no connection held while a file is read; refusals store nothing |
@@ -356,7 +359,7 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 | 2 | A family cannot reach the page (F16) | F1 to F6 are seen by nobody until then; staff add the files | row `7-25` (Row 81 (k)) |
 | 3 | A file taken on Day 15 before the close, and uploaded after it, that prints "to Day 15" | Payments of that afternoon look missing | DL2's cost; not closed |
 | 4 | A quiet account whose bank prints its days in no kind of file | It is covered only when a line happens to stand after the last day and one before the first (F17) | DL11: ask for another kind of file; count the cases with 1 |
-| 5 | A wrong pick that shares no payment (another month's file of account 1 under account 2; a file with no numbers) | Account 2 looks covered | DL5: staff see the account on every row (W7). Not closed |
+| 5 | A wrong pick that shares no payment (another month's file of account 1 under account 2; a file with no numbers) | Account 2 looks covered | DL5: staff see the account on every row (W7), and can compare its number with the one printed in the file while they hold it. Not closed |
 | 6 | A true payment that stands in both accounts' files | Both say `same_payments`, and the drive waits | DL10's cost; none seen in the samples (F20) |
 
 ### References
@@ -391,3 +394,4 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 | 2026-12-31 | 1.0 | Created. DL1 to DL9, W1 to W10 and the family's drafts F1 to F4 proposed, not answered; PQ1's note not written |
 | 2026-12-31 | 1.1 | Validated: 11 must-fix, 8 smaller, all applied. DL1 B, DL2 to DL9 A, new DL10 and DL11, W1 to W10 answered (`2026-12-31-745`). The rule now gives two answers; the same payment under both accounts holds a drive; a period is checked against the lines; the head of a PDF without headings is kept; F4 to F6 redrafted. The staff sentences marked ⚠ proposed; PQ1's note not written |
 | 2026-12-31 | 1.2 | The staff sentences, the reading of a rejected payment and the Hindi answered by BigDev (`-745`, dated line). The Panel note written, not sent: PQ1 (asking for the other statement) and PQ2 (after a file is sent) |
+| 2026-12-31 | 1.3 | Staff see the whole account number where the label needs one, the family the last four digits (BigDev; `-745`, second dated line); the Panel note corrected before sending |

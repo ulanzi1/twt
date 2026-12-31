@@ -5,7 +5,7 @@ baseline_commit: 976855e96
 
 Status: ready-for-dev
 
-<!-- v1.6 - 2026-12-31, the Panel RULED, all A (`-770`); the words APPROVED (`-769`). DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
+<!-- v1.7 - 2026-12-31, the Panel RULED, all A (`-770`); the words APPROVED (`-769`). DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
 on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run.
 
 Three files belong together: this story; the words, `_bmad-output/planning-artifacts/6-44-words-for-bigdev-2026-12-31.md` ("the words file"); the Panel note,
@@ -14,7 +14,7 @@ Three files belong together: this story; the words, `_bmad-output/planning-artif
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's); this story holds `-768` to `-770` => next free `-771`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31df`, the ruling `2026-12-31dg`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31df`, the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -148,7 +148,7 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
   - [x] 0.2b The words file: BigDev approved it 2026-12-31, both languages (`-769`).
   - [x] 0.3 BigDev sent the Panel note, 2026-12-31. Its E4 was run again the same day.
   - [x] 0.4 Recorded, each committed alone: DL1–DL14 and the two questions (`-768`), the words (`-769`, which names the five author-commits whose words change).
-  - [ ] 0.5 Write the counsel question (the five lines, *Closed*, *Document needed*, the word, the two consents) from the APPROVED words; ⛔ from the proposal. It holds go-live, ⛔ the merge.
+  - [x] 0.5 The counsel question is WRITTEN from the approved words: `counsel-question-2026-12-31-6-44-what-a-family-reads-about-its-request.md`, ⛔ sent (BigDev sends). It holds go-live, ⛔ the landing.
 - [ ] **Task 1 — The step on the server** (AC1, AC4, AC7)
   - [ ] 1.1 `packages/domain/src/claim/request-step.ts`: `REQUEST_STEPS`; the pure `requestStep({ claimState, poolState, hasConfirmedPayment, foundAlive, closedNoResponse })`, its states in a `Record<ClaimLifecycleState, …>` or a `switch` that ends in `never`; `readRequestStep(db, pariwarId, claimRow, closedNoResponse)`.
   - [ ] 1.2 The pool and the found-alive rule are read only for `state_trustee_approved`, `approved` and `settled`. Read `pools` by `claim_case_id` AND `pariwar_id`, all rows, and pick by the order under the table. `NO_LATER_ALIVE_FINDING` names the bare `"claims"`: select from `claims` UNALIASED. Import it from `../pool/public-read.js`: that file reaches ⛔ `claim/index.ts`, so ⛔ cycle (traced).
@@ -276,6 +276,7 @@ The rule and its read live in `packages/domain/src/claim/`; the phone's part is 
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-31 | 1.7 | The counsel question written (Task 0.5), ⛔ sent. Of Task 0 only 0.1 is left |
 | 2026-12-31 | 1.6 | The Panel ruled all three A (`2026-12-31-770`): the word in eight more messages, shorter refusal lines, the line for a closed collection as part of step 4. DL5 discharged, Task 6 done, row `6-44a` not needed |
 | 2026-12-31 | 1.5 | The words approved in both languages (`2026-12-31-769`); the Panel note sent, ⛔ ruled. Of Task 0 are left: 0.1 (rebase, numbers) and 0.5 (the counsel question) |
 | 2026-12-31 | 1.4 | "Is there a confirmed payment?" is asked through the indexes of migration `0185` and stops at the first, in place of a count over the events (Tasks 1.2, 1.3). DL6 and DL12 looked at again and kept |

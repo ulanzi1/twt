@@ -8,16 +8,16 @@ import * as c from '../src/index.js';
 
 const ID = '3f1b9d3e-6a53-4a8e-9d53-0a5e2f0c1b22';
 const AT = '2026-12-29T10:00:00.000Z';
-const sections = { details: true, workplace: false, designation: false, nominees: false };
+const sections = { details: true, workplace: false, designation: false, nominees: false, pan_card: true, aadhaar_masked: false, selfie: false };
 const write = { draftId: ID, startedAt: AT, expiresAt: AT, sections, existing: false };
 const line = { draftId: ID, state: 'undecided', personName: 'Asha Devi', startedAt: AT, expiresAt: AT, sections, text: 'sent' };
 const ok = (s: z.ZodTypeAny, v: unknown): boolean => s.safeParse(v).success;
 
 describe('registration drafts — the wire', () => {
-  it('LOCKSTEP — the states, the text states and the sections are the domain’s', () => {
+  it('LOCKSTEP — the states, the text states, the sections and the photos are the domain’s', () => {
     expect(c.REGISTRATION_DRAFT_STATES).toEqual(domain.REGISTRATION_DRAFT_STATES);
     expect(c.REGISTRATION_DRAFT_TEXT_STATES).toEqual(domain.REGISTRATION_DRAFT_TEXT_STATES);
-    expect(Object.keys(c.RegistrationDraftSections.shape)).toEqual([...domain.REGISTRATION_DRAFT_SECTIONS]);
+    expect(Object.keys(c.RegistrationDraftSections.shape)).toEqual([...domain.REGISTRATION_DRAFT_SECTIONS, ...schema.IDENTITY_DOCUMENT_KINDS]);
     expect(c.REGISTRATION_DRAFT_LIST_MAX_LIMIT).toBe(domain.LIST_DRAFTS_MAX_LIMIT);
     const told: Record<domain.DraftRefusalTold, true> = { district_admin: true, pariwar_admin: true, none: true };
     expect([...c.REGISTRATION_DRAFT_TOLD]).toEqual(Object.keys(told));
@@ -33,6 +33,19 @@ describe('registration drafts — the wire', () => {
       expect(ok(c.RegistrationDraftWriteResponse, { ...write, ...extra }), JSON.stringify(extra)).toBe(false);
       if (!('personName' in extra)) expect(ok(c.RegistrationDraftLine, { ...line, ...extra }), JSON.stringify(extra)).toBe(false);
     }
+  });
+
+  it('the list says whether photos can be added; an answer to the worker has no place for a photo, a link, a key or a size (Story 13.9a, P1)', () => {
+    const page = { items: [line], nextCursor: null, photosOpen: true };
+    expect(ok(c.RegistrationDraftsPage, page)).toBe(true);
+    expect(ok(c.RegistrationDraftsPage, { items: [line], nextCursor: null })).toBe(false);
+    for (const extra of [{ url: 'x' }, { photos: ['pan_card'] }, { byteSize: 1 }, { key: 'x' }]) {
+      expect(ok(c.RegistrationDraftWriteResponse, { ...write, ...extra }), JSON.stringify(extra)).toBe(false);
+      expect(ok(c.RegistrationDraftLine, { ...line, ...extra }), JSON.stringify(extra)).toBe(false);
+      expect(ok(c.RegistrationDraftsPage, { ...page, ...extra }), JSON.stringify(extra)).toBe(false);
+    }
+    expect(ok(c.RegistrationDraftPhotoQuery, { kind: 'selfie' })).toBe(true);
+    expect(ok(c.RegistrationDraftPhotoQuery, { kind: 'passport' })).toBe(false);
   });
 
   it('the start takes an English name and a number, and nothing more', () => {

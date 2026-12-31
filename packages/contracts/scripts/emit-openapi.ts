@@ -7297,7 +7297,7 @@ registry.registerPath({
   method: 'get',
   path: '/api/v1/field-worker/me/registrations',
   summary: 'Field worker registrations — the ones this worker started, newest first',
-  description: 'Key `field_worker.self_register` on `self`. The person’s name and which sections are filled, never what they hold. At most 25 a page; one audit line a page. `no-store`.',
+  description: 'Key `field_worker.self_register` on `self`. The person’s name, which sections are filled and which photos are there, never what they hold. `photosOpen`: photos can be added just now. At most 25 a page; one audit line a page. `no-store`.',
   tags: ['field-worker-self'],
   request: { query: registrationDraftContracts.RegistrationDraftsQuery },
   responses: {
@@ -7329,6 +7329,27 @@ for (const [section, body, invalid] of [
     } as RouteResponses,
   });
 }
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/field-worker/me/registrations/{draftId}/photos',
+  summary: 'Field worker registrations — add or replace one photo: the PAN card, the masked Aadhaar or the person’s face',
+  description:
+    'Key `field_worker.self_register` on `self`. `Idempotency-Key` required. multipart/form-data with ONE field, `file`: a JPEG of at most 10 MiB, its metadata stripped on arrival. ' +
+    'The answer says which photos are there, never a photo, a link or a size. The person sees each one and uses it or takes their own.',
+  tags: ['field-worker-self'],
+  request: { params: draftParams, query: registrationDraftContracts.RegistrationDraftPhotoQuery },
+  responses: {
+    200: { description: 'Saved', content: draftWrite },
+    400: errorResponse('request.validation · field_worker.idempotency_key_required · kyc_documents.field_not_allowed · kyc_documents.empty · kyc_documents.unreadable'),
+    ...draftWorkerErrors,
+    409: errorResponse(
+      'registration_draft.photos_closed — switched off, or this Pariwar does not let people send photos · registration_draft.already_accepted · ' +
+        'registration_draft.changed_meanwhile — stopped and opened again during the upload; send it again · field_worker.idempotency_in_progress',
+    ),
+    413: errorResponse('kyc_documents.too_large'),
+    415: errorResponse('kyc_documents.unsupported_type — JPEG only'),
+  } as RouteResponses,
+});
 registry.registerPath({
   method: 'post',
   path: '/api/v1/field-worker/me/registrations/{draftId}/stop',

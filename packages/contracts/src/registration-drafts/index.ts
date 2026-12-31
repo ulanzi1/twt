@@ -15,13 +15,25 @@ import { z } from 'zod';
 import { Cursor } from '../_common/pagination.js';
 import { EnglishScriptName, Iso8601Datetime, MobileNumber, UuidString } from '../_common/primitives.js';
 import { isRealCalendarDate } from '../claims/contact-ladder.js';
+import { IdentityDocumentKind } from '../kyc/identity-documents.js';
 import { MemberDesignationRequest } from '../members/designation.js';
 import { WorkplacePostingRequest, WorkplaceSummaryWire } from '../members/workplace.js';
 import { NomineeDeclareEntry } from '../nominee/declaration.js';
 
-/** Which sections are filled. The three photos are Part 2 (row 13-9a). */
+/**
+ * Which sections are filled, and which of the three optional photos are there (Story 13.9a). ⚠ A photo's flag is true while the draft is UNDECIDED
+ * only: after Continue it is false whatever becomes of the photo, and says nothing.
+ */
 export const RegistrationDraftSections = z
-  .object({ details: z.boolean(), workplace: z.boolean(), designation: z.boolean(), nominees: z.boolean() })
+  .object({
+    details: z.boolean(),
+    workplace: z.boolean(),
+    designation: z.boolean(),
+    nominees: z.boolean(),
+    pan_card: z.boolean(),
+    aadhaar_masked: z.boolean(),
+    selfie: z.boolean(),
+  })
   .strict();
 export type RegistrationDraftSections = z.output<typeof RegistrationDraftSections>;
 
@@ -56,6 +68,10 @@ const DraftNominee = NomineeDeclareEntry.omit({ memberLink: true }).strict();
 /** `PUT …/:draftId/nominees` — one or two, each without the "is also a member" mark. */
 export const RegistrationDraftNomineesBody = z.object({ nominees: z.array(DraftNominee).min(1).max(2) }).strict();
 export type RegistrationDraftNomineesBody = z.output<typeof RegistrationDraftNomineesBody>;
+
+/** `POST …/:draftId/photos?kind=…` (Story 13.9a) — one JPEG, the form's one field `file`. The kind is read before the body. */
+export const RegistrationDraftPhotoQuery = z.object({ kind: IdentityDocumentKind }).strict();
+export type RegistrationDraftPhotoQuery = z.output<typeof RegistrationDraftPhotoQuery>;
 
 /** `POST …/:draftId/stop` — an EMPTY object. */
 export const RegistrationDraftStopBody = z.object({}).strict();
@@ -99,7 +115,12 @@ export const RegistrationDraftsQuery = z
 export type RegistrationDraftsQuery = z.output<typeof RegistrationDraftsQuery>;
 
 export const RegistrationDraftsPage = z
-  .object({ items: z.array(RegistrationDraftLine).max(REGISTRATION_DRAFT_LIST_MAX_LIMIT), nextCursor: Cursor.nullable() })
+  .object({
+    items: z.array(RegistrationDraftLine).max(REGISTRATION_DRAFT_LIST_MAX_LIMIT),
+    nextCursor: Cursor.nullable(),
+    /** Photos can be added just now: the switch is on and this Pariwar lets people send photos (Story 13.9a, AC13). */
+    photosOpen: z.boolean(),
+  })
   .strict();
 export type RegistrationDraftsPage = z.output<typeof RegistrationDraftsPage>;
 
@@ -119,6 +140,8 @@ export const RegistrationDraftContents = z
     workplace: z.object({ request: WorkplacePostingRequest, summary: WorkplaceSummaryWire.nullable() }).strict().nullable(),
     designation: z.string().nullable(),
     nominees: z.array(DraftNominee).min(1).max(2).nullable(),
+    /** The photos the worker took of a kind the person does not hold themselves (Story 13.9a). A signal only: what is OFFERED is the photos' status. */
+    photos: z.array(IdentityDocumentKind),
   })
   .strict();
 export type RegistrationDraftContents = z.output<typeof RegistrationDraftContents>;

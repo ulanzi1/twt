@@ -16333,11 +16333,20 @@ components:
               type: boolean
             nominees:
               type: boolean
+            pan_card:
+              type: boolean
+            aadhaar_masked:
+              type: boolean
+            selfie:
+              type: boolean
           required:
             - details
             - workplace
             - designation
             - nominees
+            - pan_card
+            - aadhaar_masked
+            - selfie
           additionalProperties: false
         existing:
           type: boolean
@@ -16403,11 +16412,20 @@ components:
                     type: boolean
                   nominees:
                     type: boolean
+                  pan_card:
+                    type: boolean
+                  aadhaar_masked:
+                    type: boolean
+                  selfie:
+                    type: boolean
                 required:
                   - details
                   - workplace
                   - designation
                   - nominees
+                  - pan_card
+                  - aadhaar_masked
+                  - selfie
                 additionalProperties: false
               text:
                 type:
@@ -16434,9 +16452,12 @@ components:
             - "null"
           minLength: 1
           pattern: \S
+        photosOpen:
+          type: boolean
       required:
         - items
         - nextCursor
+        - photosOpen
       additionalProperties: false
     RegistrationDraftDetailsBody:
       type: object
@@ -16526,11 +16547,20 @@ components:
                   type: boolean
                 nominees:
                   type: boolean
+                pan_card:
+                  type: boolean
+                aadhaar_masked:
+                  type: boolean
+                selfie:
+                  type: boolean
               required:
                 - details
                 - workplace
                 - designation
                 - nominees
+                - pan_card
+                - aadhaar_masked
+                - selfie
               additionalProperties: false
             otherCodeRecorded:
               type: boolean
@@ -16766,12 +16796,21 @@ components:
                     additionalProperties: false
                   minItems: 1
                   maxItems: 2
+                photos:
+                  type: array
+                  items:
+                    type: string
+                    enum: &a131
+                      - pan_card
+                      - aadhaar_masked
+                      - selfie
               required:
                 - personName
                 - dateOfBirth
                 - workplace
                 - designation
                 - nominees
+                - photos
               additionalProperties: false
             workerCodeRecorded:
               type: boolean
@@ -16803,7 +16842,7 @@ components:
       properties:
         result:
           type: string
-          enum: &a131
+          enum: &a132
             - deleted
             - nothing_to_delete
       required:
@@ -30374,7 +30413,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
     get:
       summary: Field worker registrations — the ones this worker started, newest first
-      description: Key `field_worker.self_register` on `self`. The person’s name and which sections are filled, never what they hold. At most 25 a page; one audit line a page. `no-store`.
+      description: "Key `field_worker.self_register` on `self`. The person’s name, which sections are filled and which photos are there, never what they hold. `photosOpen`: photos can be added just now. At most 25 a page; one audit line a page. `no-store`."
       tags:
         - field-worker-self
       parameters:
@@ -30797,6 +30836,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/field-worker/me/registrations/{draftId}/photos:
+    post:
+      summary: "Field worker registrations — add or replace one photo: the PAN card, the masked Aadhaar or the person’s face"
+      description: "Key `field_worker.self_register` on `self`. `Idempotency-Key` required. multipart/form-data with ONE field, `file`: a JPEG of at most 10 MiB, its metadata stripped on arrival. The answer says which photos are there, never a photo, a link or a size. The person sees each one and uses it or takes their own."
+      tags:
+        - field-worker-self
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: draftId
+          in: path
+        - schema:
+            type: string
+            enum: *a131
+          required: true
+          name: kind
+          in: query
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationDraftWriteResponse"
+        "400":
+          description: request.validation · field_worker.idempotency_key_required · kyc_documents.field_not_allowed · kyc_documents.empty · kyc_documents.unreadable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: auth.session_required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: field_worker.not_active (checked again inside each write) · authz.forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: registration_draft.not_available — starting registrations is switched off · registration_draft.not_found — not this worker’s, gone, expired or stopped (one answer)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: registration_draft.photos_closed — switched off, or this Pariwar does not let people send photos · registration_draft.already_accepted · registration_draft.changed_meanwhile — stopped and opened again during the upload; send it again · field_worker.idempotency_in_progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: kyc_documents.too_large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: kyc_documents.unsupported_type — JPEG only
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: rate_limit.exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/field-worker/me/registrations/{draftId}/stop:
     post:
       summary: Field worker registrations — stop one
@@ -30994,7 +31107,7 @@ paths:
                 properties:
                   result:
                     type: string
-                    enum: *a131
+                    enum: *a132
                 required:
                   - result
                 additionalProperties: false

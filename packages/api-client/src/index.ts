@@ -33,6 +33,7 @@ import {
   KycDocumentsConsentResponse,
   KycDocumentsStatusResponse,
   KycDocumentUploadResponse,
+  KycFieldWorkerPhotoLinkResponse,
   type IdentityDocumentKind,
   type KycDocumentsSubmitRequest,
   ImaListResponse,
@@ -536,9 +537,22 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     },
 
     // ── Story 3.16 — the identity photos when DigiLocker does not work ───────────────────────────────────────────────
-    /** The person's own tick (storage consent) — idempotent for the current text version (auth). */
-    kycDocumentsConsent(locale: 'hi' | 'en') {
-      return call(`${KYC_BASE}/documents/consent`, KycDocumentsConsentResponse, { locale }, true);
+    /**
+     * The person's own tick (storage consent) — idempotent for the current text version (auth). `for` (Story 13.9a): the consent before a field
+     * worker's photos; 409 `kyc_documents.no_field_worker_photos` when none is offered any more, and nothing is recorded.
+     */
+    kycDocumentsConsent(locale: 'hi' | 'en', forWhat?: 'field_worker_photos') {
+      return call(`${KYC_BASE}/documents/consent`, KycDocumentsConsentResponse, { locale, ...(forWhat === undefined ? {} : { for: forWhat }) }, true);
+    },
+
+    /** Story 13.9a — a 300-second link to one photo a field worker took (auth, GET). 404 when it is not offered (any more). */
+    kycFieldWorkerPhotoLink(kind: IdentityDocumentKind) {
+      return call(`${KYC_BASE}/documents/from-field-worker/${encodeURIComponent(kind)}`, KycFieldWorkerPhotoLinkResponse, undefined, true, 'GET');
+    },
+
+    /** Story 13.9a — "Use": the field worker's photos of these kinds become the person's own (auth). Safe to repeat; answers the photos' status. */
+    kycUseFieldWorkerPhotos(kinds: readonly IdentityDocumentKind[]) {
+      return call(`${KYC_BASE}/documents/from-field-worker`, KycDocumentsStatusResponse, { kinds: [...kinds] }, true);
     },
 
     /** The kinds already held (the app's resume) and whether the consent is the current version (auth, GET). */
@@ -1407,7 +1421,7 @@ export interface FieldWorkerVisitFields {
 }
 
 export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
-  const { call } = createApiCallers(opts);
+  const { call, callMultipart } = createApiCallers(opts);
   return {
     /** Pick one of the worker's `active` registrations → a worker session (public; the select token is the credential). */
     selectPariwar(selectToken: string, pariwarId: string): Promise<FieldWorkerSession> {
@@ -1495,6 +1509,12 @@ export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
       idempotencyKey: string,
     ): Promise<RegistrationDraftWriteResponse> {
       return call(`${WORKER_REGISTRATIONS_PATH}/${encodeURIComponent(draftId)}/${section}`, RegistrationDraftWriteResponse, body, true, 'PUT', undefined, {
+        'idempotency-key': idempotencyKey,
+      });
+    },
+    /** Story 13.9a — ONE photo (multipart; the form's one field is `file`). The answer says which photos are there, never a photo or a link. */
+    uploadRegistrationPhoto(draftId: string, kind: IdentityDocumentKind, form: FormData, idempotencyKey: string): Promise<RegistrationDraftWriteResponse> {
+      return callMultipart(`${WORKER_REGISTRATIONS_PATH}/${encodeURIComponent(draftId)}/photos?kind=${encodeURIComponent(kind)}`, RegistrationDraftWriteResponse, form, {
         'idempotency-key': idempotencyKey,
       });
     },

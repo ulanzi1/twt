@@ -42,12 +42,12 @@ describe('Story 3.16 — the identity-photo member client', () => {
     const status = { memberKycState: 'manual_pending', lifecycleState: 'pending-fee', manualFallbackEnabled: true };
     const { calls, impl } = fakeFetch([
       { status: 200, body: { consent_current: true } },
-      { status: 200, body: { held: ['pan_card'], consent_current: true } },
+      { status: 200, body: { held: ['pan_card'], consent_current: true, from_field_worker: null } },
       { status: 200, body: status },
     ]);
     const c = createMemberAuthClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
     expect(await c.kycDocumentsConsent('hi')).toEqual({ consent_current: true });
-    expect(await c.kycDocumentsStatus()).toEqual({ held: ['pan_card'], consent_current: true });
+    expect(await c.kycDocumentsStatus()).toEqual({ held: ['pan_card'], consent_current: true, from_field_worker: null });
     expect(await c.kycDocumentsSubmit({ name: 'Asha Devi', dob: '1980-01-18' })).toMatchObject({ lifecycleState: 'pending-fee' });
     expect(calls.map((x) => [new URL(x.url).pathname, x.method])).toEqual([
       ['/api/v1/member/kyc/documents/consent', 'POST'],
@@ -59,11 +59,31 @@ describe('Story 3.16 — the identity-photo member client', () => {
   });
 
   it('Story 3.16a — resend: POST to its own path with an EMPTY JSON object (⛔ name, ⛔ date), parsed as the documents status', async () => {
-    const { calls, impl } = fakeFetch([{ status: 200, body: { held: [], consent_current: true } }]);
+    const { calls, impl } = fakeFetch([{ status: 200, body: { held: [], consent_current: true, from_field_worker: null } }]);
     const c = createMemberAuthClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
-    expect(await c.kycDocumentsResend()).toEqual({ held: [], consent_current: true });
+    expect(await c.kycDocumentsResend()).toEqual({ held: [], consent_current: true, from_field_worker: null });
     expect(calls.map((x) => [new URL(x.url).pathname, x.method])).toEqual([['/api/v1/member/kyc/documents/resend', 'POST']]);
     expect(JSON.parse(String(calls[0]!.body))).toEqual({});
+  });
+
+  it('Story 13.9a — the consent before a field worker’s photos, a link to one, and "Use"', async () => {
+    const after = { held: ['pan_card'], consent_current: true, from_field_worker: null };
+    const { calls, impl } = fakeFetch([
+      { status: 200, body: { consent_current: true } },
+      { status: 200, body: { url: 'https://store.test/x', expires_at: '2026-12-31T10:00:00.000Z' } },
+      { status: 200, body: after },
+    ]);
+    const c = createMemberAuthClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
+    await c.kycDocumentsConsent('hi', 'field_worker_photos');
+    expect(await c.kycFieldWorkerPhotoLink('aadhaar_masked')).toMatchObject({ url: 'https://store.test/x' });
+    expect(await c.kycUseFieldWorkerPhotos(['pan_card'])).toEqual(after);
+    expect(calls.map((x) => [new URL(x.url).pathname, x.method])).toEqual([
+      ['/api/v1/member/kyc/documents/consent', 'POST'],
+      ['/api/v1/member/kyc/documents/from-field-worker/aadhaar_masked', 'GET'],
+      ['/api/v1/member/kyc/documents/from-field-worker', 'POST'],
+    ]);
+    expect(JSON.parse(String(calls[0]!.body))).toEqual({ locale: 'hi', for: 'field_worker_photos' });
+    expect(JSON.parse(String(calls[2]!.body))).toEqual({ kinds: ['pan_card'] });
   });
 
   it('a refusal is a typed ApiError carrying the server code (the app keys its lines on it)', async () => {

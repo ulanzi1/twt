@@ -48,6 +48,7 @@ the statement in. A program on an office computer makes a list of the deposits, 
 | *The list does not agree.* It names what is missing and what is too many. | Correct the list. The bank's own balances prove the dates and amounts, so there is no way round this. A wrong amount shows once on each side. |
 | *The system is not sure about these payment numbers.* | Look at those lines in the bank's file. Correct them, or, if the list is right, **Send it to a second person**. |
 | *Many payment numbers may stand on the wrong payment. Check in the bank's file whether the text of a payment stands above its line or below it.* | If the text stands on the other side, make the list again and choose that side. If the list is right, send it to a second person. |
+| *This file covers the days to …, before the last day to pay.* | The bank printed that last day, or the last line is later still. If you see a later last day on the statement, enter it; a second person will check. If not, send the list again: it is used, and the drive needs another file for the days that are missing. |
 | *The last line of this file is dated …, before the last day to pay.* | Look at the statement. If the bank printed a later last day, tick *The statement prints other days* and enter it; a second person will check. If not, send the list again. |
 | *The system could not finish checking this list.* | Nothing was saved, and it says nothing about the list: the system was busy. Wait a few minutes and press **Check the list** again. If it happens again, **Send it to a second person**, who compares every line. Enter the first and last day that the bank printed on the file when the page asks. |
 | *Enter the first and last day.* | The file does not prove which days it covers. Enter the days that the bank printed on it. A second person will check. |
@@ -93,6 +94,7 @@ You are asked only when the system has a doubt, when it cannot prove the file, o
 On **Bank statements**, under the drive:
 
 - *Waiting to be read*, and after a short while *Read*, with *"… deposits, read from a list that staff added. It covers … to …"*.
+- The system takes the days from what the bank printed above the payments, and from the first and last line. ⭐ A file that prints its days and shows no deposit needs one person only: say *The bank's file shows no deposit in these days*.
 - *The statement added after the drive closed stops before the last day to pay:* the list was used, and the drive still needs a statement that reaches the last day.
 - *The statement added after the drive closed does not cover any day of this drive:* it is for the wrong dates. Ask the family for the statement that covers the days of the drive.
 

@@ -98,6 +98,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **7.19-D3 — other screens that send a picked file a second time may lose it.** Android empties an app's cache on a nearly full phone. 7.19 holds the bytes (`apps/mobile/lib/held-file.ts`)
   for a locked statement only; the death certificate and the self-verify screenshot were not checked. ⭐ Trigger: the next change to either.
 - **7.19-D4 — a real statement that spans more than 366 days goes to staff** (AC5 rule 4). One of the real samples does. ⭐ Trigger: the first family it happens to, or `7-18`.
+  - 2026-12-31 (Story 7.18): stays. Families are now asked for few days (from seven before the drive opened to today, DL7), so such a file should be rare. Trigger: the first family it happens to.
 
 ## Deferred from: code review of 6-22c-disqualified-nominee-and-proof-of-succession.md (2026-12-26)
 

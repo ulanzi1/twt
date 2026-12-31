@@ -286,6 +286,20 @@ Author-commit, Decision [`2026-12-30-729`](../../.decision-log.md#decision-2026-
 - **A mismatch on a withdrawn line stops counting** for every reader, and no longer silences the matcher. ⭐ Its statement is asked for in the LINE's own drive: a `wrong_pool` line is by definition not in the member's.
 - **Asked again under the payment-decision lock.** Before any verdict, and before a trustee's confirm, the line's statement is asked once more. The matcher then writes nothing, frees its claim, marks nothing of that drive as read, and the next run decides afresh.
 
+### Addendum (Story 7.18, 2026-12-31) — what a drive's statements prove, for each of the family's accounts
+
+[`2026-12-31-745`](../../.decision-log.md#decision-2026-12-31-745) (author-commit); what the family is asked is [`-746`](../../.decision-log.md#decision-2026-12-31-746) and [`-747`](../../.decision-log.md#decision-2026-12-31-747) (Trustee-ratified).
+
+- **Every family has two accounts, and a donor may pay into either.** One late file used to be enough for the whole drive, so a member who paid into the other account, or on days that the file did not show, was offered for
+  rejection. An account is now **covered** when, of its statements that count as read, one was added after the close and reaches the last day; every day of the drive is in at least one; and none of its payments stands in the
+  other account's statements. A file does not show the evening of the day it was taken.
+- **Two answers, one function** (`accountCoverage`): *may anyone be listed?* only when EVERY account is covered; *has the drive what it needs?* also when everybody who entered a number is confirmed and one statement
+  reaches the last day. ⛔ Never one flag: the first in the settle read would keep every drive waiting for two files, the second in the list would offer members on one. ⛔ `rejected` is not `confirmed`.
+- **Five readers, with required arguments:** the settle read, the review list, the case, the Bank statements page and the family's own page. The app asks the family, and staff are told to phone, by one condition.
+- **The same payment under both accounts** (number, date, amount, direction) covers neither until one file is withdrawn. One query; twice within one account is nothing, because daily files overlap.
+- **The matcher is not changed.** It matches a payment in whichever account's file it stands, as before.
+- **The wait reasons stay.** `no_statement` is now said only where nothing is unread, else `unread_statement`.
+
 ## Governance principles
 
 ### Decision-support scope: what is automated, and what is never auto-resolved
@@ -428,6 +442,7 @@ resilience port are ratified as shipped.
 
 | Date | Change | Author | Notes |
 |---|---|---|---|
+| 2026-12-31 | Addendum (Story 7.18) | BigDev (Solo Builder) | What a drive's statements prove, per account and per day; two answers from one function; the same payment under both accounts. Decisions `2026-12-31-745` to `-747`. |
 | 2026-12-30 | Addendum (Story 7.16) | BigDev (Solo Builder) | A reviewer withdraws a statement; the statement in the saved line id; confirmed payments that lost their statement go to a trustee. Decision `2026-12-30-729`. |
 | 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | Lines from a list that staff added; the system's check; two events; the days covered. Decisions `2026-12-27-690`, `-691`, `2026-12-28-692` to `-694`. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The matcher reads with the upload's own inputs; the second proof; locked files. Decision `2026-12-27-681`. |

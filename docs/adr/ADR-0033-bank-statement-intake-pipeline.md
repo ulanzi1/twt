@@ -208,6 +208,18 @@ per bank" regime described above; those sections stay as history.
   answered as before.
 - **A thread of its own for our code was not taken:** a `.ts` worker that imports another file starts neither under `tsx` nor under vitest, so it needs a bundling step. Row `7-23` looks at the sandbox again.
 
+### Dated note (2026-12-31, Story 7.18; [`2026-12-31-745`](../../.decision-log.md#decision-2026-12-31-745), author-commit)
+
+- **A file says which days it covers.** The reader takes the period that the bank prints ABOVE the headings, widened by the first and last line; where none is printed, the lines alone. Measured on the real samples: by the
+  last line alone, three of the four files that print a period would "stop early" by 2 to 7 days.
+- **A period is believed only as far as the file bears it out.** Not when a line stands more than one day outside it (one written month first would cover months that the file does not show), not a last day after the day
+  the file was added, not one of more than 366 days, and none when the head prints two. ⛔ Never from a payment line: "interest from … to …" stands there.
+- **The head travels beside the rows,** never in them: a line's id is made from its row's number. `READER_VERSION` stays.
+- **The days are written once, on the upload's event,** with the account. The matcher neither writes nor compares them: it does not read a file again once its lines are saved.
+- **Which account a file is from, a person says.** Not found in the file: some files print no number, and the samples have theirs removed, so it could not be proved. A wrong pick is taken back by a fourth reason for
+  withdrawing; the same payment under both accounts shows one by itself (ADR-0035).
+- **Known limit.** Two of the sample PDFs print their days in a form this rule does not know (no "period" or "from", or a date no reader of ours reads). They count by their first and last line, which only ever asks for more.
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -230,6 +242,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-31 | Dated note | BigDev (Solo Builder) | A file says which days it covers, by the period printed above its headings and its lines; a person says which account it is from (Story 7.18). Decision `2026-12-31-745`. |
 | 2026-12-31 | Dated note | BigDev (Solo Builder) | Our own work on an open file runs in short turns, with 20 seconds of its own; a check of a list that runs out of time saves nothing (Story 7.27). Decision `2026-12-30-743`. |
 | 2026-12-30 | Dated note | BigDev (Solo Builder) | A list made with the wrong side of the wrapped text may raise a doubt; how often it does not is written down (Story 7.28). Decision `2026-12-30-739`. |
 | 2026-12-29 | Dated note | BigDev (Solo Builder) | The 16-character NEFT number is saved, only where the payment says NEFT (Story 7.24). Decision `2026-12-29-713`. |

@@ -1,11 +1,11 @@
 # Runbook: helping a family send its bank statement file
 
-For the helpline, and for the finance officer and the Pariwar Admin where it says so. Stories 7.19 (DL9) and 7.16. The family's app says *"If you have only a passbook or a printed statement, please call us. We will help you get the file."* This page is that help.
+For the helpline, and for the finance officer and the Pariwar Admin where it says so. Stories 7.19 (DL9), 7.16 and 7.18. The family's app says *"If you have only a passbook or a printed statement, please call us. We will help you get the file."* This page is that help.
 
 ## 1. Prerequisites
 
 - The family's drive is open, or closed and not yet Verified (Admin → **Bank statements** lists it). A Verified drive takes no more statements.
-- You know which banks the family's accounts are at: the same page shows them.
+- You know the family's **two accounts**: the same page shows them. A member may have paid into either, so each file belongs to one of them. Where both are at one bank, the page shows the whole account number.
 - To add a file for a family you need the permission to file claims, and a fresh code (the page asks for it).
 
 **What counts as a statement file:** Excel, CSV, text, or a PDF whose words can be selected. From **any** bank.
@@ -17,17 +17,25 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 2. **Only paper: tell them how to get the file.** Any one of these is enough.
    - The bank's app or website: look for *Statement* or *Account statement*, choose the days, then *Download*. Excel or CSV is best; PDF is fine.
    - The branch: ask it to **e-mail** the statement of this account. A printed statement does not help.
-   - The days to ask for: from the day the drive opened to today. More days do no harm, but not more than one year in one file.
+   - **Which account:** ask for the statement of the account that the page names. The family may send both accounts' statements, from the first day of the drive.
+   - **The days to ask for: from seven days before the drive opened, to today.** The page and the app say the day. More days do no harm, but not more than one year in one file.
+   - **Ask for a file that prints its days** (*"Statement from … to …"* near the top). Then the system knows which days it covers, even when no money came in at the end. Without it, only the days from its first to its last line count. PDFs usually print them. HDFC's text file does not, its PDF does; Indian Bank's Excel file does not either. If the page says *The file does not print its days*, ask for the bank's PDF, or an Excel file that prints them.
 3. **Any phone may be used.** A son, daughter or neighbour can download the file. It is sent from the app where the nominee is signed in.
-4. **They have the file: they send it in the app.** *Share your bank statement* → *Choose a file to share*.
+4. **They have the file: they send it in the app.** *Share your bank statement* → the account → *Choose a file to share*. For the other account they do the same again, below the answer. ⚠ Until row `7-25` is built, a family cannot open that page: staff add the files.
 5. **The app asks for a password.** Many banks lock the file. The bank's own e-mail or message says what the password is, often a part of the name with the date of birth or the mobile number. **The family types it in the app.**
    - ⛔ **Never ask for the password, and do not listen to it or write it down.** The app tells the family that our staff never ask for it.
-6. **They have the file but cannot use the app.** They send it to the Trust's official address, and you add it: **Bank statements** → the drive → **Add a bank statement**. Check the name and the drive on the confirm step: you cannot take a file back yourself. If it was the wrong drive, see section 3.
+6. **They have the file but cannot use the app.** They send it to the Trust's official address, and you add it: **Bank statements** → the drive → **Add a bank statement**. **Choose the account it is from.** If the file prints an account number, compare it with the one on the page first: nothing else finds a wrong pick. ⛔ Never read a whole account number out on the phone. Check the name, the drive and the account on the confirm step: you cannot take a file back yourself. If it was the wrong drive, see section 3.
    - ⛔ **Only the official Trust address.** Never your own phone, e-mail or WhatsApp. ⚠ **No such address exists yet** (roster Row 81 (h)): until it does, staff cannot receive a family's file.
    - **Delete your copy** once the page shows the statement, and empty it from any downloads folder (`2026-12-27-686`).
    - A **locked** file opens for staff only when this drive already has its password, from an earlier file the family sent in the app. If the page says the file is locked, the family sends it in the app, or asks the branch for a file without a password. ⛔ Never ask for the password.
    - **The page says that the file waits for staff:** open it from there and add a list of its deposits, as `staff-bank-statement-list.md` says. That page also says how a locked file is handled.
 7. ⛔ **Do not type payments from paper.** Staff do not enter a paper statement by hand (`2026-12-27-678`, `-681` DL9).
+
+8. ⭐ **Phoning the family** (`2026-12-31-746`). When *Phone the family and ask for a statement …* stands under a drive, phone them. The app asks them for the same, so you say the same:
+   - Name the **bank and the last four digits** of the account, and the days. ⛔ Never the whole number.
+   - It is needed even if no money came into that account.
+   - ⛔ **Do not say why,** and never that a member's payment has not been found, or whose.
+   - The line goes away by itself once a file has been added and read. While a file is being read, nobody is to be phoned.
 
 ### What to say
 
@@ -37,11 +45,13 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 | "We only have a passbook." | "Please ask your branch to e-mail you the statement of this account. When the e-mail comes, send us that file in the app." |
 | "It asks for a password." | "Your bank put it on the file. The bank's e-mail or message usually says what it is. Please type it in the app. Please do not tell it to me." |
 | "It says my password did not open the file." | "Please look at the bank's message again: capital letters and spaces count. If it still does not open, ask the branch for a file without a password." |
+| "Why do you need the other account too?" | "We check the statements of both accounts. Please send this one too, even if nothing came in." |
 | "It says someone will read it for me." | "Your file has arrived. A person will read it. You need not send it again." |
 
 ## 3. Rollback procedure
 
 - **A wrong file for the right drive:** nothing to undo. Send or add the right one; both are read.
+- **The right file under the wrong account:** tell the finance officer or the Pariwar Admin the same day. They withdraw it as *It was added under the wrong account*, and the same file is added again under the right one. ⚠ Until then members may be offered for rejection though they paid. The page notices it by itself only when the same payment stands in both accounts' files (*its statement shows the same payments as the other account's*).
 - **A file added to the wrong drive, or one that is not from this family's account:** tell the finance officer or the Pariwar Admin **the same day**, with the drive's code and the time the file was added. They withdraw it (below). Then add the file to the right drive, and the right file to this one.
 
 ### Withdrawing a statement (the finance officer, the Pariwar Admin)
@@ -49,14 +59,14 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 ⛔ This cannot be undone. If it was the right statement after all, it has to be added again, and not everything comes back by itself:
 
 - **Staff keep no copy of it** (section 2, step 6): ask the family to send it again.
-- ⚠ **If the drive has closed, ask for a new statement from the day the drive opened to today**, not only the old file. A file that the system reads counts as the statement from after the close by the day it arrives, whatever days it holds. An old one added again would count, and members who paid in the last days would be offered for rejection.
+- ⚠ **If the drive has closed, ask for a new statement from seven days before the drive opened to today**, not only the old file. A file counts for the days that it shows, and an old one does not show the last days: the drive would go on waiting.
 - A statement that staff read from a list needs its list added again.
 - A payment that a reviewer confirmed on a line with no usable payment number stays on the review list, whatever is added (step 5).
 - A payment that has already been reversed is not confirmed again by the system: a reviewer confirms it. ⛔ If it has since been rejected, nothing can confirm it.
 
 1. **Bank statements** → the drive → the statement → **Withdraw this statement**.
-2. **Choose why:** *It belongs to another drive*, or *It is not from this family's account*. (*Its list has a wrong line* is for a list that staff added: `staff-bank-statement-list.md`.)
-3. **Read the number.** It says how many confirmed payments rest on this statement alone. For another family's file it is close to none. ⚠ **A large number means stop:** this may be the right file. Check whose it is first (below).
+2. **Choose why:** *It belongs to another drive*, *It is not from this family's account*, or *It was added under the wrong account* (only where the claim has two). (*Its list has a wrong line* is for a list that staff added: `staff-bank-statement-list.md`.)
+3. **Read the number.** It says how many confirmed payments rest on this statement alone. For another family's file it is close to none. ⚠ **A large number means stop:** this may be the right file. Check whose it is first (below). For *It was added under the wrong account* a large number is no warning: the payments come back when the file is added again.
 4. Confirm with a fresh code.
 5. **Payments confirmed on it** go on the **Reconciliation review** list, as *Confirmed on a withdrawn statement*. Nothing has changed for those members yet. The case says whether to wait for the right statement. If the right one shows the payment, the case goes away. If you know that the payment went to another family, or the statement from after the drive closed has been read and does not show it, **Reverse** it, and then confirm it on another deposit or reject it. ⛔ A rejection after a reversal cannot be undone. While the drive is open, a statement may simply end before the member paid.
    - ⚠ **A payment on a line with no usable payment number is different.** The case says that the system could not search for it, and it stays on the list whatever is added. Unless you know that it went to another family, do nothing until the drive has closed and the statement from after the close has been added and read. Then **Reverse** it, look for the deposit among the bank entries and confirm it if it is there. The entries show little more than the amount and the date. If you cannot tell which it is, or it is not there, ask the family, and ⛔ do not reject while you are not sure.
@@ -74,10 +84,13 @@ On **Bank statements**, under the drive:
 - *Waiting for staff*: the file arrived, and the system was not sure of its reading. The family has nothing to do; staff add a list (`staff-bank-statement-list.md`). An Excel or CSV file from the bank is quicker, if the family can get one.
 - *Cannot be read*: ask the family for a fresh copy.
 - *Withdrawn*: a reviewer took it back; the line says who, when and why. It counts for nothing.
-- A drive that has closed still needs **one statement added after it closed**. The page says so.
+- **A drive that has closed** needs a statement added after it closed. If every payment that members entered is confirmed, one is enough, and the page says so. If one is not confirmed, **each of the family's two accounts** needs one, and every day of the drive must be covered: the page then has a line for each account, which says what is missing.
+- *Its statement stops on …*, *no statement shows …*, *covers no day of this drive*: ask for a file of that account with the days that the page names.
+- *Its statement shows the same payments as the other account's:* one file was added under the wrong account. ⛔ Do not phone the family. A reviewer withdraws the wrong one (section 3).
 
 ## 5. Contact escalation list
 
 - **The bank gives only paper, or refuses:** the family has no way through today, and the drive cannot be Verified. Write down the bank and the branch and tell the Pariwar Admin. This is a known gap; the count is what BigDev needs to decide about it.
+  - **Count them,** with the drive's code: a bank that gives no file for one of the two accounts, and a bank none of whose files print their days. While a payment is not confirmed, such a drive stays closed and unverified for good (Story 7.18, DL8).
 - **Many families of one bank are refused:** the engineering on-call, with the bank's name. ⛔ Do not forward a family's file.
 - **Someone asked a family for its password:** tell the Pariwar Admin the same day. The app promises families that this never happens.

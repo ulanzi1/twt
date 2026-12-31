@@ -61,6 +61,8 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
   `XXXX` (a masked card number). The WHOLE line is asked, because the channel may stand in a column of its own; for text that wraps, the payment's line with it.
   Banks print ids of the same form beside UPI payments and on money out: counted there, files that read well would stop reading. Where nothing says NEFT the
   number is `unsure`: never saved, the line is still a `credit`, and inside the drive's days the file goes to a person, with a channel word or without one.
+- **The days a file covers** (`days.ts`; Story 7.18, `2026-12-31-745` DL2): the period printed above the headings, widened by the first and last line; `printed` says which. ⛔ Only the head is asked: payment lines hold
+  date ranges too. A period that a line contradicts by more than a day is not believed, nor a last day after `addedOn`. The head comes BESIDE the rows where the rows start at the headings: put into them, every line's id would change.
 - **One saved form:** `savedPaymentNumber` in `@twt/domain` (12 digits, HDFC's `0000` taken off; 16 as printed; 22 in capitals). The matcher compares letter for letter.
 - **PDF text that wraps is never guessed** (`2026-12-27-689`). The whole file has one side, and only a text that repeats the number of its line's own
   reference column shows it (`pdf-rows.ts`). Without that, a file with a number off its line goes to a person. And each wrapped number must be the one in the

@@ -1,6 +1,9 @@
 # Trustee Panel — may we ask a family for a statement when every payment is already confirmed?
 
-> **Status: WRITTEN 2026-12-31; NOT SENT.** One question, about what a family is asked. No new words: it uses the words you approved.
+> **Status: SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `3c04c9675`; the channel, the time and whether the text sent was that file are not recorded. The question, the
+> options and the suggestion are frozen from here: a change is a follow-up note. The original status follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-31; NOT SENT.** One question, about what a family is asked. No new words: it uses the words you approved.
 > ⭐ **Nothing is live.** No family can open this page yet.
 
 **§0 gate (applied before writing):** the Panel's. It is what the Trust asks of a family in mourning. **Not asked (ours):** how files are read, when the system marks a drive, and the staff's pages.

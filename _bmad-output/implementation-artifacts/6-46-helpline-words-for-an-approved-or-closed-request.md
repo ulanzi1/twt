@@ -5,13 +5,13 @@ baseline_commit: feb2a1d69
 
 Status: ready-for-dev
 
-<!-- v1.2 - 2026-12-31: DL1-DL9 and S1-S8 APPROVED (`-765`). v1.1 validated, v1.0 by bmad-create-story, the same day. Worktree `.claude/worktrees/6-46-helpline-answers`, branch `story/6-46-helpline-words-for-an-approved-or-closed-request` (no upstream set: push with an
-explicit refspec), on `origin/main` = `feb2a1d69`. Read from the code and the rulings; NOTHING was run. The Panel's three questions are open.
+<!-- v1.3 - 2026-12-31: the Panel RULED Q1 A, Q2 A, Q3 A (`-767`). v1.2: DL1-DL9 and S1-S8 APPROVED (`-765`). v1.1 validated, v1.0 by bmad-create-story, the same day. Worktree `.claude/worktrees/6-46-helpline-answers`, branch `story/6-46-helpline-words-for-an-approved-or-closed-request` (no upstream set: push with an
+explicit refspec), on `origin/main` = `feb2a1d69`. Read from the code and the rulings; NOTHING was run. No question is open.
 
 NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
-  - Decisions: this story holds `-765` (14.13's worktree holds `-764`) => next free `-766`. `main` ends at `-760`.
+  - Decisions: this story holds `-765` and `-767` (`-764` is 14.13's, `-766` 14.10's) => next free `-768`. `main` ends at `-760`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31cq`, the Hindi read `2026-12-31ct`, the note sent `2026-12-31cv`.
+  - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31cq`, the Hindi read `2026-12-31ct`, the note sent `2026-12-31cv`, the ruling `2026-12-31cx`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -25,7 +25,7 @@ so that **the text that told me to call leads to an answer.**
 **In short.** The text *"There is an answer"* (6.42) goes to every family and says to call. After a refusal the operator has words (6.41). After any other answer they have none. This story adds one card to the helpline page: any caller hears
 one short line; the person who made the request hears the answer after a code. The code, its sending, its limits and its text are 6.41's, reused.
 
-**Done when:** for a request that was approved, or closed because the death is being paid on another request, the operator sends a code, the caller reads it back, and the ruled line stands on the page in English and Hindi.
+**Done when:** for every request the table below gives a line, the operator sends a code, the caller reads it back, and the ruled line stands on the page in English and Hindi.
 
 ⛔ **Not changed:** who decides anything, any claim state or event, any text message, any approved line, the refused-claims card, and the app (what an approved family sees there is row `6-44`).
 
@@ -34,8 +34,9 @@ one short line; the person who made the request hears the answer after a code. T
 | Source | Words as put | Status |
 |---|---|---|
 | ⭐ `2026-12-30-728` item 2 (Q2 A) | *"Only the person who made the request, after a code. They hear the lines below."* Cost: *"A code even for good news. A family whose number has changed cannot hear it by phone."* | Trustee-ratified |
-| `-728`, *Not covered* | *"What a person found to have taken part, or not yet cleared, hears about an answer that is ⛔ a refusal: Q1 was put for a refusal only."* ⇒ **PQ1** | open |
-| `2026-12-16-596` Q2 C, step 4 | *Collection open*: the words the app will show the same family (below) | Trustee-ratified, for the app ⇒ **PQ2** |
+| `-728`, *Not covered* | *"What a person found to have taken part, or not yet cleared, hears about an answer that is ⛔ a refusal: Q1 was put for a refusal only."* ⇒ **PQ1**, answered by `-767` Q1 A | closed |
+| `2026-12-16-596` Q2 C, step 4 | *Collection open*: the words the app will show the same family (below) | Trustee-ratified, for the app; for the phone by `-767` Q2 A |
+| ⭐ `2026-12-31-767` Q1 A, Q2 A, Q3 A | *"No code. They hear:"* the short line · *"The lines of the app"* · *"The two new lines"* | Trustee-ratified |
 | `2026-12-28-698` item 4 (Q4 A) | *"The review line, as built now."* A won review that is still being looked at reads as a review, ⛔ as good news | Trustee-ratified |
 | `2026-12-29-712` Q1 B, Q2 A | A review won on a death already being paid is texted although the request is closed in the same act. A relative the Trust agreed to pay is texted in place of the person who asked | Trustee-ratified |
 | `2026-10-11-318` Q3 A | *"No text when a claim is closed this way."* That family may still call: the app tells it to | Trustee-ratified |
@@ -47,11 +48,13 @@ one short line; the person who made the request hears the answer after a code. T
 |---|---|---|---|
 | `answer_helpline.short_line` | There is an answer. We can tell it only to the person who made the request. | उत्तर आ गया है। इसे हम केवल उसी व्यक्ति को बता सकते हैं जिसने यह अनुरोध किया है। | `-728` |
 | `status_line.approved` | We have approved your family's request. The next step is to open its collection. We cannot say when that will be. Your point of contact can tell you more. | हमने आपके परिवार का अनुरोध स्वीकार कर लिया है। अगला चरण इसका सहयोग संग्रह शुरू करना है। यह कब होगा, हम अभी नहीं बता सकते। अधिक जानकारी के लिए आपके संपर्क व्यक्ति से बात करें। | `-728`, `-596` step 3 |
-| `status_line.collection_open` | The collection for your family is open. Members are being asked to contribute. | आपके परिवार के लिए सहयोग संग्रह शुरू हो चुका है। सदस्यों से योगदान देने का अनुरोध किया जा रहा है। | `-596` step 4 (PQ2) |
+| `status_line.collection_open` | The collection for your family is open. Members are being asked to contribute. | आपके परिवार के लिए सहयोग संग्रह शुरू हो चुका है। सदस्यों से योगदान देने का अनुरोध किया जा रहा है। | `-596` step 4, `-767` Q2 A |
 | `answer_helpline.closed_paid_elsewhere` | This request for support was closed, because support for {member}'s family is being given on another request. | सहायता का यह अनुरोध बंद कर दिया गया है, क्योंकि {member} के परिवार को सहायता एक दूसरे अनुरोध पर दी जा रही है। | `-728` |
+| `answer_helpline.closed_other_goes_ahead` | This request for support was closed, because another request for {member}'s family is going ahead. | सहायता का यह अनुरोध बंद कर दिया गया है, क्योंकि {member} के परिवार का एक दूसरा अनुरोध आगे बढ़ रहा है। | `-767` Q3 A |
+| `answer_helpline.closed_can_file_again` | This request for support was closed. You can now file a request again. | सहायता का यह अनुरोध बंद कर दिया गया था। अब आप फिर से अनुरोध दर्ज कर सकते हैं। | `-767` Q3 A |
 
 Already there and reused: `appeal.reversed` (a won review), `appeal.status_stage1` (a won review still being looked at). `status_line.*` is named for row `6-44`, whose five steps start with the same words: one text, one key.
-BigDev has read the Hindi of the `-728` lines (*"Hindi is fine"*, 2026-12-30).
+BigDev has read the Hindi of the `-728` lines (*"Hindi is fine"*, 2026-12-30) and of the two lines of `-767` (the same words, 2026-12-31).
 
 ## Policy meaning (AI-10-1)
 
@@ -86,7 +89,9 @@ The first row that applies. "Found alive" is: `NO_LATER_ALIVE_FINDING` does ⛔ 
 | `approved`, its pool `live` | `collection_open` | the short line | `status_line.collection_open` |
 | `approved`, its pool `closed` / `settled`; or the claim `settled` | none | ⛔ on this card (DL5) | |
 | `closed`, paid on another | `closed_paid_elsewhere` | the short line | `answer_helpline.closed_paid_elsewhere` |
-| any other `closed` | none | ⛔ on this card (PQ3) | |
+| `closed` by a claim that is itself ⛔ `denied` and ⛔ `closed` | `closed_other_goes_ahead` | the short line | `answer_helpline.closed_other_goes_ahead` |
+| `closed`, `readClosedHolderRefusedBulk` names it, and the claim door would ⛔ refuse a new filing | `closed_can_file_again` | the short line | `answer_helpline.closed_can_file_again` |
+| any other `closed` (its holder was refused but a third request is open; the door is shut) | none | ⛔ on this card: neither line is true | |
 | `denied`, `appeal_stage_1/2/3` | none | the refused-claims card, as today | |
 | any other state, its appeal `reversed`, still under review | `being_reviewed_again` | `appeal.status_stage1` | ⛔ code offered |
 | any other state, its appeal `reversed` | `review_won` | the short line | `appeal.reversed` |
@@ -104,22 +109,20 @@ Every line stands in English and Hindi. The database does ⛔ prevent two pools 
 | DL4 | **Its own key and context** (`helpline-answer:<claim>`, `helpline_answer`); everything else of the code is 6.41's: text, 5 minutes, limits, audit lines | A code for one thing opens nothing else. ⛔ New template |
 | DL5 | **When the collection has closed, the request leaves the card** | No ruled line fits the weeks until every payment is checked: *"is open"* is over, *"The support has been paid"* is ⛔ yet true. Row `6-44` asks the Panel for that line (its PQ3) and builds the last step from the pool's `settled`. Cost: a family that first calls weeks later hears nothing here. Row `6-44` must settle that step for the app; the helpline follows it (`deferred-work.md`). ⭐ The CLOSED line stays, also after the other request's collection has closed: it still says why this one was closed. Cost: *"is being given"* is then read late |
 | DL6 | **A won review still being looked at needs no code** | It is the review line, which any caller hears today during a review (`-726` item 7) |
-| DL7 | **Closed, and no name on record:** after the code a staff sentence stands in place of the line (S8) | The ruled line needs the name. ⛔ "the member" inside it. Cost: that family does not hear why; expected to be rare |
+| DL7 | **Closed, and no name on record:** after the code a staff sentence stands in place of the line (S8) | The ruled line needs the name (both `closed_paid_elsewhere` and `closed_other_goes_ahead`; `closed_can_file_again` names nobody and is read as it is). ⛔ "the member" inside it. Cost: that family does not hear why; expected to be rare |
 | DL8 | **One new audit type,** `helpline_claim.answers_read`, for the list; the code's lines are 6.41's | The sibling list is audited too. ⛔ The answer in the clear: only a hash of the context is stored |
-| DL9 | **PQ1 and PQ2 are built on our suggestion (A) until the Panel answers; PQ3 is ⛔ built before it does** | PQ1 A and PQ2 A need no new words. PQ3 needs new ones |
+| DL9 | **PQ1 and PQ2 are built on our suggestion (A) until the Panel answers; PQ3 is ⛔ built before it does** | PQ1 A and PQ2 A need no new words. PQ3 needs new ones. ⭐ DISCHARGED by `-767`: all three are ruled A, and all three are built here |
 
 **Staff sentences, APPROVED** (`-765`; keys `helpline.answer.*` in the module's `i18n-en.ts`): S1 heading *"Answer on a request for support"* · S2 *"Select the member and confirm the read-back to see whether there is an answer."* · S3 *"Looking for an answer…"* · S4 *"The answers could not be loaded just now."* · S5 *"There is nothing to read out here for this member. Refused requests are in the next card."* · S6 *"Request filed {date}"* · S7 *"To tell the answer, send a code to the person who made the request."* · S8 *"The request was closed. The line to read out needs the member's name, and no name is on record."*
 Reused unchanged: every `helpline.code.*` sentence, among them *"No code can be sent for this request. Read the short line."*, *"Codes cannot be sent just now. Read the short line."* and *"This request has changed."*
 
-## Questions for the Panel (one note, SENT 2026-12-31, ⛔ ruled; none blocks the build)
+## The Panel's three answers: RULED 2026-12-31, `2026-12-31-767` (DR + KB), each our suggestion
 
-`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-46-other-answers-on-the-helpline.md`
+The note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-46-other-answers-on-the-helpline.md`. Nothing of this story waits for the Panel any more.
 
-- **PQ1** The person who made the request was found to have taken part in a fraud, or is not yet cleared, and the answer is ⛔ a refusal. **A** (built meanwhile): no code; the short line. **B**: the code and the answer.
-- **PQ2** Two answers `-728` has no words for: a review that was won, and a collection that is already open. **A** (built meanwhile): after the code, the app's own lines. **B**: other words. **C**: nothing.
-- **PQ3** A request closed while another one goes ahead but is not paid yet, or whose other request was refused later. **A**: after the code, two new lines. **B**: nothing, as today. ⛔ Built until ruled.
-
-If the rulings come before the build ends, they are built here. If PQ3 comes later, it is two more answers in DL2's function, two keys and two lines: BigDev decides then whether it needs a row.
+- **PQ1 A** A claimant found to have taken part, or ⛔ yet cleared: no code, the short line, for every answer of this story.
+- **PQ2 A** A won review and an open collection: after the code, the app's own lines.
+- **PQ3 A** A request closed while another one goes ahead and is ⛔ paid yet, or whose other request was refused later: after the code, two new lines. Each is read only while it is true (`-767`, *Our reading*).
 
 ## Acceptance Criteria
 
@@ -127,7 +130,7 @@ If the rulings come before the build ends, they are built here. If PQ3 comes lat
 2. **The code goes to the claimant only.** To whom, and to whom not, is `readClaimantOnFile`'s answer, unchanged: a recorded successor in place of the person who asked; a person found, or not yet cleared, ⇒ `{ sent: false }`, ⛔ text, and the operator reads the short line.
 3. **The answer after a correct code.** The page shows the table's line, equal to the ruled words byte for byte, and the focus moves to it. A wrong, expired, used or superseded code, five wrong tries, or a claimant who changed since the sending ⇒ `{ verified: false }` and ⛔ answer in the response.
 4. **True at that moment.** The answer is worked out again at the send and at the check. If it changed from one coded answer to another (the collection opened), the caller hears the new one. If nothing is left to tell (the approval was taken back) ⇒ 409 `helpline_code.nothing_to_tell`, the card says *"This request has changed."* and reads the list again.
-5. **Never an untrue line.** *"The next step is to open its collection"* is ⛔ read once the pool is `live`; the closed line is ⛔ read unless another request's payment is committed, and ⛔ line of this story at all is read, in any state, once the member was found alive (F11); *"Good news"* is ⛔ read while the won review is still being looked at.
+5. **Never an untrue line.** *"The next step is to open its collection"* is ⛔ read once the pool is `live`; *"is being given on another request"* is ⛔ read unless another request's payment is committed; *"is going ahead"* is ⛔ read once the request that closed this one was refused or closed; *"You can now file a request again"* is ⛔ read while any other request of the death is neither refused nor closed, or while the claim door would refuse a new one; and ⛔ line of this story at all is read, in any state, once the member was found alive (F11); *"Good news"* is ⛔ read while the won review is still being looked at.
 6. **The code opens nothing else.** It is refused by `refusal-reason/verify` and by `appeal/family/words` (6.43), their codes are refused here, one claim's code is refused for another claim of the same death, and it writes no row in `member_step_up_elevations`.
 7. **Nothing private escapes.** ⛔ The code, the full number or the answer in a log, an audit line in the clear, a URL or an error.
 8. **It belongs to one member.** What was told or typed disappears on a change of member, a new search or an unconfirmed read-back, and a late answer for the previous member ⛔ appears. A failed refresh of the list ⛔ takes a line off the page while it is being read out. A refresh that SUCCEEDS does: a told line goes when its request is no longer in the list, or no longer needs a code.
@@ -140,15 +143,16 @@ If the rulings come before the build ends, they are built here. If PQ3 comes lat
   - [ ] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*).
   - [x] 0.2 DL1–DL9 with their costs and S1–S8 put to BigDev in one message: *"approve"*, 2026-12-31.
   - [x] 0.2a BigDev read the Hindi of PQ3's two lines: *"Hindi is fine"*, 2026-12-31. The note's E4 was run again the same day.
-  - [x] 0.2b The Panel note is SENT (BigDev, *"note sent"*, 2026-12-31), as committed at `06056b903`; ⛔ ruled. Its questions are frozen.
-    ⚠ Seen after it was written, ⛔ told to the Panel in the note: under Q1 it lists as a cost of A that the nominee who will be paid does not hear the answer by phone. That is as true under B; it follows from `-728` Q2 A. Weigh it when the ruling is recorded.
+  - [x] 0.2b The Panel note is SENT (BigDev, *"note sent"*, 2026-12-31), as committed at `06056b903`; RULED the same day (`-767`).
+    ⚠ Seen after it was written, ⛔ told to the Panel in the note (recorded in `-767`): under Q1 it lists as a cost of A that the nominee who will be paid does not hear the answer by phone. That is as true under B; it follows from `-728` Q2 A.
   - [x] 0.3 Recorded as author-commit `2026-12-31-765`, committed ALONE, before records and code.
 - [ ] **Task 1 — Words** (AC1, AC3)
-  - [ ] 1.1 The four keys in both locale files, appended, with a `$comment.` naming `-728` and `-596`.
-  - [ ] 1.2 A test beside `packages/i18n/tests/helpline-refusal-copy.test.ts` that reads the words out of the two decision entries, ⛔ typed a second time. ⚠ Both entries write a pair as *"English"* / *"हिन्दी"* on one line, ⛔ as the quote blocks of `-698`: another extraction.
+  - [ ] 1.1 The SIX keys in both locale files, appended, with a `$comment.` naming `-728`, `-596` and `-767`.
+  - [ ] 1.2 A test beside `packages/i18n/tests/helpline-refusal-copy.test.ts` that reads the words out of the three decision entries, ⛔ typed a second time. ⚠ All three write a pair as *"English"* / *"हिन्दी"* on one line, ⛔ as the quote blocks of `-698`: another extraction.
 - [ ] **Task 2 — What there is to tell** (AC4, AC5)
-  - [ ] 2.1 `packages/domain/src/claim/helpline-answer.ts`: the tuple of answers; the pure function over (found alive, claim state, appeal status, still under review, pool state, paid on another), found alive asked FIRST; `listHelplineAnswers(db, pariwarId, memberId)` (newest first; the query keeps `state_trustee_approved`, `approved`, `closed`, and any other state but `denied` and the three appeal stages whose appeal is `reversed`, at most 50 through `clampLimit`; ⚠ the answers are worked out, `none` is dropped, and only THEN the first 10 are returned, so a request with nothing to tell ⛔ pushes out one that has an answer); `readHelplineAnswer(db, pariwarId, claimCaseId)`. Reads only, ⛔ lock.
+  - [ ] 2.1 `packages/domain/src/claim/helpline-answer.ts`: the tuple of answers; the pure function over (found alive, claim state, appeal status, still under review, pool state, paid on another, the holder goes ahead, a new request can be filed), found alive asked FIRST; `listHelplineAnswers(db, pariwarId, memberId)` (newest first; the query keeps `state_trustee_approved`, `approved`, `closed`, and any other state but `denied` and the three appeal stages whose appeal is `reversed`, at most 50 through `clampLimit`; ⚠ the answers are worked out, `none` is dropped, and only THEN the first 10 are returned, so a request with nothing to tell ⛔ pushes out one that has an answer); `readHelplineAnswer(db, pariwarId, claimCaseId)`. Reads only, ⛔ lock.
   - [ ] 2.2 Use the existing readers: `getAppealJourney`, `isWonAppealStillUnderReview`, `readClosedMemberAliveBulk`, `readPaymentCommittedClaim`. The pool is read by `claim_case_id` from the schema table, with the order given under the table.
+  - [ ] 2.2a The holder: a small read beside `readClosedHolderRefusedBulk` in `one-payment-per-death.ts` (the same `held_by_claim_case_id` join over `claim.closed`, the same `OP10_EXCLUDED_CLOSE_TRIGGERS`), true when the holder is neither `denied` nor `closed`. Can file again: `readClosedHolderRefusedBulk` names the claim, AND ⛔ (`mustPassClaimDoor` and `resolveClaimIntakeDoor` says `refused`), as `prefile-outlook.ts` asks it. ⚠ A re-file that needs a recorded confirmation (`assertRefileAllowed`, `no_response`) does ⛔ take the line away: the helpline records it on this page.
   - [ ] 2.3 Found alive: import `NO_LATER_ALIVE_FINDING` from `../pool/public-read.js`, ⛔ typed again; it names the bare `"claims"`, so select from `claims` UNALIASED. (That import reaches ⛔ `claim/index.ts`: ⛔ cycle.) If either found-alive read fails, the request fails: ⛔ the label handlers' "degrade to empty", which would read *"support is being given"* for a member who is alive.
 - [ ] **Task 3 — API** (AC1 to AC4, AC6, AC7, AC9)
   - [ ] 3.1 `answerPurpose` in `helpline-caller-code.ts`, spread from `refusalReasonPurpose` as `appealWordsPurpose` is; widen the `context` union.
@@ -173,12 +177,12 @@ If the rulings come before the build ends, they are built here. If PQ3 comes lat
 ## Tests
 
 - **Domain, pure:** every row of the table; all 16 states of `CLAIM_LIFECYCLE_STATES` × appeal `reversed` or not × found alive or not (found alive ⇒ `none`, every time).
-- **Domain, live database:** approved before the commit, after it with no pool, with a `spawned`, `live` and `closed` pool; closed by a paid request; closed by one that goes ahead but is not paid; closed, then the holder refused; found alive on the claim itself and on its holder, each beside a paid request; ⭐ found alive on an `approved` claim with a `spawned` and with a `live` pool, on the PAYING claim when another one held this, and on another claim of a member whose review was won; ⭐ a finding OLDER than the claim ⇒ the ordinary answer; two pools for one claim; eleven newer requests with nothing to tell ⛔ hide one that has an answer; a review won, won and sent back (`check_again`), won with the lapse still standing; an approval taken back.
+- **Domain, live database:** approved before the commit, after it with no pool, with a `spawned`, `live` and `closed` pool; closed by a paid request; closed by one that goes ahead but is not paid ⇒ `closed_other_goes_ahead`; that one then paid ⇒ `closed_paid_elsewhere`; the holder refused, and closed ⇒ `closed_can_file_again`; the holder refused with a third request open ⇒ `none`; the holder refused and the door shut ⇒ `none`; the holder refused after a closure for no response ⇒ still `closed_can_file_again`; found alive on the claim itself and on its holder, each beside a paid request; ⭐ found alive on an `approved` claim with a `spawned` and with a `live` pool, on the PAYING claim when another one held this, and on another claim of a member whose review was won; ⭐ a finding OLDER than the claim ⇒ the ordinary answer; two pools for one claim; eleven newer requests with nothing to tell ⛔ hide one that has an answer; a review won, won and sent back (`check_again`), won with the lapse still standing; an approval taken back.
 - **API, live database, over HTTP:** send → verify → the answer, for each coded answer; the claimant found, not cleared, corrected, changed to a successor, each before the send and between send and verify; the pool opened between send and verify ⇒ the new answer; the approval taken back between them ⇒ 409; AC6 in both directions; 403, other Pariwar 404, both throttles; template unset and gateway fault. ⛔ Code, number or answer in the captured log and audit lines.
   **Uniform before the code:** the list rows of an approved, a won and a closed request are equal but for id and date.
 - **Admin page,** with the real `t()` in both languages: each answer; no name on record; member switched while a send and a verify are in flight; a refresh that fails while a line is shown; *"has changed"* when the row goes; a told line that goes when a refresh drops its row or turns `needs_code` off. `helpline-caller-code.test.tsx` and `suspicion-refusal-helpline-appeal.test.tsx` pass unedited.
-- **Turn each guard off once and see its test fail,** at least: the separate key, the pool check, the paid-on-another check, found alive (on an `approved` claim and on a `closed` one, apart), still under review, the second read of the answer, the reset on a member change. Say "proven red" only for those actually broken.
-- **Seen working:** the card in Chromium and WebKit with the seeded API, approved and closed, in both languages.
+- **Turn each guard off once and see its test fail,** at least: the separate key, the pool check, the paid-on-another check, the holder's state, the third request, the door, found alive (on an `approved` claim and on a `closed` one, apart), still under review, the second read of the answer, the reset on a member change. Say "proven red" only for those actually broken.
+- **Seen working:** the card in Chromium and WebKit with the seeded API, approved and the three closed lines, in both languages.
 - Before the PR: `turbo` lint and typecheck, `pnpm microcopy:test`, the i18n parity and length check, the OpenAPI determinism check.
 
 ## Dev Notes
@@ -191,7 +195,7 @@ If the rulings come before the build ends, they are built here. If PQ3 comes lat
 - show an answer to the app, or build the five-step line here.
 
 ### Traps
-1. F6, F7 and F11: the claim state alone does ⛔ say which line is true. Every line needs the found-alive read. An `approved` claim needs its pool; a `closed` one needs the other claim and the found-alive read.
+1. F6, F7 and F11: the claim state alone does ⛔ say which line is true. Every line needs the found-alive read. An `approved` claim needs its pool; a `closed` one needs the other claim's state, the third claims of the death, the door and the found-alive read.
 2. `isWonAppealStillUnderReview` looks only at `verifier_approved`, `reversed` and `state_trustee_freeze`. For another open state with a won appeal the answer is `review_won`, as `deriveAppealView` shows it.
 3. A request that won its review and is then finally approved is `approved`, ⛔ `review_won`: the order of the table decides. The app still says *"taken forward again"* there; that is row `6-44`'s.
 4. The two members of a pair of requests for one death look alike on the card but for the date. A code sent for the wrong one goes to the other person. The operator sees the last four digits and asks; ⛔ solve it here.
@@ -204,7 +208,7 @@ If the rulings come before the build ends, they are built here. If PQ3 comes lat
 | Change | Files |
 |---|---|
 | New | `packages/domain/src/claim/helpline-answer.ts` · `packages/contracts/src/claims/helpline-answer.ts` · `apps/api/src/modules/claims/claims.helpline-answer.handlers.ts` · `apps/admin/src/modules/helpline-claims/HelplineAnswer.tsx` · tests |
-| Changed | `packages/domain/src/claim/index.ts` · `packages/contracts/src/claims/index.ts` · `apps/api/src/modules/claims/{helpline-caller-code,claims.helpline.routes}.ts` · `apps/api/src/audit/audit-sink.ts` · `apps/admin/src/api/{client,hooks}.ts` · `apps/admin/src/modules/helpline-claims/{HelplineClaimPage.tsx,i18n-en.ts}` · `packages/i18n/locales/{en,hi}/claim.json` |
+| Changed | `packages/domain/src/claim/{index,one-payment-per-death}.ts` · `packages/contracts/src/claims/index.ts` · `apps/api/src/modules/claims/{helpline-caller-code,claims.helpline.routes}.ts` · `apps/api/src/audit/audit-sink.ts` · `apps/admin/src/api/{client,hooks}.ts` · `apps/admin/src/modules/helpline-claims/{HelplineClaimPage.tsx,i18n-en.ts}` · `packages/i18n/locales/{en,hi}/claim.json` |
 
 **What the changed files do today, and must go on doing**
 - `helpline-caller-code.ts`: three purposes share one send and one verify; the order (who → decrypt → hold, who again, mint → deliver outside the hold) is what stops a finding from slipping in. Add a purpose, ⛔ touch the two functions.
@@ -221,7 +225,7 @@ No library is added or upgraded, so no version research was needed.
 |---|---|---|
 | 1 | Until templates 31 and 32 are approved and their ids set, no code goes out: every caller hears only the short line | Dated line on Row 60, ⛔ a new row |
 | 2 | The lawyers have not read the *Approved* line, nor *Collection open* | Row 69 (a) holds it; the unset template ids keep both lines off the phone meanwhile |
-| 3 | The Panel's answers to PQ1 to PQ3 | Before templates 31 and 32 are set |
+| 3 | The Panel's answers to PQ1 to PQ3 | ✅ MET 2026-12-31 (`-767`) |
 
 ### Previous work to read first
 `6-41-helpline-words-for-a-refused-claim.md`: its traps, and its review findings on the page (a late answer that replaced a new result; status regions that arrive already filled; a failed refresh that took the reason away). `6-43…`: how a second purpose joined the code. `6-42…`: what counts as an answer. `6-28` and `6-22`: why a request is closed.
@@ -231,7 +235,7 @@ The commonest finding in those reviews: a guard copied without its test.
 Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and texts in `apps/api`; staff copy in the module's `i18n-en.ts`; what is read to a family in `claim.json`. No conflict with the unified structure.
 
 ### References
-- `.decision-log.md`: `-728`, `-726`, `-698`, `-596`, `-712`, `-716`, `-699`, `-318`, `-291`, `-477`, `-750`
+- `.decision-log.md`: `-767`, `-765`, `-728`, `-726`, `-698`, `-596`, `-712`, `-716`, `-699`, `-318`, `-291`, `-477`, `-750`
 - `_bmad-output/planning-artifacts/epics.md` § Story 6.46; roster Rows 60, 69, 82
 - Code: named in F1 to F11
 
@@ -254,3 +258,4 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and text
 | 2026-12-31 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL9 and S1–S8 proposed; PQ1 to PQ3 are the Panel's, in one note, ⛔ sent; none blocks the build |
 | 2026-12-31 | 1.1 | Validated (reading only). A member found alive gets ⛔ line in any state (F11, the table's first row, AC5, Tasks 2.1 to 2.3, tests). Also: a told line leaves with its row; 404 for another Pariwar's member; the limit of 10 counts answers only; two pools for one claim; DL5's cost for the closed line; the audit call; the 6.43 routes' file; key names. The Panel note completed. Next free decision `-765` |
 | 2026-12-31 | 1.2 | DL1–DL9 and S1–S8 approved by BigDev (`2026-12-31-765`). DL5's reason corrected, ⛔ the decision: a pool is `settled` once every payment is checked (F5). The overlap with row `6-44` named. Next free decision `-766` |
+| 2026-12-31 | 1.3 | The Panel ruled Q1 A, Q2 A, Q3 A (`2026-12-31-767`). PQ3's two lines are built here: two keys, two answers, three rows of the table, AC5, Tasks 1.1, 1.2, 2.1, 2.2a, tests. No question is open. Next free decision `-768` |

@@ -45,6 +45,9 @@ Status: review
 > they answer. The Aadhaar check on the phone stays as built: the first eight digits and
 > every QR code are hidden (BigDev, 2026-12-31).
 
+> ✅ **2027-01-01 — ANSWERED.** The note was put and ruled, all seven A: [`2027-01-01-773`](../../.decision-log.md#decision-2027-01-01-773) (DR + KB). Item 6 agrees the sentence is left out, so the build as it stands is what was ruled, and the
+> Panel no longer holds go-live. Where text below says the note is not sent or the Panel not asked, it was true on 2026-12-31. Items 1 to 5 and 7 are ⛔ this story.
+
 ## What this story is, in one paragraph
 
 A field worker sitting with a teacher can photograph the teacher's PAN card, masked Aadhaar and face into the registration they started.
@@ -761,7 +764,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
   Retake left by the button and by Back, a real Retake, Use, and the name filled in after it; "This wasn't me" over the photos: gone from the phone and the store at once, no camera behind it. Files on the
   phone were counted after Android's own cache clearing was held off, because it had emptied the folder by itself. **⛔ Shown there:** a real Aadhaar through the check (the camera is black), a slow download
   (proven by test only), and TalkBack (not run, `-568`). The fixes after the third reading were tested, ⛔ walked on the emulator again.
-- **For go-live, ⛔ this build:** roster Row 78 (h), a real card on a real phone; question 6 of the Panel note, not sent.
+- **For go-live, ⛔ this build:** roster Row 78 (h), a real card on a real phone. (Question 6 of the Panel note was ruled 2027-01-01, `-773` item 6.)
 
 ### File List
 

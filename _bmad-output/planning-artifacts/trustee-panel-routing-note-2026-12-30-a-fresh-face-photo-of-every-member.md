@@ -1,6 +1,6 @@
 # Trustee Panel — what every new member gives us to prove who they are, and who may see it (seven questions)
 
-> **Status: WRITTEN 2026-12-30, changed 2026-12-31, ⛔ NOT SENT** (BigDev has read the Hindi, 2026-12-31: *"HIndi is fine"*; ready to send).
+> **Status: RULED, relayed by BigDev 2027-01-01: all seven A** (Decision `2027-01-01-773`). Written 2026-12-30, changed 2026-12-31; BigDev read the Hindi 2026-12-31. The text below is kept as put.
 > **It blocks no build in progress.** Nothing below is built. Questions 1 to 5 and 7 need their own piece of work after you answer; question 6 is about work in progress.
 > **Nothing is live.** The system is not in production, so no member has joined under the old rules.
 
@@ -9,9 +9,12 @@ they are (2), who sees it (4, 7), and what they are told (5, 6). How a number is
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED — relayed 2027-01-01
 >
-> ⛔ Nothing is recorded here yet.
+> Dhiraj Rahul + Kalpana Bharti, relayed by BigDev, verbatim: *"by DR and KB
+> Q1 A, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A"*.
+>
+> Recorded as `.decision-log.md` Decision `2027-01-01-773`, Trustee-ratified. ⛔ Nothing is built by it.
 
 ---
 

@@ -247,7 +247,7 @@ delete" (`docs.cloud.google.com/storage/docs/disable-soft-delete`).
 
 > **Status:** **drafted — UNRATIFIED**, as the amendment it belongs to; the two trustees sign both together (roster Row 61 (c)). Built under
 > [`2026-12-30-732`](../../.decision-log.md#decision-2026-12-30-732). ⚠ The sentence `2026-12-29-709` Q6 A approved (who saw and who sees these photos) is
-> ⛔ SHOWN, by BigDev; the Trustee Panel is to be asked to agree, and the photos stay off until they answer (the note is written, ⛔ sent). Behind its own switch, off.
+> ⛔ SHOWN: BigDev asked to leave it out, and the Trustee Panel agreed (`2027-01-01-773` item 6). Behind its own switch, off.
 
 A field worker may photograph a person's PAN card, masked Aadhaar and face into the registration they started for them. The files go to the SAME bucket,
 as they are, with the same limits. Four statements of Amendment A are then no longer true as written:

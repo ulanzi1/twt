@@ -1,5 +1,5 @@
 ---
-baseline_commit: c329403c9
+baseline_commit: 6c196196e
 ---
 
 <!--
@@ -15,28 +15,31 @@ v1.3 - 2026-12-30: QD1-QD8 ANSWERED, all A, and the lines approved (BigDev: "all
 landed): rebase at Task 0.1.
 v1.4 - 2026-12-30: BigDev removed the "who saw / who sees" sentence from the consent screen (`-732` item 11). It is the Panel's (`-709` Q6 A), so
 they are asked; the photo switch stays off until they answer.
+v1.5 - 2026-12-31: rebased onto `main` `6c196196e` (209 commits; the three commits unchanged line for line) and validated again (one reader, reading only):
+12 findings, all applied (BigDev, "apply all"). No test run, no code written.
 
 ADDRESSING RULE: never cite a line number into `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` or the roster. Code is cited
 by function.
 
-NUMBER FLOORS (2026-12-30, over every branch and every worktree's files, uncommitted ones included - re-take before each commit; the
+NUMBER FLOORS (2026-12-31, over every local branch and every worktree's files, uncommitted ones included - re-take before each commit; the
 later lander renumbers):
-- decision >= `-733` (`-731` on main; `-732` is this story's)
-- migration >= `0273` (`0271` on main; `0272` is 7-22's); the journal `when` must be greater than 7-22's `1798287300000`
-- `PERMISSION_CATALOG_VERSION`: this story adds NO key (85 on main)
-- roster: no new row (Rows 78 and 61 carry it)
+- decision >= `-755` (`-744` on main; `-745` to `-754` on unlanded branches; `-732` is this story's)
+- migration >= `0275` (`0274` on main, none higher on a branch); the journal `when` must be greater than `1798287420000`
+- `PERMISSION_CATALOG_VERSION`: this story adds NO key (86 on main)
+- roster: no new row (Rows 78 and 61 carry it); 5-15's branch takes Row 84
 - DLT: none
-- ledger letter after `2026-12-30z` (this story's; `v` is on another branch)
+- ledger letter after `2026-12-31au` (this story's)
 -->
 
 # Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
 
 Status: ready-for-dev
 
-> **Task 0 is nearly done:** QD1-QD9 and the new lines are decided (`2026-12-30-732`). Left: the rebase and the
-> commits. **One Panel question is open and holds only go-live:** BigDev removed the sentence the Panel approved about who saw and who sees the photos (`-709` Q6 A); the Panel is
-> asked to agree (question 6 of `trustee-panel-routing-note-2026-12-30-a-fresh-face-photo-of-every-member.md`). Build WITHOUT the sentence;
-> `REGISTRATION_DRAFT_PHOTOS_ENABLED` stays off until they answer.
+> **Task 0:** QD1-QD9 and the new lines are decided (`2026-12-30-732`, committed alone) and the branch is rebased (2026-12-31). At dev-story: fetch again and
+> re-take the floors. **One Panel question holds only go-live:** BigDev removed the sentence the Panel approved about who saw and who sees the photos
+> (`-709` Q6 A). Question 6 of `trustee-panel-routing-note-2026-12-30-a-fresh-face-photo-of-every-member.md` asks the Panel to agree. ⚠ That note is
+> WRITTEN, NOT SENT (BigDev, 2026-12-31): the Panel has not been asked yet. Build WITHOUT the sentence; `REGISTRATION_DRAFT_PHOTOS_ENABLED` stays off until
+> they answer.
 
 ## What this story is, in one paragraph
 
@@ -92,7 +95,7 @@ conflict. It is a rulebook, not a ratified spec. 13.9 found it silent on field w
   keeps only the typed name and the number after that press, so photos still go **at once**. The one exception is stated under "Costs".
 - **`2026-12-02-547` Q5 A (Trustee-ratified).** Where the Trust has made DigiLocker the only way, sending photos again is *"Not offered there
   either, as the photo route is not"*. It rules the re-send; QD2 applies the same rule to a worker's photos.
-- **`2026-12-29-709` Q6 A (Trustee-ratified; ⚠ NOT SHOWN, by BigDev, 2026-12-30; the Panel is asked to agree).** For a draft's photos, verbatim: *"The field worker who took these photos saw your cards.
+- **`2026-12-29-709` Q6 A (Trustee-ratified; ⚠ NOT SHOWN, by BigDev, 2026-12-30; the note that asks the Panel to agree is not sent yet).** For a draft's photos, verbatim: *"The field worker who took these photos saw your cards.
   From now on, only the District Admin for your district and the Pariwar Admin see the photos."* / *"जिस फील्ड वर्कर ने ये फोटो ली हैं,
   उन्होंने आपके कार्ड देखे हैं। अब से इन फोटो को केवल आपके ज़िले के ज़िला एडमिन और परिवार एडमिन देखेंगे।"* 
   (The Hindi spells फोटो without the nukta that nearby lines use. It is the ratified text; do not "fix" it.) ⚠ Kept here for
@@ -165,7 +168,8 @@ checks, with the SAME codes and status as the member upload (`kyc_documents.fiel
 `.unreadable`; JPEG by magic bytes, metadata stripped, 10 MiB); then the draft rules every section save uses (`checkDraftSave`: another
 worker's, gone, expired or stopped is 404 `registration_draft.not_found`; accepted or past signing up is 409
 `registration_draft.already_accepted`). The draft rules are checked before the object is stored and again under lock in the transaction
-that makes it held. No transaction is open during the body read, the KMS call or the storage put. The answer is the existing write response
+that makes it held. A pending row that is gone or doomed by then (AC3) is 409 `registration_draft.changed_meanwhile` (the existing
+`RegistrationDraftChangedMeanwhileError`), never a 500. No transaction is open during the body read, the KMS call or the storage put. The answer is the existing write response
 (ids, dates, flags): no name, no key, no link.
 
 **AC3 - No object without a row.** The `pending` row is committed BEFORE the storage put. A second transaction dooms the previous held photo
@@ -175,7 +179,7 @@ COMMIT that might have landed: whatever is not held is left pending, and the hou
 hour old. If the final transaction refuses because the draft has ended meanwhile, the request deletes the object itself, best effort.
 
 **AC4 - What each side sees.** The worker sees, per kind, "added" or "not added", never an image; an added one says that taking a new one
-replaces it. After every upload that settles (saved, refused or timed out) the list is read again, so the draft screen is true when they
+replaces it. The worker's upload gets 120 seconds too. After every upload that settles (saved, refused or timed out) the list is read again, so the draft screen is true when they
 return to it. **Photo flags are answered, and shown, only while the draft is undecided:** once the person presses Continue the worker's line
 says "The person is finishing it" and nothing about photos, or "added" would turn to "not added" when the person used one. The person's first
 screen names the added photos in a sentence of their own.
@@ -192,7 +196,8 @@ status again and shows the ordinary consent if one is still needed. Nothing on t
 **AC6 - Seeing and choosing.** After consent the person sees every offered photo (one, two or three), each labelled, with its own **Retake**,
 one **Use** button for all, and the typed-route link. Use is enabled only when every offered photo has actually loaded on the screen; a photo
 that does not download, or does not draw, shows "Try again". Each link is short-lived (300 s), written to the audit log before it is made, and
-the screen blocks screenshots. Retake opens the ordinary capture step for that kind, then returns to the list while anything is still offered.
+the screen blocks screenshots. A download gets 120 seconds (`UPLOAD_TIMEOUT_MS`), not the app's usual 15: three photos of several MB each would
+never all arrive on a slow line, and Use would stay disabled for ever. Retake opens the ordinary capture step for that kind, then returns to the list while anything is still offered.
 **Retake can always be left:** a visible control and the phone's Back return to the list, also from "camera refused". Where the phone cannot
 check an Aadhaar (every iPhone today, `3.16-W2`), the Aadhaar has no Retake and a line says so; the worker's photo stays usable and the typed
 route stays open. A kind the person holds themselves is never offered again and is never replaced by the draft's.
@@ -243,8 +248,8 @@ dated lines on roster Rows 26, 53, 61, 64 and 78; `deferred-work.md` (Task 9).
 **AC15 - The number is typed twice (QD9).** *Given* the worker's Start screen, *then* it has two number boxes and the name. **Mobile number**
 shows dots, never the digits; **Confirm mobile number** shows them. *When* they press Start with two numbers that are the same (compared after
 the usual clean-up, so spaces and +91 do not matter), *then* the registration starts at once, with no "Is this number right?" screen. *When* they
-differ, *then* nothing is saved or sent, **both boxes are emptied**, the first gets the focus, and the line is shown and announced; the name stays.
-Two equal numbers that are not a valid mobile number also empty both. After a failed or unanswered start the boxes keep what was typed, so the
+differ (one of them left empty counts as different), *then* nothing is saved or sent, **both boxes are emptied**, the first gets the focus, and the line is shown and announced; the name stays.
+Two equal numbers that are not a valid mobile number, and two empty boxes, get `registration.mobile_invalid` and also empty both. After a failed or unanswered start the boxes keep what was typed, so the
 same press repeats under the same key. The server is not changed.
 
 ## Invariants (each has a test that fails when it is broken)
@@ -265,11 +270,11 @@ same press repeats under the same key. The server is not changed.
 
 ### Task 0 - Before any code
 
-- [ ] 0.1 `git fetch`; rebase; re-take the number floors over all branches and worktree files; re-quote the decisions by id.
+- [ ] 0.1 (Rebased 2026-12-31 onto `6c196196e`; backup `backup/13-9a-pre-rebase-2026-12-31`.) At dev-story: `git fetch`; rebase if `main` moved; re-take the number floors over all branches and worktree files; re-quote the decisions by id.
 - [ ] 0.2 The new lines are approved (BigDev, "Hindi ok"; `-732` item 10; they pass the tone rules). The whole consent screen was shown to BigDev on
   2026-12-30: the "who sees them" sentence is removed; the last line ("you do not have to send photos") was explained and is unchanged unless
   BigDev says otherwise. If the Panel has answered question 6, build what they ruled.
-- [ ] 0.3 QD1-QD9 are WRITTEN as `2026-12-30-732` in `.decision-log.md`. Still to do: commit that entry alone, before the records and any code.
+- [x] 0.3 QD1-QD9 are `2026-12-30-732` in `.decision-log.md`, committed alone; its dated line of 2026-12-31 too.
 
 ### Task 1 - Schema (AC3, AC9, AC10, AC14; P4-P6)
 
@@ -290,8 +295,9 @@ same press repeats under the same key. The server is not changed.
 
 ### Task 2 - Domain (AC2, AC3, AC7-AC10; P4-P6)
 
-- [ ] New `packages/domain/src/registration-draft/photos.ts`: the only writer of the table (add a fence). Insert pending; make held (dooming
-  the previous one; only a row that is still pending and NOT doomed, else refuse); doom by draft ids; doom by member (number index, drafts
+- [ ] New `packages/domain/src/registration-draft/photos.ts`: the only writer of the table (add a fence, with
+  one plant it must catch and one read it must let through: AI-11b-6). Insert pending; make held (dooming
+  the previous one; only a row that is still pending and NOT doomed, else throw `RegistrationDraftChangedMeanwhileError`); doom by draft ids; doom by member (number index, drafts
   locked first); read offered kinds; lock one held photo; delete an adopted row; select what the job must delete (oldest first, minus the
   ids tried this run, as `selectIdentityDocumentObjectRetries`). **It calls no encrypt or decrypt function** (the crypto fence counts
   exactly two, in `crypto.ts`): the API seals with `sealDraftValue` and opens with `openDraftValue`.
@@ -341,6 +347,10 @@ same press repeats under the same key. The server is not changed.
 - [ ] New `registration-draft/photo-objects.ts`: delete a draft's stored, doomed objects (decrypt, delete, delete row), best effort; used by
   Stop and "This wasn't me". It skips rows never marked stored (AC10). Add it and `registration-photos.ts` to `STORAGE_REACHERS`.
   `config.ts`: `REGISTRATION_DRAFT_PHOTOS_ENABLED`, `=== '1'`, with a leg for unset in `registration-draft-config.test.ts`.
+- [ ] The same test proves the switch, session, permission and limit only for `registrations.ts`, which it reads by name: make it read
+  `registration-photos.ts` too, or an upload route without a guard passes.
+- [ ] If 14-9 has landed: its `scripts/deploy-settings` test fails on a setting that is neither in the service's block of the deployment file nor in its
+  list of exceptions. Add `REGISTRATION_DRAFT_PHOTOS_ENABLED` as it treats `REGISTRATION_DRAFTS_ENABLED`.
 
 ### Task 5 - Person's API (AC5-AC8)
 
@@ -370,7 +380,7 @@ same press repeats under the same key. The server is not changed.
 ### Task 7 - Worker app (AC1, AC4, AC12, AC13)
 
 - [ ] `registrations/start.tsx` (AC15): two boxes on the one form; remove the `confirming` state and screen, and the `registration.confirm_*` lines
-  once nothing uses them. First box: `secureTextEntry` with `keyboardType="number-pad"`. ⚠ Not today's `phone-pad`: Android hides digits for a
+  and `mobileForReading` (used only there) once nothing uses them. First box: `secureTextEntry` with `keyboardType="number-pad"`. ⚠ Not today's `phone-pad`: Android hides digits for a
   NUMBER password, not for a phone one (read in React Native 0.83.6's source, not tried: look at it on the emulator). No autofill
   (`autoComplete="off"`, `importantForAutofill="no"`), or a password manager offers to save it. Compare `normalizeMobileOnPhone` of both. Check the
   name first, so a name mistake never empties the numbers. One press at a time (`useRegistrationWrite`), "Starting…" on this screen.
@@ -383,6 +393,9 @@ same press repeats under the same key. The server is not changed.
   Do not send the upload through `useRegistrationWrite`: it would make a second key.
 - [ ] `CaptureStep` takes a words override (the `workerNomineeWords` pattern), including the preview line and image label for all three kinds
   (`3.16-W11`: they are the capture instruction today); its self-signup words and behaviour are unchanged. No `onUseTypedRoute`.
+- [ ] `CaptureStep` takes an upload time limit (default `CALL_TIMEOUT_MS`, so self-signup is unchanged); the worker's route passes `UPLOAD_TIMEOUT_MS` from
+  `lib/with-timeout.ts`. At 15 seconds each press on a slow line starts the whole upload again.
+- [ ] `registration_draft.changed_meanwhile` is a definite answer: show `registration.error_changed`, unlock Retake, and let the same photo be sent again.
 - [ ] `leaveOn.leave` receives the CODE (the re-send ignores it), so the route can say which: `already_accepted`, `not_found`, `not_available`,
   `photos_closed`. Add `photos_closed` to `BY_CODE` in `lib/worker-registration.ts`. The line is shown on the draft screen and announced.
 - [ ] `CaptureStep.usePhoto`: an "in progress" answer (`field_worker.idempotency_in_progress`, `kyc_documents.idempotency_in_progress`) keeps the
@@ -408,8 +421,10 @@ same press repeats under the same key. The server is not changed.
 - [ ] `IdentityDocumentsFlow`, the step rule, applied on mount and after every consent, adopt and Retake: something offered and the new consent
   missing: the variant consent; offered and consented: the photo list; else today's rule. Read the status again after a consent before
   choosing. If the first status read fails after its retries, today's flow falls back to the ordinary consent, which would show the wrong
-  sentence and skip the photos. A new prop `mayHaveDraftPhotos` (default false; `kyc.tsx` passes true when the draft read listed photos or
-  itself failed) makes it show "Try again" instead; with false the fallback and its test stay as they are. `resend` mode never looks at any of this.
+  sentence and skip the photos. A new prop `mayHaveDraftPhotos` (default false; `kyc.tsx` passes true when the draft read listed photos,
+  failed, or has NOT ANSWERED YET, and follows it while the flow is open) makes it show "Try again" instead; with false the fallback and its test stay as they are. ⚠ `useStepDraft`
+  cannot tell these apart today: a failed read, one still running and "no draft" all give `draft: null`, and `kyc.tsx` does not look at `ready`. Let the hook
+  say which it is, without changing what it gives the other steps. `resend` mode never looks at any of this.
 - [ ] Retake: `onUploaded` returns to the list while anything is offered; a visible control and hardware Back return to it; no Aadhaar Retake
   when the gate is unavailable (AC6).
 - [ ] `ConsentStep`: a second literal list `CONSENT_LINE_KEYS_FIELD_WORKER` (the five existing lines without `consent_who`; no new words), still exactly ONE computed `t(...)`. **Edit
@@ -421,7 +436,7 @@ same press repeats under the same key. The server is not changed.
     step has gone (it cannot be aborted, and a dropped connection leaves a partial file).
   - Show: each `<Image>` has an explicit height or aspect ratio. `flex: 1` inside a `ScrollView` is zero high, Android then never loads it and
     Use stays disabled for ever. `onLoad` and `onError` per image; both a failed download and a failed draw lead to "Try again".
-  - `usePreventScreenCapture`; bounded calls (`withTimeout`); an adopt timeout is an unknown outcome, so re-read the status, and say "could not
+  - `usePreventScreenCapture`; bounded calls (`withTimeout`; the photo files with `UPLOAD_TIMEOUT_MS`, a new link per try); an adopt timeout is an unknown outcome, so re-read the status, and say "could not
     be saved" only when the status shows it was not.
 - [ ] Draft gone (AC9): delete the files and hide the photos at once; move on only when the kyc screen is focused (`useFocusEffect`).
 - [ ] Accessibility (checklist family 13): each image `accessible`, role `image`, labelled with its kind; each Retake is its own line naming the
@@ -430,7 +445,13 @@ same press repeats under the same key. The server is not changed.
 ### Task 9 - Prove it and record it
 
 - [ ] Tests below; mutate the code for each invariant and record only legs actually mutated.
-- [ ] `pnpm turbo lint test typecheck`, `pnpm microcopy:test`, live database suites (one heavy run at a time; check load first).
+- [ ] ⛔ No test on the Mac (BigDev, 2026-12-31), subagents included: every `vitest`, `turbo test`, live-database and `ci:local` run goes to the server
+  `twt-test`, in this story's own folder, container and port. Targeted tests during the build and per review chunk; ONE full `ci:local` after the last
+  review fixes, in parallel with other sessions' runs. Only the emulator pass runs on the Mac.
+- [ ] `friction-budget.md`: this story's disposition (the `friction-budget` gate is red without one, because `apps/mobile/**` changes): a second number box and
+  one screen fewer for the worker, three optional photos; for the person one more list to look at and up to three photos fewer to take.
+- [ ] Review checklist families 14 to 17: someone other than the author reads every review fix, and the story names them; the job's real statements run as a role
+  shaped like the jobs login (Testing, "Jobs"); the changed consent-pin test and the new fence are tested in both directions; `done` only after landing.
 - [ ] Emulator pass in Hindi and English (see Testing: what an emulator cannot show).
 - [ ] Breach runbook (`docs/runbooks/personal-data-breach-response.md`), with a changelog row like 13.9's: the new table in "Registrations a field
   worker started", whose "deleted at Submit, ..." is not true of a photo the person used; `member_identity_documents`, missing there since
@@ -462,7 +483,7 @@ same press repeats under the same key. The server is not changed.
 | `registration-draft-purge.ts` | Drafts and refusals | Photo pass | Bound-role guard; one Pariwar's failure does not stop others |
 | `CaptureStep.tsx` | Member words from `common` | Words override | Every file-deletion path; same key after a timeout |
 | `IdentityDocumentsFlow.tsx` | consent, three captures, details, review | Variant consent, photo review | Resume; `resend` mode never looks at a draft; Back rules on review |
-| `member/anonymize.ts` | Calls the draft erasure, marks identity photos | Nothing to add | If `rtbf-anonymize.test.ts` counts move (48 / 45 / 44 today), update them by name |
+| `member/anonymize.ts` | Calls the draft erasure, marks identity photos | Nothing to add | If `rtbf-anonymize.test.ts` counts move (50 / 47 / 46 today), update them by name |
 
 `enter-lock-in.ts` needs no change: it removes drafts through the remover, inside its SAVEPOINT. The mocked erasure test returns no ids from
 a delete, so it cannot prove erasure dooms photos: prove that on a live database.
@@ -525,8 +546,8 @@ The consent screen gets no new words: it is today's screen without one line (AC5
 ### Costs, stated plainly
 
 - **A stranger with a mistyped number.** Someone who receives the text, signs in, presses Continue and ticks the consent can see another
-  person's ID photos (told to the Panel, `-709` Q13 A) and can **use** them as their own (not told: QD8). `-710` records the nearest told line:
-  screens sent on *"are about someone else and stay"*. (The note of 30 December tells them.) Used photos stay under that person's registration until 30 days after they were used,
+  person's ID photos (told to the Panel, `-709` Q13 A) and can **use** them as their own (not told yet: QD8). `-710` records the nearest told line:
+  screens sent on *"are about someone else and stay"*. (The note of 30 December will tell them; it is not sent.) Used photos stay under that person's registration until 30 days after they were used,
   or 30 days after Submit if joining is not finished (`-531` Q2 A); if the stranger joins, they are kept as a member's. The staff photo check
   is the remaining guard, and staff are not told who took the photos (QD7).
 - **Typing the number twice** (QD9) makes the first case rarer, not impossible. Android may show the last digit typed for a moment in the hidden
@@ -534,6 +555,8 @@ The consent screen gets no new words: it is today's screen without one line (AC5
 - **"At once" has one gap.** If an upload is still running when the person presses "This wasn't me", or the worker presses Stop, that one
   object can stay for up to about two hours: a row not yet stored is left alone for its first hour, then waits for the hourly job. The upload's
   own request deletes it sooner whenever it can (AC3).
+- **Who sees the photos, never said.** A person who ticks the new consent does not read who sees the photos. This stays so if they then send only photos they
+  took themselves, or send new ones after joining, because either version is accepted from then on. In question 6 of the Panel note.
 - **An ID photo of someone who has not agreed** is held for up to 30 days (`-516` Q2 A). Counsel has the question (Row 78 (b)).
 
 ### Testing
@@ -557,8 +580,10 @@ The consent screen gets no new words: it is today's screen without one line (AC5
 - **Fences:** one writer of the new table; `STORAGE_REACHERS` updated by name; `storeIdentityDocumentCopy` callers unchanged; no key in any
   log, audit or idempotency row.
 - **Mobile, existing files that must change:** `identity-documents-flow-render`, `-consent-pin`, `-capture-files`, `-import-fence`;
-  `worker-session-context`; `registration-draft-render` (a recorded GitHub timing flake: do not add fixed waits) and
-  `field-worker-registrations-render`.
+  `worker-session-context`; `registration-draft-render` and
+  `field-worker-registrations-render` (wait with `settleWith` from `tests/unit/_settle.ts`, Story 13.10; never a fixed sleep).
+- **Mobile, slow and unanswered:** an upload and a download that take 60 seconds succeed; self-signup's limit is unchanged; the status read fails while the
+  draft read is still running: "Try again", never the ordinary consent; a doomed pending row answers 409 `changed_meanwhile` (API) and shows its line.
 - **Mobile, new legs:** the list is re-read after a saved, a refused and a timed-out upload; "in progress" keeps Retake locked; each `leaveOn`
   code shows its own line; "This wasn't me" over the photo step asks for no camera; Retake left by Back, by the control and from "camera
   refused"; no Aadhaar Retake without the gate; the first status read failing; one photo offered, and two; a dropped, a late and an unmounted
@@ -566,7 +591,7 @@ The consent screen gets no new words: it is today's screen without one line (AC5
 - **Mobile, Start screen (AC15):** `field-worker-registrations-render.test.ts` presses `registration-confirm-yes` and reads
   `registration-number` in about ten places: rewrite those legs. New legs: the first box is hidden and the second is not; different numbers send
   nothing, empty both and are announced each time; "+91 98123 45678" and "9812345678" are the same; equal but invalid; a name mistake keeps the
-  numbers; a timeout keeps them and repeats the same key; two quick presses start one. On the emulator: no digit stays visible in the first box.
+  numbers; one box empty, and both; a timeout keeps them and repeats the same key; two quick presses start one. On the emulator: no digit stays visible in the first box.
 - **Mobile, behaviour:** back camera for all three; unsupported phone never opens the camera; no image until consent; Use disabled until all load;
   retake returns to the list; files gone on unmount and sign-out; nothing persisted; the draft ending mid-view; `resend` mode unchanged.
 - **What an emulator cannot show:** the `Pixel_9` camera returns a black still, so the Aadhaar gate refuses every shot (Row 61's record).
@@ -582,10 +607,11 @@ The consent screen gets no new words: it is today's screen without one line (AC5
 - **3.16:** the camera was asked for again after a first refusal; a gate refusal was spoken twice. Both are fixed in `CaptureStep`; do not
   rewrite it.
 - **13.6a** (landed after 13.9) changed worker-app and `field-worker-self` files; baseline includes it.
-- Open branches on shared files (2026-12-30): **7-22** `openapi/v1.yaml`, `emit-openapi.ts`, `packages/api-client/src/index.ts`, domain
-  `schema/index.ts` and `ids/index.ts`, `_journal.json`, API `context.ts` and `deps.ts` (it takes migration 0272 and catalog 86); **6-41**
-  `audit-sink.ts`, `deps.ts`, the breach runbook, the roster, `friction-budget.md`, `deferred-work.md`; **7-16** `audit-sink.ts`,
-  `microcopy.yaml`, `deferred-work.md`.
+- **13.10** (landed): the random failures of the two render files are fixed by `_settle.ts`.
+- Open branches on shared files (2026-12-31; 7-22, 6-41 and 7-16 have landed): **5-15** `app/_layout.tsx`, `packages/api-client/src/index.ts`, `common.json`,
+  `boot.ts`, `friction-budget.md`, the roster (its notification taps never leave a signup or field-worker page); **14-9** `config.ts`, `deps.ts`, `boot.ts`, the
+  ID-photo store's `resolve.ts` (same function, same rule); **7-18** `packages/api-client/src/index.ts`, the roster; **6-45** the roster. **2-8** (short
+  notices) leaves `kyc_documents.consent_*` as it is.
 
 ### Latest technical information
 
@@ -628,5 +654,9 @@ one migration. No new package, queue or permission.
 
 - v1.3, 2026-12-30: QD1-QD8 answered, all A; lines approved; decision `-732` written, not committed. No code.
 - v1.4, 2026-12-30: the ratified "who sees" sentence is not shown (BigDev); the Panel is asked; go-live of the photos waits. No code.
+- v1.5, 2026-12-31: rebased and validated again; 12 findings applied (BigDev, "apply all"). The largest: photos had the app's 15-second limit, up and down; the
+  app could not tell "no draft" from "not answered yet", which could show the ordinary consent with its untrue sentence; the refusal of a doomed upload had no
+  code; tests were ordered without saying where; the friction entry was missing. BigDev also: a PAN held in DigiLocker may be shared from there, with the
+  person's permission. That is in the Panel note (question 3) and a later row, NOT in this story. No test run, no code.
 
 ### File List

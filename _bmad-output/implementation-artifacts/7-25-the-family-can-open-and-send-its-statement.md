@@ -4,12 +4,12 @@ baseline_commit: 2cdcda6a5
 
 # Story 7.25: The family can open and send its statement `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: review
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.25 at 2cdcda6a5 (= origin/main, fetched), worktree .claude/worktrees/7-25-family-opens-statement,
 branch story/7-25-the-family-can-open-and-send-its-statement (no upstream set: push the first time with an explicit refspec). `pnpm install` was NOT run there.
-v1.1 (2026-12-31) - NO CODE for sending a statement (BigDev; `2026-12-31-760`, committed alone). DL3 and DL4 fell away, and with them the code panel, its hook and six texts. One route of the server changes.
+v1.1 (2026-12-31) - NO CODE for sending a statement (BigDev; `2026-12-31-763`, committed alone). DL3 and DL4 fell away, and with them the code panel, its hook and six texts. One route of the server changes.
 v1.2 (2026-12-31) - DL1, DL2, DL5, DL6, DL7 ANSWERED, all A (BigDev; `2026-12-31-761`). BigDev has read the Hindi ("Hindi is fine").
 v1.3 (2026-12-31) - "There is no hurry" goes from Home's line and from the page (BigDev; `-761`, dated line).
 v1.4 (2026-12-31) - the page's first line (`intro`) goes whole (BigDev; `-761`, second dated line).
@@ -19,11 +19,12 @@ v1.7 (2026-12-31) - the Panel has RULED (`2026-12-31-762`, Trustee-ratified, DR 
 v1.8 (2026-12-31) - VALIDATED (bmad-create-story validate 7.25, a second reader, by reading only: nothing was run). 17 findings, all applied (BigDev: "all"). New: an upload's answer stays on screen (AC3); which answers are final, and when the
   phone's copy goes (AC6, AC9); text 3 also where the phone kept an old answer (AC2); every answer is said aloud (AC8); 10 uploads a minute (AC4). No ruled word changed.
 OPEN: nothing. Every question is answered.
+v2.0 (2026-12-31) - BUILT (bmad-dev-story). Decision -760 of this story is now -763: Story 2.8 landed first with -760. Task 8.3 waits for the code review and the pull request.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
-  decision id: next free -763 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
-  ⚠ Branch 2.8 has taken decision id -760 too (seen 2026-12-31). 2.8 is in code review, so it may land first. Whichever lands second renumbers: here -760, -761 and -762 with every mention (story, note, epics, Row 81, ledger, the words test of Task 7).
-  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31cd (all before it are taken)
+  decision id: next free -764 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
+  Renumbered 2026-12-31: Story 2.8 landed with -760, so this story's -760 is -763, with every mention. -761 and -762 were free and keep their numbers (no other branch holds them; the Panel's -762 is not touched).
+  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31ck
   `main` moved to b0da2bc52 (14.9 landed, with -753, -757 and -759): no clash in the app or server files of this story; the records need a rebase.
 
 ORDER: 7.18 has landed (PR #457), so the wait set by `-745` is over.
@@ -50,13 +51,13 @@ whose password took ten minutes to find works too. Nothing on the page tells the
 |---|---|---|
 | F1 | Nothing opens `(nominee)`. The page itself works | read; seen (`7.19-D1`) |
 | F2 | The upload route wants a fresh `claim_handover` step-up, which lasts 5 minutes. Without one it answers `403 auth.step_up_required`, and the page says *"try again in a little while"* | read: the route's `preHandler`; seen (`7.19-D2`) |
-| F3 | The step-up was taken over from claim filing (9.1 decision 3, 9.3 D4); no entry weighed it for this page. It goes (`-760`) | read |
+| F3 | The step-up was taken over from claim filing (9.1 decision 3, 9.3 D4); no entry weighed it for this page. It goes (`-763`) | read |
 | F4 | `GET /member/nominee-console` without `with=` answers whether there is a page, with ⛔ no account number and no decryption. For nearly everybody it ends after one query | read: `nomineeConsole`, `resolveActiveNomineePool` |
 | F5 | That read counts a drive from the day it opens (`live`) until it is Verified (`closed`, not `settled`), as `-746` asks. The session is the DECEASED member's: the family is signed in with that account | read: `STATEMENT_POOL_STATES` |
 | F6 | ⛔ **The page goes blank when the answer is "no".** `NomineeConsole` returns `null`, on a page without a bar or a back button. The server also answers "no" for any fault of its own | read: `resolveNomineeConsoleView`; the handler's catch |
 | F7 | ⛔ **The same "no" can come in the middle of an upload.** The page asks again every 60 seconds. One "no" takes the upload off the screen, and with it the held file and the typed password | read: `useNomineeConsoleQuery`; inferred |
 | F8 | The route has ⛔ no limit of its own. The code was a weak one: without it a signed-in phone could send 5 MB files, each opened and read by the server, as fast as the general limit per address allows | read: `registerReconciliationRoutes`; compare `memberWrite` in the memorial's routes |
-| F9 | `closingHandoverOn` cancels the step-up of a nominee found not to be entitled. Until now that also stopped them sending a statement; it no longer does (told in `-760`) | read: `nominee-handover.ts` |
+| F9 | `closingHandoverOn` cancels the step-up of a nominee found not to be entitled. Until now that also stopped them sending a statement; it no longer does (told in `-763`) | read: `nominee-handover.ts` |
 | F10 | ⛔ **"People who have helped so far" lists the wrong drive.** `PoolContributorList` reads the signed-in member's own drive as a PAYER. A family would mostly read *"You have no live pool right now"*, or the names of another family's drive | read: `resolveMemberLivePool`; `deferred-work.md`, 9.1's review |
 | F11 | *"Where each pool stands … is being prepared"* promises a view that no row builds, and points at the list of F10 | read: `status_slot.*` |
 | F12 | After 7 days without a statement on an open drive the page says *"Someone from our team is looking after today's reconciliation for you, so nothing waits on you."* Staff get a line on the review list, and cannot do anything without the family's file. `-652` (second dated line, item 2) took it off closed drives for that reason | read: `takeover.*`, `computeStaffTakeover` |
@@ -69,8 +70,8 @@ whose password took ten minutes to find works too. Nothing on the page tells the
 - **`2026-12-27-681` DL4:** staff never ask for a file's password, so a locked file can come only from the family.
 - **`2026-12-31-745`**, sixth dated line: the account numbers are not saved on the phone.
 - **`2026-12-31-762`** (Trustee-ratified, DR + KB): *"Q1 A, Q2 A"*: the line and button on Home, `intro` gone, the four texts.
-- **`2026-12-31-760`** (BigDev, *"B"*): no code for sending a statement. Claim filing, its papers, bank details and the memorial keep it.
-- **`2026-12-27-685`:** both gaps in one story; every new sentence for a family is the Panel's. Its asking for the code is narrowed by `-760`.
+- **`2026-12-31-763`** (BigDev, *"B"*): no code for sending a statement. Claim filing, its papers, bank details and the memorial keep it.
+- **`2026-12-27-685`:** both gaps in one story; every new sentence for a family is the Panel's. Its asking for the code is narrowed by `-763`.
 
 ## Decisions - ANSWERED, all A (`2026-12-31-761`)
 
@@ -78,13 +79,13 @@ whose password took ten minutes to find works too. Nothing on the page tells the
 |---|---|---|---|
 | **DL1** | How does Home know? | **The console's own read, asked without the accounts** (F4). *Cost:* one more small request each time Home comes to the front, for every member; if the server has a fault, the button is missing until the next time. | A route of its own that says yes or no. *Cost:* route, contract and tests for the same answer. |
 | **DL2** | Where on Home? | **High: right below the "My Pool" card and its two links.** *Cost:* above the Trust's other requests, on that one account. | Beside "A few words about them", far down. *Cost:* a family may not find it. |
-| DL3, DL4 | When the code is asked for; one panel for it | **Fell away** (`-760`). | |
+| DL3, DL4 | When the code is asked for; one panel for it | **Fell away** (`-763`). | |
 | **DL5** | The list of helpers and the "being prepared" box (F10, F11) | **Both come off the page.** *Cost:* the family does not see in the app who helped; the drive's public page shows it. Narrows Story 9.1's first criterion. | Build the family's own list now. *Cost:* a new server read, contract and tests: as much work again as the rest of the story. |
 | **DL6** | The box "Someone from our team is looking after …" (F12) | **It comes off open drives too.** The line on the staff's list stays. *Cost:* after a quiet week the page says nothing of it. Narrows Story 9.1's takeover criterion. | Leave it. *Cost:* every family that sends nothing for a week reads something that is not so. |
 | **DL7** | Two older gaps that real families would meet | **Both closed here:** the phone's copy of the file is deleted once it was sent or refused; an upload that hangs ends after two minutes (`UPLOAD_TIMEOUT_MS`). *Cost:* a file given up after two minutes may have arrived; sending it again does no harm. | Left in `deferred-work.md`. *Cost:* bank statements stay in the app's cache; the wheel can turn for ever. |
 
 **The Panel gate (template section 0), applied; both questions RULED (`-762`).** Where the button stands, whether a code is needed and what comes off are the author's. What the family READS is the Panel's:
-`trustee-panel-routing-note-2026-12-31-7-25-the-way-to-the-statement-page.md`. **PQ1:** the words on Home (one line that asks for a statement twice a week; the same with a line while a statement is needed; others). PQ1 also holds the page's first line going. **PQ2:** the four texts below. The note tells the Panel of `-760`, DL5 and DL6.
+`trustee-panel-routing-note-2026-12-31-7-25-the-way-to-the-statement-page.md`. **PQ1:** the words on Home (one line that asks for a statement twice a week; the same with a line while a statement is needed; others). PQ1 also holds the page's first line going. **PQ2:** the four texts below. The note tells the Panel of `-763`, DL5 and DL6.
 
 ### Words (RULED, `2026-12-31-762`: ⛔ not a word is changed)
 
@@ -187,37 +188,37 @@ An app that is killed can leave a copy, as today; the phone clears that folder b
 
 ⛔ **Tests run on the server (`twt-test`), never on the Mac.** No answer is waited for.
 
-- [ ] **Task 0 — before any code**
-  - [ ] 0.1 Fetch, rebase if `main` moved; `pnpm install` in this worktree; re-take the numbers in the header.
-- [ ] **Task 1 — the server** (AC4)
-  - [ ] 1.1 `modules/reconciliation/routes.ts`: take `requireMemberStepUp` off the member route, with its constant and import; add the limit (copy `membersAppPhotoRate` from `modules/memorial/routes.ts`: `max: 10`, `perMemberKey`, `hook: 'preHandler'`). ⛔ The staff route keeps its own step-up.
-  - [ ] 1.2 Comments that say the upload needs the code: `reconciliation/routes.ts` and `handlers.ts`, `nominee-console/routes.ts` and `handlers.ts`, `self-verify/routes.ts`, `member-auth.handlers.ts` (`stepUpRequest`), `packages/domain`: `nominee-console/read.ts`, `claim/nominee-handover.ts`; `packages/api-client`: `memberUploadBankStatement`. ⛔ Comments only in those.
-  - [ ] 1.3 Tests: a statement with no step-up and with a lapsed one is taken; no session 401; no drive 404; the 429 on the 11th in a minute. ⚠ The bank test in `upload-core.spec.ts` sends about ten as one member: if a test meets the limit, use a second drive, ⛔ do not raise the number. `handover(…)` goes out of `upload-core.spec.ts` and `_journey.ts` where only the statement needed it: ⛔ left in, no test would notice the code coming back.
-- [ ] **Task 2 — the upload's answers** (AC5, AC6, AC9)
-  - [ ] 2.1 The answers of AC6 as pure functions in `upload-view.ts`, and in the component where each leads: words, stage, helpline button, final or not. One place ends a file (AC6's last paragraph), ⛔ not each branch for itself.
-  - [ ] 2.2 DL7: `withTimeout(…, UPLOAD_TIMEOUT_MS)` around the call, with the call's own promise kept: the clean-up of AC9 waits for THAT one, ⛔ not for the limit. `dropRestored` deletes any address, the picker's too.
-  - [ ] 2.3 A copy written back by `fileToSend` gets a new name for each try (its `copyName`), and is deleted when its own request ends. ⛔ Today's `finally` would delete it at two minutes, and the next try would write over the file that the old request is still reading.
-- [ ] **Task 3 — the page** (AC2, AC3, AC7)
-  - [ ] 3.1 `resolveNomineeConsoleView` tells "no" from "the read failed"; the read gets a limit (`CALL_TIMEOUT_MS`) and `refetchOnMount: 'always'`. "Failed" includes: failed, and `accountsKnown` is `false`; and failed with only an old "no" from the phone. `isFetchedAfterMount` tells an old answer from a new one. ⚠ With an old answer in hand TanStack keeps `isLoading` `false` and the status `error` during a re-read: *Try again* needs its own "asking" state (`MemorialViewMissing.tsx` has one, with a guard against two taps).
-  - [ ] 3.2 The bar: `title` for `(nominee)` in `app/_layout.tsx`, as `(claim)` has. `(nominee)/_layout.tsx` hides its own bar with `screenOptions={{ headerShown: false }}`, as `(claim)/_layout.tsx` does, and the screen's own `<Stack.Screen>` goes: else two bars can flash. `top-bar-titles-render.test.ts` covers the title.
-  - [ ] 3.3 The upload tells the page when it holds something: the file window open, a file on its way, a password awaited, an answer on screen. For as long as it does, the page keeps the last console on screen (AC3).
-  - [ ] 3.4 Take the three boxes off; delete the keys named in AC7; delete `staffTakeover` and `isStaffTakeoverActive` from `console-view.ts` with their tests in `nominee-console-view.test.ts`; with the list gone the page is one scrolling column. `contributor-list-render.test.ts` and `family13-11b-scan.test.ts` name this file as a place of the list: change them on purpose, and keep the page in the second one's scan.
-  - [ ] 3.5 Correct the stale comments at the top of `NomineeConsole.tsx` and `(nominee)/index.tsx`.
-- [ ] **Task 4 — Home** (AC1)
-  - [ ] 4.1 `memberNomineeConsoleEntry()` in the api client: the same address without `with=`.
-  - [ ] 4.2 `useStatementEntryQuery`: key `['member', 'nominee-console', 'entry', pariwarId, memberId]`, `gcTime: 0`, `staleTime: 0`, `withTimeout`, re-read on focus and on return to the app (copy the shape of `useAnnouncementChannelsQuery`).
-  - [ ] 4.3 `<StatementEntry />` in `(tabs)/index.tsx` right after `<SahyogVivranEntry />` (DL2).
-- [ ] **Task 5 — reading and hearing** (AC8)
-  - [ ] 5.1 Move `WideButton` out of `BankStatementUpload.tsx` to `components/common/WideButton.tsx` and use it on Home and for *Try again*: a Tamagui `Button` cuts its words to one line. ⛔ No Tamagui `Paragraph` in these texts (it cuts Hindi vowel signs at 2.0).
-  - [ ] 5.2 Say every answer aloud with `announce()`, the same words as the box's `accessibilityLabel`.
-  - [ ] 5.3 `BankStatementUpload.tsx` and `StatementEntry.tsx` join `family13-11b-scan.test.ts`. Its list runs 13 (a) too, which does not know `WideButton`: add it to `ACCESSIBLE_BY_DEFAULT` in `_a11y-walker.ts` (it is a `Button`). Correct the header comment that names the upload as owned elsewhere.
-- [ ] **Task 6 — records** (AC10): the runbook; `friction-budget.md` (one new row, optional: a statement twice a week; the disposition block also says that the code goes); a row in `docs/tone-review-checklist.md`; `epics.md` (7.25 built; dated notes at 9.1 for DL5 and DL6); `deferred-work.md` (`7.19-D1`, `-D2`, the progressbar item, "lasts 5 minutes" (its cause is gone), 9.1's
+- [x] **Task 0 — before any code**
+  - [x] 0.1 Fetch, rebase if `main` moved; `pnpm install` in this worktree; re-take the numbers in the header.
+- [x] **Task 1 — the server** (AC4)
+  - [x] 1.1 `modules/reconciliation/routes.ts`: take `requireMemberStepUp` off the member route, with its constant and import; add the limit (copy `membersAppPhotoRate` from `modules/memorial/routes.ts`: `max: 10`, `perMemberKey`, `hook: 'preHandler'`). ⛔ The staff route keeps its own step-up.
+  - [x] 1.2 Comments that say the upload needs the code: `reconciliation/routes.ts` and `handlers.ts`, `nominee-console/routes.ts` and `handlers.ts`, `self-verify/routes.ts`, `member-auth.handlers.ts` (`stepUpRequest`), `packages/domain`: `nominee-console/read.ts`, `claim/nominee-handover.ts`; `packages/api-client`: `memberUploadBankStatement`. ⛔ Comments only in those.
+  - [x] 1.3 Tests: a statement with no step-up and with a lapsed one is taken; no session 401; no drive 404; the 429 on the 11th in a minute. ⚠ The bank test in `upload-core.spec.ts` sends about ten as one member: if a test meets the limit, use a second drive, ⛔ do not raise the number. `handover(…)` goes out of `upload-core.spec.ts` and `_journey.ts` where only the statement needed it: ⛔ left in, no test would notice the code coming back.
+- [x] **Task 2 — the upload's answers** (AC5, AC6, AC9)
+  - [x] 2.1 The answers of AC6 as pure functions in `upload-view.ts`, and in the component where each leads: words, stage, helpline button, final or not. One place ends a file (AC6's last paragraph), ⛔ not each branch for itself.
+  - [x] 2.2 DL7: `withTimeout(…, UPLOAD_TIMEOUT_MS)` around the call, with the call's own promise kept: the clean-up of AC9 waits for THAT one, ⛔ not for the limit. `dropRestored` deletes any address, the picker's too.
+  - [x] 2.3 A copy written back by `fileToSend` gets a new name for each try (its `copyName`), and is deleted when its own request ends. ⛔ Today's `finally` would delete it at two minutes, and the next try would write over the file that the old request is still reading.
+- [x] **Task 3 — the page** (AC2, AC3, AC7)
+  - [x] 3.1 `resolveNomineeConsoleView` tells "no" from "the read failed"; the read gets a limit (`CALL_TIMEOUT_MS`) and `refetchOnMount: 'always'`. "Failed" includes: failed, and `accountsKnown` is `false`; and failed with only an old "no" from the phone. `isFetchedAfterMount` tells an old answer from a new one. ⚠ With an old answer in hand TanStack keeps `isLoading` `false` and the status `error` during a re-read: *Try again* needs its own "asking" state (`MemorialViewMissing.tsx` has one, with a guard against two taps).
+  - [x] 3.2 The bar: `title` for `(nominee)` in `app/_layout.tsx`, as `(claim)` has. `(nominee)/_layout.tsx` hides its own bar with `screenOptions={{ headerShown: false }}`, as `(claim)/_layout.tsx` does, and the screen's own `<Stack.Screen>` goes: else two bars can flash. `top-bar-titles-render.test.ts` covers the title.
+  - [x] 3.3 The upload tells the page when it holds something: the file window open, a file on its way, a password awaited, an answer on screen. For as long as it does, the page keeps the last console on screen (AC3).
+  - [x] 3.4 Take the three boxes off; delete the keys named in AC7; delete `staffTakeover` and `isStaffTakeoverActive` from `console-view.ts` with their tests in `nominee-console-view.test.ts`; with the list gone the page is one scrolling column. `contributor-list-render.test.ts` and `family13-11b-scan.test.ts` name this file as a place of the list: change them on purpose, and keep the page in the second one's scan.
+  - [x] 3.5 Correct the stale comments at the top of `NomineeConsole.tsx` and `(nominee)/index.tsx`.
+- [x] **Task 4 — Home** (AC1)
+  - [x] 4.1 `memberNomineeConsoleEntry()` in the api client: the same address without `with=`.
+  - [x] 4.2 `useStatementEntryQuery`: key `['member', 'nominee-console', 'entry', pariwarId, memberId]`, `gcTime: 0`, `staleTime: 0`, `withTimeout`, re-read on focus and on return to the app (copy the shape of `useAnnouncementChannelsQuery`).
+  - [x] 4.3 `<StatementEntry />` in `(tabs)/index.tsx` right after `<SahyogVivranEntry />` (DL2).
+- [x] **Task 5 — reading and hearing** (AC8)
+  - [x] 5.1 Move `WideButton` out of `BankStatementUpload.tsx` to `components/common/WideButton.tsx` and use it on Home and for *Try again*: a Tamagui `Button` cuts its words to one line. ⛔ No Tamagui `Paragraph` in these texts (it cuts Hindi vowel signs at 2.0).
+  - [x] 5.2 Say every answer aloud with `announce()`, the same words as the box's `accessibilityLabel`.
+  - [x] 5.3 `BankStatementUpload.tsx` and `StatementEntry.tsx` join `family13-11b-scan.test.ts`. Its list runs 13 (a) too, which does not know `WideButton`: add it to `ACCESSIBLE_BY_DEFAULT` in `_a11y-walker.ts` (it is a `Button`). Correct the header comment that names the upload as owned elsewhere.
+- [x] **Task 6 — records** (AC10): the runbook; `friction-budget.md` (one new row, optional: a statement twice a week; the disposition block also says that the code goes); a row in `docs/tone-review-checklist.md`; `epics.md` (7.25 built; dated notes at 9.1 for DL5 and DL6); `deferred-work.md` (`7.19-D1`, `-D2`, the progressbar item, "lasts 5 minutes" (its cause is gone), 9.1's
   list item, the cache and timeout items discharged by name; `11b.8-D14` in part; `6.22c-CR-W8`: its upload half ends, because no code is needed, and its memorial half stays; `6.22c-CR-W3`: no longer touches statements; *"Nominee Console reads the member contributor list"* ends with DL5;
   `6.43-D5`: its trigger, *"the first screen that clears them"*, is this story: say so there. The appeal's paper is ⛔ not changed here; its owner stays BigDev).
-- [ ] **Task 7 — the words** (PQ1, PQ2): put in the ruled words, the new `upload.intro` and the removed `intro` included, with a test that reads them from the entry `2026-12-31-762` (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
+- [x] **Task 7 — the words** (PQ1, PQ2): put in the ruled words, the new `upload.intro` and the removed `intro` included, with a test that reads them from the entry `2026-12-31-762` (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
 - [ ] **Task 8 — prove it**
-  - [ ] 8.1 Unit, render and API tests (below), typecheck after writing them, lint, the wording gates.
-  - [ ] 8.2 ⭐ Emulator, Hindi and English, letter size 1.0 and 2.0, with a real API and a made-up drive whose code has lapsed: Home → page → file → read; a locked file with more than five minutes before its password; both accounts one after the other; airplane mode, on a phone that has opened the page before and on one that has not; the drive settled while the page is open, and text 2 still there a minute later; the arrow
+  - [x] 8.1 Unit, render and API tests (below), typecheck after writing them, lint, the wording gates.
+  - [x] 8.2 ⭐ Emulator, Hindi and English, letter size 1.0 and 2.0, with a real API and a made-up drive whose code has lapsed: Home → page → file → read; a locked file with more than five minutes before its password; both accounts one after the other; airplane mode, on a phone that has opened the page before and on one that has not; the drive settled while the page is open, and text 2 still there a minute later; the arrow
     back. TalkBack does not block (`-568`).
   - [ ] 8.3 After the code review: the pull request's CI run, green on its last commit. Write its run id here. ⛔ No `ci:local` beside it (BigDev, 2026-12-31).
 
@@ -279,7 +280,7 @@ Extend `bank-statement-upload-render.test.ts` (it runs the component with a real
 
 | # | Left out | What it means | Where |
 |---|---|---|---|
-| 1 | Whoever holds the signed-in phone can send a file (`-760`) | Staff can withdraw a wrong one, only until the drive is Verified; nothing in the system notices a made-up file whose balances add up | `-760` |
+| 1 | Whoever holds the signed-in phone can send a file (`-763`) | Staff can withdraw a wrong one, only until the drive is Verified; nothing in the system notices a made-up file whose balances add up | `-763` |
 | 2 | A family that can no longer sign in, because the member's SIM is gone | It must phone. Staff can add an unlocked file only, and the official address for that does not exist yet | runbook says so; count the cases; Row 81 (h) |
 | 3 | A text or notification that the page exists | Staff phone (`-746`) | — |
 | 4 | The names of those who helped, for the family (DL5 A) | Public page only | `deferred-work.md` |
@@ -288,7 +289,7 @@ Extend `bank-statement-upload-render.test.ts` (it runs the component with a real
 
 ### References
 
-- `epics.md`, Story 7.25; Story 9.1 · `.decision-log.md`: `-745`, `-746`, `-747`, `-758`, `-760` (2026-12-31), `-681`, `-683`, `-685` (2026-12-27), `-652` (2026-12-26)
+- `epics.md`, Story 7.25; Story 9.1 · `.decision-log.md`: `-745`, `-746`, `-747`, `-758`, `-763` (2026-12-31), `-681`, `-683`, `-685` (2026-12-27), `-652` (2026-12-26)
 - `7-18-a-late-statement-for-each-family-account.md`, `7-19-read-a-statement-from-any-bank.md`
 - `deferred-work.md`: 7.19 development and both reviews; 9.1's code review; `11b.8-D14`
 - `docs/launch-gate-inventory/inventory-roster.md`, Row 81 (k) · `docs/runbooks/helpline-bank-statement-files.md`
@@ -297,11 +298,108 @@ Extend `bank-statement-upload-render.test.ts` (it runs the component with a real
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
+
 ### Debug Log References
+
+**Rebased twice** (the branch was never pushed): onto `b0da2bc52` (old head `72b5117b6`) and onto `feb2a1d69` (old head `e3b614124`). The old heads are kept as `refs/backup/7-25-before-rebase-1` and `-2`. The frontmatter keeps the first baseline.
+
+**Tests** all ran on `twt-test` (own folder, database and port), none on the Mac.
+- After the first rebase: the whole API suite, 5,358 passed, 2 skipped; the app 4,584 passed; i18n, api-client, 16 gates, lint and typecheck green.
+- After the second rebase: the app 4,594 passed; `upload-core` and `statement-lists` 60 passed; i18n 181; api-client, typecheck (api, app), app lint, i18n parity with 2.8's length check, wording, friction, governance and CI-wiring gates green. ⛔ The whole API suite was not run a second time: 2.8 changed texts, and the pull request's CI runs it.
+- Commit messages before the renumbering still say `-760` where they mean `-763`.
+- 33 mutants of the app code: each protecting line taken out in turn. 32 turn a test red. One does not: `asked` in the page's effect; the change of view already covers it.
+- The limit turned `statement-lists.spec.ts` red (one family sent about thirty files in seconds). It now has five families who take turns; ⛔ the number is not raised.
+
+**Emulator** (Pixel_9, a dev build, a seeded API, codes lapsed a day before; BigDev has not looked):
+
+| Leg | Seen |
+|---|---|
+| Home, first day of the drive; Hindi 1.0 and 2.0, English 1.0 | line and button below "My Pool"; nothing cut |
+| The page | the bar with its arrow; the arrow goes back to Home |
+| Account 1, a plain file; then account 2, a locked one | both read; no code asked |
+| The password 5 min 15 s after the choice, the phone's cache emptied by hand | taken, not chosen again |
+| The phone's copies | gone after "read"; there while the password is awaited; gone after the photo and the empty file |
+| No connection: a phone that had opened the page, and a fresh one | text 3, *Try again*, call us; back online *Try again* opens the page |
+| Verified while the password is awaited | text 2; still there 76 s and three console reads later; Home's button gone; the page by its address: text 4 |
+| A photo; an empty file (Hindi 2.0) | the ruled words; "not accepted" |
+| The keyboard, 1.0 and 2.0 | after a fix: field, *Show* and *Continue* above it |
+
+**Found on the emulator and fixed:** (1) the keyboard covered *Continue* and half the field: React Native tells a keyboard's height once, and Gboard adds a row afterwards; (2) *Show* lost the top of its Hindi vowel sign at 2.0; (3) after text 2 the page still asked for a statement twice a week.
+
+**Not run:** TalkBack (does not block, `-568`); iOS; a real phone; *"no answer after two minutes"* and text 1 on a device (unit tests only).
 
 ### Completion Notes List
 
 - 2026-12-31: Ultimate context engine analysis completed - comprehensive developer guide created. Not validated by a second reader.
 - 2026-12-31: validated by a second reader (v1.8): 17 findings, all applied. By reading only; nothing was run.
+- 2026-12-31, BUILT:
+  - **Server:** the statement route asks for the session only, and takes 10 a minute from one member, counted after the session check and before the file is read. Claim filing, its papers and bank details still answer `auth.step_up_required` (tested in the same drive); the memorial's own tests are unchanged and pass.
+  - **The answers** are one table in `upload-view.ts` (`resolveUploadFailure`); one function ends a file (`endFile`).
+  - **The phone's copy:** `pickedCopy` in `held-file.ts` knows which requests still read it, and deletes it only when the last has ended, also one given up after two minutes.
+  - **The page** always shows words; the upload tells it when it holds something, and the last console then stays.
+  - **Home** asks the console's own read without the accounts and keeps only yes or no, in memory.
+- **Choices of mine, for the reviewer:** the line that asks for statements is hidden after text 2, because the Panel was told that it stands *"until the drive is marked Verified"* (`-762`). A read of the page that ran out of time is not tried a second time by itself. The buttons *Share a different file*, *Start again* and *Call us* stand outside the spoken groups, or a screen reader on an iPhone could not reach them. The new words test also runs in the CI job for text-only changes (`ci.yml`).
+- **Open:** Task 8.3, the pull request's CI run, after the code review. The tone review of the words is owed (`docs/tone-review-checklist.md`).
 
 ### File List
+
+- `.decision-log.md`
+- `.github/workflows/ci.yml`
+- `_bmad-output/implementation-artifacts/7-25-the-family-can-open-and-send-its-statement.md` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-7-25-the-way-to-the-statement-page.md` (new)
+- `apps/api/src/modules/auth/member/member-auth.handlers.ts`
+- `apps/api/src/modules/nominee-console/handlers.ts`
+- `apps/api/src/modules/nominee-console/routes.ts`
+- `apps/api/src/modules/reconciliation/handlers.ts`
+- `apps/api/src/modules/reconciliation/routes.ts`
+- `apps/api/src/modules/self-verify/routes.ts`
+- `apps/api/tests/integration/reconciliation/_journey.ts`
+- `apps/api/tests/integration/reconciliation/statement-lists.spec.ts`
+- `apps/api/tests/integration/reconciliation/upload-core.spec.ts`
+- `apps/mobile/app/(nominee)/_layout.tsx`
+- `apps/mobile/app/(nominee)/index.tsx`
+- `apps/mobile/app/(tabs)/index.tsx`
+- `apps/mobile/app/_layout.tsx`
+- `apps/mobile/components/common/WideButton.tsx` (new)
+- `apps/mobile/components/nominee-console/BankStatementUpload.tsx`
+- `apps/mobile/components/nominee-console/NomineeConsole.tsx`
+- `apps/mobile/components/nominee-console/StatementEntry.tsx` (new)
+- `apps/mobile/components/nominee-console/console-view.ts`
+- `apps/mobile/components/nominee-console/nominee-console-cache.ts`
+- `apps/mobile/components/nominee-console/upload-view.ts`
+- `apps/mobile/components/nominee-console/useNomineeConsoleQuery.ts`
+- `apps/mobile/components/nominee-console/useStatementEntryQuery.ts` (new)
+- `apps/mobile/lib/held-file.ts`
+- `apps/mobile/tests/unit/_a11y-walker.ts`
+- `apps/mobile/tests/unit/bank-statement-upload-render.test.ts`
+- `apps/mobile/tests/unit/bank-statement-upload-view.test.ts`
+- `apps/mobile/tests/unit/contributor-list-render.test.ts`
+- `apps/mobile/tests/unit/family13-11b-scan.test.ts`
+- `apps/mobile/tests/unit/fee-status-cache-clear.test.ts`
+- `apps/mobile/tests/unit/nominee-console-page-render.test.ts` (new)
+- `apps/mobile/tests/unit/nominee-console-view.test.ts`
+- `apps/mobile/tests/unit/statement-entry-render.test.ts` (new)
+- `apps/mobile/tests/unit/top-bar-titles-render.test.ts`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/helpline-bank-statement-files.md`
+- `docs/tone-review-checklist.md`
+- `friction-budget.md`
+- `packages/api-client/src/index.ts`
+- `packages/api-client/tests/member-statement-client.test.ts`
+- `packages/domain/src/claim/nominee-handover.ts`
+- `packages/domain/src/nominee-console/read.ts`
+- `packages/i18n/locales/en/nominee-console.json`
+- `packages/i18n/locales/hi/nominee-console.json`
+- `packages/i18n/tests/statement-page-copy.test.ts` (new)
+- `scripts/ci-wiring/ci-wiring.test.ts`
+- `scripts/microcopy/moderation-advice.test.ts`
+
+## Change Log
+
+| Date | Version | What |
+|---|---|---|
+| 2026-12-31 | 2.0 | Built: Tasks 0 to 7, 8.1 and 8.2. Decision `-760` renumbered `-763`. Status in-progress -> review; 8.3 open |

@@ -23,7 +23,7 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 3. **Any phone may download the file:** a son's, a daughter's or a neighbour's. **It is sent from the app where the MEMBER's account is signed in:** the account of the person who died, with their mobile number. The nominee's own account does not show the page.
 4. **They have the file: they send it in the app.** On the first screen, under the card *My Pool* if there is one: *Share your bank statement* → the account → *Choose a file to share*. For the other account they do the same again, below the answer.
    - The button is there from the first day of the drive until the drive is Verified. If it is missing: is it the member's account? Is the phone online? Ask them to close the app and open it again.
-   - ⛔ **No code is needed** to send a statement (`2026-12-31-760`), and nobody from the Trust asks for one there. Someone who does is not from us: section 5.
+   - ⛔ **No code is needed** to send a statement (`2026-12-31-763`), and nobody from the Trust asks for one there. Someone who does is not from us: section 5.
    - **They can no longer sign in** (the member's SIM is gone): they cannot send it themselves. Go to step 6, and count the case with the drive's code (section 5).
 5. **The app asks for a password.** Many banks lock the file. The bank's own e-mail or message says what the password is, often a part of the name with the date of birth or the mobile number. **The family types it in the app.**
    - ⛔ **Never ask for the password, and do not listen to it or write it down.** The app tells the family that our staff never ask for it.

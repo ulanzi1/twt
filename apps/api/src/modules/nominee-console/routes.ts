@@ -5,7 +5,7 @@
 // by the Story 1.14 login-wall CI gate; NOT added to the public allowlist (it is a member self-view).
 //
 // The READ needs only the member session (the 8.2/8.3 posture). So does the console's one WRITE, the bank
-// statement (`../reconciliation/routes.ts`): no code since Story 7.25 (`2026-12-31-760`).
+// statement (`../reconciliation/routes.ts`): no code since Story 7.25 (`2026-12-31-763`).
 
 import { NomineeConsoleQuery, NomineeConsoleResponse } from '@twt/contracts';
 import type { FastifyInstance } from 'fastify';

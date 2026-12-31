@@ -4,7 +4,7 @@
 //
 // The `claim_handover` step-up is held by the MEMBER (one row per member and action) and records ⛔ recipient (G7), so a live one cannot be
 // traced to a nominee. It opens claim intake, the certificate and BANK DETAILS, and memorial writes; ⛔ not the family's bank statement, which
-// needs no code (Story 7.25, `2026-12-31-760`): a person found can still send one while the phone is signed in. ⇒ when a finding names the
+// needs no code (Story 7.25, `2026-12-31-763`): a person found can still send one while the phone is signed in. ⇒ when a finding names the
 // person the code goes to NOW, the finding's own transaction deletes the step-up and every unused code.
 
 import { sql } from 'drizzle-orm';

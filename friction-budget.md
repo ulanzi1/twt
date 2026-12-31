@@ -3684,9 +3684,10 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 
 **Story 2.8 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-31-755`, `-756`, `-760`; 2026-12-31, branch `story/2-8-member-notices-are-short-and-the-terms-carry-the-rest`):** ⛔ step, screen or choice is forced on a member, a family or a visitor. What a person reads gets shorter (40 texts). One link, "Terms & Conditions", is added on the app's home page and in the public footer: optional, and nothing waits on it. The data-request tick-box keeps its place; only its help text says when to tick it. One line is taken off the public drive list.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
-**Story 7.25 disposition (one row added, ⛔ row retired, ⛔ row amended; `2026-12-31-760`, `-761`, `-762`; 2026-12-31, branch `story/7-25-the-family-can-open-and-send-its-statement`):** a family finds the page for its bank statement by itself.
+
+**Story 7.25 disposition (one row added, ⛔ row retired, ⛔ row amended; `2026-12-31-763`, `-761`, `-762`; 2026-12-31, branch `story/7-25-the-family-can-open-and-send-its-statement`):** a family finds the page for its bank statement by itself.
 1. **Asked, optional:** a statement twice a week, by one line on Home and on the page. No reminder is built, and a family that sends none loses nothing.
-2. **A step less:** no code is asked for when a statement is sent (`-760`). Until now the page wanted the nominee's code, never asked for it, and said *"try again in a little while"*.
+2. **A step less:** no code is asked for when a statement is sent (`-763`). Until now the page wanted the nominee's code, never asked for it, and said *"try again in a little while"*.
 3. **"Try again" only where waiting helps.** Otherwise the page says what to do: call us, choose another file, or nothing more. A page that does not open says so, with a button to try again.
 4. **Taken off:** the page's first line, a list that showed another drive's helpers, and two boxes that were not so.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

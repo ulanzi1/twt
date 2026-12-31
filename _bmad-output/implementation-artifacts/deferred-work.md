@@ -96,7 +96,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **7.19-D2 — the upload needs the family's handover code, and the app never asks for it there.** The route wants a fresh `claim_handover` step-up, which lasts 5 minutes and is minted
   only while a claim is being filed or a memorial is sent. Weeks later the upload answers 403 and `BankStatementUpload` says "try again in a little while", which can never help. Present
   since 9.3; seen on the emulator 2026-12-27. The memorial's code panel (`apps/mobile/lib/handover-gate.ts`) is the model to follow. ⭐ HOMED 2026-12-27: row `7-25`, with D1.
-  - ✅ **DISCHARGED 2026-12-31 (Story 7.25, built), another way:** no code is asked for when a statement is sent (`2026-12-31-760`, BigDev). The route has a limit instead: 10 a minute from one member.
+  - ✅ **DISCHARGED 2026-12-31 (Story 7.25, built), another way:** no code is asked for when a statement is sent (`2026-12-31-763`, BigDev). The route has a limit instead: 10 a minute from one member.
 - **7.19-D3 — other screens that send a picked file a second time may lose it.** Android empties an app's cache on a nearly full phone. 7.19 holds the bytes (`apps/mobile/lib/held-file.ts`)
   for a locked statement only; the death certificate and the self-verify screenshot were not checked. ⭐ Trigger: the next change to either.
 - **7.19-D4 — a real statement that spans more than 366 days goes to staff** (AC5 rule 4). One of the real samples does. ⭐ Trigger: the first family it happens to, or `7-18`.
@@ -109,7 +109,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **6.22c-CR-W2 — erasure overwrites the succession papers' object keys before the objects are deleted**, with no marker to retry from. Erasure does not run on a
   death today. ⭐ Trigger: the retention rule for these papers.
 - **6.22c-CR-W3 — a survivor's live `claim_handover` step-up outlasts a review's set-aside** until it expires. They were the lawful recipient when it was opened.
-  - 2026-12-31 (Story 7.25): it no longer touches bank statements, which need no code (`2026-12-31-760`). For claim papers, bank details and the memorial it stands.
+  - 2026-12-31 (Story 7.25): it no longer touches bank statements, which need no code (`2026-12-31-763`). For claim papers, bank details and the memorial it stands.
 - **6.22c-CR-W4 — AC12's retention and disclosure matrix rows are still owed outside this repo.** ⭐ Trigger: before roster Row 80 closes.
 - **6.22c-CR-W5 — a court's paper that reverses an agreement clears the earlier one from the record** (who, when and the note). The audit trail keeps
   both acts; the earlier note's words are gone. Keeping them needs a rule for which of two agreements counts. ⭐ Trigger: the next change to
@@ -122,7 +122,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **6.22c-CR-W8 — a person paid on proof of succession can never upload the family's bank statement** (no handover code goes to them), and cannot author
   the memorial. Story 7.12 settles a drive only with a statement, so such a drive stays "Closed" unless staff upload it. Roster Row 81 (b) / row `7-14`
   already require the staff screen. ⭐ Trigger: `7-14` before the first succession drive.
-  - 2026-12-31 (Story 7.25): the statement half **ENDS**: no code is needed (`2026-12-31-760`), so whoever is signed in with the member's account can send one. The memorial half stays.
+  - 2026-12-31 (Story 7.25): the statement half **ENDS**: no code is needed (`2026-12-31-763`), so whoever is signed in with the member's account can send one. The memorial half stays.
 
 ## Deferred from: development of Story 6.22c (2026-12-26)
 
@@ -18126,7 +18126,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-19-read-a-statement-from-any-bank.md, second pass (2026-12-27)
 
 - **The handover step-up lasts 5 minutes.** A family asked for a file's password may take longer to find it. Extends 7.19-D2: row `7-25` must step up without remounting the upload, or the held file and the typed password are lost.
-  - ✅ **DISCHARGED 2026-12-31 (Story 7.25):** its cause is gone, no code is asked for (`2026-12-31-760`). A password typed ten minutes later is sent with the same file.
+  - ✅ **DISCHARGED 2026-12-31 (Story 7.25):** its cause is gone, no code is asked for (`2026-12-31-763`). A password typed ten minutes later is sent with the same file.
 - **The picker's copy of the statement stays in the app's cache.** `copyToCacheDirectory` leaves it after success, refusal or a different file; the app never deletes it. Older than 7.19.
   - ✅ **DISCHARGED 2026-12-31 (Story 7.25, DL7):** it goes after a final answer, when another file is wanted and when the page closes, ⛔ never while a request still reads it (`pickedCopy`, `lib/held-file.ts`). An app that is killed can leave one; the phone clears that folder by itself.
 - **A multipart upload has no timeout on Android.** `callMultipart` passes no abort signal, so a stalled connection can spin without end.

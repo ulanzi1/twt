@@ -4,7 +4,7 @@ baseline_commit: 6c196196e
 
 # Story 2.8: Member Notices Are Short, and the Terms Carry the Rest `[GOVERNANCE]`
 
-Status: in-progress
+Status: review
 
 **Decided:** DL1 to DL9 and the 32 texts of Part 1 (BigDev, `2026-12-31-755`), and the 8 texts of Part 2 (the Trustee Panel, `2026-12-31-756`: 1 A, 2 B, 3 A). **All 40 are built in this story. Nothing is open for the build.** The counsel question (6 texts, Part 3) is written, not recorded as sent; it does not hold up the build (DL4).
 
@@ -92,38 +92,38 @@ No predicate that gates a member's access to a benefit is added or changed. Only
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0: before any code**
+- [x] **Task 0: before any code**
   - [x] 0.1 BigDev answered DL1 to DL9 and Part 1: `2026-12-31-755`, committed alone. It names the earlier approvals it changes.
-  - [ ] 0.2 `git fetch`; rebase if main moved; run the count of F1 again; look at new long texts of other branches (F10).
+  - [x] 0.2 `git fetch`; rebase if main moved; run the count of F1 again; look at new long texts of other branches (F10).
   - [x] 0.3 Row `2-9` (privacy policy page) is in `epics.md` and `sprint-status.yaml`, backlog; 6-44 has its dated line. Row `2-8a` only at landing, if something is unanswered (DL4).
   - [x] 0.4 The Panel note, sent and RULED 2026-12-31: `2026-12-31-756`, committed alone. ⚠ Both leaving pages (paid and never paid) carry the history line of 2 B.
   - [x] 0.5 The counsel question is WRITTEN: `_bmad-output/planning-artifacts/counsel-question-2026-12-31-2-8-shorter-messages.md`. ⛔ Not sent.
-- [ ] **Task 1: the rule** (AC 1)
-  - [ ] 1.1 The rule text into tone guide §1 and one checkbox into checklist §1, linked to each other. ⚠ The guide says each checklist item maps to one of its dimensions: keep it inside "Voice", ⛔ no fifth dimension. §5's table: the length check joins the "Automated floor" row.
-  - [ ] 1.2 Family 18 in the code checklist, with the "Extended" line at the top as for 14 to 17.
-- [ ] **Task 2: the check** (AC 2, 3), `packages/i18n/scripts/`
-  - [ ] 2.1 `lib.ts`, pure: `checkLength({ en, classification, longTexts })`. Words = `value.trim().split(/\s+/)`. Skip keys starting with `$` and namespaces that `resolveClassification` calls admin-facing.
-  - [ ] 2.2 `packages/i18n/long-texts.json`: `{ "<namespace>:<key>": "<reason>" }`. ⛔ Not inside `locales/`, where every file is read as wording.
-  - [ ] 2.3 `check-parity.ts` runs it after the parity check and prints both kinds before it exits. ⛔ No new CI job, no new script name. ⚠ Add `long-texts.json` to the `inputs` of `i18n:check-parity` in `turbo.json`: it is not among them, and a cached pass would hide a change.
-  - [ ] 2.4 Tests, both directions (AI-11b-6): 31 words unlisted fails; 30 passes; 31 listed passes; listed and gone fails; listed and 30 fails; empty reason fails; `$` key and admin-facing pass. One test over the real files.
-  - [ ] 2.5 Fill the list from the table below.
-- [ ] **Task 3: the words of Parts 1 and 2** (AC 4 to 8)
-  - [ ] 3.1 Both locale files, 40 texts, copied from the words file (its `<br>` is a line break; the leaving pages keep today's empty lines before and after the list). ⛔ No own improvements: a wish is a question to BigDev.
-  - [ ] 3.2 The tests that hold old words (table below, rows 1 and 2). ⚠ `$comment`s and test titles that name `-508`, `-547` or `-584` for these words gain `-756`. ⛔ Never loosen one to pass: replace the old words by the new ones.
-  - [ ] 3.3 Take off `sahyog-drive:consent.note`: the line and its comment in `sahyog.astro`, its style, the key in both languages, and its entries in `sahyog-copy.test.ts` and `sahyog-empty-section.test.ts`. Close the item in `deferred-work.md`.
-  - [ ] 3.4 `nominee_link.json`: its `$comment` still says the Hindi awaits approval; it was approved 2026-10-24. Correct it.
-  - [ ] 3.5 `docs/policies/out-of-band-contributions.md` §6 and §7: name this story as the one that changed Screen 3; check that what §6 quotes is still there.
-- [ ] **Task 4: the links** (AC 9, 10)
-  - [ ] 4.1 `termsUrl(locale)` in `apps/mobile/lib/public-site.ts`, like `publicSiteHomeUrl`.
-  - [ ] 4.2 `components/settings/TermsEntry.tsx`, the look of `LanguageSettingsEntry`, label `t('tc.title')` (exists in both languages), `accessibilityRole="link"`, `Linking.openURL` in a `try` as in `LockInClockWidget`. On the home tab directly under `LanguageSettingsEntry`.
-  - [ ] 4.3 `PublicShell.astro` footer: a link to `/terms?lang=<locale>`, label `terms:page_title`.
-  - [ ] 4.4 Tests: the address in both languages; a failed open does not throw; the footer link is there in both languages, and the a11y job stays green.
+- [x] **Task 1: the rule** (AC 1)
+  - [x] 1.1 The rule text into tone guide §1 and one checkbox into checklist §1, linked to each other. ⚠ The guide says each checklist item maps to one of its dimensions: keep it inside "Voice", ⛔ no fifth dimension. §5's table: the length check joins the "Automated floor" row.
+  - [x] 1.2 Family 18 in the code checklist, with the "Extended" line at the top as for 14 to 17.
+- [x] **Task 2: the check** (AC 2, 3), `packages/i18n/scripts/`
+  - [x] 2.1 `lib.ts`, pure: `checkLength({ en, classification, longTexts })`. Words = `value.trim().split(/\s+/)`. Skip keys starting with `$` and namespaces that `resolveClassification` calls admin-facing.
+  - [x] 2.2 `packages/i18n/long-texts.json`: `{ "<namespace>:<key>": "<reason>" }`. ⛔ Not inside `locales/`, where every file is read as wording.
+  - [x] 2.3 `check-parity.ts` runs it after the parity check and prints both kinds before it exits. ⛔ No new CI job, no new script name. ⚠ Add `long-texts.json` to the `inputs` of `i18n:check-parity` in `turbo.json`: it is not among them, and a cached pass would hide a change.
+  - [x] 2.4 Tests, both directions (AI-11b-6): 31 words unlisted fails; 30 passes; 31 listed passes; listed and gone fails; listed and 30 fails; empty reason fails; `$` key and admin-facing pass. One test over the real files.
+  - [x] 2.5 Fill the list from the table below.
+- [x] **Task 3: the words of Parts 1 and 2** (AC 4 to 8)
+  - [x] 3.1 Both locale files, 40 texts, copied from the words file (its `<br>` is a line break; the leaving pages keep today's empty lines before and after the list). ⛔ No own improvements: a wish is a question to BigDev.
+  - [x] 3.2 The tests that hold old words (table below, rows 1 and 2). ⚠ `$comment`s and test titles that name `-508`, `-547` or `-584` for these words gain `-756`. ⛔ Never loosen one to pass: replace the old words by the new ones.
+  - [x] 3.3 Take off `sahyog-drive:consent.note`: the line and its comment in `sahyog.astro`, its style, the key in both languages, and its entries in `sahyog-copy.test.ts` and `sahyog-empty-section.test.ts`. Close the item in `deferred-work.md`.
+  - [x] 3.4 `nominee_link.json`: its `$comment` still says the Hindi awaits approval; it was approved 2026-10-24. Correct it.
+  - [x] 3.5 `docs/policies/out-of-band-contributions.md` §6 and §7: name this story as the one that changed Screen 3; check that what §6 quotes is still there.
+- [x] **Task 4: the links** (AC 9, 10)
+  - [x] 4.1 `termsUrl(locale)` in `apps/mobile/lib/public-site.ts`, like `publicSiteHomeUrl`.
+  - [x] 4.2 `components/settings/TermsEntry.tsx`, the look of `LanguageSettingsEntry`, label `t('tc.title')` (exists in both languages), `accessibilityRole="link"`, `Linking.openURL` in a `try` as in `LockInClockWidget`. On the home tab directly under `LanguageSettingsEntry`.
+  - [x] 4.3 `PublicShell.astro` footer: a link to `/terms?lang=<locale>`, label `terms:page_title`.
+  - [x] 4.4 Tests: the address in both languages; a failed open does not throw; the footer link is there in both languages, and the a11y job stays green.
 - [ ] **Task 5: Part 3, if counsel answers before landing** (AC 5)
   - [ ] 5.1 Record the answer first, alone. Then the words, their tests, and the list (texts that fall to 30 or fewer leave it).
 - [ ] **Task 6: proof**
   - [ ] 6.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full `ci:local` once, after the code review.
-  - [ ] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser.
-  - [ ] 6.3 `docs/tone-review-checklist.md`, the ad-hoc table: one row for these words. BigDev did not write them and may sign; until then it says NONE.
+  - [x] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser.
+  - [x] 6.3 `docs/tone-review-checklist.md`, the ad-hoc table: one row for these words. BigDev did not write them and may sign; until then it says NONE.
 
 ## The rule text (Task 1)
 
@@ -223,10 +223,111 @@ No new row. The terms, when published, must say what F4 names. BigDev takes that
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
+
+### Implementation Plan
+
+- `checkLength` is a second pure function beside `checkParity` in `lib.ts`; `check-parity.ts` prints both kinds of finding and then exits. The list is read from `long-texts.json`, which is now one of the turbo inputs.
+- The 40 texts were copied by a script from the words file; the 8 of the Panel were taken from the table in `-756`, which keeps the empty lines of the leaving pages. The script first compared every "Today" text with the locale file: no difference.
+- A public page in both languages (`/invite`, `/peer-request`) gets one terms link for each language. The address is built from the language alone, because those two addresses carry a code.
+
 ### Debug Log References
+
+- **Task 0.2:** `origin/main` was at `6c196196e` when the build began, so no rebase. Count again: 2,388 / 105 / 60. Other branches: only 7.18's `nominee-console:upload.fallback.body_closed` (32) is new and over 30. ⚠ `origin/main` moved during the build (Story 6.45 landed): rebase before the pull request.
+- **Red first:** the length tests, the terms entry and the footer link failed before the code. The tests that held old words were changed in the same step as the words, so for those no red run was made.
+- **Mutants of `checkLength`:** 16. 15 were caught at once; one (`inherit-ns`) survived a weak case, the case was corrected and it is caught.
+- **The cache:** with a line taken out of `long-texts.json`, turbo ran the check again (cache miss) and it failed, naming `rtbf.ack_body`, 54 words and the list.
+- **Test server `twt-test`, no database:** the unit tests of all 22 packages passed (mobile 4,447; admin 4,172; domain 5,197; contracts 2,186; api 1,913; jobs 1,902; public 887; i18n 177). Type check and lint of the whole workspace, the wording gates, the friction check and the OpenAPI check passed. The tests that need a database were skipped here; they run in the full `ci:local` after the code review.
+- **`a11y-axe`** (its own database and its own build): 1 test over every public route and state, passed; ⛔ new exemption.
+- **Public footer, Chromium at 360 px, built site:** the link is on all ten addresses opened (terms hi / en, rules, blog, in memoriam, members, the drive list, `/invite`, `/peer-request`, a page that does not exist), in the page's language, and nothing scrolls sideways. In memoriam, members and the drive list were seen only in their "not available" state. From `/invite?c=…` the link opens the terms page without the code and without a referrer.
+- **Emulator (Pixel_9, a made-up member, the real API on the server).** ⚠ Answered by a stand-in, ⛔ by the API: the identity notice, the payment that did not match, and "has paid" on the leaving page.
+
+| Screen | hi 1.0 | hi 2.0 | en 1.0 | en 2.0 |
+|---|---|---|---|---|
+| Home, "Terms & Conditions" under Language | seen | seen | seen | seen |
+| Identity card | details do not match | new photos (lower half) | new photos | not seen |
+| Leaving page | never paid | paid, and the confirm page | paid | paid |
+| Nominee page, the change notice | seen | seen | seen | seen |
+| Payment ₹50 over | seen | not seen | seen | not seen |
+
+  Nothing of the new words is cut. The link opened `https://twt.org/…` in the phone's browser; that browser then hung at its own first start, so the page itself was not seen on the phone. **Not seen:** the locked nominee page (the app kept its earlier answer), TalkBack (not run, `-568`).
+- **Seen, ⛔ from this story:** at font 2.0 the "g" of "Language" and its neighbours, the text in the nominee's name box and the top of some Hindi headings are cut.
 
 ### Completion Notes List
 
 - 2026-12-31, create-story: ultimate context engine analysis completed - comprehensive developer guide created.
+- 2026-12-31, dev-story: Tasks 0 to 4, 6.2 and 6.3 are done. AC 1 to 4 and 6 to 10 are met; AC 5 is met for Parts 1 and 2.
+- **Open, by the story's own design:** Task 5 (counsel has not answered; the question is not recorded as sent; what is unanswered at landing becomes row `2-8a`, DL4) and the second half of 6.1 (the full `ci:local`, once, after the code review).
+- `long-texts.json` has 33 lines, as predicted. Its reasons for Part 3 say "with counsel".
+- The four texts the Panel ruled for the leaving pages and the lock-in card are now also pinned word for word in both languages (`ruled-copy-q2-resolves.test.ts`).
+- Beyond the task list, in comments and documents only: five code comments that quoted old words, `docs/ux/empty-skeleton-error-inventory.md` and `packages/i18n/README.md`.
+- The tone review is recorded as owed: reviewer NONE.
 
 ### File List
+
+`_bmad-output/implementation-artifacts/`: this file, `sprint-status.yaml`, `deferred-work.md`
+
+- mod  _bmad/custom/load-bearing-invariant-checklist.md
+- mod  apps/api/src/modules/member-moderation-appeals/routes.ts
+- mod  apps/mobile/app/(claim)/acknowledgement.tsx
+- mod  apps/mobile/app/(membership)/index.tsx
+- mod  apps/mobile/app/(tabs)/index.tsx
+- mod  apps/mobile/app/(withdrawal)/index.tsx
+- mod  apps/mobile/components/settings/LanguageSettingsEntry.tsx
+- new  apps/mobile/components/settings/TermsEntry.tsx
+- mod  apps/mobile/lib/public-site.ts
+- mod  apps/mobile/tests/unit/announcement-channels-source-pins.test.ts
+- mod  apps/mobile/tests/unit/identity-check-notice-copy.test.ts
+- mod  apps/mobile/tests/unit/joining-fee-home-card.test.ts
+- mod  apps/mobile/tests/unit/language-source-pins.test.ts
+- mod  apps/mobile/tests/unit/nominee-form-link-render.test.ts
+- mod  apps/mobile/tests/unit/offer-section-render.test.ts
+- mod  apps/mobile/tests/unit/ruled-copy-q2-resolves.test.ts
+- mod  apps/mobile/tests/unit/terminated-surface.test.ts
+- new  apps/mobile/tests/unit/terms-entry.test.ts
+- mod  apps/mobile/tests/unit/withdrawal-unpaid-words.test.ts
+- mod  apps/public/src/layouts/PublicShell.astro
+- mod  apps/public/src/pages/sahyog.astro
+- new  apps/public/tests/public-shell-terms-link.test.ts
+- mod  apps/public/tests/sahyog-copy.test.ts
+- mod  apps/public/tests/sahyog-empty-section.test.ts
+- mod  docs/policies/out-of-band-contributions.md
+- mod  docs/tone-guide.md
+- mod  docs/tone-review-checklist.md
+- mod  docs/ux/empty-skeleton-error-inventory.md
+- mod  packages/i18n/README.md
+- mod  packages/i18n/locales/en/claim.json
+- mod  packages/i18n/locales/en/common.json
+- mod  packages/i18n/locales/en/contribution.json
+- mod  packages/i18n/locales/en/field_worker_app.json
+- mod  packages/i18n/locales/en/helpdesk.json
+- mod  packages/i18n/locales/en/known_people.json
+- mod  packages/i18n/locales/en/members.json
+- mod  packages/i18n/locales/en/memorial.json
+- mod  packages/i18n/locales/en/nominee_link.json
+- mod  packages/i18n/locales/en/pool-onboarding.json
+- mod  packages/i18n/locales/en/sahyog-drive.json
+- mod  packages/i18n/locales/hi/claim.json
+- mod  packages/i18n/locales/hi/common.json
+- mod  packages/i18n/locales/hi/contribution.json
+- mod  packages/i18n/locales/hi/field_worker_app.json
+- mod  packages/i18n/locales/hi/helpdesk.json
+- mod  packages/i18n/locales/hi/known_people.json
+- mod  packages/i18n/locales/hi/members.json
+- mod  packages/i18n/locales/hi/memorial.json
+- mod  packages/i18n/locales/hi/nominee_link.json
+- mod  packages/i18n/locales/hi/pool-onboarding.json
+- mod  packages/i18n/locales/hi/sahyog-drive.json
+- new  packages/i18n/long-texts.json
+- mod  packages/i18n/scripts/check-parity.ts
+- mod  packages/i18n/scripts/lib.ts
+- mod  packages/i18n/tests/known-people-copy.test.ts
+- new  packages/i18n/tests/long-texts.test.ts
+- mod  packages/i18n/tests/nominee-link-copy.test.ts
+- mod  turbo.json
+
+## Change Log
+
+| Date | Change |
+|---|---|
+| 2026-12-31 | Story 2.8 built: 40 shorter texts, the length check, the rule in the guides, the links to the terms. Status: review. |

@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31bj (STORY 2.8 BUILT, row in-progress -> review: 40 shorter texts of `-755` and `-756`, the length check in the i18n-parity job with 33 listed texts, the rule in the guides and the code checklist, the links to the terms in the app and in every public footer. Unit tests of all packages, a11y-axe and the emulator pass done. Open: the code review, one full ci:local after it, a rebase (6.45 landed), counsel's answer on 6 texts - what is unanswered at landing becomes row 2-8a. Not pushed.)
 # last_updated: 2026-12-31bi (STORY 2.8 IN DEVELOPMENT - bmad-dev-story started on `story/2-8-member-notices-are-short-and-the-terms-carry-the-rest`; origin/main unchanged at 6c196196e, no rebase. Row 2-8 ready-for-dev -> in-progress.)
 # last_updated: 2026-12-31bh (STORY 2.8 - THE PANEL RULED (DR + KB, relayed by BigDev): 1 A, 2 B, 3 A, `2026-12-31-756`, committed alone. Story v1.2 builds those 8 texts together with the 32 of `-755`. Row stays ready-for-dev; only the counsel question (6 texts, not recorded as sent) is open and it does not hold up the build. Not pushed. Records only.)
 # last_updated: 2026-12-31bg (STORY 2.8 - the UPDATED Panel note is SENT by BigDev ("note sent"); it replaces the version sent earlier the same day; not ruled; channel, time and whether the text equals 0cc07048c not recorded. The counsel question is not recorded as sent. Row stays ready-for-dev; the build does not wait. Not pushed. Records only.)
@@ -22539,7 +22540,7 @@ development_status:
   2-7-consent-registry-granular-revocable: done
   # 2026-12-31: MINTED by the Epic 12 retrospective (AI-12-1, BigDev: disclosures short and few, the terms carry the rest). epics.md "Story 2.8".
   # 2026-12-31 (ledger `2026-12-31bh`): story v1.2; 32 texts decided by BigDev (`2026-12-31-755`), 8 ruled by the Panel (`2026-12-31-756`), all 40 built here. The counsel question (6 texts) is written, not recorded as sent; it does not hold up the build.
-  2-8-member-notices-are-short-and-the-terms-carry-the-rest: in-progress
+  2-8-member-notices-are-short-and-the-terms-carry-the-rest: review
   # 2-9 - NEW 2026-12-31 (author-commit `2026-12-31-755` item 9): no page shows a privacy policy, and several go-live rows ask for a published one. NEEDED BEFORE GO-LIVE. epics.md "Story 2.9", a stub.
   2-9-the-privacy-policy-has-a-page: backlog
   epic-2-retrospective: done

@@ -6,13 +6,13 @@ baseline_commit: 4de35a6e2
 Status: ready-for-dev
 
 <!-- v1.0 - 2026-12-31 by bmad-create-story. Worktree `.claude/worktrees/6-45-refused-request-answer`, branch `story/6-45-staff-say-who-a-person-is-on-a-refused-request`
-(its upstream is origin/main: push with an explicit refspec), on `main` = `4de35a6e2`. v1.1 - 2026-12-31: validated; Tasks 1 to 3 and the DL3 guard were tried in a throwaway copy on a live database (domain only; the api, admin and jobs suites were not run). v1.2 - 2026-12-31: a second validation, reading only. DL1-DL8 and S1-S5 are PROPOSED (not committed).
+(its upstream is origin/main: push with an explicit refspec), on `main` = `4de35a6e2`. v1.1 - 2026-12-31: validated; Tasks 1 to 3 and the DL3 guard were tried in a throwaway copy on a live database (domain only; the api, admin and jobs suites were not run). v1.2 - 2026-12-31: a second validation, reading only. v1.3 - 2026-12-31: DL1-DL8 and S1-S5 APPROVED by BigDev (`2026-12-31-748`).
 PQ1 and PQ2 are the Panel's, no note is written, and neither blocks the build.
 
 NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
-  - Decisions: highest on any branch `-744` (7.29) => next free `-745`.
+  - Decisions: this story's is `2026-12-31-748` (`-745` to `-747` are on the 7.18 branch).
   - Migrations, permission keys, event types, DLT templates, flags: none needed.
-  - Ledger: this file's creation is `2026-12-31f`, v1.1 is `2026-12-31h`, v1.2 is `2026-12-31m` (`g` and `i` to `l` are on other branches or `main`).
+  - Ledger: this file's creation is `2026-12-31f`, v1.1 is `2026-12-31h`, v1.2 is `2026-12-31m`, v1.3 is `2026-12-31z` (the letters between are on other branches or `main`).
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key,
 never by line number. Line numbers into code rot too: re-locate by function name. -->
@@ -78,7 +78,7 @@ Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not
 - ⭐ **F13** Every answer adds its step id to the declaration token of **every** claim of the death (`a=` in `resolveEffectiveNomineeDeclaration`). An authorisation to pay a person who proved succession counts only on the token it was given on. So an answer on refused claim A turns approved claim B from `succession` to `empty`: B's authorised person is no longer the claimant on file, and B's approval text, if not yet sent, ends `no_target:claimant_not_authorised` for good. It is so today when a third claim is open; this story would open it with every claim finished.
 - **F14** The app's filing code (`resolveClaimNomineeRecipient`) goes to nobody while anybody standing on the refused claim is not told apart. Once **everybody** there has been answered about and one can be paid, it goes to them (`survivor`).
 
-## Build decisions: PROPOSED (BigDev to approve at Task 0; all are the author's, except that the second half of DL3 narrows a ruling until the Panel answers PQ2 (b))
+## Build decisions: APPROVED (`2026-12-31-748`, BigDev, author-commit; all are the author's, except that the second half of DL3 narrows a ruling until the Panel answers PQ2 (b))
 
 | # | Decision | Why, and what it costs |
 |---|---|---|
@@ -91,7 +91,7 @@ Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not
 | DL7 | The refused claims are read by **their own statement with their own cap**, ⛔ by widening the existing query | That query takes the 500 oldest deaths. Refused claims never leave the database, so in one query they would in time push out deaths whose claims still wait to be paid. For the same reason the new statement itself leaves out a claim with nothing left to answer |
 | DL8 | Five staff sentences for a refused claim (S1 to S5). On the District Admin's page of a refused claim the banner is not shown for `nominee_review_period`; the helpline's and the trustee's pages keep it | F11 to F11c |
 
-### The staff words (English, as the rest of that page; BigDev to approve)
+### The staff words (English, as the rest of that page; APPROVED as written, `2026-12-31-748`)
 
 | # | Where | Words |
 |---|---|---|
@@ -146,9 +146,9 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Decisions first** (governance, committed alone, before code)
-  - [ ] 0.1 BigDev approves or changes DL1 to DL8 and S1 to S5; record them as one author-commit (`-745`, re-read the number). It names the dated line on `-715` that DL5 widens, and says that DL3 (b) narrows `-717` B until the Panel answers PQ2 (b).
+  - [x] 0.1 BigDev approved DL1 to DL8 and S1 to S5 as written; recorded as the author-commit `2026-12-31-748`, committed alone. It names the dated line on `-715` that DL5 widens, and says that DL3 (b) narrows `-717` B until the Panel answers PQ2 (b).
   - [ ] 0.2 BigDev decides on PQ1 and PQ2: a Panel note from `trustee-panel-routing-note-TEMPLATE.md`, or left as built and recorded in `deferred-work.md` with an owner. PQ2 (b) conflicts with a ruling: ⛔ close it as the author's.
-  - [ ] 0.3 `git fetch` and rebase onto `main` (it was three commits ahead on 2026-12-31). `deferred-work.md` and `sprint-status.yaml` conflict, records only: keep both sides. Then re-read `main` and the open branches for changes to the files listed below.
+  - [ ] 0.3 `git fetch` and rebase onto `main` (it was 21 commits ahead on 2026-12-31, none in this story's files). `deferred-work.md` and `sprint-status.yaml` conflict, records only: keep both sides. Then re-read `main` and the open branches for changes to the files listed below.
 - [ ] **Task 1 — The answer** (AC1 to AC4)
   - [ ] 1.1 `nominee-lock.ts`: add `nomineePersonAnswerStateRefusal(own, lookedAt, all)`: the result of `nomineeActStateRefusal(own, all)`, except that `claim_not_open` becomes `null` when `lookedAt.currentState === 'denied'`. Leave `nomineeActStateRefusal` and `NOMINEE_ACT_CLOSED_STATES` untouched.
   - [ ] 1.2 `answerNomineePerson`: use it in place of `assertActsOpen`, at the same point in the order, with `act.claim` as `lookedAt`.
@@ -224,7 +224,7 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
 Rules live in `packages/domain/src/claim/` and are transport-free; the API translates refusals; the admin page only shows what the server says. This story follows that and adds no file, except perhaps one spec. No library is added or upgraded, so no version research was needed.
 
 ### References
-- `.decision-log.md`: `-717`, `-716`, `-715` (dated line), `-649`, `-648` DL16, `-728`, `-737` Q4 A, `-726` item 1
+- `.decision-log.md`: `2026-12-31-748` (this story), `-717`, `-716`, `-715` (dated line), `-649`, `-648` DL16, `-728`, `-737` Q4 A, `-726` item 1
 - `_bmad-output/planning-artifacts/epics.md` § Story 6.45; `deferred-work.md`, the review of Story 6.42; roster Row 82
 - The Panel note named above (its E3 describes the code this story changes)
 
@@ -249,3 +249,4 @@ Rules live in `packages/domain/src/claim/` and are transport-free; the API trans
 | 2026-12-31 | 1.0 | Created (`bmad-create-story 6.45`) |
 | 2026-12-31 | 1.1 | Validated, nine findings applied: an answer no longer ends an approved payment to an authorised person (DL3, F13, AC2); the list finds the claim where the person stands and drops answered ones (AC6, Task 3); S4; DL6's cost (the filing code); AC5 and AC8 worded exactly |
 | 2026-12-31 | 1.2 | Validated a second time, seven findings applied: DL3 (b) said to narrow `-717` B, PQ2 split; S5 and the banner (F11b, F11c, DL8, AC7, Task 4); the third user of `readClaimantOnFile` (F6, DL5); DL6's cost; `since` and "listed already" exact (AC6, Task 3); Task 0.3 orders the rebase |
+| 2026-12-31 | 1.3 | DL1 to DL8 and S1 to S5 approved by BigDev as written (`2026-12-31-748`); Task 0.1 done. Open in Task 0: 0.2 (PQ1, PQ2) and 0.3 (rebase) |

@@ -9,7 +9,7 @@
 import { certificateNoticeCopy, type CertificateNoticeView } from '../../lib/death-certificate-view'
 import { useClaimT } from '../../lib/claim-i18n'
 import { CallHelplineCTA } from '../common/CallHelplineCTA'
-import { Button, Paragraph, YStack } from 'tamagui'
+import { Button, Paragraph, Text, YStack } from 'tamagui'
 
 export interface DeathCertificateNoticeProps {
   readonly notice: CertificateNoticeView
@@ -36,12 +36,19 @@ export function DeathCertificateNotice({
       {copy.uploadLabelKey && onUploadPress ? (
         <Button
           theme="accent"
+          height="auto"
+          minH={44}
+          py="$2"
+          noTextWrap
           accessibilityRole="button"
           accessibilityLabel={t(copy.uploadLabelKey)}
           testID="death-certificate-upload-button"
           onPress={onUploadPress}
         >
-          {t(copy.uploadLabelKey)}
+          {/* Story 6.44 — its own <Text>: at a large letter size a fixed height pressed the words against the edge (seen on the emulator). */}
+          <Text shrink={1} text="center" fontFamily="$body" fontSize="$4" color="$color">
+            {t(copy.uploadLabelKey)}
+          </Text>
         </Button>
       ) : null}
       {copy.helplineLabelKey ? <CallHelplineCTA label={t(copy.helplineLabelKey)} /> : null}

@@ -141,22 +141,25 @@ Code review 2026-12-31 (`6c196196e..5f833ba9a`; Blind Hunter, Edge Case Hunter, 
 
 **The fix (family 14).** The 8 patches were read by a second reader who did not write them (a fresh review agent), who asked for two corrections (the `body_closed` reason, the comment in `TermsEntry.tsx`) and some record edits, then read those too: nothing left. Tests on `twt-test`, a fresh clone: build, the parity and length gate, i18n, mobile (201 files), mobile type check and lint, `moderation-notify`, public, the wording gates and their tests - all passed. With `role="link"` taken out, `terms-entry.test.ts` fails in both languages. Not run: the database suites (the PR's CI run). The emulator and TalkBack followed (Debug Log, second pass).
 
-**Rebased** onto `origin/main` `2cdcda6a5`, commit by commit, decision entries byte for byte; the backup is `backup/2-8-pre-rebase-2026-12-31`. The review ran on the old ids.
+**Rebased twice**, commit by commit, decision entries byte for byte: onto `origin/main` `2cdcda6a5` during the review (backup `backup/2-8-pre-rebase-2026-12-31`), and onto `4898bfcb3` (14.9) for the pull request (backup `backup/2-8-pre-rebase2-2026-12-31`). The review ran on the first column's ids. Commit messages that cite ledger `bj` mean the line now lettered `cg`.
 
-| Before the rebase | After |
-|---|---|
-| `e3ae56c26` | `d7e149d9c` |
-| `56d718d9d` | `509d3dc4c` |
-| `f6756a8eb` | `e3b704794` |
-| `0cc07048c` | `f3cd63527` |
-| `2efcc3424` | `14a78b65b` |
-| `d85b07ee4` | `84bb44171` |
-| `af6c190f0` | `46b9a97bb` |
-| `fbfa4f391` | `91de8c67f` |
-| `5c1865b41` | `30bdcce15` |
-| `5f833ba9a` | `9e98a645e` |
-| `e90e34954` | `2947a1d62` |
-| `e79b98523` | `38751ac47` |
+| Reviewed | After the first | After the second |
+|---|---|---|
+| `e3ae56c26` | `d7e149d9c` | `654f8aaa5` |
+| `56d718d9d` | `509d3dc4c` | `e0aaa041d` |
+| `f6756a8eb` | `e3b704794` | `13456b073` |
+| `0cc07048c` | `f3cd63527` | `bd98105a0` |
+| `2efcc3424` | `14a78b65b` | `fac615f3a` |
+| `d85b07ee4` | `84bb44171` | `08c790c34` |
+| `af6c190f0` | `46b9a97bb` | `c8b10b317` |
+| `fbfa4f391` | `91de8c67f` | `725a3426b` |
+| `5c1865b41` | `30bdcce15` | `63a375aa1` |
+| `5f833ba9a` | `9e98a645e` | `0c5843138` |
+| `e90e34954` | `2947a1d62` | `6265a6def` |
+| `e79b98523` | `38751ac47` | `fa68ced8a` |
+| - | `c4abf7b60` | `fde52363c` |
+| - | `64cb9c67c` | `5851c1112` |
+| - | `12643a9a0` | `28ea5911f` |
 
 ## The rule text (Task 1)
 

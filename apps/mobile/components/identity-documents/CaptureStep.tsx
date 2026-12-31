@@ -208,9 +208,13 @@ export function CaptureStep({
   }, [phase])
 
   // Said when the camera is on screen and cannot be used yet: the approved "sending…" line, `shared` also for a field worker (`-732`, dated line).
+  const wasHeld = useRef(false)
   useEffect(() => {
-    if (held && phase === 'camera') announce(shared('kyc_documents.review_busy'))
-    // deps: each time the camera is held — ⛔ `t`
+    if (phase !== 'camera') return
+    if (held) announce(shared('kyc_documents.review_busy'))
+    else if (wasHeld.current) announce(t('kyc_documents.camera_take')) // free again: a screen-reader user is told
+    wasHeld.current = held
+    // deps: each time the camera is held or freed — ⛔ `t`
   }, [held, phase === 'camera'])
 
   /** Delete every file this step made — ⛔ state (the preview stays until the parent swaps the step). */

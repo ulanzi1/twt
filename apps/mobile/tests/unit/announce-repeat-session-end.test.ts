@@ -148,28 +148,40 @@ describe('every session boundary clears the announcement counter (code review P1
   })
 })
 
-// Story 13.9a code review — the upload hold is module state too: one account's unanswered send must not hold the next account's camera.
-describe('every session boundary lets go of a member’s unanswered photo send (Story 13.9a)', () => {
+// Story 13.9a code review — the upload hold is module state too: another member's camera is not held by the last one's unanswered send, and the SAME
+// member, signing out and in, still is (`-732` 1A).
+describe('a member’s unanswered photo send and the sessions of this phone (Story 13.9a)', () => {
   const hang = () => new Promise<void>(() => undefined)
-  it.each([
+  const mine = () => uploadIsOut(memberPhotoScope('pan_card'))
+  const boundaries = [
     ['signOut', () => ctx.current!.signOut()],
-    ['signIn over a session', () => ctx.current!.signIn(full(B))],
     ['a refused refresh', async () => mock.rejected!()],
     ['a termination found during a refresh', async () => mock.terminated!({})],
-  ])('%s', async (_what, cross) => {
+  ] as const
+
+  it.each(boundaries)('%s keeps it; the same member again is still held', async (_what, cross) => {
+    void trackUpload(memberPhotoScope('pan_card'), hang())
+    await act(cross)
+    expect(mine()).toBe(true)
+    await act(() => ctx.current!.signIn(full(A)))
+    expect(mine()).toBe(true)
+  })
+
+  it.each(boundaries)('%s, then ANOTHER member: released; a worker’s is not touched', async (_what, cross) => {
     void trackUpload(memberPhotoScope('pan_card'), hang())
     void trackUpload(workerPhotoScope('d-1', 'pan_card'), hang())
     await act(cross)
-    expect([uploadIsOut(memberPhotoScope('pan_card')), uploadIsOut(workerPhotoScope('d-1', 'pan_card'))]).toEqual([false, true])
+    await act(() => ctx.current!.signIn(full(B)))
+    expect([mine(), uploadIsOut(workerPhotoScope('d-1', 'pan_card'))]).toEqual([false, true])
   })
 
   it('a send that ends after it was let go does not release a newer one', async () => {
     let answer!: () => void
-    void trackUpload(memberPhotoScope('selfie'), new Promise<void>((r) => { answer = r }))
-    await act(() => ctx.current!.signOut())
-    void trackUpload(memberPhotoScope('selfie'), hang())
+    void trackUpload(memberPhotoScope('pan_card'), new Promise<void>((r) => { answer = r }))
+    await act(() => ctx.current!.signIn(full(B)))
+    void trackUpload(memberPhotoScope('pan_card'), hang())
     answer()
     await new Promise((r) => setTimeout(r, 0))
-    expect(uploadIsOut(memberPhotoScope('selfie'))).toBe(true)
+    expect(mine()).toBe(true)
   })
 })

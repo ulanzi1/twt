@@ -65,7 +65,7 @@ import { clearAnswerKeys } from '../components/workplace/suggestion-answer-key-c
 import { clearSavedNames } from './known-people-saved-names'
 // Story 3.15b code review P1 — the per-text announcement counter keys on the announced STRING, which can hold another member's name.
 import { resetAnnouncementRepeats } from './announce-repeat'
-import { forgetMemberUploads } from './unsettled-uploads'
+import { uploadsAreFor } from './unsettled-uploads'
 import { clearHomeCardDismissals, clearSessionSuggestionDismissals } from './home-card-dismissals'
 import { queryClient } from './query-client'
 import { clearRegistrationDraftCache } from './registration-draft-cache'
@@ -92,6 +92,10 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
   const [session, setSession] = useState<StoredSession | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [terminationNotice, setTerminationNotice] = useState<TerminationDuringRefresh | null>(null)
+  // Story 13.9a — whose unanswered photo sends hold the camera.
+  useEffect(() => {
+    if (session?.memberId !== undefined) uploadsAreFor(session.memberId)
+  }, [session?.memberId])
   const { setLocale } = useLocale()
   // Story 6.35 (LS5) — the session's member NOW, read by the foreground listener and by an in-flight sync (a result for a
   // member who is no longer signed in is dropped) — ⛔ a stale closure.
@@ -162,7 +166,6 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
       resetAnnouncementRepeats()
-      forgetMemberUploads()
       // Story 6.36c (fix-review) — the home cards' dismissals are now namespaced per account (`lib/home-card-dismissals`),
       // so they no longer need clearing here: this handler (registered once, at mount) cannot reliably name the OLD
       // account to target anyway, and a DIFFERENT account signing in next is already isolated by its own key.
@@ -199,7 +202,6 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
       resetAnnouncementRepeats()
-      forgetMemberUploads()
       // Story 6.36c (fix-review) — see the comment above: the namespaced dismissal key makes this clear unnecessary.
     })
     return () => {
@@ -234,7 +236,6 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearRegistrationDraftCache(queryClient)
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()
-    forgetMemberUploads()
     // Story 6.36c (fix-review) — the dismissal key is namespaced per account (`lib/home-card-dismissals`), so a
     // DIFFERENT account's dismissals are already isolated from this one; clearing here would ALSO lose a same-account
     // sign-out/sign-in's own dismissals, which is exactly the bug this fixed.
@@ -276,7 +277,6 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearSavedNames()
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()
-    forgetMemberUploads()
     // Story 6.36c (fix-review) — sign-out IS a reliable point to name the account (`session` is still in scope, below),
     // so its dismissals are cleared here for privacy/cleanup on a shared device.
     clearHomeCardDismissals(session?.memberId)
@@ -306,7 +306,6 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     // Cleared AGAIN, after the awaits: the screens stay mounted until `setSession(null)`, so a line announced while the logout
     // was in flight (the first clear is above) would otherwise survive the sign-out (Story 3.15b code review, held-logout leg).
     resetAnnouncementRepeats()
-    forgetMemberUploads()
     setSession(null)
   }
 

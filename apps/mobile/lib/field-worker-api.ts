@@ -131,7 +131,8 @@ export const fieldWorkerApi = {
     // between a 401 and its resend, while the token is renewed, is not a free camera.
     trackUpload(
       workerPhotoScope(draftId, kind),
-      workerCall((c) => trackUpload(workerPhotoScope(draftId, kind), c.uploadRegistrationPhoto(draftId, kind, form, key)), UPLOAD_TIMEOUT_MS),
+      workerCall((c) => trackUpload(workerPhotoScope(draftId, kind), c.uploadRegistrationPhoto(draftId, kind, form, key), key), UPLOAD_TIMEOUT_MS),
+      key,
     ),
   stopRegistration: (draftId: string, key: string): Promise<unknown> => workerCall((c) => c.stopRegistration(draftId, key)),
   /** The Pariwar's listed workplaces, on the WORKER's session (the picker's reads). */

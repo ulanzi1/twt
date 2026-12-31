@@ -7,7 +7,7 @@
 // file), and when the step goes. ⛔ The link given to `<Image>`: Android would keep the picture in its image cache. ⛔ A photo, link or list kept anywhere else.
 // The flow decides what is offered, from the server's answer; this only shows it.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Image, ScrollView } from 'react-native'
 
 import { ApiError } from '@twt/api-client'
@@ -17,6 +17,7 @@ import { usePreventScreenCapture } from 'expo-screen-capture'
 import { H2, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
+import { memberPhotoScope, onUploadsChanged, uploadIsOut } from '../../lib/unsettled-uploads'
 import { CALL_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
 import { BigButton } from './BigButton'
 import { deleteCapture, fetchIntoFlow, newFetchedFileUri } from './capture-files'
@@ -99,7 +100,7 @@ export function FieldWorkerPhotos({ kinds, link, onUse, onRetake, onStale, canRe
   const wanted = kinds.join(' ')
   useEffect(() => {
     // ONE announcement: a second one at the same moment cuts the first.
-    announce(`${t('kyc_documents.worker_photos_title')}. ${t('kyc_documents.worker_photos_intro')} ${t('loading')}`)
+    announce(`${t('kyc_documents.worker_photos_title')}. ${t('kyc_documents.worker_photos_intro')} ${t('loading')}${ownOut() ? ` ${t('kyc_documents.review_busy')}` : ''}`)
     // deps: once on arrival
   }, [])
   useEffect(() => {
@@ -116,9 +117,20 @@ export function FieldWorkerPhotos({ kinds, link, onUse, onRetake, onStale, canRe
   }, [wanted])
 
   const all = kinds.every((k) => photos[k]?.at === 'drawn')
+  // A photo of the person's own still being sent for one of these would land AFTER "Use" and replace it (`-732`, dated line): "Use" waits for it.
+  const ownOut = (): boolean => kinds.some((k) => uploadIsOut(memberPhotoScope(k)))
+  const sendingOwn = useSyncExternalStore(onUploadsChanged, ownOut, ownOut)
+  const waited = useRef(sendingOwn)
+  useEffect(() => {
+    // On arrival the one announcement above says it; here only a change.
+    if (sendingOwn === waited.current) return
+    waited.current = sendingOwn
+    announce(t(sendingOwn ? 'kyc_documents.review_busy' : 'kyc_documents.worker_photos_use'))
+    // deps: each change — ⛔ `t`
+  }, [sendingOwn])
 
   async function press(): Promise<void> {
-    if (pressed.current || !all) return
+    if (pressed.current || !all || ownOut()) return
     pressed.current = true
     setSaving(true)
     announce(t('kyc_documents.worker_photos_saving'))
@@ -194,7 +206,13 @@ export function FieldWorkerPhotos({ kinds, link, onUse, onRetake, onStale, canRe
           </Text>
         ) : null}
         {saving ? <Text>{t('kyc_documents.worker_photos_saving')}</Text> : null}
-        <BigButton accent label={t('kyc_documents.worker_photos_use')} disabled={!all || saving} onPress={() => void press()} testID="field-worker-photos-use" />
+        <BigButton
+          accent
+          label={t(sendingOwn ? 'kyc_documents.review_busy' : 'kyc_documents.worker_photos_use')}
+          disabled={!all || saving || sendingOwn}
+          onPress={() => void press()}
+          testID="field-worker-photos-use"
+        />
         {onUseTypedRoute !== undefined ? (
           <BigButton label={t('kyc_documents.consent_alternative_link')} disabled={saving} onPress={onUseTypedRoute} testID="field-worker-photos-alternative" />
         ) : null}

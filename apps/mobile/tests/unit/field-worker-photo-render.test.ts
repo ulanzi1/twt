@@ -313,9 +313,12 @@ describe('the upload (AC2, AC4, AC12)', () => {
     expect(take).toHaveTextContent(sending)
     expect(said(sending)).toBe(1)
     expect(screen.getByTestId('field-worker-registration-back')).toBeEnabled()
+    const take_ = t('kyc_documents.camera_take', undefined, { locale })
+    expect(said(take_)).toBe(0)
     await act(async () => answer())
     await settle()
     expect(screen.getByTestId('identity-documents-take')).toBeEnabled()
+    expect(said(take_)).toBe(1) // free again, and said
   })
 
   it('not answered in its two minutes: the outcome is unknown, the list is read again, Retake stays locked and the same photo goes out under the same key', async () => {

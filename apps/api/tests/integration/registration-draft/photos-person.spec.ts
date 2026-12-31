@@ -329,7 +329,7 @@ describe.skipIf(!hasDatabase)('Story 13.9a — the person and the field worker�
     expect(await copies(p)).toEqual([]);
   });
 
-  it('⭐ the field-worker consent waits behind "This wasn’t me" and the typed way, and records nothing once the photos have gone (AC5)', async () => {
+  it('⭐ the field-worker consent waits for the joining lock, which "This wasn’t me" and the typed way hold, and records nothing once the photos have gone (AC5)', async () => {
     const { p } = await taken({ kinds: ['pan_card'] });
     const person = { pariwarId: ids.pariwarId(d.pariwarId), memberId: ids.memberId(p.memberId) };
     const holder = await d.pool.connect();
@@ -338,8 +338,19 @@ describe.skipIf(!hasDatabase)('Story 13.9a — the person and the field worker�
       await holder.query('BEGIN');
       await drafts.lockMemberJoining(holder, person.memberId);
       await drafts.doomDraftPhotosOfMember(holder, person);
-      asked = agree(p);
-      await new Promise((r) => setTimeout(r, 750)); // long enough to have answered, had it not waited
+      const mine = (await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+      let answered = false;
+      asked = agree(p).then((r) => {
+        answered = true;
+        return r;
+      });
+      // Until the consent is seen WAITING on this connection, however slow the machine: an answer first is the failure.
+      for (;;) {
+        const { rows } = await d.pool.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [mine]);
+        if (rows.length > 0) break;
+        expect(answered, 'the consent answered without waiting').toBe(false);
+        await new Promise((r) => setTimeout(r, 20));
+      }
       await holder.query('COMMIT');
     } finally {
       holder.release();
@@ -348,13 +359,15 @@ describe.skipIf(!hasDatabase)('Story 13.9a — the person and the field worker�
     expect(await versions(p)).toEqual([]);
   });
 
-  it('⭐ "This wasn’t me" answers although the store never does: the photo is left to the hourly job', async () => {
-    const { p, draftId } = await taken({ kinds: ['pan_card'] });
+  it.each(['This wasn’t me', 'Stop'])('⭐ %s answers although the store never does, well before the phone gives up: the photo is left to the hourly job', async (act) => {
+    const { p, w, draftId } = await taken({ kinds: ['pan_card'], accept: act !== 'Stop' });
     const hung = vi.spyOn(store(), 'delete').mockImplementationOnce(() => new Promise<never>(() => undefined));
     try {
       const at = Date.now();
-      expect((await refuse(p)).status).toBe(200);
-      expect(Date.now() - at).toBeLessThan(DOOMED_PHOTO_DELETE_WAIT_MS + 10_000);
+      const r = act === 'Stop' ? await d.call('POST', `${START}/${draftId}/stop`, w.token, {}) : await refuse(p);
+      expect(r.status, r.raw).toBe(200);
+      expect(Date.now() - at).toBeLessThan(DOOMED_PHOTO_DELETE_WAIT_MS + 5_000); // the phone gives up at 15 s
+      expect(hung).toHaveBeenCalledTimes(1);
     } finally {
       hung.mockRestore();
     }

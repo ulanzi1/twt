@@ -186,6 +186,8 @@ export function IdentityDocumentsFlow({
 
   /** The `gone` step has said the line at once: the step that then shows it says it no second time. */
   const goneSaid = useRef(false)
+  /** "Use" went unanswered and the status could not be read after it: they may be the person's now, so ⛔ "no longer here", ⛔ a camera, until a read succeeds. */
+  const useUnanswered = useRef(false)
 
   /**
    * What was being asked about a field worker's photos when the person opened "This wasn't me" over this screen: its answer moves nothing on underneath (a camera would open behind the
@@ -213,6 +215,7 @@ export function IdentityDocumentsFlow({
       setOffer((o) => o.filter((k) => !s.held.includes(k)))
       return
     }
+    useUnanswered.current = false
     const offered = resend ? null : s.from_field_worker
     const next: DocumentsStep =
       offered !== null ? (offered.consent_current ? 'worker_photos' : 'worker_consent') : s.consent_current ? nextStep(s.held, mode) : 'consent'
@@ -243,7 +246,7 @@ export function IdentityDocumentsFlow({
       if (leaves(e)) leave()
       else if (o.otherwise !== undefined) o.otherwise()
       else if (!waitsForFront(o.lost)) {
-        const next: DocumentsStep = !resend && now.current.mayHaveDraftPhotos ? 'status_failed' : 'consent'
+        const next: DocumentsStep = !resend && (now.current.mayHaveDraftPhotos || useUnanswered.current) ? 'status_failed' : 'consent'
         const { offer: offered, held: mine } = now.current
         setRetaking(0) // ⛔ left set: the phone's Back would jump to photos that are no longer on screen
         if (o.lost === true && next === 'consent' && offered.some((k) => !mine.includes(k))) setGoneAt(next)
@@ -263,7 +266,7 @@ export function IdentityDocumentsFlow({
 
   // "Try again" was for photos that may be there. The draft read has now said there are none: today's flow.
   useEffect(() => {
-    if (step !== 'status_failed' || mayHaveDraftPhotos) return
+    if (step !== 'status_failed' || mayHaveDraftPhotos || useUnanswered.current) return
     // Photos were on offer before the read that failed: say they have gone.
     if (now.current.offer.some((k) => !now.current.held.includes(k))) setGoneAt('consent')
     setStep('consent')
@@ -291,13 +294,20 @@ export function IdentityDocumentsFlow({
   }, [step, inFront])
 
   // "No longer here" shown above a step (`withGone`) is SAID too. A parent's effect runs after its child's, so this is not cut by the step's own heading.
+  const saidAbove = useRef<DocumentsStep | null>(null)
   useEffect(() => {
-    if (goneAt === null || step !== goneAt) return
+    if (goneAt === null || step !== goneAt) {
+      saidAbove.current = null
+      return
+    }
+    // ⛔ Over another screen ("This wasn't me"): it waits, and is said once when this one is in front.
+    if (!inFront || saidAbove.current === step) return
+    saidAbove.current = step
     // The draft that went while its photos were on screen was said at once, by the `gone` step.
     if (goneSaid.current) goneSaid.current = false
     else announce(t('kyc_documents.worker_photos_gone'))
     // deps: each time the line appears — ⛔ `t`
-  }, [goneAt, step])
+  }, [goneAt, step, inFront])
 
   /** Back to the photos without a new one — the button, and the phone's Back, from every view of the camera step. */
   function leaveRetake(): void {
@@ -344,6 +354,7 @@ export function IdentityDocumentsFlow({
       try {
         s = await readStatus(() => api.kycDocumentsStatus(), statusRetryDelaysMs)
       } catch (e2) {
+        useUnanswered.current = !(e instanceof ApiError) // an answer, whatever it says, settles the "Use"; a lost one does not
         if (alive.current) {
           if (leaves(e2)) leave()
           else if (!waitsForFront(true)) setStep('status_failed')
@@ -476,12 +487,12 @@ export function IdentityDocumentsFlow({
         guidanceKey={capture.guidanceKey}
         facing={capture.facing}
         gated={capture.gated}
-        upload={(form, kind, key) => trackUpload(memberPhotoScope(kind), api.kycDocumentUpload(form, kind, key))}
+        upload={(form, kind, key) => trackUpload(memberPhotoScope(kind), api.kycDocumentUpload(form, kind, key), key)}
         uploadScope={memberPhotoScope(capture.kind)}
         {...(onUseTypedRoute !== undefined && !resend ? { onUseTypedRoute } : {})}
         onConsentRequired={() => {
           if (retaking === 0) setStep('consent')
-          else if (retaking === now.current.retaking) void reopen()
+          else if (retaking === now.current.retaking) void reopen({ lost: true })
         }}
         {...(retaking > 0 ? { goBack: { label: t('kyc_documents.worker_photos_retake_leave'), onPress: leaveRetake } } : {})}
         onNotPending={leave}
@@ -492,7 +503,7 @@ export function IdentityDocumentsFlow({
             announce(t(SENT[kind]))
             // The person went back before this finished, and may be at the camera again: the list drops the kind, and nothing else moves.
             if (retaking !== now.current.retaking) return keptOwn(kind)
-            return void reopen({ otherwise: () => keptOwn(kind) })
+            return void reopen({ lost: true, otherwise: () => keptOwn(kind) })
           }
           const nowHeld = held.includes(kind) ? held : [...held, kind]
           setHeld(nowHeld)

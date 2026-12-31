@@ -366,7 +366,7 @@ describe.skipIf(!hasDatabase)('Story 13.9a — the upload’s write limit (live 
     const draftId = (await d.start(w)).body.draftId as string;
     const junk = () => d.call('POST', `${START}/${draftId}/photos?kind=pan_card`, w.token, { not: 'a photo' }, null);
     for (let n = 0; n < 3; n += 1) expect((await junk()).status).toBe(400);
-    const past = await junk();
+    const past = await d.photo(w, draftId, 'pan_card'); // a good photo: without the limit it would be stored
     expect([past.status, codeOf(past)]).toEqual([429, 'rate_limit.exceeded']);
     expect(await d.photoRows(draftId)).toEqual([]);
   });

@@ -61,7 +61,7 @@ vi.mock('../../lib/worker-session', () => ({
 const { ApiError } = await import('@twt/api-client')
 const { fieldWorkerApi } = await import('../../lib/field-worker-api')
 const { CallTimeoutError } = await import('../../lib/with-timeout')
-const { uploadIsOut, workerPhotoScope } = await import('../../lib/unsettled-uploads')
+const { trackUpload, uploadIsOut, workerPhotoScope } = await import('../../lib/unsettled-uploads')
 
 const err = (status: number, code: string) => new (ApiError as unknown as new (s: number, c: string) => Error)(status, code)
 
@@ -278,6 +278,22 @@ describe('a photo of someone’s registration (Story 13.9a, AC12)', () => {
     await sent
     await new Promise((r) => setTimeout(r, 0))
     expect(uploadIsOut(workerPhotoScope('d-8', 'selfie'))).toBe(false)
+  })
+
+  it('a send that succeeds releases the abandoned one under the SAME key, ⛔ another key’s; a refused one releases only itself', async () => {
+    const hang = () => new Promise<void>(() => undefined)
+    const scope = workerPhotoScope('d-7', 'selfie')
+    const tick = () => new Promise((r) => setTimeout(r, 0))
+    void trackUpload(scope, hang(), 'k-1')
+    await trackUpload(scope, Promise.reject(new Error('refused')), 'k-1').catch(() => undefined)
+    await tick()
+    expect(uploadIsOut(scope)).toBe(true)
+    await trackUpload(scope, Promise.resolve(), 'k-2')
+    await tick()
+    expect(uploadIsOut(scope)).toBe(true)
+    await trackUpload(scope, Promise.resolve(), 'k-1')
+    await tick()
+    expect(uploadIsOut(scope)).toBe(false)
   })
 
   it('has two minutes, ⛔ the fifteen seconds of every other call — also after a refresh; then a CallTimeoutError', async () => {

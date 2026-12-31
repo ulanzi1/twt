@@ -105,6 +105,7 @@ vi.mock('tamagui', () => {
 
 const { ApiError } = await import('@twt/api-client')
 const { IdentityDocumentsFlow } = await import('../../components/identity-documents/IdentityDocumentsFlow')
+const { memberPhotoScope, trackUpload, uploadIsOut } = await import('../../lib/unsettled-uploads')
 
 const KINDS: readonly IdentityDocumentKind[] = ['pan_card', 'aadhaar_masked', 'selfie']
 const w = (key: string, locale: 'hi' | 'en' = 'en') => t(key, undefined, { locale })
@@ -889,6 +890,132 @@ describe('"no longer here" is shown AND said, however the flow learns it (code r
     await turn(150) // the test's call limit is 60 ms
     await settle()
     expect(screen.getByTestId('identity-documents-consent-continue')).toBeEnabled()
+  })
+})
+
+describe('the person’s own send that is still out (second review)', () => {
+  /** A retake of the PAN card sent and not answered; the person goes back to the worker's photos without it. */
+  async function leftBehind(upload?: (kind: IdentityDocumentKind) => Promise<{ document_id: string; kind: IdentityDocumentKind }>) {
+    const api = server({ taken: ['pan_card', 'selfie'], agreedWorker: true })
+    let land!: () => void
+    api.kycDocumentUpload.mockImplementationOnce((_f, kind) => (upload !== undefined ? upload(kind) : new Promise((r) => { land = () => { api.s.held.push(kind); r({ document_id: 'x', kind }) } })))
+    const f = await open(api)
+    press('field-worker-photo-pan_card-retake')
+    await settle()
+    press('identity-documents-take')
+    await settle()
+    press('identity-documents-use')
+    await turn()
+    press('identity-documents-go-back')
+    await settle()
+    return { api, land: () => land(), ...f }
+  }
+
+  it('⭐ "Use and continue" waits for it, or the old one would land last and replace (`-732`, 13.9a-D3)', async () => {
+    const { api, land } = await leftBehind()
+    drawAll()
+    expect(useButton()).toBeDisabled()
+    expect(useButton()).toHaveTextContent(d('review_busy'))
+    expect(screen.getByTestId('field-worker-photos-alternative')).toBeEnabled()
+    press('field-worker-photos-use')
+    expect(api.kycUseFieldWorkerPhotos).not.toHaveBeenCalled()
+    await act(async () => land())
+    await settle()
+    drawAll()
+    expect(useButton()).toBeEnabled()
+    expect(useButton()).toHaveTextContent(d('worker_photos_use'))
+    expect(said(d('worker_photos_use'))).toBe(1) // free again, and said
+    press('field-worker-photos-use')
+    await settle()
+    expect(api.kycUseFieldWorkerPhotos.mock.calls.map((c) => c[0])).toEqual([['selfie']])
+  })
+
+  it('an own photo of a kind the worker’s are not offering does not hold "Use"', async () => {
+    void trackUpload(memberPhotoScope('aadhaar_masked'), new Promise<void>(() => undefined))
+    await open(server({ taken: ['selfie'], agreedWorker: true }))
+    drawAll()
+    expect(useButton()).toBeEnabled()
+  })
+
+  it('a send given up on and then sent again, successfully, holds nothing', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    api.kycDocumentUpload.mockImplementationOnce(() => new Promise(() => undefined))
+    await open(api)
+    press('field-worker-photo-pan_card-retake')
+    await settle()
+    press('identity-documents-take')
+    await settle()
+    press('identity-documents-use')
+    await turn(150) // the test's call limit is 60 ms
+    expect(uploadIsOut(memberPhotoScope('pan_card'))).toBe(true)
+    press('identity-documents-use') // the same photo, the same key
+    await settle()
+    expect(uploadIsOut(memberPhotoScope('pan_card'))).toBe(false)
+  })
+})
+
+describe('"no longer here": the rest of the paths (second review)', () => {
+  const line = () => screen.queryByTestId('identity-documents-gone')
+
+  it.each(['the upload', 'a refusal for consent'])('a Retake ends with %s and the other photos have gone meanwhile', async (how) => {
+    const api = server({ taken: ['pan_card', 'selfie'], agreedWorker: true })
+    await open(api)
+    press('field-worker-photo-pan_card-retake')
+    await settle()
+    press('identity-documents-take')
+    await settle()
+    api.kycDocumentUpload.mockImplementationOnce(async (_f, kind) => {
+      api.s.taken = []
+      if (how !== 'the upload') throw refusal(409, 'kyc_documents.consent_required')
+      api.s.held.push(kind)
+      return { document_id: 'x', kind }
+    })
+    press('identity-documents-use')
+    await settle()
+    expect(line()).toHaveTextContent(d('worker_photos_gone'))
+    expect(said(d('worker_photos_gone'))).toBe(1)
+  })
+
+  it('"Use" lost on the way and no status after it: ⛔ "no longer here" and ⛔ a camera when the draft read then has no photos; "Try again" shows the truth', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    const { props } = await open(api)
+    drawAll()
+    api.kycUseFieldWorkerPhotos.mockImplementationOnce(async (k) => {
+      api.s.held.push(...k) // it landed
+      throw new TypeError('offline')
+    })
+    for (let n = 0; n < 3; n += 1) api.kycDocumentsStatus.mockRejectedValueOnce(new TypeError('offline'))
+    press('field-worker-photos-use')
+    await settle()
+    props({ mayHaveDraftPhotos: false })
+    await settle()
+    expect(screen.getByTestId('identity-documents-status-failed')).toBeInTheDocument()
+    expect(said(d('worker_photos_gone'))).toBe(0)
+    press('identity-documents-status-retry')
+    await settle()
+    expect(line()).toBeNull()
+    expect(said(d('worker_photos_gone'))).toBe(0)
+    expect(screen.getByRole('header')).toHaveTextContent(d('camera_aadhaar'))
+  })
+
+  it('learnt while "This wasn’t me" is over the screen: said when this one is in front, and once', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    const { props } = await open(api)
+    drawAll()
+    api.kycUseFieldWorkerPhotos.mockRejectedValueOnce(refusal(500, 'x'))
+    for (let n = 0; n < 3; n += 1) api.kycDocumentsStatus.mockRejectedValueOnce(new TypeError('offline'))
+    press('field-worker-photos-use')
+    await settle()
+    props({ inFront: false, draftGone: true, mayHaveDraftPhotos: false })
+    await settle()
+    expect(said(d('worker_photos_gone'))).toBe(0)
+    props({ inFront: true, draftGone: true, mayHaveDraftPhotos: false })
+    await settle()
+    expect(said(d('worker_photos_gone'))).toBe(1)
+    props({ inFront: false, draftGone: true, mayHaveDraftPhotos: false })
+    props({ inFront: true, draftGone: true, mayHaveDraftPhotos: false })
+    await settle()
+    expect(said(d('worker_photos_gone'))).toBe(1)
   })
 })
 

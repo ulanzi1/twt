@@ -4,6 +4,7 @@ import { useTheme, YStack } from 'tamagui'
 import { Book, FileText, HandHeart, Megaphone } from '@tamagui/lucide-icons-2'
 
 import { BannerHost } from '../../components/banners/BannerHost'
+import { PushPrompt } from '../../components/notifications/PushPrompt'
 import { PollPrompt } from '../../components/polls/PollPrompt'
 
 // ⭐ Story 11b.15 — the fourth tab's OWN chrome namespace. ⛔ NOT `sahyog-shared`: that namespace is
@@ -98,6 +99,8 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
+      {/* Story 5.15 — asks, once, whether the Trust's notices may come to this phone. ⚠ BEFORE the poll's, which waits for it. */}
+      <PushPrompt />
       {/* Story 7.29 — asks a member to vote in an open poll: once per opening of the app, once per poll. A window of its own, so it takes no room here. */}
       <PollPrompt />
     </YStack>

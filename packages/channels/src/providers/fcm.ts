@@ -29,7 +29,8 @@ function buildFcmMessage(rendered: RenderedMessage, token: string): Message {
     ...(rendered.deepLink ? { data: { deepLink: rendered.deepLink } } : {}),
     // Push is the primary time-critical channel — high priority so a data/notification message is not
     // deferred by Android Doze. (Cost-optimization / batching WRAPS dispatch in 5.7; not here.)
-    android: { priority: 'high' },
+    // `private` (Story 5.15, DL8): on a locked screen the phone's own setting decides whether the text shows.
+    android: { priority: 'high', notification: { visibility: 'private' } },
   };
 }
 

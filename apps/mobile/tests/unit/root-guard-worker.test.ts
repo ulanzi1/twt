@@ -93,6 +93,9 @@ vi.mock('../../lib/worker-session-context', async () => {
   }
 })
 vi.mock('../../lib/link-target', () => ({ recordLinkTarget: mock.record }))
+// Story 5.15 — this phone's address for app notifications and the tap on one: ⛔ neither may be loaded here (`react-native` below has one function).
+vi.mock('../../lib/push-registration', () => ({ usePushRegistration: () => undefined }))
+vi.mock('../../lib/push-tap', () => ({ usePushTap: () => undefined }))
 vi.mock('../../lib/loop-timing-session', () => ({ markLoopPhase: vi.fn() }))
 vi.mock('../../lib/app-language', () => ({ readStoredLanguage: () => null }))
 

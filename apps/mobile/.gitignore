@@ -50,6 +50,8 @@ node_modules
 # other by-products are ignored here, so running Gradle in the module, or opening it in Android Studio, leaves nothing for `git add -A`.
 /ios
 /android
+# Story 5.15 — the Firebase file for Android: ⛔ never committed. `app.config.ts` takes its path from GOOGLE_SERVICES_JSON.
+google-services.json
 modules/*/android/.gradle/
 modules/*/android/.cxx/
 modules/*/android/local.properties

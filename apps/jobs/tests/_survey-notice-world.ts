@@ -30,6 +30,7 @@ export interface Sent {
   readonly address: string;
   readonly title: string | null;
   readonly body: string;
+  readonly deepLink: string | null;
 }
 
 export function world(created: CreatedDb) {
@@ -48,7 +49,7 @@ export function world(created: CreatedDb) {
     channel,
     scope: 'global',
     async send(rendered, target): Promise<SendResult> {
-      sent.push({ channel, address: target.address, title: rendered.title, body: rendered.body });
+      sent.push({ channel, address: target.address, title: rendered.title, body: rendered.body, deepLink: rendered.deepLink });
       await hooks.onSend?.(target.address);
       const answer = answers.get(target.address) ?? 'accepted';
       if (answer === 'throws') throw new Error('the connection broke');

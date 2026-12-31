@@ -126,6 +126,14 @@ export const AlertSmsBlock = z
 export type AlertSmsBlock = z.output<typeof AlertSmsBlock>;
 
 /**
+ * Which page of the app an `alert_published` opens when it is not an announcement (Story 5.15, AC 12): a poll, or the member's membership page.
+ * ⛔ Ids only: no name, number, reason or amount, since it becomes the link that Google and the phone carry in clear. ⚠ Its values are named HERE,
+ * ⛔ not imported from `../deep-links/`, which imports this file.
+ */
+export const AlertOpens = z.object({ resource: z.enum(['polls', 'membership']), resource_id: UuidString.nullable() }).strict();
+export type AlertOpens = z.output<typeof AlertOpens>;
+
+/**
  * The common envelope fields every category shares. Spread into each discriminated-union variant (Zod's
  * `discriminatedUnion` needs the discriminant literal DIRECTLY on each option object, so a shared base
  * object cannot be `.merge()`d without losing the literal — spreading the raw shape keeps it a plain
@@ -164,18 +172,20 @@ function alertVariant<C extends AlertCategory, P extends z.ZodRawShape>(category
 export const Alert = z
   .discriminatedUnion('alert_category', [
     // Broadcast announcement — admin-authored title/body (the primary escaping-discipline surface, AC6). `sms` is
-    // OPTIONAL (Story 5.8b): only the time-critical cycle-open alert carries it — the refinement below.
+    // OPTIONAL (Story 5.8b): only the time-critical cycle-open alert carries it — the refinement below. `opens` is OPTIONAL
+    // (Story 5.15): a poll and a moderation notice name their page with it; absent ⇒ the link says `announcements`.
     alertVariant('alert_published', {
       title: z.string().min(1),
       body: z.string().min(1),
       sms: AlertSmsBlock.optional(),
+      opens: AlertOpens.optional(),
     }),
     // Per-member deadline reminder (renewal/lock-in cadence, Epic 3 consumer). `deadline_at` is the machine
     // timestamp (provenance/scheduling); `deadline_display` is the PRODUCER-formatted human-readable string
     // the renderers substitute — render stays a pure function of the payload (AC5: no locale/clock formatting
     // at render time), so the producer owns timezone + wording. `pool_id` is OPTIONAL (Story 9.10): the day-5/
-    // 10/13/14 cadence reminders carry no pool identity (their `deepLinkTargetForAlert` case falls through to
-    // the generic `renewals` landing, unchanged), but the pending-match RETRY reminder (a DISTINCT, non-
+    // 10/13/14 cadence reminders carry no pool identity (their link says `contributions` without an id — Story 5.15;
+    // before it, `renewals`, the membership fee), but the pending-match RETRY reminder (a DISTINCT, non-
     // deadline copy the same category dispatches, AC4) carries the member's own pool so the deep link can
     // route to `contributions/:pool_id` instead. `sms` is OPTIONAL (Story 5.11): only day 10 and the escalated
     // pending-match retry carry it.

@@ -49,6 +49,7 @@ const {
 const { ids } = await import('@twt/domain');
 import type { TelegramAppCache, WhatsappAppCache, WhatsappTemplateMessage } from '../src/index.js';
 import type { FirebaseAppCache, PushMessagingHandle } from '../src/providers/firebase-app.js';
+import { isUnrecoverableTokenRejection } from '../src/providers/push-errors.js';
 
 const PARIWAR = ids.pariwarId('11111111-1111-1111-1111-111111111111');
 const DB = {} as never; // never touched — the domain reads are mocked
@@ -292,7 +293,7 @@ function fakePushCache(): { cache: FirebaseAppCache; built: Array<{ pariwarId: s
   };
 }
 
-describe('resolvePushProviders — real-vs-fixture selection (AI-8-3 Task 2; the push trap §4)', () => {
+describe('resolvePushProviders — real or refusing (AI-8-3 Task 2, the push trap §4; Story 5.15 AC 13)', () => {
   it('global SA secret resolves → the REAL fcm+apns providers (scope per-pariwar), messaging built once', async () => {
     const { cache, built } = fakePushCache();
     const resolveGlobalServiceAccount = vi.fn().mockResolvedValue('{"project_id":"p"}');
@@ -307,14 +308,19 @@ describe('resolvePushProviders — real-vs-fixture selection (AI-8-3 Task 2; the
   it.each([
     ['absent secret (null)', null],
     ['blank secret', '   '],
-  ])('%s → the log-only FIXTURE push (scope global), cache never touched', async (_label, value) => {
+  ])('⭐ %s → every push is REFUSED with its own reason, ⛔ the accepting fixture; the address stays good; cache never touched', async (_label, value) => {
     const { cache, built } = fakePushCache();
     const resolveGlobalServiceAccount = vi.fn().mockResolvedValue(value);
 
     const providers = await resolvePushProviders({ appCache: cache, resolveGlobalServiceAccount }, PARIWAR);
 
     expect(providers.map((p) => p.id).sort()).toEqual(['apns', 'fcm']);
-    expect(providers.every((p) => p.scope === 'global')).toBe(true); // fixtures
+    for (const p of providers) {
+      const result = await p.send({ channel: 'push', title: 'T', body: 'B', deepLink: null }, { channel: 'push', address: 'a-phone', platform: 'android' });
+      expect(result).toEqual({ channel: 'push', provider: p.id, status: 'rejected', providerMessageId: null, detail: 'transient:push_not_provisioned' });
+      expect(isUnrecoverableTokenRejection(result)).toBe(false);
+      expect(JSON.stringify(result)).not.toContain('a-phone');
+    }
     expect(built).toHaveLength(0);
   });
 

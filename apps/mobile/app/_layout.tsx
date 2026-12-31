@@ -12,6 +12,8 @@ import { useTheme } from 'tamagui'
 import { SessionProvider, useSession } from '../lib/session-context'
 import { WorkerSessionProvider, useWorkerSession } from '../lib/worker-session-context'
 import { recordLinkTarget } from '../lib/link-target'
+import { usePushRegistration } from '../lib/push-registration'
+import { usePushTap } from '../lib/push-tap'
 import { markLoopPhase } from '../lib/loop-timing-session'
 import { readStoredLanguage } from '../lib/app-language'
 
@@ -118,6 +120,9 @@ function RootLayoutNav() {
   const colorScheme = useColorScheme()
   const theme = useTheme()
   useRootGuard()
+  // Story 5.15 — this phone's address for app notifications follows the session; a tap on one opens its page. ⚠ AFTER the guard.
+  usePushRegistration()
+  usePushTap()
 
   return (
     <RootStack colorScheme={colorScheme} backgroundColor={theme.background.val} />

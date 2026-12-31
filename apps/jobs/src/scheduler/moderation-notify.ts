@@ -19,9 +19,9 @@
 // which Story 5.2 froze in terms ("FR-71 = 7. Full stop."). That is a PRD amendment, not a
 // story-level call.
 // → this ships on `alert_published`'s `{ title, body }`, the same carrier News/Blog uses.
-// ⚠ KNOWN LIMITATION, recorded not hidden: the resulting deep link lands on the ANNOUNCEMENT FEED
-// rather than `<MemberStatusPanel>`. FORWARD COMMITMENT: a `member_moderation` category (plus a
-// `deep-link.ts` case routing to the status panel) once PM amends FR-71.
+// ⚠ KNOWN LIMITATION, recorded not hidden: the category says "announcement", which this is not. FORWARD COMMITMENT: a
+// `member_moderation` category once PM amends FR-71. Its LINK is right since Story 5.15: `opens` names the member's
+// membership page (`<MemberStatusPanel>`), ⛔ no longer the announcement feed.
 //
 // ── The copy (AC8 / UX Stance #5) ───────────────────────────────────────────────────────────────
 // SYSTEM copy from the `@twt/i18n` catalog, Hindi-first with en/hi parity — NOT per-action authored
@@ -273,6 +273,8 @@ export function buildModerationAlert(input: {
     payload_data: {
       title: t(keys.titleKey, { reason }, { locale, ...NS }),
       body: t(bodyKey, { reason }, { locale, ...NS }),
+      // Story 5.15 — a tap opens the member's own membership page. ⛔ No id, no action, no reason in the link.
+      opens: { resource: 'membership', resource_id: null },
     },
   });
 }

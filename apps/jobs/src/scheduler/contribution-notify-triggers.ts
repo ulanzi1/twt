@@ -495,7 +495,7 @@ export function buildDeadlineReminderAlert(input: {
  * critical, the push→WA→SMS ladder, the 30-min cost-optimization window, never Telegram-mirror-eligible),
  * but with DISTINCT, non-deadline copy (never "please contribute before day X" — a pending-match member
  * has already paid/attested) and a `pool_id` on the payload so the deep link routes to the member's own
- * contribution surface (`deep-link.ts`'s `deadline_reminder` case), not the generic renewals landing.
+ * contribution surface (`deep-link.ts`'s `deadline_reminder` case), with the pool's id, which the day-N reminders' link does not have.
  */
 export function buildPendingMatchRetryAlert(input: {
   readonly alertId: string;

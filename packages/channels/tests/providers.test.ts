@@ -49,11 +49,12 @@ describe('fcm provider — result mapping (AC1)', () => {
     const { handle, sent } = fakeMessaging({ id: 'projects/x/messages/9' });
     const result = await createFcmProvider({ messaging: handle }).send(PUSH_RENDERED, ANDROID_TARGET);
     expect(result).toMatchObject({ channel: 'push', provider: 'fcm', status: 'accepted', providerMessageId: 'projects/x/messages/9' });
-    expect(sent[0]).toMatchObject({
+    // The WHOLE message (Story 5.15): `private` leaves it to the phone's own setting what a locked screen shows.
+    expect(sent[0]).toEqual({
       token: 'android-token',
       notification: { title: 'Claim update', body: 'Your claim is now approved' },
       data: { deepLink: PUSH_RENDERED.deepLink },
-      android: { priority: 'high' },
+      android: { priority: 'high', notification: { visibility: 'private' } },
     });
   });
 

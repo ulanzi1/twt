@@ -41,7 +41,7 @@ describe('deepLinkTargetForAlert (AC4 — derived from payload_data)', () => {
     });
     expect(
       deepLinkTargetForAlert(alert('deadline_reminder', { subject: 'S', deadline_at: '2026-07-05T10:00:00.000Z', deadline_display: 'soon' })),
-    ).toEqual({ pariwarId: PARIWAR_ID, resource: 'renewals', resourceId: null });
+    ).toEqual({ pariwarId: PARIWAR_ID, resource: 'contributions', resourceId: null });
     expect(
       deepLinkTargetForAlert(alert('contribution_confirmed', { pool_id: POOL_ID, amount_paise: 100, period_label: 'Jul' })),
     ).toEqual({ pariwarId: PARIWAR_ID, resource: 'contributions', resourceId: POOL_ID });
@@ -85,12 +85,33 @@ describe('deepLinkTargetForAlert (AC4 — derived from payload_data)', () => {
     ).toEqual({ pariwarId: PARIWAR_ID, resource: 'contributions', resourceId: POOL_ID });
   });
 
-  it('Story 9.10 regression: the day-5/10/13/14 reminders (no pool_id) still resolve to renewals unchanged', () => {
-    expect(
-      deepLinkTargetForAlert(
-        alert('deadline_reminder', { subject: 'S', deadline_at: '2026-07-05T10:00:00.000Z', deadline_display: 'soon' }),
-      ),
-    ).toEqual({ pariwarId: PARIWAR_ID, resource: 'renewals', resourceId: null });
+  it('⭐ Story 5.15: a day-5/10/13/14 reminder (no pool_id) says the contributions, ⛔ no longer the membership fee', () => {
+    const reminder = alert('deadline_reminder', { subject: 'S', deadline_at: '2026-07-05T10:00:00.000Z', deadline_display: 'soon' });
+    expect(formatDeepLink(deepLinkTargetForAlert(reminder)!)).toBe(`twt://p/${PARIWAR_ID}/contributions`);
+  });
+
+  it.each([
+    ['a poll', { resource: 'polls', resource_id: POOL_ID }, `polls/${POOL_ID}`],
+    ['the membership page', { resource: 'membership', resource_id: null }, 'membership'],
+  ])('⭐ Story 5.15: an alert_published that opens %s says so, and the link reads back the same', (_what, opens, path) => {
+    const target = deepLinkTargetForAlert(alert('alert_published', { title: 'T', body: 'B', opens }))!;
+    const link = `twt://p/${PARIWAR_ID}/${path}`;
+    expect(formatDeepLink(target)).toBe(link);
+    expect(parseDeepLink(link)).toEqual(target);
+  });
+
+  it.each([
+    ['an unknown field', { resource: 'polls', resource_id: POOL_ID, title: 'Which day?' }],
+    ['an unknown page', { resource: 'renewals', resource_id: null }],
+    ['an id that is none', { resource: 'polls', resource_id: 'Ram Kumar' }],
+    ['no id field', { resource: 'membership' }],
+  ])('⛔ Story 5.15: an `opens` with %s is refused', (_what, opens) => {
+    expect(() => alert('alert_published', { title: 'T', body: 'B', opens })).toThrow();
+    expect(() => alert('alert_published', { title: 'T', body: 'B', opens: { resource: 'membership', resource_id: null } })).not.toThrow();
+  });
+
+  it('⭐ Story 5.15: a link of a message sent before it (`renewals`) is still read', () => {
+    expect(parseDeepLink(`twt://p/${PARIWAR_ID}/renewals`)).toEqual({ pariwarId: PARIWAR_ID, resource: 'renewals', resourceId: null });
   });
 });
 

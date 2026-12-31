@@ -3,7 +3,7 @@
 // matrix held ACROSS the assembled registry, and the D3 process-lifetime memoization.
 //
 // The load-bearing distinction (§9a-i): "not configured" (absent row / disabled / blank NAME / no template /
-// gateway unconfigured) ⇒ the log-only FIXTURE per channel; a DB outage (the scoped read throws) or a
+// gateway unconfigured) ⇒ the log-only FIXTURE per channel (⭐ push REFUSES instead — Story 5.15); a DB outage (the scoped read throws) or a
 // Secret-Manager outage (a secret/config resolver throws) ⇒ the resolver REJECTS (the pg-boss job fails →
 // retries), never a silent fixture fallback. Collapsing these two is how honest delivery reporting rots.
 
@@ -152,14 +152,16 @@ describe('createContributionProviderResolver — the four-channel assembly (AI-8
   // ── §9a-i — the FIVE-STATE outage/fixture matrix ─────────────────────────────────────────────────────────
 
   describe('state 1-3 — "not configured" ⇒ the log-only FIXTURE (opt-in-real)', () => {
-    it('config ABSENT (no WA/TG row, gateway unconfigured, no SA) → every channel fixture', async () => {
+    it('config ABSENT (no WA/TG row, gateway unconfigured, no SA) → every channel fixture, ⭐ but push, which REFUSES (Story 5.15)', async () => {
       getWaConfig.mockResolvedValue(null);
       getTelegramConfig.mockResolvedValue(null);
       const d = deps({ smsAppClient: unconfiguredSms, firebaseServiceAccountSecretName: undefined });
 
       const registry = await createContributionProviderResolver(d)({ pariwarId: PARIWAR, category: CATEGORY });
 
-      expect(registry.push.every((p) => p.scope === 'global')).toBe(true); // fixture push
+      for (const p of registry.push) {
+        await expect(p.send(RENDERED, TARGET)).resolves.toMatchObject({ status: 'rejected', detail: 'transient:push_not_provisioned' });
+      }
       expect(registry.whatsapp[0]!.scope).toBe('global');
       expect(registry.telegram[0]!.scope).toBe('global');
       // No SA name ⇒ the SA secret is never even resolved.
@@ -208,7 +210,7 @@ describe('createContributionProviderResolver — the four-channel assembly (AI-8
       getWaConfig.mockResolvedValue(null);
       getTelegramConfig.mockResolvedValue(null);
       const d = deps({
-        firebaseServiceAccountSecretName: undefined, // push fixture so the SMS path is reached
+        firebaseServiceAccountSecretName: undefined, // push refuses, so the SMS path is reached
         resolveConfig: vi.fn().mockRejectedValue(new Error('config-store outage')),
       });
 

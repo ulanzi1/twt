@@ -31,6 +31,12 @@
 // profile's env; `eas submit` / `eas env:*` with the shell env alone). `slug` is ONE value for every
 // variant (eas-cli refuses a slug that differs from the EAS project's).
 
+// ── App notifications on Android (Story 5.15) ──────────────────────────────────────────────────────────
+// `GOOGLE_SERVICES_JSON` is the PATH of the Firebase file (`google-services.json`), in every variant. Set ⇒ the file is built in and
+// `extra.pushAndroid` says so; the app asks that (`lib/push-available.ts`). Unset ⇒ ⛔ neither key, and the app never speaks of
+// notifications. ⛔ The file is never in the repository. ⚠ Android's own build reads this config AGAIN (`createExpoConfig`): set the
+// variable for `expo prebuild` AND for the build after it. Without it in the second, the file is there and `pushAndroid` is not.
+
 import type { ExpoConfig } from 'expo/config';
 
 const APP_LINK_PATHS: Readonly<Record<string, string>> = require('@twt/contracts/src/app-links/app-link-paths.json');
@@ -116,6 +122,9 @@ export function contactsPermissionText(trustName: string | undefined): string {
   return `${who} checks the numbers in your contacts against the member list, so you can find members you know. Numbers of people who aren't members are not kept.`;
 }
 
+/** The path of the Firebase file for Android (Story 5.15); the header says what it switches on. */
+export const GOOGLE_SERVICES_ENV = 'GOOGLE_SERVICES_JSON';
+
 /** A bare host name (`example.org`) — ⛔ no scheme, port, path or trailing dot. */
 function resolveLinksHost(env: Env): string | undefined {
   const host = nonBlank(env.APP_LINKS_HOST);
@@ -150,6 +159,7 @@ export function resolveAppConfig(env: Env): ExpoConfig {
   const identity = variant === 'production' ? productionIdentity(env) : PROTOTYPE_IDENTITY;
   const host = variant === 'production' ? resolveLinksHost(env) : undefined;
   const links = host === undefined ? undefined : appLinkSettings(host);
+  const googleServicesFile = nonBlank(env[GOOGLE_SERVICES_ENV]);
 
   return {
     name: identity.name,
@@ -180,6 +190,7 @@ export function resolveAppConfig(env: Env): ExpoConfig {
         backgroundColor: '#ffffff',
       },
       ...(links === undefined ? {} : { intentFilters: links.intentFilters }),
+      ...(googleServicesFile === undefined ? {} : { googleServicesFile }),
     },
     web: {
       bundler: 'metro',
@@ -200,7 +211,8 @@ export function resolveAppConfig(env: Env): ExpoConfig {
       [
         'expo-notifications',
         {
-          icon: './assets/images/icon.png',
+          // White on transparent (Story 5.15): Android draws only the outline, so the app icon was a grey square.
+          icon: './assets/images/notification-icon.png',
           color: '#202020',
           defaultChannel: 'default',
         },
@@ -224,6 +236,7 @@ export function resolveAppConfig(env: Env): ExpoConfig {
     experiments: {
       typedRoutes: true,
     },
+    ...(googleServicesFile === undefined ? {} : { extra: { pushAndroid: true } }),
   };
 }
 

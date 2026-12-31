@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { APP_IDENTITY_ENV, APP_VARIANTS, cameraPermissionText, contactsPermissionText, resolveAppConfig, TRUST_NAME_ENV } from '../../app.config'
+import { APP_IDENTITY_ENV, APP_VARIANTS, cameraPermissionText, contactsPermissionText, GOOGLE_SERVICES_ENV, resolveAppConfig, TRUST_NAME_ENV } from '../../app.config'
 
 const MOBILE = join(__dirname, '..', '..')
 const FIXTURE = JSON.parse(readFileSync(join(MOBILE, 'tests/fixtures/app-config-prototype.json'), 'utf8'))
@@ -72,6 +72,24 @@ describe('app.config — non-production variants keep the prototype', () => {
     delete fixtureStatic.android.permissions
     expect(config).toEqual(fixtureStatic)
   })
+})
+
+describe('app.config — app notifications on Android (Story 5.15, AC 17)', () => {
+  const FILE = '/keys/google-services.json'
+  it.each([[{}], [{ APP_VARIANT: 'development' }], [{ APP_VARIANT: 'preview' }], [{ APP_VARIANT: 'production', ...IDENTITY }]])(
+    '⭐ env %j: with the Firebase file, exactly two keys more; without it, or blank, neither',
+    (env) => {
+      const without = resolveAppConfig(env)
+      expect(resolveAppConfig({ ...env, [GOOGLE_SERVICES_ENV]: '  ' })).toEqual(without)
+      expect(without.extra).toBeUndefined()
+      expect(without.android).not.toHaveProperty('googleServicesFile')
+      expect(resolveAppConfig({ ...env, [GOOGLE_SERVICES_ENV]: FILE })).toEqual({
+        ...without,
+        android: { ...without.android, googleServicesFile: FILE },
+        extra: { pushAndroid: true },
+      })
+    },
+  )
 })
 
 describe('app.config — the contacts permission (Story 6.36b, AC11)', () => {

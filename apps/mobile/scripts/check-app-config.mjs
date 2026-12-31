@@ -10,6 +10,8 @@
 //   • production with fixture identity, ⛔ no `APP_LINKS_HOST` ⇒ ⛔ no link settings;
 //   • production with fixture identity + `APP_LINKS_HOST` ⇒ ONE `autoVerify` https intent filter with an
 //     EXACT `path` per app-link path and `applinks:<host>`;
+//   • with `GOOGLE_SERVICES_JSON` (Story 5.15): the prototype config plus `android.googleServicesFile` and `extra.pushAndroid`,
+//     and nothing else; without it (every case above) ⇒ neither;
 //   • `extra.eas.projectId`, when present, is the SAME literal in every variant.
 // The fixture identity below is a TEST value — ⛔ never a production identity (Row 29 (a)).
 
@@ -37,7 +39,7 @@ const FIXTURE_HOST = 'links.example.org';
 function cleanEnv(extra) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (key === 'APP_VARIANT' || key.startsWith('APP_IDENTITY_') || key === 'APP_LINKS_HOST' || key === 'EXPO_PUBLIC_TRUST_NAME') delete env[key];
+    if (key === 'APP_VARIANT' || key.startsWith('APP_IDENTITY_') || key === 'APP_LINKS_HOST' || key === 'EXPO_PUBLIC_TRUST_NAME' || key === 'GOOGLE_SERVICES_JSON') delete env[key];
   }
   // Expo CLI loads `apps/mobile/.env*` on top of the process env — a local dotenv file could re-inject the very
   // variables stripped above (code review 2026-10-10). The check states its own env, so dotenv is OFF.
@@ -135,6 +137,18 @@ if (withHost.config !== null) {
     JSON.stringify(filters));
   check('applinks:<host> and nothing else',
     isDeepStrictEqual(withHost.config.ios?.associatedDomains, [`applinks:${FIXTURE_HOST}`]));
+}
+
+// Story 5.15 — the path is a TEST value: the config is only read here, no file is opened.
+const FIREBASE_FILE = './somewhere/google-services.json';
+const withFirebase = expoConfig({ GOOGLE_SERVICES_JSON: FIREBASE_FILE });
+check('GOOGLE_SERVICES_JSON resolves', withFirebase.status === 0 && withFirebase.config !== null, withFirebase.output.trim().split('\n')[0]);
+if (withFirebase.config !== null) {
+  const expected = structuredClone(FIXTURE);
+  expected.android.googleServicesFile = FIREBASE_FILE;
+  expected.extra.pushAndroid = true;
+  check('GOOGLE_SERVICES_JSON adds the file and extra.pushAndroid, and nothing else', isDeepStrictEqual(comparable(withFirebase.config), expected),
+    JSON.stringify({ extra: withFirebase.config.extra, file: withFirebase.config.android?.googleServicesFile }));
 }
 
 check('extra.eas.projectId is the same literal in every variant', new Set(projectIds.values()).size <= 1,

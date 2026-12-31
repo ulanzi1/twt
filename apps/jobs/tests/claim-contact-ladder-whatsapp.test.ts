@@ -163,7 +163,10 @@ describe('AC11 — nothing else moves (each fenced file PINNED)', () => {
     // 2026-10-25 Story 5.11b (Decision 2026-10-25-404 FS20 (a)): the fan-out resolver's memo keeps a WhatsApp `off` only 60 s (the
     // off → on direction above, CLOSED) — `resolveFanOutWhatsappProvider`'s answer and `resolveWhatsappProvider` are unchanged.
     // The claimant's WhatsApp step imports neither path. Only this pin and the next re-taken; `dispatch.ts` / `cascade.ts` stand.
-    ['packages/channels/src/composition/provider-composition.ts', '63dd17275477fd27fa369d4b51faeeebab7f2a842f1cee5ce1147ea6854c89c8'],
+    // 2026-12-31 Story 5.15 (Decision `2026-12-31-749`, AC 13): `resolvePushProviders` without a Firebase key REFUSES (new
+    // `createRefusingPushProviders`), ⛔ the accepting fixture. Nothing of WhatsApp changes; the claimant's WhatsApp step imports none of the push
+    // half. Only this pin re-taken; the rest of the fence stands.
+    ['packages/channels/src/composition/provider-composition.ts', 'dd18794469bcdafcc59a00ab4e2823220e704d57d581dcac2baf302ca22723fc'],
     // 2026-10-23 review R1 / R3 / R4, BigDev option 1: preserve prior alert retries and share the
     // PII-free outcome serializer; the claimant's separate WhatsApp ladder imports neither. Round 2 (P3, P9): the SMS rung's
     // DELIBERATE lifecycle-boundary note; the patch review (Q4): `serializeFanOutResult` takes a real record; the last fix

@@ -178,6 +178,7 @@ vi.mock('../../components/notifications/NotificationSettingsEntry', () => ({
   NotificationSettingsEntry: () => null,
   TelegramNotificationSettingsEntry: () => null,
 }))
+vi.mock('../../components/notifications/AppNotificationsEntry', () => ({ AppNotificationsEntry: () => null }))
 vi.mock('../../components/settings/LanguageSettingsEntry', () => ({ LanguageSettingsEntry: () => null }))
 vi.mock('../../components/settings/TermsEntry', () => ({ TermsEntry: () => null }))
 vi.mock('../../components/member-status/MembershipStatusEntry', () => ({ MembershipStatusEntry: () => null }))

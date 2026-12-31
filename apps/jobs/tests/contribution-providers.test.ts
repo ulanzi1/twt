@@ -275,6 +275,7 @@ describe('buildContributionProviderResolver — the boot-time wiring (review fin
       await buildContributionProviderResolver({ pool });
       expect(logs.at('error').filter((l) => /SMS gateway \(MSG91\) is NOT configured/.test(String(l.msg)))).toHaveLength(1);
       logs.clear();
+      process.env['PUSH_FIREBASE_SA_SECRET_NAME'] = 'fb-sa-name'; // Story 5.15: without it there is a line of its own
       process.env['SMS_GATEWAY_API_KEY_SECRET_NAME'] = 'sms-api-key';
       resolveSecretValue.mockResolvedValue('k');
       await buildContributionProviderResolver({ pool });
@@ -284,6 +285,46 @@ describe('buildContributionProviderResolver — the boot-time wiring (review fin
       if (before === undefined) delete process.env['NODE_ENV'];
       else process.env['NODE_ENV'] = before;
     }
+  });
+
+  describe('⭐ Story 5.15 (AC 13) — the Firebase key is missing', () => {
+    const PUSH_LINE = /app notifications \(Firebase\) are NOT configured/;
+    /** Start the service as `nodeEnv` with this env value, read the secret `reads` times, and return the lines about push. */
+    const linesOf = async (nodeEnv: string, name: string | undefined, secret: string, reads: number): Promise<string[]> => {
+      const before = process.env['NODE_ENV'];
+      process.env['NODE_ENV'] = nodeEnv;
+      if (name !== undefined) process.env['PUSH_FIREBASE_SA_SECRET_NAME'] = name;
+      resolveSecretValue.mockImplementation(async (n: string) => (n === 'fb-sa-name' ? secret : 'other'));
+      const logs = captureLogs();
+      try {
+        await buildContributionProviderResolver({ pool });
+        const { resolveSecret } = createContributionProviderResolver.mock.calls[0]![0] as { resolveSecret: (n: string) => Promise<string> };
+        for (let i = 0; i < reads; i += 1) await resolveSecret('fb-sa-name');
+        await resolveSecret('a-whatsapp-token');
+        return logs.at('error').map((l) => String(l.msg)).filter((m) => PUSH_LINE.test(m));
+      } finally {
+        logs.restore();
+        if (before === undefined) delete process.env['NODE_ENV'];
+        else process.env['NODE_ENV'] = before;
+      }
+    };
+
+    it.each<[string, string | undefined, string, number]>([
+      ['no name', undefined, '', 0],
+      ['an empty name, as compose hands over an unset variable', '', '', 0],
+      ['a blank secret, read three times', 'fb-sa-name', ' \n', 3],
+    ])('production, %s: ONE line, without the name or the value of any secret; elsewhere none', async (_what, name, secret, reads) => {
+      const [line, ...more] = await linesOf('production', name, secret, reads);
+      expect(line).toMatch(PUSH_LINE);
+      expect(line).not.toContain('fb-sa-name');
+      expect(more).toEqual([]);
+      createContributionProviderResolver.mockClear();
+      expect(await linesOf('test', name, secret, reads)).toEqual([]);
+    });
+
+    it('production with a key: no line', async () => {
+      expect(await linesOf('production', 'fb-sa-name', '{"project_id":"p"}', 2)).toEqual([]);
+    });
   });
 
   it('boot FAILS FAST when an SMS secret NAME is set but cannot resolve — never a silent half-configured client', async () => {

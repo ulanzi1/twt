@@ -64,6 +64,8 @@ describe('buildSurveyAlert + deriveSurveyAlertId (pure)', () => {
     if (alert.alert_category === 'alert_published') {
       expect(alert.payload_data.title).toBe('Which meeting day?');
       expect(alert.payload_data.body).toBe('Tell us what suits you');
+      // Story 5.15 (AC 12) — the link names THIS poll.
+      expect(alert.payload_data.opens).toEqual({ resource: 'polls', resource_id: fakeSurvey().surveyId });
     }
   });
 

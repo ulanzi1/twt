@@ -55,6 +55,9 @@ vi.mock('@expo-google-fonts/ibm-plex-sans-devanagari', () => ({ IBMPlexSansDevan
 vi.mock('../../lib/session-context', () => ({ SessionProvider: () => null, useSession: () => ({}) }))
 vi.mock('../../lib/worker-session-context', () => ({ WorkerSessionProvider: () => null, useWorkerSession: () => ({}) }))
 vi.mock('../../lib/link-target', () => ({ recordLinkTarget: vi.fn() }))
+// Story 5.15 — this phone's address for app notifications and the tap on one: ⛔ neither may be loaded here (`react-native` below has one function).
+vi.mock('../../lib/push-registration', () => ({ usePushRegistration: () => undefined }))
+vi.mock('../../lib/push-tap', () => ({ usePushTap: () => undefined }))
 vi.mock('../../lib/loop-timing-session', () => ({ markLoopPhase: vi.fn() }))
 vi.mock('../../lib/app-language', () => ({ readStoredLanguage: () => null }))
 

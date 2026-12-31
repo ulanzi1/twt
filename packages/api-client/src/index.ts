@@ -9,6 +9,9 @@
 // The full OpenAPI→client codegen stays deferred (DD-7).
 
 import {
+  type DeviceTokenRegisterRequest,
+  DeviceTokenRegisterResponse,
+  type DeviceTokenRegisterResponse as DeviceTokenRegisterResult,
   MemorialEntryResponse,
   MemorialMemberViewResponse,
   MemorialSendResponse,
@@ -834,6 +837,16 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      */
     memberLanguageSet(locale: MemberLanguageLocale): Promise<MemberLanguageResult> {
       return call(`${MEMBER_HOME_BASE}/language`, MemberLanguageResponse, { locale }, true, 'PUT');
+    },
+
+    // ── This phone's address for app notifications (Story 5.15) ──────────────────
+    /**
+     * Register the address at which Google reaches this phone, for the signed-in member (`POST /api/v1/member/device-tokens`, Story 5.2). One
+     * active address for each member and platform: a new one replaces the old. ⛔ The address is Tier-1: never log it, and no error of this
+     * call carries it (auth).
+     */
+    registerPushDevice(body: DeviceTokenRegisterRequest): Promise<DeviceTokenRegisterResult> {
+      return call(`${MEMBER_HOME_BASE}/device-tokens`, DeviceTokenRegisterResponse, body, true);
     },
 
     // ── My Pool card (Story 8.2 — the first Epic-8 SURFACE) ──────────────────────

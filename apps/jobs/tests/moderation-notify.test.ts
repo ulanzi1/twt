@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { deepLinkTargetForAlert, formatDeepLink } from '@twt/contracts';
 import { featureFlags } from '@twt/domain';
 import { t } from '@twt/i18n';
 import type { QueueClient } from '@twt/queue';
@@ -181,6 +182,14 @@ describe('buildModerationAlert — the member-facing notice (AC8)', () => {
       expect(alert.created_by_actor).toBe('system');
     }
   });
+
+  it.each(['suspend', 'terminate', 'restore', 'appeal_upheld', 'appeal_allowed'] as const)(
+    '⭐ Story 5.15 (AC 12): the link of "%s" names the membership page and says nothing else',
+    (action) => {
+      const alert = alertFor(action);
+      expect(formatDeepLink(deepLinkTargetForAlert(alert)!)).toBe(`twt://p/${alert.pariwar_id}/membership`);
+    },
+  );
 
   it('is NOT time-critical — UX Stance #5 forbids countdown pressure', () => {
     for (const action of ['suspend', 'terminate', 'restore'] as const) {

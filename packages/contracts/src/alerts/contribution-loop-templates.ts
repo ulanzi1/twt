@@ -312,7 +312,7 @@ export type DeadlineReminderPayloadData = z.output<typeof DeadlineReminderPayloa
  * send instant (a machine placeholder never rendered — only `deadline_display` reaches the copy) and
  * `deadline_display` is written as a short call-to-action continuation rather than a date, and adds the
  * member's own `pool_id` so `deepLinkTargetForAlert` can route to `contributions/:pool_id` (AC4) instead
- * of the day-N reminders' generic `renewals` fallback.
+ * of the day-N reminders' `contributions` without an id (Story 5.15; `renewals` before it).
  */
 export const PendingMatchRetryPayloadData = z
   .object({

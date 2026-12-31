@@ -22,7 +22,8 @@
 // getWaConfig / getTelegramConfig / resolveApprovedTemplate / resolveSecret / resolveConfig are NOT wrapped in
 // try/catch. Only the explicit "not provisioned" states (no config row, toggle off, blank credential/template
 // NAME, no approved template, gateway not configured) resolve to `null` ⇒ the log-only fixture (the opt-in-real
-// convention: the stack boots with ZERO Meta/Telegram/DLT/FCM config in dev/CI). A DB or Secret-Manager OUTAGE
+// convention: the stack boots with ZERO Meta/Telegram/DLT/FCM config in dev/CI). ⭐ PUSH is the exception since Story 5.15:
+// without its key it REFUSES (`resolvePushProviders` below). A DB or Secret-Manager OUTAGE
 // MUST propagate as a rejection, never silently degrade to the fixture — swallowing it would mask a real outage
 // behind a log-only no-op send (dishonest; the opposite of this program's "no fabricated success" integrity).
 // The registry assembler below holds this SAME 5-state distinction across all four channels (AI-8-3 §9a-i).
@@ -37,6 +38,7 @@ import {
   type SmsProviderDeps,
 } from '../providers/index.js';
 import type { FirebaseAppCache } from '../providers/firebase-app.js';
+import { rejectionDetail } from '../providers/push-errors.js';
 import type { SmsAppClient } from '../providers/sms-app.js';
 import type { TelegramAppCache } from '../providers/telegram-app.js';
 import type { WhatsappAppCache } from '../providers/whatsapp-app.js';
@@ -342,7 +344,11 @@ export async function resolveSmsProvider(
 // name, but they share one project's credential. This mirrors SMS's own "global gateway, no per-Pariwar
 // dimension" posture exactly — SMS is already global, so a global-credentialed push v1 is consistent, needs NO
 // migration, and unblocks Epic 9's real-bytes goal. A genuinely per-Pariwar Firebase project is a separate
-// future story (recorded in deferred-work.md with a re-trigger). ABSENT secret ⇒ fixture push (opt-in-real).
+// future story (recorded in deferred-work.md with a re-trigger).
+//
+// ── ⭐ No key ⇒ a REFUSAL, ⛔ the fixture (Story 5.15, AC 13; `2026-12-31-749`) ─────────────────────────────────
+// The fixture answers `accepted`, and an accepted push ends the ladder. That was harmless while no phone was registered. Now that the
+// app registers them, a missing key would have stopped WhatsApp and SMS for every member with the app, with nothing sent and no alarm.
 
 /** What the push provider composition seam needs: the process Firebase App cache + the global-SA secret resolver. */
 export interface PushCompositionDeps {
@@ -350,17 +356,34 @@ export interface PushCompositionDeps {
   readonly appCache: FirebaseAppCache;
   /**
    * Resolve the GLOBAL Firebase service-account secret NAME → its JSON VALUE, or `null`/'' for an explicit
-   * "not provisioned" state (⇒ fixture push). A Secret-Manager OUTAGE must THROW (propagate) — never degrade
-   * to the fixture (the 5-state honesty discipline). Injected so the seam is testable without Secret Manager.
+   * "not provisioned" state (⇒ the refusing providers). A Secret-Manager OUTAGE must THROW (propagate) — never
+   * read as "not provisioned" (the 5-state honesty discipline). Injected so the seam is testable without Secret Manager.
    */
   readonly resolveGlobalServiceAccount: () => Promise<string | null>;
 }
 
+/** Why a push is refused when there is no Firebase key: the code inside the `detail`, `transient:push_not_provisioned`. */
+export const PUSH_NOT_PROVISIONED_CODE = 'push_not_provisioned';
+
+/**
+ * The two `push` transports when there is no Firebase key (Story 5.15, AC 13): every `send` answers `rejected`, so the ladder goes on to WhatsApp
+ * and SMS. ⛔ No network, and no address is read. ⛔ `transient`, never `unrecoverable_token`: that would strike the addresses of good phones.
+ */
+export function createRefusingPushProviders(): readonly ChannelProvider[] {
+  return (['fcm', 'apns'] as const).map((id): ChannelProvider => ({
+    id,
+    channel: 'push',
+    scope: 'global',
+    send: (): Promise<SendResult> =>
+      Promise.resolve({ channel: 'push', provider: id, status: 'rejected', providerMessageId: null, detail: rejectionDetail('transient', PUSH_NOT_PROVISIONED_CODE) }),
+    getStatus: (messageId): Promise<SendStatus> => Promise.resolve({ providerMessageId: messageId, state: 'unknown' }),
+  }));
+}
+
 /**
  * Resolve the two `push` transports (fcm + apns) for a Pariwar: the REAL firebase-admin providers when the
- * global Firebase service-account secret resolves to a value, else the log-only fixtures. The service-account
- * NAME is resolved LAST (once, per resolver-memoization) and never logged. ABSENT/blank secret ⇒ fixture push
- * (opt-in-real). A `resolveGlobalServiceAccount` OUTAGE propagates (not caught) — infra down ≠ unconfigured.
+ * global Firebase service-account secret resolves to a value, else the REFUSING ones (Story 5.15). The service-account
+ * NAME is resolved LAST (once, per resolver-memoization) and never logged. A `resolveGlobalServiceAccount` OUTAGE propagates (not caught) — infra down ≠ unconfigured.
  */
 export async function resolvePushProviders(
   deps: PushCompositionDeps,
@@ -368,8 +391,8 @@ export async function resolvePushProviders(
 ): Promise<readonly ChannelProvider[]> {
   const serviceAccountJson = await deps.resolveGlobalServiceAccount();
   if (!serviceAccountJson || serviceAccountJson.trim() === '') {
-    // Not provisioned (no global FCM credential) ⇒ the log-only fixture push transports.
-    return createPushProviders(null);
+    // ⛔ Not `createPushProviders(null)`: the fixture accepts, and nobody would hear of anything.
+    return createRefusingPushProviders();
   }
   const messaging = deps.appCache.messagingFor(pariwarId, serviceAccountJson);
   return createPushProviders({ messaging });
@@ -395,7 +418,7 @@ export interface ContributionProviderResolverDeps {
   readonly resolveSecret: (secretName: string) => Promise<string>;
   /** Resolve a global config / Secret-Manager NAME → value|null (the SMS DLT template id NAME). */
   readonly resolveConfig: (configKey: string) => Promise<string | null>;
-  /** The GLOBAL Firebase service-account secret NAME (D1). Blank/undefined ⇒ fixture push everywhere. */
+  /** The GLOBAL Firebase service-account secret NAME (D1). Blank/undefined ⇒ push REFUSES everywhere (Story 5.15). */
   readonly firebaseServiceAccountSecretName?: string | undefined;
   /** Story 5.11b (FS20) — the clock of the WhatsApp `off` TTL (tests). Defaults to `Date.now`. */
   readonly nowMs?: () => number;
@@ -415,7 +438,7 @@ export type ProviderRegistry = Readonly<Record<Channel, readonly ChannelProvider
  * Build the boot-time `ProviderRegistryResolver` the contribution-loop live fan-out injects (matching
  * `contribution-notify.ts`'s `ProviderRegistryResolver`). It composes ALL FOUR channels for a
  * (pariwarId, category):
- *   · push     → real createPushProviders(messaging) when the global SA secret resolves, else fixture (§4)
+ *   · push     → real createPushProviders(messaging) when the global SA secret resolves, else a REFUSAL (Story 5.15), ⛔ the fixture
  *   · whatsapp → resolveWhatsappProvider (real when the Pariwar's WA config is fully provisioned, else fixture) —
  *                ⭐ Story 5.11 (FS3 (a)): a Pariwar whose WA is ENABLED but cannot send this category (no approved template,
  *                blank credential name / phone_number_id) gets a REFUSING provider (`rejected` + the detail), ⛔ the fixture
@@ -458,7 +481,7 @@ export type ProviderRegistry = Readonly<Record<Channel, readonly ChannelProvider
  *
  * ── The 5-state honesty invariant (§9a-i) ────────────────────────────────────────────────────────────────────
  * "Not configured" (absent row / disabled / blank NAME / no template / gateway unconfigured) ⇒ fixture per
- * channel — EXCEPT, for this alert fan-out resolver, a switched-on Pariwar's WhatsApp with a blank NAME or no approved
+ * channel — EXCEPT push, which refuses without its key (Story 5.15), and, for this alert fan-out resolver, a switched-on Pariwar's WhatsApp with a blank NAME or no approved
  * template: that is the FS3 REFUSING provider (`rejected`, a named detail), ⛔ the fixture (Story 5.11; the other
  * callers' `resolveWhatsappProvider` still returns the fixture — deferred-work W2). A DB outage (the scoped read throws) or a Secret-Manager outage (resolveSecret/resolveConfig/the SA
  * resolver throws) PROPAGATES out of this resolver — it is not caught — so the pg-boss job fails and retries. A

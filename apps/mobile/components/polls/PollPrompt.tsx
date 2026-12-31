@@ -10,8 +10,11 @@
 //
 // A window-level RN `Modal`, as in `app/(signup)/whatsapp.tsx`: assistive tech cannot leave it, and Android's back is "Later". ⛔ Not `BannerHost`'s
 // overlay, which Android's back does not close.
+//
+// Story 5.15 — the pop-up about app notifications (`components/notifications/PushPrompt.tsx`) goes first: this one waits while that is up or not yet
+// decided, and does not follow it in the same opening. A return from Android's own question is no opening.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState, Modal, ScrollView, StyleSheet } from 'react-native'
 
 import { useIsFocused } from '@react-navigation/native'
@@ -24,6 +27,7 @@ import { Button, Paragraph, Text, View, YStack } from 'tamagui'
 
 import { usePollT } from '../../lib/poll-i18n'
 import { hasPollTurn, newPollOpening, pollsAsked, rememberPollAsked, takePollTurn } from '../../lib/poll-prompt-memory'
+import { isPhoneAsking, notePollUp, onPollHoldChange, pollHoldState, pollIsHeld } from '../../lib/push-prompt-memory'
 import { useSession } from '../../lib/session-context'
 import { useMemberBannersQuery } from '../banners/useMemberBannersQuery'
 import { useAnnounceOnChange } from '../peer-request/announce'
@@ -48,8 +52,10 @@ export function PollPrompt(): React.ReactElement | null {
   const banners = useMemberBannersQuery(session?.pariwarId)
   // An error counts as "none", as it does for `BannerHost`, which then shows nothing.
   const trustsOwn = banners.isFetching || (!banners.isError && (banners.isPending || !!banners.data?.popup))
+  /** Story 5.15: -1 while the pop-up about app notifications holds this one back; a new number each time it lets go. */
+  const held = useSyncExternalStore(onPollHoldChange, pollHoldState)
   /** Nothing is in the way of a pop-up. */
-  const clear = front && !trustsOwn
+  const clear = front && !trustsOwn && held !== -1
 
   const [asking, setAsking] = useState<{ readonly memberId: string; readonly poll: MemberSurveyListItem } | null>(null)
   /** The poll on the screen, for what runs between renders. */
@@ -63,7 +69,8 @@ export function PollPrompt(): React.ReactElement | null {
 
   // ⭐ Reads the polls and decides on THAT answer, ⛔ never on one that was there before: a poll may have been stopped since.
   const ask = useCallback(async () => {
-    if (memberId === undefined || up.current !== null || !hasPollTurn(memberId)) return
+    // ⚠ Also asked here, ⛔ not only through `clear`: that is as old as the last drawing.
+    if (memberId === undefined || up.current !== null || !hasPollTurn(memberId) || pollIsHeld()) return
     const mine = (read.current += 1)
     // ⚠ A read already on its way was sent before this moment, maybe before the app was away: it is cancelled and sent anew. `refetch` does that only
     // when there is an answer already, so for the FIRST read (after a start of the app) it is done here. ⛔ Never cancelled without being sent again,
@@ -72,7 +79,7 @@ export function PollPrompt(): React.ReactElement | null {
     if (queryClient.getQueryData(key) === undefined) await queryClient.cancelQueries({ queryKey: key, exact: true })
     const { data, isSuccess } = await refetch()
     // The turn is asked again after the wait: a poll's own page may have been left meanwhile.
-    if (read.current !== mine || !isSuccess || !hasPollTurn(memberId)) return
+    if (read.current !== mine || !isSuccess || !hasPollTurn(memberId) || pollIsHeld()) return
     // ⛔ The session ended meanwhile and the polls were dropped (`clearPollsCache`): `refetch` then ends with the OLD answer, as if it had succeeded.
     if (queryClient.getQueryData(key) !== data) return
     // ⛔ Nothing "appears" while the app is away, and nothing is remembered: its return asks again.
@@ -85,6 +92,7 @@ export function PollPrompt(): React.ReactElement | null {
     rememberPollAsked(memberId, poll.survey_id, whole ? polls.map((p) => p.survey_id) : undefined)
     takePollTurn(memberId)
     up.current = poll.survey_id
+    notePollUp(true)
     setAsking({ memberId, poll })
   }, [memberId, pariwarId, queryClient, refetch])
 
@@ -94,7 +102,7 @@ export function PollPrompt(): React.ReactElement | null {
     return () => {
       read.current += 1
     }
-  }, [clear, ask, dropped])
+  }, [clear, held, ask, dropped])
 
   // ⭐ One left on the screen while the app was away may be of a poll since stopped, ended or voted in: it is read again, and goes if so. When the
   // read fails, the answer it appeared on stands: it goes only if the poll's last date has passed meanwhile.
@@ -105,6 +113,7 @@ export function PollPrompt(): React.ReactElement | null {
     const still = flattenPolls(data).filter((p) => p.survey_id === shown)
     if (pollToAsk(still, data.pages.every((p) => p.may_ask), new Set(), new Date()) !== null) return
     up.current = null
+    notePollUp(false)
     setAsking(null)
     setDropped((n) => n + 1)
   }, [refetch])
@@ -113,7 +122,8 @@ export function PollPrompt(): React.ReactElement | null {
   // iPhone leaves TWT on the screen (`inactive`).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background') left.current = true
+      // ⚠ Android's own question reports `background` too (Story 5.15): that is not leaving the app.
+      if (next === 'background') left.current = left.current || !isPhoneAsking()
       else if (next === 'active' && left.current) {
         left.current = false
         newPollOpening()
@@ -128,8 +138,12 @@ export function PollPrompt(): React.ReactElement | null {
     // Again: it may have stayed up over a new opening, and that one's turn is then this pop-up.
     if (memberId !== undefined) takePollTurn(memberId)
     up.current = null
+    notePollUp(false)
     setAsking(null)
   }, [memberId])
+  useEffect(() => () => {
+    if (up.current !== null) notePollUp(false)
+  }, [])
   // Another page came in front, or another member is signed in: it closes, and stays closed.
   const over = asking !== null && (!front || asking.memberId !== memberId)
   useEffect(() => {

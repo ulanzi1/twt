@@ -40,6 +40,7 @@ import { createHash } from 'node:crypto';
 import {
   DEFAULT_PROVIDER_REGISTRY,
   isUnrecoverableTokenRejection,
+  PUSH_NOT_PROVISIONED_CODE,
   type Channel,
   type ChannelProvider,
   type SendResult,
@@ -82,7 +83,7 @@ const CHUNK = 500;
 
 /**
  * The answers that PROVE the message was not taken: Google's push service refused it, or our side could not sign in to it, so no request was made
- * (`app/invalid-credential`; `-744`'s dated line of 2026-12-31). ⛔ Every other one proves nothing: after a timeout, a network error, an
+ * (`app/invalid-credential`; `-744`'s dated line of 2026-12-31), or has no key at all ({@link PUSH_NOT_PROVISIONED_CODE}, Story 5.15). ⛔ Every other one proves nothing: after a timeout, a network error, an
  * `internal-error` or an unknown code the message may have arrived, and that member is not sent it again (DL2).
  */
 export const PUSH_NOT_SENT_CODES: ReadonlySet<string> = new Set([
@@ -93,6 +94,7 @@ export const PUSH_NOT_SENT_CODES: ReadonlySet<string> = new Set([
   'messaging/authentication-error',
   'messaging/mismatched-credential',
   'app/invalid-credential',
+  PUSH_NOT_PROVISIONED_CODE,
 ]);
 
 /** What a push provider answered for ONE phone, or that it threw. */
@@ -235,7 +237,8 @@ export function buildSurveyAlert(survey: SurveyRow, memberId: string, now: Date,
     created_at: now.toISOString(),
     created_by_actor: 'system',
     alert_category: 'alert_published',
-    payload_data: { title, body: truncatePushBody(body, SURVEY_PUSH_BODY_MAX) },
+    // ⭐ `opens` (Story 5.15): a tap goes to THIS poll. ⛔ The alert's own id says nothing about it.
+    payload_data: { title, body: truncatePushBody(body, SURVEY_PUSH_BODY_MAX), opens: { resource: 'polls', resource_id: survey.surveyId } },
   });
 }
 

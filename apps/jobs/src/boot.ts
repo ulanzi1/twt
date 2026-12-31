@@ -850,12 +850,12 @@ async function main(): Promise<void> {
     // PROVIDERS (AI-8-3 — H-1 CLOSED): `resolveProviders` is now WIRED. buildContributionProviderResolver
     // constructs the per-process app caches (Firebase / WhatsApp / Telegram) + the global SMS gateway client
     // (resolved once) + the per-(Pariwar,category) provider resolver — all env-gated (opt-in-real: an
-    // unprovisioned channel degrades to its log-only fixture, so the worker still boots with ZERO channel
+    // unprovisioned channel degrades to its log-only fixture, push to a refusal (Story 5.15), so the worker still boots with ZERO channel
     // config in dev/CI). A deployed worker with the secrets/config provisioned now delivers REAL bytes: real
     // push (D1 global Firebase SA) as the cascade's first rung, real WA/SMS/Telegram per per-Pariwar config.
     // The composition now lives in @twt/channels (relocated from apps/api; §2) — apps/jobs never imports
     // apps/api, so the package graph gains no new edge. The 5-state honesty invariant (config-absent/disabled/
-    // secret-missing ⇒ fixture; DB/Secret-Manager OUTAGE ⇒ reject → pg-boss retry) lives inside the resolver.
+    // secret-missing ⇒ fixture, for push a refusal; DB/Secret-Manager OUTAGE ⇒ reject → pg-boss retry) lives inside the resolver.
     const contributionProviders = await buildContributionProviderResolver({ pool });
     contributionProvidersTeardown = contributionProviders.teardown;
     // ── The Trust's announcement channels (Story 5.14) — Class B (one post per pool / per last day) ──

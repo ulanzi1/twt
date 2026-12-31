@@ -275,6 +275,7 @@ After Day 14 ratify-decision closure:
 ### §6.5 expo-notifications permission status invisible to TypeScript
 **Symptom:** `result.status` / `result.granted` / `result.canAskAgain` reported as missing.
 **Fix:** Already applied via `CanonicalPermissionResult` cast in `lib/push-notifications.ts` per Day 8 FM-2 mitigation. Runtime API correct.
+- 2026-12-31 (Story 5.15): `lib/push-notifications.ts` is deleted; nothing imported it. The app's push code is `apps/mobile/lib/push-registration.ts`, and it needs no cast: `expo-notifications` 55.0.25 types these fields.
 
 ### §6.6 Apple Developer Program enrollment > 24 hours
 **Symptom:** APNs key creation fails immediately after enrollment.

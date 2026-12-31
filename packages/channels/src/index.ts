@@ -255,6 +255,8 @@ export {
   resolveSmsProvider,
   resolveSmsProviderDeps,
   resolvePushProviders,
+  createRefusingPushProviders,
+  PUSH_NOT_PROVISIONED_CODE,
   createContributionProviderResolver,
   // Story 5.11 (FS3 (a)) — a switched-on Pariwar that cannot send a category refuses, ⛔ the fixture's `accepted`.
   WHATSAPP_REFUSAL_DETAIL,

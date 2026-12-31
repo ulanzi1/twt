@@ -46,7 +46,8 @@ export function fixturePushProviders(options: FixturePushOptions = {}): readonly
 
 /**
  * Select the two `push` transports: the REAL fcm/apns providers when a per-Pariwar messaging handle is
- * available (its FCM secret resolved), else the log-only fixtures. This is the AC2 real-vs-fixture seam —
+ * available (its FCM secret resolved), else the log-only fixtures (⛔ for the alert fan-out: `resolvePushProviders`
+ * refuses instead — Story 5.15). This is the AC2 real-vs-fixture seam —
  * the composition layer (apps/api / apps/jobs) calls it once per Pariwar; the selection NEVER leaks into
  * `dispatch` (the dispatcher stays policy-agnostic).
  */

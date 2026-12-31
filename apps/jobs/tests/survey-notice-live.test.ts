@@ -385,6 +385,14 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
       expect(w.alarms).toEqual([]);
     });
 
+    it('⭐ Story 5.15 (AC 12) — the message a phone gets opens THIS poll', async () => {
+      const w = world(created);
+      await w.member(['p1']);
+      const surveyId = await w.poll();
+      await w.run(surveyId);
+      expect(w.sent.map((s) => s.deepLink)).toEqual([`twt://p/${w.pariwarId}/polls/${surveyId}`]);
+    });
+
     it('a Pariwar with no default language: a member\'s own choice holds, the rest get Hindi, and one alarm for the whole run', async () => {
       const w = world(created);
       await w.member(['p1']);
@@ -451,6 +459,7 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
       'messaging/mismatched-credential',
       'messaging/server-unavailable',
       'messaging/third-party-auth-error',
+      'push_not_provisioned', // Story 5.15: no key, so no request was made
     ]);
   });
 });

@@ -15,6 +15,7 @@ import {
   NotificationSettingsEntry,
   TelegramNotificationSettingsEntry,
 } from 'components/notifications/NotificationSettingsEntry'
+import { AppNotificationsEntry } from 'components/notifications/AppNotificationsEntry'
 import { LanguageSettingsEntry } from 'components/settings/LanguageSettingsEntry'
 import { TermsEntry } from 'components/settings/TermsEntry'
 import { MembershipStatusEntry } from 'components/member-status/MembershipStatusEntry'
@@ -133,6 +134,8 @@ export default function YogdaanTab() {
             (app/(contribution)/yogdaan) so its FlatList owns the scroll (AC4/D5). This understated entry
             navigates in; the inline home mount (the P0-5 measurement scaffold) is retired. */}
         <YogdaanBahiEntry />
+        {/* Story 5.15 — whether the Trust's notices come to this phone: directly above the language. */}
+        <AppNotificationsEntry />
         {/* Story 6.35 (LS6 (a)) — understated app-language entry ("भाषा / Language"), above the notification one. */}
         <LanguageSettingsEntry />
         {/* Story 2.8 (`2026-12-31-755` DL6) — the way back to the terms after joining: a link to the public page. */}

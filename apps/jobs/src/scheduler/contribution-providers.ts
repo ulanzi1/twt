@@ -10,17 +10,17 @@
 // The cascade is push → whatsapp → sms and the FIXTURE push ALWAYS accepts, so if push resolves to the fixture
 // the ladder never advances. Wiring real WA/SMS while leaving push on the fixture delivers NOTHING real.
 // Push (D1) uses ONE GLOBAL Firebase service-account secret (PUSH_FIREBASE_SA_SECRET_NAME) for every Pariwar's
-// messagingFor call; ABSENT ⇒ fixture push. Mirrors SMS's global posture; no per-Pariwar push config table.
+// messagingFor call; ⭐ ABSENT ⇒ push REFUSES and the ladder goes on (Story 5.15), ⛔ the fixture. Mirrors SMS's global posture; no per-Pariwar push config table.
 //
 // ── The 5-state honesty invariant (§9a-i) is held INSIDE createContributionProviderResolver ─────────────────
 // "not configured" (absent row / disabled / blank NAME / no template / gateway unconfigured) ⇒ fixture per
-// channel; a DB or Secret-Manager OUTAGE ⇒ the resolver REJECTS (the pg-boss job fails → retries), never a
+// channel (⭐ push refuses instead — Story 5.15); a DB or Secret-Manager OUTAGE ⇒ the resolver REJECTS (the pg-boss job fails → retries), never a
 // silent fixture fallback. This module only supplies the boot-time clients + the secret/config resolvers.
 //
 // ── Env-gated, opt-in-real (boots with ZERO channel config in dev/CI) ────────────────────────────────────────
 // The SMS gateway (MSG91) credential is resolved ONCE at boot; when its NAME env is unset the resolved value is blank
 // ⇒ SmsAppClient.isConfigured() is false ⇒ fixture SMS. The WA/Telegram configs are per-Pariwar DB rows (absent
-// ⇒ fixture). The global Firebase SA name unset ⇒ fixture push. So the stack boots and runs with no config,
+// ⇒ fixture). The global Firebase SA name unset ⇒ push refuses, with one error line at the start in production. So the stack boots and runs with no config,
 // exactly as Epic 5 committed — and delivers real bytes the moment the secrets/config are provisioned.
 
 import {
@@ -284,10 +284,18 @@ export async function buildSmsGatewayClients(): Promise<SmsGatewayClients> {
   return { smsAppClient, smsTemplateReader, smsPreflightReadsWithSendKey: readsWithSendKey };
 }
 
+/** Story 5.15 (AC 13) — one line for each start of the jobs service, in production only: without the key no member gets an app notification. */
+function reportPushNotProvisioned(why: string): void {
+  if (process.env['NODE_ENV'] !== 'production') return;
+  getLogger().error(
+    `boot: app notifications (Firebase) are NOT configured — ${why}; every push is refused and the messages go on to WhatsApp and SMS until it is (roster Row 84)`,
+  );
+}
+
 /**
  * Build the contribution-loop `resolveProviders`. Constructs the per-process app caches + the global SMS
  * gateway client (resolving its credential ONCE at boot) + the per-(Pariwar,category) provider resolver, all
- * env-gated so an unprovisioned channel degrades to its log-only fixture. Async because it resolves the SMS
+ * env-gated so an unprovisioned channel degrades to its log-only fixture (push: to a refusal). Async because it resolves the SMS
  * gateway secrets at boot (mirrors apps/api buildMemberStepUpDelivery).
  */
 export async function buildContributionProviderResolver(
@@ -300,8 +308,15 @@ export async function buildContributionProviderResolver(
   // ── The GLOBAL SMS gateway client (resolved ONCE at boot; restart-required-on-rotation) — buildSmsGatewayClients ──
   const { smsAppClient, smsTemplateReader, smsPreflightReadsWithSendKey: readsWithSendKey } = await buildSmsGatewayClients();
 
-  // The GLOBAL Firebase service-account secret NAME (D1). Unset ⇒ fixture push everywhere.
-  const firebaseServiceAccountSecretName = process.env['PUSH_FIREBASE_SA_SECRET_NAME'];
+  // The GLOBAL Firebase service-account secret NAME (D1). ⚠ Compose hands an unset variable over as `''`.
+  const firebaseServiceAccountSecretName = process.env['PUSH_FIREBASE_SA_SECRET_NAME']?.trim() || undefined;
+  if (firebaseServiceAccountSecretName === undefined) reportPushNotProvisioned('PUSH_FIREBASE_SA_SECRET_NAME is unset or blank');
+  /** ⚠ A secret that is there but BLANK is refused like a missing one. Said when it is first read; the cache below keeps it at once. */
+  const resolveSecret = async (secretName: string): Promise<string> => {
+    const value = await resolveChannelSecret(secretName);
+    if (secretName === firebaseServiceAccountSecretName && value.trim() === '') reportPushNotProvisioned('the secret that PUSH_FIREBASE_SA_SECRET_NAME names is blank');
+    return value;
+  };
 
   const resolveProviders = createContributionProviderResolver({
     // The resolver opens its OWN per-Pariwar RLS scope for the WA/Telegram config reads (§6): resolveProviders
@@ -317,7 +332,7 @@ export async function buildContributionProviderResolver(
     // memo miss re-hits Secret Manager once per (pariwarId, category) rather than once per process (review
     // finding, AI-8-3). This intercepts ONLY the SA secret name with a process-lifetime cache; every other
     // name (WA/Telegram tokens, which genuinely vary per Pariwar) passes through unchanged on every call.
-    resolveSecret: withGlobalSecretCache(resolveChannelSecret, firebaseServiceAccountSecretName),
+    resolveSecret: withGlobalSecretCache(resolveSecret, firebaseServiceAccountSecretName),
     // The SMS DLT template-id NAME is only ever reached when the gateway IS configured AND the category is
     // SMS-eligible. Unlike `resolveSecret`, this MUST distinguish "not yet registered for this category"
     // (⇒ null ⇒ fixture) from a genuine Secret-Manager/DB outage (⇒ throw ⇒ fail the job → retry) — see

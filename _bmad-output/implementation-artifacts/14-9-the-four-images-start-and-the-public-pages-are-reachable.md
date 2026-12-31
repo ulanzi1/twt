@@ -4,7 +4,7 @@ baseline_commit: 8180aa809
 
 # Story 14.9: The Four Images Start, and the Public Pages Are Reachable `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: review
 
 **Decided:** the row, and that it comes before the first deployment (`2026-12-30-742` item 4 and its dated line); DL1 to DL7, all as proposed (`2026-12-31-753`). Nothing is open. No question for the Panel.
 
@@ -150,18 +150,18 @@ No predicate that gates a member's access to a benefit is added or changed. DL3 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
+- [x] **Task 0 - Before any code**
   - [x] 0.1 BigDev's answers to DL1 to DL7: `2026-12-31-753`, committed alone.
-  - [ ] 0.2 `git fetch`; rebase if `main` has moved. Row `5-15`'s branch adds a line to `compose.yaml` (`PUSH_FIREBASE_SA_SECRET_NAME`) and changes the lockfile.
+  - [x] 0.2 `git fetch`; rebase if `main` has moved. Row `5-15`'s branch adds a line to `compose.yaml` (`PUSH_FIREBASE_SA_SECRET_NAME`) and changes the lockfile.
   - [x] 0.3 Row `14-10` (`backlog`) in `sprint-status.yaml` and `epics.md`, with the deferred item pointing at it.
-- [ ] **Task 1 - The tests first,** red on today's files: the settings test (AC3), the public addresses (AC6.4), the refusals (AC4), the stores (AC5). `turbo.json`: `@twt/admin#test` gets `apps/public/src/pages/**` as an input, or a new page runs nothing. The settings test runs outside turbo. `apps/api/tests/unit/admin-origin-config.test.ts` loads a production config and goes red until it names `MEMBER_JWT_PRIVATE_KEY_SECRET_NAME`.
-- [ ] **Task 2 - The refusals and the stores** (AC4, AC5).
-- [ ] **Task 3 - The images** (AC1, AC2).
-- [ ] **Task 4 - `compose.yaml`** (AC3, AC6, AC7), and 14.8's tests with it (Trap 3).
-- [ ] **Task 5 - The CI jobs** (AC8), with `scripts/ci-wiring` and `scripts/ci-local.sh`.
-- [ ] **Task 6 - The real trial** (AC9).
-- [ ] **Task 7 - Papers** (AC10).
-- [ ] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac.
+- [x] **Task 1 - The tests first,** red on today's files: the settings test (AC3), the public addresses (AC6.4), the refusals (AC4), the stores (AC5). `turbo.json`: `@twt/admin#test` gets `apps/public/src/pages/**` as an input, or a new page runs nothing. The settings test runs outside turbo. `apps/api/tests/unit/admin-origin-config.test.ts` loads a production config and goes red until it names `MEMBER_JWT_PRIVATE_KEY_SECRET_NAME`.
+- [x] **Task 2 - The refusals and the stores** (AC4, AC5).
+- [x] **Task 3 - The images** (AC1, AC2).
+- [x] **Task 4 - `compose.yaml`** (AC3, AC6, AC7), and 14.8's tests with it (Trap 3).
+- [x] **Task 5 - The CI jobs** (AC8), with `scripts/ci-wiring` and `scripts/ci-local.sh`.
+- [x] **Task 6 - The real trial** (AC9).
+- [x] **Task 7 - Papers** (AC10).
+- [x] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac.
 
 ## Dev Notes
 
@@ -218,16 +218,134 @@ The Google projects and the machine's rights, the KMS keys for staging and produ
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31. One fresh reader (a second agent, reading only) went over the whole change.
+
+### Implementation Plan
+
+- **One rule instead of two copies.** `buildEncryptionFromSettings` in `@twt/domain` makes both servers' keys; `bucket-storage/rule.ts` in `platform-adapters` decides for all six kinds of upload, the ID photos among them.
+- **The settings test reads the syntax tree** and follows a name through an argument, a parameter, a constant of another package or a table. A read it cannot follow fails the test until a person lists it (two are listed). The reasons in the exceptions list are checked where they can be ("only read in …", "set in the image").
+- **The image check starts the REAL `compose.yaml`** with a small file laid over it, so CI tries the settings, health checks and stop times of the file we deploy, not a copy of them.
+
 ### Debug Log References
+
+**All "tried" below: on the test server `twt-test`, in throwaway containers, with a stand-in for Google (secrets and keys) and an MSG91 address that refuses. ⛔ Nothing was tried against Google Cloud, Cloudflare or Dokploy. ⛔ Nothing is deployed.**
+
+- **Red first:** the tests of AC4, AC5 and AC6 were run on the old code: 35, 35, 2, 9 and 16 failures.
+- **AC1, tried:** all four images build from `git archive HEAD` (`aa7340c4d`): api 47 s, jobs 39 s, public 47 s, admin 4 min. Inside: api 1,241 MB, jobs 439, public 393; none holds `expo`; all three run as `node`.
+- **AC2, tried:** api and jobs answer their health checks after 15 s (with four containers starting together), and end with code 0. In the api image: the flags file, `payout_destination`, argon2, sharp, a Hindi PDF with its own face, a page of it drawn in its thread, a bank file opened in its thread.
+- **AC8, the check fails when it should, tried on damaged copies of the api image:** without `governance_boundary.yaml` (⚠ the api STARTS; setting a flag is what fails), without `fr-100-non-add.yaml`, without `assets/`, and with the signing key's version taken off, which gives exactly F21: 500, `INVALID_ARGUMENT … must be a crypto key version`.
+- **AC9, tried once, the four images of `aa7340c4d` together,** the real `compose.yaml`, Postgres 16.16, Traefik 3.8.3:
+  - main domain over HTTPS: `/` goes to `/niyamavali`; `/niyamavali`, `/terms`, `/blog`, `/members`, `/sahyog`, `/in-memoriam`, `/peer-request`, `/invite` 200; `/sahyog-vivran/nope`, `/p/<id>/members`, `/login`, `/admin`, `/no-such` the site's own 404; the two app-link files 404 (their settings are not set); its style sheet 200. `www.` the same. No page 503.
+  - admin host: the staff site on `/`, `/login`, `/p/<id>/members`; a wrong password 401.
+  - an unknown host: Traefik's 404, except `/api/v1`, which answers on every host as 14.8 left it. Port 80: 404 everywhere.
+  - **the api restarted, and replaced, while `/api/v1` was asked five times a second: 200, then 502 for about 2 s, then 503 for 9 to 11 s, then 200.** The 502 belongs to the OLD api, which has stopped listening and is still finishing. I first took it for Traefik's slow reading of changes; a Traefik set to read 20 times faster did not shorten it. During the start itself: 503 only.
+  - stopping: api 0, jobs 0, admin 0, public 143, in 1 s.
+- **The first staff account, tried with a login that is no superuser** (as Terraform makes it): before the repair the account was made, its role refused (`42501` on `role_grants`) and its password lost; after it, both kinds of role are granted, and a second run changes nothing and says so.
+- Live database: the sweep that must not record a paper as deleted (AC5), 6 of 6; the ID photos' sweep, 9 of 9.
+
+- **The full gate, once, after the review,** at `3ba07db20` on a clean clone: every job of `ci-local.sh`, run side by side with a database for each live shard as CI does (not `ci-local.sh` itself). 47 of 49 green: lint, typecheck, build, the unit run of all packages, the live runs (domain 11,732 tests, jobs 2,907, api in two halves, the services), a11y, and the small gates. Two red:
+  - `governance-boundary`, **this story's fault:** the check's script imported by a computed name, and reached the feature flags. Now it reads the rule file itself, with literal imports; the gate is green, the check still fails without the file (tried).
+  - `brought-in.spec.ts` (Story 13.4), 1 of 2,586 in the api's first half: **chance, not this story:** its helper invents a code, and the code was on the denylist. Run alone three times: 14 of 14. Recorded as 14.9-D2.
+  - After that run only `scripts/provision-admin.ts`, `scripts/image-check/` and two papers changed; what reads them was run again: green. ⛔ The new CI job `image` has not run on GitHub yet.
 
 ### Completion Notes List
 
 - 2026-12-31: ultimate context engine analysis completed - comprehensive developer guide created. No repo code written.
+- 2026-12-31: Tasks 1 to 7 built. AC1 to AC10 met, each tried as the Debug Log says.
+- **Beyond the story's words, on purpose:** (a) `scripts/provision-admin.ts` repaired: AC10 gives the operator this command, and it did not work with a deployment's login. (b) `ADMIN_HMAC_RESOURCE_NAME` with a version typed into it is refused at the start; Google would refuse it at the first sign-in. (c) `apps/api`'s `start` script named the file of F2. (d) `turbo.json`: `@twt/public#test` had one reason, the router test that moved to `apps/admin`; its entry is gone.
+- **A deviation:** AC8 says the check asks the api image for a missing `governance_boundary.yaml`; the story expected that the api would not start. It starts, so the check reads the file instead.
+- ⛔⛔ **Found, not changed, asked of BigDev (deferred-work 14.9-D1):** without the DigiLocker settings the api uses the TEST stand-in for DigiLocker, in production too; it answers "identity checked, Fixture Member" for everybody. Nobody can meet it while `DEFAULT_SIGNUP_PARIWAR_ID` is unset.
+- **When row `5-15` lands** (it passes `PUSH_FIREBASE_SA_SECRET_NAME`), the settings test fails until that name is taken out of `scripts/deploy-settings/exceptions.ts` for `jobs`: intended. Whoever lands second does it.
+- The right "Service Account Token Creator" (links to stored files) is new to the papers: [read](https://docs.cloud.google.com/storage/docs/authentication/creating-signatures), ⛔ not tried.
+- `scripts/provision-admin.ts` has no test of its own; it was tried by hand, as above.
+
+#### The fresh read (2026-12-31): 1 high, 1 medium, 5 low; all applied
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 high | the first staff account gets no role with a deployment's login; its password is lost; `ADMIN_PARIWAR_ID` not named | reproduced, script repaired, README |
+| 2 medium | the machine may not sign links to stored files | README, `infra/gcp/README.md` |
+| 3 low | the shell's own settings would win over `check.env` | the check runs Compose without them; tried with a wrong address set |
+| 4 low | the public check accepted a missing page | 404 only where it is right |
+| 5 low | Terraform makes the database secret itself | README |
+| 6 low | three comments named start commands that are gone | corrected |
+| 7 low | two Bash points in `check.sh` | corrected |
+
+**The fixes were read by another fresh reader** (`3ba07db20`): 1 medium, 1 low, both applied and tried. A role that needs `ADMIN_SCOPE_VALUE` stopped only after its account was made, and the password was lost: now it stops before anything is written, and a refused role still shows the password. The admin check lost its message when the page did not answer.
 
 ### File List
+
+New:
+- `.dockerignore`
+- `apps/api/tests/unit/deployment-settings.test.ts`
+- `apps/jobs/tests/secret-names.test.ts`
+- `packages/domain/src/encryption/from-settings.ts`
+- `packages/domain/tests/encryption/from-settings.test.ts`
+- `packages/domain/tests/secrets.test.ts`
+- `packages/platform-adapters/src/bucket-storage/resolve.ts`
+- `packages/platform-adapters/src/bucket-storage/rule.ts`
+- `packages/platform-adapters/tests/bucket-storage/resolve.test.ts`
+- `scripts/deploy-settings/deploy-settings.test.ts`
+- `scripts/deploy-settings/exceptions.ts`
+- `scripts/deploy-settings/settings-read.ts`
+- `scripts/image-check/ask-api.mjs`
+- `scripts/image-check/ask-public.mjs`
+- `scripts/image-check/check.env`
+- `scripts/image-check/check.sh`
+- `scripts/image-check/compose.check.yaml`
+- `scripts/image-check/inside/google-stand-in.cjs`
+- `scripts/image-check/inside/probe-api.mts`
+- `scripts/image-check/public-pages.mjs`
+
+Changed:
+- `.github/workflows/ci.yml`
+- `.github/workflows/deploy-staging.yml`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `apps/admin/tests/_traefik-rules.ts`
+- `apps/admin/tests/deployed-address.test.ts`
+- `apps/api/.env.example`
+- `apps/api/Dockerfile`
+- `apps/api/package.json`
+- `apps/api/src/config.ts`
+- `apps/api/src/deps.ts`
+- `apps/api/src/index.ts`
+- `apps/api/tests/unit/admin-origin-config.test.ts`
+- `apps/jobs/Dockerfile`
+- `apps/jobs/README.md`
+- `apps/jobs/package.json`
+- `apps/jobs/src/appeal-paper-original-sweep.ts`
+- `apps/jobs/src/boot.ts`
+- `apps/jobs/src/deps.ts`
+- `apps/jobs/src/sms-otp-preflight-cli.ts`
+- `apps/jobs/tests/appeal-paper-original-sweep-live.test.ts`
+- `apps/public/Dockerfile`
+- `apps/public/tests/app-link-pages-lockstep.test.ts`
+- `docs/launch-gate-inventory/dlt-template-requests-6-19.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `infra/dokploy/README.md`
+- `infra/dokploy/compose.yaml`
+- `infra/gcp/README.md`
+- `package.json`
+- `packages/domain/.env.example`
+- `packages/domain/src/encryption/cloud-kms-provider.ts`
+- `packages/domain/src/encryption/index.ts`
+- `packages/domain/src/encryption/kms-provider.ts`
+- `packages/domain/src/index.ts`
+- `packages/domain/src/secrets.ts`
+- `packages/platform-adapters/src/identity-document-storage/resolve.ts`
+- `packages/platform-adapters/src/index.ts`
+- `packages/validity-service/tests/framework/seed.ts`
+- `pnpm-lock.yaml`
+- `scripts/ci-local.sh`
+- `scripts/ci-wiring/ci-wiring.test.ts`
+- `scripts/provision-admin.ts`
+- `turbo.json`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/14-9-the-four-images-start-and-the-public-pages-are-reachable.md`
 
 ### Change Log
 
 - 2026-12-31: created (v1.0), DL1 to DL7 open.
 - 2026-12-31: DL1 to DL7 answered, all as proposed (`2026-12-31-753`); row `14-10` minted (v1.1). Not validated.
 - 2026-12-31: validated (v1.2), 13 findings applied: live keys need the signing key's version (F21, AC4.4) and one more right (F22); three more required settings (F23); `PUBLIC_DATABASE_URL`; AC8 and AC9 can be met as written; AC7 has its numbers; the public server stops at once (F24).
+- 2026-12-31: rebased onto `main` `6c196196e` (records only) and built; Tasks 1 to 7 done; one fresh read, 7 findings, all applied; the fixes read again, 2 findings, applied. The full gate run once. Status review.

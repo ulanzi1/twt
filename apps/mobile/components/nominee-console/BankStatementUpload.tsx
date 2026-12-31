@@ -22,7 +22,7 @@ import { useT } from '@twt/i18n/react'
 import * as DocumentPicker from 'expo-document-picker'
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, type TextInput } from 'react-native'
-import { Button, Input, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
+import { Button, Input, Spinner, Text, XStack, YStack } from 'tamagui'
 
 import { CallHelplineCTA } from '../common/CallHelplineCTA'
 import { announce } from '../../lib/announce'
@@ -49,14 +49,15 @@ import {
 } from './upload-view'
 
 const NS = { namespace: 'nominee-console' } as const
+// ⛔ No Tamagui `Paragraph` on this card: its line height cuts the tops off Hindi vowel signs at letter size 2.0 (seen on the emulator).
 
 /**
  * A button whose words may take two lines: a bank's name has any length, and people enlarge their letters. A Tamagui `Button` cuts a plain text
- * child to one line. ⛔ Only a device shows it: the render tests mock Tamagui.
+ * child to one line. One that cannot be pressed is pale: by its shape alone it looks as if it could. ⛔ Only a device shows either: the render tests mock Tamagui.
  */
 function WideButton({ label, ...props }: { label: string } & Omit<React.ComponentProps<typeof Button>, 'children'>): React.ReactElement {
   return (
-    <Button height="auto" minH={44} py="$2" noTextWrap {...props}>
+    <Button height="auto" minH={44} py="$2" noTextWrap opacity={props.disabled ? 0.5 : 1} {...props}>
       <Text shrink={1} text="center" fontFamily="$body" fontSize="$3" color="$color">
         {label}
       </Text>
@@ -268,6 +269,9 @@ export function BankStatementUpload({
             size="$3"
             maxW="100%"
             chromeless={picked !== a.accountRank}
+            // Without a line around it an account that is not picked reads as text, not as something to press (seen on the emulator).
+            borderWidth={1}
+            borderColor={picked === a.accountRank ? '$color' : '$borderColor'}
             testID={`statement-account-${a.accountRank}`}
             accessibilityLabel={labelOf(a)}
             accessibilityState={{ selected: picked === a.accountRank }}
@@ -315,9 +319,9 @@ export function BankStatementUpload({
       <Text fontFamily="$body" fontSize="$5" color="$color" accessibilityRole="header">
         {t('upload.title', undefined, NS)}
       </Text>
-      <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+      <Text fontFamily="$body" fontSize="$3" color="$colorPress">
         {t('upload.intro', undefined, NS)}
-      </Paragraph>
+      </Text>
 
       {/* Save-and-resume (UX-DR50): a paused draft was noted, but raw file bytes are never persisted
           client-side, so there is nothing to actually continue from — one honest "start again" action
@@ -331,9 +335,9 @@ export function BankStatementUpload({
           accessibilityRole="summary"
           accessibilityLabel={t('upload.resume.prompt', undefined, NS)}
         >
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.resume.prompt', undefined, NS)}
-          </Paragraph>
+          </Text>
           <Button
             size="$3"
             accessibilityLabel={t('upload.resume.discard', undefined, NS)}
@@ -352,9 +356,9 @@ export function BankStatementUpload({
         ? asks.map(({ accountRank, lines }) => (
             <YStack key={accountRank} gap="$1" testID={`statement-ask-${accountRank}`}>
               {lines.map((line) => (
-                <Paragraph key={line} fontFamily="$body" fontSize="$3" color="$color">
+                <Text key={line} fontFamily="$body" fontSize="$3" color="$color">
                   {line}
-                </Paragraph>
+                </Text>
               ))}
             </YStack>
           ))
@@ -371,12 +375,12 @@ export function BankStatementUpload({
           <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
             {t('upload.refused.title', undefined, NS)}
           </Text>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.refused.body', undefined, NS)}
-          </Paragraph>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          </Text>
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.refused.paper', undefined, NS)}
-          </Paragraph>
+          </Text>
           <WideButton
             label={t('upload.choose_file', undefined, NS)}
             size="$4"
@@ -401,21 +405,21 @@ export function BankStatementUpload({
           <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
             {t('upload.password.title', undefined, NS)}
           </Text>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.password.ask', undefined, NS)}
-          </Paragraph>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          </Text>
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.password.kept', undefined, NS)}
-          </Paragraph>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          </Text>
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.password.never', undefined, NS)}
-          </Paragraph>
+          </Text>
           {accountQuestion}
           {/* Above the field: the keyboard hides what stands below it. */}
           {notice && !askingAgain ? (
-            <Paragraph fontFamily="$body" fontSize="$3" color="$color" fontWeight="600" accessibilityRole="text" testID="statement-password-notice">
+            <Text fontFamily="$body" fontSize="$3" color="$color" fontWeight="600" accessibilityRole="text" testID="statement-password-notice">
               {notice}
-            </Paragraph>
+            </Text>
           ) : null}
           <XStack gap="$2" items="center">
             <Input
@@ -489,9 +493,9 @@ export function BankStatementUpload({
           )}
         >
           <Spinner size="small" />
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t(stage === 'parse-processing' ? 'upload.processing' : 'upload.in_progress', undefined, NS)}
-          </Paragraph>
+          </Text>
         </XStack>
       ) : null}
 
@@ -506,12 +510,12 @@ export function BankStatementUpload({
           <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
             {t('upload.success.title', undefined, NS)}
           </Text>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.success.rows', summaryCounts(outcome.summary), NS)}
-          </Paragraph>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          </Text>
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t(driveClosed ? 'upload.success.body_closed' : 'upload.success.body', undefined, NS)}
-          </Paragraph>
+          </Text>
         </YStack>
       ) : null}
 
@@ -530,14 +534,15 @@ export function BankStatementUpload({
           <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
             {t('upload.fallback.title', undefined, NS)}
           </Text>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t(outcome.reasonCopyKey, undefined, NS)}
-          </Paragraph>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          </Text>
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t(driveClosed ? 'upload.fallback.body_closed' : 'upload.fallback.body', undefined, NS)}
-          </Paragraph>
+          </Text>
           {/* Path (a): retry with a different file (no data lost — the fallback task is already raised). */}
-          <Button
+          <WideButton
+            label={t('upload.fallback.retry', undefined, NS)}
             size="$3"
             accessibilityLabel={t('upload.fallback.retry', undefined, NS)}
             onPress={() => {
@@ -545,9 +550,7 @@ export function BankStatementUpload({
               setPicked(null)
               setStage('default')
             }}
-          >
-            {t('upload.fallback.retry', undefined, NS)}
-          </Button>
+          />
         </YStack>
       ) : null}
 
@@ -560,17 +563,17 @@ export function BankStatementUpload({
           <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
             {t('upload.resume_failed.title', undefined, NS)}
           </Text>
-          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+          <Text fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.resume_failed.body', undefined, NS)}
-          </Paragraph>
+          </Text>
           <CallHelplineCTA />
         </YStack>
       ) : null}
 
       {notice && stage !== 'password' && !askingAgain ? (
-        <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityRole="text">
+        <Text fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityRole="text">
           {notice}
-        </Paragraph>
+        </Text>
       ) : null}
     </YStack>
   )

@@ -345,7 +345,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
         const documentId = randomUUID();
         const objectKey = identityDocumentObjectKey(pariwarIdStr, memberIdStr, documentId);
         const keyCiphertext = await encryptIdentityDocumentKey(objectKey, pariwarIdStr, enc);
-        await deps.identityDocumentStorage.put(objectKey, bytes, { contentType: 'image/jpeg' });
+        await askPhotoStore(() => deps.identityDocumentStorage.put(objectKey, bytes, { contentType: 'image/jpeg' }));
         let committed = false;
         let outcomeUnknown = false;
         let replaced: kyc.DestroyedCopy[] = [];

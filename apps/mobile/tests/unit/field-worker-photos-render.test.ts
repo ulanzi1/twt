@@ -583,6 +583,192 @@ describe('the draft ends while its photos are on screen (AC9)', () => {
   })
 })
 
+describe('answers that arrive late (the independent read of the build)', () => {
+  it.each(['Use', 'the consent', 'a Retake'])('%s is answered while "This wasn’t me" is over the screen: no camera opens underneath; back in front, the server is asked again', async (what) => {
+    const api = server({ taken: ['pan_card', 'selfie'], agreedWorker: what !== 'the consent' })
+    let answer!: () => void
+    const held = <T,>(run: () => Promise<T>) => new Promise<T>((resolve, reject) => { answer = () => void run().then(resolve, reject) })
+    const { props } = await open(api)
+    if (what === 'the consent') {
+      const real = api.kycDocumentsConsent.getMockImplementation()!
+      api.kycDocumentsConsent.mockImplementationOnce((l, f) => held(() => real(l, f)))
+      press('identity-documents-consent-tick')
+      press('identity-documents-consent-continue')
+    } else if (what === 'Use') {
+      const real = api.kycUseFieldWorkerPhotos.getMockImplementation()!
+      api.kycUseFieldWorkerPhotos.mockImplementationOnce((k) => held(() => real(k)))
+      drawAll()
+      press('field-worker-photos-use')
+    } else {
+      const real = api.kycDocumentUpload.getMockImplementation()!
+      api.kycDocumentUpload.mockImplementationOnce((f, k) => held(() => real(f, k)))
+      press('field-worker-photo-pan_card-retake')
+      await settle()
+      press('identity-documents-take')
+      await settle()
+      api.s.taken = ['pan_card'] // nothing else is offered: the next step would be a camera
+      press('identity-documents-use')
+    }
+    await turn()
+    props({ inFront: false })
+    await act(async () => answer())
+    await settle()
+    expect(screen.queryByTestId('camera')).toBeNull()
+    // Refused there: back in front, there is nothing of the worker's any more.
+    api.s.taken = []
+    props({ inFront: true, draftGone: true, mayHaveDraftPhotos: false })
+    await settle()
+    expect(screen.queryByTestId('field-worker-photos')).toBeNull()
+    expect(screen.getByTestId('camera')).toBeInTheDocument()
+    // Said only where something of the worker's really went: what was used is the person's own (`-709` Q8 A).
+    expect(said(d('worker_photos_gone')) + screen.queryAllByTestId('identity-documents-gone').length > 0).toBe(what !== 'Use')
+  })
+
+  it('the status is asked after the consent, and the draft goes before it answers: the line is still said', async () => {
+    const api = server({ taken: ['pan_card'] })
+    const { props } = await open(api)
+    let answer!: () => void
+    const real = api.kycDocumentsStatus.getMockImplementation()!
+    api.kycDocumentsStatus.mockImplementationOnce(() => new Promise((r) => { answer = () => void real().then(r) }))
+    press('identity-documents-consent-tick')
+    press('identity-documents-consent-continue')
+    await turn()
+    props({ inFront: false })
+    api.s.taken = []
+    props({ inFront: false, draftGone: true, mayHaveDraftPhotos: false })
+    await act(async () => answer())
+    await settle()
+    props({ inFront: true, draftGone: true, mayHaveDraftPhotos: false })
+    await settle()
+    expect(screen.getByTestId('identity-documents-gone')).toHaveTextContent(d('worker_photos_gone'))
+  })
+
+  it.each(['the status after the consent', 'the status after Use'])('%s fails under "This wasn’t me": nothing is said there, and the server is asked again in front', async (what) => {
+    const use = what === 'the status after Use'
+    const api = server({ taken: ['pan_card'], agreedWorker: use })
+    const { props } = await open(api)
+    let fail!: () => void
+    const failing = () => new Promise<never>((_r, reject) => { fail = () => reject(refusal(400, 'x')) })
+    if (use) {
+      drawAll()
+      api.kycUseFieldWorkerPhotos.mockRejectedValueOnce(refusal(500, 'x'))
+    }
+    api.kycDocumentsStatus.mockImplementationOnce(failing)
+    if (use) press('field-worker-photos-use')
+    else {
+      press('identity-documents-consent-tick')
+      press('identity-documents-consent-continue')
+    }
+    await settle()
+    props({ inFront: false })
+    await act(async () => fail())
+    await settle()
+    expect(said(w('started_for_you.read_failed'))).toBe(0)
+    props({ inFront: true })
+    await settle()
+    expect(screen.getByTestId('field-worker-photos')).toBeInTheDocument()
+  })
+
+  it('"No, go back" after an answer that waited: the flow goes on from what the server says', async () => {
+    const api = server({ taken: ['selfie'], agreedWorker: true })
+    let answer!: () => void
+    const real = api.kycUseFieldWorkerPhotos.getMockImplementation()!
+    api.kycUseFieldWorkerPhotos.mockImplementationOnce((k) => new Promise((r) => { answer = () => void real(k).then(r) }))
+    const { props } = await open(api)
+    drawAll()
+    press('field-worker-photos-use')
+    await turn()
+    props({ inFront: false })
+    await act(async () => answer())
+    await settle()
+    props({ inFront: true })
+    await settle()
+    expect(screen.getByRole('header')).toHaveTextContent(d('camera_pan'))
+    expect(screen.queryByTestId('identity-documents-gone')).toBeNull()
+  })
+
+  it('Use is not answered and the status hangs too: "Try again" in the end, ⛔ "Saving…" for ever', async () => {
+    mock.limits.call = 20
+    const api = server({ agreedWorker: true })
+    await open(api)
+    drawAll()
+    api.kycUseFieldWorkerPhotos.mockImplementationOnce(() => new Promise(() => undefined))
+    api.kycDocumentsStatus.mockImplementation(() => new Promise(() => undefined))
+    press('field-worker-photos-use')
+    await turn(160)
+    await settle()
+    expect(screen.getByTestId('identity-documents-status-failed')).toBeInTheDocument()
+  })
+
+  it('an upload the person went back from ends while they take ANOTHER one again: that camera and its photo stay', async () => {
+    const api = server({ taken: ['pan_card', 'selfie'], agreedWorker: true })
+    let land!: () => void
+    api.kycDocumentUpload.mockImplementationOnce((_f, kind) => new Promise((r) => { land = () => { api.s.held.push(kind); r({ document_id: 'x', kind }) } }))
+    await open(api)
+    press('field-worker-photo-pan_card-retake')
+    await settle()
+    press('identity-documents-take')
+    await settle()
+    press('identity-documents-use')
+    await turn()
+    press('identity-documents-go-back')
+    await settle()
+    press('field-worker-photo-selfie-retake')
+    await settle()
+    press('identity-documents-take')
+    await settle()
+    const mine = pictures()[0]!.src
+    await act(async () => land())
+    await settle()
+    expect(pictures().map((p) => p.src)).toEqual([mine])
+    expect(mock.files.has(mine)).toBe(true)
+    // Left: the list no longer has the one that landed.
+    press('identity-documents-go-back')
+    await settle()
+    expect(pictures().map((p) => p.alt)).toEqual([photoName('selfie')])
+  })
+
+  it('… and while they take the SAME one again: the second photo stays and is the one that counts', async () => {
+    const api = server({ taken: ['pan_card'], agreedWorker: true })
+    let land!: () => void
+    api.kycDocumentUpload.mockImplementationOnce((_f, kind) => new Promise((r) => { land = () => { api.s.held.push(kind); r({ document_id: 'x', kind }) } }))
+    await open(api)
+    for (let n = 0; n < 2; n += 1) {
+      press('field-worker-photo-pan_card-retake')
+      await settle()
+      press('identity-documents-take')
+      await settle()
+      if (n > 0) break
+      press('identity-documents-use')
+      await turn()
+      press('identity-documents-go-back')
+      await settle()
+    }
+    const mine = pictures()[0]!.src
+    await act(async () => land())
+    await settle()
+    expect(pictures().map((p) => p.src)).toEqual([mine])
+    expect(mock.files.has(mine)).toBe(true)
+    // Leaving now: nothing is offered any more, so on to what is missing, ⛔ an empty list with a "Use".
+    press('identity-documents-go-back')
+    await settle()
+    expect(screen.queryByTestId('field-worker-photos')).toBeNull()
+    expect(screen.getByRole('header')).toHaveTextContent(d('camera_aadhaar'))
+    expect(api.kycDocumentUpload).toHaveBeenCalledTimes(1)
+  })
+
+  it('the phone’s Back on "This wasn’t me" is not taken by the Retake under it', async () => {
+    const { props } = await open(server({ taken: ['selfie'], agreedWorker: true }))
+    press('field-worker-photo-selfie-retake')
+    await settle()
+    expect(mock.back).toHaveLength(1)
+    props({ inFront: false })
+    expect(mock.back).toEqual([])
+    props({ inFront: true })
+    expect(mock.back).toHaveLength(1)
+  })
+})
+
 describe('a re-send (3.16a)', () => {
   it('never looks at a field worker’s photos, whatever the answer or the signals say', async () => {
     const api = server({ agreed: true })

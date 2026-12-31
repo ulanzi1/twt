@@ -118,7 +118,7 @@ const isConsentRequired = (e: unknown): boolean => e instanceof ApiError && e.co
 async function readStatus(read: () => ReturnType<typeof memberAuth.kycDocumentsStatus>, delays: readonly number[]) {
   for (let i = 0; ; i += 1) {
     try {
-      return await read()
+      return await withTimeout(read(), CALL_TIMEOUT_MS) // the transport has no limit of its own: a hung read left "Saving…" on the screen for ever
     } catch (e) {
       // A refusal the server MEANT (a 4xx other than "timed out" / "slow down") is the same answer next time: not retried.
       const refused = e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
@@ -152,11 +152,15 @@ export function IdentityDocumentsFlow({
   const [held, setHeld] = useState<IdentityDocumentKind[]>([])
   // Story 13.9a — what is offered, by the server's last answer; taking one of them again; the step that also says "no longer here".
   const [offer, setOffer] = useState<readonly IdentityDocumentKind[]>([])
-  const [retaking, setRetaking] = useState(false)
+  // Taking one of them again: the NUMBER of the visit to the camera, 0 for none. An upload the person went back from can end during a later visit.
+  const [retaking, setRetaking] = useState(0)
+  const visits = useRef(0)
   const [goneAt, setGoneAt] = useState<DocumentsStep | null>(null)
   // For an answer that arrives after a render it was not made in (a slow upload, a status read).
-  const now = useRef({ step, held, offer, retaking, mayHaveDraftPhotos })
-  now.current = { step, held, offer, retaking, mayHaveDraftPhotos }
+  const now = useRef({ step, held, offer, retaking, mayHaveDraftPhotos, inFront })
+  now.current = { step, held, offer, retaking, mayHaveDraftPhotos, inFront }
+  // An answer that came while another screen was over this one: `lost` of the move that waits for this screen to be in front again.
+  const waiting = useRef<{ readonly lost: boolean } | null>(null)
   const alive = useRef(true)
   const reads = useRef(0)
   // What the person has typed, FIELD BY FIELD: an untouched one shows what a field worker typed, if anything, and empties with it.
@@ -179,16 +183,40 @@ export function IdentityDocumentsFlow({
     if (emptiedOnReview && !submitting.current) setStep('details')
   }, [emptiedOnReview])
 
+  /**
+   * What was being asked about a field worker's photos when the person opened "This wasn't me" over this screen: its answer moves nothing on underneath (a camera would open behind the
+   * question, AC9). The server is asked again when this screen is back in front, for by then the draft may be gone.
+   */
+  function waitsForFront(lost = false): boolean {
+    if (now.current.inFront) return false
+    waiting.current = { lost: lost || waiting.current?.lost === true }
+    return true
+  }
+  useEffect(() => {
+    if (!inFront || waiting.current === null) return
+    const { lost } = waiting.current
+    waiting.current = null
+    // The draft may have gone while the step was only waiting for an answer. "gone" asks by itself, below.
+    if (step !== 'gone') void reopen({ lost: lost || draftGone })
+    // deps: the screen in front
+  }, [inFront])
+
   /** The step rule (the header). `lost`: photos were on offer a moment ago; if none is now, and they are not the person's, the next step says so. */
   function open(s: PhotosStatus, lost = false): void {
+    if (waitsForFront(lost)) {
+      // What has become the person's is theirs whatever they answer there (`-709` Q8 A): never "no longer here".
+      setHeld([...s.held])
+      setOffer((o) => o.filter((k) => !s.held.includes(k)))
+      return
+    }
     const offered = resend ? null : s.from_field_worker
     const next: DocumentsStep =
       offered !== null ? (offered.consent_current ? 'worker_photos' : 'worker_consent') : s.consent_current ? nextStep(s.held, mode) : 'consent'
     const before = now.current.offer
     setHeld([...s.held])
     setOffer(offered?.kinds ?? [])
-    setRetaking(false)
-    setGoneAt(lost && offered === null && !(before.length > 0 && before.every((k) => s.held.includes(k))) ? next : null)
+    setRetaking(0)
+    setGoneAt(lost && offered === null && before.some((k) => !s.held.includes(k)) ? next : null)
     setStep(next)
   }
 
@@ -208,7 +236,7 @@ export function IdentityDocumentsFlow({
       // is past this step): that is SUCCESS, ⛔ a consent to tick again and photographs the server already holds.
       if (leaves(e)) leave()
       else if (o.otherwise !== undefined) o.otherwise()
-      else setStep(!resend && now.current.mayHaveDraftPhotos ? 'status_failed' : 'consent')
+      else if (!waitsForFront(o.lost)) setStep(!resend && now.current.mayHaveDraftPhotos ? 'status_failed' : 'consent')
     }
   }
 
@@ -227,36 +255,38 @@ export function IdentityDocumentsFlow({
   }, [step, mayHaveDraftPhotos])
 
   // The draft is gone while its photos, or their consent, are on screen: off it AT ONCE (leaving them deletes their files), whatever is in front.
-  const onWorkerPhotos = step === 'worker_consent' || step === 'worker_photos' || retaking
+  const onWorkerPhotos = step === 'worker_consent' || step === 'worker_photos' || retaking > 0
   const goneTold = useRef(false)
   useEffect(() => {
     if (!draftGone) goneTold.current = false
     // Once for each time it goes: the server's answer after that is what counts.
     if (resend || !draftGone || !onWorkerPhotos || goneTold.current) return
     goneTold.current = true
-    setRetaking(false)
+    setRetaking(0)
     setStep('gone')
   }, [draftGone, onWorkerPhotos])
   useEffect(() => {
     if (step !== 'gone' || !inFront) return
-    announce(t('kyc_documents.worker_photos_gone'))
+    if (offer.length > 0) announce(t('kyc_documents.worker_photos_gone'))
     void reopen({ lost: true })
     // deps: the step and the screen in front — ⛔ `t`
   }, [step, inFront])
 
   /** Back to the photos without a new one — the button, and the phone's Back, from every view of the camera step. */
   function leaveRetake(): void {
-    setRetaking(false)
-    setStep('worker_photos')
+    setRetaking(0)
+    // None left when an earlier try landed during this one: on to what is missing.
+    setStep(offer.length > 0 ? 'worker_photos' : nextStep(held, mode))
   }
   useEffect(() => {
-    if (!retaking) return
+    // ⛔ While another screen is over this one: its Back is not ours to take.
+    if (retaking === 0 || !inFront) return
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       leaveRetake()
       return true
     })
     return () => sub.remove()
-  }, [retaking])
+  }, [retaking, inFront])
 
   /** The person's own photo is with the Trust, by what this phone knows. */
   function keptOwn(kind: IdentityDocumentKind): void {
@@ -265,9 +295,10 @@ export function IdentityDocumentsFlow({
     const left = o.filter((k) => k !== kind)
     setHeld(nowHeld)
     setOffer(left)
-    // An upload that ends after the person went back AND on: what they are doing now is not interrupted.
-    if (at !== 'worker_photos' && at !== 'loading' && at !== kind) return
-    setRetaking(false)
+    // An upload that ends after the person went back AND on, to a camera again also for this very photo: what they are doing now is not interrupted.
+    if (at !== 'worker_photos' && at !== 'loading') return
+    if (waitsForFront()) return
+    setRetaking(0)
     setStep(left.length > 0 ? 'worker_photos' : nextStep(nowHeld, mode))
   }
 
@@ -287,7 +318,7 @@ export function IdentityDocumentsFlow({
       } catch (e2) {
         if (alive.current) {
           if (leaves(e2)) leave()
-          else setStep('status_failed')
+          else if (!waitsForFront(true)) setStep('status_failed')
         }
         return true
       }
@@ -332,7 +363,7 @@ export function IdentityDocumentsFlow({
   if (step === 'gone') {
     return (
       <YStack flex={1} justify="center" px="$6" bg="$background">
-        <Paragraph testID="identity-documents-gone">{t('kyc_documents.worker_photos_gone')}</Paragraph>
+        {offer.length > 0 ? <Paragraph testID="identity-documents-gone">{t('kyc_documents.worker_photos_gone')}</Paragraph> : <Spinner />}
       </YStack>
     )
   }
@@ -363,7 +394,8 @@ export function IdentityDocumentsFlow({
         link={(kind) => api.kycFieldWorkerPhotoLink(kind)}
         onUse={makeTheirs}
         onRetake={(kind) => {
-          setRetaking(true)
+          visits.current += 1
+          setRetaking(visits.current)
           setStep(kind)
         }}
         onStale={() => void reopen({ lost: true })}
@@ -398,7 +430,7 @@ export function IdentityDocumentsFlow({
             }
             throw e
           }
-          const onward = (): void => setStep(nextStep(held, mode))
+          const onward = (): void => (waitsForFront() ? undefined : setStep(nextStep(held, mode)))
           // Photos may be waiting that the last status did not show: asked again before the camera opens (Story 13.9a).
           if (!resend && now.current.mayHaveDraftPhotos) void reopen({ otherwise: onward })
           else onward()
@@ -410,23 +442,26 @@ export function IdentityDocumentsFlow({
   if (capture !== undefined) {
     return withGone(
       <CaptureStep
-        key={retaking ? `again-${capture.kind}` : capture.kind}
+        key={retaking > 0 ? `again-${retaking}` : capture.kind}
         kind={capture.kind}
         guidanceKey={capture.guidanceKey}
         facing={capture.facing}
         gated={capture.gated}
         upload={(form, kind, key) => api.kycDocumentUpload(form, kind, key)}
         {...(onUseTypedRoute !== undefined && !resend ? { onUseTypedRoute } : {})}
-        onConsentRequired={() => (retaking ? void reopen() : setStep('consent'))}
-        {...(retaking ? { goBack: { label: t('kyc_documents.worker_photos_retake_leave'), onPress: leaveRetake } } : {})}
+        onConsentRequired={() => {
+          if (retaking === 0) setStep('consent')
+          else if (retaking === now.current.retaking) void reopen()
+        }}
+        {...(retaking > 0 ? { goBack: { label: t('kyc_documents.worker_photos_retake_leave'), onPress: leaveRetake } } : {})}
         onNotPending={leave}
         {...(resend ? { leaveOn: { codes: RESEND_LEAVE_CODES, leave: onLeave } } : {})}
         onUploaded={(kind) => {
-          if (retaking) {
+          if (retaking > 0) {
             if (!alive.current) return
             announce(t(SENT[kind]))
-            // The person went back to the photos before this finished: the list drops the kind where it stands.
-            if (!now.current.retaking) return keptOwn(kind)
+            // The person went back before this finished, and may be at the camera again: the list drops the kind, and nothing else moves.
+            if (retaking !== now.current.retaking) return keptOwn(kind)
             return void reopen({ otherwise: () => keptOwn(kind) })
           }
           const nowHeld = held.includes(kind) ? held : [...held, kind]

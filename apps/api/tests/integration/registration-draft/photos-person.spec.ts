@@ -122,6 +122,20 @@ describe.skipIf(!hasDatabase)('Story 13.9a — the person and the field worker�
     expect(d.h.logs()).not.toContain('registration-drafts/');
   });
 
+  it('the person’s own photo cannot be stored: the store’s error, which names the object, is not in the log (P8)', async () => {
+    const { p } = await taken({ kinds: ['pan_card'] });
+    await agree(p);
+    let path = '';
+    const broken = vi.spyOn(store(), 'put').mockImplementationOnce((key: string) => {
+      path = key;
+      return Promise.reject(new Error(`No such object: bucket/${key}`));
+    });
+    expect((await d.ownPhoto(p, 'pan_card')).status).toBe(500);
+    broken.mockRestore();
+    expect(path).not.toBe('');
+    expect(d.h.logs()).not.toContain(path);
+  });
+
   it('⭐ Use: the person’s own copies point at the SAME objects, the draft’s rows are gone, and one line names all four (AC7, P4)', async () => {
     const { p, w, draftId, photoIds } = await taken();
     await agree(p);

@@ -52,6 +52,7 @@ import { readAfterAmbiguousCommit } from '../../lib/intake-readback.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { loadActorGrants } from '../rbac/index.js';
 import { decryptIdentityDocumentKey } from '../kyc-documents/crypto.js';
+import { askPhotoStore } from '../registration-draft/photo-objects.js';
 import { decryptIdentityCheckNote, encryptIdentityCheckNote } from './crypto.js';
 
 /** DL6 — the CHECK key: the detail and the record (`district_admin`, `pariwar_admin`; + derived super_admin). */
@@ -573,7 +574,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         resourceLocator: locator(memberId),
         context: { member_id: memberId.toLowerCase(), document_id: docId, kind: copy.kind, death_reported: deathReported },
       });
-      const url = await deps.identityDocumentStorage.signedReadUrl(objectKey, IDENTITY_DOCUMENT_URL_TTL_SECONDS);
+      const url = await askPhotoStore(() => deps.identityDocumentStorage.signedReadUrl(objectKey, IDENTITY_DOCUMENT_URL_TTL_SECONDS));
       void reply.header('cache-control', 'no-store');
       return { url, expires_at: new Date(deps.clock().getTime() + IDENTITY_DOCUMENT_URL_TTL_SECONDS * 1000).toISOString() };
     },

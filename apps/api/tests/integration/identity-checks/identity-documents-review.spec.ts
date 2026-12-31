@@ -3,6 +3,7 @@
 // own container), each test its own Pariwar; the object store is the in-memory fake (its metadata, links and deletes recorded).
 
 import { randomUUID } from 'node:crypto';
+import { PassThrough } from 'node:stream';
 
 import { claim, encryption, ids, kyc, member as memberDomain } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -28,13 +29,16 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
   let deps: AppDeps;
   let app: Awaited<ReturnType<typeof buildServer>>;
   let fakeWebauthn: FakeWebAuthnProvider;
+  let logged = '';
   const createdUserIds: string[] = [];
 
   beforeAll(async () => {
     fakeWebauthn = new FakeWebAuthnProvider();
     td = await buildTestDeps({ webauthn: fakeWebauthn });
     deps = td.deps;
-    app = await buildServer(deps);
+    const logStream = new PassThrough();
+    logStream.on('data', (chunk: Buffer) => (logged += chunk.toString('utf8')));
+    app = await buildServer(deps, { logStream });
     await app.ready();
   });
 
@@ -295,6 +299,16 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     expect(r.statusCode).toBe(503);
     expect(errCode(j(r))).toBe('identity_validation.audit_unavailable');
     expect(td.identityDocumentStorage.signedUrlCalls.length).toBe(before);
+  });
+
+  it('Story 13.9a (P8) — the store’s own error, which names the object, does not reach the log', async () => {
+    const w = await seedE();
+    const { client } = await da(w);
+    const broken = vi.spyOn(td.identityDocumentStorage, 'signedReadUrl').mockImplementationOnce((key: string) => Promise.reject(new Error(`No such object: bucket/${key}`)));
+    expect((await client.inject({ method: 'GET', url: linkUrl(w, w.docs.selfie) })).statusCode).toBe(500);
+    broken.mockRestore();
+    expect(logged).toContain('the photo store failed [Error]');
+    expect(logged).not.toContain(w.keys.selfie);
   });
 
   it('⭐ AC 9 — 404 for a destroyed copy, a DRAFT copy, another member’s photo id, another Pariwar’s photo', async () => {

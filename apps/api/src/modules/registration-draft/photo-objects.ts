@@ -25,7 +25,7 @@ export async function askPhotoStore<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (err) {
-    throw new Error(`registration-draft: the photo store failed [${errorName(err)}]`);
+    throw new Error(`the photo store failed [${errorName(err)}]`);
   }
 }
 

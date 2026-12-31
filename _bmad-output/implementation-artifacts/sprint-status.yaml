@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31cm (ck, cl are on other branches) (STORY 14.13 - DL1 to DL4 ANSWERED by BigDev, all A (`2026-12-31-764`); v1.1; 14.13-D1 deferred; row stays ready-for-dev. Not validated, no code; not pushed)
 # last_updated: 2026-12-31cj (cb to ci are on other branches) (STORY 14.13 - CREATED by bmad-create-story, v1.0, own worktree at 4898bfcb3; backlog -> ready-for-dev; DL1 to DL4 PROPOSED, not answered; the repair tried on the test server, not against Cloud SQL. Not validated, no code; not pushed)
 # last_updated: 2027-01-01m (STORY 5.15 - DONE. PR #464 LANDED on main by fast-forward, 38b82f5e0..93350adde, 17 commits, scripts/land.sh 464; PR run 53046316575 57/57 on attempt 2 (one admin test flaked on attempt 1: field-worker-appeals, 'Find's lodging panel'); main's run 53050716406 57/57 on attempt 1. Row review -> done, story v3.0. Not live: nothing is deployed; roster Row 84 (a) to (f). Rows 5-17, 5-18, 5-19 backlog. Records only.)
 # last_updated: 2027-01-01l (STORY 5.15 rebased onto main 38b82f5e0 after 6.46: ledger letters x, ac and as relabelled dm, dn and do. Code merged with no conflict. Row stays review until the PR is landed. Next: push, PR.)
@@ -25411,6 +25412,7 @@ development_status:
   # 2026-12-31br: MINTED by 14.9's code review (an urgent finding gets a row the same day). Before the first deployment. Migration 0002 stops under a login that is no superuser (tried; not against Cloud SQL).
   # 2026-12-31 (ledger `2026-12-31cj`): CREATED by `bmad-create-story 14.13` (v1.0, own worktree, at 4898bfcb3): backlog -> ready-for-dev. DL1 to DL4 PROPOSED, not answered; no Panel question. The repair (two steps of
   # migration 0002) was tried on the test server: all 272 migrations run, same schema as development. Found: a later migration that changes data silently does nothing (DL4); the service login cannot be made by the app's login (Row 26).
+  # Same day (ledger `2026-12-31cm`): DL1 to DL4 ANSWERED, all A (`2026-12-31-764`), v1.1. Next: validate, then dev-story.
   14-13-the-migrations-run-on-a-real-database: ready-for-dev
   epic-14-retrospective: optional
 

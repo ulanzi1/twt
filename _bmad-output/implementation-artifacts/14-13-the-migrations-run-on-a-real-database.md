@@ -6,12 +6,13 @@ baseline_commit: 4898bfcb3
 
 Status: ready-for-dev
 
-**Decided:** the row, and that it comes before the first deployment (code review of 14.9). **Still open:** DL1 to DL4 below, PROPOSED, for BigDev (Task 0.1). ⛔ No code before that. No question for the Trustee Panel.
+**Decided:** the row, and that it comes before the first deployment (code review of 14.9); DL1 to DL4, all as proposed (BigDev, `2026-12-31-764`). Nothing is open. No question for the Trustee Panel.
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 14.13 at 4898bfcb3 (= origin/main, fetched the same day), worktree .claude/worktrees/14-13-migrations-real-db,
 branch story/14-13-the-migrations-run-on-a-real-database, no upstream: push the first time with an explicit refspec. No node_modules yet: `pnpm install` in the worktree first. Not validated.
-NUMBERS, seen 2026-12-31 on every local and fetched branch: decision id: -762 is the highest, -763 is free | migration: NONE (0276 is 13.9a's) | permission key, flag, event type, ADR, roster row: NONE. Re-take before writing one.
+v1.1 (2026-12-31) - DL1 to DL4 answered, all as proposed (-764, committed alone). F12 is written into deferred-work. Not validated.
+NUMBERS, seen 2026-12-31 on every local and fetched branch: decision id: -764 is this story's (-763 was taken by another branch the same evening) | migration: NONE (0276 is 13.9a's) | permission key, flag, event type, ADR, roster row: NONE. Re-take before writing one.
 "Tried" = run on the test server twt-test, 2026-12-31, in throwaway containers (postgres:16.16-alpine, removed afterwards), with this commit's migration folder and drizzle's own migrator called as
 scripts/migrate.ts calls it (drizzle-orm 0.45.4; the repo has 0.45.2). The "deployment login" was shaped after Google's page on database users: a login with CREATEROLE and CREATEDB, member of a role
 `cloudsqlsuperuser` that owns the database; no superuser, no BYPASSRLS; no role `twt_dev_app` in the cluster. ⛔ Nothing was tried against Cloud SQL itself.
@@ -42,9 +43,9 @@ so that a new database can be made at all.
 | F12 | The login that runs the migrations owns every table. It may switch off the triggers that keep the audit log and other histories unchangeable | Tried |
 | F13 | CI never meets any of this: every database job, the image check too, connects as `twt_dev_app`, a superuser | `ci.yml`, `scripts/image-check/` read |
 
-## Build decisions: PROPOSED (all are the author's)
+## Build decisions: ANSWERED 2026-12-31 (`2026-12-31-764`; all are the author's)
 
-| # | Question | **Proposed** and its cost | Not chosen and its cost |
+| # | Question | **Decided** and its cost | Not chosen and its cost |
 |---|---|---|---|
 | DL1 | Where is it repaired? | **In migration `0002` itself.** Cost: an old migration file is edited, against our habit; allowed here because it has never run in a deployment and existing databases do not notice (F4). A new migration cannot help: it would come after the stop | B: the operator makes the roles by hand first. No file changes; but steps to forget, and one of them needs a right Google may not give (F11) |
 | DL2 | Which login runs the migrations? | **The app's own login, as the papers and the secret have it today.** Nothing more to make, and `0002` gives it the switch into `twt_app` by itself, so the operator's `GRANT` step goes. Cost: the servers' login owns the tables, so someone who breaks into the api could switch off the guards of the audit log (F12). The copy of the audit log outside the database stays | B: a login of its own for migrations. The app's login then owns nothing. A second Terraform login and secret, one grant by hand, and the api must be tried under a login that owns nothing: about twice the work. The repair works for B too, so it can come later |
@@ -80,7 +81,7 @@ so that a new database can be made at all.
 ## Tasks
 
 - [ ] **Task 0: before code**
-  - [ ] 0.1 BigDev answers DL1 to DL4. The decision entry is committed ALONE and first; take the next free number then.
+  - [x] 0.1 DL1 to DL4 answered, all A (`2026-12-31-764`, committed alone).
   - [ ] 0.2 Fetch, rebase, `pnpm install`. Look again at `0002`, `migrate.ts` and `scripts/image-check/`: row `14-12` will change `check.env` too.
 - [ ] **Task 1: `packages/domain/migrations/0002_events-log-rls.sql`** (AC1 to AC5; DL1, DL2)
   - [ ] 1.1 Step (2): run each `ALTER ROLE … NOBYPASSRLS` only when `pg_roles.rolbypassrls` is true, in one `DO` block. ⛔ Do not drop it: where somebody set the attribute, it must still be taken away, or the run must stop.
@@ -104,7 +105,7 @@ so that a new database can be made at all.
   - [ ] 4.3 `deferred-work.md`: close "The migrations do not run for a deployment's login" and W11-CR1.6 when this lands; a dated line under "The queue's schema". ⛔ D9-1.6 stays open.
   - [ ] 4.4 Roster Row 26: a dated line with F10 and F11, and the one question to ask a real instance first: `SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname IN ('postgres', 'cloudsqlsuperuser')`. ⛔ No leg moves.
   - [ ] 4.5 ⛔ Not `docs/runbooks/deploy.md` or `job-queue-operations.md`: two trustees signed them, and a material change needs their signature again. If a sentence there becomes wrong, tell BigDev.
-  - [ ] 4.6 If DL2 is A: F12 goes to `deferred-work.md` with BigDev as owner and a trigger (before the first real member's data).
+  - [x] 4.6 F12 is in `deferred-work.md` as 14.13-D1 (DL2 A).
 - [ ] **Task 5: finish**
   - [ ] 5.1 On the server ⛔ never on the Mac: the new spec, the domain, events and api suites, the RLS specs, `pnpm lint`, `typecheck`; AC4 and AC5 by comparing `pg_dump --schema-only` and `pg_auth_members` before and after.
   - [ ] 5.2 `bmad-code-review 14.13`; every patch is read by somebody other than its author; `ci:local` once, with `IMAGES=1`.
@@ -163,7 +164,7 @@ The two policies on `events_log`, `FORCE ROW LEVEL SECURITY`, every grant, the f
 ### References
 
 - [epics.md, Story 14.13](../planning-artifacts/epics.md); [`deferred-work.md`](deferred-work.md): code review of 14-9, W11-CR1.6, D9-1.6
-- [`2026-12-31-759`](../../.decision-log.md) (row 14-12); roster Row 26 (`jobs-db-role`); checklist family 15 (`_bmad/custom/load-bearing-invariant-checklist.md`)
+- [`2026-12-31-764`](../../.decision-log.md) (DL1 to DL4); `2026-12-31-759` (row 14-12); roster Row 26 (`jobs-db-role`); checklist family 15 (`_bmad/custom/load-bearing-invariant-checklist.md`)
 - ADR-0003 (forward-only migrations; the app's login has no `BYPASSRLS`)
 - [Google: about PostgreSQL users and roles](https://docs.cloud.google.com/sql/docs/postgres/users); [PostgreSQL 16: ALTER ROLE](https://www.postgresql.org/docs/16/sql-alterrole.html)
 
@@ -180,3 +181,4 @@ The two policies on `events_log`, `FORCE ROW LEVEL SECURITY`, every grant, the f
 ## Change Log
 
 - 2026-12-31: created (v1.0). DL1 to DL4 proposed, not answered. Not validated.
+- 2026-12-31: v1.1. DL1 to DL4 answered, all as proposed (`2026-12-31-764`).

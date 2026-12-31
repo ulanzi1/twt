@@ -18441,6 +18441,10 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 2-8-member-notices-are-short-and-the-terms-carry-the-rest (2026-12-31)
 
 - **Links built on tamagui's `Button` are likely announced as "button"** [`apps/mobile/components/sahyog-vivran/SahyogVivranEntry.tsx`, and other `accessibilityRole="link"` uses on a tamagui `Button`]. `Button` 2.1.0 sets `role="button"` by default, and `role` wins over `accessibilityRole`. Read in the library source, not checked on a device. Passing `role="link"` is the fix to try. The comment there that such a `Button` is not accessible looks out of date (`@tamagui/web` 2.1.0 sets `accessible` when `tabIndex` is 0).
+
+## Deferred from: create-story of 14-13-the-migrations-run-on-a-real-database (2026-12-31)
+
+- **14.13-D1 — the app's login owns every table** (`2026-12-31-764` DL2 A, cost accepted). It runs the migrations, so it may switch off the triggers that keep the audit log and other histories unchangeable (tried on the test server); somebody who breaks into the api could do the same. The copy of the audit log outside the database stays. The way out: a login of its own for migrations. Owner: BigDev. **Trigger:** before the first real member's data is stored.
 ## Deferred from: code review of 13-9a-field-worker-draft-id-photos (2026-12-31)
 
 - **A retry that gets no answer about the photo unlocks Retake** [`apps/mobile/components/identity-documents/CaptureStep.tsx:301`]. A first try times out and Retake locks; the same photo is sent again and fails offline or with a 429 or 503; Retake unlocks, although the first try may still land and replace the next photo. Pre-existing (3.16). Owner: NONE YET. Trigger: the decision on the 13.9a review's slow-upload finding.

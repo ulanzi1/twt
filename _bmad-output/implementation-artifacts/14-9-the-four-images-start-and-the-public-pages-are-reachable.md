@@ -254,7 +254,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31. One fresh reader (a second agen
 - 2026-12-31: Tasks 1 to 7 built. AC1 to AC10 met, each tried as the Debug Log says.
 - **Beyond the story's words, on purpose:** (a) `scripts/provision-admin.ts` repaired: AC10 gives the operator this command, and it did not work with a deployment's login. (b) `ADMIN_HMAC_RESOURCE_NAME` with a version typed into it is refused at the start; Google would refuse it at the first sign-in. (c) `apps/api`'s `start` script named the file of F2. (d) `turbo.json`: `@twt/public#test` had one reason, the router test that moved to `apps/admin`; its entry is gone.
 - **A deviation:** AC8 says the check asks the api image for a missing `governance_boundary.yaml`; the story expected that the api would not start. It starts, so the check reads the file instead.
-- ⛔⛔ **Found, not changed, asked of BigDev (deferred-work 14.9-D1):** without the DigiLocker settings the api uses the TEST stand-in for DigiLocker, in production too; it answers "identity checked, Fixture Member" for everybody. Nobody can meet it while `DEFAULT_SIGNUP_PARIWAR_ID` is unset.
+- ⛔⛔ **Found, not changed (deferred-work 14.9-D1); BigDev answered: production refuses DigiLocker then, row `14-11` (`2026-12-31-757`):** without the DigiLocker settings the api uses the TEST stand-in for DigiLocker, in production too; it answers "identity checked, Fixture Member" for everybody. Nobody can meet it while `DEFAULT_SIGNUP_PARIWAR_ID` is unset.
 - **When row `5-15` lands** (it passes `PUSH_FIREBASE_SA_SECRET_NAME`), the settings test fails until that name is taken out of `scripts/deploy-settings/exceptions.ts` for `jobs`: intended. Whoever lands second does it.
 - The right "Service Account Token Creator" (links to stored files) is new to the papers: [read](https://docs.cloud.google.com/storage/docs/authentication/creating-signatures), ⛔ not tried.
 - `scripts/provision-admin.ts` has no test of its own; it was tried by hand, as above.
@@ -349,3 +349,4 @@ Changed:
 - 2026-12-31: DL1 to DL7 answered, all as proposed (`2026-12-31-753`); row `14-10` minted (v1.1). Not validated.
 - 2026-12-31: validated (v1.2), 13 findings applied: live keys need the signing key's version (F21, AC4.4) and one more right (F22); three more required settings (F23); `PUBLIC_DATABASE_URL`; AC8 and AC9 can be met as written; AC7 has its numbers; the public server stops at once (F24).
 - 2026-12-31: rebased onto `main` `6c196196e` (records only) and built; Tasks 1 to 7 done; one fresh read, 7 findings, all applied; the fixes read again, 2 findings, applied. The full gate run once. Status review.
+- 2026-12-31: BigDev's answer on 14.9-D1: `2026-12-31-757`, row `14-11` minted. No code.

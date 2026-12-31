@@ -10409,6 +10409,29 @@ So that somebody else's visit does not close the page for me.
 **When** the limit is counted
 **Then** the false address is not used
 
+### Story 14.11: Production Never Uses the Test DigiLocker `[CORRECTIVE]`
+
+> Added 2026-12-31 by Decision `2026-12-31-757` (row 14-11; found while building Story 14.9). Before sign-up is opened in any deployment (`DEFAULT_SIGNUP_PARIWAR_ID`). The full acceptance criteria are written by its own create-story.
+> Without the DigiLocker settings the api uses a test stand-in, in production too: it answers "identity checked by Aadhaar, Fixture Member" for everybody (read, not tried). For its create-story: what the member's screen says when DigiLocker is refused; and what happens where the self-entry way is switched off as well, because then nobody could register. Source: deferred-work 14.9-D1.
+
+As the Trust,
+I want an identity to be recorded as checked only when it was,
+So that a missing setting cannot give everybody a checked identity.
+
+**Acceptance Criteria:**
+
+**Given** a production api without the DigiLocker settings
+**When** a member starts the DigiLocker check, or an answer to one arrives
+**Then** it is refused, and no identity is recorded as checked
+
+**Given** the same api
+**When** a member enters their own details
+**Then** registration goes on as it does today
+
+**Given** development and CI
+**When** the DigiLocker settings are missing
+**Then** the test stand-in still answers
+
 ---
 
 ## Workflow Progress Tracker

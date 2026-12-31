@@ -72,7 +72,7 @@ a value.
 | `SELF_VERIFY_SCREENSHOT_BUCKET`, `HELPDESK_ATTACHMENT_BUCKET`, `MEMORIAL_PHOTO_BUCKET` | api | the same |
 | `DEFAULT_SIGNUP_PARIWAR_ID`, `VYAWASTHA_SHULK_VPA` | api | nobody can sign up in the app |
 | `TURNSTILE_SECRET_NAME` | api | ⚠ Cloudflare's check for robots lets every request pass |
-| `DIGILOCKER_CLIENT_ID_SECRET_NAME`, `DIGILOCKER_CLIENT_SECRET_SECRET_NAME`, `DIGILOCKER_REDIRECT_URI`, `DIGILOCKER_REDIRECT_URI_ALLOWLIST` | api | ⛔⛔ the api uses a TEST stand-in for DigiLocker, in production too: it answers for everybody "identity checked, Fixture Member". ⛔ Never set `DEFAULT_SIGNUP_PARIWAR_ID` before these are set (deferred-work, 14.9) |
+| `DIGILOCKER_CLIENT_ID_SECRET_NAME`, `DIGILOCKER_CLIENT_SECRET_SECRET_NAME`, `DIGILOCKER_REDIRECT_URI`, `DIGILOCKER_REDIRECT_URI_ALLOWLIST` | api | ⛔⛔ the api uses a TEST stand-in for DigiLocker, in production too: it answers for everybody "identity checked, Fixture Member". ⛔ Never set `DEFAULT_SIGNUP_PARIWAR_ID` before these are set, or before row `14-11` is done (`2026-12-31-757`) |
 | `DIGILOCKER_ISSUER_CERT_PEM`, `DIGILOCKER_ISSUER_CERT_URL`, `DIGILOCKER_ISSUER_CERT_KEY_ID` | jobs | DigiLocker's certificate is not fetched; the daily job says so in its log |
 | `SHEPHERD_FALLBACK_ACTOR_ID`, `SHEPHERD_FALLBACK_DISPLAY`, `SHEPHERD_FALLBACK_PHONE`, `SHEPHERD_FALLBACK_WHATSAPP` | jobs | a death claim has nobody when no staff member can be reached |
 

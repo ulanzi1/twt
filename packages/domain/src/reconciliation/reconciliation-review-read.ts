@@ -685,7 +685,8 @@ export async function listOpenReconciliationCases(
 
   for (const [poolId, requests] of transcriptionRequests) {
     if (!poolToAlert.has(poolId)) continue; // settled
-    // One row per pool, for as long as any of its requests is open. A later statement of ANY bank answers here; the trustee's warning asks for the same bank.
+    // One row per pool, for as long as any of its requests is open. A later statement of ANY bank answers here, but ⛔ not one of the family's other account
+    // (Story 7.18); the trustee's warning also asks for the same bank.
     const raisedAt = oldestOpen(requests.filter((q) => isTranscriptionRequestOpen(q, statements)));
     if (raisedAt === null) continue;
     const alertId = poolToAlert.get(poolId) ?? null;

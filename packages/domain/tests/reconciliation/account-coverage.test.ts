@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { accountCoverage, foldStatementFacts, missingStatementOf, openPayments, type ClosedDrive, type PaymentState, type StatementEvent } from '../../src/reconciliation/settlement-read.js';
+import { accountCoverage, foldStatementFacts, isTranscriptionRequestOpen, missingStatementOf, openPayments, type ClosedDrive, type PaymentState, type StatementEvent } from '../../src/reconciliation/settlement-read.js';
 
 const P = 'P';
 /** Days 1 to 15 are 1 to 15 July; the close is an instant ON Day 15, at 14:00 in India. */
@@ -191,6 +191,13 @@ describe('is the family asked (AC8), and are staff told to phone (W3)?', () => {
     expect(asked([file({ id: 'a', byHand: true, then: [] })])).toEqual([null, null]);
     expect(asked([file({ id: 'x', account: null, then: [] })])).toEqual([null, null]); // nobody's
     expect(asked([file({ id: 'a', byHand: true, then: [], at: onDay(3) })])).toEqual(['none', 'none']); // one from before the close holds nobody up
+  });
+  it('⭐ a request to staff is answered only by a later statement of the same account, where both name one (`-745`, seventh dated line)', () => {
+    const open = (asked: 1 | null, answers: 1 | 2 | null) => {
+      const old = file({ id: 'old', account: asked, byHand: true, then: [] });
+      return isTranscriptionRequestOpen({ poolId: P, version: old[0]!.eventVersion, objectKey: 'key-old' }, foldStatementFacts([...old, ...file({ id: 'new', account: answers })]));
+    };
+    expect([open(1, 2), open(1, 1), open(null, 2), open(1, null)]).toEqual([true, false, false, false]);
   });
   it('⭐ a file for staff that a later statement of the SAME account has answered holds nobody up', () => {
     const got = cover([file({ id: 'old', byHand: true, then: [] }), file({ id: 'new' })]);

@@ -714,6 +714,7 @@ export interface TranscriptionRequest {
  * Is this request still open? The ONE answer, for the review list, the case detail and the Bank statements page (Story 7.17, AC10). PURE.
  *   · Its OWN file, found by the stored file's key, was dealt with: a list for it was accepted, or a reviewer closed it or withdrew the file.
  *   · Or a LATER statement answers it, by {@link isTranscriptionAnswered}. ⭐ A file cannot do that for its own request: the request stands after it.
+ *     ⛔ Never a statement of the OTHER account, where both name theirs (Story 7.18, `2026-12-31-745`, seventh dated line).
  */
 export function isTranscriptionRequestOpen(
   { poolId, version, objectKey }: TranscriptionRequest,
@@ -722,7 +723,10 @@ export function isTranscriptionRequestOpen(
 ): boolean {
   const own = objectKey === null ? undefined : facts.uploads.find((u) => u.poolId === poolId && u.objectKey === objectKey);
   if (own && (facts.transcribed.has(own.statementEventId) || facts.closedByStaff.has(own.statementEventId) || facts.read.withdrawn.has(own.statementEventId))) return false;
-  return !isTranscriptionAnswered(poolId, version, facts, mayAnswer);
+  const rankOf = (id: string): number | null => facts.uploads.find((u) => u.statementEventId === id)?.accountRank ?? null;
+  const asked = own?.accountRank ?? null;
+  const isOfTheOtherAccount = (id: string): boolean => asked !== null && rankOf(id) !== null && rankOf(id) !== asked;
+  return !isTranscriptionAnswered(poolId, version, facts, (id) => !isOfTheOtherAccount(id) && (mayAnswer?.(id) ?? true));
 }
 
 /**

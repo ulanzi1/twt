@@ -231,11 +231,24 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
       const objectKey = `key-${randomUUID()}`;
       await d.put(d.poolId, 'reconciliation.statement-uploaded', { poolId: d.poolId, claimCaseId: d.claimCaseId, bankCode: 'Axis Bank', objectKey, parsed: false, uploadedByRole: 'staff', accountRank: 1 }, at(17));
       await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, claimCaseId: d.claimCaseId, bankCode: 'Axis Bank', objectKey }, at(17));
-      expect((await everyone(tx, d, member)).awaitingStaff).toBe(1);
+      /** The review list's own row, and what the Bank statements page says of the file. */
+      const staff = async () => {
+        const { client } = getTx();
+        await enterAppScope(client, PARIWAR_A);
+        const { rows } = await listOpenReconciliationCases(tx, { pariwarId, now: NOW, limit: 200 });
+        const page = (await listStatementDrives(tx, { pariwarId, limit: 200 })).drives.find((x) => x.poolId === d.poolId)!;
+        await client.query('RESET ROLE');
+        return {
+          row: rows.some((r) => r.poolId === d.poolId && r.caseType === 'manual_transcription'),
+          answered: page.statements.flatMap((s) => (s.handReading ? [s.handReading.answered] : [])),
+        };
+      };
+      expect([(await everyone(tx, d, member)).awaitingStaff, await staff()]).toEqual([1, { row: true, answered: [false] }]);
       await d.statement(2);
-      expect((await everyone(tx, d, member)).awaitingStaff).toBe(1); // the other account’s says nothing about that file
+      // The other account’s statement says nothing about that file: everywhere (`-745`, seventh dated line).
+      expect([(await everyone(tx, d, member)).awaitingStaff, await staff()]).toEqual([1, { row: true, answered: [false] }]);
       await d.statement(1);
-      expect((await everyone(tx, d, member)).awaitingStaff).toBe(0);
+      expect([(await everyone(tx, d, member)).awaitingStaff, await staff()]).toEqual([0, { row: false, answered: [true] }]);
     });
 
     it('the same payment under both; and an unread one', async () => {

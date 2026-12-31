@@ -72,7 +72,8 @@ describe.skipIf(!hasDatabase)('close-of-cycle emitter — END-TO-END (live DB :5
     // exact-boundary regression (AC5); cycle[2] backs the D3 anchor-authority regression (column dragged
     // into the past); cycle[3] backs the D3 dangerous-direction regression (column dragged into the future);
     // cycle[4] backs Story 7.12's pool-never-opened alarm.
-    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 5, pariwarId });
+    // Opened NOW, ⛔ on the seed's fixed day (2026-05-01): "missed this year" counts by the IST year the cycle was ASSIGNED in, so a fixed day is red from the next 1 January on.
+    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 5, pariwarId, committedAt: new Date() });
   }, 60_000);
 
   afterAll(async () => {
@@ -183,7 +184,7 @@ describe.skipIf(!hasDatabase)('close-of-cycle emitter — END-TO-END (live DB :5
     expect(before.skipsCurrentYear).toBe(0);
 
     // ── (3) Advance past the Day-15 boundary and run the ACTUAL sweep ──────────────────────────────
-    // The seeded freeze is `SEED_COMMITTED_AT`; the injected clock sits one day past its Day-15
+    // The seeded freeze is the start of this run; the injected clock sits one day past its Day-15
     // boundary. The sweep's own arithmetic (payload anchor + CYCLE_WINDOW_DAYS) decides due-ness —
     // this test only moves the clock.
     const past = new Date(cohort.committedAt.getTime() + (CYCLE_WINDOW_DAYS + 1) * MS_PER_DAY);

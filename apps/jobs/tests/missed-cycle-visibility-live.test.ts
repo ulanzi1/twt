@@ -85,7 +85,8 @@ describe.skipIf(!hasDatabase)('Story 10.27 — the member missed-cycle read, ove
   beforeAll(async () => {
     created = createDb(DATABASE_URL!, { ssl: false, max: 8 });
     pool = created.pool;
-    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: TOTAL_CYCLES, pariwarId });
+    // Opened NOW, ⛔ on the seed's fixed day (2026-05-01): "missed this year" counts by the IST year the cycle was ASSIGNED in, so a fixed day is red from the next 1 January on.
+    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: TOTAL_CYCLES, pariwarId, committedAt: new Date() });
   }, 120_000);
 
   afterAll(async () => {
@@ -187,7 +188,7 @@ describe.skipIf(!hasDatabase)('Story 10.27 — the member missed-cycle read, ove
             memberId,
             alertId: alertDomain.deriveAlertId(cohort.cycles[i]!.cycleId),
             utr: String(200000000000 + i),
-            confirmedAt: new Date(cohort.committedAt.getTime() + i * MS_PER_DAY).toISOString(),
+            confirmedAt: new Date(cohort.committedAt.getTime() + i).toISOString(), // ⛔ days: a payment after "now" does not count yet
             matchProvenance: {
               bankStatementEntryId: randomUUID(),
               idempotencyKey: `10.27-gate-${i}`,
@@ -302,8 +303,9 @@ describe.skipIf(!hasDatabase)('Story 10.27 — the member missed-cycle read, ove
       [pariwarId],
     );
     const closedAt = new Date(closeInstants[0]!.max_closed);
-    const lateConfirmedAt = new Date(closedAt.getTime() + 60 * 60 * 1000); // one hour AFTER the close
-    const later = new Date(closedAt.getTime() + 2 * 60 * 60 * 1000);
+    // Seconds, ⛔ hours: "two hours after" was already the next year from 22:00 IST on 31 December (red on 2026-12-31).
+    const lateConfirmedAt = new Date(closedAt.getTime() + 1000); // one second AFTER the close
+    const later = new Date(closedAt.getTime() + 2000);
     expect(lateConfirmedAt.getTime(), 'the confirmation must land AFTER the close').toBeGreaterThan(
       closedAt.getTime(),
     );

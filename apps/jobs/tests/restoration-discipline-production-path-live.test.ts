@@ -246,7 +246,8 @@ describe.skipIf(!hasDatabase)('Story 10.23 — production path into the restorat
       );
     }
 
-    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: TOTAL_CYCLES, pariwarId });
+    // Opened NOW, ⛔ on the seed's fixed day (2026-05-01): "missed this year" counts by the IST year the cycle was ASSIGNED in, so a fixed day is red from the next 1 January on.
+    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: TOTAL_CYCLES, pariwarId, committedAt: new Date() });
   }, 120_000);
 
   afterAll(async () => {
@@ -403,7 +404,7 @@ describe.skipIf(!hasDatabase)('Story 10.23 — production path into the restorat
             memberId,
             alertId,
             utr: String(100000000000 + i),
-            confirmedAt: new Date(cohort.committedAt.getTime() + i * MS_PER_DAY).toISOString(),
+            confirmedAt: new Date(cohort.committedAt.getTime() + i).toISOString(), // ⛔ days: a payment after "now" does not count yet
             matchProvenance: {
               bankStatementEntryId: randomUUID(),
               idempotencyKey: `gate-${i}`,
@@ -638,6 +639,7 @@ describe.skipIf(!hasDatabase)('Story 10.23 — production path into the restorat
       n: 1,
       cycleCount: boundaryCycles,
       pariwarId: pb,
+      committedAt: new Date(),
     });
     try {
       const memberId = cb.memberIds[0]!;
@@ -653,7 +655,7 @@ describe.skipIf(!hasDatabase)('Story 10.23 — production path into the restorat
               memberId,
               alertId,
               utr: String(200000000000 + i),
-              confirmedAt: new Date(cb.committedAt.getTime() + i * MS_PER_DAY).toISOString(),
+              confirmedAt: new Date(cb.committedAt.getTime() + i).toISOString(),
               matchProvenance: {
                 bankStatementEntryId: randomUUID(),
                 idempotencyKey: `boundary-${i}`,
@@ -718,7 +720,7 @@ describe.skipIf(!hasDatabase)('Story 10.23 — production path into the restorat
     // A fresh Pariwar so the first test's confirmations cannot contaminate this one.
     const p2 = randomUUID();
     const branded2 = ids.pariwarId(p2);
-    const c2 = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 1, pariwarId: p2 });
+    const c2 = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 1, pariwarId: p2, committedAt: new Date() });
     try {
       const memberId = c2.memberIds[0]!;
       await openCycle(p2, branded2, c2.memberIds, c2.cycles[0]!);

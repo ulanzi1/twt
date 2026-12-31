@@ -54,7 +54,8 @@ export interface SeedPoolCohortInput {
   readonly cycleCount: number;
   /** The non-production Pariwar id the cohort is seeded under. */
   readonly pariwarId: string;
-  /** The cycles' freeze instant. Default {@link SEED_COMMITTED_AT}. A test that pays "today" needs a drive whose Day 15 is still ahead. */
+  /** The cycles' freeze instant. Default {@link SEED_COMMITTED_AT}. A test that pays "today" needs a drive whose Day 15 is still ahead; one that
+   *  counts "missed this YEAR" needs one opened this year (the count goes by the year of assignment). */
   readonly committedAt?: Date;
 }
 

@@ -256,7 +256,10 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     expect(closed).toEqual(everywhere('closed', new Date(deadline).toISOString()));
     expect(at.getTime()).toBeGreaterThan(deadline);
     expect(closed.index?.district).toBe('Lucknow');
-    expect(await skips()).toBe(1); // not confirmed yet — evaluated as of now
+    // Not confirmed yet — evaluated as of now. The count goes by the IST year the drive was ASSIGNED in, and this one opened 15 days ago: in the first half of January
+    // that is last year, and it is ⛔ a miss of this one.
+    const openedThisYear = cohort.committedAt >= contribution.istYearStartUtc(new Date());
+    expect(await skips()).toBe(openedThisYear ? 1 : 0);
 
     // The statement arrives AFTER the close, and the payment still counts.
     await uploadStatement(cycle, drive.poolId, utr);

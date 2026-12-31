@@ -18339,3 +18339,4 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: validation of 6-45-staff-say-who-a-person-is-on-a-refused-request (2026-12-31)
 
 - **An answer to "is this the same person?" ends an authorisation on a claim already approved for a person who proved succession, when a third claim of the death is open.** Every answer moves the declaration token of every claim of the death (`resolveEffectiveNomineeDeclaration`), and the authorisation counts only on the token it was given on: the approved claim reads `empty`, and its approval text, if not yet sent, never goes. Reproduced on a live database. Pre-existing (Story 6.22c); Story 6.45 closes it only where no claim is open. Owner: NONE. Trigger: the first claim approved on proof of succession, or the next change to that token.
+  - *Dated 2026-12-31:* Story 6.45 takes this in (its DL9, `2026-12-31-751`). ⛔ Closed until that is built.

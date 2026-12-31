@@ -15,6 +15,7 @@ import {
   advanceCyclePools,
 } from '../../../src/pool/index.js';
 import { appendStatementRead } from '../../../src/reconciliation/statement-read-write.js';
+import { ALL_DAYS } from '../_helpers.js';
 import { CLOSE_AT, poolStates, seedCycleCommit, spawnToFrozen, streamEvents, type SpawnedCycle } from './_cycle-fixture.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -97,7 +98,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — pool lifecycle appends under conte
   async function takeNextSlot(client: pg.PoolClient, poolId: string): Promise<void> {
     await client.query(
       `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
-       SELECT $1, 'reconciliation.statement-uploaded', '{}'::jsonb, max(event_version) + 1, NULL, $2 FROM events_log WHERE stream_id = $1`,
+       SELECT $1, 'reconciliation.statement-uploaded', '${JSON.stringify(ALL_DAYS)}'::jsonb, max(event_version) + 1, NULL, $2 FROM events_log WHERE stream_id = $1`,
       [poolId, pariwar],
     );
   }
@@ -161,7 +162,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — pool lifecycle appends under conte
       for (const poolId of cycle.poolIds) {
         const { rows } = await client.query<{ event_id: string }>(
           `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
-           SELECT $1, 'reconciliation.statement-uploaded', '{}'::jsonb, max(event_version) + 1, NULL, $2 FROM events_log WHERE stream_id = $1
+           SELECT $1, 'reconciliation.statement-uploaded', '${JSON.stringify(ALL_DAYS)}'::jsonb, max(event_version) + 1, NULL, $2 FROM events_log WHERE stream_id = $1
            RETURNING event_id`,
           [poolId, pariwar],
         );

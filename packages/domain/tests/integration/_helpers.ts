@@ -1816,3 +1816,6 @@ export async function seedClaimContact(
   }
   return { contactId: contact!.contactId, boundVersionIds: bound, agreementConsentId: agreement!.consentId };
 }
+
+/** The days on the upload event of a statement written by hand: more than any test's drive. Without them it covers nothing, as a real one would (Story 7.18). */
+export const ALL_DAYS = { coversFrom: '2000-01-01', coversTo: '2099-12-31', daysPrinted: true } as const;

@@ -1,8 +1,8 @@
 // The Bank statements page's list — Story 7.14 (AC1; DL1). Every drive that takes statements, what is missing on it, and what became of
 // each of its files. Read by the helpline (who adds a statement) and by a reviewer (who sets one aside, or withdraws one).
 //
-// ⛔ Never `spawned` (it would disclose an approval early, `-196`), ⛔ never `settled` (finished). ⛔ Never returned: an account number, an
-// IFSC, a holder's name, a stored file's key, a payment number or a statement line.
+// ⛔ Never `spawned` (it would disclose an approval early, `-196`), ⛔ never `settled` (finished). ⛔ Never returned: an account number (the API asks
+// `listFamilyAccountNumbers` for the labels, Story 7.18), an IFSC, a holder's name, a stored file's key, a payment number or a statement line.
 //
 // Set-based: a fixed number of queries whatever the number of drives or files. A Pariwar has a handful of drives open or being checked at a
 // time, so all are read, ordered in memory, and only then cut to the page: what is missing on a drive decides its place.
@@ -28,17 +28,23 @@ import {
   RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
 } from './events.js';
 import { listFamilyBanks, type FamilyBank } from './family-banks-read.js';
+import { alertLiveWindowOf, type AlertWindowEvent } from './matcher-reads.js';
 import { STATEMENT_POOL_STATES } from './read.js';
 import {
   STATEMENT_EVENT_COLUMNS,
   STATEMENT_EVENT_TYPES,
+  accountOf,
   foldStatementFacts,
   isTranscriptionRequestOpen,
   listStatementsWithSavedRows,
   missingStatementOf,
+  readDriveCoverage,
+  readOpenPayments,
   statementStatus,
   statementsWithFailedDays,
+  type DriveCoverage,
   type MissingStatement,
+  type StatementDays,
   type StatementStatus,
 } from './settlement-read.js';
 import { listLatestStatementLists } from './statement-transcription-read.js';
@@ -55,6 +61,10 @@ export interface DriveStatement {
   readonly uploadedAt: Date;
   readonly uploadedByRole: 'nominee' | 'staff';
   readonly bankCode: string;
+  /** Which of the family's accounts it is from (Story 7.18); `null`: none on the claim, or an older event that names none. */
+  readonly accountRank: number | null;
+  /** On a statement that was read: the days it covers (Story 7.18). `null` otherwise, and where nobody knows. */
+  readonly covers: StatementDays | null;
   /** Rows the upload itself read; for a file read from a list, that list's deposits; 0 for a file waiting for a person. */
   readonly rowsRead: number;
   readonly status: StatementStatus;
@@ -94,8 +104,12 @@ export interface StatementDrive {
   readonly state: (typeof STATEMENT_POOL_STATES)[number];
   /** When the close was recorded: the instant "a statement from after the close" is measured from. `null` while the drive is open. */
   readonly closedAt: Date | null;
+  /** The last day to pay of a CLOSED drive; `null` while it is open. */
+  readonly lastDay: string | null;
   readonly familyBanks: readonly FamilyBank[];
   readonly missing: MissingStatement | null;
+  /** What a CLOSED drive's statements prove, account by account (Story 7.18, AC4); `null` while it is open. */
+  readonly coverage: DriveCoverage | null;
   /** Newest first. */
   readonly statements: readonly DriveStatement[];
 }
@@ -130,14 +144,18 @@ export async function listStatementDrives(
   const alertIds = [...new Set(poolRows.flatMap((p) => p.alertId ?? []))];
 
   const closedAtByAlert = new Map<string, Date>();
+  const windowEvents = new Map<string, AlertWindowEvent[]>(); // each cycle's `alert.live` and `alert.closed`: its first and last day
   if (alertIds.length > 0) {
-    const closes = await db
-      .select({ alertId: eventsLog.streamId, at: eventsLog.occurredAt })
+    const rows = await db
+      .select({
+        alertId: eventsLog.streamId, eventType: eventsLog.eventType, occurredAt: eventsLog.occurredAt, closeAt: sql<string | null>`${eventsLog.payload} ->> 'close_at'`,
+      })
       .from(eventsLog)
-      .where(and(eq(eventsLog.pariwarId, pariwarId), inArray(eventsLog.streamId, alertIds), eq(eventsLog.eventType, 'alert.closed')));
-    for (const { alertId, at } of closes) {
-      const held = closedAtByAlert.get(alertId);
-      if (held === undefined || at > held) closedAtByAlert.set(alertId, at); // the review list's own choice
+      .where(and(eq(eventsLog.pariwarId, pariwarId), inArray(eventsLog.streamId, alertIds), inArray(eventsLog.eventType, ['alert.live', 'alert.closed'])));
+    for (const row of rows) {
+      windowEvents.set(row.alertId, [...(windowEvents.get(row.alertId) ?? []), row]);
+      const held = closedAtByAlert.get(row.alertId);
+      if (row.eventType === 'alert.closed' && (held === undefined || row.occurredAt > held)) closedAtByAlert.set(row.alertId, row.occurredAt); // the review list's own choice
     }
   }
 
@@ -145,7 +163,6 @@ export async function listStatementDrives(
     .select({
       ...STATEMENT_EVENT_COLUMNS,
       actorId: eventsLog.actorId,
-      bankCode: sql<string | null>`${eventsLog.payload} ->> 'bankCode'`,
       uploadedByRole: sql<string | null>`${eventsLog.payload} ->> 'uploadedByRole'`,
       rowsParsed: sql<number | null>`(${eventsLog.payload} ->> 'rowsParsed')::int`,
       setAsideAt: sql<string | null>`${eventsLog.payload} ->> 'setAsideAt'`,
@@ -162,6 +179,17 @@ export async function listStatementDrives(
   const facts = foldStatementFacts(events);
   const savedRows = await listStatementsWithSavedRows(db, { pariwarId, poolIds, statementEventIds: statementsWithFailedDays(facts) });
   const banks = await listFamilyBanks(db, { pariwarId, claimCaseIds: poolRows.map((p) => p.claimCaseId) });
+
+  // What each closed drive's statements prove (Story 7.18), by the settle read's own function.
+  const closedAtOf = (p: (typeof poolRows)[number]): Date | null => (p.state === 'closed' && p.alertId !== null ? (closedAtByAlert.get(p.alertId) ?? null) : null);
+  const closed = poolRows.flatMap((p) => {
+    const closedAt = closedAtOf(p);
+    if (closedAt === null || p.alertId === null) return [];
+    return [{ poolId: p.poolId, alertId: p.alertId, closedAt, days: alertLiveWindowOf(windowEvents.get(p.alertId) ?? []), accounts: banks.get(p.claimCaseId) ?? [] }];
+  });
+  const { unconfirmed } = await readOpenPayments(db, { pariwarId, alertIds: [...new Set(closed.map((d) => d.alertId))], withdrawals: facts.withdrawals });
+  const coverageOf = await readDriveCoverage(db, { pariwarId, facts, drives: closed, unconfirmed });
+  const accountsOf = new Map(poolRows.map((p) => [p.poolId as string, banks.get(p.claimCaseId) ?? []]));
 
   const uploadOf = new Map(events.filter((e) => e.eventType === RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE).map((e) => [e.eventId, e]));
   const about = (type: string) => new Map(events.flatMap((e) => (e.eventType === type && e.statementEventId ? [[e.statementEventId, e] as const] : [])));
@@ -200,6 +228,8 @@ export async function listStatementDrives(
       uploadedAt: u.uploadedAt,
       uploadedByRole: raw.uploadedByRole === 'staff' ? 'staff' : 'nominee',
       bankCode: raw.bankCode ?? '',
+      accountRank: accountOf(u, accountsOf.get(u.poolId) ?? []) ?? null,
+      covers: status === 'read' ? u.days : null,
       rowsRead: fromList?.lineCount ?? raw.rowsParsed ?? 0,
       status,
       failures:
@@ -219,7 +249,7 @@ export async function listStatementDrives(
   }
 
   const drives = poolRows.map((p) => {
-    const closedAt = p.state === 'closed' && p.alertId !== null ? (closedAtByAlert.get(p.alertId) ?? null) : null;
+    const coverage = coverageOf.get(p.poolId) ?? null;
     return {
       createdAt: p.createdAt,
       drive: {
@@ -229,9 +259,11 @@ export async function listStatementDrives(
         poolCanonicalIdentifier: p.poolCanonicalIdentifier,
         deceasedNameCiphertext: p.deceasedNameCiphertext,
         state: p.state as StatementDrive['state'],
-        closedAt,
+        closedAt: closedAtOf(p),
+        lastDay: closed.find((d) => d.poolId === p.poolId)?.days.endInclusive ?? null,
         familyBanks: banks.get(p.claimCaseId) ?? [],
-        missing: missingStatementOf({ poolId: p.poolId, facts, savedRows, closedAt }),
+        missing: missingStatementOf({ poolId: p.poolId, facts, savedRows, coverage }),
+        coverage,
         statements: statementsOf.get(p.poolId) ?? [],
       } satisfies StatementDrive,
     };

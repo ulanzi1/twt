@@ -1,5 +1,6 @@
-// Which banks does the family use? — Story 7.14 (AC1, AC7; DL8). The bank and branch of each account on a claim, and ⛔ nothing else of it:
-// the holder, the number, the IFSC and the UPI id are Tier-1 ciphertext and are not selected here.
+// Which accounts does the family have? — Story 7.14 (AC1, AC7; DL8), Story 7.18. The bank and branch of each account on a claim. ⛔ The holder, the IFSC and the UPI
+// id are Tier-1 ciphertext and are never selected here. The NUMBER is too, and leaves here as ciphertext through ONE door,
+// {@link listFamilyAccountNumbers}: two accounts at one bank cannot be told apart by anything else (`2026-12-31-745`, `-747`).
 //
 // Set-based: one query for any number of claims. Tenant-scoped (RLS + the explicit `pariwar_id`).
 
@@ -11,6 +12,8 @@ import { claimNomineeBankAccounts } from '../schema/claim_nominee_bank_accounts.
 
 /** One account of the family. Two entries may name the same bank. */
 export interface FamilyBank {
+  /** 1 or 2: which of the claim's accounts it is. Fixed for a whole drive: the accounts cannot change while one runs (Story 7.18, F3). */
+  readonly accountRank: number;
   readonly bankName: string;
   readonly branch: string | null;
 }
@@ -72,6 +75,27 @@ export function chooseStatementBank(
   return meant.length === 1 ? { bankName: meant[0]! } : { refused: 'required' };
 }
 
+/**
+ * Which ACCOUNT is this statement from (Story 7.18, AC2, DL4)? The one the person named, by its rank. An app or a page from before names a bank: with two banks
+ * that still says which. ⛔ Two accounts at one bank and no rank: nobody guesses. `accountRank` is absent only on a claim that has no account.
+ */
+export function chooseStatementAccount(
+  accounts: readonly Pick<FamilyBank, 'accountRank' | 'bankName'>[],
+  named: { readonly accountRank?: number | undefined; readonly bankName?: string | undefined; readonly oldCode?: string | undefined },
+): { readonly bankName: string; readonly accountRank?: number } | { readonly refused: 'bank_not_on_claim' | 'bank_required' | 'account_not_on_claim' | 'account_required' } {
+  if (named.accountRank !== undefined) {
+    const account = accounts.find((a) => a.accountRank === named.accountRank);
+    if (account === undefined) return { refused: 'account_not_on_claim' };
+    return { bankName: differentBanks(accounts).find((b) => isSameBank(b, account.bankName)) ?? NO_BANK_RECORDED, accountRank: account.accountRank };
+  }
+  const bank = chooseStatementBank(accounts, named.bankName, named.oldCode);
+  if ('refused' in bank) return { refused: bank.refused === 'required' ? 'bank_required' : 'bank_not_on_claim' };
+  if (accounts.length === 0) return bank;
+  const atIt = accounts.filter((a) => isSameBank(a.bankName, bank.bankName));
+  if (atIt.length !== 1) return accounts.length === 1 ? { ...bank, accountRank: accounts[0]!.accountRank } : { refused: 'account_required' };
+  return { ...bank, accountRank: atIt[0]!.accountRank };
+}
+
 /** Claim → its accounts, in account order. A claim with none is absent. */
 export async function listFamilyBanks(
   db: Db,
@@ -82,16 +106,48 @@ export async function listFamilyBanks(
   const rows = await db
     .select({
       claimCaseId: claimNomineeBankAccounts.claimCaseId,
+      accountRank: claimNomineeBankAccounts.accountRank,
       bankName: claimNomineeBankAccounts.bankName,
       branch: claimNomineeBankAccounts.branch,
     })
     .from(claimNomineeBankAccounts)
     .where(and(eq(claimNomineeBankAccounts.pariwarId, pariwarId), inArray(claimNomineeBankAccounts.claimCaseId, [...claimCaseIds])))
     .orderBy(asc(claimNomineeBankAccounts.claimCaseId), asc(claimNomineeBankAccounts.accountRank));
-  for (const { claimCaseId, bankName, branch } of rows) {
+  for (const { claimCaseId, ...account } of rows) {
     const held = out.get(claimCaseId);
-    if (held) held.push({ bankName, branch });
-    else out.set(claimCaseId, [{ bankName, branch }]);
+    if (held) held.push(account);
+    else out.set(claimCaseId, [account]);
   }
   return out;
 }
+
+/** One account WITH its number, as ciphertext: the only thing here that is not public. ⛔ In no event, audit line, log, error, address or saved draft. */
+export interface FamilyAccountNumber extends FamilyBank {
+  readonly accountNumberCiphertext: string;
+}
+
+/**
+ * Claim → its accounts with their numbers, for the labels alone (Story 7.18, AC5; `2026-12-31-745`, second and third dated lines, `-747`). For the FAMILY's own
+ * claim always. For STAFF only `atOneBank`: where the banks differ, the bank's name says which account it is, and no number is read. Tenant-scoped.
+ */
+export async function listFamilyAccountNumbers(
+  db: Db,
+  { pariwarId, claimCaseIds, only }: { readonly pariwarId: PariwarId; readonly claimCaseIds: readonly ClaimId[]; readonly only: 'at_one_bank' | 'own_claim' },
+): Promise<ReadonlyMap<string, readonly FamilyAccountNumber[]>> {
+  const out = new Map<string, FamilyAccountNumber[]>();
+  const accounts = await listFamilyBanks(db, { pariwarId, claimCaseIds });
+  const asked = claimCaseIds.filter((id) => only === 'own_claim' || isAtOneBank(accounts.get(id) ?? []));
+  if (asked.length === 0) return out;
+  const rows = await db
+    .select({ claimCaseId: claimNomineeBankAccounts.claimCaseId, accountRank: claimNomineeBankAccounts.accountRank, ciphertext: claimNomineeBankAccounts.accountNumberCiphertext })
+    .from(claimNomineeBankAccounts)
+    .where(and(eq(claimNomineeBankAccounts.pariwarId, pariwarId), inArray(claimNomineeBankAccounts.claimCaseId, asked)));
+  const numberOf = new Map(rows.map((r) => [`${r.claimCaseId}|${String(r.accountRank)}`, r.ciphertext]));
+  for (const id of asked) {
+    out.set(id, (accounts.get(id) ?? []).map((a) => ({ ...a, accountNumberCiphertext: numberOf.get(`${id}|${String(a.accountRank)}`) ?? '' }))); // one snapshot: never missing
+  }
+  return out;
+}
+
+/** Two accounts that the bank's name cannot tell apart. */
+export const isAtOneBank = (accounts: readonly Pick<FamilyBank, 'bankName'>[]): boolean => accounts.length > 1 && differentBanks(accounts).length < accounts.length;

@@ -16,7 +16,7 @@ import { bankStatementEntries } from '../../../src/schema/bank_statement_entries
 import { eventsLog } from '../../../src/schema/events_log.js';
 import { statementTranscriptions } from '../../../src/schema/statement_transcriptions.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope, seedAlert, seedPool } from '../_helpers.js';
+import { ALL_DAYS, PARIWAR_A, PARIWAR_B, enterAppScope, seedAlert, seedPool } from '../_helpers.js';
 
 const CLOSED = new Date('2026-07-16T06:00:00Z');
 const at = (day: number) => new Date(Date.UTC(2026, 6, day, 6));
@@ -37,10 +37,13 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
       await tx.insert(eventsLog).values({ eventId, streamId, eventType, payload, eventVersion: (version += 1), pariwarId: pariwar, occurredAt, actorId } as never);
       return eventId;
     };
-    if (state === 'closed') await put(alertId, 'alert.closed', {}, opts.closedAt ?? CLOSED);
+    if (state === 'closed') {
+      await put(alertId, 'alert.live', {}, at(2));
+      await put(alertId, 'alert.closed', {}, opts.closedAt ?? CLOSED);
+    }
     const upload = (day: number, over: Record<string, unknown> = {}) =>
       put(poolId, 'reconciliation.statement-uploaded', {
-        poolId, claimCaseId, bankCode: 'sbi', objectKey: 'SECRET-KEY', parsed: true, parserVersion: 'sbi@1', rowsParsed: 3, rowsRejected: 0, uploadedByRole: 'nominee', ...over,
+        poolId, claimCaseId, bankCode: 'sbi', objectKey: 'SECRET-KEY', parsed: true, parserVersion: 'sbi@1', rowsParsed: 3, rowsRejected: 0, uploadedByRole: 'nominee', ...(over['parsed'] === false ? {} : ALL_DAYS), ...over,
       }, at(day));
     const about = (type: string, statementEventId: string, extra: Record<string, unknown> = {}, actorId: string | null = null) =>
       put(poolId, `reconciliation.statement-${type}`, { poolId, statementEventId, ...extra }, at(28), actorId);
@@ -141,7 +144,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     expect(await listed()).toBe('no_statement_entry');
   });
 
-  it('AC7 — the trustee’s facts: what nobody could check, and which banks were read since the close', async () => {
+  it('AC7 — the trustee’s facts: what nobody could check, and what the statements show', async () => {
     const { client, tx } = getTx();
     const d = await drive(tx, 'closed');
     const memberId = randomUUID();
@@ -149,7 +152,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     const facts = async () => {
       await enterAppScope(client, PARIWAR_A);
       const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('mismatch', d.poolId, memberId), now: NOW });
-      return { ...detail!.uncheckedStatements, banks: detail!.banksReadSinceClose };
+      return { ...detail!.uncheckedStatements, shows: detail!.statementCoverage?.accounts.map((a) => a.state) };
     };
     const ask = () => d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, reason: 'unsupported_file' }, at(24));
     await d.about('read', await d.upload(10, { bankCode: 'bob' })); // read, but uploaded BEFORE the close
@@ -157,11 +160,11 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     await d.about('read', empty, { empty: true });
     await d.about('set-aside', await d.failed(18), { reasonCode: 'file_unreadable', setAsideAt: at(23).toISOString() }, randomUUID());
     await ask();
-    expect(await facts()).toEqual({ setAside: 1, empty: 1, awaitingTranscription: 1, notYetRead: 0, banks: [] });
+    expect(await facts()).toEqual({ setAside: 1, empty: 1, awaitingTranscription: 1, notYetRead: 0, shows: ['after_close'] });
 
     await d.about('read', empty); // the same file, now read with rows: no longer "empty"
     await d.about('read', await d.upload(26, { bankCode: 'pnb' })); // a LATER statement, read: it answers the request
-    expect(await facts()).toEqual({ setAside: 1, empty: 0, awaitingTranscription: 0, notYetRead: 0, banks: ['pnb', 'sbi'] });
+    expect(await facts()).toEqual({ setAside: 1, empty: 0, awaitingTranscription: 0, notYetRead: 0, shows: ['covered'] });
     await ask();
     expect((await facts()).awaitingTranscription).toBe(1); // a newer request is not answered by an older statement
   });
@@ -242,12 +245,12 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     expect(await awaiting()).toBe(1); // two banks: nothing says which of them the old name was
   });
 
-  it('AC7 — on an open drive the banks line has nothing to say', async () => {
+  it('7.18 AC6 — on an open drive there is nothing to say of its accounts', async () => {
     const { client, tx } = getTx();
     const d = await drive(tx, 'live');
     await enterAppScope(client, PARIWAR_A);
     const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('takeover', d.poolId, null), now: NOW });
-    expect(detail).toMatchObject({ banksReadSinceClose: null, familyBanks: [], uncheckedStatements: { setAside: 0, empty: 0, awaitingTranscription: 0, notYetRead: 0 } });
+    expect(detail).toMatchObject({ statementCoverage: null, familyBanks: [], uncheckedStatements: { setAside: 0, empty: 0, awaitingTranscription: 0, notYetRead: 0 } });
   });
 
   // ── Story 7.17 ─────────────────────────────────────────────────────
@@ -367,7 +370,6 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     const { client, tx } = getTx();
     const d = await drive(tx, 'closed');
     const memberId = randomUUID();
-    await d.put(d.alertId, 'alert.live', {}, at(2));
     await d.put(d.alertId, 'contribution.utr-attested', { poolId: d.poolId, memberId, alertId: d.alertId, utr: '1', tr: 't' }, at(10));
     await listFor(d, await byHand(d, 10)); // added before the close: not one of these
     const [whole, late, short] = [await byHand(d, 17, 'Axis Bank'), await byHand(d, 18, 'unknown'), await byHand(d, 19, 'Canara Bank')];
@@ -380,17 +382,16 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     const got = (await detail(buildCaseKey('mismatch', d.poolId, memberId)))!;
     expect(got.missingStatement).toBe('unread'); // the file from before the close is accepted and not read yet: it holds the drive
     expect(got.handReadStatements).toEqual([
-      { bankCode: 'Axis Bank', coversFrom: '2026-07-02', coversTo: '2026-07-16', startsLate: false },
-      { bankCode: null, coversFrom: '2026-07-12', coversTo: '2026-07-16', startsLate: true },
-      { bankCode: 'Canara Bank', coversFrom: '2026-07-01', coversTo: '2026-07-10', startsLate: false },
+      { bankCode: 'Axis Bank', accountRank: null, coversFrom: '2026-07-02', coversTo: '2026-07-16', startsLate: false },
+      { bankCode: null, accountRank: null, coversFrom: '2026-07-12', coversTo: '2026-07-16', startsLate: true },
+      { bankCode: 'Canara Bank', accountRank: null, coversFrom: '2026-07-01', coversTo: '2026-07-10', startsLate: false },
     ]);
-    expect(got.banksReadSinceClose).toEqual(['Axis Bank', 'unknown']); // ⛔ the one that stops early
+    expect(got.statementCoverage?.accounts).toMatchObject([{ state: 'unread' }]); // Story 7.18: the claim has no account, so all of them are taken together
     expect((await detail(buildCaseKey('takeover', d.poolId, null)))!.handReadStatements).toEqual([]);
 
-    // Story 7.16 (AC4) — a withdrawn one is no longer read from a list, nor a bank that was read: `handReadStatements` asks only whether a list was accepted.
+    // Story 7.16 (AC4) — a withdrawn one is no longer read from a list: `handReadStatements` asks only whether a list was accepted.
     await d.about('withdrawn', whole, { reasonCode: 'other_drive', withdrawnAt: at(28).toISOString() });
     const after = (await detail(buildCaseKey('mismatch', d.poolId, memberId)))!;
     expect(after.handReadStatements.map((s) => s.bankCode)).toEqual([null, 'Canara Bank']);
-    expect(after.banksReadSinceClose).toEqual(['unknown']);
   });
 });

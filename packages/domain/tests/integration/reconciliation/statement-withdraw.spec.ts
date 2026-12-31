@@ -38,6 +38,7 @@ import {
 import { withdrawStatement } from '../../../src/reconciliation/statement-withdraw-write.js';
 import { countConfirmationsLosingStatement } from '../../../src/reconciliation/withdrawn-lines-read.js';
 import type { BankStatementEntryInsertRow } from '../../../src/schema/bank_statement_entries.js';
+import { ALL_DAYS } from '../_helpers.js';
 import { CLOSE_AT, seedCycleCommit, spawnToFrozen, type SpawnedCycle } from '../pool/_cycle-fixture.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -141,7 +142,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
       await pool.query(
         `INSERT INTO events_log (event_id, stream_id, event_type, payload, event_version, actor_id, pariwar_id)
          SELECT $1, $2, 'reconciliation.statement-uploaded', $3::jsonb, max(event_version) + 1, NULL, $4 FROM events_log WHERE stream_id = $2`,
-        [id, p, JSON.stringify({ poolId: p, claimCaseId: claimOf(p), bankCode: 'sbi', objectKey: `k/${id}`, parsed, parserVersion: parsed ? 'table@2' : null, rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'staff' }), pariwar],
+        [id, p, JSON.stringify({ poolId: p, claimCaseId: claimOf(p), bankCode: 'sbi', objectKey: `k/${id}`, parsed, parserVersion: parsed ? 'table@2' : null, rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'staff', ...(parsed ? ALL_DAYS : {}) }), pariwar],
       );
       return id;
     }
@@ -660,7 +661,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.16 — withdrawing a statement (own-comm
       const [late, b] = [await d.statement(d.a, [{ utr: '710000000191' }]), await d.statement(d.b, [{ utr: '710000000192' }])];
       await inTx((c) => d.member(d.b, '710000000192').confirm(c, b.line()));
       await inTx((c) => m.confirm(c, late.line()));
-      expect(await firstThen((c) => withdraw(c, late.id), d.settle)).toMatchObject({ poolsSettled: 1, waiting: { no_statement: 1 } });
+      expect(await firstThen((c) => withdraw(c, late.id), d.settle)).toMatchObject({ poolsSettled: 1, waiting: { unread_statement: 1 } }); // `world`'s own file was never read
 
       const e = await drives();
       await e.close();

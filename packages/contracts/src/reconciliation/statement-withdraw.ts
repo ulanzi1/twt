@@ -4,13 +4,13 @@
 //   · POST /api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/withdraw
 //   · GET  /api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/withdrawal
 //
-// ⛔ Undo: the file is added again. A contracts SOURCE file must not import `@twt/domain` (the browser-bundle rule), so the three codes are declared again
+// ⛔ Undo: the file is added again. A contracts SOURCE file must not import `@twt/domain` (the browser-bundle rule), so the codes are declared again
 // here; `packages/contracts/tests/reconciliation.test.ts` pins the two lists together.
 
 import { z } from 'zod';
 
-/** Another drive's; not from this family's account; read from a list with a wrong line. Fixed reasons, ⛔ free text: it can carry names, and the log is permanent. */
-export const STATEMENT_WITHDRAW_REASON_CODES = ['other_drive', 'not_family_account', 'list_line_wrong'] as const;
+/** Another drive's; not from this family's account; read from a list with a wrong line; added under the wrong one of its two accounts (Story 7.18). Fixed reasons, ⛔ free text: it can carry names, and the log is permanent. */
+export const STATEMENT_WITHDRAW_REASON_CODES = ['other_drive', 'not_family_account', 'list_line_wrong', 'wrong_account'] as const;
 export const StatementWithdrawReasonCode = z.enum(STATEMENT_WITHDRAW_REASON_CODES);
 export type StatementWithdrawReasonCode = z.output<typeof StatementWithdrawReasonCode>;
 

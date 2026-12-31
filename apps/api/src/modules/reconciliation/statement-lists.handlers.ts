@@ -319,7 +319,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
       const coversEntered = check.days === null || covers.from !== check.days.from || covers.to !== check.days.to;
       if (!coversEntered && body.confirmed_stops_early !== true && fromAfterClose && lastDay !== undefined && covers.to < lastDay) {
         record(request, actor, SENT, { code: 'stops_early', context: { line_count: lines.length } });
-        return { cycleId: null, body: { outcome: 'stops_early', last_line: covers.to, last_day: lastDay } };
+        return { cycleId: null, body: { outcome: 'stops_early', last_line: covers.to, last_day: lastDay, printed: check.days?.printed === true } };
       }
       if (check.doubts.length > 0 && !body.second_person) {
         record(request, actor, SENT, { code: 'doubts', context: { line_count: lines.length, doubts: check.doubts.length } });

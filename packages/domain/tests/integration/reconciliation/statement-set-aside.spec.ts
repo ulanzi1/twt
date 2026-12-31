@@ -17,6 +17,7 @@ import {
   persistStatementEntriesUnlessSetAside,
   setStatementAside,
 } from '../../../src/reconciliation/statement-read-write.js';
+import { ALL_DAYS } from '../_helpers.js';
 import { CLOSE_AT, seedCycleCommit, spawnToFrozen, type SpawnedCycle } from '../pool/_cycle-fixture.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -89,7 +90,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.14 — setting a statement aside (own-co
        SELECT $1, $2, 'reconciliation.statement-uploaded', $3::jsonb, max(event_version) + 1, NULL, $4 FROM events_log WHERE stream_id = $2`,
       [
         id, target,
-        JSON.stringify({ poolId: target, claimCaseId: cycle.claimIds[0], bankCode: 'sbi', objectKey: `k/${id}`, parsed, parserVersion: parsed ? 'sbi@1' : null, rowsParsed: parsed ? 1 : 0, rowsRejected: 0, uploadedByRole: 'staff' }),
+        JSON.stringify({ poolId: target, claimCaseId: cycle.claimIds[0], bankCode: 'sbi', objectKey: `k/${id}`, parsed, parserVersion: parsed ? 'sbi@1' : null, rowsParsed: parsed ? 1 : 0, rowsRejected: 0, uploadedByRole: 'staff', ...(parsed ? ALL_DAYS : {}) }),
         pariwar,
       ],
     );

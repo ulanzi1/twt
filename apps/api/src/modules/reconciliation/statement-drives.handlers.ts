@@ -23,6 +23,7 @@ import { emitAuthAudit } from '../auth/shared/audit.js';
 import { decryptKycField } from '../kyc/kyc-crypto.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { holdsPermission } from '../rbac/index.js';
+import { accountView, staffLabels } from './account-labels.js';
 import { LIST_ADD_KEY, LIST_CHECK_KEY } from './statement-list.policy.js';
 import type { MatchTarget } from './statement-lists.handlers.js';
 
@@ -43,6 +44,7 @@ const WITHDRAW_REFUSALS: Readonly<Record<reconciliation.StatementWithdrawRefusal
   drive_settled: REFUSALS.drive_settled,
   list_waits: 'A list for this file waits for a second person. Send it back first',
   not_from_list: 'This statement was not read from a list',
+  not_two_accounts: 'This family has only one account on its claim',
 };
 
 export function createStatementDrivesHandlers(deps: AppDeps) {
@@ -59,7 +61,7 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
   }
 
   return {
-    async getDrives(request: FastifyRequest): Promise<StatementDrivesResponse> {
+    async getDrives(request: FastifyRequest, reply: FastifyReply): Promise<StatementDrivesResponse> {
       const { actorId, pariwarId } = actorOf(request);
       const { limit } = request.query as StatementDrivesQuery;
       const { drives, truncated } = await reconciliation.listStatementDrives(request.scopeTx!.tx, {
@@ -81,6 +83,12 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
       const daysOf = new Map<string, reconciliation.AlertLiveWindow>();
       for (const alertId of cycles) daysOf.set(alertId, await reconciliation.resolveAlertLiveWindow(request.scopeTx!.tx, { pariwarId, alertId, windowDays: CYCLE_WINDOW_DAYS }));
 
+      // The two accounts of each claim, by the label staff read (Story 7.18). ⛔ A number is read only where both accounts are at one bank.
+      const numbers = await reconciliation.listFamilyAccountNumbers(request.scopeTx!.tx, { pariwarId, claimCaseIds: drives.map((d) => d.claimCaseId), only: 'at_one_bank' });
+      const how = { pariwarId, encryption: deps.encryption, log: (failed: object) => request.log.warn({ ...failed, what: 'nominee_bank.account_number' }, 'statement-drives: field decrypt failed') };
+      const labelsOf = new Map(await Promise.all(drives.map(async (d) => [d.poolId, d.familyBanks.length < 2 ? new Map<number, string>() : await staffLabels(d.familyBanks, numbers.get(d.claimCaseId), how)] as const)));
+      void reply.header('cache-control', 'no-store');
+
       const response: StatementDrivesResponse = {
         drives: await Promise.all(
           drives.map(async (d) => ({
@@ -92,12 +100,16 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
             closed_at: d.closedAt?.toISOString() ?? null,
             family_banks: d.familyBanks.map((b) => ({ bank_name: b.bankName, branch: b.branch })),
             banks: reconciliation.differentBanks(d.familyBanks),
+            accounts: [...labelsOf.get(d.poolId)!].map(([rank, label]) => accountView(rank, label, d.coverage, d.lastDay)),
+            both_accounts_needed: d.coverage?.bothNeeded ?? false,
             missing_statement: d.missing,
             statements: d.statements.map((s) => ({
               statement_event_id: s.statementEventId,
               uploaded_at: s.uploadedAt.toISOString(),
               uploaded_by: s.uploadedByRole === 'staff' ? ('staff' as const) : ('family' as const),
               bank_code: s.bankCode,
+              account_label: s.accountRank === null ? null : (labelsOf.get(d.poolId)!.get(s.accountRank) ?? null),
+              covers: s.covers && { from: s.covers.from, to: s.covers.to, printed: s.covers.printed },
               rows_read: s.rowsRead,
               status: s.status,
               failures: s.failures && { first_at: s.failures.firstAt.toISOString(), last_at: s.failures.lastAt.toISOString() },

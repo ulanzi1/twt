@@ -6,7 +6,7 @@
 // degrade to `{ isNominee:false }`. The derivation's own boundary/determinism vectors live in the domain
 // suite; this proves the handler passes the right inputs and maps the verdict correctly.
 
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AppDeps } from '../../src/context.js';
@@ -15,6 +15,8 @@ const resolveActiveNomineePool = vi.fn();
 const resolvePoolOpenAt = vi.fn();
 const resolveLastEngagedAt = vi.fn();
 const listFamilyBanks = vi.fn();
+const listFamilyAccountNumbers = vi.fn();
+const readFamilyDriveCoverage = vi.fn();
 
 vi.mock('@twt/domain', async (importActual) => {
   const actual = await importActual<typeof import('@twt/domain')>();
@@ -28,12 +30,15 @@ vi.mock('@twt/domain', async (importActual) => {
       resolvePoolOpenAt,
       resolveLastEngagedAt,
     },
-    reconciliation: { ...actual.reconciliation, listFamilyBanks },
+    reconciliation: { ...actual.reconciliation, listFamilyBanks, listFamilyAccountNumbers, readFamilyDriveCoverage },
   };
 });
 
 const resolveCuratedPoolName = vi.fn();
 vi.mock('../../src/modules/member-pool/pool-identity.js', () => ({ resolveCuratedPoolName }));
+
+const decryptNomineeBankField = vi.fn();
+vi.mock('../../src/modules/claims/nominee-bank-crypto.js', () => ({ decryptNomineeBankField }));
 
 const openScopeTx = vi.fn();
 const closeScopeTx = vi.fn();
@@ -77,6 +82,9 @@ function fakeRequest(overrides?: { actorId?: string | null; pariwarId?: string |
   } as unknown as FastifyRequest;
 }
 
+const header = vi.fn();
+const reply = { header } as unknown as FastifyReply;
+
 function resetMocks() {
   vi.clearAllMocks();
   openScopeTx.mockResolvedValue({ tx: {}, client: {} });
@@ -94,7 +102,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     resolveActiveNomineePool.mockResolvedValue(null);
 
     const h = createNomineeConsoleHandlers(fakeDeps(7));
-    const res = await h.nomineeConsole(fakeRequest());
+    const res = await h.nomineeConsole(fakeRequest(), reply);
     expect(res).toEqual({ isNominee: false });
     // The gate short-circuited BEFORE resolving poolOpenAt.
     expect(resolvePoolOpenAt).not.toHaveBeenCalled();
@@ -106,7 +114,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     resolvePoolOpenAt.mockResolvedValue(POOL_OPEN);
 
     const h = createNomineeConsoleHandlers(fakeDeps(30));
-    const res = await h.nomineeConsole(fakeRequest({ query: { with: 'banks' } }));
+    const res = await h.nomineeConsole(fakeRequest({ query: { with: 'banks' } }), reply);
     expect(res).toMatchObject({
       isNominee: true,
       pool: { letterCode: 'F', name: null, canonicalIdentifier: 'P-2026-07-001' },
@@ -123,7 +131,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     resolvePoolOpenAt.mockResolvedValue(POOL_OPEN);
 
     const h = createNomineeConsoleHandlers(fakeDeps(7));
-    const res = await h.nomineeConsole(fakeRequest());
+    const res = await h.nomineeConsole(fakeRequest(), reply);
     expect(res).toMatchObject({ isNominee: true, takeover: { eligible: true, daysSinceEngagement: 9 } });
   });
 
@@ -133,7 +141,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     resolvePoolOpenAt.mockResolvedValue(POOL_OPEN);
 
     const h = createNomineeConsoleHandlers(fakeDeps(7));
-    const res = await h.nomineeConsole(fakeRequest());
+    const res = await h.nomineeConsole(fakeRequest(), reply);
     expect(res).toMatchObject({ isNominee: true, takeover: { eligible: false, daysSinceEngagement: 9 } });
   });
 
@@ -144,7 +152,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     resolveCuratedPoolName.mockResolvedValue('Yudhishthira');
 
     const h = createNomineeConsoleHandlers(fakeDeps(7));
-    const res = await h.nomineeConsole(fakeRequest());
+    const res = await h.nomineeConsole(fakeRequest(), reply);
     expect(res).toMatchObject({ isNominee: true, pool: { name: 'Yudhishthira' } });
   });
 
@@ -154,7 +162,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     resolvePoolOpenAt.mockResolvedValue(null);
 
     const h = createNomineeConsoleHandlers(fakeDeps(7));
-    const res = await h.nomineeConsole(fakeRequest());
+    const res = await h.nomineeConsole(fakeRequest(), reply);
     expect(res).toEqual({ isNominee: false });
   });
 
@@ -163,14 +171,14 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     resolveActiveNomineePool.mockRejectedValue(new Error('db exploded'));
 
     const h = createNomineeConsoleHandlers(fakeDeps(7));
-    const res = await h.nomineeConsole(fakeRequest());
+    const res = await h.nomineeConsole(fakeRequest(), reply);
     expect(res).toEqual({ isNominee: false });
   });
 
   it('throws 401 (the only propagating error) when there is no member session', async () => {
     resetMocks();
     const h = createNomineeConsoleHandlers(fakeDeps(7));
-    await expect(h.nomineeConsole(fakeRequest({ actorId: null }))).rejects.toThrow();
+    await expect(h.nomineeConsole(fakeRequest({ actorId: null }), reply)).rejects.toThrow();
     // The tx never opened — auth is resolved before the scope tx.
     expect(openScopeTx).not.toHaveBeenCalled();
   });
@@ -180,7 +188,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     openScopeTx.mockRejectedValue(new Error('pool exhausted'));
 
     const h = createNomineeConsoleHandlers(fakeDeps(7));
-    const res = await h.nomineeConsole(fakeRequest());
+    const res = await h.nomineeConsole(fakeRequest(), reply);
     expect(res).toEqual({ isNominee: false });
     // scopeTx was never assigned — closeScopeTx must not be called on it.
     expect(closeScopeTx).not.toHaveBeenCalled();
@@ -193,11 +201,78 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
 
     const h = createNomineeConsoleHandlers(fakeDeps(7));
     const request = fakeRequest();
-    const res = await h.nomineeConsole(request);
+    const res = await h.nomineeConsole(request, reply);
     expect(res).toMatchObject({ isNominee: true });
     expect(request.log.warn).toHaveBeenCalledWith(
       expect.objectContaining({ liveCount: 2 }),
       expect.stringContaining('multiple active nominee pools'),
     );
+  });
+});
+
+describe('Story 7.18 (AC8) — the family’s accounts, for an app that asks for them', () => {
+  const CLAIM = '55555555-5555-5555-5555-555555555555';
+  const accounts = [
+    { accountRank: 1, bankName: 'Axis Bank', branch: 'Gaya', accountNumberCiphertext: 'enc-1' },
+    { accountRank: 2, bankName: 'Axis Bank', branch: 'Patna', accountNumberCiphertext: 'enc-2' },
+  ];
+  const covered = (accountRank: number, over: object = {}) => ({ accountRank, state: 'covered', stopsOn: null, gap: null, askedFor: null, newestPrintsDays: true, ...over });
+  const setUp = (state: 'live' | 'closed') => {
+    resetMocks();
+    resolveActiveNomineePool.mockResolvedValue({ pool: poolStub({ currentState: state, claimCaseId: CLAIM }), poolCount: 1, liveCount: 1 });
+    resolvePoolOpenAt.mockResolvedValue(POOL_OPEN);
+    listFamilyAccountNumbers.mockResolvedValue(new Map([[CLAIM, accounts]]));
+    decryptNomineeBankField.mockImplementation(async (ciphertext: string) => `3091827364550${ciphertext.slice(-1)}`);
+  };
+  const ask = async (withWhat?: string) => {
+    const request = fakeRequest(withWhat === undefined ? {} : { query: { with: withWhat } });
+    const res = await createNomineeConsoleHandlers(fakeDeps(7)).nomineeConsole(request, reply);
+    if (!res.isNominee) throw new Error('no console');
+    return { res, request };
+  };
+
+  it('both by bank and WHOLE number, the family’s own claim only; asked for, why and from when; never cached on the way', async () => {
+    setUp('closed');
+    readFamilyDriveCoverage.mockResolvedValue({ askFrom: '2026-06-24', accounts: [covered(1), covered(2, { state: 'stops_early', askedFor: 'days', newestPrintsDays: false })] });
+    const { res } = await ask('accounts');
+    expect(res.driveClosed).toBe(true);
+    expect(res.accounts).toEqual([
+      { accountRank: 1, bankName: 'Axis Bank', accountNumber: '30918273645501', branch: null, ask: null },
+      { accountRank: 2, bankName: 'Axis Bank', accountNumber: '30918273645502', branch: null, ask: { why: 'days', from: '2026-06-24', printsNoDays: true } },
+    ]);
+    expect(res).not.toHaveProperty('banks');
+    expect(listFamilyAccountNumbers).toHaveBeenCalledWith(expect.anything(), { pariwarId: PARIWAR_ID, claimCaseIds: [CLAIM], only: 'own_claim' });
+    expect(header).toHaveBeenCalledWith('cache-control', 'no-store');
+  });
+
+  it('⛔ an account that has no statement yet is not told that "the file you sent" prints no days', async () => {
+    setUp('closed');
+    readFamilyDriveCoverage.mockResolvedValue({ askFrom: '2026-06-24', accounts: [covered(1), covered(2, { askedFor: 'none', newestPrintsDays: false })] });
+    expect((await ask('accounts')).res.accounts![1]!.ask).toEqual({ why: 'none', from: '2026-06-24', printsNoDays: false });
+  });
+
+  it('an open drive: both accounts, and nothing is asked, nor looked up', async () => {
+    setUp('live');
+    const { res } = await ask('accounts');
+    expect(res).toMatchObject({ driveClosed: false, accounts: [{ ask: null }, { ask: null }] });
+    expect(readFamilyDriveCoverage).not.toHaveBeenCalled();
+  });
+
+  it('⛔ an app that does not ask for them gets neither field, and no number is decrypted', async () => {
+    for (const withWhat of [undefined, 'banks']) {
+      setUp('closed');
+      const { res } = await ask(withWhat);
+      expect(res).not.toHaveProperty('accounts');
+      expect(res).not.toHaveProperty('driveClosed');
+      expect(decryptNomineeBankField).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a fault in what to ask hides the request and nothing else; ⛔ its text is not logged', async () => {
+    setUp('closed');
+    readFamilyDriveCoverage.mockRejectedValue(new Error('30918273645501'));
+    const { res, request } = await ask('accounts');
+    expect(res.accounts!.map((a) => [a.accountNumber, a.ask])).toEqual([['30918273645501', null], ['30918273645502', null]]);
+    expect(JSON.stringify((request.log.error as ReturnType<typeof vi.fn>).mock.calls)).not.toContain('30918273645501');
   });
 });

@@ -35,6 +35,8 @@ export * from './payment-decision.js';
 export * from './settlement-read.js';
 // Story 7.14 (DL8) — the bank and branch of each of the family's accounts.
 export * from './family-banks-read.js';
+// Story 7.18 (AC8) — is the family asked for a statement? For its own page.
+export * from './family-statement-read.js';
 // Story 7.14 (AC1) — every drive that takes statements, for the Bank statements page.
 export * from './statement-drives-read.js';
 // Story 7.12 (DL10), Story 7.14 — what became of a statement: read, failed, set aside. ⛔ In matcher-write.ts, which exports exactly the

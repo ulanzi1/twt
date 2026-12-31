@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  accountCoverage,
   foldPaymentStates,
   foldStatementFacts,
   hasStatementFailed,
@@ -11,7 +12,6 @@ import {
   isTranscriptionRequestOpen,
   missingStatementOf,
   paymentKey,
-  poolsWithLateStatementRead,
   poolsWithUnreadStatement,
   statementStatus,
   statementsWithFailedDays,
@@ -100,59 +100,12 @@ describe('Story 7.16 — a confirmation whose statement was withdrawn', () => {
   });
 });
 
-const none = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), stopsBeforeClose: new Set<string>(), withdrawn: new Set<string>() };
-
-describe('poolsWithLateStatementRead', () => {
-  const closedAt = new Date('2026-07-30T18:00:00Z');
-  const upload = (statementEventId: string, poolId: string, at: string, readable = true) => ({ statementEventId, poolId, uploadedAt: new Date(at), readable });
-  it('counts a statement uploaded AT or after the close, and only if it was read', () => {
-    const got = poolsWithLateStatementRead(
-      [
-        upload('before', 'P1', '2026-07-30T17:59:59.999Z'),
-        upload('at', 'P2', '2026-07-30T18:00:00Z'),
-        upload('after', 'P3', '2026-08-01T00:00:00Z'),
-        upload('after-unread', 'P4', '2026-08-01T00:00:00Z'),
-      ],
-      { ...none, withRows: new Set(['before', 'at', 'after']) },
-      closedAt,
-    );
-    expect([...got].sort()).toEqual(['P2', 'P3']);
-  });
-
-  it('⭐ Story 7.14 — a statement SET ASIDE never counts, even if a read event for it exists', () => {
-    const got = poolsWithLateStatementRead(
-      [upload('aside', 'P1', '2026-08-01T00:00:00Z'), upload('good', 'P2', '2026-08-01T00:00:00Z')],
-      { ...none, withRows: new Set(['aside', 'good']), setAside: new Set(['aside']) },
-      closedAt,
-    );
-    expect([...got]).toEqual(['P2']);
-  });
-
-  it('⭐ Story 7.16 — a WITHDRAWN one never counts, though it was read', () => {
-    const got = poolsWithLateStatementRead(
-      [upload('taken-back', 'P1', '2026-08-01T00:00:00Z'), upload('good', 'P2', '2026-08-01T00:00:00Z')],
-      { ...none, withRows: new Set(['taken-back', 'good']), withdrawn: new Set(['taken-back']) },
-      closedAt,
-    );
-    expect([...got]).toEqual(['P2']);
-  });
-
-  it('⭐ Story 7.17 — one read from a list that stops before the last day never counts', () => {
-    const got = poolsWithLateStatementRead(
-      [upload('short', 'P1', '2026-08-01T00:00:00Z'), upload('whole', 'P2', '2026-08-01T00:00:00Z')],
-      { ...none, withRows: new Set(['short', 'whole']), stopsBeforeClose: new Set(['short']) },
-      closedAt,
-    );
-    expect([...got]).toEqual(['P2']);
-  });
-});
-
 describe('poolsWithUnreadStatement (code review round 2)', () => {
   const upload = (statementEventId: string, poolId: string, readable = true) => ({ statementEventId, poolId, uploadedAt: new Date(0), readable });
   it('holds a pool for any READABLE statement that is neither read, nor read as empty, nor set aside, nor withdrawn — whenever it was uploaded', () => {
     const got = poolsWithUnreadStatement(
       [upload('read', 'P1'), upload('empty', 'P2'), upload('waiting', 'P3'), upload('transcribe', 'P4', false), upload('aside', 'P5'), upload('withdrawn', 'P6')],
-      { withRows: new Set(['read']), empty: new Set(['empty']), setAside: new Set(['aside']), stopsBeforeClose: new Set(), withdrawn: new Set(['withdrawn']) },
+      { withRows: new Set(['read']), empty: new Set(['empty']), setAside: new Set(['aside']), withdrawn: new Set(['withdrawn']) },
     );
     expect([...got]).toEqual(['P3']);
   });
@@ -175,11 +128,13 @@ describe('hasStatementFailed (DL3): failures on two different INDIAN days', () =
 
 describe('one statement’s story: foldStatementFacts, statementStatus, missingStatementOf', () => {
   const P = 'P';
+  /** The drive's days; the uploads below cover them all unless they say otherwise. */
+  const [FIRST, LAST] = ['2026-07-16', '2026-07-30'];
   const closedAt = new Date('2026-07-30T18:00:00Z');
   const base = { eventVersion: 0, streamId: P, occurredAt: closedAt, statementEventId: null, parsed: null, empty: null, failedAt: null };
   let v = 0;
   const upload = (id: string, over: Partial<StatementEvent> = {}): StatementEvent => ({
-    ...base, eventType: 'reconciliation.statement-uploaded', eventId: id, eventVersion: (v += 1), parsed: 'true', ...over,
+    ...base, eventType: 'reconciliation.statement-uploaded', eventId: id, eventVersion: (v += 1), parsed: 'true', coversFrom: FIRST, coversTo: LAST, ...over,
   });
   const about = (type: 'read' | 'read-failed' | 'set-aside', id: string, over: Partial<StatementEvent> = {}): StatementEvent => ({
     ...base, eventType: `reconciliation.statement-${type}`, eventId: `e${String((v += 1))}`, eventVersion: v, statementEventId: id, ...over,
@@ -225,8 +180,12 @@ describe('one statement’s story: foldStatementFacts, statementStatus, missingS
     expect(statementsWithFailedDays(facts)).toEqual(['a']);
   });
 
-  const missing = (events: StatementEvent[], opts: { closed?: boolean; saved?: string[] } = {}) =>
-    missingStatementOf({ poolId: P, facts: foldStatementFacts(events), savedRows: new Set(opts.saved ?? []), closedAt: opts.closed === false ? null : closedAt });
+  /** A claim without accounts: all statements are taken together. Accounts: `account-coverage.test.ts`. */
+  const missing = (events: StatementEvent[], opts: { closed?: boolean; saved?: string[] } = {}) => {
+    const facts = foldStatementFacts(events);
+    const drive = { poolId: P, closedAt, days: { startInclusive: FIRST, endInclusive: LAST }, accounts: [], samePayments: false, everyoneConfirmed: false };
+    return missingStatementOf({ poolId: P, facts, savedRows: new Set(opts.saved ?? []), coverage: opts.closed === false ? null : accountCoverage(drive, facts) });
+  };
   const early = { occurredAt: new Date('2026-07-20T00:00:00Z') };
 
   it('AC6 — what is missing', () => {
@@ -265,9 +224,9 @@ describe('one statement’s story: foldStatementFacts, statementStatus, missingS
   });
 
   // ── Story 7.17 ─────────────────────────────────────────────────────
-  const byHand = (id: string, over: Partial<StatementEvent> = {}): StatementEvent => upload(id, { parsed: 'false', objectKey: `key-${id}`, ...over });
+  const byHand = (id: string, over: Partial<StatementEvent> = {}): StatementEvent => upload(id, { parsed: 'false', coversFrom: null, coversTo: null, objectKey: `key-${id}`, ...over });
   const list = (id: string, over: Partial<StatementEvent> = {}): StatementEvent => ({
-    ...about('read', id), eventType: 'reconciliation.statement-transcribed', coversFrom: '2026-07-16', coversTo: '2026-07-30', coversClose: 'true', lineCount: '2', ...over,
+    ...about('read', id), eventType: 'reconciliation.statement-transcribed', coversFrom: FIRST, coversTo: LAST, lineCount: '2', ...over,
   });
   const closedBy = (id: string, reasonCode: string): StatementEvent => ({ ...about('read', id), eventType: 'reconciliation.transcription-closed', reasonCode });
 
@@ -290,7 +249,7 @@ describe('one statement’s story: foldStatementFacts, statementStatus, missingS
   });
 
   it('7.17 — `by_hand` and `stops_early`, in their order', () => {
-    const stops = [byHand('short'), list('short', { coversClose: 'false' }), about('read', 'short')];
+    const stops = [byHand('short'), list('short', { coversTo: '2026-07-29' }), about('read', 'short')];
     expect(missing([byHand('s')])).toBe('by_hand');
     expect(missing([byHand('s', early)])).toBe('after_close'); // from before the close
     expect(missing([byHand('s'), upload('late')])).toBe('unread');
@@ -299,12 +258,12 @@ describe('one statement’s story: foldStatementFacts, statementStatus, missingS
     expect(missing([...stops, upload('late'), about('read', 'late')])).toBeNull();
     expect(missing([byHand('s'), upload('bad'), ...failedTwice('bad')])).toBe('failed');
     expect(missing([byHand('s')], { closed: false })).toBeNull();
-    expect(missing([byHand('s', early), list('s', { coversClose: undefined as never }), about('read', 's')])).toBe('after_close');
+    expect(missing([byHand('s', early), list('s'), about('read', 's')])).toBe('after_close');
   });
 
   it('7.17 -694 — only late lists that hold none of the drive’s days: its own word; beside one that stops early, that one’s', () => {
-    const none = [byHand('n'), list('n', { coversDrive: 'false', coversClose: 'false', lineCount: '0' }), about('read', 'n')];
-    const stops = [byHand('short'), list('short', { coversClose: 'false' }), about('read', 'short')];
+    const none = [byHand('n'), list('n', { coversFrom: '2026-07-31', coversTo: '2026-08-10', lineCount: '0' }), about('read', 'n')];
+    const stops = [byHand('short'), list('short', { coversTo: '2026-07-29' }), about('read', 'short')];
     expect(missing(none)).toBe('wrong_days');
     expect(missing([...none, ...stops])).toBe('stops_early');
     expect(missing([...none, upload('late'), about('read', 'late')])).toBeNull();

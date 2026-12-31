@@ -22,7 +22,7 @@
 
 import { z } from 'zod';
 
-import { FamilyBank, MissingStatement } from './statement-drives.js';
+import { FamilyBank, MissingStatement, StatementAccount } from './statement-drives.js';
 import { StatementWithdrawReasonCode } from './statement-withdraw.js';
 
 /** The four trustee actions (value-aligned with the domain `RECONCILIATION_REVIEW_OUTCOMES`). */
@@ -263,18 +263,21 @@ export const ReconciliationCaseDetail = z
       .optional(),
     /** Story 7.14 (DL8) — one entry per account of the family. */
     family_banks: z.array(FamilyBank).optional(),
-    /** Story 7.14 (DL8) — the banks (codes) whose statements have been read since the close; `null` while the drive is open. */
-    banks_read_since_close: z.array(z.string()).nullable().optional(),
+    /**
+     * Story 7.18 (AC6) — on an undecided member's case of a closed drive: what the statements show of each of the family's two accounts. A fact for the trustee;
+     * it blocks nothing. ⚠ `label` may hold an account number: the answer goes out with `no-store`.
+     */
+    statement_accounts: z.array(StatementAccount).optional(),
     /**
      * Story 7.17 (AC8) — on an open member's case of a closed drive: the statements from after the close that were read from a list staff added, with the days
      * each covers. `starts_late`: it does not show the payments made before. Facts for the trustee; they block nothing. Additive-optional.
      */
     hand_read_statements: z
-      .array(z.object({ bank_code: z.string().nullable(), covers_from: z.string(), covers_to: z.string(), starts_late: z.boolean() }).strict())
+      .array(z.object({ bank_code: z.string().nullable(), /** The account's label (Story 7.18); `null`: nobody knows which. */ account_label: z.string().nullable(), covers_from: z.string(), covers_to: z.string(), starts_late: z.boolean() }).strict())
       .optional(),
     /** Story 7.16 (AC9) — on a member's case that waits for a person: the statements withdrawn from this drive, oldest first. A fact; it blocks nothing. */
     withdrawn_statements: z.array(z.object({ at: z.string().datetime(), reason_code: StatementWithdrawReasonCode }).strict()).optional(),
-    /** Story 7.16 (AC9) — a statement from after the close has been read and none is left unread; `null` while the drive is open. */
+    /** Story 7.16 (AC9), Story 7.18 — the statements of every account were read for every day of the drive, and none is left unread; `null` while it is open. */
     statements_checked: z.boolean().nullable().optional(),
     /** Story 7.16 — on a payment that lost its statement: its bank line has no usable payment number, so it was not searched for elsewhere. */
     payment_unsearchable: z.boolean().optional(),

@@ -27,6 +27,7 @@ import {
   type SendStatementListInput,
 } from '../../../src/reconciliation/statement-transcription-write.js';
 import type { TranscribedLine, TranscriptionWait } from '../../../src/schema/statement_transcriptions.js';
+import { ALL_DAYS } from '../_helpers.js';
 import { CLOSE_AT, seedCycleCommit, spawnToFrozen, type SpawnedCycle } from '../pool/_cycle-fixture.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -107,7 +108,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.17 — a list for a statement (own-commi
        SELECT $1, $2, 'reconciliation.statement-uploaded', $3::jsonb, max(event_version) + 1, NULL, $4 FROM events_log WHERE stream_id = $2`,
       [
         id, onPool,
-        JSON.stringify({ poolId: onPool, claimCaseId: cycle.claimIds[0], bankCode: 'Axis Bank', objectKey: `k/${id}`, parsed, parserVersion: parsed ? 'table@1' : null, rowsParsed: parsed ? 1 : 0, rowsRejected: 0, uploadedByRole: 'nominee' }),
+        JSON.stringify({ poolId: onPool, claimCaseId: cycle.claimIds[0], bankCode: 'Axis Bank', objectKey: `k/${id}`, parsed, parserVersion: parsed ? 'table@1' : null, rowsParsed: parsed ? 1 : 0, rowsRejected: 0, uploadedByRole: 'nominee', ...(parsed ? ALL_DAYS : {}) }),
         pariwar,
       ],
     );

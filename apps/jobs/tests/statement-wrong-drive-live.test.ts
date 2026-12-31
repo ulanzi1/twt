@@ -112,7 +112,7 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
       reconciliation.RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
       reconciliation.ReconciliationStatementUploadedPayloadSchema.parse({
         poolId: drive.poolId, claimCaseId: drive.claimCaseId, bankCode: 'sbi', objectKey, parsed: true, parserVersion,
-        rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'staff',
+        rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'staff', coversFrom: '2000-01-01', coversTo: '2099-12-31', daysPrinted: true, // more than the drive's days (Story 7.18)
       }),
     );
   }

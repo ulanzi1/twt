@@ -60,6 +60,23 @@ export const NomineeConsoleTakeover = z
 export type NomineeConsoleTakeover = z.output<typeof NomineeConsoleTakeover>;
 
 /**
+ * One of the family's own accounts (Story 7.18). The app writes *"{bank}, account {number}"*. ⭐ The WHOLE number (`2026-12-31-747`, Trustee-ratified: "option A").
+ * It is in this answer and nowhere else: not in the saved draft, an address or a log.
+ */
+export const NomineeConsoleAccount = z
+  .object({
+    accountRank: z.union([z.literal(1), z.literal(2)]),
+    bankName: z.string(),
+    /** `null`: it cannot be had just now. Then `branch` tells the two apart, and where that is `null` too, their order. */
+    accountNumber: z.string().nullable(),
+    branch: z.string().nullable(),
+    /** A statement of it is asked for: `none`, it has none yet; `days`, those it has do not show every day. `null`: it is not. */
+    ask: z.object({ why: z.enum(['none', 'days']), from: z.string(), printsNoDays: z.boolean() }).strict().nullable(),
+  })
+  .strict();
+export type NomineeConsoleAccount = z.output<typeof NomineeConsoleAccount>;
+
+/**
  * The fully-resolved nominee-console model (AC1/AC3). Present ONLY when the authenticated member is a
  * validated nominee with an ACTIVE (`live`) pool.
  *
@@ -77,11 +94,18 @@ export const ValidatedNomineeConsole = z
     takeover: NomineeConsoleTakeover,
     /**
      * The different banks of the claim's accounts, by the names staff recorded (Story 7.19, AC7). The app asks "which bank is this
-     * statement from?" only when there are two or more. Nothing else of an account crosses the wire.
+     * statement from?" only when there are two or more.
      * ⚠ Only when the app ASKS for it ({@link NomineeConsoleQuery}): an app from before 7.19 refuses the whole answer for one field it does not know. Absent
      * too in an answer that such an app left on the phone.
      */
     banks: z.array(z.string().min(1)).optional(),
+    /**
+     * The family's accounts, in their order (Story 7.18, AC8; `2026-12-31-746`, `-747`). ⚠ Only when the app ASKS for them (`with=accounts`), like `banks`.
+     * ⛔ Nothing here says that a payment is not confirmed, how many, or whose.
+     */
+    accounts: z.array(NomineeConsoleAccount).optional(),
+    /** Sent with `accounts`: the days to pay are over. */
+    driveClosed: z.boolean().optional(),
     poolOpenAtIso: z.string().datetime(),
     lastUpdatedIso: z.string().datetime(),
   })
@@ -95,8 +119,8 @@ export type ValidatedNomineeConsole = z.output<typeof ValidatedNomineeConsole>;
 export const NonNomineeConsole = z.object({ isNominee: z.literal(false) }).strict();
 export type NonNomineeConsole = z.output<typeof NonNomineeConsole>;
 
-/** `GET /api/v1/member/nominee-console` — `with=banks`: this app knows the field `banks`. */
-export const NomineeConsoleQuery = z.object({ with: z.enum(['banks']).optional() });
+/** `GET /api/v1/member/nominee-console` — `with=banks`: this app knows the field `banks`; `with=accounts`: it knows `accounts` and `driveClosed` (Story 7.18). */
+export const NomineeConsoleQuery = z.object({ with: z.enum(['banks', 'accounts']).optional() });
 export type NomineeConsoleQuery = z.output<typeof NomineeConsoleQuery>;
 
 /**

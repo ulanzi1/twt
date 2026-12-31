@@ -340,7 +340,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
   });
 
   it('AC3 — a line, or the last day, later than the day the file was added; days that do not hold the lines', async () => {
-    const open = await j.openDrive(); // frozen ten days ago: its last day to pay is still to come
+    const open = await j.openDrive({ frozenAgoMs: 10 * 86_400_000 }); // its last day to pay is still to come
     expect(await j.family(open, pdfFile(list, BELOW))).toEqual({ status: 200, said: 'fallback' });
     const [row] = await j.rowsOf<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded'`, open.poolId);
     const who = await officeWorker(app, webauthn, open.pariwarId, 'helpline_operator', 'Asha');

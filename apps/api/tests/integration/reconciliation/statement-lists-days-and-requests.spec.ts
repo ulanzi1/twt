@@ -109,7 +109,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — the days covered, and the requests
     const short = await send(d, pdfFile(early, BELOW));
     // -694: asked first, for an accepted list is never replaced. Nothing is saved by the question; sent again as it is, it is accepted.
     const asked = SendStatementListResponse.parse((await asha.send(short, { lines: listOf(early, yesterday) })).json());
-    expect(asked).toEqual({ outcome: 'stops_early', last_line: yesterday, last_day: today });
+    expect(asked).toEqual({ outcome: 'stops_early', last_line: yesterday, last_day: today, printed: false });
     expect(await j.eventsOf(d.poolId, 'reconciliation.statement-transcribed')).toEqual([]);
     expect(said(await asha.send(short, { lines: listOf(early, yesterday), confirmed_stops_early: true }))).toBe('200 accepted');
     expect((await j.eventsOf(d.poolId, 'reconciliation.statement-transcribed'))[0]).toMatchObject({ coversTo: yesterday, coversClose: false });

@@ -104,6 +104,8 @@ export interface UploadTarget {
   readonly cycleId: string;
   /** The bank's name as recorded on the claim, or `NO_BANK_RECORDED`. ⛔ How the file is read does not depend on it. */
   readonly bankName: string;
+  /** Which of the claim's accounts it is from, as the person who adds it said (Story 7.18). Absent only when the claim has none. */
+  readonly accountRank?: 1 | 2;
   /** An app from before Story 7.19 named one of five codes, and reads an answer only with a code in it: that code, echoed. ⛔ Never stored. */
   readonly answerAsBank?: string;
   readonly actorId: string;
@@ -293,6 +295,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
     // Read with rows, or a file for a person to read. Headings and no payment line is the second: there is nothing to match in it.
     const summary = reading.outcome === 'read' ? toSummary(target.answerAsBank ?? target.bankName, reading) : null;
     const parsed = reading.outcome === 'read' && reading.entries.length > 0;
+    const days = parsed ? reading.days : null;
     const notProved: NotProvedReason | 'no_lines' | null = parsed ? null : reading.outcome === 'not_proved' ? reading.reason : 'no_lines';
     const outcome: BankStatementUploadResponse =
       parsed && summary !== null
@@ -346,6 +349,9 @@ export function createReconciliationHandlers(deps: AppDeps) {
             rowsParsed: summary?.rows_parsed ?? 0,
             rowsRejected: summary?.rows_rejected ?? 0,
             uploadedByRole: target.role,
+            ...(target.accountRank === undefined ? {} : { accountRank: target.accountRank }),
+            // ⛔ Only of a file that was READ: one that waits for staff gets its days from their list (Story 7.18, AC2).
+            ...(days === null ? {} : { coversFrom: days.from, coversTo: days.to, daysPrinted: days.printed }),
           },
         });
         if (outcome.outcome === 'fallback') await raiseFallbackTask(scopeTx, request, target, { objectKey });

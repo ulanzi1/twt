@@ -17,6 +17,7 @@ import { appendConfirmedContribution } from '../../../src/reconciliation/matcher
 import { PaymentAlreadyConfirmedError, claimMatcherVerdict } from '../../../src/reconciliation/payment-decision.js';
 import { appendConfirmationReversed, appendReconciliationReject } from '../../../src/reconciliation/reconciliation-review-write.js';
 import { appendStatementRead } from '../../../src/reconciliation/statement-read-write.js';
+import { ALL_DAYS } from '../_helpers.js';
 import { CLOSE_AT, poolStates, seedCycleCommit, spawnToFrozen, streamEvents, type SpawnedCycle } from '../pool/_cycle-fixture.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -153,7 +154,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.12 — payment decisions and settling ta
     await inTx(async (c) => {
       const { rows } = await c.query<{ event_id: string }>(
         `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
-         SELECT $1, 'reconciliation.statement-uploaded', '{}'::jsonb, max(event_version) + 1, NULL, $2 FROM events_log WHERE stream_id = $1
+         SELECT $1, 'reconciliation.statement-uploaded', '${JSON.stringify(ALL_DAYS)}'::jsonb, max(event_version) + 1, NULL, $2 FROM events_log WHERE stream_id = $1
          RETURNING event_id`,
         [poolId, pariwar],
       );

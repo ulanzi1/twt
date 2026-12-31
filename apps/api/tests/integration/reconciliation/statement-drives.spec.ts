@@ -78,6 +78,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
       );
       return id;
     };
+    await put(alertId, 'alert.live', {});
     await put(alertId, 'alert.closed', {});
     const upload = () =>
       put(w.poolId, 'reconciliation.statement-uploaded', {
@@ -242,13 +243,15 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     const target = (await list(helpline, w)).body!.drives[0]!;
     const res = await helpline.inject({
       method: 'POST',
-      url: `/api/v1/p/${w.pariwarId}/reconciliation/statements?claim_case_id=${target.claim_case_id}`,
+      url: `/api/v1/p/${w.pariwarId}/reconciliation/statements?claim_case_id=${target.claim_case_id}&account_rank=2`,
       headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
       payload: `--${boundary}\r\ncontent-disposition: form-data; name="file"; filename="s.csv"\r\ncontent-type: text/csv\r\n\r\n${file}\r\n--${boundary}--\r\n`,
     });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toMatchObject({ outcome: 'parsed', summary: { rows_parsed: 1 } });
-    expect((await list(helpline, w)).body!.drives[0]!.statements[0]).toMatchObject({ uploaded_by: 'staff', rows_read: 1, status: 'waiting', failures: null });
+    expect((await list(helpline, w)).body!.drives[0]!.statements[0]).toMatchObject({
+      uploaded_by: 'staff', rows_read: 1, status: 'waiting', failures: null, account_label: 'State Bank of India, Branch 2',
+    });
   });
 
   it('AC7 — a file that has failed and is not yet set aside is counted for the trustee', async () => {
@@ -275,7 +278,11 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     expect(ReconciliationCaseDetail.parse(res.json())).toMatchObject({
       unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0, not_yet_read: 0 },
       family_banks: [{ bank_name: 'State Bank of India', branch: 'Branch 1' }, { bank_name: 'State Bank of India', branch: 'Branch 2' }],
-      banks_read_since_close: [],
+      // Story 7.18 (AC6): the stored numbers cannot be decrypted here, so the branch tells the two apart. ⛔ Never a 500.
+      statement_accounts: [
+        { account_rank: 1, label: 'State Bank of India, Branch 1', state: 'after_close' },
+        { account_rank: 2, label: 'State Bank of India, Branch 2', state: 'after_close' },
+      ],
     });
   });
 });

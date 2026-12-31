@@ -75,8 +75,8 @@ const CLAIM_FILE_STEP_UP_CONTEXT = 'claim_file';
 const CLAIM_HANDOVER_ACTION_CONTEXT = 'claim_handover';
 
 /** Non-file upload fields ride the querystring (the 6.5 `documentType` precedent; the bytes ride multipart). */
-const MemberUploadQuery = BankStatementUploadRequest.pick({ bank_name: true, bank_code: true }).strict();
-const StaffUploadQuery = BankStatementUploadRequest; // bank_name + claim_case_id
+const MemberUploadQuery = BankStatementUploadRequest.pick({ account_rank: true, bank_name: true, bank_code: true }).strict();
+const StaffUploadQuery = BankStatementUploadRequest; // … + claim_case_id
 const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
 const StatementParam = z.object({ pariwarId: z.string().uuid(), statementEventId: z.string().uuid() }).strict();
 const TranscriptionParam = z.object({ pariwarId: z.string().uuid(), statementEventId: z.string().uuid(), transcriptionId: z.string().uuid() }).strict();
@@ -110,19 +110,31 @@ function scopeRunner(deps: AppDeps, pariwarId: string): InScope {
 const answeringAs = ({ bank_name: named, bank_code: oldCode }: { bank_name?: string; bank_code?: string }): { answerAsBank?: string } =>
   named === undefined && oldCode !== undefined ? { answerAsBank: oldCode } : {};
 
-/** The bank the statement is for, by its name on the claim (Story 7.19, DL1): asked only when the claim's accounts are at different banks. */
-async function bankOf(
+/** What each refusal says, and its code: the app and the page then ask for the claim's accounts again. */
+const ACCOUNT_REFUSALS = {
+  bank_required: ['Which of the family’s banks is this statement from?', BANK_STATEMENT_REFUSALS.bankRequired],
+  bank_not_on_claim: ['That bank is not on this claim', BANK_STATEMENT_REFUSALS.bankNotOnClaim],
+  account_required: ['Which of the family’s two accounts is this statement from?', BANK_STATEMENT_REFUSALS.accountRequired],
+  account_not_on_claim: ['That account is not on this claim', BANK_STATEMENT_REFUSALS.accountNotOnClaim],
+} as const;
+
+/**
+ * The account the statement is from: by its rank (Story 7.18, DL4), or by its bank's name where the two are at different banks (Story 7.19, DL1). ⛔ Never found in
+ * the file: a person says it. The bank is its name on the claim.
+ */
+async function accountOf(
   scopeTx: ScopeTx,
   pariwarId: ids.PariwarId,
   claimCaseId: ids.ClaimId,
-  { bank_name: named, bank_code: oldCode }: Pick<z.infer<typeof BankStatementUploadRequest>, 'bank_name' | 'bank_code'>,
-): Promise<string> {
+  { account_rank: accountRank, bank_name: bankName, bank_code: oldCode }: Pick<z.infer<typeof BankStatementUploadRequest>, 'account_rank' | 'bank_name' | 'bank_code'>,
+): Promise<Pick<UploadTarget, 'bankName' | 'accountRank'>> {
   const accounts = await reconciliation.listFamilyBanks(scopeTx.tx, { pariwarId, claimCaseIds: [claimCaseId] });
-  const bank = reconciliation.chooseStatementBank(accounts.get(claimCaseId) ?? [], named, oldCode);
-  if ('bankName' in bank) return bank.bankName;
-  throw bank.refused === 'required'
-    ? new BadRequestError('Which of the family’s banks is this statement from?', BANK_STATEMENT_REFUSALS.bankRequired)
-    : new BadRequestError('That bank is not on this claim', BANK_STATEMENT_REFUSALS.bankNotOnClaim);
+  const account = reconciliation.chooseStatementAccount(accounts.get(claimCaseId) ?? [], { accountRank, bankName, oldCode });
+  if ('refused' in account) {
+    const [message, code] = ACCOUNT_REFUSALS[account.refused];
+    throw new BadRequestError(message, code);
+  }
+  return { bankName: account.bankName, ...(account.accountRank === undefined ? {} : { accountRank: account.accountRank as 1 | 2 }) };
 }
 
 export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps): void {
@@ -179,7 +191,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
           poolId: ids.poolId(active.pool.poolId),
           claimCaseId: ids.claimId(active.pool.claimCaseId),
           cycleId: active.pool.cycleId,
-          bankName: await bankOf(scopeTx, pariwarId, ids.claimId(active.pool.claimCaseId), query),
+          ...(await accountOf(scopeTx, pariwarId, ids.claimId(active.pool.claimCaseId), query)),
           ...answeringAs(query),
           actorId: memberIdStr,
           role: 'nominee',
@@ -234,7 +246,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
         poolId: ids.poolId(pool.poolId),
         claimCaseId: ids.claimId(pool.claimCaseId),
         cycleId: pool.cycleId,
-        bankName: await bankOf(scopeTx, pariwarId, ids.claimId(pool.claimCaseId), bank),
+        ...(await accountOf(scopeTx, pariwarId, ids.claimId(pool.claimCaseId), bank)),
         ...answeringAs(bank),
         actorId: operatorId,
         role: 'staff',

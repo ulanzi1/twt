@@ -20,6 +20,7 @@ import { seedPoolCohort } from '@twt/jobs/tests/pool-cohort-seed.js';
 import type { InMemoryBankStatementStorage } from '@twt/platform-adapters';
 import { expect } from 'vitest';
 
+import { encryptNomineeBankField } from '../../../src/modules/claims/nominee-bank-crypto.js';
 import { handover, memberInject, multipart, seedMemorialWorld, type MemorialWorld } from '../memorial/_fixture.js';
 import type { TestApp } from '../_setup.js';
 
@@ -28,11 +29,22 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const jobsRoot = fileURLToPath(new URL('../../../../jobs', import.meta.url));
 
 export interface DriveOptions {
-  /** How long ago its cycle was frozen. ⭐ {@link LAST_DAY_IS_TODAY}: then its last day to pay is today. */
+  /**
+   * How long ago its cycle was frozen. ⭐ By default {@link LAST_DAY_IS_TODAY}: its last day to pay is today, so that a file with a line of today covers it (Story
+   * 7.18). Its first day is today too.
+   */
   readonly frozenAgoMs?: number;
   /** The banks of the family's accounts on the claim, in their order. */
   readonly banks?: readonly string[];
+  /** Their account numbers, really encrypted, as the claim's own route stores them (Story 7.18). Without: ciphertext nobody can read. */
+  readonly numbers?: readonly string[];
+  /** ⭐ Its FIRST day is this many days ago: one more `alert.live` event, dated then. The code that opens a drive always dates it now. */
+  readonly openedDaysAgo?: number;
+  /** How many members pay into each drive. */
+  readonly members?: number;
 }
+/** Story 7.18 — a drive whose fifteen days are over: Day 1 is fifteen days ago, Day 15 is yesterday, and today's file shows them all. */
+export const FIFTEEN_DAYS_OVER = { frozenAgoMs: 16 * DAY_MS, openedDaysAgo: 15 } as const;
 /** More than a test database holds: a page that is cut short must not hide the drive. */
 const EVERY_CYCLE = 100_000;
 export const LAST_DAY_IS_TODAY = CYCLE_WINDOW_DAYS * DAY_MS + 1000;
@@ -68,13 +80,13 @@ export function createJourney(app: TestApp, logs: string[]) {
         };
       },
     });
-  /** A drive frozen ten days ago, spawned and opened by the shipped code, whose nominee is signed in and stepped up. */
+  /** A drive frozen fifteen days ago, spawned and opened by the shipped code, whose nominee is signed in and stepped up. */
   async function openDrive(opts: DriveOptions = {}): Promise<Drive> {
     return (await openDrives(1, opts))[0]!;
   }
 
   /** `count` drives of ONE Pariwar and ONE cycle: what a single matcher run works through together. */
-  async function openDrives(count: number, { frozenAgoMs = 10 * DAY_MS, banks = [BANK] }: DriveOptions = {}): Promise<Drive[]> {
+  async function openDrives(count: number, { frozenAgoMs = LAST_DAY_IS_TODAY, banks = [BANK], numbers, openedDaysAgo, members = 2 }: DriveOptions = {}): Promise<Drive[]> {
     const worlds: MemorialWorld[] = [];
     for (let i = 0; i < count; i += 1) {
       const w = await seedMemorialWorld(app, { poolState: 'settled', legalName: null, ...(worlds[0] ? { intoPariwar: worlds[0].pariwarId } : {}) });
@@ -83,14 +95,14 @@ export function createJourney(app: TestApp, logs: string[]) {
         await app.pool.query(
           `INSERT INTO claim_nominee_bank_accounts
              (claim_case_id, pariwar_id, account_rank, account_holder_name_ciphertext, account_number_ciphertext, ifsc_ciphertext, bank_name, branch)
-           VALUES ($1, $2, $3, 'enc', 'enc', 'enc', $4, NULL)`,
-          [w.claimCaseId, w.pariwarId, i + 1, bank],
+           VALUES ($1, $2, $3, 'enc', $5, 'enc', $4, NULL)`,
+          [w.claimCaseId, w.pariwarId, i + 1, bank, numbers?.[i] === undefined ? 'enc' : await encryptNomineeBankField(numbers[i]!, w.pariwarId, app.deps.encryption)],
         );
       }
       worlds.push(w);
     }
     const own = worlds[0]!.pariwarId;
-    const cohort = await seedPoolCohort(app.pool, { scale: 2 * count, n: 1, cycleCount: 1, pariwarId: own });
+    const cohort = await seedPoolCohort(app.pool, { scale: members * count, n: 1, cycleCount: 1, pariwarId: own });
     const cycle = randomUUID();
     await app.pool.query(
       `INSERT INTO cycle_freeze_commits (commit_id, pariwar_id, actor_id, actor_display, committed_claim_ids, committed_at)
@@ -105,6 +117,13 @@ export function createJourney(app: TestApp, logs: string[]) {
     }
     await withPariwarScope(app.pool, own, (_db, client) => poolDomain.finalizeCycleIfComplete(client, { pariwarId, cycleId, poolCount: count }));
     const { alertId } = await runCycleOpenAlert({ pool: app.pool }, { requestId: 'e2e', pariwarId: own, actorId: null, traceId: 'e2e', payload: { cycleId: cycle } });
+    if (openedDaysAgo !== undefined) {
+      await app.pool.query(
+        `INSERT INTO events_log (event_id, stream_id, event_type, payload, event_version, pariwar_id, occurred_at)
+         SELECT gen_random_uuid(), stream_id, event_type, payload, 900, pariwar_id, now() - make_interval(days => $2) FROM events_log WHERE stream_id = $1 AND event_type = 'alert.live'`,
+        [alertId, openedDaysAgo],
+      );
+    }
     return Promise.all(
       worlds.map(async (w) => {
         const { rows } = await app.pool.query<{ pool_id: string }>('SELECT pool_id FROM pools WHERE cycle_id = $1 AND claim_case_id = $2', [cycle, w.claimCaseId]);
@@ -132,7 +151,7 @@ export function createJourney(app: TestApp, logs: string[]) {
   /** The payments of a statement, on the last days in India — the database's days. ⚠ A member's is dated TODAY: the drive opened today. */
   async function payments(rows: readonly (readonly [daysAgo: number, text: string, amount: number])[]): Promise<Payment[]> {
     const { rows: days } = await app.pool.query<{ d: string }>(
-      `SELECT to_char((now() AT TIME ZONE 'Asia/Kolkata')::date - n, 'YYYY-MM-DD') AS d FROM generate_series(0, 9) AS n ORDER BY n`,
+      `SELECT to_char((now() AT TIME ZONE 'Asia/Kolkata')::date - n, 'YYYY-MM-DD') AS d FROM generate_series(0, 40) AS n ORDER BY n`,
     );
     return rows.map(([ago, text, amount]) => ({ date: days[ago]!.d, text, amount }));
   }
@@ -148,9 +167,11 @@ export function createJourney(app: TestApp, logs: string[]) {
       ...(password === undefined ? [] : [{ kind: 'field' as const, name: 'password', value: password }]),
       { kind: 'file', name: 'file', filename: 'statement', contentType: 'application/octet-stream', bytes: Buffer.from(bytes) },
     ]);
-  async function family(d: Drive, bytes: Uint8Array, password?: string, bankName?: string): Promise<Answer> {
+  /** `account`: the one the family picked, by its place on the claim (Story 7.18); `bankName`: what an app from before sends. */
+  async function family(d: Drive, bytes: Uint8Array, password?: string, bankName?: string, account?: number): Promise<Answer> {
     const { body, ct } = parts(bytes, password);
-    const res = await memberInject(app, 'POST', `/api/v1/member/reconciliation/statements${bankName === undefined ? '' : `?bank_name=${encodeURIComponent(bankName)}`}`, { payload: body, token: d.token, headers: { 'content-type': ct } });
+    const query = new URLSearchParams({ ...(bankName === undefined ? {} : { bank_name: bankName }), ...(account === undefined ? {} : { account_rank: String(account) }) }).toString();
+    const res = await memberInject(app, 'POST', `/api/v1/member/reconciliation/statements${query === '' ? '' : `?${query}`}`, { payload: body, token: d.token, headers: { 'content-type': ct } });
     return answerOf(res.status, res.body);
   }
   const rowsOf = async <T extends object>(sql: string, ...values: unknown[]): Promise<T[]> => (await app.pool.query<T>(sql, values)).rows;

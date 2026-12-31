@@ -95,7 +95,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — from a file the system cannot read
     expect(opened.url).toContain('attachment=statement-');
     expect(said(await asha.send(id, { lines: listOf(list, today) }))).toBe('200 accepted');
     expect((await j.eventsOf(d.poolId, 'reconciliation.statement-transcribed'))[0]).toMatchObject({ checkedBy: 'system', lineCount: 2, coversClose: true });
-    expect([await missing(asha, d), await why(d)]).toEqual(['unread', 'no_statement']); // saved, and the matcher has not run
+    expect([await missing(asha, d), await why(d)]).toEqual(['unread', 'unread_statement']); // saved, and the matcher has not run
 
     j.store.clear(); // the matcher never asks storage for that file
     expect(await j.match(d)).toMatchObject({ confirmed: 1, statementsRead: 1 });
@@ -120,7 +120,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — from a file the system cannot read
     try {
       const admin = await officeWorker(app, webauthn, d.pariwarId, 'pariwar_admin', 'Trustee One');
       expect(await caseOf(admin, d, 1)).toMatchObject({
-        mismatch_reason: 'no_statement_entry', unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, banks_read_since_close: [BANK],
+        mismatch_reason: 'no_statement_entry', unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, statement_accounts: [], // the claim has one account
         hand_read_statements: [{ bank_code: BANK, covers_from: list[0]!.date, covers_to: today, starts_late: false }],
       });
       const rejected = await admin.reject(caseKey(d, 1));

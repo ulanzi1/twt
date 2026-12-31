@@ -88,7 +88,7 @@ export const SendStatementListRequest = z
     /** Made by the client: the same list sent again after a lost answer is told by it. */
     transcription_id: z.string().uuid(),
     lines: z.array(StatementListLine).max(STATEMENT_LIST_MAX_LINES),
-    /** `null`: the file's own first and last line. */
+    /** `null`: the days the file itself shows, by its printed period or its first and last line (Story 7.18). */
     covers: StatementDays.nullable(),
     /** The person says that the file holds no deposit in the drive's days. With no lines, and only then. */
     no_deposits: z.boolean(),
@@ -116,8 +116,11 @@ export const SendStatementListResponse = z.discriminatedUnion('outcome', [
     })
     .strict(),
   z.object({ outcome: z.literal('doubts'), doubts: z.array(Doubt) }).strict(),
-  /** Nothing saved. The file, added after the close, ends before the last day to pay: enter the days it prints, or send it again as it is (`2026-12-28-694`). */
-  z.object({ outcome: z.literal('stops_early'), last_line: Day, last_day: Day }).strict(),
+  /**
+   * Nothing saved. The file, added after the close, ends before the last day to pay: enter the days it prints, or send it again as it is (`2026-12-28-694`).
+   * `last_line`: the last day the file covers. `printed`: the bank prints that; else it is the date of its last line (Story 7.18, AC7).
+   */
+  z.object({ outcome: z.literal('stops_early'), last_line: Day, last_day: Day, printed: z.boolean() }).strict(),
   /** Nothing saved: the check ran out of time, so nothing is known about the list. Send it again later, or on to a second person (Story 7.27). */
   z.object({ outcome: z.literal('not_finished') }).strict(),
 ]);

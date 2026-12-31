@@ -26,6 +26,7 @@
 //   · an entered UTR with ⛔ statement line — DERIVED here as a `mismatch` case, reason `no_statement_entry`. ⛔ No event is written and
 //     the member is told nothing until a trustee acts. ⛔ Only once a statement uploaded AFTER the close has been read: before that,
 //     nobody is invited to reject members whose payments were never checked, and the `takeover` row says what is missing instead.
+//     ⭐ And only once EVERY account of the family is covered for EVERY day of the drive (Story 7.18; `2026-12-31-745`): a donor may pay into either.
 //     ⛔ Nor while ANY readable statement of that pool is still unread (`-652`, second dated line);
 //   · a REVERSED payment, as soon as it is reversed (in a live cycle too), until a trustee confirms or rejects it — on a drive already
 //     marked Verified as well, in a cycle already `settled` as well. The drive stays Verified (DL12).
@@ -50,7 +51,7 @@ import { and, eq, inArray, or, sql } from 'drizzle-orm';
 
 import { reconciliationTailDeadline, type HolidayWindow } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
-import type { AlertId, CycleFreezeCommitId, PariwarId, PoolId } from '../ids/index.js';
+import type { AlertId, ClaimId, CycleFreezeCommitId, PariwarId, PoolId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import { alerts } from '../schema/alerts.js';
 import { eventsLog } from '../schema/events_log.js';
@@ -73,10 +74,11 @@ import { DEFAULT_STAFF_TAKEOVER_THRESHOLD_DAYS, computeStaffTakeover } from '../
 import { POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE } from '../nominee-console/read.js';
 import { listEntriesForPools } from './entries.js';
 import { NO_BANK_RECORDED, differentBanks, isSameBankOnEvents, listFamilyBanks, type FamilyBank } from './family-banks-read.js';
-import { resolveAlertLiveWindow } from './matcher-reads.js';
+import { alertLiveWindowOf, type AlertWindowEvent } from './matcher-reads.js';
 import {
   STATEMENT_EVENT_COLUMNS,
   STATEMENT_EVENT_TYPES,
+  accountOf,
   foldPaymentStates,
   foldStatementFacts,
   isClosedUnread,
@@ -84,11 +86,12 @@ import {
   isTranscriptionRequestOpen,
   listStatementsWithSavedRows,
   missingStatementOf,
+  openPayments,
   paymentKey,
-  poolsWithLateStatementRead,
-  poolsWithUnreadStatement,
+  readDriveCoverage,
   statementStatus,
   statementsWithFailedDays,
+  type DriveCoverage,
   type MissingStatement,
   type PaymentEvent,
   type PaymentState,
@@ -135,14 +138,14 @@ export const STATEMENT_WITHDRAWN_REASON = 'statement_withdrawn';
 function isNoStatementEntry(input: {
   readonly state: PaymentState | undefined;
   readonly checkingEndedAt: Date | null;
-  /** A statement from after the close has been read, and ⛔ readable one is still unread. */
-  readonly statementsChecked: boolean;
+  /** {@link DriveCoverage.mayBeListed}: every account of the family was looked at for every day, and ⛔ readable statement is still unread. */
+  readonly mayBeListed: boolean;
   readonly now: Date;
 }): input is typeof input & { checkingEndedAt: Date } {
   return (
     input.checkingEndedAt !== null &&
     input.now.getTime() >= input.checkingEndedAt.getTime() &&
-    input.statementsChecked &&
+    input.mayBeListed &&
     !isPaymentResolved(input.state) &&
     input.state?.resolution !== 'reversed' && // listed as a reversed payment instead
     input.state?.resolution !== 'statement_withdrawn' // listed as a confirmed payment that lost its statement (Story 7.16)
@@ -150,21 +153,22 @@ function isNoStatementEntry(input: {
 }
 
 /**
- * When the pool's `takeover` row was raised, or `null` for no row (Story 7.12, AC6). On a CLOSED cycle a statement uploaded after the
- * close — by anyone, staff included — and read clears it, once ⛔ readable statement is left unread. Without that, the row is raised by
+ * When the pool's `takeover` row was raised, or `null` for no row (Story 7.12, AC6). On a CLOSED cycle statements — added by anyone, staff included — that
+ * show what the drive needs clear it ({@link DriveCoverage.hasWhatItNeeds}, Story 7.18). Without that, the row is raised by
  * the nominee-disengaged clock as before, and
  * in any case once the checking period is over: that missing statement is what keeps the drive from being marked checked.
  */
 function takeoverRaisedAt(input: {
   readonly closed: boolean;
   readonly checkingEndedAt: Date | null;
-  readonly statementsChecked: boolean;
+  /** {@link DriveCoverage.hasWhatItNeeds}. ⛔ Not `mayBeListed`: with everybody confirmed one account's statement is enough. */
+  readonly hasWhatItNeeds: boolean;
   readonly poolOpenAt: Date | undefined;
   readonly lastNomineeEngagedAt: Date | null;
   readonly thresholdDays: number;
   readonly now: Date;
 }): Date | null {
-  if (input.closed && input.statementsChecked) return null;
+  if (input.closed && input.hasWhatItNeeds) return null;
   if (input.poolOpenAt !== undefined) {
     const verdict = computeStaffTakeover({
       lastEngagedAt: input.lastNomineeEngagedAt,
@@ -256,6 +260,8 @@ interface CycleInfo {
   closeInstant?: Date;
   /** The pool-open instant (earliest `pool.opened_for_contributions` across the cycle's pools). */
   poolOpenAt?: Date;
+  /** Its `alert.live` and `alert.closed` events: the drive's first and last day. */
+  readonly window: AlertWindowEvent[];
 }
 
 /**
@@ -347,14 +353,14 @@ export async function listOpenReconciliationCases(
   const cycleByAlert = new Map<string, CycleInfo>();
   const cycleIdToAlert = new Map<string, AlertId>();
   for (const a of scannedAlertRows) {
-    cycleByAlert.set(a.alertId, { cycleId: a.cycleId, alertId: a.alertId, currentState: a.currentState });
+    cycleByAlert.set(a.alertId, { cycleId: a.cycleId, alertId: a.alertId, currentState: a.currentState, window: [] });
     cycleIdToAlert.set(a.cycleId, a.alertId);
   }
 
   // (2) The pools of those cycles → poolId ↦ alertId (the two-stream join key).
   const cycleIds = [...cycleIdToAlert.keys()] as CycleFreezeCommitId[];
   const poolRows = await db
-    .select({ poolId: pools.poolId, cycleId: pools.cycleId, currentState: pools.currentState })
+    .select({ poolId: pools.poolId, cycleId: pools.cycleId, claimCaseId: pools.claimCaseId, currentState: pools.currentState })
     .from(pools)
     .where(and(eq(pools.pariwarId, pariwarId), inArray(pools.cycleId, cycleIds)));
   const poolToAlert = new Map<string, AlertId>();
@@ -394,6 +400,7 @@ export async function listOpenReconciliationCases(
       depositedAmountPaise: sql<number | null>`(${eventsLog.payload} ->> 'depositedAmountPaise')::int`,
       expectedAmountPaise: sql<number | null>`(${eventsLog.payload} ->> 'expectedAmountPaise')::int`,
       mismatchLineId: sql<string | null>`${eventsLog.payload} ->> 'bankStatementEntryId'`,
+      closeAt: sql<string | null>`${eventsLog.payload} ->> 'close_at'`,
       ...CONFIRMATION_LINE_COLUMNS,
     })
     .from(eventsLog)
@@ -412,6 +419,7 @@ export async function listOpenReconciliationCases(
             'reconciliation.confirmation-reversed',
             POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE,
             ...STATEMENT_EVENT_TYPES,
+            'alert.live',
             'alert.closed',
           ]),
           and(eq(eventsLog.eventType, CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE), inArray(eventsLog.streamId, closedAlertIds)),
@@ -422,7 +430,6 @@ export async function listOpenReconciliationCases(
   // (4) Fold the scan into per-(pool,member) member cases + per-pool cases + resolution/clock indexes.
   const attested = new Map<string, { poolId: string; memberId: string }>(); // closed cycles only — see the scan
   const statements = foldStatementFacts(eventRows);
-  const { uploads, read } = statements;
   const paymentStates = foldPaymentStates(
     eventRows,
     await findConfirmationsWithoutStatement(db, { pariwarId, withdrawn: statements.withdrawals, events: eventRows }),
@@ -532,8 +539,13 @@ export async function listOpenReconciliationCases(
         if (cyc && (cyc.poolOpenAt === undefined || r.occurredAt < cyc.poolOpenAt)) cyc.poolOpenAt = r.occurredAt;
         break;
       }
+      case 'alert.live': {
+        cycleByAlert.get(r.streamId)?.window.push(r);
+        break;
+      }
       case 'alert.closed': {
         const cyc = cycleByAlert.get(r.streamId);
+        cyc?.window.push(r);
         if (cyc && (cyc.closeInstant === undefined || r.occurredAt > cyc.closeInstant)) cyc.closeInstant = r.occurredAt;
         break;
       }
@@ -564,15 +576,20 @@ export async function listOpenReconciliationCases(
     if (alertId === undefined || cycleByAlert.get(alertId)?.closeInstant === undefined) return null;
     return deadlineByAlert.get(alertId) ?? null;
   };
-  // DL4 (c), per pool: a statement uploaded at or after ITS cycle's close has been read, and ⛔ readable one is left.
-  const lateStatementRead = new Set<string>();
-  for (const cyc of cycleByAlert.values()) {
-    if (cyc.closeInstant === undefined) continue;
-    const ofCycle = uploads.filter((u) => poolToAlert.get(u.poolId) === cyc.alertId);
-    for (const poolId of poolsWithLateStatementRead(ofCycle, read, cyc.closeInstant)) lateStatementRead.add(poolId);
-  }
-  const unreadStatement = poolsWithUnreadStatement(uploads, read);
-  const statementsChecked = (poolId: string): boolean => lateStatementRead.has(poolId) && !unreadStatement.has(poolId);
+  // What each closed drive's statements prove (Story 7.18). One accounts query and one for the shared payments, ⛔ none per cycle.
+  const closedPools = poolRows.flatMap((p) => {
+    const alertId = settledPools.has(p.poolId) ? undefined : poolToAlert.get(p.poolId);
+    const cyc = alertId === undefined ? undefined : cycleByAlert.get(alertId);
+    return cyc?.closeInstant === undefined ? [] : [{ ...p, closedAt: cyc.closeInstant, days: alertLiveWindowOf(cyc.window) }];
+  });
+  const banks = await listFamilyBanks(db, { pariwarId, claimCaseIds: closedPools.map((p) => p.claimCaseId) });
+  const coverageOf = await readDriveCoverage(db, {
+    pariwarId,
+    facts: statements,
+    drives: closedPools.map((p) => ({ poolId: p.poolId, closedAt: p.closedAt, days: p.days, accounts: banks.get(p.claimCaseId) ?? [] })),
+    unconfirmed: openPayments(attested.values(), paymentStates).unconfirmed,
+  });
+  const mayBeListed = (poolId: string): boolean => coverageOf.get(poolId)?.mayBeListed === true;
   const savedRows = await listStatementsWithSavedRows(db, { pariwarId, poolIds, statementEventIds: statementsWithFailedDays(statements) });
 
   // (6) Emit rows. A member case whose payment is not resolved is OPEN.
@@ -626,7 +643,7 @@ export async function listOpenReconciliationCases(
       acc.mismatchAt === null &&
       acc.mismatchReason === null &&
       attested.has(key) &&
-      isNoStatementEntry({ state, checkingEndedAt: checkingEndedAtOf(acc.poolId), statementsChecked: statementsChecked(acc.poolId), now });
+      isNoStatementEntry({ state, checkingEndedAt: checkingEndedAtOf(acc.poolId), mayBeListed: mayBeListed(acc.poolId), now });
     rows.push({
       caseKey: buildCaseKey(caseType, acc.poolId, acc.memberId),
       caseType,
@@ -647,7 +664,7 @@ export async function listOpenReconciliationCases(
     const verdict = {
       state: paymentStates.get(key),
       checkingEndedAt: checkingEndedAtOf(poolId),
-      statementsChecked: statementsChecked(poolId),
+      mayBeListed: mayBeListed(poolId),
       now,
     };
     if (!isNoStatementEntry(verdict)) continue;
@@ -693,7 +710,7 @@ export async function listOpenReconciliationCases(
     const raisedAt = takeoverRaisedAt({
       closed: cyc?.closeInstant !== undefined,
       checkingEndedAt: checkingEndedAtOf(poolId),
-      statementsChecked: statementsChecked(poolId),
+      hasWhatItNeeds: coverageOf.get(poolId)?.hasWhatItNeeds === true,
       poolOpenAt: cyc?.poolOpenAt,
       lastNomineeEngagedAt: lastNomineeEngagedAt.get(poolId) ?? null,
       thresholdDays: takeoverThresholdDays,
@@ -701,7 +718,7 @@ export async function listOpenReconciliationCases(
     });
     if (raisedAt === null) continue;
     rows.push({
-      missingStatement: missingStatementOf({ poolId, facts: statements, savedRows, closedAt: cyc?.closeInstant ?? null }),
+      missingStatement: missingStatementOf({ poolId, facts: statements, savedRows, coverage: coverageOf.get(poolId) ?? null }),
       caseKey: buildCaseKey('takeover', poolId, null),
       caseType: 'takeover',
       poolId: poolId as PoolId,
@@ -830,17 +847,24 @@ export interface ReconciliationCaseDetail {
   readonly missingStatement: MissingStatement | null;
   /** Story 7.14 (AC7) — the drive's files whose deposits nobody could check. */
   readonly uncheckedStatements: UncheckedStatements;
+  /** The claim the drive collects for: for the accounts' labels, which the boundary makes. */
+  readonly claimCaseId: ClaimId;
   /** Story 7.14 (AC7, DL8) — one entry per account of the family. ⛔ Number, holder or IFSC. */
   readonly familyBanks: readonly FamilyBank[];
-  /** Story 7.14 (AC7, DL8) — the bank codes whose statements have been read since the close; `null` while the drive is open. */
-  readonly banksReadSinceClose: readonly string[] | null;
+  /**
+   * Story 7.18 (AC6) — on an undecided member's case of a CLOSED drive, else `null`: what its statements prove, account by account. A fact for the trustee; it blocks nothing.
+   * ⭐ Such a case means that a payment is not confirmed, so both accounts are needed.
+   */
+  readonly statementCoverage: DriveCoverage | null;
+  /** The drive's last day to pay, where it is known. */
+  readonly lastDay: string | null;
   /** Story 7.17 (AC8) — on an open member's case of a closed drive: each statement from after the close that was read from a list staff added. */
   readonly handReadStatements: readonly HandReadStatement[];
   /** Story 7.16 (AC9) — on a member's case that waits for a person: the statements withdrawn from this drive, oldest first. A fact, ⛔ a warning. */
   readonly withdrawnStatements: readonly { readonly at: Date; readonly reasonCode: string }[];
   /**
-   * Story 7.16 (AC9) — the list's own answer to "has the drive's statement from after the close been read, and is none left unread?"; `null` while the drive is
-   * open. ⛔ Not "what was read SINCE the withdrawal": staff may add the right file first and withdraw the wrong one after.
+   * Story 7.16 (AC9) — the list's own answer to "were the statements looked at?": every account for every day, and none left unread
+   * ({@link DriveCoverage.mayBeListed}, Story 7.18); `null` while the drive is open. ⛔ Not "what was read SINCE the withdrawal": staff may add the right file first and withdraw the wrong one after.
    */
   readonly statementsChecked: boolean | null;
   /** Story 7.16 (code review) — on a payment that lost its statement: its bank line has no number to search for, so ⛔ no case may say "it is not in the statement". */
@@ -851,6 +875,8 @@ export interface ReconciliationCaseDetail {
 export interface HandReadStatement {
   /** `null`: the claim names no bank. */
   readonly bankCode: string | null;
+  /** Which of the family's accounts it is from (Story 7.18); `null`: nobody knows. */
+  readonly accountRank: number | null;
   readonly coversFrom: string;
   readonly coversTo: string;
   /** It starts after the drive's first day: it does not show the payments before. */
@@ -864,7 +890,8 @@ export interface UncheckedStatements {
   /** Opened, and no payments could be read from it. ⛔ One since read with rows. */
   readonly empty: number;
   /**
-   * Waiting for staff to read it by hand: a LATER statement OF THE SAME BANK that has been read answers it (`2026-12-26-667`), and so does its own list
+   * Waiting for staff to read it by hand: a LATER statement OF THE SAME BANK that has been read answers it (`2026-12-26-667`), of the same ACCOUNT where both name
+   * one (Story 7.18), and so does its own list
    * or a reviewer who closed it (Story 7.17).
    */
   readonly awaitingTranscription: number;
@@ -937,6 +964,7 @@ export async function getReconciliationCaseDetail(
       // fallback below can match UNAMBIGUOUSLY even when two statement entries share a UTR (a re-uploaded
       // statement). Present on every mismatch event (schema: nullable, not optional).
       bankStatementEntryId: sql<string | null>`${eventsLog.payload} ->> 'bankStatementEntryId'`,
+      closeAt: sql<string | null>`${eventsLog.payload} ->> 'close_at'`,
       ...CONFIRMATION_LINE_COLUMNS,
     })
     .from(eventsLog)
@@ -954,6 +982,7 @@ export async function getReconciliationCaseDetail(
           CONFIRMED_EVENT_TYPE,
           RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
           'reconciliation.confirmation-reversed',
+          'alert.live',
           'alert.closed',
         ]),
       ),
@@ -976,6 +1005,7 @@ export async function getReconciliationCaseDetail(
   const paymentEvents: (PaymentEvent & ConfirmationLineEvent)[] = [];
   const statements = foldStatementFacts(rows);
   const { uploads, read } = statements;
+  const days = alertLiveWindowOf(rows);
   const transcriptionRequests: (TranscriptionRequest & { bankCode: string | null; raisedAt: Date })[] = [];
   const bankOf = new Map<string, string>(); // statement → the bank it was uploaded for
   let mismatchAt: Date | null = null; // of the newest mismatch that counts
@@ -1106,18 +1136,26 @@ export async function getReconciliationCaseDetail(
       ? reconciliationTailDeadline(closeInstant, windows).tailDeadlineAt
       : null;
 
+  // Story 7.18 — what the drive's statements prove, by the list's own function. EVERYBODY's payments in this pool, ⛔ this member's alone; nothing of them leaves.
+  const familyBanks = (await listFamilyBanks(db, { pariwarId, claimCaseIds: [poolCtx.claimCaseId] })).get(poolCtx.claimCaseId) ?? [];
+  let coverage: DriveCoverage | null = null;
+  if (closeInstant !== undefined) {
+    const inPool = rows.flatMap((r) => (r.pPoolId === poolId ? [{ ...r, poolId: r.pPoolId, memberId: r.pMemberId }] : []));
+    const states = foldPaymentStates(inPool, await findConfirmationsWithoutStatement(db, { pariwarId, withdrawn: statements.withdrawals, events: inPool }));
+    const entered = inPool.flatMap((r) => (r.eventType === CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE && r.memberId ? [{ poolId, memberId: r.memberId }] : []));
+    const drives = [{ poolId, closedAt: closeInstant, days, accounts: familyBanks }];
+    coverage = (await readDriveCoverage(db, { pariwarId, facts: statements, drives, unconfirmed: openPayments(entered, states).unconfirmed })).get(poolId) ?? null;
+  }
+  const mayBeListed = coverage?.mayBeListed === true;
+
   // Story 7.12 (AC6) — a case with no mismatch event of its own answers with the LIST's reason and `raisedAt`, ⛔ null.
-  const statementsChecked =
-    closeInstant !== undefined &&
-    poolsWithLateStatementRead(uploads, read, closeInstant).has(poolId) &&
-    !poolsWithUnreadStatement(uploads, read).has(poolId);
   if (lostStatement) {
     mismatchReason = STATEMENT_WITHDRAWN_REASON;
     raisedAt = payment.statementWithdrawnAt;
   } else if (payment?.resolution === 'reversed') {
     raisedAt = latest(raisedAt, payment.lastReversedAt);
   } else if (memberId !== null && raisedAt === null && attestationAt !== null) {
-    const verdict = { state: payment, checkingEndedAt: deadlineAt, statementsChecked, now };
+    const verdict = { state: payment, checkingEndedAt: deadlineAt, mayBeListed, now };
     if (isNoStatementEntry(verdict)) {
       mismatchReason = NO_STATEMENT_ENTRY;
       raisedAt = verdict.checkingEndedAt;
@@ -1128,7 +1166,7 @@ export async function getReconciliationCaseDetail(
       takeoverRaisedAt({
         closed: closeInstant !== undefined,
         checkingEndedAt: deadlineAt,
-        statementsChecked,
+        hasWhatItNeeds: coverage?.hasWhatItNeeds === true,
         poolOpenAt,
         lastNomineeEngagedAt,
         thresholdDays: takeoverThresholdDays,
@@ -1145,7 +1183,7 @@ export async function getReconciliationCaseDetail(
     mismatchReason === null &&
     screenshotAt !== null &&
     attestationAt !== null &&
-    isNoStatementEntry({ state: payment, checkingEndedAt: deadlineAt, statementsChecked, now })
+    isNoStatementEntry({ state: payment, checkingEndedAt: deadlineAt, mayBeListed, now })
   ) {
     mismatchReason = NO_STATEMENT_ENTRY;
   }
@@ -1156,43 +1194,38 @@ export async function getReconciliationCaseDetail(
     pariwarId, poolIds: [poolId as PoolId], statementEventIds: uploads.map((u) => u.statementEventId),
   });
   const statusOf = (u: (typeof uploads)[number]) => statementStatus(u, statements, savedRows);
-  const familyBanks = (await listFamilyBanks(db, { pariwarId, claimCaseIds: [poolCtx.claimCaseId] })).get(poolCtx.claimCaseId) ?? [];
   // A request whose bank is no longer on the claim (its name was corrected since): no statement can carry that name again. ⛔ Only where the claim
   // has ONE bank: with two, nothing says which of them the old name was, and the other account's statement says nothing about that file.
   const banksNow = differentBanks(familyBanks);
   const isGone = (bankCode: string): boolean => banksNow.length === 1 && !isSameBankOnEvents(banksNow[0]!, bankCode);
+  // Two accounts at one bank: only the account says whether a later statement holds what that file held (Story 7.18, AC5). The request's account is its upload's.
+  const rankOf = new Map(uploads.map((u) => [u.statementEventId, u.accountRank]));
+  const rankOfFile = new Map(uploads.map((u) => [u.objectKey, u.accountRank]));
+  const mayAnswer = (id: string, q: (typeof transcriptionRequests)[number]): boolean => {
+    const [asked, answers] = [q.objectKey === null ? null : (rankOfFile.get(q.objectKey) ?? null), rankOf.get(id) ?? null];
+    if (asked !== null && answers !== null) return asked === answers;
+    return q.bankCode === null || isGone(q.bankCode) || isSameBankOnEvents(bankOf.get(id) ?? '', q.bankCode);
+  };
   const uncheckedStatements: UncheckedStatements = {
     setAside: uploads.filter((u) => statusOf(u) === 'set_aside' || (statusOf(u) === 'closed_by_staff' && isClosedUnread(u.statementEventId, statements))).length,
     empty: uploads.filter((u) => statusOf(u) === 'empty').length,
     // A request that names no bank has none to match: any later statement that has been read answers it.
-    awaitingTranscription: transcriptionRequests.filter((q) =>
-      isTranscriptionRequestOpen(q, statements, (id) => q.bankCode === null || isGone(q.bankCode) || isSameBankOnEvents(bankOf.get(id) ?? '', q.bankCode)),
-    ).length,
+    awaitingTranscription: transcriptionRequests.filter((q) => isTranscriptionRequestOpen(q, statements, (id) => mayAnswer(id, q))).length,
     // ⭐ A list with no deposits saves no lines, and is not unread for that.
     notYetRead: uploads.filter(
       (u) => !savedRows.has(u.statementEventId) && !statements.transcribed.has(u.statementEventId) && (statusOf(u) === 'failed' || statusOf(u) === 'waiting'),
     ).length,
   };
-  const banksReadSinceClose =
-    closeInstant === undefined
-      ? null
-      : [
-          ...new Set(
-            uploads
-              .filter((u) => u.uploadedAt.getTime() >= closeInstant.getTime() && statusOf(u) === 'read' && !read.stopsBeforeClose.has(u.statementEventId))
-              .flatMap((u) => bankOf.get(u.statementEventId) ?? []),
-          ),
-        ].sort();
   const closedAt = closeInstant;
   const handRead =
     !isUndecided || closedAt === undefined || alertId === null
       ? []
       : uploads.filter((u) => u.uploadedAt.getTime() >= closedAt.getTime() && statements.transcribed.has(u.statementEventId) && !read.withdrawn.has(u.statementEventId));
-  const firstDay = handRead.length === 0 || alertId === null ? undefined : (await resolveAlertLiveWindow(db, { pariwarId, alertId })).startInclusive;
+  const firstDay = days.startInclusive;
   const handReadStatements = handRead.map((u): HandReadStatement => {
     const { coversFrom, coversTo } = statements.transcribed.get(u.statementEventId)!;
     const bank = bankOf.get(u.statementEventId) ?? NO_BANK_RECORDED;
-    return { bankCode: bank === NO_BANK_RECORDED ? null : bank, coversFrom, coversTo, startsLate: firstDay !== undefined && coversFrom > firstDay };
+    return { bankCode: bank === NO_BANK_RECORDED ? null : bank, accountRank: accountOf(u, familyBanks) ?? null, coversFrom, coversTo, startsLate: firstDay !== undefined && coversFrom > firstDay };
   });
   const attestation =
     memberId === null
@@ -1230,15 +1263,17 @@ export async function getReconciliationCaseDetail(
     notes: notes.sort((a, b) => a.at.getTime() - b.at.getTime()),
     confirmedEventId: payment?.liveConfirmedEventId ?? null,
     amountMismatch,
-    missingStatement: missingStatementOf({ poolId, facts: statements, savedRows, closedAt: closeInstant ?? null }),
+    missingStatement: missingStatementOf({ poolId, facts: statements, savedRows, coverage }),
     uncheckedStatements,
+    claimCaseId: poolCtx.claimCaseId,
     familyBanks,
-    banksReadSinceClose,
+    statementCoverage: isUndecided ? coverage : null,
+    lastDay: days.endInclusive ?? null,
     handReadStatements,
     withdrawnStatements: isUndecided
       ? [...statements.withdrawals.values()].map(({ at, reasonCode }) => ({ at, reasonCode })).sort((a, b) => a.at.getTime() - b.at.getTime())
       : [],
-    statementsChecked: closeInstant === undefined ? null : statementsChecked,
+    statementsChecked: closeInstant === undefined ? null : mayBeListed,
     paymentUnsearchable: lostStatement && payment.paymentUnsearchable,
   };
 }

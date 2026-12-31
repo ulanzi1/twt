@@ -14,6 +14,7 @@ import {
   STATEMENT_WITHDRAW_REASON_CODES,
   StatementWithdrawRequest,
   StatementWithdrawalCount,
+  ACCOUNT_STATES,
   MISSING_STATEMENTS,
   AcceptTranscriptionRequest,
   CloseTranscriptionRequest,
@@ -101,7 +102,8 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
     const claim_case_id = '11111111-1111-1111-1111-111111111111';
     expect(BankStatementUploadRequest.parse({ bank_name: ' HDFC Bank ', claim_case_id })).toEqual({ bank_name: 'HDFC Bank', claim_case_id });
     expect(BankStatementUploadRequest.parse({ bank_code: 'sbi' })).toEqual({ bank_code: 'sbi' }); // an app from before 7.19
-    for (const bad of [{ bank_name: '' }, { bank_code: 'axis' }, { password: 'x' }]) expect(() => BankStatementUploadRequest.parse(bad)).toThrow();
+    expect(BankStatementUploadRequest.parse({ account_rank: '2' })).toEqual({ account_rank: 2 }); // Story 7.18: as an address carries it
+    for (const bad of [{ bank_name: '' }, { bank_code: 'axis' }, { password: 'x' }, { account_rank: '3' }, { account_rank: '' }, { account_number: '1' }]) expect(() => BankStatementUploadRequest.parse(bad)).toThrow();
   });
 
   it('the upload response is a discriminated union — parsed carries the summary, fallback the ack', () => {
@@ -141,6 +143,7 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
   it('LOCKSTEP: a statement’s statuses are the domain’s, in the same order (Story 7.14)', () => {
     expect(STATEMENT_STATUSES).toEqual(reconciliation.STATEMENT_STATUSES);
     expect(MISSING_STATEMENTS).toEqual(reconciliation.MISSING_STATEMENTS);
+    expect(ACCOUNT_STATES).toEqual(reconciliation.ACCOUNT_STATES); // Story 7.18
   });
 
   it('LOCKSTEP: the reasons for withdrawing a statement are the domain’s, in the same order (Story 7.16); no free text, and a count is a number only', () => {

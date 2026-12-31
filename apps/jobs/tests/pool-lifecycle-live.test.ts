@@ -211,7 +211,7 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     );
     const payload = reconciliation.ReconciliationStatementUploadedPayloadSchema.parse({
       poolId, claimCaseId: cycle.frozenClaims[0]!.claimCaseId, bankCode: 'sbi', objectKey, parsed: true, parserVersion: 'sbi@1',
-      rowsParsed: 1, rowsRejected: 0, uploadedByRole: by,
+      rowsParsed: 1, rowsRejected: 0, uploadedByRole: by, coversFrom: '2000-01-01', coversTo: '2099-12-31', daysPrinted: true, // more than the drive's days (Story 7.18)
     });
     const { rows: saved } = await pool.query<{ id: string }>(
       `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
@@ -406,7 +406,7 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     files.delete(bad.objectKey);
     await matchOn(cycle.cycleId, DAY1);
     await matchOn(cycle.cycleId, DAY2);
-    expect(await settle(cycle.cycleId, drive.alertId)).toBe('no_statement');
+    expect(await settle(cycle.cycleId, drive.alertId)).toBe('unread_statement'); // Story 7.18 (AC3): `no_statement` only where nothing is unread
     expect(await setAside(bad.statementEventId)).toMatchObject({ outcome: 'set_aside' });
     expect(await settle(cycle.cycleId, drive.alertId)).toBe('no_statement');
     expect(await states(cycle.cycleId)).toBe('closed/closed');

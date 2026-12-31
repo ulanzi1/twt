@@ -44,6 +44,7 @@ import { emitAuthAudit } from '../auth/shared/audit.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { decryptMobile, maskMobile } from '../auth/shared/mobile-index.js';
 import { decryptKycField } from '../kyc/kyc-crypto.js';
+import { accountView, staffLabels } from '../reconciliation/account-labels.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { enqueueReconciliationMemberNotify } from './notify.js';
 
@@ -149,7 +150,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
     },
 
     /** GET one case's full review context (AC2) — identity decrypted + screenshot URL minted here. */
-    async getCaseDetail(request: FastifyRequest): Promise<ReconciliationCaseDetail> {
+    async getCaseDetail(request: FastifyRequest, reply: FastifyReply): Promise<ReconciliationCaseDetail> {
       const scopeTx = request.scopeTx;
       const actorId = request.requestContext.actorId;
       if (!scopeTx || !actorId) throw new UnauthorizedError('Authentication required', 'auth.session_required');
@@ -200,6 +201,18 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
         }
       }
 
+      // Story 7.18 (AC6) — the family's two accounts, by the label staff read. ⛔ A number is read only where both are at one bank.
+      const { familyBanks, statementCoverage } = detail;
+      let accounts: ReconciliationCaseDetail['statement_accounts'] = [];
+      let labels: ReadonlyMap<number, string> = new Map();
+      if (statementCoverage !== null && familyBanks.length > 1) {
+        const numbers = await reconciliation.listFamilyAccountNumbers(scopeTx.tx, { pariwarId, claimCaseIds: [detail.claimCaseId], only: 'at_one_bank' });
+        const log = (failed: object): void => request.log.warn({ ...failed, what: 'nominee_bank.account_number' }, 'reconciliation-review: field decrypt failed');
+        labels = await staffLabels(familyBanks, numbers.get(detail.claimCaseId), { pariwarId, encryption: deps.encryption, log });
+        accounts = [...labels].map(([rank, label]) => accountView(rank, label, statementCoverage, detail.lastDay));
+      }
+      void reply.header('cache-control', 'no-store');
+
       audit(request, 'admin_reconciliation.read', { actorId, pariwarId }, {
         kind: 'case',
         case_key: caseKey,
@@ -248,9 +261,9 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
           not_yet_read: detail.uncheckedStatements.notYetRead,
         },
         family_banks: detail.familyBanks.map((b) => ({ bank_name: b.bankName, branch: b.branch })),
-        banks_read_since_close: detail.banksReadSinceClose === null ? null : [...detail.banksReadSinceClose],
+        statement_accounts: accounts,
         // Story 7.17 (AC8) — which days a statement read from a list covers.
-        hand_read_statements: detail.handReadStatements.map((s) => ({ bank_code: s.bankCode, covers_from: s.coversFrom, covers_to: s.coversTo, starts_late: s.startsLate })),
+        hand_read_statements: detail.handReadStatements.map((s) => ({ bank_code: s.bankCode, account_label: s.accountRank === null ? null : (labels.get(s.accountRank) ?? null), covers_from: s.coversFrom, covers_to: s.coversTo, starts_late: s.startsLate })),
         // Story 7.16 (AC9) — which statements were withdrawn from this drive, and whether its statement from after the close has been read.
         withdrawn_statements: detail.withdrawnStatements.map((w) => ({ at: w.at.toISOString(), reason_code: reconciliation.StatementWithdrawReasonCode.parse(w.reasonCode) })),
         statements_checked: detail.statementsChecked,

@@ -26,7 +26,7 @@ import { reconciliationTailDeadline } from '../../../src/cycle-calendar/holiday-
 import { pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import { eventsLog } from '../../../src/schema/events_log.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope, seedAlert, seedPool } from '../_helpers.js';
+import { ALL_DAYS, PARIWAR_A, PARIWAR_B, enterAppScope, seedAlert, seedPool } from '../_helpers.js';
 
 const POOL_OPENED = 'pool.opened_for_contributions';
 
@@ -364,6 +364,7 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
       const put = (streamId: string, eventType: string, payload: Record<string, unknown>, occurredAt: Date) =>
         seedEvent(tx, PARIWAR_A, { streamId, eventType, payload, occurredAt, version: (version += 1) });
       await put(poolId, POOL_OPENED, { poolId }, new Date('2026-07-01T06:00:00.000Z'));
+      await put(alertId, 'alert.live', {}, new Date('2026-07-01T06:00:00.000Z'));
       if (alertState === 'closed') await put(alertId, 'alert.closed', {}, CLOSED_AT);
       return {
         alertId, poolId, put,
@@ -371,7 +372,7 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
           put(alertId, 'contribution.utr-attested', { poolId, memberId, tr: randomUUID(), utr: '100000000001' }, new Date('2026-07-15T06:00:00.000Z')),
         /** Upload a statement and (by default) have the matcher read it. */
         async statement(at: Date, opts: { read?: boolean; by?: 'nominee' | 'staff'; parsed?: boolean; empty?: boolean } = {}) {
-          const payload = { poolId, uploadedByRole: opts.by ?? 'nominee', ...(opts.parsed === undefined ? {} : { parsed: opts.parsed }) };
+          const payload = { poolId, uploadedByRole: opts.by ?? 'nominee', ...(opts.parsed === undefined ? {} : { parsed: opts.parsed }), ...(opts.parsed === false ? {} : ALL_DAYS) };
           const id = await put(poolId, 'reconciliation.statement-uploaded', payload, at);
           const read = { poolId, statementEventId: id, ...(opts.empty ? { empty: true } : {}) };
           if (opts.read ?? true) await put(poolId, 'reconciliation.statement-read', read, at);

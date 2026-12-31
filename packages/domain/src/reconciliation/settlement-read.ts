@@ -5,11 +5,10 @@
 // is an absolute claim, so a pool is ready only when ALL of these hold:
 //   (a) the pool and its alert are `closed`                                   — the caller (`alert/settle.ts`) checks this;
 //   (b) the calendar-aware checking period has passed;
-//   (c) at least one statement uploaded AT OR AFTER the close has been READ by the matcher (with rows), and ⛔ readable statement of the
-//       pool, whenever uploaded, is still unread (`-652`, second dated line) — except one a person has SET ASIDE after it kept failing
-//       (its third dated line, Story 7.14), which holds nothing and ⛔ counts as the late statement either. A statement read from a LIST
-//       that staff added counts only when it reaches the drive's last day (Story 7.17, DL7; `2026-12-27-691`). ⛔ Nor one a reviewer has
-//       WITHDRAWN (Story 7.16): it holds nothing and counts for nothing;
+//   (c) its statements show what the drive needs ({@link accountCoverage}, Story 7.18; `2026-12-31-745`). The family has two accounts, and a donor may pay into
+//       either: BOTH are covered for every day of the drive, or everybody who entered a number is confirmed and one statement from after the close
+//       reaches the last day. And ⛔ readable statement of the pool, whenever uploaded, is still unread (`-652`, second dated line) — except one a person
+//       has SET ASIDE after it kept failing (its third dated line, Story 7.14) or a reviewer has WITHDRAWN (Story 7.16): it holds nothing and counts for nothing;
 //   (d) every member who entered a UTR for the pool has a live confirmation or a standing rejection — and a confirmation whose only statement was
 //       withdrawn is ⛔ resolved until a person has looked at it (Story 7.16, `2026-12-30-729` DL2).
 //
@@ -19,7 +18,8 @@
 //
 // Set-based per cycle: a pool can hold thousands of members, so there is ⛔ no query per member. Transport-free, no member identity.
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import {
   CONFIRMED_EVENT_TYPE,
@@ -29,11 +29,12 @@ import {
   hasLiveConfirmation,
 } from '../contribution/read.js';
 import { CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE } from '../contribution/write.js';
-import { istDateOf } from '../cycle-calendar/holiday-resolver.js';
+import { addCalendarDays, istDateOf } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
 import type { AlertId, PariwarId, PoolId } from '../ids/index.js';
 import { bankStatementEntries } from '../schema/bank_statement_entries.js';
 import { eventsLog } from '../schema/events_log.js';
+import { pools } from '../schema/pools.js';
 import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
@@ -45,11 +46,14 @@ import {
   RECONCILIATION_STATEMENT_WITHDRAWN_EVENT_TYPE,
   RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
 } from './events.js';
+import { isSameBankOnEvents, listFamilyBanks, type FamilyBank } from './family-banks-read.js';
+import { resolveAlertLiveWindow, type AlertLiveWindow } from './matcher-reads.js';
 import {
   CONFIRMATION_LINE_COLUMNS,
   findConfirmationsWithoutStatement,
   type ConfirmationsWithoutStatement,
   type StatementWithdrawal,
+  type StatementWithdrawals,
 } from './withdrawn-lines-read.js';
 
 // ── Is this payment resolved? ─────────────────────────────────────────────────
@@ -173,7 +177,7 @@ export function foldPaymentStates(events: Iterable<PaymentEvent>, withoutStateme
   return out;
 }
 
-// ── Has a statement uploaded after the close been read? ───────────────────────────
+// ── Which statements count? ──────────────────────────────────────────────────
 
 /** One uploaded statement, whoever uploaded it. */
 export interface UploadedStatement {
@@ -190,11 +194,6 @@ export interface ReadStatements {
   readonly empty: ReadonlySet<string>;
   /** Story 7.14 (AC5) — set aside by a person. REQUIRED, so that a reader which forgets it does not compile. */
   readonly setAside: ReadonlySet<string>;
-  /**
-   * Story 7.17 (AC8, DL7) — read from a list, and it stops before the drive's last day: never the statement from after the close, and that is ALL. Its
-   * lines match, it answers its request, and it holds the drive until it is read. REQUIRED, for the same reason.
-   */
-  readonly stopsBeforeClose: ReadonlySet<string>;
   /** Story 7.16 (AC4) — withdrawn by a person: it holds nothing and counts for nothing, read or not. REQUIRED, for the same reason. */
   readonly withdrawn: ReadonlySet<string>;
 }
@@ -218,24 +217,6 @@ function countsAsRead(statementEventId: string, read: ReadStatements): boolean {
 export function poolsWithUnreadStatement(uploads: Iterable<UploadedStatement>, read: ReadStatements): ReadonlySet<string> {
   const out = new Set<string>();
   for (const u of uploads) if (isUnread(u, read)) out.add(u.poolId);
-  return out;
-}
-
-/**
- * The pools for which DL4 (c) holds: a statement uploaded AT OR AFTER the close — by the family or by staff — that the matcher has
- * read. ⛔ An earlier statement says nothing about the payments that came after it, however completely it was read. ⛔ One set aside. ⛔ One read from a
- * list that stops before the last day to pay: it says nothing about the payments after ITS last day (Story 7.17). PURE.
- */
-export function poolsWithLateStatementRead(
-  uploads: Iterable<UploadedStatement>,
-  read: ReadStatements,
-  closedAt: Date,
-): ReadonlySet<string> {
-  const out = new Set<string>();
-  for (const u of uploads) {
-    const late = u.uploadedAt.getTime() >= closedAt.getTime(); // when the FILE arrived, ⛔ when its list did
-    if (late && countsAsRead(u.statementEventId, read) && !read.stopsBeforeClose.has(u.statementEventId)) out.add(u.poolId);
-  }
   return out;
 }
 
@@ -269,11 +250,15 @@ export interface StatementEvent {
   readonly failedAt: string | null;
   /** `payload.objectKey`, on an upload and on a request: it says which request is about which upload. ⛔ Never returned by a reader. */
   readonly objectKey?: string | null;
-  /** On an accepted list (Story 7.17): the days it covers, `'true'` when it reaches the drive's last day, and how many deposits it holds. */
+  /** On an upload: the bank's name, and which of the family's accounts the file is from (`'1'` / `'2'`; Story 7.18). */
+  readonly bankCode?: string | null;
+  readonly accountRank?: string | null;
+  /** The days it covers: on the upload of a file that was read (Story 7.18), and on an accepted list (Story 7.17). */
   readonly coversFrom?: string | null;
   readonly coversTo?: string | null;
-  readonly coversClose?: string | null;
-  readonly coversDrive?: string | null;
+  /** On such an upload: `'true'` when the file prints its days, `'false'` when they are its first and last line. */
+  readonly daysPrinted?: string | null;
+  /** On an accepted list: how many deposits it holds. */
   readonly lineCount?: string | null;
   /** On a set-aside, a closed request or a withdrawal. */
   readonly reasonCode?: string | null;
@@ -297,8 +282,9 @@ export const STATEMENT_EVENT_COLUMNS = {
   objectKey: sql<string | null>`${eventsLog.payload} ->> 'objectKey'`,
   coversFrom: sql<string | null>`${eventsLog.payload} ->> 'coversFrom'`,
   coversTo: sql<string | null>`${eventsLog.payload} ->> 'coversTo'`,
-  coversClose: sql<string | null>`${eventsLog.payload} ->> 'coversClose'`,
-  coversDrive: sql<string | null>`${eventsLog.payload} ->> 'coversDrive'`,
+  daysPrinted: sql<string | null>`${eventsLog.payload} ->> 'daysPrinted'`,
+  bankCode: sql<string | null>`${eventsLog.payload} ->> 'bankCode'`,
+  accountRank: sql<string | null>`${eventsLog.payload} ->> 'accountRank'`,
   lineCount: sql<string | null>`${eventsLog.payload} ->> 'lineCount'`,
   reasonCode: sql<string | null>`${eventsLog.payload} ->> 'reasonCode'`,
   readStatementEventId: sql<string | null>`${eventsLog.payload} ->> 'readStatementEventId'`,
@@ -310,6 +296,19 @@ export interface FoldedStatement extends UploadedStatement {
   readonly version: number;
   /** Which stored file it is. ⛔ Never returned by a reader. */
   readonly objectKey: string | null;
+  readonly bankCode: string | null;
+  /** The account that the person who added it named; `null` on an older event. See {@link accountOf}. */
+  readonly accountRank: number | null;
+  /** `null`: nobody knows (a file that waits for staff, an older event). It then covers nothing. */
+  readonly days: StatementDays | null;
+}
+
+/** The days a statement covers, both ends included (`YYYY-MM-DD`). */
+export interface StatementDays {
+  readonly from: string;
+  readonly to: string;
+  /** Does the FILE print them? `null` for one read from a list: nobody recorded it. */
+  readonly printed: boolean | null;
 }
 
 /** A statement whose list was accepted (Story 7.17). */
@@ -317,8 +316,6 @@ export interface TranscribedStatement {
   readonly coversFrom: string;
   readonly coversTo: string;
   readonly lineCount: number;
-  /** `false`: its days hold none of the drive's (`2026-12-28-694`). It then stops before the close too, and has its own word. */
-  readonly coversDrive: boolean;
 }
 
 /** Every statement of the scanned pools, and what became of each. */
@@ -341,7 +338,7 @@ export interface StatementFacts {
 export function foldStatementFacts(events: Iterable<StatementEvent>): StatementFacts {
   const found: FoldedStatement[] = [];
   const read = {
-    withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), stopsBeforeClose: new Set<string>(), withdrawn: new Set<string>(),
+    withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), withdrawn: new Set<string>(),
   };
   const failures = new Map<string, Date[]>();
   const transcribed = new Map<string, TranscribedStatement>();
@@ -352,6 +349,8 @@ export function foldStatementFacts(events: Iterable<StatementEvent>): StatementF
     if (e.eventType === RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE) {
       found.push({
         statementEventId: e.eventId, poolId: e.streamId, uploadedAt: e.occurredAt, version: e.eventVersion, readable: e.parsed === 'true', objectKey: e.objectKey ?? null,
+        bankCode: e.bankCode ?? null, accountRank: e.accountRank ? Number(e.accountRank) : null,
+        days: e.coversFrom && e.coversTo ? { from: e.coversFrom, to: e.coversTo, printed: e.daysPrinted ? e.daysPrinted === 'true' : null } : null,
       });
       continue;
     }
@@ -366,8 +365,7 @@ export function foldStatementFacts(events: Iterable<StatementEvent>): StatementF
       if (held) held.push(at);
       else failures.set(e.statementEventId, [at]);
     } else if (e.eventType === RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE) {
-      transcribed.set(e.statementEventId, { coversFrom: e.coversFrom ?? '', coversTo: e.coversTo ?? '', lineCount: Number(e.lineCount ?? 0), coversDrive: e.coversDrive !== 'false' });
-      if (e.coversClose !== 'true') read.stopsBeforeClose.add(e.statementEventId);
+      transcribed.set(e.statementEventId, { coversFrom: e.coversFrom ?? '', coversTo: e.coversTo ?? '', lineCount: Number(e.lineCount ?? 0) });
     } else if (e.eventType === RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE) {
       closedByStaff.set(e.statementEventId, e.reasonCode ?? '');
       if (e.readStatementEventId) readInAnother.set(e.statementEventId, e.readStatementEventId);
@@ -377,7 +375,11 @@ export function foldStatementFacts(events: Iterable<StatementEvent>): StatementF
     }
   }
   // Once every event is seen, ⛔ as the upload goes by: the order of `events` does not matter.
-  const uploads = found.map((u) => (transcribed.has(u.statementEventId) ? { ...u, readable: true } : u));
+  const uploads = found.map((u) => {
+    const list = transcribed.get(u.statementEventId);
+    if (list === undefined) return u;
+    return { ...u, readable: true, days: list.coversFrom && list.coversTo ? { from: list.coversFrom, to: list.coversTo, printed: null } : null };
+  });
   uploads.sort((a, b) => (a.poolId < b.poolId ? -1 : a.poolId > b.poolId ? 1 : a.version - b.version));
   for (const at of failures.values()) at.sort((a, b) => a.getTime() - b.getTime());
   return { uploads, read, failures, transcribed, closedByStaff, readInAnother, withdrawals };
@@ -427,16 +429,178 @@ export function statementsWithFailedDays(facts: StatementFacts): string[] {
     .map((u) => u.statementEventId);
 }
 
+// ── What do a drive's statements prove? (Story 7.18, AC3, AC4; `2026-12-31-745` DL1, DL3, DL10) ──────────────────────
+//
+// ⭐ TWO answers, ⛔ never one flag for both:
+//   · `mayBeListed`    — may a member be told "there is no statement entry for your payment"? Only when EVERY account of the family was looked at for every day;
+//   · `hasWhatItNeeds` — may the drive settle? Also when nobody is missing: everybody who entered a number is confirmed.
+
+/** What is true of ONE of the family's accounts, of a closed drive. */
+export const ACCOUNT_STATES = ['covered', 'unread', 'by_hand', 'after_close', 'wrong_days', 'stops_early', 'days_missing', 'same_payments'] as const;
+export type AccountState = (typeof ACCOUNT_STATES)[number];
+
+export interface AccountCoverage {
+  /** `null`: the claim has no account, and all its statements are taken together. */
+  readonly accountRank: number | null;
+  readonly state: AccountState;
+  /** On `stops_early` only: the last day that a statement from after the close covers. */
+  readonly stopsOn: string | null;
+  /** On `days_missing` only: the first days in a row that no statement shows. */
+  readonly gap: { readonly from: string; readonly to: string } | null;
+  /**
+   * Is the family asked for a statement of it, and why (AC8)? `none`: it has none yet; `days`: those it has do not show every day. `null`: it is not asked.
+   * ⭐ The ONE answer: the family's page asks, and staff are told to phone, exactly then.
+   */
+  readonly askedFor: 'none' | 'days' | null;
+  /** Does the file of its newest statement that counts print its days? `null`: there is none, or nobody knows. */
+  readonly newestPrintsDays: boolean | null;
+}
+
+export interface DriveCoverage {
+  /** In account order. */
+  readonly accounts: readonly AccountCoverage[];
+  readonly mayBeListed: boolean;
+  readonly hasWhatItNeeds: boolean;
+  /** Everybody who entered a number is confirmed. */
+  readonly everyoneConfirmed: boolean;
+  /** Two accounts, and somebody who entered a number is not confirmed. */
+  readonly bothNeeded: boolean;
+  /** The days a statement must show, from here to today (DL7). `null`: the drive's first day is not known. */
+  readonly askFrom: string | null;
+  /** What the drive's statements lack, in one word; `null` when it has what it needs. See {@link missingStatementOf}. */
+  readonly missing: Exclude<MissingStatement, 'failed'> | null;
+}
+
+/** What the rule must be told about a closed drive. ⭐ Every field REQUIRED: a reader that forgets one does not compile. */
+export interface ClosedDrive {
+  readonly poolId: string;
+  /** The cycle's `alert.closed` instant. */
+  readonly closedAt: Date;
+  /** Its first and last day. ⛔ An unknown one is covered by nothing. */
+  readonly days: AlertLiveWindow;
+  /** The claim's accounts, from {@link listFamilyBanks}. */
+  readonly accounts: readonly Pick<FamilyBank, 'accountRank' | 'bankName'>[];
+  /** The statements of both accounts show the same payment, from {@link findPoolsWithSamePayments}. */
+  readonly samePayments: boolean;
+  /** Does everybody who entered a number have a live confirmation? ⛔ `rejected` is no confirmation. `true` when nobody entered one. */
+  readonly everyoneConfirmed: boolean;
+}
+
+/** A bank that prints no period then usually shows a line before Day 1 (DL7). */
+const ASK_DAYS_BEFORE = 7;
+
+/** The claim's accounts as the rule counts them: one without a name when it has none. */
+const accountRanks = (accounts: ClosedDrive['accounts']): (number | null)[] => (accounts.length === 0 ? [null] : accounts.map((a) => a.accountRank));
+
 /**
- * What is wrong with a drive's statements, or `null` (Story 7.12 AC6, Story 7.14 AC6, Story 7.17 AC1). The FIRST that holds, in this order.
- *   · `failed`      — one cannot be read, and a person must decide about it. FIRST: nobody would otherwise know to. On an open drive too.
- *   · `unread`      — closed, and a readable one is still waiting its turn.
- *   · `by_hand`     — closed, and one from after the close waits for a list from staff.
- *   · `stops_early` — closed, and one from after the close was read from a list, but none reaches the last day to pay.
- *   · `wrong_days`  — closed, and what was read from after the close holds none of the drive's days (`2026-12-28-694`).
- *   · `after_close` — closed, and none uploaded since the close has been read or is on its way.
+ * Whose statement is it? The account that the person who added it named; on an event that names none, the one account at its bank if there is exactly one.
+ * `undefined`: nobody's, so it counts for none (AC2).
  */
-export const MISSING_STATEMENTS = ['failed', 'unread', 'by_hand', 'stops_early', 'wrong_days', 'after_close'] as const;
+export function accountOf(u: Pick<FoldedStatement, 'accountRank' | 'bankCode'>, accounts: ClosedDrive['accounts']): number | null | undefined {
+  if (accounts.length === 0) return null;
+  if (u.accountRank !== null) return accounts.find((a) => a.accountRank === u.accountRank)?.accountRank;
+  const atItsBank = accounts.filter((a) => u.bankCode !== null && isSameBankOnEvents(u.bankCode, a.bankName));
+  return atItsBank.length === 1 ? atItsBank[0]!.accountRank : undefined;
+}
+
+/**
+ * What the statements of a CLOSED drive prove, per account and for the drive (AC3). An account is `covered` when, of its statements that count as read,
+ * one was added at or after the close and reaches the last day; each day of the drive is shown by at least one; and none of its payments stands in the
+ * other account's statements. A file does not show the evening of the day it was taken, so that day counts only from the close on. PURE.
+ */
+export function accountCoverage(drive: ClosedDrive, facts: StatementFacts): DriveCoverage {
+  const { closedAt, accounts, days: { startInclusive: first, endInclusive: last } } = drive;
+  const all = facts.uploads.filter((u) => u.poolId === drive.poolId);
+  const isLate = (u: FoldedStatement): boolean => u.uploadedAt.getTime() >= closedAt.getTime(); // ⛔ when the FILE arrived, never when its list did
+  const isWaiting = (u: FoldedStatement): boolean => isUnread(u, facts.read) || statementStatus(u, facts, NOTHING_SAVED) === 'needs_transcription';
+  const nobodyAsked = all.some((u) => isLate(u) && isWaiting(u)); // the first file may be the one that is being matched
+  const bothNeeded = accounts.length > 1 && !drive.everyoneConfirmed;
+
+  const reaches = (u: FoldedStatement): boolean => u.days !== null && last !== undefined && u.days.from <= last && u.days.to >= last;
+  const coverageOf = (accountRank: number | null): { readonly account: AccountCoverage; readonly reachesTheEnd: boolean } => {
+    const own = all.filter((u) => accountOf(u, accounts) === accountRank);
+    const counted = own.filter((u) => countsAsRead(u.statementEventId, facts.read));
+    const late = own.filter(isLate);
+    const lateRead = counted.filter(isLate);
+    const reachesTheEnd = lateRead.some(reaches);
+    const gap = first === undefined || last === undefined ? null : firstGap(counted, { first, last }, isLate);
+    const isDriveDay = ({ days }: FoldedStatement): boolean => days !== null && first !== undefined && last !== undefined && days.from <= last && days.to >= first;
+
+    const state = ((): AccountState => {
+      if (reachesTheEnd) {
+        if (own.some((u) => isUnread(u, facts.read))) return 'unread'; // it may fill the gap, and nobody is listed over it
+        if (first === undefined) return 'wrong_days';
+        return gap !== null ? 'days_missing' : drive.samePayments ? 'same_payments' : 'covered';
+      }
+      if (late.some((u) => isUnread(u, facts.read))) return 'unread';
+      if (late.some(isWaiting)) return 'by_hand';
+      if (lateRead.length === 0) return 'after_close';
+      return lateRead.some(isDriveDay) ? 'stops_early' : 'wrong_days';
+    })();
+    const isAsked = bothNeeded && !nobodyAsked && state !== 'covered' && state !== 'same_payments' && state !== 'unread';
+    const account: AccountCoverage = {
+      accountRank,
+      state,
+      stopsOn: state === 'stops_early' ? lateRead.filter(isDriveDay).reduce((to, { days }) => (days!.to > to ? days!.to : to), '') : null,
+      gap: state === 'days_missing' ? gap : null,
+      askedFor: !isAsked ? null : counted.length === 0 ? 'none' : 'days',
+      newestPrintsDays: counted[counted.length - 1]?.days?.printed ?? null, // the uploads stand in the order of the stream
+    };
+    return { account, reachesTheEnd };
+  };
+
+  const found = accountRanks(accounts).map(coverageOf);
+  const isNoneUnread = !all.some((u) => isUnread(u, facts.read));
+  const isEveryAccountCovered = found.every((a) => a.account.state === 'covered');
+  const isEndReached = found.some((a) => a.reachesTheEnd);
+  const mayBeListed = isEveryAccountCovered && isNoneUnread;
+  const hasWhatItNeeds = mayBeListed || (drive.everyoneConfirmed && isEndReached && isNoneUnread);
+  const missing = ((): DriveCoverage['missing'] => {
+    if (hasWhatItNeeds) return null;
+    const states = found.map((a) => a.account.state);
+    // One statement is enough here, so the account that is furthest on says what is missing.
+    if (drive.everyoneConfirmed) return isEndReached ? 'unread' : (FURTHEST_FIRST.find((state) => states.includes(state)) ?? 'after_close');
+    return states.find((state) => state !== 'covered') ?? 'unread'; // every account covered: a statement that names no account waits
+  })();
+  return {
+    accounts: found.map((a) => a.account),
+    mayBeListed, hasWhatItNeeds, everyoneConfirmed: drive.everyoneConfirmed, bothNeeded,
+    askFrom: first === undefined ? null : addCalendarDays(first, -ASK_DAYS_BEFORE),
+    missing,
+  };
+}
+const NOTHING_SAVED: ReadonlySet<string> = new Set();
+const FURTHEST_FIRST = ['unread', 'by_hand', 'stops_early', 'wrong_days'] as const;
+
+/** The first days in a row, from `first` to `last`, that none of these statements shows. */
+function firstGap(
+  statements: readonly FoldedStatement[],
+  { first, last }: { readonly first: string; readonly last: string },
+  isLate: (u: FoldedStatement) => boolean,
+): { readonly from: string; readonly to: string } | null {
+  const shown = statements.flatMap((u) => (u.days === null ? [] : [{ from: u.days.from, to: u.days.to, before: isLate(u) ? null : istDateOf(u.uploadedAt) }]));
+  const isShown = (day: string): boolean => shown.some((s) => s.from <= day && day <= s.to && (s.before === null || day < s.before));
+  let from = first;
+  while (from <= last && isShown(from)) from = addCalendarDays(from, 1);
+  if (from > last) return null;
+  let to = from;
+  for (let next = addCalendarDays(to, 1); next <= last && !isShown(next); next = addCalendarDays(next, 1)) to = next;
+  return { from, to };
+}
+
+/**
+ * What is wrong with a drive's statements, or `null` (Story 7.12 AC6, Story 7.14 AC6, Story 7.17 AC1, Story 7.18 AC4).
+ *   · `failed`        — one cannot be read, and a person must decide about it. FIRST: nobody would otherwise know to. On an open drive too.
+ * and of a closed drive that has not what it needs, of its first account that is not covered (or, where one statement is enough, the one furthest on):
+ *   · `unread`        — a readable one is still waiting its turn.
+ *   · `by_hand`       — one from after the close waits for a list from staff.
+ *   · `stops_early`   — one from after the close was read, but none reaches the last day to pay.
+ *   · `wrong_days`    — what was read from after the close holds none of the drive's days (`2026-12-28-694`).
+ *   · `after_close`   — none added since the close has been read or is on its way.
+ *   · `days_missing`  — some days of the drive are in no statement.
+ *   · `same_payments` — the statements of both accounts show the same payment: one of them was added under the wrong account.
+ */
+export const MISSING_STATEMENTS = ['failed', 'unread', 'by_hand', 'stops_early', 'wrong_days', 'after_close', 'days_missing', 'same_payments'] as const;
 export type MissingStatement = (typeof MISSING_STATEMENTS)[number];
 
 /** The ONE answer to "what is missing?", for the review queue, the case detail and the Bank statements page. PURE. */
@@ -444,22 +608,69 @@ export function missingStatementOf(input: {
   readonly poolId: string;
   readonly facts: StatementFacts;
   readonly savedRows: ReadonlySet<string>;
-  /** The cycle's `alert.closed` instant; `null` while it is open. */
-  readonly closedAt: Date | null;
+  /** {@link accountCoverage} of the closed drive; `null` while it is open. */
+  readonly coverage: DriveCoverage | null;
 }): MissingStatement | null {
-  const { facts, closedAt } = input;
-  const own = facts.uploads.filter((u) => u.poolId === input.poolId);
-  if (own.some((u) => statementStatus(u, facts, input.savedRows) === 'failed')) return 'failed';
-  if (closedAt === null) return null;
-  const unread = own.filter((u) => isUnread(u, facts.read));
-  if (poolsWithLateStatementRead(own, facts.read, closedAt).size > 0) return unread.length > 0 ? 'unread' : null;
-  const late = own.filter((u) => u.uploadedAt.getTime() >= closedAt.getTime());
-  if (late.some((u) => isUnread(u, facts.read))) return 'unread';
-  if (late.some((u) => statementStatus(u, facts, input.savedRows) === 'needs_transcription')) return 'by_hand';
-  // Every late one that was read stops early or holds none of the drive's days, or the drive would have its late statement.
-  const lateRead = late.filter((u) => countsAsRead(u.statementEventId, facts.read));
-  if (lateRead.length === 0) return 'after_close';
-  return lateRead.every((u) => facts.transcribed.get(u.statementEventId)?.coversDrive === false) ? 'wrong_days' : 'stops_early';
+  const { facts, coverage } = input;
+  if (facts.uploads.some((u) => u.poolId === input.poolId && statementStatus(u, facts, input.savedRows) === 'failed')) return 'failed';
+  return coverage?.missing ?? null;
+}
+
+/**
+ * The pools where a payment line stands in a counted statement of BOTH accounts: the same number, date, amount and direction (AC3, DL10). It says that one file was
+ * added under the wrong account, and until it is withdrawn neither account is covered. One query, and none where only one account has a statement. ⛔ A line that
+ * stands twice in ONE account's files is nothing: daily files overlap. ⛔ Nor one without a number.
+ */
+export async function findPoolsWithSamePayments(
+  db: Db,
+  { pariwarId, facts, drives }: { readonly pariwarId: PariwarId; readonly facts: StatementFacts; readonly drives: readonly Pick<ClosedDrive, 'poolId' | 'accounts'>[] },
+): Promise<ReadonlySet<string>> {
+  const accountsOf = new Map(drives.map((d) => [d.poolId, d.accounts]));
+  const counted = new Map<string, Map<number, string[]>>(); // pool → account → its statements
+  for (const u of facts.uploads) {
+    const accounts = accountsOf.get(u.poolId);
+    const rank = accounts === undefined ? undefined : accountOf(u, accounts);
+    if (rank === undefined || rank === null || !countsAsRead(u.statementEventId, facts.read)) continue;
+    const own = counted.get(u.poolId) ?? new Map<number, string[]>();
+    own.set(rank, [...(own.get(rank) ?? []), u.statementEventId]);
+    counted.set(u.poolId, own);
+  }
+  const asked = [...counted].filter(([, own]) => own.size > 1);
+  if (asked.length === 0) return new Set();
+  const one = asked.flatMap(([, own]) => [...own.values()][0]!);
+  const others = asked.flatMap(([, own]) => [...own.values()].slice(1).flat());
+  const [a, b] = [alias(bankStatementEntries, 'a'), alias(bankStatementEntries, 'b')];
+  const rows = await db
+    .selectDistinct({ poolId: a.poolId })
+    .from(a)
+    .innerJoin(
+      b,
+      and(
+        eq(b.pariwarId, a.pariwarId), eq(b.poolId, a.poolId), eq(b.transactionIdUtr, a.transactionIdUtr),
+        eq(b.transactionDate, a.transactionDate), eq(b.amount, a.amount), eq(b.entryType, a.entryType),
+      ),
+    )
+    .where(
+      and(
+        eq(a.pariwarId, pariwarId), inArray(a.poolId, asked.map(([poolId]) => poolId as PoolId)), isNotNull(a.transactionIdUtr), ne(a.transactionIdUtr, ''),
+        inArray(a.statementEventId, one), inArray(b.statementEventId, others),
+      ),
+    );
+  return new Set(rows.map((r) => r.poolId));
+}
+
+/** {@link accountCoverage} for several closed drives: what every reader calls. `unconfirmed`: the pools with somebody who entered a number and is not confirmed. */
+export async function readDriveCoverage(
+  db: Db,
+  { pariwarId, facts, drives, unconfirmed }: {
+    readonly pariwarId: PariwarId;
+    readonly facts: StatementFacts;
+    readonly drives: readonly Pick<ClosedDrive, 'poolId' | 'closedAt' | 'days' | 'accounts'>[];
+    readonly unconfirmed: ReadonlySet<string>;
+  },
+): Promise<ReadonlyMap<string, DriveCoverage>> {
+  const same = await findPoolsWithSamePayments(db, { pariwarId, facts, drives });
+  return new Map(drives.map((d) => [d.poolId, accountCoverage({ ...d, samePayments: same.has(d.poolId), everyoneConfirmed: !unconfirmed.has(d.poolId) }, facts)]));
 }
 
 /**
@@ -546,6 +757,61 @@ export type PoolSettlementVerdict =
   | { readonly ready: true }
   | { readonly ready: false; readonly reason: SettlementWaitReason };
 
+/** Whose payment is still open, per pool (DL4 (d); Story 7.18, DL1). */
+export interface OpenPayments {
+  /** Pools with a member who entered a number and is neither confirmed nor rejected. */
+  readonly unresolved: ReadonlySet<string>;
+  /** Pools with a member who entered a number and has no live confirmation. ⛔ A rejected one is among them: a screenshot can be rejected before a statement is read. */
+  readonly unconfirmed: ReadonlySet<string>;
+}
+
+/** {@link OpenPayments} from who entered a number and the folded states. PURE; the ONE place where "is everybody confirmed?" is answered. */
+export function openPayments(entered: Iterable<{ readonly poolId: string; readonly memberId: string }>, states: ReadonlyMap<string, PaymentState>): OpenPayments {
+  const [unresolved, unconfirmed] = [new Set<string>(), new Set<string>()];
+  for (const { poolId, memberId } of entered) {
+    const state = states.get(paymentKey(poolId, memberId));
+    if (!isPaymentResolved(state)) unresolved.add(poolId);
+    if (state?.resolution !== 'confirmed') unconfirmed.add(poolId);
+  }
+  return { unresolved, unconfirmed };
+}
+
+/** {@link openPayments} read from the database, for the pools of several cycles. `withdrawals`: every withdrawn statement of those pools. Tenant-scoped. */
+export async function readOpenPayments(
+  db: Db,
+  { pariwarId, alertIds, withdrawals }: { readonly pariwarId: PariwarId; readonly alertIds: readonly AlertId[]; readonly withdrawals: StatementWithdrawals },
+): Promise<OpenPayments> {
+  if (alertIds.length === 0) return { unresolved: new Set(), unconfirmed: new Set() };
+  const paymentRows = await db
+    .select({
+      eventType: eventsLog.eventType,
+      eventId: eventsLog.eventId,
+      eventVersion: eventsLog.eventVersion,
+      occurredAt: eventsLog.occurredAt,
+      poolId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_POOL_KEY}`,
+      memberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
+      reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
+      ...CONFIRMATION_LINE_COLUMNS,
+    })
+    .from(eventsLog)
+    .where(
+      and(
+        eq(eventsLog.pariwarId, pariwarId),
+        inArray(eventsLog.streamId, [...alertIds]),
+        inArray(eventsLog.eventType, [
+          CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE,
+          CONFIRMED_EVENT_TYPE,
+          RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
+          RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
+        ]),
+      ),
+    )
+    .orderBy(asc(eventsLog.streamId), asc(eventsLog.eventVersion));
+  const withoutStatement = await findConfirmationsWithoutStatement(db, { pariwarId, withdrawn: withdrawals, events: paymentRows });
+  const entered = paymentRows.flatMap((r) => (r.eventType === CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE && r.poolId && r.memberId ? [{ poolId: r.poolId, memberId: r.memberId }] : []));
+  return openPayments(entered, foldPaymentStates(paymentRows, withoutStatement));
+}
+
 /**
  * Conditions (b), (c) and (d) of DL4 for a set of closed pools of ONE cycle. `closedAt` is the stored `alert.closed` instant and
  * `tailDeadlineAt` the calendar-aware end of the checking period, which is EXCLUSIVE: still open while `now < tailDeadlineAt`.
@@ -569,7 +835,7 @@ export async function readPoolSettlement(
     return verdicts;
   }
 
-  const { uploads, read, withdrawals } = foldStatementFacts(
+  const facts = foldStatementFacts(
     await db
       .select(STATEMENT_EVENT_COLUMNS)
       .from(eventsLog)
@@ -581,46 +847,22 @@ export async function readPoolSettlement(
         ),
       ),
   );
-  const lateRead = poolsWithLateStatementRead(uploads, read, input.closedAt);
-  const unread = poolsWithUnreadStatement(uploads, read);
+  const unread = poolsWithUnreadStatement(facts.uploads, facts.read);
+  const { unresolved, unconfirmed } = await readOpenPayments(db, { pariwarId: input.pariwarId, alertIds: [input.alertId], withdrawals: facts.withdrawals });
 
-  const paymentRows = await db
-    .select({
-      eventType: eventsLog.eventType,
-      eventId: eventsLog.eventId,
-      eventVersion: eventsLog.eventVersion,
-      occurredAt: eventsLog.occurredAt,
-      poolId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_POOL_KEY}`,
-      memberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
-      reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
-      ...CONFIRMATION_LINE_COLUMNS,
-    })
-    .from(eventsLog)
-    .where(
-      and(
-        eq(eventsLog.pariwarId, input.pariwarId),
-        eq(eventsLog.streamId, input.alertId),
-        inArray(eventsLog.eventType, [
-          CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE,
-          CONFIRMED_EVENT_TYPE,
-          RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
-          RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
-        ]),
-      ),
-    )
-    .orderBy(asc(eventsLog.eventVersion));
-  const withoutStatement = await findConfirmationsWithoutStatement(db, { pariwarId: input.pariwarId, withdrawn: withdrawals, events: paymentRows });
-  const states = foldPaymentStates(paymentRows, withoutStatement);
-  const unresolvedPools = new Set<string>();
-  for (const r of paymentRows) {
-    if (r.eventType !== CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE || !r.poolId || !r.memberId) continue;
-    if (!isPaymentResolved(states.get(paymentKey(r.poolId, r.memberId)))) unresolvedPools.add(r.poolId);
-  }
+  // ⭐ Asked here, ⛔ handed in: a caller cannot settle a drive without them (Story 7.18).
+  const days = await resolveAlertLiveWindow(db, { pariwarId: input.pariwarId, alertId: input.alertId });
+  const claimOf = await db
+    .select({ poolId: pools.poolId, claimCaseId: pools.claimCaseId })
+    .from(pools)
+    .where(and(eq(pools.pariwarId, input.pariwarId), inArray(pools.poolId, [...input.poolIds])));
+  const accounts = await listFamilyBanks(db, { pariwarId: input.pariwarId, claimCaseIds: claimOf.map((p) => p.claimCaseId) });
+  const drives = claimOf.map((p) => ({ poolId: p.poolId, closedAt: input.closedAt, days, accounts: accounts.get(p.claimCaseId) ?? [] }));
+  const coverage = await readDriveCoverage(db, { pariwarId: input.pariwarId, facts, drives, unconfirmed });
 
   for (const poolId of input.poolIds) {
-    if (!lateRead.has(poolId)) verdicts.set(poolId, { ready: false, reason: 'no_statement' });
-    else if (unread.has(poolId)) verdicts.set(poolId, { ready: false, reason: 'unread_statement' });
-    else if (unresolvedPools.has(poolId)) verdicts.set(poolId, { ready: false, reason: 'unresolved_contributions' });
+    if (!coverage.get(poolId)?.hasWhatItNeeds) verdicts.set(poolId, { ready: false, reason: unread.has(poolId) ? 'unread_statement' : 'no_statement' });
+    else if (unresolved.has(poolId)) verdicts.set(poolId, { ready: false, reason: 'unresolved_contributions' });
     else verdicts.set(poolId, { ready: true });
   }
   return verdicts;

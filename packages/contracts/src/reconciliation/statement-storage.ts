@@ -36,6 +36,8 @@ export const BANK_STATEMENT_MAX_BYTES = 5 * 1024 * 1024;
  *
  *   · `bank_name`     — only when the claim holds accounts at two different banks, and then one of THEIR names (Story 7.19, DL1). ⛔ How the
  *                       file is read never depends on it: the reader goes by the headings.
+ *   · `account_rank`  — which of the claim's two accounts it is from, 1 or 2 (Story 7.18, DL4). ⛔ Never its number: an address ends up in logs. It must be
+ *                       given when both are at one bank; with two banks `bank_name` still says it.
  *   · `bank_code`     — ⛔ for nobody new: what an app or a page from before Story 7.19 sends instead, always. Taken so that it is not refused; it counts
  *                       only when a bank must be named and it names one of the claim's.
  *   · `claim_case_id` — STAFF path only: the claim whose drive this statement is for. The member path resolves its own.
@@ -43,7 +45,12 @@ export const BANK_STATEMENT_MAX_BYTES = 5 * 1024 * 1024;
  * ⛔ A file's password is not here: an address ends up in logs. It is a form field, {@link BANK_STATEMENT_PASSWORD_FIELD}.
  */
 export const BankStatementUploadRequest = z
-  .object({ bank_name: StatementBankName.optional(), bank_code: z.enum(['sbi', 'pnb', 'bob', 'boi', 'cooperative']).optional(), claim_case_id: z.string().uuid().optional() })
+  .object({
+    account_rank: z.coerce.number().int().min(1).max(2).optional(),
+    bank_name: StatementBankName.optional(),
+    bank_code: z.enum(['sbi', 'pnb', 'bob', 'boi', 'cooperative']).optional(),
+    claim_case_id: z.string().uuid().optional(),
+  })
   .strict();
 export type BankStatementUploadRequest = z.output<typeof BankStatementUploadRequest>;
 
@@ -68,6 +75,10 @@ export const BANK_STATEMENT_REFUSALS = {
   bankRequired: 'reconciliation.bank_required',
   /** 400 — the bank that was named is not, or no longer, on the claim. */
   bankNotOnClaim: 'reconciliation.bank_not_on_claim',
+  /** 400 — the claim's two accounts are at one bank: which of them is this from (Story 7.18)? */
+  accountRequired: 'reconciliation.account_required',
+  /** 400 — the claim has no such account. */
+  accountNotOnClaim: 'reconciliation.account_not_on_claim',
 } as const;
 
 /**

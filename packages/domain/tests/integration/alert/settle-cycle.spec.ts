@@ -20,7 +20,7 @@ import { appendConfirmedContribution, appendReconciliationMismatch } from '../..
 import { appendConfirmationReversed, appendReconciliationReject } from '../../../src/reconciliation/reconciliation-review-write.js';
 import { appendStatementRead } from '../../../src/reconciliation/statement-read-write.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, enterAppScope } from '../_helpers.js';
+import { ALL_DAYS, PARIWAR_A, enterAppScope } from '../_helpers.js';
 import { CLOSE_AT, poolStates, seedCycleCommit, spawnToFrozen, streamEvents, type SpawnedCycle } from '../pool/_cycle-fixture.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -53,7 +53,7 @@ async function upload(client: pg.PoolClient, poolId: PoolId, opts: { at?: Date; 
       poolId,
       JSON.stringify({
         poolId, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k', parsed: opts.parsed ?? true, parserVersion: 'sbi@1',
-        rowsParsed: 1, rowsRejected: 0, uploadedByRole: opts.by ?? 'nominee',
+        rowsParsed: 1, rowsRejected: 0, uploadedByRole: opts.by ?? 'nominee', ...(opts.parsed === false ? {} : ALL_DAYS),
       }),
       opts.at ?? null,
       PARIWAR_A,
@@ -223,7 +223,9 @@ describe.skipIf(!hasDatabase)('Story 7.12 — settling a cycle', () => {
         await close(cycle);
         await p.confirm();
         const unread = await arrange(cycle);
-        expect(await settle(cycle)).toMatchObject({ state: 'closed', poolsSettled: 0, waiting: { ...NOTHING_WAITS, no_statement: 1 } });
+        // Story 7.18 (AC3): `no_statement` only where nothing is unread.
+        const reason = unread ? { unread_statement: 1 } : { no_statement: 1 };
+        expect(await settle(cycle)).toMatchObject({ state: 'closed', poolsSettled: 0, waiting: { ...NOTHING_WAITS, ...reason } });
         expect(await poolStates(getTx().client, cycle)).toEqual(['closed']);
         // …and a late statement, read, is all that was missing. Staff's counts like the family's.
         await markRead(cycle.poolIds[0]!, await upload(getTx().client, cycle.poolIds[0]!, { by: 'staff' }));

@@ -122,7 +122,7 @@ describe.skipIf(!DATABASE_URL)('a matcher run overtaken while it fetches a file 
       reconciliation.RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
       reconciliation.ReconciliationStatementUploadedPayloadSchema.parse({
         poolId, claimCaseId: cycle.frozenClaims[0]!.claimCaseId, bankCode: 'sbi', objectKey, parsed: true, parserVersion: 'sbi@1',
-        rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'nominee',
+        rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'nominee', coversFrom: '2000-01-01', coversTo: '2099-12-31', daysPrinted: true, // more than the drive's days (Story 7.18)
       }),
     );
   }

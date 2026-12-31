@@ -454,6 +454,27 @@ export interface AlertLiveWindow {
   readonly endInclusive?: string;
 }
 
+/** One `alert.live` or `alert.closed` event of an alert. Any other type is ignored, so a wider scan can be passed as it is. */
+export interface AlertWindowEvent {
+  readonly eventType: string;
+  readonly occurredAt: Date;
+  /** `payload.close_at`, on `alert.closed`. */
+  readonly closeAt: string | null;
+}
+
+/** The two bounds, from ONE alert's own events (Story 7.18: the arithmetic of {@link resolveAlertLiveWindow}, for a reader that has the events already). PURE. */
+export function alertLiveWindowOf(events: Iterable<AlertWindowEvent>): AlertLiveWindow {
+  let startInclusive: string | undefined;
+  let endInclusive: string | undefined;
+  for (const r of events) {
+    if (r.eventType !== 'alert.live' && r.eventType !== 'alert.closed') continue;
+    const date = istDateOf(r.eventType === 'alert.closed' && r.closeAt !== null ? new Date(r.closeAt) : r.occurredAt);
+    if (r.eventType === 'alert.live' && (startInclusive === undefined || date < startInclusive)) startInclusive = date;
+    if (r.eventType === 'alert.closed' && (endInclusive === undefined || date > endInclusive)) endInclusive = date;
+  }
+  return { startInclusive, endInclusive };
+}
+
 /**
  * Resolve the AC2 secondary timestamp window from the alert's OWN lifecycle events (`alert.live` →
  * `alert.closed`) rather than a new config constant — a deposit must fall within the alert's own live period.
@@ -494,17 +515,8 @@ export async function resolveAlertLiveWindow(
         inArray(eventsLog.eventType, ['alert.live', 'alert.closed']),
       ),
     );
-  let startInclusive: string | undefined;
-  let endInclusive: string | undefined;
-  for (const r of rows) {
-    const date = istDateOf(r.eventType === 'alert.closed' && r.closeAt !== null ? new Date(r.closeAt) : r.occurredAt);
-    if (r.eventType === 'alert.live' && (startInclusive === undefined || date < startInclusive)) {
-      startInclusive = date;
-    }
-    if (r.eventType === 'alert.closed' && (endInclusive === undefined || date > endInclusive)) {
-      endInclusive = date;
-    }
-  }
+  const { startInclusive, endInclusive: closedOn } = alertLiveWindowOf(rows);
+  let endInclusive = closedOn;
   if (endInclusive === undefined && windowDays !== undefined) {
     const [frozen] = await db
       .select({ committedAt: sql<string | null>`${eventsLog.payload} -> 'attestation' ->> 'committed_at'` })

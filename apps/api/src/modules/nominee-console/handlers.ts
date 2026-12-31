@@ -28,14 +28,15 @@
 // nothing itself.
 
 import { ids, nomineeConsole, pool as poolDomain, reconciliation } from '@twt/domain';
-import type { NomineeConsoleQuery, NomineeConsoleResponse } from '@twt/contracts';
-import type { FastifyRequest } from 'fastify';
+import type { NomineeConsoleQuery, NomineeConsoleResponse, ValidatedNomineeConsole } from '@twt/contracts';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { UnauthorizedError } from '../../http-errors.js';
 import type { ScopeTx } from '../../types.js';
 import { resolveCuratedPoolName } from '../member-pool/pool-identity.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import { nameAccounts } from '../reconciliation/account-labels.js';
 
 const NON_NOMINEE: NomineeConsoleResponse = { isNominee: false };
 
@@ -50,13 +51,42 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
     return { memberIdStr, pariwarIdStr };
   }
 
+  type OwnAccounts = NonNullable<ValidatedNomineeConsole['accounts']>;
+  /** The claim's accounts with their labels, and what is asked of the family. ⭐ The LAST thing the transaction does: a fault in it breaks nothing after it. */
+  async function ownAccounts(scopeTx: ScopeTx, request: FastifyRequest, pariwarId: ids.PariwarId, pool: nomineeConsole.ActiveNomineePool['pool']): Promise<OwnAccounts> {
+    const found = await reconciliation.listFamilyAccountNumbers(scopeTx.tx, { pariwarId, claimCaseIds: [pool.claimCaseId], only: 'own_claim' });
+    const accounts = found.get(pool.claimCaseId) ?? [];
+    const log = (failed: object): void => request.log.warn({ ...failed, what: 'nominee_bank.account_number' }, 'nominee-console: field decrypt failed');
+    const names = await nameAccounts(accounts, { pariwarId, encryption: deps.encryption, log });
+    let coverage: reconciliation.DriveCoverage | null = null;
+    if (pool.currentState === 'closed') {
+      try {
+        coverage = await reconciliation.readFamilyDriveCoverage(scopeTx.tx, { pariwarId, pool, accounts });
+      } catch (err) {
+        // ⛔ The request is hidden and nothing else: the family can still send a file for either account.
+        request.log.error({ errorClass: err instanceof Error ? err.name : typeof err, poolId: pool.poolId }, 'nominee-console: what to ask the family for could not be read');
+      }
+    }
+    return names.map((name): OwnAccounts[number] => {
+      const account = coverage?.accounts.find((a) => a.accountRank === name.accountRank);
+      return {
+        accountRank: name.accountRank,
+        bankName: name.bankName,
+        accountNumber: name.number,
+        branch: name.branch,
+        ask: account?.askedFor && coverage?.askFrom ? { why: account.askedFor, from: coverage.askFrom, printsNoDays: account.askedFor === 'days' && account.newestPrintsDays === false } : null,
+      };
+    });
+  }
+
   return {
     /**
      * GET /api/v1/member/nominee-console — the Nominee Console's server-authoritative read. Returns the
      * fully-resolved console model ONLY for a validated nominee with an ACTIVE pool (`live`, or `closed` and still being checked);
      * `{ isNominee:false }` (self-suppression) for every other case, incl. any error (fail-soft).
      */
-    async nomineeConsole(request: FastifyRequest): Promise<NomineeConsoleResponse> {
+    async nomineeConsole(request: FastifyRequest, reply: FastifyReply): Promise<NomineeConsoleResponse> {
+      void reply.header('cache-control', 'no-store'); // it may hold the family's account numbers
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
       const memberId = ids.memberId(memberIdStr);
       const pariwarId = ids.pariwarId(pariwarIdStr);
@@ -132,8 +162,12 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
 
         // (5) The different banks of the claim's accounts (Story 7.19, DL1): with one, nobody is asked which bank a statement is from. ⛔ Not for an
         //     app that does not ask for them: one from before 7.19 would refuse the whole answer.
-        const asked = (request.query as NomineeConsoleQuery | undefined)?.with === 'banks';
-        const accounts = asked ? await reconciliation.listFamilyBanks(scopeTx.tx, { pariwarId, claimCaseIds: [pool.claimCaseId] }) : null;
+        const asked = (request.query as NomineeConsoleQuery | undefined)?.with;
+        const accounts = asked === 'banks' ? await reconciliation.listFamilyBanks(scopeTx.tx, { pariwarId, claimCaseIds: [pool.claimCaseId] }) : null;
+
+        // (6) The family's own accounts, by bank and whole number, and whether a statement of one is asked for (Story 7.18, AC8; `2026-12-31-746`, `-747`). ⛔ Not
+        //     for an app that does not ask for them, either.
+        const own = asked === 'accounts' ? await ownAccounts(scopeTx, request, pariwarId, pool) : null;
 
         ok = true;
         return {
@@ -149,6 +183,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
             daysSinceEngagement: takeover.daysSinceEngagement,
           },
           ...(accounts === null ? {} : { banks: reconciliation.differentBanks(accounts.get(pool.claimCaseId) ?? []) }),
+          ...(own === null ? {} : { accounts: own, driveClosed: pool.currentState === 'closed' }),
           poolOpenAtIso: poolOpenAt.toISOString(),
           // The daily-delta "last updated" timestamp (UX spec L1560/L1700) — the server read instant.
           lastUpdatedIso: now.toISOString(),

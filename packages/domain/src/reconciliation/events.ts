@@ -48,6 +48,8 @@ export type ReconciliationActorRole = z.output<typeof ReconciliationActorRole>;
 export const ReconciliationFallbackReason = z.enum(['unsupported_file', 'unknown_bank', 'parse_failed']);
 export type ReconciliationFallbackReason = z.output<typeof ReconciliationFallbackReason>;
 
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 /**
  * `reconciliation.statement-uploaded` payload. A raw statement landed + was stored; this is the metadata
  * row (Decision D2 — object key + provenance + COUNTS, never the entries) AND the engagement heartbeat.
@@ -63,6 +65,10 @@ export type ReconciliationFallbackReason = z.output<typeof ReconciliationFallbac
  *   · `parserVersion` — the reader's version (`table@N`; `bank@N` on older events) that produced the summary (null when `parsed` is false).
  *   · `rowsParsed` / `rowsRejected` — the summary counts (both 0 when `parsed` is false and nothing ran).
  *   · `uploadedByRole` — nominee vs staff-takeover (the 9.1-compatible attribution role).
+ *   · `accountRank`   — which of the claim's two accounts the file is from, as the person who added it said (Story 7.18, DL4). ⛔ Never its number.
+ *       Absent: the claim has no account, or the event is older.
+ *   · `coversFrom` / `coversTo` / `daysPrinted` — the days the file covers, and whether it prints them (Story 7.18, AC1). ⛔ Only on a file that was READ: for
+ *       one that waits for staff, its list brings them. ⭐ On the upload, because the matcher does not read a file again once its lines are saved.
  */
 export const ReconciliationStatementUploadedPayloadSchema = z
   .object({
@@ -75,6 +81,10 @@ export const ReconciliationStatementUploadedPayloadSchema = z
     rowsParsed: z.number().int().nonnegative(),
     rowsRejected: z.number().int().nonnegative(),
     uploadedByRole: ReconciliationActorRole,
+    accountRank: z.union([z.literal(1), z.literal(2)]).optional(),
+    coversFrom: Day.optional(),
+    coversTo: Day.optional(),
+    daysPrinted: z.boolean().optional(),
   })
   .strict();
 export type ReconciliationStatementUploadedPayload = z.infer<
@@ -296,8 +306,6 @@ export const ReconciliationStatementSetAsidePayloadSchema = z
   .strict();
 export type ReconciliationStatementSetAsidePayload = z.infer<typeof ReconciliationStatementSetAsidePayloadSchema>;
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-
 /**
  * `reconciliation.statement-transcribed` payload (Story 7.17, AC6) — a list that staff added for a statement the system could not read has been
  * accepted, and its lines are saved under that statement. On the POOL stream, once per statement. From here on the matcher treats the file as one whose
@@ -351,10 +359,10 @@ export const ReconciliationTranscriptionClosedPayloadSchema = z
 export type ReconciliationTranscriptionClosedPayload = z.infer<typeof ReconciliationTranscriptionClosedPayloadSchema>;
 
 /**
- * Why a person withdrew a statement (Story 7.16, DL6): another drive's; not from this family's account; read from a list with a wrong line. Fixed reasons,
- * ⛔ free text: the log is permanent, and free text can carry names. Mirrored in `@twt/contracts`, pinned by its lockstep test.
+ * Why a person withdrew a statement (Story 7.16, DL6): another drive's; not from this family's account; read from a list with a wrong line; added under the
+ * wrong one of the family's two accounts (Story 7.18, DL5: the same file is then added again). Fixed reasons, ⛔ free text: the log is permanent, and free text can carry names. Mirrored in `@twt/contracts`, pinned by its lockstep test.
  */
-export const STATEMENT_WITHDRAW_REASON_CODES = ['other_drive', 'not_family_account', 'list_line_wrong'] as const;
+export const STATEMENT_WITHDRAW_REASON_CODES = ['other_drive', 'not_family_account', 'list_line_wrong', 'wrong_account'] as const;
 export const StatementWithdrawReasonCode = z.enum(STATEMENT_WITHDRAW_REASON_CODES);
 export type StatementWithdrawReasonCode = z.output<typeof StatementWithdrawReasonCode>;
 

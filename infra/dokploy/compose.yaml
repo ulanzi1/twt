@@ -5,15 +5,21 @@
 # ${AR_BASE} are substituted by Dokploy from the deploy API POST payload / project env.
 #
 # This is the AS-BUILT shape the deploy-config reader (AC-3) targets; it is NOT
-# applied by the dev agent (operator activation leg). Secrets (DATABASE_URL,
-# DOKPLOY_API_*, SESSION_SECRET, ARGON2_PEPPER, KMS resource names) are injected by
+# applied by the dev agent (operator activation leg). Secrets (SERVICE_DATABASE_URL,
+# DOKPLOY_API_*, SESSION_SECRET, KMS resource names) are injected by
 # Dokploy from Secret Manager-sourced project secrets, NEVER committed here.
+#
+# Settings (Story 14.9). Three forms, each on purpose; infra/dokploy/README.md lists every one:
+#   NAME: ${NAME:?why}   required: without it the deployment stops and names it;
+#   NAME:                optional: passed when it is set, and really UNSET when it is not;
+#   NAME: ${NAME}        optional, older: an EMPTY text when unset. ⛔ Not for a new one: the code often takes an empty text as a value.
+# `pnpm deploy-settings:test` fails when a server reads a setting that is neither here nor in scripts/deploy-settings/exceptions.ts.
 
 # Routing (Story 14.8). Dokploy's Traefik ignores a container without `traefik.enable=true` and reaches it only over
 # `dokploy-network`. EVERY router here answers on `websecure` (HTTPS) only: a router that names no entry point also answers on
 # port 80. The priorities are written down because Traefik otherwise ranks routers by the LENGTH of their rule: api above its
 # stand-in (`twt-api-down`, on `admin`) above admin above the rest. ⛔ Do not also add the admin address under Dokploy's Domains: its label has no priority.
-# `apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site.
+# `apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site and of the public site.
 
 services:
   api:
@@ -34,14 +40,28 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Story 1.15: live deploy seam in staging/prod (fake in dev/CI).
       DEPLOY_TRIGGER_MODE: live
+      # Story 14.9 (`2026-12-31-753` DL2; ADR-0006) — the encryption keys. `live` is written out: anything else and this server refuses to
+      # start in production. The project is where the SECRETS lie. ADMIN_HMAC_RESOURCE_NAME is the key's name WITHOUT a version; the
+      # version is a setting of its own, a number. ⛔ Never change it: everybody stored under the old one can no longer be found.
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:?the Google project that holds the secrets}
+      KMS_TEST_MODE: live
+      ADMIN_KEK_RESOURCE_NAME: ${ADMIN_KEK_RESOURCE_NAME:?the full name of the Cloud KMS encryption key}
+      ADMIN_HMAC_RESOURCE_NAME: ${ADMIN_HMAC_RESOURCE_NAME:?the full name of the Cloud KMS signing key, without a version}
+      ADMIN_HMAC_KEY_VERSION: ${ADMIN_HMAC_KEY_VERSION:?the version of the signing key, a number}
+      ADMIN_KMS_LOCATION: ${ADMIN_KMS_LOCATION:?the location of the two keys, e.g. asia-south1}
+      # The NAMES of three secrets in that project (production does not read DATABASE_URL).
+      DATABASE_URL_SECRET_NAME: twt-${ENV:?staging or prod}-cloud-sql-conn-string
+      MEMBER_JWT_PRIVATE_KEY_SECRET_NAME: twt-${ENV:?staging or prod}-member-jwt-private-key
+      ARGON2_PEPPER_SECRET_NAME: twt-${ENV:?staging or prod}-argon2-pepper
       # Secret refs are resolved by Dokploy from project secrets (Secret Manager).
-      DATABASE_URL: ${DATABASE_URL}
-      SERVICE_DATABASE_URL: ${SERVICE_DATABASE_URL}
-      SESSION_SECRET: ${SESSION_SECRET}
-      ARGON2_PEPPER_SECRET_NAME: twt-${ENV}-argon2-pepper
-      DOKPLOY_API_URL: ${DOKPLOY_API_URL}
-      DOKPLOY_API_TOKEN: ${DOKPLOY_API_TOKEN}
-      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID}
+      SERVICE_DATABASE_URL: ${SERVICE_DATABASE_URL:?the database address of the service login}
+      SESSION_SECRET: ${SESSION_SECRET:?at least 32 random characters}
+      OTP_AUDIT_CORRELATION_KEY: ${OTP_AUDIT_CORRELATION_KEY:?a long random text - the audit log's code hashes are keyed with it}
+      DOKPLOY_API_URL: ${DOKPLOY_API_URL:?the address of Dokploy's deploy API}
+      DOKPLOY_API_TOKEN: ${DOKPLOY_API_TOKEN:?the token of Dokploy's deploy API}
+      # Story 14.9 (DL4) — the passkeys belong to the main domain, the same setting as the public site's rule below.
+      # ⛔ A new main domain makes every passkey useless.
+      WEBAUTHN_RP_ID: ${PUBLIC_HOST:?the bare main domain, small letters - see infra/dokploy/README.md}
       # Story 14.8 — the admin site's address. ADMIN_HOST is the ONE setting for it (the bare name in small letters, e.g.
       # admin.example.org): this check, the admin router below and the links in staff emails (jobs) all use it. Unset ⇒ the
       # deployment stops; mistyped ⇒ the api refuses to start.
@@ -49,7 +69,7 @@ services:
       # Story 6.37 (`2026-10-17-345` MG10 / MG17; ADR-0041) — the MSG91 authkey's Secret Manager NAME (⛔ the key). The origin
       # defaults to https://control.msg91.com in code (SMS_GATEWAY_API_URL unset); the sender id lives ON each MSG91 template.
       # The OPTIONAL template-read-only key (MG17 (b)) — unset ⇒ the send key reads the templates. Values: roster Row 32 (b).
-      SMS_GATEWAY_API_KEY_SECRET_NAME: ${SMS_GATEWAY_API_KEY_SECRET_NAME}
+      SMS_GATEWAY_API_KEY_SECRET_NAME: ${SMS_GATEWAY_API_KEY_SECRET_NAME:?the name of the secret that holds the MSG91 key}
       SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME: ${SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME}
       # Story 6.37b (`2026-10-17-347` DR1, DR9; ADR-0042) — MSG91's delivery-report webhook token Secret Manager NAMEs (⛔ the
       # token). Unset ⇒ the webhook answers 403 to everything (the api still starts). The NEXT name is set only during a
@@ -69,6 +89,33 @@ services:
       # message without a link). ⛔ Set it to 1 before the roster row `member-invite-links-live` closes (Story 13.8 live AND Row 29).
       APP_LINKS_BASE_URL: ${APP_LINKS_BASE_URL}
       INVITE_LINKS_ENABLED: ${INVITE_LINKS_ENABLED:-}
+      # Story 14.9 (DL3) — the private buckets. Without its bucket a kind of upload is refused (one error line at the start): it is
+      # ⛔ never written to this container's own disk. The first two and the ID photos' are read by jobs too.
+      CLAIM_DOCUMENT_BUCKET:
+      BANK_STATEMENT_BUCKET:
+      IDENTITY_DOCUMENT_BUCKET:
+      SELF_VERIFY_SCREENSHOT_BUCKET:
+      HELPDESK_ATTACHMENT_BUCKET:
+      MEMORIAL_PHOTO_BUCKET:
+      # Sign-up in the app: the Pariwar a new member joins, and the address the Vyawastha Shulk is paid to.
+      DEFAULT_SIGNUP_PARIWAR_ID:
+      VYAWASTHA_SHULK_VPA:
+      # Cloudflare Turnstile: the NAME of its secret. ⚠ Unset ⇒ every request passes.
+      TURNSTILE_SECRET_NAME:
+      # DigiLocker: the NAMES of its two secrets, and the addresses it may send a member back to.
+      DIGILOCKER_CLIENT_ID_SECRET_NAME:
+      DIGILOCKER_CLIENT_SECRET_SECRET_NAME:
+      DIGILOCKER_REDIRECT_URI:
+      DIGILOCKER_REDIRECT_URI_ALLOWLIST:
+    # Story 14.9 — while this server starts (about 10 s) Traefik leaves it out, and `twt-api-down` below answers 503. Six tries, because
+    # Traefik takes an unhealthy api away from everybody. ⛔ 127.0.0.1, not localhost, which can mean IPv6.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/v1/_meta/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+      start_interval: 2s # needs Docker 25
     networks: [dokploy-network, default]
     labels:
       - "traefik.enable=true"
@@ -124,8 +171,18 @@ services:
       # Story 14.7a (DL5 A): the log level — trace | debug | info | warn | error | fatal | silent; unset ⇒ info; an invalid
       # value refuses to start (it names LOG_LEVEL). A change = an env change + restart, ⛔ a code change.
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: ${DATABASE_URL}
-      SERVICE_DATABASE_URL: ${SERVICE_DATABASE_URL}
+      # Story 14.9 (`2026-12-31-753` DL2; ADR-0006) — the encryption keys. `live` is written out: anything else and this server refuses to
+      # start in production. The project is where the SECRETS lie. ADMIN_HMAC_RESOURCE_NAME is the key's name WITHOUT a version; the
+      # version is a setting of its own, a number. ⛔ Never change it: everybody stored under the old one can no longer be found.
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:?the Google project that holds the secrets}
+      KMS_TEST_MODE: live
+      ADMIN_KEK_RESOURCE_NAME: ${ADMIN_KEK_RESOURCE_NAME:?the full name of the Cloud KMS encryption key}
+      ADMIN_HMAC_RESOURCE_NAME: ${ADMIN_HMAC_RESOURCE_NAME:?the full name of the Cloud KMS signing key, without a version}
+      ADMIN_HMAC_KEY_VERSION: ${ADMIN_HMAC_KEY_VERSION:?the version of the signing key, a number}
+      ADMIN_KMS_LOCATION: ${ADMIN_KMS_LOCATION:?the location of the two keys, e.g. asia-south1}
+      # The same pepper as the api's, by its secret's NAME.
+      ARGON2_PEPPER_SECRET_NAME: twt-${ENV:?staging or prod}-argon2-pepper
+      SERVICE_DATABASE_URL: ${SERVICE_DATABASE_URL:?the database address of the service login}
       # Story 6.30 (`2026-10-10-312` AL5) — the base of every app link a text carries: the Trust's domain as an
       # https ORIGIN (roster Row 29 (b)). Validated by `resolveAppLinksOrigin`; READ by Story 6.27c's sweep (until
       # then nothing reads it). ⛔ No code default.
@@ -143,14 +200,38 @@ services:
       # (`parseNomineeCallsClearedFlag`); unset / empty / anything else ⇒ refused (fail closed). Set to 1 ONLY when roster
       # Row 34 (claim-contact-nominee-call-basis) closes on counsel's written basis (G1) — the operator applies.
       CLAIM_NOMINEE_CALLS_CLEARED: ${CLAIM_NOMINEE_CALLS_CLEARED:-}
+      # Story 14.9 (DL3) — the buckets this server reads, the api's own. Without one it refuses to read or delete that kind of file.
+      CLAIM_DOCUMENT_BUCKET:
+      BANK_STATEMENT_BUCKET:
+      IDENTITY_DOCUMENT_BUCKET:
+      # Who is given a death claim when no staff member can be reached (Story 6.12): the staff member's id, name and numbers (+91…).
+      SHEPHERD_FALLBACK_ACTOR_ID:
+      SHEPHERD_FALLBACK_DISPLAY:
+      SHEPHERD_FALLBACK_PHONE:
+      SHEPHERD_FALLBACK_WHATSAPP:
+      # DigiLocker's own certificate, for the daily check (Story 3.3b).
+      DIGILOCKER_ISSUER_CERT_PEM:
+      DIGILOCKER_ISSUER_CERT_URL:
+      DIGILOCKER_ISSUER_CERT_KEY_ID:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+      start_interval: 2s
+    # Running work gets 30 s to finish (`JOBS_SHUTDOWN_TIMEOUT_MS`); Docker would end the container after 10.
+    stop_grace_period: 40s
 
   public:
     image: ${AR_BASE}/public:${IMAGE_TAG}
     restart: unless-stopped
-    # Story 6.30 (`2026-10-10-312` AL9) — ONLY the app-link variables; every value is PUBLIC and unset is safe
+    # Astro's server does not listen for the stop signal; with Docker's own first process it ends at once (Story 14.9).
+    init: true
+    # ⛔ No health check: while this server starts, visitors would get Traefik's 404 ("no such page") instead of a 502.
+    # Story 6.30 (`2026-10-10-312` AL9) — the app-link variables (APP_…): every value is PUBLIC and unset is safe
     # (the two verification files answer 404, the fallback page says "the app" and shows ⛔ no store button).
-    # ⚠ This service's own DATABASE_URL / PUBLIC_API_ORIGIN are still ⛔ not wired here — a deferred-work item,
-    # outside 6.30. Values: roster Row 29 (a) / (c).
+    # Values: roster Row 29 (a) / (c).
     # Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A): Docker's json-file driver, size-rotated — `docker logs` and the
     # Dokploy log view keep working; the Ops Agent on the VM tails these files, and the sinks store the lines the TWT logger wrote
     # (infra/dokploy/ops-agent.yaml, infra/gcp/logging.tf, Decision `-611`). The host-local copy is rotated by SIZE only (14.7a-CR1-W10).
@@ -163,6 +244,11 @@ services:
       # Story 14.7a (DL5 A): the log level — trace | debug | info | warn | error | fatal | silent; unset ⇒ info; an invalid
       # value refuses to start (it names LOG_LEVEL). A change = an env change + restart, ⛔ a code change.
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Story 14.9 — ⛔ not the shared DATABASE_URL: this server has a login of its own that can write nothing (ADR-0022 §3: it reads as
+      # `twt_app`). The Pariwar has no default in a deployment. The api is asked inside the stack.
+      DATABASE_URL: ${PUBLIC_DATABASE_URL:?the database address of the public site's own login}
+      PUBLIC_PARIWAR_ID: ${PUBLIC_PARIWAR_ID:?the id of the Pariwar the public site shows}
+      PUBLIC_API_ORIGIN: http://api:3000
       APP_LINKS_IOS_APP_IDS: ${APP_LINKS_IOS_APP_IDS}
       APP_LINKS_ANDROID_APPS: ${APP_LINKS_ANDROID_APPS}
       APP_STORE_URL_ANDROID: ${APP_STORE_URL_ANDROID}
@@ -173,21 +259,13 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=dokploy-network"
       - "traefik.http.services.twt-public.loadbalancer.server.port=4321"
-      # Per-Pariwar path-scope (architecture §2.5 + AR-25): every Pariwar served
-      # under /p/<pariwar_id>/ on this single multi-tenant deployment. Branding is
-      # resolved at request time from the Pariwar-Passport (no per-Pariwar rebuild).
-      - "traefik.http.routers.twt-public.rule=PathPrefix(`/p/`)"
+      # Story 14.9 (`2026-12-31-753` DL4; replaces the list of exact paths of `2026-10-10-312` AL9 and `-315` C4) — everything on
+      # the main domain and `www.`, except /api/v1 (above): the site's pages, the app-link files under /.well-known/, its style
+      # sheets. A new page needs no new rule. PUBLIC_HOST is the bare name, small letters: a mistyped one stops the api, because
+      # ADMIN_HOST must be a name under it.
+      - "traefik.http.routers.twt-public.rule=Host(`${PUBLIC_HOST:?the bare main domain, small letters - see infra/dokploy/README.md}`) || Host(`www.${PUBLIC_HOST:?the bare main domain, small letters - see infra/dokploy/README.md}`)"
+      - "traefik.http.routers.twt-public.priority=5000"
       - "traefik.http.routers.twt-public.entrypoints=websecure"
-      # Story 6.30 (`2026-10-10-312` AL9, `-315` C4) — the app-link surfaces, scoped to EXACT paths: the two
-      # verification files, one Path(...) per APP_LINK_PATHS entry (`packages/contracts/src/app-links/
-      # app-link-paths.json` — a new path needs a new Path(...) here), and the site's hashed static assets
-      # (PathPrefix(`/_astro/`) — public, data-free, ⛔ never a page; without it the fallback page is unstyled).
-      # ⛔ Never PathPrefix(`/.well-known/`) (ACME and future well-known paths would reach Astro); ⛔ never
-      # PathPrefix(`/peer-request`) (a plain string prefix — `/peer-requests` would match). Traefik Path()
-      # matches the path only, ⛔ not the query. ⚠ The as-built `/p/` rule vs the root-level Astro pages mismatch is
-      # RECORDED (6.30 F5), ⛔ not re-architected here. Dev wires, operator applies (ADR-0011 §5; Row 29 (g)).
-      - "traefik.http.routers.twt-public-app-links.rule=Path(`/.well-known/apple-app-site-association`) || Path(`/.well-known/assetlinks.json`) || Path(`/peer-request`) || Path(`/invite`) || PathPrefix(`/_astro/`)"
-      - "traefik.http.routers.twt-public-app-links.entrypoints=websecure"
 
 networks:
   # Dokploy's own network, made by its installer: Traefik reaches a container only over it.

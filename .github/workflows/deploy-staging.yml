@@ -50,16 +50,7 @@ jobs:
           - public
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.30.3
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.22.2
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Build workspace artifacts
-        run: pnpm turbo run build --filter=@twt/${{ matrix.app }}
+      # Nothing is installed or built on the runner: each Dockerfile builds from the checkout alone (Story 14.9, .dockerignore).
       - name: Authenticate to GCP (WIF, keyless)
         uses: google-github-actions/auth@v2
         with:

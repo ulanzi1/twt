@@ -7,7 +7,7 @@
 # job) checks that the shards still cover everything this file runs. The job counts below predate the split.
 #
 # Runs every CI job that needs no external service (41 jobs), plus the two live-DB jobs
-# `integration-tests` and `a11y-axe` (43 in all) when DATABASE_URL is set — every ci.yml job but `install`
+# `integration-tests` and `a11y-axe` (43 in all) when DATABASE_URL is set, plus `image` (Story 14.9) when IMAGES=1 — every ci.yml job but `install`
 # (44 jobs at Story 11b.8; `pnpm install` is a precondition here, ⛔ a job). ⚠ The header said "18 jobs … the 19th"
 # until Story 11b.8 corrected it — the run list below had long outgrown it. An ADVISORY developer tool since
 # ADR-0047 (ratified 2026-11-24): GitHub's ci.yml is the primary merge gate again, and the pre-push hook runs this only when
@@ -46,6 +46,7 @@ run() {
 
 # ── static jobs (no external services) ────────────────────────────────────────
 run "ci-wiring"             "pnpm ci-wiring:test"
+run "deploy-settings"       "pnpm deploy-settings:test"
 run "lint"                  "pnpm turbo run lint"
 run "typecheck"             "pnpm turbo run typecheck"
 run "build"                 "pnpm turbo run build"
@@ -169,6 +170,17 @@ if [ -n "${DATABASE_URL:-}" ]; then
 else
   SKIPPED+=("integration-tests — set DATABASE_URL (twt-test-pg on :5433) to enable")
   SKIPPED+=("a11y-axe — set DATABASE_URL (twt-test-pg on :5433) to enable")
+fi
+
+# ── the images (opt-in via IMAGES=1) ──────────────────────────────────────────
+# Story 14.9 — ci.yml's `image` job: builds the four images and starts each one (about 5 minutes, several GB). Needs Docker 25 with
+# BuildKit and Compose, so it is asked for by name. DIVERGENCE: one after the other, not side by side.
+if [ "${IMAGES:-}" = 1 ]; then
+  for app in api jobs public admin; do
+    run "image ($app)" "docker build -f apps/$app/Dockerfile -t twt-check/$app:check . && env -u DATABASE_URL bash scripts/image-check/check.sh $app"
+  done
+else
+  SKIPPED+=("image (api, jobs, public, admin) — set IMAGES=1 to build and start the four images")
 fi
 
 # ── summary ───────────────────────────────────────────────────────────────────

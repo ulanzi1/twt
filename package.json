@@ -84,6 +84,7 @@
     "seed:tc": "tsx scripts/seed-placeholder-tc.ts",
     "provision:admin": "tsx scripts/provision-admin.ts",
     "ci-wiring:test": "vitest run scripts/ci-wiring",
+    "deploy-settings:test": "vitest run scripts/deploy-settings",
     "ci:local": "bash scripts/ci-local.sh"
   },
   "devDependencies": {

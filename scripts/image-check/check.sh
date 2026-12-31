@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+#
+# scripts/image-check/check.sh <api|jobs|public|admin> — Story 14.9 (AC8).
+#
+# Starts ONE image the way a deployment does and stops it again: the settings, health check and stop time are those of the real
+# infra/dokploy/compose.yaml, laid under compose.check.yaml (a database of its own, a stand-in for Google, no route in or out).
+# Until this story none of the images built or started, and nothing in CI noticed.
+#
+# The image must be built already, from the root of the checkout:
+#   docker build -f apps/<app>/Dockerfile -t twt-check/<app>:check .
+# Needs Docker 25 with Compose 2.24, Node, and `pnpm install` done (for the migrations). IMAGE_TAG names another tag; COMPOSE another
+# command for `docker compose`.
+#
+# ⛔ What this does not prove: that a value the operator sets is right, that Google answers as the stand-in does, or that a job does its work.
+set -euo pipefail
+
+app="${1:-}"
+case "$app" in api | jobs | public | admin) ;; *) echo "usage: $0 <api|jobs|public|admin>" >&2; exit 2 ;; esac
+
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+export IMAGE_TAG="${IMAGE_TAG:-check}" CHECK_INSIDE="$here/inside"
+
+compose() {
+  ${COMPOSE:-docker compose} -p "twt-check-$app-$IMAGE_TAG" --env-file "$here/check.env" -f "$root/infra/dokploy/compose.yaml" -f "$here/compose.check.yaml" "$@" \
+    2> >(grep -v 'variable is not set' >&2) # an optional setting: Compose says so each time
+}
+say() { printf '\n── %s\n' "$*"; }
+fail() { printf '\n✗ %s: %s\n' "$app" "$*" >&2; exit 1; }
+finish() {
+  local code=$?
+  if [ "$code" != 0 ]; then
+    say "what $app wrote"
+    compose logs --no-color --tail 60 "$app" 2>&1 | cut -c1-1200 || true
+  fi
+  compose down --volumes --timeout 1 >/dev/null 2>&1 || true
+  exit "$code"
+}
+trap finish EXIT
+
+if [ "$app" != admin ]; then
+  say "a database, migrated"
+  compose up -d --wait postgres
+  address="$(compose port postgres 5432)"
+  # From the checkout, as before a deployment. ⛔ Not the settings of the shell this runs in.
+  (cd "$root" && env -u GOOGLE_APPLICATION_CREDENTIALS -u DRIZZLE_FORCE_SECRET_MANAGER NODE_ENV=development \
+    DATABASE_URL="postgresql://twt_dev_app:devpass@$address/twt_dev?sslmode=disable" pnpm --silent db:migrate | tail -1)
+fi
+
+say "start"
+from=$(date +%s)
+# api and jobs: until their own health check is content. public and admin have none.
+compose up -d --no-deps --pull never --wait --wait-timeout 150 "$app" || fail "it does not start"
+container="$(compose ps -q "$app")"
+echo "$app answers after $(($(date +%s) - from)) s"
+
+say "ask"
+case "$app" in
+  api)
+    docker exec -i "$container" node --input-type=module - <"$here/ask-api.mjs" || fail "the sign-in is not answered as it should be"
+    docker exec "$container" node --import tsx /check/probe-api.mts || fail "a part of the image does not work"
+    ;;
+  jobs) docker exec "$container" wget -qO- http://127.0.0.1:8080/health ;;
+  public)
+    mapfile -t pages < <(node "$here/public-pages.mjs")
+    [ "${#pages[@]}" -gt 10 ] || fail "the public site has no pages to ask for"
+    for _ in $(seq 1 30); do docker exec "$container" wget -qO /dev/null http://127.0.0.1:4321/peer-request 2>/dev/null && break; sleep 1; done
+    docker exec -i "$container" node --input-type=module - "${pages[@]}" <"$here/ask-public.mjs" || fail "a page is not answered as it should be"
+    ;;
+  admin)
+    docker exec "$container" wget -qO- http://127.0.0.1/login | grep -q '<div id="root"' || fail "/login is not the admin site"
+    echo "/login shows the admin site"
+    ;;
+esac
+
+if [ "$app" != admin ]; then
+  say "what is inside"
+  [ "$(docker exec "$container" id -un)" = node ] || fail "it does not run as the user node"
+  ! docker exec "$container" test -e /app/node_modules/expo || fail "the phone app's packages are in the image"
+  echo "runs as node, without the phone app; $(docker exec "$container" du -sxm / 2>/dev/null | cut -f1) MB"
+fi
+if [ "$app" = api ] || [ "$app" = jobs ]; then
+  # No bucket is set: each kind of upload is refused, and one line says so (AC5).
+  buckets="$(compose logs --no-color "$app" 2>&1 | grep -oE 'boot: [A-Z_]+_BUCKET is NOT set' | sort -u | wc -l | tr -d ' ')"
+  expected=6; [ "$app" = api ] || expected=3
+  [ "$buckets" = "$expected" ] || fail "$buckets lines about a missing bucket, not $expected"
+  echo "$buckets kinds of upload are refused, and the log says so"
+fi
+
+say "stop"
+from=$(date +%s)
+compose stop "$app" >/dev/null 2>&1
+code="$(docker inspect -f '{{.State.ExitCode}}' "$container")"
+# Astro's server has no way to stop by itself: Docker's own first process ends it, 128 + 15.
+expected=0; [ "$app" != public ] || expected=143
+[ "$code" = "$expected" ] || fail "it ended with code $code, not $expected"
+printf '\n✓ %s: built, started, asked, and stopped after %s s with code %s\n' "$app" "$(($(date +%s) - from))" "$code"

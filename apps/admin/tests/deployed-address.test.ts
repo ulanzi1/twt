@@ -1,7 +1,8 @@
-// Story 14.8 (AC1 to AC5) — the admin site loads at its deployed address.
+// Story 14.8 (AC1 to AC5) — the admin site loads at its deployed address. Story 14.9 (AC6) — and every public page at the main one.
 //
 //   · every path of the REAL router, asked of the REAL `infra/dokploy/compose.yaml`: on the admin host, over HTTPS, the admin
-//     server answers; over plain HTTP nothing does, on any host; elsewhere the public site and the api keep their addresses;
+//     server answers; over plain HTTP nothing does, on any host; the api keeps its addresses;
+//   · every page FILE of the public site, on the main domain and on `www.`: the public server answers;
 //   · ⭐ the check is shown to FAIL on changed copies of the rules (today's rules, a lost priority, a lost label, …);
 //   · every in-site link written as text leads to a page that exists;
 //   · the admin image copies what a clean checkout needs, and its server never lets a browser keep an old page.
@@ -11,19 +12,19 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { APP_LINK_PATH_LIST } from '@twt/contracts';
 import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { router } from '../src/router.js';
 import {
-  adminHostIsRequiredIn,
   answeredBy,
-  fillAdminHost,
+  fillHosts,
+  isRequiredIn,
   parseRule,
   readDeployment,
   valuesNaming,
   type EntryPoint,
+  type Hosts,
 } from './_traefik-rules.js';
 
 const ADMIN = process.cwd();
@@ -31,7 +32,12 @@ const ROOT = path.resolve(ADMIN, '../..');
 const compose = readFileSync(path.join(ROOT, 'infra/dokploy/compose.yaml'), 'utf8');
 
 const ADMIN_HOST = 'admin.example.org';
-const OTHER_HOSTS = ['example.org', 'www.example.org', '203.0.113.7'];
+const PUBLIC_HOST = 'example.org';
+const HOSTS: Hosts = { ADMIN_HOST, PUBLIC_HOST };
+const PUBLIC_HOSTS = [PUBLIC_HOST, `www.${PUBLIC_HOST}`];
+/** The server's bare address, and a name that points at it but is not ours. */
+const UNKNOWN_HOSTS = ['203.0.113.7', 'other.example.org'];
+const OTHER_HOSTS = [...PUBLIC_HOSTS, ...UNKNOWN_HOSTS];
 const ID = '2b7c0a4e-5d1f-4e8a-9c3b-1f2e3d4c5b6a';
 
 /** Every address the router knows, its parameters filled. */
@@ -40,28 +46,43 @@ const routerPages = Object.keys(router.routesByPath).map((page) => page.replace(
 const ALSO_ADMIN = ['/', '/assets/index-abc123.js', '/no-such-page'];
 
 const API_ADDRESSES = ['/api/v1/auth/session', `/api/v1/pariwars/${ID}/members/search`];
-const PUBLIC_ADDRESSES = [
-  `/p/${ID}/`,
-  `/p/${ID}/members`,
-  '/.well-known/apple-app-site-association',
-  '/.well-known/assetlinks.json',
-  ...APP_LINK_PATH_LIST,
-  '/_astro/page.abc123.css',
-];
-/** Off the admin host these belong to nobody: Traefik answers 404. */
-const NOBODYS_ADDRESSES = ['/', '/login', '/admin', '/admin/login', '/assets/index-abc123.js'];
+
+/** The address of one page file of the public site, as Astro makes it (`[name]` filled; a file that starts with `_` is no page). */
+function addressOfPage(file: string): string | null {
+  const parts = file.replace(/\.(astro|ts|js|mjs|md|mdx|html)$/, '').split('/');
+  if (parts.some((part) => part.startsWith('_'))) return null;
+  if (parts.at(-1) === 'index') parts.pop();
+  return `/${parts.map((part) => part.replace(/\[\.\.\.[^\]]+\]/g, 'a/b').replace(/\[[^\]]+\]/g, ID)).join('/')}`;
+}
+
+function filesUnder(dir: string, inside = ''): string[] {
+  return readdirSync(path.join(dir, inside), { withFileTypes: true }).flatMap((entry) => {
+    const file = path.posix.join(inside, entry.name);
+    return entry.isDirectory() ? filesUnder(dir, file) : [file];
+  });
+}
+
+const publicPages = filesUnder(path.join(ROOT, 'apps/public/src/pages'))
+  .map(addressOfPage)
+  .filter((address) => address !== null);
+/** What a browser also asks the public server for: a style sheet, and addresses that do not exist there (it answers with its own 404 page). */
+const ALSO_PUBLIC = ['/_astro/page.abc123.css', '/login', '/admin', '/admin/login', '/assets/index-abc123.js', `/p/${ID}/members`, '/no-such-page'];
 
 /** Everything that is wrong with the rules, in words; an empty list means that every address arrives. */
-function problems(composeText: string, pages: readonly string[] = routerPages): string[] {
+function problems(composeText: string, pages: readonly string[] = routerPages, sitePages: readonly string[] = publicPages): string[] {
   const found: string[] = [];
   if (pages.length === 0) found.push('the router has no pages');
+  if (sitePages.length === 0) found.push('the public site has no pages');
 
-  const uses = valuesNaming(composeText, 'ADMIN_HOST');
-  if (uses.length !== 3) found.push(`ADMIN_HOST stands in ${String(uses.length)} values, not 3`);
-  if (!uses.every(adminHostIsRequiredIn)) found.push('ADMIN_HOST is not required everywhere');
+  for (const [name, count] of [['ADMIN_HOST', 3], ['PUBLIC_HOST', 2]] as const) {
+    const uses = valuesNaming(composeText, name);
+    if (uses.length !== count) found.push(`${name} stands in ${String(uses.length)} values, not ${String(count)}`);
+    if (!uses.every((use) => isRequiredIn(use, name))) found.push(`${name} is not required everywhere`);
+  }
 
   // An optional `${ADMIN_HOST}` is named above; it is filled here so that the addresses can still be asked.
-  const { routers } = readDeployment(composeText.replaceAll('${ADMIN_HOST}', ADMIN_HOST), ADMIN_HOST);
+  const filled = composeText.replaceAll('${ADMIN_HOST}', ADMIN_HOST).replaceAll('${PUBLIC_HOST}', PUBLIC_HOST);
+  const { routers } = readDeployment(filled, HOSTS);
   const ask = (entryPoint: EntryPoint, host: string, address: string, expected: string | null): void => {
     const got = answeredBy(routers, { entryPoint, host, path: address });
     if (got === expected) return;
@@ -70,16 +91,14 @@ function problems(composeText: string, pages: readonly string[] = routerPages): 
   };
 
   const adminAddresses = [...pages, ...ALSO_ADMIN];
+  const publicAddresses = [...sitePages, ...ALSO_PUBLIC];
   for (const address of adminAddresses) ask('websecure', ADMIN_HOST, address, 'admin');
+  for (const host of PUBLIC_HOSTS) for (const address of publicAddresses) ask('websecure', host, address, 'public');
+  // ⚠ The api's addresses are its own on EVERY host (14.8); everything else on a host that is not ours is nobody's.
+  for (const host of UNKNOWN_HOSTS) for (const address of [...adminAddresses, ...publicAddresses]) ask('websecure', host, address, null);
   for (const host of [ADMIN_HOST, ...OTHER_HOSTS]) {
     for (const address of API_ADDRESSES) ask('websecure', host, address, 'api');
-    for (const address of [...adminAddresses, ...API_ADDRESSES, ...PUBLIC_ADDRESSES, ...NOBODYS_ADDRESSES]) {
-      ask('web', host, address, null);
-    }
-  }
-  for (const host of OTHER_HOSTS) {
-    for (const address of PUBLIC_ADDRESSES) ask('websecure', host, address, 'public');
-    for (const address of NOBODYS_ADDRESSES) ask('websecure', host, address, null);
+    for (const address of [...adminAddresses, ...API_ADDRESSES, ...publicAddresses]) ask('web', host, address, null);
   }
   return found;
 }
@@ -108,18 +127,31 @@ describe('every address arrives (AC1, AC2, AC4)', () => {
     expect(routerPages.filter((page) => page.includes('$'))).toEqual([]);
   });
 
-  it('the real rules: admin on its host, the api and the public site where they were, nothing over plain HTTP', () => {
+  it('the public site has pages to ask about, their parameters filled', () => {
+    expect(publicPages.length).toBeGreaterThan(10);
+    expect(publicPages).toEqual(
+      expect.arrayContaining(['/', '/members', '/niyamavali', `/sahyog-vivran/${ID}`, `/sahyog-vivran/${ID}/memorial-photo`, '/.well-known/assetlinks.json']),
+    );
+    expect(publicPages.filter((page) => /[[\]]/.test(page))).toEqual([]);
+  });
+
+  it('the real rules: admin on its host, every public page on the main domain and www, the api everywhere, nothing over plain HTTP', () => {
     expect(problems(compose)).toEqual([]);
   });
 
   it('the labels are the ones decided', () => {
-    const { services, routers, networks } = readDeployment(compose, ADMIN_HOST);
+    const { services, routers, networks } = readDeployment(compose, HOSTS);
     expect(routers.map(({ name, service, rule, priority, entryPoints }) => ({ name, service, rule, priority, entryPoints }))).toEqual([
       { name: 'twt-api', service: 'api', rule: 'PathPrefix(`/api/v1`)', priority: 20000, entryPoints: ['websecure'] },
       { name: 'twt-admin', service: 'admin', rule: `Host(\`${ADMIN_HOST}\`)`, priority: 10000, entryPoints: ['websecure'] },
       { name: 'twt-api-down', service: 'admin', rule: 'PathPrefix(`/api/v1`)', priority: 15000, entryPoints: ['websecure'] },
-      { name: 'twt-public', service: 'public', rule: 'PathPrefix(`/p/`)', priority: 17, entryPoints: ['websecure'] },
-      expect.objectContaining({ name: 'twt-public-app-links', service: 'public', entryPoints: ['websecure'] }),
+      {
+        name: 'twt-public',
+        service: 'public',
+        rule: `Host(\`${PUBLIC_HOST}\`) || Host(\`www.${PUBLIC_HOST}\`)`,
+        priority: 5000,
+        entryPoints: ['websecure'],
+      },
     ]);
     expect(Object.fromEntries([...services].map(([name, s]) => [name, s.port]))).toEqual({
       api: '3000',
@@ -137,7 +169,7 @@ describe('every address arrives (AC1, AC2, AC4)', () => {
 
   it('⛔ while the api is down its addresses reach the admin server, which answers 503, on every host', () => {
     // A stopped container is one Traefik does not know: here, the api switched off.
-    const down = readDeployment(changed(compose, '- "traefik.enable=true"', '- "traefik.enable=false"'), ADMIN_HOST).routers;
+    const down = readDeployment(changed(compose, '- "traefik.enable=true"', '- "traefik.enable=false"'), HOSTS).routers;
     expect(down.map((router) => router.service)).not.toContain('api');
     const answers = [ADMIN_HOST, ...OTHER_HOSTS].flatMap((host) =>
       API_ADDRESSES.map((address) => answeredBy(down, { entryPoint: 'websecure', host, path: address })),
@@ -146,17 +178,43 @@ describe('every address arrives (AC1, AC2, AC4)', () => {
   });
 
   it('⛔ jobs has no address', () => {
-    const jobs = readDeployment(compose, ADMIN_HOST).services.get('jobs')!;
+    const jobs = readDeployment(compose, HOSTS).services.get('jobs')!;
     expect(jobs.labels.size).toBe(0);
     expect(jobs.networks).toEqual([]);
   });
 });
 
 describe('the check fails when an address would not arrive (AC4)', () => {
+  /** The public site's rules as they stood before Story 14.9 (`2026-10-10-312` AL9, `-315` C4). */
+  const publicRulesBefore = (text: string): string =>
+    changed(
+      changed(text, /\n *- "traefik\.http\.routers\.twt-public\.priority=.*"/, ''),
+      /- "traefik\.http\.routers\.twt-public\.rule=.*"/,
+      [
+        '- "traefik.http.routers.twt-public.rule=PathPrefix(`/p/`)"',
+        '      - "traefik.http.routers.twt-public-app-links.rule=Path(`/.well-known/apple-app-site-association`) || Path(`/.well-known/assetlinks.json`) || Path(`/peer-request`) || Path(`/invite`) || PathPrefix(`/_astro/`)"',
+        '      - "traefik.http.routers.twt-public-app-links.entrypoints=websecure"',
+      ].join('\n'),
+    );
+
+  it('⭐ the public rules before Story 14.9: the pages of the site belonged to nobody (F13)', () => {
+    const found = problems(publicRulesBefore(compose));
+    for (const page of publicPages) {
+      const line = `https://${PUBLIC_HOST}${page}: nobody, not public`;
+      if (page === '/peer-request' || page === '/invite' || page.startsWith('/.well-known/')) expect(found).not.toContain(line);
+      else expect(found).toContain(line);
+    }
+  });
+
+  it('⛔ a rule that lists its pages: a new page is nobody’s until somebody adds it', () => {
+    const listed = changed(compose, /twt-public\.rule=.*"/, `twt-public.rule=${publicPages.map((page) => `Path(\`${page}\`)`).join(' || ')}"`);
+    expect(problems(listed, routerPages, [...publicPages, '/a-new-page'])).toContain(`https://${PUBLIC_HOST}/a-new-page: nobody, not public`);
+  });
+
   it("the rules before this story: an empty page, and the Pariwar's pages on the public site (F1)", () => {
     const before = changed(
       changed(
-        changed(compose, /\n *- "traefik\.http\.routers\.[a-z-]+\.(priority|entrypoints)=.*"/g, ''),
+        changed(publicRulesBefore(compose), /\n *- "traefik\.http\.routers\.[a-z-]+\.(priority|entrypoints)=.*"/g, ''),
         /\n *- "traefik\.http\.routers\.twt-api-down\.rule=.*"/,
         '',
       ),
@@ -179,17 +237,21 @@ describe('the check fails when an address would not arrive (AC4)', () => {
   });
 
   it('a page of the site under /api/v1', () => {
-    expect(problems(compose, [...routerPages, '/api/v1/x'])).toEqual([`https://${ADMIN_HOST}/api/v1/x: api, not admin`]);
+    expect(problems(compose, [...routerPages, '/api/v1/x'])).toEqual([
+      `https://${ADMIN_HOST}/api/v1/x: api, not admin`,
+      ...UNKNOWN_HOSTS.map((host) => `https://${host}/api/v1/x: api, not nobody`),
+    ]);
   });
 
   it('no pages at all', () => {
     expect(problems(compose, [])).toEqual(['the router has no pages']);
+    expect(problems(compose, routerPages, [])).toEqual(['the public site has no pages']);
   });
 
   it.each([
     ['admin', `https://${ADMIN_HOST}/login: nobody, not admin`],
     ['api', `https://${ADMIN_HOST}/api/v1/auth/session: admin, not api`],
-    ['public', `https://example.org/p/${ID}/: nobody, not public`],
+    ['public', 'https://example.org/members: nobody, not public'],
   ])('traefik.enable taken off %s', (service, expected) => {
     expect(problems(withoutLabel(compose, service, 'traefik.enable='))).toContain(expected);
   });
@@ -198,17 +260,33 @@ describe('the check fails when an address would not arrive (AC4)', () => {
     ['api', 'twt-api', `http://${ADMIN_HOST}/api/v1/auth/session: api, not nobody`],
     ['admin', 'twt-admin', `http://${ADMIN_HOST}/login: admin, not nobody`],
     ['admin', 'twt-api-down', 'http://example.org/api/v1/auth/session: admin, not nobody'],
-    ['public', 'twt-public', `http://example.org/p/${ID}/: public, not nobody`],
-    ['public', 'twt-public-app-links', 'http://example.org/peer-request: public, not nobody'],
+    ['public', 'twt-public', 'http://example.org/members: public, not nobody'],
   ])('entrypoints taken off %s (%s): port 80 answers (F11)', (service, name, expected) => {
     expect(problems(withoutLabel(compose, service, `traefik.http.routers.${name}.entrypoints=`))).toContain(expected);
   });
 
-  it.each([0, 1, 2])('ADMIN_HOST made optional in its use %i', (use) => {
+  it.each([
+    ['ADMIN_HOST', 0],
+    ['ADMIN_HOST', 1],
+    ['ADMIN_HOST', 2],
+    ['PUBLIC_HOST', 0],
+    ['PUBLIC_HOST', 1],
+    ['PUBLIC_HOST', 2],
+  ])('%s made optional in its use %i', (name, use) => {
     let seen = -1;
-    const optional = compose.replace(/\$\{ADMIN_HOST:\?[^}]+\}/g, (text) => ((seen += 1) === use ? '${ADMIN_HOST}' : text));
+    const optional = compose.replace(new RegExp(`\\$\\{${name}:\\?[^}]+\\}`, 'g'), (text) => ((seen += 1) === use ? `\${${name}}` : text));
+    expect(seen).toBe(2);
     expect(optional).not.toBe(compose);
-    expect(problems(optional)).toEqual(['ADMIN_HOST is not required everywhere']);
+    expect(problems(optional)).toEqual([`${name} is not required everywhere`]);
+  });
+
+  it('no `www.`: its pages are nobody’s', () => {
+    expect(problems(changed(compose, / \|\| Host\(`www\.[^`]+`\)/, ''))).toContain('https://www.example.org/members: nobody, not public');
+  });
+
+  it('the public site ranked above the api: it answers in its place', () => {
+    const raised = problems(changed(compose, 'twt-public.priority=5000', 'twt-public.priority=30000'));
+    expect(raised).toContain('https://example.org/api/v1/auth/session: public, not api');
   });
 });
 
@@ -234,15 +312,17 @@ describe('the reader of rules refuses what it does not know', () => {
     'traefik.http.routers.x.entrypoints=websecure,other',
     'traefik.http.routers.x.priority=5',
     'traefik.http.routers.x.rule=Path(`${OTHER}`)',
+    'traefik.http.routers.x.rule=Host(`${PUBLIC_HOST}`)',
+    'traefik.http.routers.x.rule=Host(`${PUBLIC_HOST:-example.org}`)',
   ])('label %s', (label) => {
-    expect(() => readDeployment(file(label), ADMIN_HOST)).toThrow();
+    expect(() => readDeployment(file(label), HOSTS)).toThrow();
   });
 
   it('two services with the same priority for one address', () => {
     const { routers } = readDeployment(
       'services:\n' +
         ['a', 'b'].map((s) => `  ${s}:\n    labels:\n      - "traefik.enable=true"\n      - "traefik.http.routers.${s}.rule=Path(\`/x\`)"\n`).join(''),
-      ADMIN_HOST,
+      HOSTS,
     );
     expect(() => answeredBy(routers, { entryPoint: 'web', host: 'h', path: '/x' })).toThrow(/both answer/);
   });
@@ -253,13 +333,17 @@ describe('the reader of rules refuses what it does not know', () => {
   });
 });
 
-describe('one setting for the address (AC3)', () => {
-  const { services } = readDeployment(compose, ADMIN_HOST);
+describe('one setting for each address (AC3)', () => {
+  const { services } = readDeployment(compose, HOSTS);
   const environment = (service: string): Readonly<Record<string, string>> => services.get(service)!.environment;
 
   it('the sign-in check of the api and the links of the staff emails both use it', () => {
-    expect(fillAdminHost(environment('api')['WEBAUTHN_EXPECTED_ORIGIN']!, ADMIN_HOST)).toBe(`https://${ADMIN_HOST}`);
-    expect(fillAdminHost(environment('jobs')['ADMIN_APP_ORIGIN']!, ADMIN_HOST)).toBe(`https://${ADMIN_HOST}`);
+    expect(fillHosts(environment('api')['WEBAUTHN_EXPECTED_ORIGIN']!, HOSTS)).toBe(`https://${ADMIN_HOST}`);
+    expect(fillHosts(environment('jobs')['ADMIN_APP_ORIGIN']!, HOSTS)).toBe(`https://${ADMIN_HOST}`);
+  });
+
+  it('the passkeys belong to the main domain, from the same setting as the public site’s rule (14.9)', () => {
+    expect(fillHosts(environment('api')['WEBAUTHN_RP_ID']!, HOSTS)).toBe(PUBLIC_HOST);
   });
 
   it('⛔ no staff email is switched on by this file (roster Row 24)', () => {

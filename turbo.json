@@ -26,15 +26,10 @@
         "$TURBO_ROOT$/packages/bank-parsers/src/payment-number.ts",
         "$TURBO_ROOT$/packages/domain/src/bank-statement/schema.ts",
         "$TURBO_ROOT$/infra/dokploy/compose.yaml",
+        "$TURBO_ROOT$/apps/public/src/pages/**",
         "$TURBO_ROOT$/.npmrc",
         "$TURBO_ROOT$/packages/*/package.json"
       ],
-      "outputs": ["coverage/**"],
-      "env": ["DATABASE_URL"]
-    },
-    "@twt/public#test": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/dokploy/compose.yaml"],
       "outputs": ["coverage/**"],
       "env": ["DATABASE_URL"]
     },

@@ -1,8 +1,9 @@
 // scripts/ci-wiring/ci-wiring.test.ts
 //
-// Pins the two ways ci.yml could silently test LESS than it looks like it does (BigDev 2026-12-26):
+// Pins the ways ci.yml could silently test LESS than it looks like it does (BigDev 2026-12-26):
 //   1. the text-only skip — `changes` decides, `install` is skipped, and every job that needs `install` goes with it;
-//   2. the shards of `test` and `integration-tests` — a package in no shard would run nowhere, with a green result.
+//   2. the shards of `test` and `integration-tests` — a package in no shard would run nowhere, with a green result;
+//   3. the images (Story 14.9) — one that no job builds and starts can be broken for weeks, as three were.
 // Runs as a step of ci.yml's `install` job, and in scripts/ci-local.sh. ci.yml is parsed as YAML, never matched as text.
 //
 // What this does NOT prove: that GitHub skips the dependants of a skipped job (documented behaviour; seen on real runs).
@@ -27,7 +28,7 @@ interface Shard {
 interface Job {
   needs?: string | string[];
   if?: string;
-  strategy?: { 'fail-fast'?: boolean; matrix?: { include?: Shard[] } };
+  strategy?: { 'fail-fast'?: boolean; matrix?: { include?: Shard[]; app?: string[] } };
   steps?: { run?: string }[];
 }
 const jobs = (parseYaml(read('.github/workflows/ci.yml')) as { jobs: Record<string, Job> }).jobs;
@@ -101,6 +102,41 @@ describe('ci.yml — the shards cover every package', () => {
     expect(turbo('test')).toEqual(['pnpm turbo run test --concurrency=4 ${{ matrix.filters }}']);
     expect(turbo('integration-tests')).toEqual(['pnpm turbo run test --concurrency=1 ${{ matrix.filters }} ${{ matrix.args }}']);
     for (const id of ['test', 'integration-tests']) expect(jobs[id]?.strategy?.['fail-fast'], id).toBe(false);
+  });
+});
+
+describe('ci.yml — every image is built and started (Story 14.9)', () => {
+  const runs = (id: string): string[] => (jobs[id]?.steps ?? []).map((s) => s.run ?? '').filter((r) => r !== '');
+
+  it('`image` has one job for each app with a Dockerfile: the same four a deployment builds', () => {
+    const files = execFileSync('git', ['ls-files', 'apps/*/Dockerfile'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n');
+    const apps = files.map((file) => file.split('/')[1]!).sort();
+    expect(apps).toEqual(['admin', 'api', 'jobs', 'public']);
+    expect([...(jobs.image?.strategy?.matrix?.app ?? [])].sort()).toEqual(apps);
+    expect(jobs.image?.strategy?.['fail-fast']).toBe(false);
+    const staging = (parseYaml(read('.github/workflows/deploy-staging.yml')) as { jobs: Record<string, Job> }).jobs;
+    expect([...(staging['build-and-push']?.strategy?.matrix?.app ?? [])].sort()).toEqual(apps);
+  });
+
+  it('it builds before anything is installed, so the image can take nothing from the runner, and then starts it', () => {
+    expect(runs('image')).toEqual([
+      'docker build -f "apps/${{ matrix.app }}/Dockerfile" -t "twt-check/${{ matrix.app }}:check" .',
+      'pnpm install --frozen-lockfile',
+      'bash scripts/image-check/check.sh "${{ matrix.app }}"',
+    ]);
+  });
+
+  it('⛔ the stand-in for Google is in no image: only the check mounts it', () => {
+    for (const app of ['admin', 'api', 'jobs', 'public']) {
+      const runtime = read(`apps/${app}/Dockerfile`).split(/^# -+ runtime.*$/m)[1]?.replace(/^#.*$/gm, '');
+      expect(runtime, app).toBeDefined();
+      expect(runtime, app).not.toMatch(/image-check|scripts|COPY \. /);
+    }
+  });
+
+  it('the settings test runs beside this one', () => {
+    expect(runs('install')).toEqual(['pnpm install --frozen-lockfile', 'pnpm ci-wiring:test', 'pnpm deploy-settings:test']);
+    expect(read('scripts/ci-local.sh')).toMatch(/^run "deploy-settings" +"pnpm deploy-settings:test"$/m);
   });
 });
 

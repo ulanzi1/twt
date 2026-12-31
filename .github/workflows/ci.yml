@@ -86,6 +86,8 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm ci-wiring:test
+      # Story 14.9: infra/dokploy/compose.yaml passes each server the settings it reads.
+      - run: pnpm deploy-settings:test
 
   lint:
     name: lint
@@ -195,6 +197,33 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build
+
+  image:
+    name: image (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    # Seen on the test server: a build takes 40 s to 4 min (admin the longest), a check under 1 min.
+    timeout-minutes: 20
+    needs: install
+    # Story 14.9 (AC8, `2026-12-31-753` DL7): builds each image from the checkout and starts it with the settings of
+    # infra/dokploy/compose.yaml. Until then nothing in CI did, and none of the api, jobs and public images built or started while every
+    # run was green. `pnpm install` here is for the migrations only: ⛔ the image takes nothing from it (.dockerignore).
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, jobs, public, admin]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f "apps/${{ matrix.app }}/Dockerfile" -t "twt-check/${{ matrix.app }}:check" .
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.2
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/image-check/check.sh "${{ matrix.app }}"
 
   db-check:
     name: db-check

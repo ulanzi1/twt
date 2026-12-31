@@ -1,0 +1,35 @@
+# Story 14.9 (AC8) — laid over infra/dokploy/compose.yaml by check.sh: the REAL file's settings, with a database, a stand-in for Google
+# and nothing that reaches outside. ⛔ Never a deployment.
+services:
+  api:
+    restart: "no"
+    environment: &stand-in
+      NODE_OPTIONS: --require=/check/google-stand-in.cjs
+      STAND_IN_DATABASE_URL: ${SERVICE_DATABASE_URL}
+      # MSG91: an address that refuses. The api says so in its log and starts.
+      SMS_GATEWAY_API_URL: http://127.0.0.1:9
+    # ⛔ Mounted, in no image.
+    volumes: ["${CHECK_INSIDE}:/check:ro"]
+  jobs:
+    restart: "no"
+    environment: *stand-in
+    volumes: ["${CHECK_INSIDE}:/check:ro"]
+  public:
+    restart: "no"
+  admin:
+    restart: "no"
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: twt_dev_app
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: twt_dev
+    ports: ["127.0.0.1::5432"]
+    healthcheck:
+      # Over TCP: the image's first, temporary server answers on its socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "twt_dev_app", "-d", "twt_dev"]
+      interval: 1s
+      retries: 60
+networks:
+  # This run's own, instead of Dokploy's.
+  dokploy-network: !override {}

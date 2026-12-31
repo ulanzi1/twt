@@ -1,4 +1,4 @@
-// Story 14.8 (AC4) — reads the routing labels of `infra/dokploy/compose.yaml` the way Traefik's Docker provider does, and says
+// Story 14.8 (AC4), 14.9 (AC6) — reads the routing labels of `infra/dokploy/compose.yaml` the way Traefik's Docker provider does, and says
 // which service answers an address.
 //
 // ⛔ It knows ONLY what our file uses: `Host`, `Path`, `PathPrefix`, `&&`, `||`, entry points, priorities, one service port and
@@ -46,11 +46,16 @@ export interface Deployment {
 }
 
 const DEFAULT_ENTRY_POINTS: readonly EntryPoint[] = ['web', 'websecure'];
-const REQUIRED_ADMIN_HOST = /\$\{ADMIN_HOST:\?[^${}]+\}/g;
 
-/** Fills `${ADMIN_HOST:?…}` as Compose does. Any other `$` in a label is something this reader does not know. */
-export function fillAdminHost(value: string, adminHost: string): string {
-  const filled = value.replace(REQUIRED_ADMIN_HOST, adminHost);
+/** The two settings a label may name. */
+export type HostSetting = 'ADMIN_HOST' | 'PUBLIC_HOST';
+export type Hosts = Readonly<Record<HostSetting, string>>;
+const HOST_SETTINGS: readonly HostSetting[] = ['ADMIN_HOST', 'PUBLIC_HOST'];
+const required = (name: HostSetting): RegExp => new RegExp(`\\$\\{${name}:\\?[^$\{}]+\\}`, 'g');
+
+/** Fills `${ADMIN_HOST:?…}` and `${PUBLIC_HOST:?…}` as Compose does. Any other `$` in a label is something this reader does not know. */
+export function fillHosts(value: string, hosts: Hosts): string {
+  const filled = HOST_SETTINGS.reduce((text, name) => text.replace(required(name), hosts[name]), value);
   if (filled.includes('$')) throw new Error(`unknown "$" in ${JSON.stringify(value)}`);
   return filled;
 }
@@ -71,10 +76,10 @@ export function valuesNaming(composeText: string, name: string): string[] {
   return found;
 }
 
-/** True when the value names `ADMIN_HOST` only as `${ADMIN_HOST:?<a message>}`, the form that stops the deployment when it is unset. */
-export function adminHostIsRequiredIn(value: string): boolean {
-  const without = value.replace(REQUIRED_ADMIN_HOST, '');
-  return without !== value && !without.includes('ADMIN_HOST');
+/** True when the value names the setting only as `${NAME:?<a message>}`, the form that stops the deployment when it is unset. */
+export function isRequiredIn(value: string, name: HostSetting): boolean {
+  const without = value.replace(required(name), '');
+  return without !== value && !without.includes(name);
 }
 
 type Token = { kind: 'and' | 'or' } | { kind: 'matcher'; name: string; value: string };
@@ -137,14 +142,14 @@ function strings(value: unknown, what: string): string[] {
   return value as string[];
 }
 
-function readLabels(service: string, value: unknown, adminHost: string): Map<string, string> {
+function readLabels(service: string, value: unknown, hosts: Hosts): Map<string, string> {
   const labels = new Map<string, string>();
   for (const line of strings(value, `${service}.labels`)) {
     const cut = line.indexOf('=');
     if (cut < 1) throw new Error(`${service}: the label ${JSON.stringify(line)} has no value`);
     const key = line.slice(0, cut);
     if (labels.has(key)) throw new Error(`${service}: the label ${key} stands twice`);
-    labels.set(key, fillAdminHost(line.slice(cut + 1), adminHost));
+    labels.set(key, fillHosts(line.slice(cut + 1), hosts));
   }
   return labels;
 }
@@ -161,14 +166,14 @@ function readPriority(value: string): number {
   return Number(value);
 }
 
-export function readDeployment(composeText: string, adminHost: string): Deployment {
+export function readDeployment(composeText: string, hosts: Hosts): Deployment {
   const file = record(parse(composeText), 'compose.yaml');
   const services = new Map<string, ComposeService>();
   const routers: Router[] = [];
 
   for (const [service, raw] of Object.entries(record(file['services'], 'services'))) {
     const definition = record(raw, service);
-    const labels = readLabels(service, definition['labels'], adminHost);
+    const labels = readLabels(service, definition['labels'], hosts);
     const ports: string[] = [];
     const parts = new Map<string, { rule?: string; priority?: number; entryPoints?: EntryPoint[] }>();
 

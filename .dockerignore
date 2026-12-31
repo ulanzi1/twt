@@ -1,0 +1,17 @@
+# What no image needs (Story 14.9). The images are built from the whole checkout (`COPY . .`), so this list keeps them small, keeps a
+# developer's own files and settings out of them, and keeps a change to a document from rebuilding everything.
+# ⛔ Not the *.yaml files at the root: the servers read governance_boundary.yaml and fr-100-non-add.yaml while they run.
+**/node_modules
+**/dist
+**/.turbo
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+.git
+.pnpm-store
+.claude
+.agents
+_bmad
+_bmad-output
+docs
+apps/mobile

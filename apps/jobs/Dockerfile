@@ -1,44 +1,32 @@
-# Multi-stage Dockerfile for @twt/jobs.
-# Runtime entrypoint is the pg-boss worker boot (Story 1.12): dist/src/boot.js
-# starts the boss, registers workers, schedules crons, and drains on SIGTERM.
+# Dockerfile for @twt/jobs, the pg-boss worker. Built from the root of the checkout: `docker build -f apps/jobs/Dockerfile .` (needs
+# BuildKit).
+#
+# The worker runs FROM ITS SOURCE, through `tsx` (Story 14.9, `2026-12-31-753` DL1; why: apps/api/Dockerfile). `boot.ts` starts the
+# queue, registers the workers, schedules the crons, answers /health on 8080, and finishes its running work on SIGTERM.
 
 # ---------- base ----------
 FROM node:22.22.2-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.30.3 --activate
 WORKDIR /app
+# Without it pnpm asks before it replaces a node_modules folder, and stops where nobody can answer.
+ENV CI=true
 
-# ---------- deps ----------
+# ---------- deps: the source and its production packages ----------
 FROM base AS deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
-COPY tsconfig.base.json ./
-COPY apps/jobs/package.json ./apps/jobs/
-COPY packages/queue/package.json ./packages/queue/
-COPY packages/eslint-config-twt/package.json ./packages/eslint-config-twt/
-COPY packages/tokens/package.json ./packages/tokens/
-COPY packages/i18n/package.json ./packages/i18n/
-COPY packages/domain/package.json ./packages/domain/
-# Story 14.7a: @twt/logger (a runtime dependency of domain, queue, channels, edge and the app) — its manifest makes it a workspace
-# project at install time. (pnpm skips an importer whose manifest is absent, so `--frozen-lockfile` passes without this line; it is
-# here so the install matches the lockfile's importers.)
-COPY packages/logger/package.json ./packages/logger/
-COPY packages/contracts/package.json ./packages/contracts/
-COPY packages/api-client/package.json ./packages/api-client/
-COPY packages/platform-adapters/package.json ./packages/platform-adapters/
-COPY packages/bank-parsers/package.json ./packages/bank-parsers/
-COPY packages/events/package.json ./packages/events/
-COPY packages/ui/package.json ./packages/ui/
-RUN pnpm install --frozen-lockfile
-
-# ---------- build ----------
-FROM deps AS build
 COPY . .
-RUN pnpm turbo run build --filter=@twt/jobs
+# The two `--config` flags: apps/api/Dockerfile says why. ⛔ No `pnpm fetch`.
+RUN pnpm install --prod --frozen-lockfile --ignore-scripts \
+      --config.node-linker=isolated --config.shamefully-hoist=true --filter "@twt/jobs..." \
+  && rm -rf apps/*/tests packages/*/tests
 
 # ---------- runtime ----------
-FROM base AS runtime
+FROM node:22.22.2-alpine AS runtime
 ENV NODE_ENV=production
-COPY --from=build /app/apps/jobs/dist ./apps/jobs/dist
-COPY --from=build /app/apps/jobs/package.json ./apps/jobs/
-# pg-boss worker runtime entrypoint (Story 1.12): boot.ts compiles to
-# dist/src/boot.js (tsconfig rootDir "." preserves the src/ path segment).
-CMD ["node", "apps/jobs/dist/src/boot.js"]
+WORKDIR /app
+# The rule files, read from the root (apps/api/Dockerfile says what happens without them).
+COPY --from=deps /app/package.json /app/governance_boundary.yaml /app/fr-100-non-add.yaml ./
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/packages ./packages
+COPY --from=deps /app/apps/jobs ./apps/jobs
+USER node
+CMD ["node", "--import", "tsx", "apps/jobs/src/boot.ts"]

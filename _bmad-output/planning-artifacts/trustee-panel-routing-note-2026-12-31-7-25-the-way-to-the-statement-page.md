@@ -1,6 +1,6 @@
 # Trustee Panel — how does a family find the page for its bank statement, and what does it read when something does not work there?
 
-> **Status: WRITTEN 2026-12-31; NOT SENT.** Two questions, about words for a family. ⛔ BigDev has not read the Hindi yet.
+> **Status: WRITTEN 2026-12-31; READY TO SEND, not sent.** Two questions, about words for a family. BigDev has read the Hindi (*"Hindi is fine"*).
 > ⭐ **Nothing is live.** The system is not in production, and this is not built yet.
 > **Checked:** every command in E4 was run on 2026-12-31 on the code at `2cdcda6a5` and the records of this branch, and each result is as stated. **Rewritten the same day, before sending:** BigDev decided that no code is asked for (`2026-12-31-760`), so the words around the code are gone.
 

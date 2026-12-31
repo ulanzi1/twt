@@ -10,20 +10,23 @@
 -- Hand-supplements (in apply order):
 --   1. Idempotent CREATE ROLE twt_app / twt_service (NOLOGIN groups). These MUST
 --      exist before the CREATE POLICY ... TO twt_app statements below.
---   2. Explicit ALTER ROLE ... NOBYPASSRLS — defensive even though CREATE ROLE
---      defaults to NOBYPASSRLS; this is the authoritative declarative surface
---      that closes Story 1.2 deferred W1 (BYPASSRLS not asserted in Terraform —
---      Cloud SQL's google_sql_user cannot express role-attribute flags, so the
---      migration is the cleaner home).
---   3. GRANT membership of both group roles to the Cloud SQL login role
---      (twt_dev_app per Story 1.2 Terraform) + table privileges to the group
---      roles. The membership grant lets RLS policies `TO twt_app` apply to
---      twt_dev_app; the table grants let a `SET ROLE twt_app` session (the
---      production non-superuser posture) actually read/write events_log.
---      ⚠ `GRANT twt_service TO twt_dev_app` is dev/CI-only — production wires a
---      separate twt_service-login role with its own credentials (deferred
---      D9-1.6 / Story 1.10). In local Docker + CI the single login role
---      (twt_dev_app = POSTGRES_USER = superuser) plays every part.
+--   2. ALTER ROLE ... NOBYPASSRLS where somebody had set the attribute (CREATE
+--      ROLE defaults to NOBYPASSRLS); this is the authoritative declarative
+--      surface that closes Story 1.2 deferred W1 (BYPASSRLS not asserted in
+--      Terraform — Cloud SQL's google_sql_user cannot express role-attribute
+--      flags, so the migration is the cleaner home). ⚠ Only where it is set:
+--      Postgres refuses the statement to a login without BYPASSRLS even when it
+--      would change nothing (42501), and a deployment's login has none. Where it
+--      IS set, that same refusal stops the run, as it should.
+--   3. Membership + table privileges. Whoever runs this gets twt_app, under
+--      whatever name (CURRENT_USER: Terraform names the login twt_<env>_app).
+--      Since Postgres 16 the login that made a role may give it away but not
+--      switch into it, and every request does SET LOCAL ROLE twt_app. ⛔ It
+--      never gets twt_service: a deployment has a login of its own for that
+--      (deferred D9-1.6; roster Row 26). Only the login of development and CI,
+--      twt_dev_app (= POSTGRES_USER = superuser), which plays every part, gets
+--      both, where it exists. The table grants let a `SET ROLE twt_app` session
+--      actually read/write events_log.
 --   4. ALTER TABLE events_log FORCE ROW LEVEL SECURITY — applies RLS even to the
 --      table owner (a non-superuser owner in production), so no future
 --      owner-run migration silently reads cross-tenant rows.
@@ -31,6 +34,14 @@
 --      regains BYPASSRLS. A future operator's manual `ALTER ROLE twt_app
 --      BYPASSRLS` (an ill-advised "let me debug" moment) fails the next
 --      `pnpm db:migrate`. The cheapest RLS-posture regression detector.
+--
+-- ⚠ EDITED 2026-12-31 (Story 14.13, decision 2026-12-31-764), steps 2 and 3:
+-- as first written this file stopped under every login that is no superuser, so
+-- no deployment's database could be made. An old migration may be edited only
+-- because it had never run past development, and a database that ran the old
+-- text does not notice: drizzle compares the date of the last applied
+-- migration, not the file's hash. The schema and the memberships of a new
+-- development database are the same as before.
 --
 -- The USING/WITH CHECK expression is `pariwar_id = nullif(current_setting(
 -- 'app.pariwar_id', true), '')::uuid`. The `nullif(…, '')` maps an unset session
@@ -42,8 +53,8 @@
 -- Idempotency invariant (architecture §1.8 line 1003-1005 + Story 1.2 README §4)
 -- preserved: re-running migration 0002 is a no-op — drizzle consults
 -- drizzle.__drizzle_migrations to skip applied migrations, and every statement
--- below is independently idempotent (DO-block guards for CREATE ROLE; ENABLE /
--- FORCE / NOBYPASSRLS / GRANT are no-ops when already in the target state).
+-- below is independently idempotent (DO-block guards for CREATE ROLE and
+-- NOBYPASSRLS; ENABLE / FORCE / GRANT are no-ops when already in the target state).
 -- The snapshot at meta/0002_snapshot.json records only the table-shape view
 -- (ENABLE RLS + the two policies); the role/grant/force/self-test hand-
 -- supplements are invisible to `drizzle-kit check`, matching migration 0001.
@@ -57,12 +68,23 @@ DO $$ BEGIN
     CREATE ROLE twt_service NOLOGIN NOBYPASSRLS;
   END IF;
 END $$;--> statement-breakpoint
--- (2) Explicit defensive NOBYPASSRLS (idempotent — no-op when already set).
-ALTER ROLE twt_app NOBYPASSRLS;--> statement-breakpoint
-ALTER ROLE twt_service NOBYPASSRLS;--> statement-breakpoint
+-- (2) Take BYPASSRLS away where it is set. ⛔ Not without the IF: see the header.
+DO $$ BEGIN
+  IF (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'twt_app') THEN
+    ALTER ROLE twt_app NOBYPASSRLS;
+  END IF;
+  IF (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'twt_service') THEN
+    ALTER ROLE twt_service NOBYPASSRLS;
+  END IF;
+END $$;--> statement-breakpoint
 -- (3) Membership + table privileges (idempotent — GRANT is a no-op if present).
-GRANT twt_app TO twt_dev_app;--> statement-breakpoint
-GRANT twt_service TO twt_dev_app;--> statement-breakpoint
+GRANT twt_app TO CURRENT_USER;--> statement-breakpoint
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'twt_dev_app') THEN
+    GRANT twt_app TO twt_dev_app;
+    GRANT twt_service TO twt_dev_app;
+  END IF;
+END $$;--> statement-breakpoint
 GRANT SELECT, INSERT ON events_log TO twt_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON events_log TO twt_service;--> statement-breakpoint
 -- drizzle-kit-emitted: turn RLS on for events_log (inert without policies).

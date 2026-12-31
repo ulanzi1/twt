@@ -31,7 +31,8 @@ packages/domain/
 │   ├── 0000_init-baseline.sql
 │   └── meta/{_journal,0000_snapshot}.json
 ├── scripts/
-│   └── migrate.ts          db:migrate wrapper (resolves Secret Manager → drizzle migrator)
+│   ├── migrate.ts          db:migrate command (resolves Secret Manager → apply-migrations.ts)
+│   └── apply-migrations.ts drizzle's migrator + the stop for a later migration that would miss rows (§3)
 ├── seed/
 │   ├── dev/                synthetic seed data (no PII per architecture §5.5)
 │   └── staging/
@@ -104,7 +105,8 @@ Per architecture §1.8 line 988-997:
 drizzle-kit's `migrate` command applies migrations in order, tracked in
 `drizzle.__drizzle_migrations`. Once a migration has been applied to any
 environment past dev, it is **immutable** — fixing a mistake means a new
-forward migration. The `db:push` command is **forbidden** because it bypasses
+forward migration. (`0002` was edited on 2026-12-31, before any deployment had
+run it: see its header.) The `db:push` command is **forbidden** because it bypasses
 migration history; this workspace's `package.json` deliberately omits it.
 
 ### Authoring a new migration
@@ -124,6 +126,27 @@ pnpm db:check
 # 6. Commit the schema source, the .sql file, and meta/*.json TOGETHER. They
 #    are a single logical unit.
 ```
+
+### A migration that reads or changes stored rows (Story 14.13)
+
+A deployment's login is no superuser, and our tables force row security on their owner too. There, such a statement finds **no rows and
+says nothing**; in development and CI the login is a superuser, so it works and no test shows it. `pnpm db:migrate` therefore stops it, on
+every database that already has migrations: a statement that begins with `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `DO`, `SELECT`, `WITH`,
+`COPY` or `CALL` runs under `row_security = off`, which makes Postgres refuse it (42501) instead of leaving rows out. Nothing of the run
+stays. ⚠ You see it first at the staging deployment. So write, for **each** table with forced row security that it reads or changes:
+
+```sql
+ALTER TABLE members NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+UPDATE members SET …;--> statement-breakpoint
+ALTER TABLE members FORCE ROW LEVEL SECURITY;
+```
+
+⛔ **Not stopped, so nobody tells you:**
+
+- **A foreign key added to a table that already has rows** is checked against none of them and marked valid. Put `NO FORCE` on BOTH tables
+  before it and `FORCE` on both after it. (For a table made in the same migration nothing is needed.)
+- `CREATE TABLE … AS` and `CREATE` / `REFRESH MATERIALIZED VIEW`: they read rows and are not looked at. No migration has one today; put
+  `NO FORCE` and `FORCE` around them too.
 
 ### Hand-supplemented migration pattern (triggers, RLS, etc.)
 
@@ -369,15 +392,17 @@ than an application-layer discipline a forgotten `WHERE` clause can undo.
 | ------------- | --------------- | ------------------------------------------------------------- |
 | `twt_app`     | NOLOGIN group   | Normal request handlers. Every RLS policy binds `TO twt_app`. |
 | `twt_service` | NOLOGIN group   | Batch jobs / cross-tenant tooling (Story 1.10 + 7.x).         |
-| `twt_dev_app` | Cloud SQL login | The application login role; GRANTed membership in both groups.|
+| `twt_<env>_app` | Cloud SQL login | A deployment's application login; no superuser. It runs the migrations, which make it a member of `twt_app`, ⛔ never of `twt_service`. |
+| `twt_dev_app` | Docker / CI login | The same in development and CI, where it is a superuser and a member of both groups. |
 
-Both group roles are `NOBYPASSRLS` (migration 0002 sets it explicitly + a
+Both group roles are `NOBYPASSRLS` (migration 0002 takes it away where it is set + a
 migration-time self-test fails the migrator if either ever regains BYPASSRLS —
 closes Story 1.2 deferred W1). The login role's effective privileges include the
-group's, so policies `TO twt_app` apply to `twt_dev_app` via membership. In
-production `twt_dev_app` is a non-superuser, so RLS applies directly; in local
-Docker / CI it is a superuser (created by `POSTGRES_USER`) that **bypasses** RLS,
-so the integration tests `SET LOCAL ROLE twt_app` to shed superuser.
+group's, so in a deployment, where the login is no superuser, policies
+`TO twt_app` apply to it via membership, also when it has not switched its role;
+in local Docker / CI `twt_dev_app` is a superuser (created by `POSTGRES_USER`)
+that **bypasses** RLS, so the integration tests `SET LOCAL ROLE twt_app` to shed
+superuser.
 
 ### Session-variable contract
 

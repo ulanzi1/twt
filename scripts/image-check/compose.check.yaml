@@ -5,7 +5,8 @@ services:
     restart: "no"
     environment: &stand-in
       NODE_OPTIONS: --require=/check/google-stand-in.cjs
-      STAND_IN_DATABASE_URL: ${SERVICE_DATABASE_URL}
+      # The app's own login, as a deployment has it (Story 14.13): the stand-in hands out this address as the secret.
+      STAND_IN_DATABASE_URL: ${CHECK_APP_DATABASE_URL}
       # MSG91: an address that refuses. The api says so in its log and starts.
       SMS_GATEWAY_API_URL: http://127.0.0.1:9
     # ⛔ Mounted, in no image.
@@ -21,13 +22,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: twt_dev_app
+      # The superuser of this cluster. ⛔ Not `twt_dev_app`: with a role of that name the check would not see that a migration needs it.
+      POSTGRES_USER: cluster_admin
       POSTGRES_PASSWORD: devpass
-      POSTGRES_DB: twt_dev
+      POSTGRES_DB: postgres
+    volumes: ["${CHECK_INSIDE}/deployment-login.sql:/docker-entrypoint-initdb.d/deployment-login.sql:ro"]
     ports: ["127.0.0.1::5432"]
     healthcheck:
-      # Over TCP: the image's first, temporary server answers on its socket only.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "twt_dev_app", "-d", "twt_dev"]
+      # Over TCP: the image's first, temporary server, which runs the file above, answers on its socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "cluster_admin", "-d", "twt_check"]
       interval: 1s
       retries: 60
 networks:

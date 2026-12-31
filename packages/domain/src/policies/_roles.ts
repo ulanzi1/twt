@@ -15,11 +15,12 @@
 //
 // Both roles are declared `.existing()` so drizzle-kit treats them as
 // externally-managed: the `CREATE ROLE` DDL is hand-supplemented (idempotently)
-// in migration 0002_events-log-rls.sql, NOT emitted by `db:generate`. The
-// application's actual Cloud SQL login role (`twt_dev_app` per Story 1.2
-// Terraform) is GRANTed membership in both group roles by the same migration;
-// a login role's effective privileges include those of any group role it is a
-// member of, so RLS policies `TO twt_app` apply to `twt_dev_app` via membership.
+// in migration 0002_events-log-rls.sql, NOT emitted by `db:generate`. The same
+// migration makes the login that runs it (a deployment's `twt_<env>_app`, per
+// Terraform) a member of `twt_app`, and only the login of development and CI
+// (`twt_dev_app`) a member of both. A login role's effective privileges include
+// those of any group role it is a member of, so RLS policies `TO twt_app` apply
+// to a deployment's login via membership.
 
 import { pgRole } from 'drizzle-orm/pg-core';
 

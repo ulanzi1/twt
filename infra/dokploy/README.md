@@ -39,24 +39,33 @@ Cloudflare or Dokploy itself. The host needs **Docker 25 or later** (the health 
 §2 step 4); the database logins (below); the certificate and the DNS records; the settings in Dokploy; the deployment; the first
 staff account.
 
-⛔⛔ **The first deployment cannot be made yet.** Four things about the database are still owed:
+⛔⛔ **The first deployment cannot be made yet.** Three things about the database are still owed:
 
-- **The migrations do not run for a deployment's login** (row `14-13-the-migrations-run-on-a-real-database`). Tried on a test server,
-  PostgreSQL 16: they stop unless the login may bypass row security and a role named `twt_dev_app` exists.
 - **The public site's login**, one that can only read, does not exist (row `14-12-the-public-site-reads-with-a-login-that-can-only-read`,
   `2026-12-31-759`). All four services deploy from one file, which asks for it.
 - **The service login** has no step that makes it (roster Row 26).
 - **The queue's schema** (`pgboss`) is made by whichever server starts first, and no step gives the other server's login any right on
-  it. The one grant step (`../gcp/README.md`) is for the app's login; `docs/runbooks/job-queue-operations.md` names the service login.
-  Read, not tried.
+  it. Tried on a test server: the app's login makes it without the grant of `../gcp/README.md`, as a member of the role that owns the
+  database (that Cloud SQL's databases belong to `cloudsqlsuperuser` is assumed); the service login needs
+  `GRANT CREATE ON DATABASE … TO` it first. `docs/runbooks/job-queue-operations.md` names the service login.
 
 ### The database logins
 
-- **The app's login** (`twt_<ENV>_app`, made by Terraform) must be a member of the role `twt_app`: the api switches into it for each
-  Pariwar's data, and without this every such request is refused. Once, after the migrations, signed in as the login that ran them:
-  `GRANT twt_app TO twt_staging_app;` (production: `twt_prod_app`). ⚠ Tried on a test server (PostgreSQL 16): with this grant a login
-  that is no superuser makes the first staff account. ⛔ Not tried against Cloud SQL, and the api was not run under such a login.
-- **The service login** (`SERVICE_DATABASE_URL`): no step makes it or gives it its rights yet (roster Row 26, open).
+- **The app's login** (`twt_<ENV>_app`, made by Terraform) **runs the migrations** (Story 14.13, `2026-12-31-764`). It needs nothing by
+  hand before or after: the migrations make the roles `twt_app` and `twt_service` and give this login the switch into `twt_app`, which
+  the api does for each Pariwar's data. Only a login that did NOT run them needs `GRANT twt_app TO …;`, given by the one that did.
+  - ⛔ **Always the same login for one database server.** The roles belong to the whole server: a second login that runs the migrations
+    into another database there is refused (*"Only roles with the ADMIN option…"*). The same login may make a second database.
+  - It owns every table, so it may also switch off the triggers that keep the audit log unchangeable (`deferred-work.md`, 14.13-D1).
+  - A later migration that would miss stored rows under this login **stops, and nothing of the run is applied**; the last line of the
+    message names the way out. ⚠ Not everything is stopped: a foreign key added to a table that already has rows is checked against
+    none. How to write them: `packages/domain/README.md` §3.
+  - ⚠ Tried on a test server (PostgreSQL 16) with a login of this shape, and by CI at every code change: all migrations run and the
+    api starts. Once by hand: the first staff account was made and signed in with its password, up to the question for the passkey. ⛔ No
+    more of the api was used under this login, and nothing was tried against Cloud SQL.
+- **The service login** (`SERVICE_DATABASE_URL`): no step makes it or gives it its rights yet (roster Row 26, open). ⛔ The app's login
+  cannot make one with `BYPASSRLS`, which the papers ask for: only a superuser or a login that has it may. Whether any login on Cloud SQL
+  can is not known; ask a real instance first (the question is at Row 26).
 - **The public site's login** (`PUBLIC_DATABASE_URL`): does not exist yet (row `14-12`). ⛔ Never give the public site the app's or the
   service login, or any login that can write.
 

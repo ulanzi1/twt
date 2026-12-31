@@ -15,6 +15,10 @@
 // needs a line, with its reason, in `long-texts.json`; and every line of that list must still be true. ⚠ It counts
 // words, it does ⛔ judge clarity: that is the tone review (`docs/tone-review-checklist.md` §1).
 
+//
+// Story 6.44 (`2026-12-16-596` Q3 B; `2026-12-31-768` DL12) adds a third, `checkFamilyWord`: a member-facing text says "request for support" / "सहायता का अनुरोध",
+// ⛔ "claim" / "दावा", or it has a line with its reason in `claim-word-exceptions.json`. ⚠ It finds a word, it does ⛔ judge a sentence.
+
 import { resolveClassification } from '../src/classification.js';
 import type { ClassificationConfig } from '../src/classification.js';
 
@@ -85,15 +89,31 @@ export function countWords(value: string): number {
   return trimmed === '' ? 0 : trimmed.split(/\s+/).length;
 }
 
-/** Validate the parsed `long-texts.json`: an object of strings, or it throws. */
-export function parseLongTexts(raw: unknown): LongTexts {
+/** Validate a parsed list of texts and reasons: an object of strings, or it throws. */
+function parseReasons(raw: unknown, file: string): Record<string, string> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new Error('long-texts.json must be a JSON object of "<namespace>:<key>": "<reason>"');
+    throw new Error(`${file} must be a JSON object of "<namespace>:<key>": "<reason>"`);
   }
   for (const [id, reason] of Object.entries(raw)) {
-    if (typeof reason !== 'string') throw new Error(`long-texts.json '${id}' must be a string, got ${typeof reason}`);
+    if (typeof reason !== 'string') throw new Error(`${file} '${id}' must be a string, got ${typeof reason}`);
   }
-  return raw as LongTexts;
+  return raw as Record<string, string>;
+}
+
+/** Validate the parsed `long-texts.json`. */
+export const parseLongTexts = (raw: unknown): LongTexts => parseReasons(raw, 'long-texts.json');
+
+/** Is this text one a member or a family reads? ⛔ `$` keys (developer notes), ⛔ admin-facing namespaces. */
+const isMemberText = (classification: ClassificationConfig, namespace: string, key: string): boolean =>
+  !key.startsWith('$') && resolveClassification(classification, namespace) !== 'admin-facing';
+
+/** `<namespace>:<key>` and the text it names, if there is one. ⛔ An inherited object name (`constructor`) is found by accident. */
+function lookUp(catalogs: LocaleCatalogs, id: string): { namespace: string; key: string; value: string | undefined } {
+  const colon = id.indexOf(':');
+  const namespace = id.slice(0, Math.max(colon, 0));
+  const key = id.slice(colon + 1);
+  const catalog = Object.hasOwn(catalogs, namespace) ? catalogs[namespace] : undefined;
+  return { namespace, key, value: catalog !== undefined && Object.hasOwn(catalog, key) ? catalog[key] : undefined };
 }
 
 /**
@@ -103,8 +123,7 @@ export function parseLongTexts(raw: unknown): LongTexts {
  */
 export function checkLength(input: LengthInput): ParityFinding[] {
   const findings: ParityFinding[] = [];
-  const isCounted = (namespace: string, key: string): boolean =>
-    !key.startsWith('$') && resolveClassification(input.classification, namespace) !== 'admin-facing';
+  const isCounted = (namespace: string, key: string): boolean => isMemberText(input.classification, namespace, key);
 
   for (const [namespace, catalog] of Object.entries(input.en)) {
     for (const [key, value] of Object.entries(catalog)) {
@@ -121,21 +140,77 @@ export function checkLength(input: LengthInput): ParityFinding[] {
   }
 
   for (const [id, reason] of Object.entries(input.longTexts)) {
-    const colon = id.indexOf(':');
-    const namespace = id.slice(0, Math.max(colon, 0));
-    const key = id.slice(colon + 1);
+    const { namespace, key, value } = lookUp(input.en, id);
     const add = (message: string): void => void findings.push({ file: 'long-texts.json', namespace, key: id, message });
 
     if (reason.trim() === '') add('its reason is empty — say why this text stays long');
 
-    const catalog = Object.hasOwn(input.en, namespace) ? input.en[namespace] : undefined;
-    const value = catalog !== undefined && Object.hasOwn(catalog, key) ? catalog[key] : undefined;
     if (value === undefined) {
       add('the text no longer exists — remove the line');
     } else if (!isCounted(namespace, key)) {
       add('the text is not counted (a `$` key or an admin-facing namespace) — remove the line');
     } else if (countWords(value) <= MAX_WORDS) {
       add(`the text now has ${countWords(value)} English words (at most ${MAX_WORDS}) — remove the line`);
+    }
+  }
+
+  return findings;
+}
+
+/** The exceptions: `<namespace>:<key>` → why this text still says "claim". */
+export type ClaimWordExceptions = Record<string, string>;
+
+/** Validate the parsed `claim-word-exceptions.json`. */
+export const parseClaimWordExceptions = (raw: unknown): ClaimWordExceptions => parseReasons(raw, 'claim-word-exceptions.json');
+
+export interface FamilyWordInput extends ParityInput {
+  exceptions: ClaimWordExceptions;
+}
+
+/**
+ * The word a family does ⛔ read. English: a word that STARTS with "claim" (claims, claimant; ⛔ "reclaim"). Hindi: दावा, दावे, दावों and what is built on them (दावेदार).
+ * ⚠ In JavaScript `\b` knows ASCII letters only, so `/\bदावा\b/` never matches: the Hindi side says itself that ⛔ letter or vowel sign stands before the word ("पैदावार").
+ */
+const FAMILY_WORD = { en: /\bclaim/i, hi: /(?<![\p{L}\p{M}])दाव(ा|े|ों)/u } as const;
+
+/**
+ * Story 6.44 (AC10, AC14) — a member-facing text that says "claim" / "दावा" must have a line in the exceptions; a line there must name such a text, that still says it, and
+ * give a reason. Pure, like `checkParity`.
+ */
+export function checkFamilyWord(input: FamilyWordInput): ParityFinding[] {
+  const findings: ParityFinding[] = [];
+  const locales = ['en', 'hi'] as const;
+
+  for (const locale of locales) {
+    for (const [namespace, catalog] of Object.entries(input[locale])) {
+      for (const [key, value] of Object.entries(catalog)) {
+        const found = FAMILY_WORD[locale].exec(value);
+        if (found === null || !isMemberText(input.classification, namespace, key)) continue;
+        if (Object.hasOwn(input.exceptions, `${namespace}:${key}`)) continue;
+        findings.push({
+          file: `locales/${locale}/${namespace}.json`,
+          namespace,
+          key,
+          message:
+            `says '${found[0]}' — a family reads "request for support" / "सहायता का अनुरोध" (after the first mention "request" / "अनुरोध"), ` +
+            'or give it a line with its reason in packages/i18n/claim-word-exceptions.json',
+        });
+      }
+    }
+  }
+
+  for (const [id, reason] of Object.entries(input.exceptions)) {
+    const texts = locales.map((locale) => ({ locale, ...lookUp(input[locale], id) }));
+    const { namespace, key } = texts[0]!;
+    const add = (message: string): void => void findings.push({ file: 'claim-word-exceptions.json', namespace, key: id, message });
+
+    if (reason.trim() === '') add('its reason is empty — say why this text keeps the word');
+    if (texts.every((t) => t.value === undefined)) {
+      add('the text no longer exists — remove the line');
+    } else if (!isMemberText(input.classification, namespace, key)) {
+      add('the text is not checked (a `$` key or an admin-facing namespace) — remove the line');
+    } else if (!texts.some((t) => t.value !== undefined && FAMILY_WORD[t.locale].test(t.value))) {
+      add('the text no longer says the word, in either language — remove the line');
     }
   }
 

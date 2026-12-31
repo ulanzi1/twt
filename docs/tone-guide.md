@@ -56,6 +56,12 @@ neighbour sitting with you, not the bureaucracy moving you through a queue* (UX 
     protection remove the need for it?
   - **Nothing leaves a screen before the terms really say it.** A notice never replaces the
     Trust's own duty.
+- **"Request for support", never "claim".** To a family or a member we say *request for support* /
+  *सहायता का अनुरोध*, not *claim* / *दावा*: a request, not a right (the Trustee Panel,
+  `2026-12-16-596` Q3 B). Say it in full where a text stands alone (a text message, a page title,
+  the first mention); after that *request* / *अनुरोध*. The claimant is *the person making this
+  request*. Staff pages still say "claim". An exception needs a line, with its reason, in
+  `packages/i18n/claim-word-exceptions.json` (Story 6.44).
   - **Words the Panel approved** change only by a new Panel decision. A notice the law requires is
     checked with counsel first.
   - A text over 30 words needs a line, with its reason, in `packages/i18n/long-texts.json`.
@@ -202,7 +208,7 @@ Tone enforcement in TWT is **two layers, both required before publish**:
 
 | Layer | What it is | Where it lives | What it catches |
 |---|---|---|---|
-| **Automated floor** | Story 1.17 `microcopy` CI gate | `scripts/microcopy/` (pure `lib.ts` + impure `check.ts`) + root `microcopy.yaml`; `microcopy:check` / `microcopy:test`; the `microcopy` `ci.yml` job | The **automatable** subset: vocabulary register (`passbook → Yogdaan Bahi`, `receipt`/`invoice` → `Contribution Note`, `report → Sahyog Vivran`, `user`/`customer`/`donor` → colleague), tone prohibitions (scarcity / panic / Pool-Reality comparison-to-target), and numeral discipline. Every finding names file + line + the canonical replacement. **Length** (Story 2.8) is checked by the `i18n-parity` job: a member-facing English text over 30 words fails unless `packages/i18n/long-texts.json` gives its reason. It counts words, not clarity. |
+| **Automated floor** | Story 1.17 `microcopy` CI gate | `scripts/microcopy/` (pure `lib.ts` + impure `check.ts`) + root `microcopy.yaml`; `microcopy:check` / `microcopy:test`; the `microcopy` `ci.yml` job | The **automatable** subset: vocabulary register (`passbook → Yogdaan Bahi`, `receipt`/`invoice` → `Contribution Note`, `report → Sahyog Vivran`, `user`/`customer`/`donor` → colleague), tone prohibitions (scarcity / panic / Pool-Reality comparison-to-target), and numeral discipline. Every finding names file + line + the canonical replacement. **Length** (Story 2.8) is checked by the `i18n-parity` job: a member-facing English text over 30 words fails unless `packages/i18n/long-texts.json` gives its reason. It counts words, not clarity. **The word** "claim" / "दावा" (Story 6.44) is checked by the same job: a member-facing text that says it fails unless `packages/i18n/claim-word-exceptions.json` gives its reason. |
 | **Human check** (this guide) | The tone-review sign-off | `docs/tone-guide.md` + [`docs/tone-review-checklist.md`](./tone-review-checklist.md) + the runtime tone-review publish gate (Story 2.2, consumer = Story 2.4) | The **human-judgment** dimensions a lint cannot evaluate: warmth, dignity, register-fit per surface, grief-context appropriateness, and the **variants** of prohibited frames the lint's literal patterns miss (template-literal interpolations, spelled-out numerals, paraphrased scarcity). |
 
 **The `microcopy` gate is the floor — this guide is the layer above it.** The lint guarantees

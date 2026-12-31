@@ -17,7 +17,7 @@ they are (2), who sees it (4, 7), and what they are told (5, 6). How a number is
 
 # The question
 
-**In one sentence:** should everyone who joins give a fresh photo of their face, their PAN number, the last four digits of their Aadhaar and their address, so that we
+**In one sentence:** should everyone who joins give a fresh photo of their face, their PAN number, the last four digits of their Aadhaar, their address, their gender and a parent's or spouse's name, so that we
 know each member is who they say, a banned person cannot come back, and an inspector can tell our member from someone with the same name?
 
 **Why it cannot be decided without you:** it asks new things of every member, changes when a person counts as confirmed, and changes several things you
@@ -64,8 +64,8 @@ DigiLocker shows that the Aadhaar account is real, not who was holding the phone
 
 **How it would work**
 - **Photos of cards:** the number is read from the photo, the person checks it, and it is kept **with** the photo.
-- **Typing the details:** they type both numbers. On the call or at the meeting they show the original cards and the officer compares the numbers and the
-  face. They send no photo of a card, only of their face.
+- **Typing the details:** they type the PAN number; the four Aadhaar digits come from the scan in question 7. On the call or at the meeting they show the
+  original cards and the officer compares the numbers and the face. They send a photo of their face.
 - **DigiLocker:** it already gives the last four Aadhaar digits. If their PAN is in their DigiLocker too, they can share it from there. We ask first, and
   they may say no; then they send a photo of the PAN card later, before the 15-day waiting period ends. They read: *"If your PAN is there too, you can
   choose to share it now, or upload it later."* / *"अगर आपका पैन भी वहाँ है, तो आप चाहें तो उसे अभी साझा कर सकते हैं, या बाद में अपलोड कर सकते हैं।"*
@@ -125,26 +125,30 @@ workers cannot take photos of real people's cards.
 
 ---
 
-# Question 7 — Does everyone give their address when they join?
+# Question 7 — Does everyone give their address, their gender and a parent's or spouse's name?
 
-Today nobody is asked for an address when they join. They can add one afterwards, and older ones are kept, but no member of staff can see it. After a
-death, the only addresses staff have are the postal addresses the family gives with the claim (the claimant's and each nominee's).
+In a city there can be a hundred people called Ramesh Kumar. We hold a name and a date of birth, and little else to tell them apart. Nobody is asked for an
+address when they join; after a death, the only addresses staff have are those the family gives with the claim.
+
+**How it would work: one scan, almost no typing**
+- **DigiLocker:** the details come with the Aadhaar.
+- **Everyone else, also with a field worker's help:** they scan the square code on their Aadhaar card. The app checks that the code is genuine and fills in the
+  name, date of birth, gender, address and, where the card has it, the parent's or spouse's name. The person checks it.
+- **If the scan does not work** (an old, worn or false code): they type the details and photograph the **back** of the card, where the address is. Staff compare.
+- **The address:** we ask *"Do you still live at this address?"* / *"क्या आप अब भी इसी पते पर रहते हैं?"* If not, they add the one they live at. *"We keep both
+  addresses."* / *"हम दोनों पते रखते हैं।"*
+- **Someone with no Aadhaar card, or who does not want to show it,** shows staff another government photo ID in a meeting or on a video call, as you allowed on
+  25 November, and types the details.
+- **Who sees these details:** the District Admin for their district and the Pariwar Admin; after a death is reported, also the inspector of that visit.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Yes, and both are kept if they differ.** The first address comes from the Aadhaar, as set out below. We ask: *"Do you still live at this address?"* / *"क्या आप अब भी इसी पते पर रहते हैं?"* If not, they add the one they live at. *"We keep both addresses."* / *"हम दोनों पते रखते हैं।"* **Who sees it:** the District Admin for their district and the Pariwar Admin; after a death is reported, also the inspector of that visit. | One question for a DigiLocker user. One more photo for those who send photos. An address to type for the rest. | The Trust holds the home address of every member, so a leak would harm more people. Nobody checks the newer address. |
-| **B** | **Only the address where they live now, typed by everyone.** Nothing is taken from the Aadhaar. | DigiLocker users type it too. | If it is wrong, there is no second address to go to. |
-| **C** | **No change.** | Nothing. | Staff still depend on what the family tells them. |
+| **A** | **Yes, all three, as above.** | One scan, less typing than today. One question about the address. A photo of the back only if the scan does not work. | The Trust holds more about every member, so a leak would harm more people. Staff must meet everyone who has no Aadhaar card or does not show it. Nobody checks a newer address. |
+| **B** | **The same, but nobody can join without DigiLocker or an Aadhaar card.** | No other way in. | It shuts out people who have no Aadhaar card, and the law may not allow it. |
+| **C** | **Only the address where they live now, typed by everyone.** | More typing. No scan is needed. | Two members with the same name stay hard to tell apart. A typed address may be wrong. |
+| **D** | **No change.** | Nothing. | Staff still depend on what the family tells them. |
 
-**Where the Aadhaar address comes from in option A**
-- **DigiLocker:** it gives the address.
-- **Photos of cards:** they also photograph the **back** of their Aadhaar card, where the address is. The app hides the first eight digits there
-  too. The address is read from the photo, the person checks it, and the photo is kept with the others: four photos, not three. A field worker
-  helping them may take it.
-- **Typing the details:** they type where they live (a field worker helping them may type it), and send no photo of a card. On the call or at the meeting they show both sides of the original card, and
-  the officer adds the address on it if it is different.
-
-**Our reading:** **A** — because an Aadhaar address is often old, and the old one may still be where the family lives.
+**Our reading:** **A** — because it tells two people with the same name apart, catches a false card, and is quicker than typing.
 
 ---
 
@@ -167,7 +171,7 @@ digits, and cannot start unless both are the same.
 
 ---
 
-**The square code on the Aadhaar card.** Anyone can print a false card, but the square code on today's cards is signed by the Aadhaar authority. The app will
+**The square code on the Aadhaar card, used in question 7.** Anyone can print a false card, but the square code on today's cards is signed by the Aadhaar authority. The app will
 now check that signature and leave the code visible in the photo; until now it was to be hidden. Older printed codes can hold the whole Aadhaar number, so
 those stay hidden, and staff see that the code was not checked. A real code can be copied onto a false card, so staff still compare the face.
 
@@ -179,7 +183,7 @@ those stay hidden, and staff see that the code was not checked. A real code can 
 - **Corrected in this note, before sending:** it first asked only about the face photo and suggested that a DigiLocker user stays confirmed while staff
   compare the faces. BigDev decided to propose the stricter rule (question 2 A) and added the two numbers (question 3). The words in question 5 were
   first one long text; what the short lines leave out is now their stated cost. On 31 December: a PAN may be shared from DigiLocker (question 3), and the
-  cost of question 6 A was wider than first written. The address (question 7) is new.
+  cost of question 6 A was wider than first written. Question 7 is new.
 - **Still uncertain:**
   - **The law.** A lawyer must say whether a face photo and a PAN may be asked of every member and used this way, whether the Aadhaar photo from
     DigiLocker may be used for the comparison, whether the photo may be used after a death, and whether the short lines tell people enough. The question
@@ -191,12 +195,16 @@ those stay hidden, and staff see that the code was not checked. A real code can 
     the card later, staff check it, as they do for those who send photos of their cards.
   - **The address.** A lawyer must also say whether we may take it from the Aadhaar and keep it.
   - **The square code.** A lawyer must say whether the Trust has to register with the Aadhaar authority before it checks the code, and what it may keep from it.
+  - **Asking for an Aadhaar card.** A lawyer must say whether the Trust may require one, and whether it may keep the gender and the parent's or spouse's name.
+  - **The scan.** Nothing is built or tried. The code is dense, so a cheap or old phone may not read it. The Aadhaar authority lists name, gender, date of
+    birth, address and photo in the code; we have not confirmed that a parent's or spouse's name is always there. Where it is missing, the person types it.
   - **The back of the card.** The app's check for the Aadhaar number was made for the front. It refuses a photo in which it finds no number or no square code,
     so it must be tried on the backs of real cards, old and new. As on the front, it does not work on iPhones yet.
   - **How much work it is for staff.** Every member needs one look within 15 days. Nothing is measured.
   - How people who cannot or will not be photographed finish joining (question 1 A).
 - **What we do not propose:** no computer compares faces; people do. Inspectors never see the PAN card or the Aadhaar card.
-- **Unchanged:** photos are kept while the person is a member, as you ruled on 25 November, and nobody has to send photos of their cards.
+- **Unchanged:** photos are kept while the person is a member, as you ruled on 25 November, and nobody has to send photos of their PAN card or of the front of their
+  Aadhaar card.
 
 ---
 
@@ -206,7 +214,8 @@ We want to be sure of three things: that the person joining is who they say, tha
 the person who died is our member and not someone with the same name. A fresh face photo, a PAN number and four Aadhaar digits from everyone would do all
 three. We suggest: everyone gives a face photo (1 A); DigiLocker counts only once the face matches (2 A); everyone gives the two numbers, and a missing PAN
 delays being confirmed but shuts nobody out (3 A); the inspector may use the face photo at the visit (4 A); two short lines tell people (5 A); one line
-is dropped from the screen about card photos (6 A); and everyone gives an address, the old one kept beside the new (7 A). If this section and the evidence below disagree, the evidence is the record.
+is dropped from the screen about card photos (6 A); and everyone
+gives an address, their gender and a parent's or spouse's name, mostly by one scan (7 A). If this section and the evidence below disagree, the evidence is the record.
 
 ---
 ---
@@ -262,6 +271,7 @@ is dropped from the screen about card photos (6 A); and everyone gives an addres
   only when a PAN can be shared.
 - `member_addresses` (Story 3.9) keeps every address a member adds after joining; nothing overwrites one. It does not record where an address came from. Only
   the member's own data download reads it, and gives the newest alone. The mapper for DigiLocker's reply reads no address.
+- No table holds a member's gender or a parent's or spouse's name.
 - Today `runAadhaarGate` hides every barcode (row `3-16b` changes that) and the first eight digits, and refuses a still with no number found or no QR. The kinds held are three (`pan_card`,
   `aadhaar_masked`, `selfie`), and the consent line says *"three photos"*: a fourth needs a new kind and a new consent version.
 - `3.16-DL11c` in `deferred-work.md` already records that the after-death check cannot see the copies.

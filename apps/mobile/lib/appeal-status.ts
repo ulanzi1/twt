@@ -1,9 +1,9 @@
 // Member-facing appeal-status derivation — Story 6.16 (Task 9). Pure, transport-free display logic over the
-// server-computed MemberAppealStatusResponse (the server owns eligibility + stage/status; this maps them to
+// server-computed MemberClaimStatusResponse (the server owns eligibility + stage/status; this maps them to
 // the dignified "fursat"-register copy keys the card renders). Kept pure so it is unit-testable without a
 // render harness.
 
-/** The shape the mobile appeal-status card renders (mirrors @twt/contracts MemberAppealStatusResponse). */
+/** The shape the mobile appeal-status card renders (mirrors @twt/contracts MemberClaimStatusResponse). */
 export interface MemberAppealStatus {
   claim_state: string
   can_initiate: boolean

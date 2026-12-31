@@ -141,7 +141,7 @@ const COVERAGE_SET: readonly CoverageEntry[] = [
     // notes), the two lists, and the two people-by-name reads. `admin/claims/:claimCaseId/appeal` also matches the operator's
     // on-behalf filing (`claim.file`): it is ⛔ adjudication, but it has the full chain, so it is COVERED, ⛔ left out as
     // this comment used to say. ⛔ Never a bare `/appeal`: it would match the member's own routes
-    // (/member/claims/:id/appeal, memberSession), which are a claimant's act and stay out on purpose.
+    // (/member/claims/:id/{appeal,status}, memberSession), which are a claimant's act and stay out on purpose.
     file: 'apps/api/src/modules/claims/claims.appeal.routes.ts',
     pathSubstrings: ['admin/claims/:claimCaseId/appeal', 'appeal/cases', 'appeal/reviewers', 'appeal/decisions-by-reviewer'],
     owner: 'Story 6.16',

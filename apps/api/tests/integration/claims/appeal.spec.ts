@@ -265,7 +265,17 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     return { status: res.statusCode, body };
   }
 
+  /** The error body without its per-request `request_id` (it differs per request — `toErrorResponse`). */
+  const errorOf = (body: Record<string, unknown>) => {
+    const rest = { ...((body['error'] ?? {}) as Record<string, unknown>) };
+    delete rest['request_id'];
+    return rest;
+  };
+
   const memberUrl = (c: string) => `/api/v1/member/claims/${c}/appeal`;
+  /** ⭐ Story 6.44 — the family's read moved (`2026-12-31-768`, dated line); the ask stays at `memberUrl`. A GET at the old address is 404 for want of a route. */
+  const statusUrl = (c: string) => `/api/v1/member/claims/${c}/status`;
+  const urlFor = (method: 'GET' | 'POST', c: string) => (method === 'GET' ? statusUrl(c) : memberUrl(c));
   const caseUrl = (p: string, c: string) => `/api/v1/p/${p}/admin/claims/${c}/appeal`;
   const stage1Url = (p: string, c: string) => `${caseUrl(p, c)}/stage1`;
   const stage2OpenUrl = (p: string, c: string) => `${caseUrl(p, c)}/stage2/open`;
@@ -370,11 +380,12 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     const initByIntruder = await memberInject('POST', memberUrl(claimCaseId), memberToken(intruder, pariwarId), {});
     expect(initByIntruder.status).toBe(404);
 
-    const statusByIntruder = await memberInject('GET', memberUrl(claimCaseId), memberToken(intruder, pariwarId));
+    const statusByIntruder = await memberInject('GET', statusUrl(claimCaseId), memberToken(intruder, pariwarId));
     expect(statusByIntruder.status).toBe(404);
+    expect(errorOf(statusByIntruder.body)).toMatchObject({ code: 'claim.not_found' });
 
     // The owner CAN see their own claim's appeal status.
-    const statusByOwner = await memberInject('GET', memberUrl(claimCaseId), memberToken(owner, pariwarId));
+    const statusByOwner = await memberInject('GET', statusUrl(claimCaseId), memberToken(owner, pariwarId));
     expect(statusByOwner.status).toBe(200);
     expect(statusByOwner.body['can_initiate']).toBe(true);
   });
@@ -385,12 +396,12 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     const owner = String(deceased); // ⭐ 6.40 — the deceased's own account
     const fee = await seedDeniedClaim(pariwarId, deceased, 'fee_paid_after_death');
     const other = await seedDeniedClaim(pariwarId, deceased, 'other');
-    const told = await memberInject('GET', memberUrl(fee), memberToken(owner, pariwarId));
+    const told = await memberInject('GET', statusUrl(fee), memberToken(owner, pariwarId));
     expect(told.status).toBe(200);
     expect(told.body['refusal_reason']).toBe('not_a_member_when_died');
     expect(told.body['can_initiate']).toBe(true);
     expect(JSON.stringify(told.body)).not.toMatch(/fee_paid_after_death/);
-    expect((await memberInject('GET', memberUrl(other), memberToken(owner, pariwarId))).body['refusal_reason']).toBeNull();
+    expect((await memberInject('GET', statusUrl(other), memberToken(owner, pariwarId))).body['refusal_reason']).toBeNull();
     // An appeal that REVERSED it (the ladder's own events, 6.16's shapes — code review 2026-11-21: ⛔ a raw `reversed` appeal
     // row beside a claim still `denied`, a state no path makes). The P1 decision row stays live (F3), but the claim is
     // ⛔ longer denied, so its words ⛔ carry over. (A LATER denial is keyed on the denial that made the claim `denied` —
@@ -415,7 +426,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
       await closeScopeTx(scopeTx, false);
       throw err;
     }
-    const reversed = await memberInject('GET', memberUrl(fee), memberToken(owner, pariwarId));
+    const reversed = await memberInject('GET', statusUrl(fee), memberToken(owner, pariwarId));
     expect(reversed.status).toBe(200);
     expect(reversed.body['refusal_reason']).toBeNull();
   });
@@ -427,13 +438,13 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     const wait = await seedDeniedClaim(pariwarId, deceased, 'died_within_joining_wait');
     const fee = await seedDeniedClaim(pariwarId, deceased, 'fee_paid_after_death');
     const other = await seedDeniedClaim(pariwarId, deceased, 'other');
-    const told = await memberInject('GET', memberUrl(wait), memberToken(owner, pariwarId));
+    const told = await memberInject('GET', statusUrl(wait), memberToken(owner, pariwarId));
     expect(told.status).toBe(200);
     expect(told.body).toMatchObject({ refusal_reason: 'not_through_joining_wait', can_initiate: true });
     expect(told.body).not.toHaveProperty('joining_wait_days');
     expect(JSON.stringify(told.body)).not.toMatch(/died_within_joining_wait|within_joining_wait|within_wait/);
-    expect((await memberInject('GET', memberUrl(fee), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: 'not_a_member_when_died' });
-    expect((await memberInject('GET', memberUrl(other), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: null });
+    expect((await memberInject('GET', statusUrl(fee), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: 'not_a_member_when_died' });
+    expect((await memberInject('GET', statusUrl(other), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: null });
   });
 
   it('Step-up gating — Stage-2 finalize is 403 without a fresh elevation, 200 with one', async () => {
@@ -580,19 +591,12 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
 
   // ── ⭐ Story 6.40 AC1 — ONE ownership rule (N1; `2026-12-15-592` item 1): the claim's deceased, ⛔ `claimant_actor_id` ──
   describe('⭐ Story 6.40 AC1 — the member appeal routes answer the dead member\'s own account', () => {
-    /** The error body without its per-request `request_id` (it differs per request — `toErrorResponse`). */
-    const errorOf = (body: Record<string, unknown>) => {
-      const rest = { ...((body['error'] ?? {}) as Record<string, unknown>) };
-      delete rest['request_id'];
-      return rest;
-    };
-
     it('(i) the deceased\'s own session reads the status (200) and files the appeal (201) on a production-shaped claim (`claimant_actor_id` NULL)', async () => {
       const pariwarId = randomUUID();
       const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
       const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
       const token = memberToken(String(deceased), pariwarId);
-      const status = await memberInject('GET', memberUrl(claimCaseId), token);
+      const status = await memberInject('GET', statusUrl(claimCaseId), token);
       expect(status.status, JSON.stringify(status.body)).toBe(200);
       expect(status.body).toMatchObject({ claim_case_id: claimCaseId, claim_state: 'denied', can_initiate: true, appeal_via_helpline: false });
       const filed = await memberInject('POST', memberUrl(claimCaseId), token, {});
@@ -615,8 +619,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
       const token = memberToken(String(neighbour), pariwarId);
       const missing = randomUUID();
       for (const method of ['GET', 'POST'] as const) {
-        const res = await memberInject(method, memberUrl(claimCaseId), token, method === 'POST' ? {} : undefined);
-        const none = await memberInject(method, memberUrl(missing), token, method === 'POST' ? {} : undefined);
+        const res = await memberInject(method, urlFor(method, claimCaseId), token, method === 'POST' ? {} : undefined);
+        const none = await memberInject(method, urlFor(method, missing), token, method === 'POST' ? {} : undefined);
         expect(res.status, method).toBe(404);
         expect(none.status, method).toBe(404);
         expect(errorOf(res.body)).toMatchObject({ code: 'claim.not_found' });
@@ -640,8 +644,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
         const before = (await events()).rows;
         for (const method of ['GET', 'POST'] as const) {
           const payload = method === 'POST' ? {} : undefined;
-          const foreign = await memberInject(method, memberUrl(claimCaseId), token, payload);
-          const absent = await memberInject(method, memberUrl(missing), token, payload);
+          const foreign = await memberInject(method, urlFor(method, claimCaseId), token, payload);
+          const absent = await memberInject(method, urlFor(method, missing), token, payload);
           expect(foreign.status, method).toBe(404);
           expect(absent.status, method).toBe(404);
           expect(errorOf(foreign.body)).toMatchObject({ code: 'claim.not_found', message: 'Claim not found' });
@@ -649,7 +653,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
         }
         expect((await td.pool.query(`SELECT 1 FROM claim_appeals WHERE claim_case_id = $1`, [claimCaseId])).rowCount).toBe(0);
         expect((await events()).rows).toEqual(before);
-        expect((await memberInject('GET', memberUrl(claimCaseId), memberToken(String(deceased), pariwarA))).status).toBe(200);
+        expect((await memberInject('GET', statusUrl(claimCaseId), memberToken(String(deceased), pariwarA))).status).toBe(200);
       });
     }
 
@@ -659,10 +663,13 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
       const oldOwner = randomUUID();
       const claimCaseId = await seedDeniedClaim(pariwarId, deceased, 'other', { owner: oldOwner });
       const token = memberToken(oldOwner, pariwarId);
-      expect((await memberInject('GET', memberUrl(claimCaseId), token)).status).toBe(404);
-      expect((await memberInject('POST', memberUrl(claimCaseId), token, {})).status).toBe(404);
+      for (const method of ['GET', 'POST'] as const) {
+        const res = await memberInject(method, urlFor(method, claimCaseId), token, method === 'POST' ? {} : undefined);
+        expect(res.status, method).toBe(404);
+        expect(errorOf(res.body), method).toMatchObject({ code: 'claim.not_found' });
+      }
       // …while the deceased's own session is admitted on the very same claim.
-      expect((await memberInject('GET', memberUrl(claimCaseId), memberToken(String(deceased), pariwarId))).status).toBe(200);
+      expect((await memberInject('GET', statusUrl(claimCaseId), memberToken(String(deceased), pariwarId))).status).toBe(200);
     });
 
     it('(iv) a non-owner on a NON-denied claim gets 404 — ⛔ 409 `appeal.not_denied` (no state oracle, #46)', async () => {
@@ -673,7 +680,9 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
       const post = await memberInject('POST', memberUrl(live), token, {});
       expect(post.status).toBe(404);
       expect(errorOf(post.body)).toMatchObject({ code: 'claim.not_found' });
-      expect((await memberInject('GET', memberUrl(live), token)).status).toBe(404);
+      const get = await memberInject('GET', statusUrl(live), token);
+      expect(get.status).toBe(404);
+      expect(errorOf(get.body)).toMatchObject({ code: 'claim.not_found' });
       // The owner on the same live claim gets the guard's own 409 — the ownership check ran FIRST for the stranger.
       const own = await memberInject('POST', memberUrl(live), memberToken(String(deceased), pariwarId), {});
       expect(own.status).toBe(409);
@@ -834,7 +843,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
         const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
         const claimCaseId = await w.seed(pariwarId, deceased);
         const token = memberToken(String(deceased), pariwarId);
-        const status = await memberInject('GET', memberUrl(claimCaseId), token);
+        const status = await memberInject('GET', statusUrl(claimCaseId), token);
         expect(status.status, JSON.stringify(status.body)).toBe(200);
         expect([status.body['can_initiate'], status.body['appeal_via_helpline']]).toEqual([...w.expected]);
         // N3 — the reason stays off the wire for every world.

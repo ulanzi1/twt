@@ -1,4 +1,4 @@
-// The family's appeal status for the claim open on the claim screen (Story 6.40; DL4; N6; `2026-12-15-592` item 4).
+// The family's status read for the claim open on the claim screen (`GET …/member/claims/:id/status`; Story 6.40; DL4; N6; `2026-12-15-592` item 4).
 //
 // Mirrors `useIdentityCheckNoticeQuery` (⛔ a second mechanism):
 //   · keyed by (pariwarId, memberId, claimCaseId) and CLEARED on an account change (session-context, the four paths);
@@ -15,16 +15,16 @@ import { AppState } from 'react-native'
 
 import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '@twt/api-client'
-import type { MemberAppealStatusResponse } from '@twt/contracts'
+import type { MemberClaimStatusResponse } from '@twt/contracts'
 import { useFocusEffect } from 'expo-router'
 
 import { claimApi } from '../../lib/claim-api'
 import { useSession } from '../../lib/session-context'
 import { CALL_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
-import { MEMBER_APPEAL_STATUS_CACHE_OPTIONS, memberAppealStatusKey } from './member-appeal-status-cache'
+import { MEMBER_CLAIM_STATUS_CACHE_OPTIONS, memberClaimStatusKey } from './member-claim-status-cache'
 
 /** DL4's render rule: the last good read, or `undefined` (⛔ data yet ⇒ nothing renders — ⛔ new words). */
-export function appealStatusToRender(q: { readonly data: MemberAppealStatusResponse | undefined }): MemberAppealStatusResponse | undefined {
+export function appealStatusToRender(q: { readonly data: MemberClaimStatusResponse | undefined }): MemberClaimStatusResponse | undefined {
   return q.data
 }
 
@@ -32,19 +32,19 @@ export function appealStatusToRender(q: { readonly data: MemberAppealStatusRespo
  * DL3's render rule — is there anything appeal-related to say? A refusal, an appeal journey (any status — an RF4 `closed`
  * journey renders a card holding ONLY its helpline CTA, `-592` item 3), or a closure for no response. A live claim ⇒ ⛔ card.
  */
-export function hasAppealSomethingToSay(s: MemberAppealStatusResponse): boolean {
+export function hasAppealSomethingToSay(s: MemberClaimStatusResponse): boolean {
   return s.claim_state === 'denied' || s.appeal_status !== null || s.closed_no_response
 }
 
-export function useMemberAppealStatusQuery(claimCaseId: string | undefined) {
+export function useMemberClaimStatusQuery(claimCaseId: string | undefined) {
   const { session } = useSession()
   const pariwarId = session?.pariwarId
   const memberId = session?.memberId
   const enabled = pariwarId !== undefined && memberId !== undefined && claimCaseId !== undefined
-  const q = useQuery<MemberAppealStatusResponse>({
-    ...MEMBER_APPEAL_STATUS_CACHE_OPTIONS,
-    queryKey: memberAppealStatusKey(pariwarId, memberId, claimCaseId),
-    queryFn: () => withTimeout(claimApi.getAppealStatus(claimCaseId as string), CALL_TIMEOUT_MS),
+  const q = useQuery<MemberClaimStatusResponse>({
+    ...MEMBER_CLAIM_STATUS_CACHE_OPTIONS,
+    queryKey: memberClaimStatusKey(pariwarId, memberId, claimCaseId),
+    queryFn: () => withTimeout(claimApi.getClaimStatus(claimCaseId as string), CALL_TIMEOUT_MS),
     enabled,
     // A 404 is the server saying "not this account's claim" — ⛔ retried. Anything else: the client's one retry.
     retry: (failureCount: number, err: unknown) => !(err instanceof ApiError && err.status === 404) && failureCount < 1,

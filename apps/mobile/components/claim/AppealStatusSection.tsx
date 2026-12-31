@@ -18,7 +18,7 @@
 import { useRef, useState } from 'react'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { MemberAppealStatusResponse } from '@twt/contracts'
+import type { MemberClaimStatusResponse } from '@twt/contracts'
 
 import { announce } from '../../lib/announce'
 import { deriveAppealView } from '../../lib/appeal-status'
@@ -28,8 +28,8 @@ import { useSession } from '../../lib/session-context'
 import { CALL_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
 import { AppealFamilySection } from './AppealFamilySection'
 import { AppealStatusCard } from './AppealStatusCard'
-import { memberAppealStatusKey } from './member-appeal-status-cache'
-import { appealStatusToRender, hasAppealSomethingToSay, useMemberAppealStatusQuery } from './useMemberAppealStatusQuery'
+import { memberClaimStatusKey } from './member-claim-status-cache'
+import { appealStatusToRender, hasAppealSomethingToSay, useMemberClaimStatusQuery } from './useMemberClaimStatusQuery'
 
 export const MEMBER_APPEAL_INITIATE_MUTATION_OPTIONS = {
   mutationKey: ['member-appeal-initiate'],
@@ -46,8 +46,8 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
   const t = useClaimT()
   const client = useQueryClient()
   const { session } = useSession()
-  const key = memberAppealStatusKey(session?.pariwarId, session?.memberId, claimCaseId)
-  const q = useMemberAppealStatusQuery(claimCaseId)
+  const key = memberClaimStatusKey(session?.pariwarId, session?.memberId, claimCaseId)
+  const q = useMemberClaimStatusQuery(claimCaseId)
   const mutation = useMutation({
     ...MEMBER_APPEAL_INITIATE_MUTATION_OPTIONS,
     mutationFn: (id: string) => withTimeout(claimApi.initiateAppeal(id), CALL_TIMEOUT_MS),
@@ -60,7 +60,7 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
   if (status === undefined || !hasAppealSomethingToSay(status)) return null
 
   const { refetch } = q
-  const announceOpenAppeal = (s: MemberAppealStatusResponse): boolean => {
+  const announceOpenAppeal = (s: MemberClaimStatusResponse): boolean => {
     if (s.appeal_status !== 'open') return false
     const statusKey = deriveAppealView(s).statusKey
     if (statusKey !== null) announce(t(statusKey))
@@ -84,7 +84,7 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
         const filed = await mutation.mutateAsync(claimCaseId)
         // A 201 is a confirmed write even if the next GET fails. Keep its server-returned stage in this session's
         // volatile cache; returning undefined after an account-change clear must not recreate the old account's entry.
-        const confirmed = client.setQueryData<MemberAppealStatusResponse>(key, (previous) => previous === undefined ? undefined : ({
+        const confirmed = client.setQueryData<MemberClaimStatusResponse>(key, (previous) => previous === undefined ? undefined : ({
           ...previous,
           claim_state: filed.claim_state,
           can_initiate: false,
@@ -106,7 +106,7 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
         // `appeal.file_error` and hears it once; where the card moved on (the helpline line, a reversal, a closure) the card
         // IS the answer and nothing is spoken that is not drawn.
         if (await rereadAndAnnounce()) return
-        const now = client.getQueryData<MemberAppealStatusResponse>(key)
+        const now = client.getQueryData<MemberClaimStatusResponse>(key)
         if (now !== undefined && deriveAppealView(now).showFileAffordance) {
           setFileError(true)
           announce(t('appeal.file_error'))
@@ -119,7 +119,7 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
   }
 
   /** ⭐ Story 6.43 — what the server says NOW about the two boxes; `undefined` when it could ⛔ be asked (the card keeps its last good read). */
-  const rereadFamily = async (): Promise<MemberAppealStatusResponse['family'] | undefined> => {
+  const rereadFamily = async (): Promise<MemberClaimStatusResponse['family'] | undefined> => {
     const r = await refetch({ cancelRefetch: true })
     if (r.status !== 'success') return undefined
     // The review ended while a press was out: the boxes and what was typed go, so what the card now says is spoken.

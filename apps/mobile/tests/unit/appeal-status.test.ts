@@ -1,5 +1,5 @@
 // deriveAppealView unit tests — Story 6.16 (Task 9; AC7). Pure display-logic over the server-computed
-// MemberAppealStatusResponse. NO deadline logic (D-E). The external-remedy disclosure rides the exhausted view.
+// MemberClaimStatusResponse. NO deadline logic (D-E). The external-remedy disclosure rides the exhausted view.
 
 import { describe, expect, it } from 'vitest'
 

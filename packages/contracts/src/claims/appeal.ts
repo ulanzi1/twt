@@ -10,7 +10,7 @@
 //   · GET  …/admin/claims/appeal/cases                          → ⭐ Story 6.16a: the appeal page's two lists
 //   · GET  …/admin/claims/appeal/reviewers                      → ⭐ Story 6.16a: who has decided a step here, by name
 //   · GET  …/admin/claims/:claimCaseId/appeal/stage2/eligible   → ⭐ Story 6.16a: who may sit on the panel, by name
-//   · GET  …/claims/:claimCaseId/appeal (member)                 → the member-facing appeal-status view (AC7)
+//   · GET  …/member/claims/:claimCaseId/status                   → the family's status view (AC7; ⭐ Story 6.44: moved from `…/appeal`)
 //
 // ── Contracts discipline (the r9-voting.ts / cycle-freeze.ts precedent) ──────────────────────
 // A contracts SOURCE file MUST NOT import `@twt/domain` (the browser-bundle rule). So the appeal wire enums
@@ -305,7 +305,7 @@ export const AppealDecisionsByReviewerResponse = z
   .strict();
 export type AppealDecisionsByReviewerResponse = z.output<typeof AppealDecisionsByReviewerResponse>;
 
-// ── AC7 — the member-facing appeal-status view ──────────────────────────────────
+// ── AC7 — the family's status view ──────────────────────────────────
 
 /**
  * The reasons a family is TOLD for a refusal — a closed value, ⛔ the reason code. Shared by the app's appeal card and the helpline's answer after a code
@@ -315,11 +315,11 @@ export const ToldRefusalReason = z.enum(['not_a_member_when_died', 'not_through_
 export type ToldRefusalReason = z.output<typeof ToldRefusalReason>;
 
 /**
- * The member-facing appeal-status response (AC7). Non-PII narrative: eligibility (no deadline, D-E), the
+ * The family's status response (AC7). Non-PII narrative: eligibility (no deadline, D-E), the
  * current stage/status, and whether the D-G external-remedy disclosure applies (always true — surfaced
  * prominently on a Stage-3-uphold). NO reviewer identity / rationale (those are Tier-1 / staff-only).
  */
-export const MemberAppealStatusResponse = z
+export const MemberClaimStatusResponse = z
   .object({
     claim_case_id: z.string().uuid(),
     claim_state: z.string(),
@@ -373,7 +373,7 @@ export const MemberAppealStatusResponse = z
     family: MemberAppealFamily.nullable(),
   })
   .strict();
-export type MemberAppealStatusResponse = z.output<typeof MemberAppealStatusResponse>;
+export type MemberClaimStatusResponse = z.output<typeof MemberClaimStatusResponse>;
 
 // ── Admin per-claim appeal case model (the Stage surfaces read this) ───────────
 

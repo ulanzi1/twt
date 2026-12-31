@@ -235,8 +235,8 @@ import {
   type MemberShepherdResponse as MemberShepherdResult,
   MemberDeathCertificateStatusResponse,
   type MemberDeathCertificateStatusResponse as MemberDeathCertificateStatusResult,
-  MemberAppealStatusResponse,
-  type MemberAppealStatusResponse as MemberAppealStatusResult,
+  MemberClaimStatusResponse,
+  type MemberClaimStatusResponse as MemberClaimStatusResult,
   InitiateAppealResponse,
   type InitiateAppealResponse as InitiateAppealResult,
   AppealFamilyAddedResponse,
@@ -1760,16 +1760,16 @@ export function createMemberClaimClient(opts: MemberAuthClientOptions) {
     },
 
     /**
-     * The family's appeal status for a claim (Story 6.16 AC7; mounted by ⭐ Story 6.40; session; auth) — backs the claim
-     * screen's appeal card: whether the family may ask for a review now (`can_initiate`, judged by the appeal write's own
+     * The family's status read for a claim (Story 6.16 AC7; mounted by ⭐ Story 6.40; at `…/status` since ⭐ Story 6.44; session; auth) — backs the
+     * claim screen's appeal card: whether the family may ask for a review now (`can_initiate`, judged by the appeal write's own
      * guard), or through the helpline (`appeal_via_helpline`), the stage, and the reason as a closed value. The claim's
      * DECEASED must be the session member (the sibling claim routes' rule, `2026-12-15-592` item 1), else `ApiError` 404
      * `claim.not_found` — for every claim state. Snake_case fields returned AS-IS (the post-filing-read convention).
      */
-    getAppealStatus(claimCaseId: string): Promise<MemberAppealStatusResult> {
+    getClaimStatus(claimCaseId: string): Promise<MemberClaimStatusResult> {
       return call(
-        `${CLAIMS_BASE}/${encodeURIComponent(claimCaseId)}/appeal`,
-        MemberAppealStatusResponse,
+        `${CLAIMS_BASE}/${encodeURIComponent(claimCaseId)}/status`,
+        MemberClaimStatusResponse,
         undefined,
         true,
         'GET',
@@ -1778,7 +1778,7 @@ export function createMemberClaimClient(opts: MemberAuthClientOptions) {
 
     /**
      * Ask for the one review of a refused claim (Story 6.16 AC1; ⭐ Story 6.40; session; auth; body `{}`) → 201. The same
-     * 404 rule as `getAppealStatus`. A claim the guard refuses answers `ApiError` 409 with an `appeal.*` code (e.g.
+     * 404 rule as `getClaimStatus`. A claim the guard refuses answers `ApiError` 409 with an `appeal.*` code (e.g.
      * `appeal.already_exhausted`, `appeal.suspicion_refusal_via_helpline`) — the caller re-reads the status.
      */
     initiateAppeal(claimCaseId: string): Promise<InitiateAppealResult> {

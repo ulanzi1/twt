@@ -843,7 +843,7 @@ describe.skipIf(!hasDatabase)('the correction closure — routes (Story 6.19c)',
     // family's own read (the deceased's account — `-592` item 1) offers ⛔ ask, and the member POST agrees (409, the
     // guard's own code).
     const familyToken = signAccessToken(t.app, { memberId: String(memberId), pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000);
-    const familyRead = await t.app.inject({ method: 'GET', url: `/api/v1/member/claims/${claimCaseId}/appeal`, headers: { authorization: `Bearer ${familyToken}` } });
+    const familyRead = await t.app.inject({ method: 'GET', url: `/api/v1/member/claims/${claimCaseId}/status`, headers: { authorization: `Bearer ${familyToken}` } });
     expect(familyRead.statusCode, familyRead.body).toBe(200);
     expect(familyRead.json()).toMatchObject({ closed_no_response: true, can_initiate: false, appeal_via_helpline: false });
     const familyAsk = await t.app.inject({ method: 'POST', url: `/api/v1/member/claims/${claimCaseId}/appeal`, payload: {}, headers: { authorization: `Bearer ${familyToken}` } });

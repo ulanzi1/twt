@@ -10,15 +10,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@twt/api-client'
 import { t as realT } from '@twt/i18n'
-import { APPEAL_WORDS_MAX_CHARS, type MemberAppealStatusResponse } from '@twt/contracts'
+import { APPEAL_WORDS_MAX_CHARS, type MemberClaimStatusResponse } from '@twt/contracts'
 
 const CLAIM = '11111111-1111-4111-8111-111111111111'
-type Family = NonNullable<MemberAppealStatusResponse['family']>
+type Family = NonNullable<MemberClaimStatusResponse['family']>
 type Words = { statement_id: string; text: string }
 
 const mock = vi.hoisted(() => ({
   locale: 'en' as 'en' | 'hi',
-  getAppealStatus: vi.fn<(id: string) => Promise<unknown>>(),
+  getClaimStatus: vi.fn<(id: string) => Promise<unknown>>(),
   initiateAppeal: vi.fn<(id: string) => Promise<unknown>>(),
   sendWords: vi.fn<(id: string, v: { statement_id: string; text: string }) => Promise<unknown>>(),
   sendPaper: vi.fn<(id: string, paperId: string, form: FormData) => Promise<unknown>>(),
@@ -87,7 +87,7 @@ vi.mock('../../components/common/CallHelplineCTA', async () => {
 vi.mock('../../lib/claim-api', () => ({
   claimApi: {
     getShepherd: () => Promise.resolve({ status: 'unassigned' }),
-    getAppealStatus: (id: string) => mock.getAppealStatus(id),
+    getClaimStatus: (id: string) => mock.getClaimStatus(id),
     initiateAppeal: (id: string) => mock.initiateAppeal(id),
     sendAppealWords: (id: string, v: Words) => mock.sendWords(id, v),
     sendAppealPaper: (id: string, paperId: string, form: FormData) => mock.sendPaper(id, paperId, form),
@@ -114,7 +114,7 @@ import { APPEAL_PAPER_MUTATION_OPTIONS, APPEAL_WORDS_MUTATION_OPTIONS } from '..
 
 const claimT = (key: string, params?: Record<string, unknown>) => realT(key, params as never, { locale: mock.locale, namespace: 'claim' })
 const FREE: Family = { may_send_words: true, may_send_paper: true, last_sent_at: null }
-const status = (over: Partial<MemberAppealStatusResponse> = {}): MemberAppealStatusResponse => ({
+const status = (over: Partial<MemberClaimStatusResponse> = {}): MemberClaimStatusResponse => ({
   claim_case_id: CLAIM, claim_state: 'appeal_stage_1', can_initiate: false, appeal_via_helpline: false, appeal_status: 'open', current_stage: '1', appeal_exhausted: false,
   closed_no_response: false, refusal_reason: null, being_reviewed_again: false, family: FREE, ...over,
 })
@@ -126,8 +126,8 @@ const held = <T,>() => {
 }
 
 let client: QueryClient
-const show = async (s: MemberAppealStatusResponse = status()) => {
-  mock.getAppealStatus.mockResolvedValue(s)
+const show = async (s: MemberClaimStatusResponse = status()) => {
+  mock.getClaimStatus.mockResolvedValue(s)
   render(createElement(QueryClientProvider, { client }, createElement(ShepherdScreen)))
   await waitFor(() => expect(screen.queryByTestId('appeal-status-card')).not.toBeNull())
 }
@@ -142,7 +142,7 @@ beforeEach(() => {
   mock.locale = 'en'
   mock.callTimeoutMs = 60
   mock.uploadTimeoutMs = 60
-  for (const f of [mock.getAppealStatus, mock.initiateAppeal, mock.sendWords, mock.sendPaper, mock.announce, mock.permission, mock.camera, mock.files, mock.holdFile, mock.fileToSend, mock.dropRestored]) f.mockReset()
+  for (const f of [mock.getClaimStatus, mock.initiateAppeal, mock.sendWords, mock.sendPaper, mock.announce, mock.permission, mock.camera, mock.files, mock.holdFile, mock.fileToSend, mock.dropRestored]) f.mockReset()
   mock.holdFile.mockResolvedValue(new Uint8Array([1, 2, 3]))
   mock.fileToSend.mockImplementation((uri: string) => ({ uri, restored: false }))
   mock.sendWords.mockResolvedValue(SAVED)
@@ -174,7 +174,7 @@ describe('AC1 — when the two boxes stand', () => {
     }
   })
 
-  it.each<[string, Partial<MemberAppealStatusResponse>]>([
+  it.each<[string, Partial<MemberClaimStatusResponse>]>([
     ['before a review is asked for', { claim_state: 'denied', can_initiate: true, appeal_status: null, current_stage: null, family: null }],
     ['once it was lost', { claim_state: 'denied', appeal_status: 'upheld_final', appeal_exhausted: true, family: null }],
     ['once it was won', { claim_state: 'reversed', appeal_status: 'reversed', family: null }],
@@ -187,7 +187,7 @@ describe('AC1 — when the two boxes stand', () => {
   it('AC12 — asking is one press with nothing to fill in, and the boxes come with it, also when the next read fails', async () => {
     await show(status({ claim_state: 'denied', can_initiate: true, appeal_status: null, current_stage: null, family: null }))
     mock.initiateAppeal.mockResolvedValue({ appeal_id: 'a', claim_case_id: CLAIM, current_stage: '1', status: 'open', initiated_on_behalf: false, claim_state: 'appeal_stage_1' })
-    mock.getAppealStatus.mockRejectedValue(new Error('offline'))
+    mock.getClaimStatus.mockRejectedValue(new Error('offline'))
     press('appeal-file-button')
     await waitFor(() => expect(screen.queryByTestId('appeal-family')).not.toBeNull())
     expect(mock.initiateAppeal.mock.calls).toEqual([[CLAIM]])
@@ -205,7 +205,7 @@ describe('AC1 — when the two boxes stand', () => {
 
   it('the tenth text sent: "received", and that no more can be taken here, both spoken', async () => {
     await show()
-    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, may_send_words: false, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
+    mock.getClaimStatus.mockResolvedValue(status({ family: { ...FREE, may_send_words: false, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
     type('why')
     press('appeal-words-send')
     await waitFor(() => expect(spoken()).toEqual([claimT('appeal.words_received'), claimT('appeal.add_full')]))
@@ -239,7 +239,7 @@ describe('AC2 — the words', () => {
     expect(mock.sendWords).toHaveBeenCalledTimes(1)
     for (const id of ['appeal-paper-photo', 'appeal-paper-file']) expect(off(id)).toBe('true')
     expect(mock.sendWords.mock.calls[0]).toEqual([CLAIM, { statement_id: expect.stringMatching(/^[0-9a-f-]{36}$/), text: 'हमें लगता है' }])
-    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: SAVED.saved_at } }))
+    mock.getClaimStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: SAVED.saved_at } }))
     await act(async () => answer.settle(SAVED))
     await waitFor(() => expect(box().value).toBe(''))
     expect(screen.getByTestId('appeal-words-outcome').textContent).toBe(claimT('appeal.words_received'))
@@ -287,7 +287,7 @@ describe('AC2 — the words', () => {
   it('⭐ no answer twice ⇒ ⛔ "received", whatever date the card then shows (words or a paper that arrived earlier), and the text stays', async () => {
     await show(status({ family: { ...FREE, last_sent_at: '2026-12-30T10:00:00.000Z' } }))
     mock.sendWords.mockReturnValue(new Promise(() => undefined))
-    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
+    mock.getClaimStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
     type('why')
     press('appeal-words-send')
     await waitFor(() => expect(screen.queryByTestId('appeal-words-outcome')?.textContent).toBe(claimT('appeal.add_failed')))
@@ -309,7 +309,7 @@ describe('AC2 — the words', () => {
   it('the server’s own "no" is ⛔ taken for an arrival, whatever date the card then shows', async () => {
     await show()
     mock.sendWords.mockRejectedValue(new ApiError(500, 'internal', 'boom'))
-    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
+    mock.getClaimStatus.mockResolvedValue(status({ family: { ...FREE, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
     type('why')
     press('appeal-words-send')
     await waitFor(() => expect(spoken()).toEqual([claimT('appeal.add_failed')]))
@@ -320,7 +320,7 @@ describe('AC2 — the words', () => {
   it('a review that ended meanwhile: the card shows the outcome, ⛔ an error line', async () => {
     await show()
     mock.sendWords.mockRejectedValue(new ApiError(409, 'appeal.review_finished', 'finished'))
-    mock.getAppealStatus.mockResolvedValue(status({ claim_state: 'reversed', appeal_status: 'reversed', family: null }))
+    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'reversed', appeal_status: 'reversed', family: null }))
     type('why')
     press('appeal-words-send')
     await waitFor(() => expect(screen.queryByTestId('appeal-reversed')).not.toBeNull())
@@ -331,7 +331,7 @@ describe('AC2 — the words', () => {
   it('the limit reached meanwhile: the line that says to call, spoken once', async () => {
     await show()
     mock.sendWords.mockRejectedValue(new ApiError(409, 'appeal.family_full', 'full'))
-    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, may_send_words: false } }))
+    mock.getClaimStatus.mockResolvedValue(status({ family: { ...FREE, may_send_words: false } }))
     type('why')
     press('appeal-words-send')
     await waitFor(() => expect(screen.queryByTestId('appeal-add-full')).not.toBeNull())
@@ -341,7 +341,7 @@ describe('AC2 — the words', () => {
   it('⭐ a re-read of the card ⛔ empties a half-written text', async () => {
     await show()
     type('half')
-    mock.getAppealStatus.mockResolvedValue(status({ claim_state: 'appeal_stage_2', current_stage: '2' }))
+    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'appeal_stage_2', current_stage: '2' }))
     act(() => { for (const fn of mock.focus) fn() })
     await waitFor(() => expect(screen.getByTestId('appeal-status-line').textContent).toBe(claimT('appeal.status_stage2')))
     expect(box().value).toBe('half')
@@ -497,7 +497,7 @@ describe('AC2 — the paper', () => {
 
   it('the tenth paper sent: "received", and that no more can be taken here, both spoken', async () => {
     await show()
-    mock.getAppealStatus.mockResolvedValue(status({ family: { ...FREE, may_send_paper: false, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
+    mock.getClaimStatus.mockResolvedValue(status({ family: { ...FREE, may_send_paper: false, last_sent_at: '2026-12-30T11:00:00.000Z' } }))
     press('appeal-paper-file')
     await waitFor(() => expect(spoken()).toEqual([claimT('document.uploading'), claimT('appeal.paper_received'), claimT('appeal.add_full')]))
   })

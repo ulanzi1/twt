@@ -2,7 +2,7 @@
 //
 // The appeal surface — member-facing initiate/status + the admin stage-adjudication routes:
 //   · POST /api/v1/member/claims/:claimCaseId/appeal                       → member self-initiate (AC1/AC7)
-//   · GET  /api/v1/member/claims/:claimCaseId/appeal                       → member appeal-status (AC7)
+//   · GET  /api/v1/member/claims/:claimCaseId/status                       → the family's own status read (AC7; ⭐ Story 6.44: moved from `…/appeal`, `2026-12-31-768`)
 //   · POST …/admin/claims/:claimCaseId/appeal                             → operator on-behalf initiate (AR-61)
 //   · POST …/admin/claims/:claimCaseId/appeal/stage1                      → Stage-1 review (AC2, district-gated)
 //   · POST …/admin/claims/:claimCaseId/appeal/stage2/{open,vote,finalize,cancel} → Stage-2 panel (AC3, pariwar)
@@ -58,7 +58,7 @@ import {
   HelplineCodeSendResponse,
   InitiateAppealRequest,
   InitiateAppealResponse,
-  MemberAppealStatusResponse,
+  MemberClaimStatusResponse,
   MemberAppealWordsRequest,
 } from '@twt/contracts';
 import { claim, ids, member as memberDomain, type rbac } from '@twt/domain';
@@ -160,8 +160,8 @@ export function registerAppealRoutes(app: FastifyInstance, deps: AppDeps): void 
     h.postMemberInitiate,
   );
   r.get(
-    '/api/v1/member/claims/:claimCaseId/appeal',
-    { schema: { params: MemberClaimParam, response: { 200: MemberAppealStatusResponse }, tags: [TAG] }, preHandler: [memberSession] },
+    '/api/v1/member/claims/:claimCaseId/status',
+    { schema: { params: MemberClaimParam, response: { 200: MemberClaimStatusResponse }, tags: [TAG] }, preHandler: [memberSession] },
     h.getMemberStatus,
   );
 

@@ -87,7 +87,7 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
   const appeal = (op: Staff, w: World) => h.post(op, `${h.claimUrl(w)}/appeal`, {});
   const family = async (w: World) => {
     const token = signAccessToken(h.app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 900_000);
-    const res = await h.app.inject({ method: 'GET', url: `/api/v1/member/claims/${w.claimCaseId}/appeal`, headers: { authorization: `Bearer ${token}` } });
+    const res = await h.app.inject({ method: 'GET', url: `/api/v1/member/claims/${w.claimCaseId}/status`, headers: { authorization: `Bearer ${token}` } });
     expect(res.statusCode, res.body).toBe(200);
     return res.json() as Json;
   };

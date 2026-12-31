@@ -22,7 +22,7 @@ import {
   MembershipCheckPreviewResponse,
   MembershipCheckRequest,
   isMembershipCheckWaitReason,
-  MemberAppealStatusResponse,
+  MemberClaimStatusResponse,
   MemberDeathCertificateStatusResponse,
 } from '../src/index.js';
 
@@ -343,39 +343,39 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
   // ⭐ Story 6.39c (`2026-12-26-656` W1 B) — FOUR closed values: a lapse has two lines, over and within 90 days.
   it('AC16 / 6.39b AC8 / 6.39c AC9 — `refusal_reason` is REQUIRED, nullable, and a CLOSED value (four) — ⛔ the reason code, ⛔ a length', () => {
     for (const own of ['membership_had_lapsed', 'membership_had_lapsed_within_90']) {
-      expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: own }).success, own).toBe(true);
+      expect(MemberClaimStatusResponse.safeParse({ ...appeal, refusal_reason: own }).success, own).toBe(true);
     }
-    expect(MemberAppealStatusResponse.safeParse(appeal).success).toBe(true);
-    expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: null }).success).toBe(true);
-    expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: 'not_through_joining_wait' }).success).toBe(true);
+    expect(MemberClaimStatusResponse.safeParse(appeal).success).toBe(true);
+    expect(MemberClaimStatusResponse.safeParse({ ...appeal, refusal_reason: null }).success).toBe(true);
+    expect(MemberClaimStatusResponse.safeParse({ ...appeal, refusal_reason: 'not_through_joining_wait' }).success).toBe(true);
     for (const leak of ['fee_paid_after_death', 'died_within_joining_wait', 'within_joining_wait', 'lapsed_before_death', 'lapsed_within_90_days', 'post_death_nominee_change', 'other']) {
-      expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: leak }).success, leak).toBe(false);
+      expect(MemberClaimStatusResponse.safeParse({ ...appeal, refusal_reason: leak }).success, leak).toBe(false);
     }
     // ⛔ The wait's length on the member read (`.strict()`) — the Panel chose the words without it.
-    expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: 'not_through_joining_wait', joining_wait_days: 15 }).success).toBe(false);
+    expect(MemberClaimStatusResponse.safeParse({ ...appeal, refusal_reason: 'not_through_joining_wait', joining_wait_days: 15 }).success).toBe(false);
     const without: Record<string, unknown> = { ...appeal };
     delete without['refusal_reason'];
-    expect(MemberAppealStatusResponse.safeParse(without).success).toBe(false);
+    expect(MemberClaimStatusResponse.safeParse(without).success).toBe(false);
   });
 
   // ⭐ Story 6.40 AC3 (`2026-12-15-592` item 2) — the channel of an appeal, REQUIRED (⛔ installed app parses this read), a
   // boolean (⛔ the reason: `refusal_reason` keeps its two closed values).
   it('6.40 AC3 — `appeal_via_helpline` is a REQUIRED boolean; the response stays `.strict()`', () => {
-    expect(MemberAppealStatusResponse.safeParse({ ...appeal, can_initiate: false, appeal_via_helpline: true, refusal_reason: null }).success).toBe(true);
+    expect(MemberClaimStatusResponse.safeParse({ ...appeal, can_initiate: false, appeal_via_helpline: true, refusal_reason: null }).success).toBe(true);
     for (const bad of [null, 'true', 1, 'post_death_nominee_change']) {
-      expect(MemberAppealStatusResponse.safeParse({ ...appeal, appeal_via_helpline: bad }).success, String(bad)).toBe(false);
+      expect(MemberClaimStatusResponse.safeParse({ ...appeal, appeal_via_helpline: bad }).success, String(bad)).toBe(false);
     }
     const without: Record<string, unknown> = { ...appeal };
     delete without['appeal_via_helpline'];
-    expect(MemberAppealStatusResponse.safeParse(without).success).toBe(false);
-    expect(MemberAppealStatusResponse.safeParse({ ...appeal, appeal_until: '2026-12-31' }).success).toBe(false);
+    expect(MemberClaimStatusResponse.safeParse(without).success).toBe(false);
+    expect(MemberClaimStatusResponse.safeParse({ ...appeal, appeal_until: '2026-12-31' }).success).toBe(false);
   });
 
   it('`-669` — `being_reviewed_again` is a REQUIRED boolean', () => {
     const without: Record<string, unknown> = { ...appeal };
     delete without['being_reviewed_again'];
-    expect(MemberAppealStatusResponse.safeParse(without).success).toBe(false);
-    expect(MemberAppealStatusResponse.safeParse({ ...appeal, being_reviewed_again: 'check_again' }).success).toBe(false);
+    expect(MemberClaimStatusResponse.safeParse(without).success).toBe(false);
+    expect(MemberClaimStatusResponse.safeParse({ ...appeal, being_reviewed_again: 'check_again' }).success).toBe(false);
   });
 
   it('AC17 — `identity_check_waiting` is a REQUIRED boolean — ⛔ the gate\'s reason', () => {

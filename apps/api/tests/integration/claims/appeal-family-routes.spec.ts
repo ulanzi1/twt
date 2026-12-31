@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
-import { APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT, LAPSE_EXCEPTION_STEP_UP_CONTEXT, type AdminAppealCaseResponse, type AppealFamilyResponse, type MemberAppealStatusResponse } from '@twt/contracts';
+import { APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT, LAPSE_EXCEPTION_STEP_UP_CONTEXT, type AdminAppealCaseResponse, type AppealFamilyResponse, type MemberClaimStatusResponse } from '@twt/contracts';
 import { member as memberDomain, encryption } from '@twt/domain';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -83,21 +83,22 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
 
   // ── The acts ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const url = (w: World, rest = '') => `${h.claimUrl(w)}/appeal/family${rest}`;
+  /** `status` is the family's read (Story 6.44); its ask and what it sends go to `appeal`, `appeal/words` and `appeal/papers`. */
   const asMember = (w: World, method: 'GET' | 'POST', path: string, payload?: Json | Buffer, ct?: string, memberId = w.memberId) =>
     h.app.inject({
-      method, url: `/api/v1/member/claims/${w.claimCaseId}/appeal${path}`, ...(payload === undefined ? {} : { payload }),
+      method, url: `/api/v1/member/claims/${w.claimCaseId}/${path}`, ...(payload === undefined ? {} : { payload }),
       headers: { origin: 'http://localhost:3001', ...(ct ? { 'content-type': ct } : {}), authorization: `Bearer ${signAccessToken(h.app, { memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 900_000)}` },
     });
-  const words = (w: World, text = WORDS, statement_id = randomUUID()) => asMember(w, 'POST', '/words', { statement_id, text });
+  const words = (w: World, text = WORDS, statement_id = randomUUID()) => asMember(w, 'POST', 'appeal/words', { statement_id, text });
   const memberPaper = (w: World, bytes: Uint8Array = jpeg, type = 'image/jpeg', id = randomUUID()) => {
     const { body, ct } = multipart(bytes, type);
-    return asMember(w, 'POST', `/papers?paper_id=${id}`, body, ct);
+    return asMember(w, 'POST', `appeal/papers?paper_id=${id}`, body, ct);
   };
   const staffPaper = (a: Staff, w: World, bytes: Uint8Array = jpeg, type = 'image/jpeg', id = randomUUID()) => {
     const { body, ct } = multipart(bytes, type);
     return a.client.inject({ method: 'POST', url: url(w, `/papers?paper_id=${id}`), payload: body, headers: { 'content-type': ct } });
   };
-  const status = async (w: World) => (await asMember(w, 'GET', '')).json() as MemberAppealStatusResponse;
+  const status = async (w: World) => (await asMember(w, 'GET', 'status')).json() as MemberClaimStatusResponse;
   const family = async (a: Staff, w: World) => {
     const res = await h.get(a, url(w));
     expect(res.statusCode, res.body).toBe(200);
@@ -170,7 +171,7 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
     await saved(l.deny(da, w, 'concealment_flag_uphold'));
     expect((await status(w)).family).toBeNull();
     expect(errCode(await words(w))).toBe('appeal.no_journey');
-    await saved(asMember(w, 'POST', '', {})); // the same route, the same empty body
+    await saved(asMember(w, 'POST', 'appeal', {})); // the same route, the same empty body
     expect((await status(w)).family).toEqual({ may_send_words: true, may_send_paper: true, last_sent_at: null });
 
     const id = randomUUID();
@@ -186,7 +187,7 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
 
     // Another member's phone, and a claim that is not there: the same 404.
     const other = await h.world(1);
-    for (const res of [await asMember(w, 'POST', '/words', { statement_id: randomUUID(), text: 'x' }, undefined, other.memberId), await asMember({ ...w, claimCaseId: randomUUID() }, 'POST', '/words', { statement_id: randomUUID(), text: 'x' })]) {
+    for (const res of [await asMember(w, 'POST', 'appeal/words', { statement_id: randomUUID(), text: 'x' }, undefined, other.memberId), await asMember({ ...w, claimCaseId: randomUUID() }, 'POST', 'appeal/words', { statement_id: randomUUID(), text: 'x' })]) {
       expect([res.statusCode, errCode(res)]).toEqual([404, 'claim.not_found']);
     }
     for (let i = 1; i < 10; i += 1) await saved(words(w, `ZZ-${i}`));
@@ -385,7 +386,7 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
     const [dao, dar, voter, other] = [await h.staff(fin, ['district_admin']), await h.staff(fin, ['district_admin']), await h.staff(fin, ['pariwar_admin']), await h.staff(fin, ['pariwar_admin'])];
     await saved(h.approve(dao, fin));
     await saved(l.vote(voter, fin, { action: 'deny', reason_code: 'documents_insufficient', rationale: 'ZZ-FINAL' }));
-    await saved(asMember(fin, 'POST', '', {}));
+    await saved(asMember(fin, 'POST', 'appeal', {}));
     const silent = await bodies(voter, fin);
     await saved(words(fin));
     expect(await bodies(voter, fin)).toEqual(silent);
@@ -497,7 +498,7 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
       const [da, op] = [await h.staff(w, ['district_admin']), await h.staff(w, ['helpline_operator'])];
       await saved(l.deny(da, w, 'concealment_flag_uphold'));
       await h.td.pool.query(`UPDATE claim_verifier_decisions SET reason_code = 'post_death_nominee_change' WHERE claim_case_id = $1 AND superseded_at IS NULL`, [w.claimCaseId]);
-      expect(errCode(await asMember(w, 'POST', '', {}))).toBe('appeal.suspicion_refusal_via_helpline');
+      expect(errCode(await asMember(w, 'POST', 'appeal', {}))).toBe('appeal.suspicion_refusal_via_helpline');
       await saved(l.appeal(op, w));
       expect((await code(op, w)).json()).toMatchObject({ sent: true });
       expect((await save(op, w, last())).statusCode).toBe(201);

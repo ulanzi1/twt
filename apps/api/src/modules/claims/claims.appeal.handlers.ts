@@ -6,7 +6,7 @@
 //   · Stage-2 panel open/vote/finalize/cancel (AC3) — the R9-shaped panel; finalize is the sole lifecycle write.
 //   · Stage-3 Trustee discretion (AC4)     — reverse | uphold-final; uphold clears the freeze.
 //   · decisions-by-reviewer audit (AC6)    — bounded, clamped, + the D-H sla_breached/elapsed_days fields.
-//   · member appeal-status (AC7)           — eligibility + stage/outcome + the external-remedy disclosure.
+//   · member claim status (AC7; `GET …/member/claims/:id/status` since ⭐ Story 6.44) — eligibility + stage/outcome + the external-remedy disclosure.
 //
 // ── Concerns THIS file owns (the 6.11/6.13/6.14 posture) ────────────────────────────────────
 // (1) ACTOR-DISPLAY (R5) resolves FIRST for every admin write — server-side from users.display_name;
@@ -42,7 +42,7 @@ import {
   type AppealTrusteeAnswer,
   type HelplineAppealClaimsResponse,
   type InitiateAppealResponse,
-  type MemberAppealStatusResponse,
+  type MemberClaimStatusResponse,
 } from '@twt/contracts';
 import { claim, ids, kyc, rbac } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -462,8 +462,8 @@ export function createAppealHandlers(deps: AppDeps) {
       };
     },
 
-    // ── AC7 — member appeal-status ──
-    async getMemberStatus(request: FastifyRequest, reply: FastifyReply): Promise<MemberAppealStatusResponse> {
+    // ── AC7 — the family's status read (`…/status`) ──
+    async getMemberStatus(request: FastifyRequest, reply: FastifyReply): Promise<MemberClaimStatusResponse> {
       const memberIdStr = request.requestContext.actorId;
       const pariwarIdStr = request.requestContext.pariwarId;
       if (!memberIdStr || !pariwarIdStr) throw new UnauthorizedError('Authentication required', 'auth.session_required');

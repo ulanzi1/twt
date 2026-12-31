@@ -49,7 +49,7 @@ import { clearLockInStatusCache } from '../components/lock-in/useLockInClockQuer
 import { clearRenewalStatusCache } from '../components/renewal/useRenewalStatusQuery'
 // Story 3.19a (`3.19a-D1`) — the status screen's validity read (the member's own status; persisted 7 days, unscoped).
 import { clearMemberValidityCache } from '../components/member-status/useMemberValidityQuery'
-import { clearMemberAppealStatusCache } from '../components/claim/member-appeal-status-cache'
+import { clearMemberClaimStatusCache } from '../components/claim/member-claim-status-cache'
 import { clearAnnouncementCardDismissal } from './announcement-channels-dismissal'
 import { clearNomineeLinksCache } from '../components/nominee-links/nominee-links-cache'
 import { clearOffersCache } from '../components/offer-shelf/offers-cache'
@@ -151,8 +151,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearLockInStatusCache(queryClient)
       clearRenewalStatusCache(queryClient)
       clearMemberValidityCache(queryClient)
-      // Story 6.40 — the family's appeal-status read (a claim's refusal; ⛔ persisted, cleared here).
-      clearMemberAppealStatusCache(queryClient)
+      // Story 6.40 — the family's status read (a claim's refusal; ⛔ persisted, cleared here).
+      clearMemberClaimStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
       // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
@@ -187,8 +187,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearLockInStatusCache(queryClient)
       clearRenewalStatusCache(queryClient)
       clearMemberValidityCache(queryClient)
-      // Story 6.40 — the family's appeal-status read (a claim's refusal; ⛔ persisted, cleared here).
-      clearMemberAppealStatusCache(queryClient)
+      // Story 6.40 — the family's status read (a claim's refusal; ⛔ persisted, cleared here).
+      clearMemberClaimStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
       // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
@@ -222,8 +222,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearLockInStatusCache(queryClient)
     clearRenewalStatusCache(queryClient)
     clearMemberValidityCache(queryClient)
-    // Story 6.40 — the family's appeal-status read (a claim's refusal; ⛔ persisted, cleared here).
-    clearMemberAppealStatusCache(queryClient)
+    // Story 6.40 — the family's status read (a claim's refusal; ⛔ persisted, cleared here).
+    clearMemberClaimStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
     // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
@@ -262,8 +262,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearLockInStatusCache(queryClient)
     clearRenewalStatusCache(queryClient)
     clearMemberValidityCache(queryClient)
-    // Story 6.40 — the family's appeal-status read (a claim's refusal; ⛔ persisted, cleared here).
-    clearMemberAppealStatusCache(queryClient)
+    // Story 6.40 — the family's status read (a claim's refusal; ⛔ persisted, cleared here).
+    clearMemberClaimStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
     // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).

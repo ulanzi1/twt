@@ -21,7 +21,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@twt/api-client'
 import { t as realT } from '@twt/i18n'
-import type { MemberAppealStatusResponse, MemberShepherdResponse } from '@twt/contracts'
+import type { MemberClaimStatusResponse, MemberShepherdResponse } from '@twt/contracts'
 
 const CLAIM = '11111111-1111-4111-8111-111111111111'
 
@@ -29,7 +29,7 @@ const mock = vi.hoisted(() => ({
   locale: 'en' as 'en' | 'hi',
   session: { memberId: 'm-1', pariwarId: 'p-1' } as { memberId: string; pariwarId: string } | null,
   getShepherd: vi.fn<(id: string) => Promise<unknown>>(),
-  getAppealStatus: vi.fn<(id: string) => Promise<unknown>>(),
+  getClaimStatus: vi.fn<(id: string) => Promise<unknown>>(),
   initiateAppeal: vi.fn<(id: string) => Promise<unknown>>(),
   announce: vi.fn(),
   replace: vi.fn(),
@@ -113,7 +113,7 @@ vi.mock('../../components/common/CallHelplineCTA', async () => {
 vi.mock('../../lib/claim-api', () => ({
   claimApi: {
     getShepherd: (id: string) => mock.getShepherd(id),
-    getAppealStatus: (id: string) => mock.getAppealStatus(id),
+    getClaimStatus: (id: string) => mock.getClaimStatus(id),
     initiateAppeal: (id: string) => mock.initiateAppeal(id),
   },
 }))
@@ -134,7 +134,7 @@ vi.mock('../../lib/with-timeout', async (importActual) => ({
 
 import ShepherdScreen from '../../app/(claim)/shepherd'
 import { MEMBER_APPEAL_INITIATE_MUTATION_OPTIONS } from '../../components/claim/AppealStatusSection'
-import { clearMemberAppealStatusCache, memberAppealStatusKey } from '../../components/claim/member-appeal-status-cache'
+import { clearMemberClaimStatusCache, memberClaimStatusKey } from '../../components/claim/member-claim-status-cache'
 import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/peer-request-cache'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -152,7 +152,7 @@ const LAPSED = {
   ],
 } as const
 
-const status = (over: Partial<MemberAppealStatusResponse> = {}): MemberAppealStatusResponse => ({
+const status = (over: Partial<MemberClaimStatusResponse> = {}): MemberClaimStatusResponse => ({
   claim_case_id: CLAIM,
   claim_state: 'denied',
   can_initiate: true,
@@ -196,7 +196,7 @@ beforeEach(() => {
   mock.locale = 'en'
   mock.session = { memberId: 'm-1', pariwarId: 'p-1' }
   mock.callTimeoutMs = 60
-  for (const f of [mock.getShepherd, mock.getAppealStatus, mock.initiateAppeal, mock.announce, mock.replace, mock.push]) f.mockReset()
+  for (const f of [mock.getShepherd, mock.getClaimStatus, mock.initiateAppeal, mock.announce, mock.replace, mock.push]) f.mockReset()
   mock.getShepherd.mockResolvedValue(ASSIGNED)
   mock.appState.clear()
   mock.focus.clear()
@@ -211,7 +211,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
   for (const locale of ['en', 'hi'] as const) {
     it(`[${locale}] a fee refusal shows appeal.refused_not_member byte-equal, the no-time-limit line and the button`, async () => {
       mock.locale = locale
-      mock.getAppealStatus.mockResolvedValue(status({ refusal_reason: 'not_a_member_when_died' }))
+      mock.getClaimStatus.mockResolvedValue(status({ refusal_reason: 'not_a_member_when_died' }))
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(claimT('appeal.refused_not_member', locale))
@@ -221,7 +221,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
 
     it(`[${locale}] a joining-wait refusal shows appeal.refused_within_wait byte-equal`, async () => {
       mock.locale = locale
-      mock.getAppealStatus.mockResolvedValue(status({ refusal_reason: 'not_through_joining_wait' }))
+      mock.getClaimStatus.mockResolvedValue(status({ refusal_reason: 'not_through_joining_wait' }))
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(claimT('appeal.refused_within_wait', locale))
@@ -230,7 +230,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
     it(`[${locale}] ⭐ Story 6.39c — a lapse shows the approved words, over and within 90 days (\`-656\` item 13)`, async () => {
       mock.locale = locale
       for (const [refusal_reason, words] of [['membership_had_lapsed', LAPSED[locale][0]], ['membership_had_lapsed_within_90', LAPSED[locale][1]]] as const) {
-        mock.getAppealStatus.mockResolvedValue(status({ refusal_reason }))
+        mock.getClaimStatus.mockResolvedValue(status({ refusal_reason }))
         app()
         await waitFor(() => expect(card()).not.toBeNull())
         expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(words)
@@ -242,7 +242,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
 
     it(`[${locale}] ⭐ Story 6.39c — refused again after a won appeal: the final-no words and the outside remedy, ⛔ "Good news" (\`-656\` item 14)`, async () => {
       mock.locale = locale
-      mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_status: 'reversed', refusal_reason: 'membership_had_lapsed' }))
+      mock.getClaimStatus.mockResolvedValue(status({ can_initiate: false, appeal_status: 'reversed', refusal_reason: 'membership_had_lapsed' }))
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       expect(inCard().getByText(claimT('appeal.upheld_final', locale))).toBeInTheDocument()
@@ -253,7 +253,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
 
     it(`[${locale}] a plain refusal shows appeal.eligible`, async () => {
       mock.locale = locale
-      mock.getAppealStatus.mockResolvedValue(status())
+      mock.getClaimStatus.mockResolvedValue(status())
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(claimT('appeal.eligible', locale))
@@ -261,7 +261,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
 
     it(`[${locale}] ⭐ a \`-239\` refusal within its 90 days: appeal.eligible + the card's helpline CTA — ⛔ "no time limit", ⛔ button`, async () => {
       mock.locale = locale
-      mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
+      mock.getClaimStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       expect(inCard().getByTestId('appeal-helpline-line').textContent).toBe(claimT('appeal.eligible', locale))
@@ -279,7 +279,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
         ['membership_had_lapsed', 'appeal.reason_lapsed', 'appeal.refused_lapsed'],
         ['membership_had_lapsed_within_90', 'appeal.reason_lapsed', 'appeal.refused_lapsed_within_90'],
       ] as const) {
-        mock.getAppealStatus.mockResolvedValue({ ...OPEN, refusal_reason })
+        mock.getClaimStatus.mockResolvedValue({ ...OPEN, refusal_reason })
         app()
         await waitFor(() => expect(card()).not.toBeNull())
         const why = inCard().getByTestId('appeal-reason-line')
@@ -298,7 +298,7 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
 
     it(`[${locale}] an open appeal of a refusal with ⛔ told reason shows the stage line only`, async () => {
       mock.locale = locale
-      mock.getAppealStatus.mockResolvedValue({ ...OPEN, refusal_reason: null })
+      mock.getClaimStatus.mockResolvedValue({ ...OPEN, refusal_reason: null })
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       expect(inCard().getByTestId('appeal-status-line').textContent).toBe(claimT('appeal.status_stage1', locale))
@@ -311,9 +311,9 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
 
 describe('AC4 — when the card renders (DL3, DL4)', () => {
   it('a live claim renders ⛔ card — the screen as before', async () => {
-    mock.getAppealStatus.mockResolvedValue(status({ claim_state: 'verification_in_progress', can_initiate: false }))
+    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'verification_in_progress', can_initiate: false }))
     app()
-    await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('success'))
+    await waitFor(() => expect(client.getQueryState(memberClaimStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('success'))
     expect(card()).toBeNull()
     expect(screen.getByTestId('shepherd-card-assigned')).toBeInTheDocument()
   })
@@ -323,41 +323,41 @@ describe('AC4 — when the card renders (DL3, DL4)', () => {
     ['server error', () => new ApiError(500, 'internal', 'boom')],
   ] as const) {
     it(`a FIRST read that fails (${name}) renders ⛔ card and ⛔ new words`, async () => {
-      mock.getAppealStatus.mockRejectedValue(fail())
+      mock.getClaimStatus.mockRejectedValue(fail())
       app()
-      await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
+      await waitFor(() => expect(client.getQueryState(memberClaimStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
       expect(card()).toBeNull()
       expect(screen.queryByTestId('appeal-file-error')).toBeNull()
     })
   }
 
   it('a 404 is ⛔ retried (the claim is not this account\'s)', async () => {
-    mock.getAppealStatus.mockRejectedValue(new ApiError(404, 'claim.not_found', 'Claim not found'))
+    mock.getClaimStatus.mockRejectedValue(new ApiError(404, 'claim.not_found', 'Claim not found'))
     app()
-    await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
-    expect(mock.getAppealStatus).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(client.getQueryState(memberClaimStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
+    expect(mock.getClaimStatus).toHaveBeenCalledTimes(1)
   })
 
   it('a FIRST read that times out renders ⛔ card', async () => {
-    mock.getAppealStatus.mockReturnValue(new Promise(() => undefined))
+    mock.getClaimStatus.mockReturnValue(new Promise(() => undefined))
     app()
-    await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'), { timeout: 2000 })
+    await waitFor(() => expect(client.getQueryState(memberClaimStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'), { timeout: 2000 })
     expect(card()).toBeNull()
   })
 
   it('⭐ a FAILED RE-read after a good one KEEPS the card (the last good read — DL4)', async () => {
-    mock.getAppealStatus.mockResolvedValueOnce(status())
+    mock.getClaimStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
-    mock.getAppealStatus.mockRejectedValue(new ApiError(500, 'internal', 'boom'))
+    mock.getClaimStatus.mockRejectedValue(new ApiError(500, 'internal', 'boom'))
     focus()
-    await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
+    await waitFor(() => expect(client.getQueryState(memberClaimStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
     expect(card()).not.toBeNull()
     expect(inCard().getByTestId('appeal-file-button')).toBeInTheDocument()
   })
 
   it('a journey CLOSED by another claim\'s appeal (RF4) renders a card holding ONLY its helpline CTA (`-592` item 3)', async () => {
-    mock.getAppealStatus.mockResolvedValue(status({ claim_state: 'closed', can_initiate: false, appeal_status: 'closed', current_stage: '1' }))
+    mock.getClaimStatus.mockResolvedValue(status({ claim_state: 'closed', can_initiate: false, appeal_status: 'closed', current_stage: '1' }))
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
@@ -367,7 +367,7 @@ describe('AC4 — when the card renders (DL3, DL4)', () => {
   })
 
   it('a `-239` refusal PAST its 90 days renders a card holding ONLY its helpline CTA', async () => {
-    mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: false }))
+    mock.getClaimStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: false }))
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
@@ -375,7 +375,7 @@ describe('AC4 — when the card renders (DL3, DL4)', () => {
   })
 
   it('a claim closed for no response renders a card with ⛔ ask — its CTA only', async () => {
-    mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, closed_no_response: true }))
+    mock.getClaimStatus.mockResolvedValue(status({ can_initiate: false, closed_no_response: true }))
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
@@ -391,7 +391,7 @@ describe('AC4 — when the card renders (DL3, DL4)', () => {
   ] as const) {
     it(`shepherd \`${name}\`: the card carries its OWN helpline CTA, and the screen has at least one`, async () => {
       arrange()
-      mock.getAppealStatus.mockResolvedValue(status())
+      mock.getClaimStatus.mockResolvedValue(status())
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       await waitFor(() => expect(screen.getByTestId(shepherdId)).toBeInTheDocument())
@@ -402,7 +402,7 @@ describe('AC4 — when the card renders (DL3, DL4)', () => {
   }
 
   it('the screen sits in a ScrollView, and "back to home" names `/(tabs)` (TR6)', async () => {
-    mock.getAppealStatus.mockResolvedValue(status())
+    mock.getClaimStatus.mockResolvedValue(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     expect(within(screen.getByTestId('screen-scroll')).getByTestId('appeal-status-card')).toBeInTheDocument()
@@ -418,19 +418,19 @@ describe('AC5 — "Ask for a review"', () => {
   for (const outcome of ['201', 'network error', '409'] as const) {
     it(`R1 — ${outcome} starts a new recovery GET while a pre-submit focus GET is pending`, async () => {
       mock.callTimeoutMs = 5000 // The held read must not time out and mask the race with an automatic retry.
-      mock.getAppealStatus.mockResolvedValueOnce(status())
+      mock.getClaimStatus.mockResolvedValueOnce(status())
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       const background = held<unknown>()
-      mock.getAppealStatus.mockReturnValueOnce(background.p).mockResolvedValue(OPEN)
+      mock.getClaimStatus.mockReturnValueOnce(background.p).mockResolvedValue(OPEN)
       focus()
-      await waitFor(() => expect(mock.getAppealStatus).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(mock.getClaimStatus).toHaveBeenCalledTimes(2))
       if (outcome === '201') mock.initiateAppeal.mockResolvedValue(INITIATED)
       else mock.initiateAppeal.mockRejectedValue(outcome === '409'
         ? new ApiError(409, 'appeal.not_denied', 'x')
         : new TypeError('Network request failed'))
       fireEvent.click(button())
-      await waitFor(() => expect(mock.getAppealStatus).toHaveBeenCalledTimes(3))
+      await waitFor(() => expect(mock.getClaimStatus).toHaveBeenCalledTimes(3))
       await waitFor(() => expect(screen.getByTestId('appeal-status-line')).toBeInTheDocument())
       await act(async () => { background.settle(status()) })
       expect(screen.queryByTestId('appeal-file-button')).toBeNull()
@@ -442,14 +442,14 @@ describe('AC5 — "Ask for a review"', () => {
 
   for (const failure of ['error', 'timeout'] as const) {
     it(`R2 — a confirmed 201 stays filed and is announced when the follow-up GET has an ${failure}`, async () => {
-      mock.getAppealStatus.mockResolvedValueOnce(status())
+      mock.getClaimStatus.mockResolvedValueOnce(status())
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       mock.initiateAppeal.mockResolvedValue(INITIATED)
-      if (failure === 'error') mock.getAppealStatus.mockRejectedValue(new TypeError('Network request failed'))
-      else mock.getAppealStatus.mockReturnValue(new Promise(() => undefined))
+      if (failure === 'error') mock.getClaimStatus.mockRejectedValue(new TypeError('Network request failed'))
+      else mock.getClaimStatus.mockReturnValue(new Promise(() => undefined))
       fireEvent.click(button())
-      await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
+      await waitFor(() => expect(client.getQueryState(memberClaimStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
       expect(screen.queryByTestId('appeal-file-button')).toBeNull()
       expect(screen.getByTestId('appeal-status-line').textContent).toBe(claimT('appeal.status_stage1'))
       expect(screen.queryByTestId('appeal-file-error')).toBeNull()
@@ -462,7 +462,7 @@ describe('AC5 — "Ask for a review"', () => {
   for (const locale of ['en', 'hi'] as const) {
     it(`R3 — [${locale}] a visible filing error is announced once`, async () => {
       mock.locale = locale
-      mock.getAppealStatus.mockResolvedValue(status())
+      mock.getClaimStatus.mockResolvedValue(status())
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       mock.initiateAppeal.mockRejectedValue(new TypeError('Network request failed'))
@@ -474,11 +474,11 @@ describe('AC5 — "Ask for a review"', () => {
   }
 
   it('R3 — a 409 recovery that discovers an earlier open appeal announces the stage once', async () => {
-    mock.getAppealStatus.mockResolvedValueOnce(status())
+    mock.getClaimStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     mock.initiateAppeal.mockRejectedValue(new ApiError(409, 'appeal.not_denied', 'x'))
-    mock.getAppealStatus.mockResolvedValue(OPEN)
+    mock.getClaimStatus.mockResolvedValue(OPEN)
     fireEvent.click(button())
     await waitFor(() => expect(screen.getByTestId('appeal-status-line')).toBeInTheDocument())
     expect(mock.announce).toHaveBeenCalledTimes(1)
@@ -489,13 +489,13 @@ describe('AC5 — "Ask for a review"', () => {
     // The POST is HELD open for the whole leg; the harness's 60 ms `CALL_TIMEOUT_MS` would abandon it on a slow runner (an unknown
     // outcome → a re-read → OPEN → the button gone: CI run 49501168032, "Unable to find appeal-file-button"). Same fence as R1's legs.
     mock.callTimeoutMs = 5000
-    mock.getAppealStatus.mockResolvedValueOnce(status())
+    mock.getClaimStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     expect(button()).toHaveAttribute('aria-disabled', 'false')
     const post = held<unknown>()
     mock.initiateAppeal.mockReturnValue(post.p)
-    mock.getAppealStatus.mockResolvedValue(OPEN)
+    mock.getClaimStatus.mockResolvedValue(OPEN)
     // BOTH taps inside ONE act: React re-renders only when the act ends, so the second tap lands on a button that is ⛔ yet
     // disabled — only the in-flight ref stops it (two separate `fireEvent.click`s re-render between them, and the disabled
     // button would swallow the second tap, proving nothing — mutant M2 survived that shape).
@@ -516,11 +516,11 @@ describe('AC5 — "Ask for a review"', () => {
   })
 
   it('a 409 whose re-read CHANGES the card → ⛔ error line, ⛔ announcement (the card re-renders to the server\'s truth; review D1)', async () => {
-    mock.getAppealStatus.mockResolvedValueOnce(status())
+    mock.getClaimStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     mock.initiateAppeal.mockRejectedValue(new ApiError(409, 'appeal.suspicion_refusal_via_helpline', 'x'))
-    mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
+    mock.getClaimStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
     fireEvent.click(button())
     await waitFor(() => expect(screen.queryByTestId('appeal-helpline-line')).not.toBeNull())
     expect(screen.queryByTestId('appeal-file-error')).toBeNull()
@@ -531,15 +531,15 @@ describe('AC5 — "Ask for a review"', () => {
   // refused press that leaves the button standing (a transient write conflict is a 409 `appeal.stream_conflict`) or whose
   // re-read fails must not be a silent dead end. The words are `appeal.file_error` (= `relationship.error`), ⛔ new.
   for (const [name, reread] of [
-    ['the re-read still offers the button', () => mock.getAppealStatus.mockResolvedValue(status())],
-    ['the re-read FAILS too', () => mock.getAppealStatus.mockRejectedValue(new TypeError('Network request failed'))],
+    ['the re-read still offers the button', () => mock.getClaimStatus.mockResolvedValue(status())],
+    ['the re-read FAILS too', () => mock.getClaimStatus.mockRejectedValue(new TypeError('Network request failed'))],
   ] as const) {
     for (const [code, err] of [
       ['409 appeal.stream_conflict', () => new ApiError(409, 'appeal.stream_conflict', 'x')],
       ['404 claim.not_found', () => new ApiError(404, 'claim.not_found', 'x')],
     ] as const) {
       it(`D1 — a ${code} and ${name} → appeal.file_error under the button, announced ONCE`, async () => {
-        mock.getAppealStatus.mockResolvedValueOnce(status())
+        mock.getClaimStatus.mockResolvedValueOnce(status())
         app()
         await waitFor(() => expect(card()).not.toBeNull())
         mock.initiateAppeal.mockRejectedValue(err())
@@ -554,11 +554,11 @@ describe('AC5 — "Ask for a review"', () => {
   }
 
   it('D1 — a network error whose re-read shows the button GONE → ⛔ error line AND ⛔ announcement (nothing spoken that is not drawn)', async () => {
-    mock.getAppealStatus.mockResolvedValueOnce(status())
+    mock.getClaimStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     mock.initiateAppeal.mockRejectedValue(new TypeError('Network request failed'))
-    mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
+    mock.getClaimStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
     fireEvent.click(button())
     await waitFor(() => expect(screen.queryByTestId('appeal-helpline-line')).not.toBeNull())
     expect(screen.queryByTestId('appeal-file-error')).toBeNull()
@@ -566,7 +566,7 @@ describe('AC5 — "Ask for a review"', () => {
   })
 
   it('a network error with the re-read still refused → appeal.file_error under the button', async () => {
-    mock.getAppealStatus.mockResolvedValue(status())
+    mock.getClaimStatus.mockResolvedValue(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     mock.initiateAppeal.mockRejectedValue(new TypeError('Network request failed'))
@@ -576,11 +576,11 @@ describe('AC5 — "Ask for a review"', () => {
   })
 
   it('⭐ a network error AND a failed re-read → the card STAYS, with appeal.file_error under the button (DL4)', async () => {
-    mock.getAppealStatus.mockResolvedValueOnce(status())
+    mock.getClaimStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     mock.initiateAppeal.mockRejectedValue(new TypeError('Network request failed'))
-    mock.getAppealStatus.mockRejectedValue(new TypeError('Network request failed'))
+    mock.getClaimStatus.mockRejectedValue(new TypeError('Network request failed'))
     fireEvent.click(button())
     await waitFor(() => expect(screen.getByTestId('appeal-file-error')).toBeInTheDocument())
     expect(card()).not.toBeNull()
@@ -588,11 +588,11 @@ describe('AC5 — "Ask for a review"', () => {
   })
 
   it('⭐ a TIMEOUT whose re-read shows the appeal open → ⛔ error line (an unknown outcome is re-read, ⛔ called a failure)', async () => {
-    mock.getAppealStatus.mockResolvedValueOnce(status())
+    mock.getClaimStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     mock.initiateAppeal.mockReturnValue(new Promise(() => undefined)) // hangs: `withTimeout` abandons it (CALL_TIMEOUT_MS mocked to 60)
-    mock.getAppealStatus.mockResolvedValue(OPEN)
+    mock.getClaimStatus.mockResolvedValue(OPEN)
     fireEvent.click(button())
     await waitFor(() => expect(screen.getByTestId('appeal-status-line')).toBeInTheDocument(), { timeout: 2000 })
     expect(screen.queryByTestId('appeal-file-error')).toBeNull()
@@ -602,12 +602,12 @@ describe('AC5 — "Ask for a review"', () => {
 // ── AC6 — ⛔ persisted (N6) ────────────────────────────────────────────────────────────────────────────────────────────
 describe('AC6 — the read is never persisted and never outlives the screen or the account', () => {
   it('its cache entry is gone one timer tick after unmount (`gcTime: 0`), and the dehydrate filter ⛔ keeps it while mounted', async () => {
-    mock.getAppealStatus.mockResolvedValue(status())
+    mock.getClaimStatus.mockResolvedValue(status())
     const view = app()
     await waitFor(() => expect(card()).not.toBeNull())
-    const key = memberAppealStatusKey('p-1', 'm-1', CLAIM)
+    const key = memberClaimStatusKey('p-1', 'm-1', CLAIM)
     expect(client.getQueryCache().find({ queryKey: key })).toBeDefined()
-    expect(dehydrate(client, PEER_REQUEST_DEHYDRATE_OPTIONS).queries.map((q) => q.queryKey[0])).not.toContain('member-appeal-status')
+    expect(dehydrate(client, PEER_REQUEST_DEHYDRATE_OPTIONS).queries.map((q) => q.queryKey[0])).not.toContain('member-claim-status')
     view.unmount()
     await act(() => new Promise((r) => setTimeout(r, 0)))
     expect(client.getQueryCache().find({ queryKey: key })).toBeUndefined()
@@ -628,12 +628,12 @@ describe('AC6 — the read is never persisted and never outlives the screen or t
 
   it('a press runs THROUGH those options — the in-flight mutation carries the key, `gcTime: 0` and `meta.persist: false`', async () => {
     mock.callTimeoutMs = 5000 // the POST is held open — a 60 ms timeout would abandon it and the mutation would leave the cache
-    mock.getAppealStatus.mockResolvedValueOnce(status())
+    mock.getClaimStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     const post = held<unknown>()
     mock.initiateAppeal.mockReturnValue(post.p)
-    mock.getAppealStatus.mockResolvedValue(OPEN)
+    mock.getClaimStatus.mockResolvedValue(OPEN)
     fireEvent.click(screen.getByTestId('appeal-file-button'))
     await waitFor(() => expect(client.getMutationCache().getAll()).toHaveLength(1))
     const options = client.getMutationCache().getAll()[0]!.options
@@ -645,18 +645,18 @@ describe('AC6 — the read is never persisted and never outlives the screen or t
     await waitFor(() => expect(screen.getByTestId('appeal-status-line')).toBeInTheDocument())
   })
 
-  it('`clearMemberAppealStatusCache` removes every appeal-status read', () => {
-    client.setQueryData(memberAppealStatusKey('p-1', 'm-1', CLAIM), status())
-    client.setQueryData(memberAppealStatusKey('p-2', 'm-2', 'other'), status())
-    clearMemberAppealStatusCache(client)
-    expect(client.getQueryCache().findAll({ queryKey: ['member-appeal-status'] })).toHaveLength(0)
+  it('`clearMemberClaimStatusCache` removes every appeal-status read', () => {
+    client.setQueryData(memberClaimStatusKey('p-1', 'm-1', CLAIM), status())
+    client.setQueryData(memberClaimStatusKey('p-2', 'm-2', 'other'), status())
+    clearMemberClaimStatusCache(client)
+    expect(client.getQueryCache().findAll({ queryKey: ['member-claim-status'] })).toHaveLength(0)
   })
 
   it('the account-change clear runs at ALL FOUR sites of `session-context`, each after the lock-in clear', () => {
     const src = readFileSync(path.join(repoRoot, 'apps/mobile/lib/session-context.tsx'), 'utf8')
-    expect(src.match(/clearMemberAppealStatusCache\(queryClient\)/g)).toHaveLength(4)
+    expect(src.match(/clearMemberClaimStatusCache\(queryClient\)/g)).toHaveLength(4)
     // Story 3.19a (AC4, `3.19a-D1`) — the renewal-status and validity clears sit directly after the lock-in clear, before this one.
-    expect(src.match(/clearLockInStatusCache\(queryClient\)\n\s*clearRenewalStatusCache\(queryClient\)\n\s*clearMemberValidityCache\(queryClient\)\n\s*\/\/ Story 6\.40[^\n]*\n\s*clearMemberAppealStatusCache\(queryClient\)/g)).toHaveLength(4)
+    expect(src.match(/clearLockInStatusCache\(queryClient\)\n\s*clearRenewalStatusCache\(queryClient\)\n\s*clearMemberValidityCache\(queryClient\)\n\s*\/\/ Story 6\.40[^\n]*\n\s*clearMemberClaimStatusCache\(queryClient\)/g)).toHaveLength(4)
   })
 })
 

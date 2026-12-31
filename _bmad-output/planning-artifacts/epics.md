@@ -1722,6 +1722,7 @@ So that every consent transaction is independently auditable, revocable, and res
 ### Story 2.8: Member Notices Are Short, and the Terms Carry the Rest `[GOVERNANCE]`
 
 > **Added 2026-12-31** by the Epic 12 retrospective (action **AI-12-1**, BigDev). A stub: its create-story writes the full text.
+> **2026-12-31, story file written (v1.0):** `_bmad-output/implementation-artifacts/2-8-member-notices-are-short-and-the-terms-carry-the-rest.md`. Its decisions DL1 to DL9 and 32 texts are decided (`2026-12-31-755`); 8 texts wait for the Panel, 6 for counsel.
 
 As **a member**,
 I want to be told only what I need at the moment I choose, in a few plain words,
@@ -1740,6 +1741,18 @@ So that the app stays easy to use and I can still read the full terms when I wan
 
 **And** nothing leaves a screen before the terms really say it
 **And** a text the Panel approved changes only by a new Panel decision (one note for all of them), and a notice the law requires is checked with counsel before it is shortened
+
+### Story 2.9: The Privacy Policy Has a Page `[SURFACE]`
+
+> **Added 2026-12-31** - row `2-9-the-privacy-policy-has-a-page` (`backlog`), author-commit `2026-12-31-755` item 9, found writing Story 2.8. A stub: `bmad-create-story` writes it. **Needed before go-live.**
+
+As **a member, a family or a visitor**,
+I want to read how the Trust uses personal data,
+So that I know it before I agree, and can look it up later.
+
+**Why:** no page of the app or the public site shows a privacy policy, and several go-live rows ask for a published one. The text is counsel's and lives in the private legal repository; this story builds the place for it.
+
+**To settle at create-story:** published and versioned like the terms (Story 2.6), or in a simpler way; whether joining asks for agreement to it separately from the terms; its links beside those of Story 2.8.
 
 ---
 
@@ -4953,6 +4966,8 @@ As a family that appeals, I want to say why and to send a new paper, so that the
 As a family that asked for support, I want to see in the app which step my request is at and whether a document is missing, so that I know where I stand, also when it is approved.
 
 **Ruled:** five steps for every family, from filing to completed, plus *Document needed* (Q2 C); *request for support* / *सहायता का अनुरोध* instead of *claim* (Q3 B); a refused request keeps the screen it has. **Before it is shown to a family:** counsel has reviewed the lines in both languages, and BigDev has read the Hindi. **To settle at create-story:** what a family sees after a won review and a final approval (today still "taken forward again"), and whether the word swap ships with the line or on its own.
+
+> **2026-12-31 (`2026-12-31-755` item 3, Story 2.8):** when this story changes the word, it also shortens those texts under the rule for short notices (about 25 English words), and takes them off the list of long texts.
 
 ### Story 6.45: Staff Can Say Who a Person Is on a Refused Request Too `[OPS]`
 

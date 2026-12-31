@@ -10,7 +10,8 @@ Status: ready-for-dev
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.18 at 4de35a6e2 (= origin/main, fetched), worktree .claude/worktrees/7-18-late-statement-each-account,
 branch story/7-18-a-late-statement-for-each-family-account (no upstream set: push the first time with an explicit refspec). `pnpm install --ignore-scripts` was run there.
 v1.1 (2026-12-31) - VALIDATED (bmad-create-story validate): 11 must-fix, 8 smaller, all applied. DL1 to DL11 and W1 to W10 are ANSWERED (`2026-12-31-745`; DL1 is B).
-OPEN: the staff sentences marked ⚠ (W11 to W14, and parts of W1, W8, W10), which the answers need, are shown to BigDev and not answered. PQ1 (the family's words) is the Panel's: its note is not written.
+v1.2 (2026-12-31) - the staff sentences and the reading of a rejected payment are ANSWERED (`-745`, dated line). The Panel note is WRITTEN, not sent: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`.
+OPEN: only PQ1 and PQ2, the family's words, the Panel's. Only Task 6 waits for them.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: this branch holds -745, so next free -746 | migration: NONE | permission key: NONE | feature flag: NONE
@@ -105,13 +106,13 @@ In each case the review list says "no statement entry", and a trustee may reject
 
 **The Panel gate (template section 0), applied.** Which file counts, how days are read, who picks and what staff read are the author's. What a FAMILY is asked and told is the Panel's:
 
-- **PQ1 - the family's words F1 to F6 below.** Options: the words as drafted; other words; or nothing in the app and staff phone. The note also states as facts: a family is asked for a second
+- **PQ1 - F1, F2, F3 and F6 below; PQ2 - F4 and F5.** WRITTEN, not sent: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`. PQ1's options: the words as drafted; the same with the reason; nothing in the app and staff phone; other words. PQ2's: the new words; today's; other words. The note also states as facts: a family is asked for a second
   statement only where a payment is not confirmed; the app never says so, and never names a member; the page's own first lines say *"nothing here is due"* (`intro`), right above such a request; the family sees the last four digits of its own account number, and so do staff who add a statement; one more week of the account is asked for (DL7).
-  ⛔ Show BigDev the Hindi first. Only Task 6 waits for the ruling.
+  BigDev has read the Hindi (`-745`, dated line). Only Task 6 waits for the ruling.
 
 ### Words
 
-**For a family (DRAFTS for PQ1; `{account}` is DL4's label):**
+**For a family (DRAFTS for PQ1 and PQ2; `{account}` is DL4's label):**
 
 | # | When | English | Hindi |
 |---|---|---|---|
@@ -122,24 +123,24 @@ In each case the review list says "no statement entry", and a trustee may reject
 | F5 | Drive closed, a file goes to staff: in place of *"You do not need to do anything more."* | *"If we need anything more, you will see it here."* | *"अगर हमें और कुछ चाहिए होगा, तो वह आपको यहीं दिखेगा।"* |
 | F6 | After F3, when that account's newest statement prints no days (DL11) | *"The file you sent does not say which days it covers. If your bank also gives a PDF, please share that one."* | *"आपकी भेजी हुई फ़ाइल में यह नहीं लिखा है कि वह किन दिनों की है। अगर आपका बैंक PDF भी देता है, तो कृपया वही साझा कीजिए।"* |
 
-**For staff (English; W1 to W10 ANSWERED, `-745`; ⚠ = PROPOSED, not answered: W11 to W14, and the new sentences inside W1, W8 and W10):**
+**For staff (English; ANSWERED, all of them: `-745` and its dated line):**
 
 | # | Where | Words |
 |---|---|---|
-| W1 | Bank statements, intro | *"Every open or closed drive, and the statements added to it. ⚠ After a drive closes it needs a statement. If a payment is not confirmed, each of the family's two accounts needs one, and every day of the drive must be covered."* |
+| W1 | Bank statements, intro | *"Every open or closed drive, and the statements added to it. After a drive closes it needs a statement. If a payment is not confirmed, each of the family's two accounts needs one, and every day of the drive must be covered."* |
 | W2 | One line per account, closed drive, where both are needed (AC5) | covered: *"{account}: every day of the drive is covered."* · none: *"{account}: needs a statement added after the drive closed."* · unread: *"{account}: a statement is waiting to be read."* · by hand: *"{account}: a statement waits for staff."* · early: *"{account}: its statement stops on {to}, before the last day to pay ({last})."* · wrong days: *"{account}: its statement covers no day of this drive."* · gap: *"{account}: no statement shows {from} to {to}."* (one day: *"… shows {from}."*) |
 | W3 | What to ask for, under W2 | *"Ask the family for a statement from {from} to today."* |
 | W4 | Add form | *"Which account is the statement from?"* · *"Choose an account…"* · prompt *"Choose the account."* |
 | W5 | Add form, confirm | today's sentence, with *"as a statement from {account}"* |
 | W6 | Add form, refused | *"Choose which account the statement is from."* · *"The family's accounts have changed meanwhile. Nothing was added. Open the form again and choose the account."* |
 | W7 | A statement's row: `{account}` stands where `{bank}` stands today, also on the case page. Below it, on a statement that was read | *"It covers {from} to {to}."* · where the file prints no period: *"It covers {from} to {to}, by its first and last line. The file does not print its days."* |
-| W8 | Withdraw, fourth reason | *"It was added under the wrong account"* · confirm: *"Then add the same file again, under the right account."* · beside the number of confirmed payments, in place of *"If this number is large, check again that this is the wrong statement."*: ⚠ *"Payments that the file shows under the right account will need no decision."* |
+| W8 | Withdraw, fourth reason | *"It was added under the wrong account"* · confirm: *"Then add the same file again, under the right account."* · beside the number of confirmed payments, in place of *"If this number is large, check again that this is the wrong statement."*: *"Payments that the file shows under the right account will need no decision."* |
 | W9 | `missing`, new code `days_missing` | page: *"Some days of the drive are in no statement."* · review list: *"Some days are in no statement"* |
-| W10 | The case page, in place of the "Statements read since…" line and of `sameBank` | W2's lines. In `lostWhile.checked`: ⚠ *"The statements from after the close have been read, and the payment is not in them."* |
-| W11 | ⚠ DL1 B, closed drive, everybody confirmed, one late statement read: in place of W2 and W3 | *"Every payment that members entered is confirmed, so no other statement is needed."* |
-| W12 | ⚠ DL10: W2 for both accounts, and `missing`, new code `same_payments` | W2: *"{account}: its statement shows the same payments as the other account's. One of the two was added under the wrong account."* · page: *"The statements of both accounts show the same payments. One must be withdrawn."* · review list: *"Both accounts show the same payments"* |
-| W13 | ⚠ DL11: after W3, when that account's newest statement prints no days | *"The file does not print its days. Ask for the bank's PDF, or an Excel file that prints them."* |
-| W14 | ⚠ `list.stopsEarly`, when the days were printed (AC7) | *"This file covers the days to {date}, before the last day to pay ({last}). If the statement prints a later last day, enter it. If not, send the list again."* |
+| W10 | The case page, in place of the "Statements read since…" line and of `sameBank` | W2's lines. In `lostWhile.checked`: *"The statements from after the close have been read, and the payment is not in them."* |
+| W11 | DL1 B, closed drive, everybody confirmed, one late statement read: in place of W2 and W3 | *"Every payment that members entered is confirmed, so no other statement is needed."* |
+| W12 | DL10: W2 for both accounts, and `missing`, new code `same_payments` | W2: *"{account}: its statement shows the same payments as the other account's. One of the two was added under the wrong account."* · page: *"The statements of both accounts show the same payments. One must be withdrawn."* · review list: *"Both accounts show the same payments"* |
+| W13 | DL11: after W3, when that account's newest statement prints no days | *"The file does not print its days. Ask for the bank's PDF, or an Excel file that prints them."* |
+| W14 | `list.stopsEarly`, when the days were printed (AC7) | *"This file covers the days to {date}, before the last day to pay ({last}). If the statement prints a later last day, enter it. If not, send the list again."* |
 
 ## Policy meaning (AI-10-1)
 
@@ -216,7 +217,7 @@ and the sentence that two accounts "cannot be told apart" go.
 (`not_proved`, and row 7-27's `not_finished`: both as they are). The question *"The last line of this file is dated …"* is asked only when the file's days, not its last line, stop early. Its answer carries `printed`: the
 page says W14 when the days were printed, and today's sentence only when {date} IS the last line's.
 
-**AC8 - The family's page (waits for PQ1).**
+**AC8 - The family's page (waits for PQ1 and PQ2).**
 **Given** a nominee on the statement page
 **When** both accounts are at one bank, the page asks F1 before the file window; with two banks the bank question stays as it is
 **And** the page ASKS for an account (F2 or F3, with F6) when all of these hold: the drive has closed; both accounts are needed (AC3: somebody who entered a number is not confirmed); this account is not covered; and no
@@ -250,8 +251,9 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 
 - [ ] **Task 0 - Before any code**
   - [x] 0.1 DL1 to DL11 and W1 to W10 are answered and recorded: `2026-12-31-745`, committed alone.
-  - [ ] 0.1a The staff sentences marked ⚠ are answered (a dated line under `-745`). Only Task 5 waits for it.
-  - [ ] 0.2 PQ1: write the note from `trustee-panel-routing-note-TEMPLATE.md`, after BigDev has read the Hindi of F1 to F6. Only Task 6 waits for the ruling.
+  - [x] 0.1a W11 to W14, the new sentences in W1, W8 and W10, and the reading of a rejected payment are answered (`-745`, dated line).
+  - [x] 0.2 PQ1 and PQ2: the note is written (`trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`), after BigDev read the Hindi.
+  - [ ] 0.2a It is SENT by BigDev, and ruled. ⛔ From the sending on its questions are frozen. Only Task 6 waits for the ruling. If it differs from F1 to F6, AC8 and the table change first.
   - [ ] 0.3 ⛔ Row `7-27` is on `main`. `git fetch`, rebase, diff `4de35a6e2..origin/main` over "Files to change", re-read what moved. It turns `proveTable` and `readTable` into generators that work in
         turns: write AC1 in that form.
   - [ ] 0.4 Reproduce the three harms of "What is wrong today" with the real matcher on a fresh database, before fixing. If one does not reproduce, stop.
@@ -283,7 +285,7 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 - [ ] **Task 4 - The API and the fourth reason (AC5, AC6)**
   - [ ] 4.1 `StatementDrive.accounts` and the case's `statement_accounts` in contracts, strict, with labels made on the server. 4.2 The reason `wrong_account`; the API refuses it for a claim with one account or none.
 - [ ] **Task 5 - Staff screens (AC5, AC6; W1 to W14)**: `StatementDrivesList.tsx`, `WithdrawStatement.tsx`, `i18n-en.ts`, `ReconciliationReviewRoute.tsx`, client and hooks.
-- [ ] **Task 6 - The family's page (AC8)** ⛔ after PQ1: the domain read, the console's contract and handler, `upload-view.ts`, `BankStatementUpload.tsx`, `console-resume.ts`, both locale files. Then the emulator pass, by yourself.
+- [ ] **Task 6 - The family's page (AC8)** ⛔ after PQ1 and PQ2: the domain read, the console's contract and handler, `upload-view.ts`, `BankStatementUpload.tsx`, `console-resume.ts`, both locale files. Then the emulator pass, by yourself.
       ⛔ The story may land without this task only while row `7-25` has not; the row then stays `in-progress`, and `7-25` waits for it (`-745`).
 - [ ] **Task 7 - AC9's journey and mutations.** Record each mutation you ran and what went red. Only those may be called "proven red".
 - [ ] **Task 8 - Walk the staff pages** in Chromium and WebKit, by yourself: add a file under each account, the same file under both, a wrong pick withdrawn, a drive with everybody confirmed, the case page.
@@ -388,3 +390,4 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 |---|---|---|
 | 2026-12-31 | 1.0 | Created. DL1 to DL9, W1 to W10 and the family's drafts F1 to F4 proposed, not answered; PQ1's note not written |
 | 2026-12-31 | 1.1 | Validated: 11 must-fix, 8 smaller, all applied. DL1 B, DL2 to DL9 A, new DL10 and DL11, W1 to W10 answered (`2026-12-31-745`). The rule now gives two answers; the same payment under both accounts holds a drive; a period is checked against the lines; the head of a PDF without headings is kept; F4 to F6 redrafted. The staff sentences marked ⚠ proposed; PQ1's note not written |
+| 2026-12-31 | 1.2 | The staff sentences, the reading of a rejected payment and the Hindi answered by BigDev (`-745`, dated line). The Panel note written, not sent: PQ1 (asking for the other statement) and PQ2 (after a file is sent) |

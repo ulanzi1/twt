@@ -1,6 +1,8 @@
 # Trustee Panel — how does a family find the page for its bank statement, and what does it read when something does not work there?
 
-> **Status: SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `9a30f699a`; the channel, the time and whether the text sent was that file are not recorded. The questions,
+> **Status: SECOND VERSION, 2026-12-31; TO BE SENT AGAIN by BigDev, not sent yet.** It takes the place of the first version, which was sent the same day and not ruled (its text: commit `9a30f699a`). One change: the page's first line goes whole (Q1), where the first version only shortened it. Earlier status lines follow, unedited.
+>
+> **Status (first version): SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `9a30f699a`; the channel, the time and whether the text sent was that file are not recorded. The questions,
 > options and suggestions are frozen from here: a change is a follow-up note. The original status follows, unedited.
 >
 > **Status (as written): WRITTEN 2026-12-31; READY TO SEND, not sent.** Two questions, about words for a family. BigDev has read the Hindi (*"Hindi is fine"*).
@@ -51,11 +53,7 @@
 > जब आप तैयार महसूस करें, अपना बैंक स्टेटमेंट साझा कीजिए और हम उसे आपके लिए पढ़ लेंगे।
 > **[ अपना बैंक स्टेटमेंट साझा कीजिए ]**
 
-**The first line of the page itself** is shortened for the same reason. Today: *"Take your time here. Look whenever you feel ready — there is no hurry, and nothing here is due."* Then:
-
-> Take your time here. Look whenever you feel ready.
-
-> यहाँ अपना समय लीजिए। जब आपका मन हो तब देखिए।
+**The first line of the page itself is taken out whole,** for the same reason, with nothing in its place: *"Take your time here. Look whenever you feel ready — there is no hurry, and nothing here is due."* (*"यहाँ अपना समय लीजिए। जब आपका मन हो तब देखिए — कोई जल्दी नहीं है, और यहाँ कुछ भी बकाया नहीं है।"*)
 
 **The line that B adds:**
 
@@ -63,7 +61,7 @@
 
 > हमें आपसे एक स्टेटमेंट चाहिए। कौन-सा, यह देखने के लिए कृपया यह पन्ना खोलिए।
 
-**Our reading: A**, because the page itself says which statement we need, and a person phones. *"There is no hurry"* goes because it can lead a family to put the statement off, while a drive cannot be marked "Verified" without it.
+**Our reading: A**, because the page itself says which statement we need, and a person phones. These sentences go because they can lead a family to put the statement off, while a drive cannot be marked "Verified" without it.
 
 ## Q2 — when something does not work
 
@@ -104,7 +102,7 @@
 
 # How much to trust this note
 
-- **Earlier versions of this question:** none. Your ruling `2026-12-31-746` covers that the family can send from the first day, not the words that lead it there.
+- **Earlier versions of this question:** one, sent to you the same day. It shortened the page's first line to *"Take your time here. Look whenever you feel ready."*; this one takes it out. Everything else is the same. Your ruling `2026-12-31-746` covers that the family can send from the first day, not the words that lead it there.
 - **Changed since we last wrote to you:** in the note of 2026-12-31 on the family's other statement we told you that the page's line *"nothing here is due"* would stay above a request. We now suggest taking it out.
 - **Corrected in this note:** the first version, never sent, asked for ten texts, most of them about a code. BigDev then decided that no code is needed.
 - **Still uncertain:** the words were not shown to a family. The app has not been run with them.

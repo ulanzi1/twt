@@ -530,6 +530,11 @@ diff before it was committed: every finding low, recorded as `13.9a-D5` to `-D9`
 typecheck and lint of mobile and API on `twt-test`; 15 fixes taken out one at a time, each turning its test red. A second sign-in by the SAME member now keeps the hold.
 **Family 14:** the readers were separate Claude subagents, read only.
 
+**Rebased for the pull request, 2026-12-31** onto `main` `976855e96` (2.8 landed), by replaying the 46 commits, each with the same changed lines. The ids cited above and in
+`deferred-work.md` are the old ones: `7bb7e35f7` is now `25d5c5935`, `5086abebc` is now `241354ba5`. On the rebased code, on `twt-test`: build, typecheck and lint 63 of 63; mobile
+4,616; the API's draft, KYC and fence specs 195; the draft jobs 26; the domain's draft specs 119; the five repository gates. ⚠ The emulator pass of the review's changed screens is
+OWED (the emulator was in another session's use when the pull request was opened).
+
 ## Dev Notes
 
 ### Current state, what changes, what must be preserved

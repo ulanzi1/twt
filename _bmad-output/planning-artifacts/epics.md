@@ -1742,6 +1742,18 @@ So that the app stays easy to use and I can still read the full terms when I wan
 **And** nothing leaves a screen before the terms really say it
 **And** a text the Panel approved changes only by a new Panel decision (one note for all of them), and a notice the law requires is checked with counsel before it is shortened
 
+### Story 2.8a: The Six Texts Counsel Has a Say On Are Made Shorter `[GOVERNANCE]`
+
+> **Added 2026-12-31** - row `2-8a-the-six-texts-counsel-has-a-say-on-are-made-shorter` (`backlog`), minted at Story 2.8's landing (`2026-12-31-755` DL4). A stub: `bmad-create-story` writes it. **Waits for counsel's answer.**
+
+As **a member**,
+I want the notices that the law has a say on to be as short as the law allows,
+So that I read them.
+
+**The texts:** `common:moderation.notice.terminated.body`, `.body_banned`, `common:waSignup.box_hint`, `.popup_body`, `nominee_link:note.body`, `.body_no_name`. The proposed words are Part 3 of `_bmad-output/planning-artifacts/2-8-words-for-bigdev-2026-12-31.md`; the question to counsel is `_bmad-output/planning-artifacts/counsel-question-2026-12-31-2-8-shorter-messages.md` (written, not recorded as sent).
+
+**When counsel answers:** record the answer first, alone; BigDev approves the words; then the words, their tests, and `packages/i18n/long-texts.json` (a text that falls to 30 words or fewer leaves it).
+
 ### Story 2.9: The Privacy Policy Has a Page `[SURFACE]`
 
 > **Added 2026-12-31** - row `2-9-the-privacy-policy-has-a-page` (`backlog`), author-commit `2026-12-31-755` item 9, found writing Story 2.8. A stub: `bmad-create-story` writes it. **Needed before go-live.**

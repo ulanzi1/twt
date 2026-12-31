@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31ci (STORY 2.8 - DONE. PR #459 LANDED on main by fast-forward, 4898bfcb3..feb2a1d69, 16 commits; the PR's run 52986682293 and main's run 52989700525 57/57 on attempt 1; story and row done; AI-12-1 done. The 6 texts counsel has a say on were not answered: row 2-8a minted, backlog (`-755` DL4). Not deployed. The terms are not yet published; row 2-9, the privacy policy page, is backlog)
 # last_updated: 2026-12-31ch (bw to cf are on other branches) (STORY 2.8 - rebased onto origin/main 4898bfcb3 (14.9 landed) for the pull request; the 2.8 BUILT line relabelled bj -> cg; friction declaration added. Row stays review: done only after landing. Records only.)
 # last_updated: 2026-12-31bv (bp to bu are on other branches) (STORY 2.8 - CODE REVIEW done: 3 decisions answered (`2026-12-31-760`, four texts), 8 patches applied and read by a second reader, 1 deferred; rebased onto origin/main 2cdcda6a5; targeted tests on twt-test passed. Row stays review: done only after landing. Open: the PR and its CI run, counsel's answer on 6 texts (unanswered at landing becomes row 2-8a). Not pushed to origin.)
 # last_updated: 2026-12-31cg (RELABELLED from bj, which main holds) (STORY 2.8 BUILT, row in-progress -> review: 40 shorter texts of `-755` and `-756`, the length check in the i18n-parity job with 33 listed texts, the rule in the guides and the code checklist, the links to the terms in the app and in every public footer. Unit tests of all packages, a11y-axe and the emulator pass done. Open: the code review, one full ci:local after it, a rebase (6.45 landed), counsel's answer on 6 texts - what is unanswered at landing becomes row 2-8a. Not pushed.)
@@ -22542,7 +22543,9 @@ development_status:
   2-7-consent-registry-granular-revocable: done
   # 2026-12-31: MINTED by the Epic 12 retrospective (AI-12-1, BigDev: disclosures short and few, the terms carry the rest). epics.md "Story 2.8".
   # 2026-12-31 (ledger `2026-12-31bh`): story v1.2; 32 texts decided by BigDev (`2026-12-31-755`), 8 ruled by the Panel (`2026-12-31-756`), all 40 built here. The counsel question (6 texts) is written, not recorded as sent; it does not hold up the build.
-  2-8-member-notices-are-short-and-the-terms-carry-the-rest: review
+  2-8-member-notices-are-short-and-the-terms-carry-the-rest: done
+  # 2-8a - NEW 2026-12-31 at Story 2.8's landing (`2026-12-31-755` DL4): the 6 texts counsel has a say on. The question is written, ⛔ not recorded as sent. epics.md "Story 2.8a".
+  2-8a-the-six-texts-counsel-has-a-say-on-are-made-shorter: backlog
   # 2-9 - NEW 2026-12-31 (author-commit `2026-12-31-755` item 9): no page shows a privacy policy, and several go-live rows ask for a published one. NEEDED BEFORE GO-LIVE. epics.md "Story 2.9", a stub.
   2-9-the-privacy-policy-has-a-page: backlog
   epic-2-retrospective: done
@@ -25350,7 +25353,7 @@ action_items:
   - epic: 12
     action: "AI-12-1: Story 2-8: a rule for short notices in the tone guide and review checklist, then shorter member wording, en and hi; BigDev approves the words"
     owner: "John"
-    status: open
+    status: done
   - epic: 12
     action: "AI-12-2: Story 12-7: the untrue admin sentence, partner addresses that cannot work, signing-key names, the withdraw warning"
     owner: "Amelia"

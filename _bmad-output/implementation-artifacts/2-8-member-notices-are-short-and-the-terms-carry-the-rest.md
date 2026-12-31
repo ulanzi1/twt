@@ -4,7 +4,9 @@ baseline_commit: 6c196196e
 
 # Story 2.8: Member Notices Are Short, and the Terms Carry the Rest `[GOVERNANCE]`
 
-Status: review
+Status: done
+
+**Landed 2026-12-31:** PR #459 by fast-forward, `4898bfcb3..feb2a1d69`, 16 commits; the pull request's CI run 52986682293 and `main`'s run 52989700525, both 57/57. Part 3 (6 texts) is not built: it is row `2-8a` (DL4).
 
 **Decided:** DL1 to DL9 and the 32 texts of Part 1 (BigDev, `2026-12-31-755`), and the 8 texts of Part 2 (the Trustee Panel, `2026-12-31-756`: 1 A, 2 B, 3 A). **All 40 are built in this story. Nothing is open for the build.** The counsel question (6 texts, Part 3) is written, not recorded as sent; it does not hold up the build (DL4).
 
@@ -118,10 +120,10 @@ No predicate that gates a member's access to a benefit is added or changed. Only
   - [x] 4.2 `components/settings/TermsEntry.tsx`, the look of `LanguageSettingsEntry`, label `t('tc.title')` (exists in both languages), `accessibilityRole="link"`, `Linking.openURL` in a `try` as in `LockInClockWidget`. On the home tab directly under `LanguageSettingsEntry`.
   - [x] 4.3 `PublicShell.astro` footer: a link to `/terms?lang=<locale>`, label `terms:page_title`.
   - [x] 4.4 Tests: the address in both languages; a failed open does not throw; the footer link is there in both languages, and the a11y job stays green.
-- [ ] **Task 5: Part 3, if counsel answers before landing** (AC 5)
+- [ ] **Task 5: Part 3, if counsel answers before landing** (AC 5) ⚠ **DEFERRED, not built:** counsel had not answered at landing. Owner: row `2-8a` (`2026-12-31-755` DL4).
   - [ ] 5.1 Record the answer first, alone. Then the words, their tests, and the list (texts that fall to 30 or fewer leave it).
-- [ ] **Task 6: proof**
-  - [ ] 6.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full `ci:local` once, after the code review. ⚠ BigDev, 2026-12-31: a green CI run on the pull request answers the full run; record its id here.
+- [x] **Task 6: proof**
+  - [x] 6.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full `ci:local` once, after the code review. ⚠ BigDev, 2026-12-31: a green CI run on the pull request answers the full run; record its id here. **Run 52986682293 on `feb2a1d69`: 57/57.**
   - [x] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser. ⚠ Unticked at the code review and ticked again after the second pass (Debug Log): the identity card at en 2.0 and the payment at hi 2.0 and en 2.0 are now seen.
   - [x] 6.3 `docs/tone-review-checklist.md`, the ad-hoc table: one row for these words. BigDev did not write them and may sign; until then it says NONE.
 
@@ -382,3 +384,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 |---|---|
 | 2026-12-31 | Story 2.8 built: 40 shorter texts, the length check, the rule in the guides, the links to the terms. Status: review. |
 | 2026-12-31 | Code review: four texts changed (`2026-12-31-760`), the terms link says it is a link, the list has 35 lines; rebased onto `origin/main` `2cdcda6a5`. |
+| 2026-12-31 | LANDED on main (PR #459, `4898bfcb3..feb2a1d69`, run 52986682293 57/57). Status: done. Row `2-8a` minted for the 6 texts waiting for counsel. |

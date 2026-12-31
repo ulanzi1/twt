@@ -1,6 +1,9 @@
 # Trustee Panel — what does the app say when we need a statement for the family's other account?
 
-> **Status: WRITTEN 2026-12-31; READY TO SEND, not sent.** Two questions, about words for a family. BigDev has read the Hindi (*"all fine"*).
+> **Status: SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `577754ab2`; the channel, the time and whether the text sent was that file are not recorded. The questions,
+> options and suggestions are frozen from here: a change is a follow-up note. The original status follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-31; READY TO SEND, not sent.** Two questions, about words for a family. BigDev has read the Hindi (*"all fine"*).
 > ⭐ **Nothing is live.** The system is not in production, and this is not built yet.
 > **Checked:** every command in E4 was run on 2026-12-31 on the code and records at `85137cd03`, and each result is as stated.
 

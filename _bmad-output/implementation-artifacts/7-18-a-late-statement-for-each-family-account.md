@@ -10,12 +10,12 @@ Status: ready-for-dev
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.18 at 4de35a6e2 (= origin/main, fetched), worktree .claude/worktrees/7-18-late-statement-each-account,
 branch story/7-18-a-late-statement-for-each-family-account (no upstream set: push the first time with an explicit refspec). `pnpm install --ignore-scripts` was run there.
 v1.1 (2026-12-31) - VALIDATED (bmad-create-story validate): 11 must-fix, 8 smaller, all applied. DL1 to DL11 and W1 to W10 are ANSWERED (`2026-12-31-745`; DL1 is B).
-v1.2 (2026-12-31) - the staff sentences and the reading of a rejected payment are ANSWERED (`-745`, dated line). The Panel note is WRITTEN, not sent: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`.
+v1.2 (2026-12-31) - the staff sentences and the reading of a rejected payment are ANSWERED (`-745`, dated line). The Panel note is SENT (BigDev, 2026-12-31), not ruled: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`.
 OPEN: only PQ1 and PQ2, the family's words, the Panel's. Only Task 6 waits for them.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: this branch holds -745, so next free -746 | migration: NONE | permission key: NONE | feature flag: NONE
-  ADR: none new (0035 and 0033 get an addendum) | roster row: none new (Row 81 (g) gets a dated line at landing) | ledger letter: 2026-12-31r (a to q are taken)
+  ADR: none new (0035 and 0033 get an addendum) | roster row: none new (Row 81 (g) gets a dated line at landing) | ledger letter: 2026-12-31s (all before it are taken)
 
 ORDER: row 7-27 (review, not landed) rewrites `prove.ts`, `read-file.ts`, `check-list.ts` and `statement-lists.handlers.ts`. ⛔ Task 1 starts only on a main that holds it.
   ⛔ Row 7-25 does not land before this story's Task 6 (`-745`).
@@ -106,7 +106,7 @@ In each case the review list says "no statement entry", and a trustee may reject
 
 **The Panel gate (template section 0), applied.** Which file counts, how days are read, who picks and what staff read are the author's. What a FAMILY is asked and told is the Panel's:
 
-- **PQ1 - F1, F2, F3 and F6 below; PQ2 - F4 and F5.** WRITTEN, not sent: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`. PQ1's options: the words as drafted; the same with the reason; nothing in the app and staff phone; other words. PQ2's: the new words; today's; other words. The note also states as facts: a family is asked for a second
+- **PQ1 - F1, F2, F3 and F6 below; PQ2 - F4 and F5.** SENT 2026-12-31, not ruled: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`. PQ1's options: the words as drafted; the same with the reason; nothing in the app and staff phone; other words. PQ2's: the new words; today's; other words. The note also states as facts: a family is asked for a second
   statement only where a payment is not confirmed; the app never says so, and never names a member; the page's own first lines say *"nothing here is due"* (`intro`), right above such a request; the family sees the last four digits of its own account number, staff the whole number; one more week of the account is asked for (DL7).
   BigDev has read the Hindi (`-745`, dated line). Only Task 6 waits for the ruling.
 
@@ -255,7 +255,8 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
   - [x] 0.1 DL1 to DL11 and W1 to W10 are answered and recorded: `2026-12-31-745`, committed alone.
   - [x] 0.1a W11 to W14, the new sentences in W1, W8 and W10, and the reading of a rejected payment are answered (`-745`, dated line).
   - [x] 0.2 PQ1 and PQ2: the note is written (`trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`), after BigDev read the Hindi.
-  - [ ] 0.2a It is SENT by BigDev, and ruled. ⛔ From the sending on its questions are frozen. Only Task 6 waits for the ruling. If it differs from F1 to F6, AC8 and the table change first.
+  - [x] 0.2a It is SENT (BigDev, 2026-12-31, as committed at `577754ab2`). ⛔ Its questions are frozen: a change is a follow-up note.
+  - [ ] 0.2b It is ruled, and the ruling recorded. Only Task 6 waits for it. If it differs from F1 to F6, AC8 and the table change first.
   - [ ] 0.3 ⛔ Row `7-27` is on `main`. `git fetch`, rebase, diff `4de35a6e2..origin/main` over "Files to change", re-read what moved. It turns `proveTable` and `readTable` into generators that work in
         turns: write AC1 in that form.
   - [ ] 0.4 Reproduce the three harms of "What is wrong today" with the real matcher on a fresh database, before fixing. If one does not reproduce, stop.
@@ -395,3 +396,4 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 | 2026-12-31 | 1.1 | Validated: 11 must-fix, 8 smaller, all applied. DL1 B, DL2 to DL9 A, new DL10 and DL11, W1 to W10 answered (`2026-12-31-745`). The rule now gives two answers; the same payment under both accounts holds a drive; a period is checked against the lines; the head of a PDF without headings is kept; F4 to F6 redrafted. The staff sentences marked ⚠ proposed; PQ1's note not written |
 | 2026-12-31 | 1.2 | The staff sentences, the reading of a rejected payment and the Hindi answered by BigDev (`-745`, dated line). The Panel note written, not sent: PQ1 (asking for the other statement) and PQ2 (after a file is sent) |
 | 2026-12-31 | 1.3 | Staff see the whole account number where the label needs one, the family the last four digits (BigDev; `-745`, second dated line); the Panel note corrected before sending |
+| 2026-12-31 | 1.4 | The Panel note is SENT (BigDev), not ruled; its questions are frozen |

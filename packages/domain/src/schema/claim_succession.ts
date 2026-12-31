@@ -9,6 +9,7 @@
 //
 // ⭐ An authorisation is given ON A DECLARATION (`declarationToken`). Any change to it voids the authorisation FOR GOOD: the effective accessor
 // compares the token, so it stops counting at once, and the next writer stamps `voidedAt` to free the one-live-authorisation index.
+// ⭐ ⛔ Once the claim is `approved` / `settled` with its contact record naming this person: the yes it was approved on keeps counting (Story 6.45 DL9).
 // ⭐ While a SECOND person is live the claim waits (`-649` Q4 (c) A) until `yieldsToId` on their row says they agree, or a court's paper decides.
 //
 // ── PII discipline ────────────────────────────────────────────────────────────────────────────────────────────────────

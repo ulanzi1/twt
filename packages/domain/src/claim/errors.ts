@@ -782,7 +782,8 @@ export class NomineeCorrectionRefusedError extends Error {
  *   · `person_unconfirmed`     — ⛔ human has said yet whether they are the person already found;
  *   · `not_determined`         — ⛔ live determination: who the nominees are is ⛔ settled;
  *   · `claim_committed`        — the claim is `approved` / `settled` (`2026-12-25-649` Q5 A);
- *   · `claim_not_open`         — it is refused or closed, and ⛔ other claim of the death is open. */
+ *   · `claim_not_open`         — it is refused or closed, and ⛔ other claim of the death is open. (The "same person?" answer, which is ⛔ a
+ *                                finding, is also taken from a refused claim: Story 6.45, `nomineePersonAnswerStateRefusal`.) */
 export class ClaimNomineeFindingRefusedError extends Error {
   public readonly name = 'ClaimNomineeFindingRefusedError';
   public constructor(

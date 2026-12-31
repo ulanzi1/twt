@@ -10,14 +10,17 @@ import {
   NOMINEE_REVIEW_DAYS,
   isNomineeReviewOver,
   nomineeReviewEndsOn,
+  readNomineeFindingWait,
   readNomineeInvestigationsOfDeath,
   recordNomineeNotReached,
+  resolveClaimNomineeRecipient,
 } from '../../../src/claim/index.js';
 import { addCalendarDays, istDateOf } from '../../../src/cycle-calendar/holiday-resolver.js';
 import { claimId as toClaimId, claimNomineeInvestigationStepId as toStepId, type ClaimId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_B, driveClaimTo, enterAppScope, seedNomineeDeclaration, seedNomineeDetermination, seedRoleGrant } from '../_helpers.js';
-import { emitClaim } from './_one-payment-fixtures.js';
+import { claimAt, emitClaim } from './_one-payment-fixtures.js';
+import { openAppeal, reverseAtStage1 } from './_suspicion-refusal-fixtures.js';
 import {
   DIED,
   FINDER,
@@ -29,18 +32,22 @@ import {
   asked,
   declarationOf,
   determinedClaim,
+  earlierEntriesStand,
   eventsOf,
   found,
   foundAndOver,
   raise,
   reasonOf,
+  refuse,
   review,
   seedTrustee,
   shares,
   standingAt,
+  stateOf,
   stepsOf,
   told,
   toldDaysAgo,
+  unconfirmedClaim,
   versionsOf,
 } from './_nominee-finding-fixtures.js';
 
@@ -243,24 +250,8 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the investigation of a nominee (l
   });
 
   describe('PQ1 (b) (ruled A) — "is this the same person?"', () => {
-    /** Rank 1 and 2 re-declared; the newest found; then the earlier entries stand after a redetermination. */
-    async function unconfirmed() {
-      const c = await determinedClaim(2, { determine: false });
-      await seedNomineeDeclaration(getTx().tx, PID, c.mid, { nominees: [{}, {}], declaredAt: LATER });
-      await seedNomineeDetermination(c.client, PID, c.cid);
-      const r = await raise(c);
-      const f = await found(c, r.investigationId);
-      const v = await versionsOf(c.mid);
-      await seedNomineeDetermination(c.client, PID, c.cid, {
-        certificateDate: DIED,
-        marks: [...v].map(([k, id]) => ({ versionId: id, mark: k.endsWith(':1') ? ('stands' as const) : ('discarded' as const) })),
-      });
-      expect((await declarationOf(c.cid)).status).toBe('person_unconfirmed');
-      return { ...c, inv: r.investigationId, findingId: f.findingId!, one: v.get('1:1')!, two: v.get('2:1')! };
-    }
-
     it('answered by ⛔ the raiser; DIFFERENT ⇒ they stand and can be looked into; SAME ⇒ disqualified, with the event and ⛔ PII', async () => {
-      const c = await unconfirmed();
+      const c = await unconfirmedClaim();
       expect(await reasonOf(answer(c, c.inv, c.one, 'same_person', { actorId: RAISER }))).toBe('answerer_is_raiser');
       expect(await reasonOf(raise(c, 1, { nomineeVersionId: c.one }))).toBe('person_unconfirmed');
       await answer(c, c.inv, c.two, 'different_person');
@@ -274,7 +265,7 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the investigation of a nominee (l
     });
 
     it('⭐ the person added by "same person" has the SAME right to a review — and setting it aside frees them alone', async () => {
-      const c = await unconfirmed();
+      const c = await unconfirmedClaim();
       const trustee = await seedTrustee(c.client);
       await answer(c, c.inv, c.two, 'different_person');
       await answer(c, c.inv, c.one, 'same_person');
@@ -296,7 +287,7 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the investigation of a nominee (l
     });
 
     it('"same person" counts toward the two investigations of ONE person', async () => {
-      const c = await unconfirmed();
+      const c = await unconfirmedClaim();
       const trustee = await seedTrustee(c.client);
       await answer(c, c.inv, c.two, 'different_person');
       await answer(c, c.inv, c.one, 'same_person');
@@ -465,6 +456,140 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the investigation of a nominee (l
       const before = await declarationOf(c.cid);
       expect(await reasonOf(raise(c))).toBe('claim_committed');
       expect(await declarationOf(c.cid)).toEqual(before);
+    });
+  });
+
+  describe('⭐ Story 6.45 — the "same person?" answer on a REFUSED claim (`2026-12-29-717` B; `2026-12-31-750`)', () => {
+    /** `cid` to `approved`, past every vote, by its events. */
+    const commit = async (cid: ClaimId, mid: string) => {
+      const step = (from: string, to: string, type: string) => emitClaim(getTx().client, PID, cid, mid, from, to, type);
+      await step('verifier_review', 'verifier_approved', 'claim.verifier_approved');
+      await step('verifier_approved', 'state_trustee_freeze', 'claim.state_trustee_frozen');
+      await step('state_trustee_freeze', 'state_trustee_approved', 'claim.state_trustee_approved');
+      await step('state_trustee_approved', 'approved', 'claim.approved');
+    };
+    const decisions = async (cid: ClaimId) =>
+      (await getTx().client.query('SELECT decision_id, outcome, superseded_at FROM claim_verifier_decisions WHERE claim_case_id = $1', [cid])).rows;
+
+    it('AC1 / AC4 — every claim refused: BOTH answers are taken; "the same person" changes ⛔ decision, and an appeal then waits for them', async () => {
+      const c = await unconfirmedClaim();
+      await refuse(c);
+      const before = await decisions(c.cid);
+      expect(before).toMatchObject([{ outcome: 'denied', superseded_at: null }]);
+      expect(await answer(c, c.inv, c.two, 'different_person')).toMatchObject({ step: 'version_different_person', recordedOnClaimCaseId: c.cid, movedBackClaimIds: [], replayed: false });
+      expect(await eventsOf(c.client, c.cid, 'claim.nominee_same_person_recorded')).toEqual([]);
+      expect(await answer(c, c.inv, c.one, 'same_person')).toMatchObject({ step: 'version_same_person', recordedOnClaimCaseId: c.cid, movedBackClaimIds: [], replayed: false });
+      const events = await eventsOf(c.client, c.cid, 'claim.nominee_same_person_recorded');
+      expect(events.map((e) => [e.payload['from_state'], e.payload['to_state']])).toEqual([['denied', 'denied']]);
+      expect([await stateOf(c.client, c.cid), await decisions(c.cid)]).toEqual(['denied', before]);
+      const [inv] = await death(c.mid);
+      expect(inv!.people.find((x) => x.rootVersionId === c.one)).toMatchObject({ via: 'same_person', review: 'not_told' });
+      // The person first found is out of the way, so what the reopened claim waits for is the one named here.
+      await toldDaysAgo(c, c.inv, c.found, 16);
+      await openAppeal(c.client, PID, c.cid);
+      expect(await readNomineeFindingWait(getTx().tx, PID, c.cid, c.mid as never)).toEqual({ reason: 'nominee_review_period', endsOn: null, waitsOn: null });
+    });
+
+    it('AC2 — ⛔ any other act opens: the finding, "told", "not reached", the review decision, a new doubt', async () => {
+      const c = await determinedClaim();
+      const trustee = await seedTrustee(c.client);
+      const one = await raise(c, 1);
+      await found(c, one.investigationId);
+      const two = await raise(c, 2);
+      await told(c, one.investigationId, one.rootVersionId);
+      await refuse(c);
+      expect(await reasonOf(found(c, two.investigationId))).toBe('claim_not_open');
+      expect(await reasonOf(found(c, two.investigationId, 'not_took_part'))).toBe('claim_not_open');
+      expect(await reasonOf(told(c, one.investigationId, one.rootVersionId))).toBe('claim_not_open');
+      const today = istDateOf(new Date());
+      expect(
+        await reasonOf(
+          recordNomineeNotReached(c.client, {
+            claimCaseId: c.cid, pariwarId: PID, stepId: toStepId(randomUUID()), actorId: HELPLINE, actorDisplay: 'Helpline', actor: 'operator',
+            investigationId: one.investigationId, rootVersionId: one.rootVersionId, failedCallDates: [today, today, today],
+          }),
+        ),
+      ).toBe('claim_not_open');
+      await asked(c, one.investigationId, one.rootVersionId); // inside their days (6.22c), as before
+      expect(await reasonOf(review(c, one.investigationId, one.rootVersionId, 'upheld', trustee))).toBe('claim_not_open');
+      expect(await reasonOf(raise(c, 2))).toBe('claim_not_in_window');
+    });
+
+    it('⭐ AC2 / DL2 — the claim LOOKED AT decides: from a `closed` one ⛔, from the refused one of the same death yes', async () => {
+      // Closed by the REAL writer: its review was won on a death already being paid (`-712` Q1 B).
+      const closed = await determinedClaim(1);
+      const { client, tx } = closed;
+      await refuse(closed);
+      await claimAt(client, PID, closed.mid, 'approved', { bare: true });
+      await openAppeal(client, PID, closed.cid);
+      expect((await reverseAtStage1(client, PID, closed.cid)).claimState).toBe('closed');
+      const a = await determinedClaim(1, { mid: closed.mid, determine: false });
+      await seedNomineeDeclaration(tx, PID, closed.mid, { nominees: [{}], declaredAt: LATER });
+      await seedNomineeDetermination(client, PID, a.cid);
+      const r = await raise(a);
+      await found(a, r.investigationId);
+      await earlierEntriesStand(a);
+      await refuse(a);
+      const first = (await versionsOf(closed.mid)).get('1:1')!;
+      const from = (cid: ClaimId) => ({ client, cid });
+      expect((await declarationOf(closed.cid)).standing[0]!.unansweredFindingIds).toHaveLength(1); // the control: it IS a question there too
+      expect(await reasonOf(answer(from(closed.cid), r.investigationId, first, 'different_person'))).toBe('claim_not_open');
+      expect((await answer(from(a.cid), r.investigationId, first, 'different_person')).step).toBe('version_different_person');
+    });
+
+    it('⭐ AC2 / DL3 (`-750` Q2 (a) A) — the doubt’s OWN claim is approved ⇒ `claim_committed`, from the refused claim too; the same one refused ⇒ taken', async () => {
+      const own = await determinedClaim();
+      const f = await foundAndOver(own);
+      await seedNomineeDeclaration(getTx().tx, PID, own.mid, { nominees: [{}, {}], declaredAt: LATER });
+      const b = await determinedClaim(2, { mid: own.mid }); // the later entries stand here: nobody has said who they are
+      await refuse(b);
+      const later = (await versionsOf(own.mid)).get('1:2')!;
+      await own.client.query('SAVEPOINT own_refused');
+      await refuse(own);
+      expect((await answer(b, f.investigationId, later, 'different_person')).recordedOnClaimCaseId).toBe(own.cid);
+      await own.client.query('ROLLBACK TO SAVEPOINT own_refused');
+      await commit(own.cid, own.mid);
+      for (const a of ['same_person', 'different_person'] as const) {
+        expect(await reasonOf(answer(b, f.investigationId, later, a)), a).toBe('claim_committed');
+        expect(await reasonOf(answer(own, f.investigationId, later, a)), `${a}, from the approved one`).toBe('claim_committed');
+      }
+    });
+
+    it.each(['same_person', 'different_person'] as const)('⭐ AC2 — ANOTHER claim of the death is approved, for nominees ⇒ "%s" is taken, and that claim is ⛔ touched', async (a) => {
+      const c = await unconfirmedClaim();
+      const paid = await determinedClaim(2, { mid: c.mid }); // the later entries: the person found, and the one beside them
+      await toldDaysAgo(c, c.inv, c.found, 16);
+      expect(await shares(paid.cid)).toEqual([[1, 2, 100]]);
+      await commit(paid.cid, c.mid);
+      await refuse(c);
+      const before = [await stateOf(c.client, paid.cid), await shares(paid.cid), await eventsOf(c.client, paid.cid)];
+      expect((await answer(c, c.inv, c.one, a)).movedBackClaimIds).toEqual([]);
+      expect([await stateOf(c.client, paid.cid), await shares(paid.cid), await eventsOf(c.client, paid.cid)]).toEqual(before);
+      expect(before[0]).toBe('approved');
+      // From the approved claim itself there is ⛔ question to answer, and ⛔ act.
+      expect(await reasonOf(answer({ ...c, cid: paid.cid }, c.inv, c.two, a))).toBe('claim_not_open');
+    });
+
+    it('F14 — the app’s filing code goes to nobody until EVERYBODY there is told apart, then to the one who can be paid', async () => {
+      const c = await unconfirmedClaim();
+      await refuse(c);
+      const to = () => resolveClaimNomineeRecipient(getTx().tx, PID, c.mid as never);
+      expect(await to()).toMatchObject({ kind: 'none' });
+      await answer(c, c.inv, c.one, 'same_person');
+      expect(await to()).toMatchObject({ kind: 'none' });
+      await answer(c, c.inv, c.two, 'different_person');
+      expect(await to()).toEqual({ kind: 'survivor', versionId: c.two });
+    });
+
+    it('AC3 — the raiser is refused before anything about the claim is said; the same step id replays', async () => {
+      const c = await unconfirmedClaim();
+      await refuse(c);
+      const over = { stepId: toStepId(randomUUID()) };
+      expect(await reasonOf(answer(c, c.inv, c.one, 'different_person', { ...over, actorId: RAISER }))).toBe('answerer_is_raiser');
+      const first = await answer(c, c.inv, c.one, 'different_person', over);
+      expect(await answer(c, c.inv, c.one, 'different_person', over)).toEqual({ ...first, replayed: true });
+      expect(await reasonOf(answer(c, c.inv, c.one, 'different_person', { ...over, actorId: RAISER }))).toBe('answerer_is_raiser');
+      expect(await reasonOf(answer(c, c.inv, c.one, 'different_person'))).toBe('nothing_to_answer');
     });
   });
 });

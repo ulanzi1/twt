@@ -37,12 +37,16 @@ interface Shared {
   readonly refresh: () => void;
 }
 const nameOr = (v: Parameters<typeof valueOf>[0]) => valueOf(v) ?? t.unreadable;
+/** Story 6.45 (DL8) — nobody is paid on a refused claim, whatever staff answer: its lines say so, ⛔ who "can be paid" or "receives" what. */
+const isRefused = (data: NomineeInvestigationResponse) => data.claim_state === 'denied';
 
 function Standing({ person, alone, shared }: { readonly person: StandingNominee; readonly alone: boolean; readonly shared: Shared }): ReactElement {
   const { data, send, done, refresh } = shared;
   const name = nameOr(person.name);
   // A finding that stands leaves ONE person everything; with ⛔ finding the member's own shares hold.
   const findingStands = data.investigations.some((i) => i.stands && i.outcome === 'took_part');
+  const refused = isRefused(data);
+  const receives = findingStands && alone ? t.standing.whole : t.standing.declaredShare;
   return (
     <li className="flex flex-col gap-2 rounded border p-2" data-testid={`nominee-standing-${person.person_id}`}>
       <p>
@@ -52,7 +56,11 @@ function Standing({ person, alone, shared }: { readonly person: StandingNominee;
         · {t.standing.declared(person.declared_rank)}
       </p>
       <p className="text-xs">
-        {person.found ? t.standing.found : person.to_tell_apart.length > 0 ? t.standing.tellApart : findingStands && alone ? t.standing.whole : t.standing.declaredShare}
+        {person.found
+          ? t.standing.found
+          : person.to_tell_apart.length > 0
+            ? refused ? t.onRefused.tellApart : t.standing.tellApart
+            : refused ? t.onRefused.nobodyPaid : receives}
       </p>
       {data.investigations
         .filter((i) => i.can_answer && person.to_tell_apart.includes(i.investigation_id))
@@ -61,9 +69,11 @@ function Standing({ person, alone, shared }: { readonly person: StandingNominee;
             key={i.investigation_id}
             testId={`nominee-answer-${person.person_id}`}
             legend={t.answer.legend(name)}
+            {...(refused ? { intro: t.onRefused.answerIntro } : {})}
             submit={t.answer.submit}
             stepUpContext={NOMINEE_FINDING_STEP_UP_CONTEXT}
-            refusals={t.refusal}
+            // The claim being paid is ANOTHER one: "this claim's drive" would be untrue here.
+            refusals={refused ? { ...t.refusal, claim_committed: t.onRefused.claimCommitted } : t.refusal}
             fields={[
               { name: 'answer', kind: 'choice', label: t.answer.label, options: (['same_person', 'different_person'] as const).map((v) => ({ value: v, label: t.answer.answers[v] })) },
               note,
@@ -74,7 +84,7 @@ function Standing({ person, alone, shared }: { readonly person: StandingNominee;
                 body: { step_id: id('step'), investigation_id: i.investigation_id, nominee_version_id: person.nominee_version_id, answer: v.answer as 'same_person' | 'different_person', note: v.note! },
               })
             }
-            onDone={(r, v) => done(t.answer.done[v.answer as 'same_person' | 'different_person'], r)}
+            onDone={(r, v) => done(refused && v.answer === 'different_person' ? t.onRefused.differentPersonDone : t.answer.done[v.answer as 'same_person' | 'different_person'], r)}
             onRefused={refresh}
           />
         ))}
@@ -287,6 +297,9 @@ function OpenPanel({ pariwarId, claimCaseId, audience, onDone }: { pariwarId: st
     },
   };
   const left = data.standing.filter((p) => !p.found);
+  // Story 6.45 (DL8) — ⛔ "the nominee has not been told yet" on the District Admin's page of a refused claim: nobody can tell them while ⛔ claim of
+  // the death is open, and it is ⛔ theirs to do. The helpline's and the trustee's pages keep it.
+  const hideWait = audience === 'console' && isRefused(data) && data.wait?.reason === 'nominee_review_period';
   return (
     <div className="mt-2 flex flex-col gap-4 text-sm">
       {read.isError ? (
@@ -294,7 +307,7 @@ function OpenPanel({ pariwarId, claimCaseId, audience, onDone }: { pariwarId: st
           {forbidden ? t.forbidden : t.refreshError}
         </p>
       ) : null}
-      {data.wait !== null ? (
+      {data.wait !== null && !hideWait ? (
         <p role="note" className="rounded border border-status-warn-fg bg-status-warn-bg p-2 text-status-warn-fg" data-testid="nominee-wait">
           {nomineeWaitWords(data.wait)}
         </p>

@@ -292,13 +292,26 @@ export const NOMINEE_DOUBT_RAISABLE_STATES = [...CLAIM_REVIEW_WINDOW_STATES, CLA
 const isOpenClaim = (row: ClaimRow): boolean => !(NOMINEE_ACT_CLOSED_STATES as readonly string[]).includes(row.currentState);
 
 /**
- * May an investigation of a nominee still be DECIDED, answered or reviewed on `claim`? `null` ⇒ yes. ⭐ DL16 (1): in ANY state of its own claim
+ * May an investigation of a nominee still be DECIDED or reviewed on `claim`? `null` ⇒ yes. ⭐ DL16 (1): in ANY state of its own claim
  * while another claim of the death is open — a doubt raised, then a `-239` refusal, then a new filing is the ordinary case, and the new claim
  * waits for the answer. ⛔ Once the claim's payment is committed (`-649` Q5 A).
+ * ⚠ The "same person?" answer has its OWN rule, one step wider: {@link nomineePersonAnswerStateRefusal}.
  */
 export function nomineeActStateRefusal(claim: ClaimRow, all: readonly ClaimRow[]): 'claim_committed' | 'claim_not_open' | null {
   if (claim.currentState === 'approved' || claim.currentState === 'settled') return 'claim_committed';
   return all.some(isOpenClaim) ? null : 'claim_not_open';
+}
+
+/**
+ * ⭐ Story 6.45 (`2026-12-29-717` B, Trustee-ratified; DL1, DL2, DL4) — may a District Admin still say whether somebody is the person found? As
+ * {@link nomineeActStateRefusal}, and ALSO from a REFUSED claim when ⛔ claim of the death is open: *"Let staff record their answer on a refused
+ * request too."* `lookedAt` is the claim the District Admin is looking at — the one whose standing people are asked about —, `own` the one the
+ * doubt was raised on. ⛔ Wider: a `closed`, `approved` or `settled` one looked at stays shut, and so does every answer to a doubt raised on a
+ * claim since committed (`2026-12-31-750` Q2 (a) A). ⛔ For any other act: a finding, a call and a review keep the rule above.
+ */
+export function nomineePersonAnswerStateRefusal(own: ClaimRow, lookedAt: ClaimRow, all: readonly ClaimRow[]): 'claim_committed' | 'claim_not_open' | null {
+  const refusal = nomineeActStateRefusal(own, all);
+  return refusal === 'claim_not_open' && lookedAt.currentState === 'denied' ? null : refusal;
 }
 
 export interface RecordNomineeDisqualificationInput extends RecordClaimNomineeFindingInput {

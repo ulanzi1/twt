@@ -15,6 +15,7 @@
 //
 // ⭐ Any claim of the death may be the one the caller is looking at (DL16): every act but the raise finds its investigation by id, on any
 // claim of the same deceased member, and is recorded on the claim the doubt was raised on.
+// ⭐ Story 6.45 (`2026-12-29-717` B) — the "same person?" answer, ⛔ any other act, is also taken from a REFUSED claim when ⛔ claim of the death is open.
 //
 // The RBAC keys (who may call at all, at which district, behind which step-up) are the API's; what only the DB knows — who raised, who found, a
 // `trustee_panel` grant AT this Pariwar — is checked HERE, under the locks. ⛔ Note, name or reason in an event or an error (N7).
@@ -43,7 +44,7 @@ import {
   readNomineeInvestigationsOfDeath,
   samePersonRoots,
 } from './nominee-finding-approval.js';
-import { NOMINEE_DOUBT_RAISABLE_STATES, nomineeActStateRefusal, recordNomineeDisqualificationFinding } from './nominee-lock.js';
+import { NOMINEE_DOUBT_RAISABLE_STATES, nomineeActStateRefusal, nomineePersonAnswerStateRefusal, recordNomineeDisqualificationFinding } from './nominee-lock.js';
 import { readNomineeVersionRoot } from './nominee-person.js';
 import { appendStepBackToDeath, lockClaimsOfDeath } from './nominee-vote-undo.js';
 
@@ -384,6 +385,8 @@ export interface AnswerNomineePersonInput extends JudgedStepInput {
  * ⭐ N1 — the system ⛔ ever decides who is the same person: a District Admin who did ⛔ raise the doubt says so, FOR ONE FINDING. `same_person`
  * extends the finding to that entry — on every claim of the death, taking back those past the final vote — and gives that person the same
  * right to a review. `different_person` lets them stand, and they can be looked into in their own right.
+ * ⭐ Story 6.45 — also on a refused claim: it moves ⛔ claim there (the event is an annotation), sends ⛔ text (the daily sweep finds the claimant
+ * cleared), and counts on every claim of the death, a later one too.
  */
 export async function answerNomineePerson(client: pg.PoolClient, input: AnswerNomineePersonInput): Promise<NomineeStepResult> {
   const act = await openAct(client, input);
@@ -398,7 +401,9 @@ export async function answerNomineePerson(client: pg.PoolClient, input: AnswerNo
     (s, i) => i.live && !i.people.some((p) => p.rootVersionId === s.rootVersionId && p.review === 'set_aside'),
   );
   if (replay) return replay;
-  assertActsOpen(act, ownClaimOf(act, inv));
+  const own = ownClaimOf(act, inv);
+  const stateRefusal = nomineePersonAnswerStateRefusal(own, act.claim, act.all);
+  if (stateRefusal !== null) throw act.refuse(stateRefusal, `the doubt's claim is '${own.currentState}', the one looked at '${act.claim.currentState}'`);
   if (!inv.live || inv.findingId === null) throw act.refuse('not_found_took_part', 'there is no finding that stands');
   const declaration = await getEffectiveNomineeDeclaration(act.db, input.pariwarId, act.claim.claimCaseId);
   const person = declaration.standing.find((p) => sameId(p.rootVersionId, root));
@@ -422,7 +427,7 @@ export async function answerNomineePerson(client: pg.PoolClient, input: AnswerNo
   if (step === 'version_different_person') return resultOf(inv, input.stepId, step, person.rootVersionId, null, [], false);
   const moved = await appendStepBackToDeath(client, {
     pariwarId: input.pariwarId,
-    claim: ownClaimOf(act, inv),
+    claim: own,
     all: act.all,
     eventType: 'claim.nominee_same_person_recorded',
     trigger: 'nominee_same_person_answer',

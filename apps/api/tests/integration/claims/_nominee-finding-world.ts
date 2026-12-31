@@ -90,7 +90,7 @@ export async function createNomineeFindingHarness(opts: { readonly logStream?: W
   }
 
   /** A filed claim walked to `verification_in_progress`, its accounts, certificate, determination, name check, visit and contact in place. */
-  async function toVerification(pariwarId: string, memberId: string, claimCaseId: string, opts: { readonly deathDate?: string }): Promise<void> {
+  async function toVerification(pariwarId: string, memberId: string, claimCaseId: string, opts: { readonly deathDate?: string; readonly accountsOnly?: boolean }): Promise<void> {
     await inScope(td, pariwarId, async (s) => {
       const steps: [string, string, string, Json?][] = [
         ['intake_pending', 'intake_converged', 'claim.intake_converged'],
@@ -107,8 +107,8 @@ export async function createNomineeFindingHarness(opts: { readonly logStream?: W
     await seedNomineeNameCheck(deps, pariwarId, claimCaseId, opts);
   }
 
-  /** Story 6.39d — a SECOND claim for the same death, filed after the first was refused, at the same point as `world`'s. */
-  async function anotherClaim(w: World, opts: { readonly deathDate?: string } = {}): Promise<string> {
+  /** Story 6.39d — a SECOND claim for the same death, filed after the first was refused, at the same point as `world`'s (`accountsOnly`: ⛔ name check). */
+  async function anotherClaim(w: World, opts: { readonly deathDate?: string; readonly accountsOnly?: boolean } = {}): Promise<string> {
     const claimCaseId = await fileClaim(td, w.pariwarId, w.memberId);
     await toVerification(w.pariwarId, w.memberId, claimCaseId, opts);
     return claimCaseId;
@@ -142,6 +142,29 @@ export async function createNomineeFindingHarness(opts: { readonly logStream?: W
     await toVerification(pariwarId, memberId, claimCaseId, opts.deathDate === undefined ? {} : { deathDate: opts.deathDate });
     const versions = await inScope(td, pariwarId, (s) => nominee.listNomineeDeclarationVersions(s.tx, pid, mid));
     return { pariwarId, district, memberId, claimCaseId, versions: [1, 2].slice(0, count).map((r) => versions.find((v) => v.rank === r)!.versionId as string) };
+  }
+
+  /** Story 6.45 — the member's nominees declared AGAIN, a month ago: new entries, new roots. Returns the new first entry's version id. */
+  async function declareAgain(w: World): Promise<string> {
+    const [pid, mid] = [ids.pariwarId(w.pariwarId), ids.memberId(w.memberId)];
+    const rows = await Promise.all(
+      w.versions.map(async (_, i) => ({
+        rank: (i + 1) as 1 | 2,
+        splitPct: (w.versions.length === 1 ? 100 : i === 0 ? 75 : 25) as 100 | 75 | 25,
+        relationship: i === 0 ? 'spouse' : 'son',
+        nameCiphertext: await encryptNomineeField(NAMES[i]!, w.pariwarId, deps.encryption),
+        mobileCiphertext: await encryptNomineeField(MOBILES[i]!, w.pariwarId, deps.encryption),
+        addressCiphertext: null,
+      })),
+    );
+    return inScope(td, w.pariwarId, async (s) => {
+      await nominee.replaceMemberNominees(s.tx, { memberId: mid, pariwarId: pid, nominees: rows });
+      await nominee.appendMemberDeclarationVersions(s.tx, {
+        memberId: mid, pariwarId: pid, plan: nominee.planDeclarationVersions(await nominee.getNomineeVersionHeads(s.tx, pid, mid), rows.map((r) => r.rank)),
+        nominees: rows, recordedAt: new Date(Date.now() - 30 * 86_400_000), eventVersion: null,
+      });
+      return (await nominee.listNomineeDeclarationVersions(s.tx, pid, mid)).find((v) => v.rank === 1 && v.versionNo === 2)!.versionId as string;
+    });
   }
 
   const claimUrl = (w: World) => `/api/v1/p/${w.pariwarId}/admin/claims/${w.claimCaseId}`;
@@ -194,7 +217,7 @@ export async function createNomineeFindingHarness(opts: { readonly logStream?: W
   const audits = (type: string, w: World) => td.auditSink.ofType(type).filter((e) => (e.context as Json | undefined)?.claim_case_id === w.claimCaseId.toLowerCase());
 
   return {
-    td, deps, app, close, staff, stepUp, world, anotherClaim, claimUrl, post, get, inv, raise, find, foundAndUpheld, approve, vote, readNameCheck, nameCheck, view, stateOf, audits,
+    td, deps, app, close, staff, stepUp, world, anotherClaim, declareAgain, claimUrl, post, get, inv, raise, find, foundAndUpheld, approve, vote, readNameCheck, nameCheck, view, stateOf, audits,
     CONTEXTS: { finding: NOMINEE_FINDING_STEP_UP_CONTEXT, review: NOMINEE_REVIEW_STEP_UP_CONTEXT, succession: SUCCESSION_DECISION_STEP_UP_CONTEXT },
   };
 }

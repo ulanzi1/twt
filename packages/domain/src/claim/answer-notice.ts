@@ -20,8 +20,9 @@
 // of `readCorrectionRecipients`; ⛔ its `nobody` arm (a refused claim may have no determination, and its claimant still asked). Agreement (DL7): live
 // AND given by the claimant now on file.
 // ⭐ `2026-12-29-716` Q1 A / Q2 B (Trustee-ratified): while a live finding stands, a NOMINEE claimant whose entry it NAMES is ⛔ texted; one whose entry is
-// ⛔ yet CLEARED on this claim (standing and unanswered by nobody — `-715`'s dated line) WAITS: ⛔ row for a fresh answer, so it is due again every day; a
-// claimed row is PARKED. A refusal and an answered review are ⛔ held up by a finding, and neither successor rule sees this person.
+// ⛔ yet CLEARED (every live finding of the death has settled it, and ⛔ none names it — Story 6.45 DL5) WAITS: ⛔ row for a fresh answer, so it is due again
+// every day; a claimed row is PARKED. Staff can clear them on a refused request too (`2026-12-29-717` B). A refusal and an answered review are ⛔ held up
+// by a finding, and neither successor rule sees this person.
 //
 // ⭐ The due rule: (a candidate with no FINISHED row) OR (an `attempting` row): a crashed send is ALWAYS taken up again. A re-check that fails on an
 // `attempting` row ends it `error` — a claiming commit happened, so a text MAY have gone — ⛔ never `skipped_superseded` / `no_target`.

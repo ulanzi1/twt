@@ -85,7 +85,7 @@ import {
   seedRoleGrant,
 } from '../_helpers.js';
 import { DA as CLOSURE_DA, TRUSTEE as CLOSURE_PA, approve as approveClosure, asSuperuser, decline, reachedClaim, request, returnedClaim, superAdmin } from './_correction-closure-fixture.js';
-import { DIED, HELPLINE, LATER, answer, declarationOf, determinedClaim, found, foundAndOver, raise, reasonOf, seedTrustee, versionsOf } from './_nominee-finding-fixtures.js';
+import { DIED, HELPLINE, LATER, answer, declarationOf, determinedClaim, found, foundAndOver, raise, seedTrustee, versionsOf } from './_nominee-finding-fixtures.js';
 import { claimAt, emitClaim } from './_one-payment-fixtures.js';
 import { appealAtStage, openAppeal, panelDecides, refusedClaim, reverseAtStage1, seedAppealPanel, stage3, stateOf, toStage2 } from './_suspicion-refusal-fixtures.js';
 
@@ -670,10 +670,15 @@ describe.skipIf(!hasDatabase)('Story 6.42 — the answer notice (live DB)', { ti
       expect(await begin(c.client, A, c.cid, ver)).toEqual({ kind: 'waiting' });
       expect(await rowsOf(c.client, c.cid)).toEqual([]);
       expect(await dueTypes(c.client, A, c.cid)).toEqual(['verifier_denied']);
-      // ⚠ The recorded limit of `-716`: on a refused request with ⛔ other open one, staff cannot say. The review opens it again.
-      await c.client.query('SAVEPOINT refused_only');
-      expect(await reasonOf(answer(c, r.investigationId, v.get('1:1')!, 'different_person'))).toBe('claim_not_open');
-      await c.client.query('ROLLBACK TO SAVEPOINT refused_only');
+      // ⭐ Story 6.45 (`2026-12-29-717` B; it was the recorded limit of `-716`): staff can say so on the refused request itself, with ⛔ appeal.
+      for (const [said, expected] of [['different_person', { kind: 'begun' }], ['same_person', notSent]] as const) {
+        await c.client.query('SAVEPOINT refused_only');
+        await answer(c, r.investigationId, v.get('1:1')!, said);
+        expect(await stateOf(c.client, c.cid), said).toBe('denied');
+        expect(await begin(c.client, A, c.cid, ver), said).toMatchObject(expected);
+        await c.client.query('ROLLBACK TO SAVEPOINT refused_only');
+      }
+      // …and, as before, while a review of the request is open.
       await openAppeal(c.client, A, c.cid);
       await c.client.query('SAVEPOINT reviewing');
       await answer(c, r.investigationId, v.get('1:1')!, 'different_person');

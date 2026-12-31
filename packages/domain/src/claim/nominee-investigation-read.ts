@@ -2,14 +2,18 @@
 // AC9; N8 — every state a claim is put in is on somebody's list). Ciphertext AS STORED; the API decrypts, or withholds, per reader.
 
 import { holdsPariwarRole } from '../rbac-grants/holds-pariwar-role.js';
-import { sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import type { NomineeInvestigationStep } from '../schema/claim_nominee_investigation_steps.js';
+import { claims } from '../schema/claims.js';
+import { readClaimantOnFile } from './claimant-recipient.js';
 import { latestPostingDistrictSql } from './fraud-flag-approval.js';
-import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
-import { type NomineeInvestigation, type NomineeStepFact, foldNomineeInvestigations } from './nominee-finding-approval.js';
+import { getEffectiveNomineeDeclaration, getEffectiveNomineeDeclarationBulk } from './nominee-effective.js';
+import { type NomineeInvestigation, type NomineeStepFact, foldNomineeInvestigations, readNomineeInvestigationsOfDeath } from './nominee-finding-approval.js';
+import { NOMINEE_ACT_CLOSED_STATES, nomineePersonAnswerStateRefusal } from './nominee-lock.js';
+import { nomineeVersionRootSql } from './nominee-person.js';
 
 /** A step's stored words and names, beside the ref-only fact. */
 export interface NomineeStepRecord extends NomineeStepFact {
@@ -60,7 +64,7 @@ export async function readNomineeStepRecords(db: Db, pariwarId: PariwarId, decea
 export type NomineeWorkItemKind =
   /** A District Admin (or the Super Admin): the doubt is open. */
   | 'decide'
-  /** The same: somebody stands whom nobody has told apart from the person found. */
+  /** The same: somebody stands whom nobody has told apart from the person found. ⭐ The ONE kind also listed on a REFUSED claim (Story 6.45 DL6). */
   | 'identify'
   /** The helpline: the person found has ⛔ been told, and three calls have ⛔ failed. */
   | 'tell'
@@ -75,7 +79,10 @@ export type NomineeWorkItemKind =
 
 export interface NomineeWorkItem {
   readonly kind: NomineeWorkItemKind;
-  /** The claim to open — an OPEN claim of the death; the investigation may have been raised on another. */
+  /**
+   * The claim to open — an OPEN claim of the death, or (Story 6.45, `identify` alone) the REFUSED one where the person stands and can be answered
+   * about. The investigation may have been raised on another.
+   */
   readonly claimCaseId: ClaimId;
   readonly deceasedMemberId: MemberId;
   readonly claimState: string;
@@ -93,10 +100,116 @@ export interface NomineeWorkItem {
 export const NOMINEE_WORK_DEATHS_CAP = 500;
 
 /**
- * ⭐ AC9 / N8 — everything about a nominee, or a person who proves succession, that waits for a human in this Pariwar, oldest first. A death
- * whose every claim is denied, closed, approved or settled is ⛔ here (DL16 (1): one open claim keeps it, whichever the doubt was raised on).
+ * ⭐ Story 6.45 (DL7) — the refused claims looked at, a cap of their OWN. Refused claims never leave the database: under one cap with the open ones
+ * they would in time push out deaths whose claims still wait to be paid.
  */
-export async function listNomineeWork(db: Db, pariwarId: PariwarId): Promise<{ readonly items: readonly NomineeWorkItem[]; readonly truncated: boolean }> {
+export const NOMINEE_WORK_REFUSED_CAP = 500;
+
+/** A refused claim whose nominee claimant some finding of the death has left unanswered. */
+export interface RefusedClaimantCandidate {
+  readonly claimCaseId: ClaimId;
+  readonly deceasedMemberId: MemberId;
+  /** The root of the claimant's own entry. */
+  readonly rootVersionId: string;
+  readonly district: string | null;
+}
+
+/**
+ * ⭐ Story 6.45 (Task 3.1; DL7) — the refused claims whose claimant MAY be waiting for a "same person?" answer, oldest first. ONE statement, and it
+ * only NARROWS: `readClaimantOnFile` decides. A claim leaves it when it is answered, when the finding is set aside, or when the claimant is the
+ * person found — else the cap would fill up with claims that have nothing left to answer.
+ */
+export async function readRefusedClaimantCandidates(db: Db, pariwarId: PariwarId, limit: number): Promise<readonly RefusedClaimantCandidate[]> {
+  const result = await db.execute<{ claim_case_id: string; deceased_member_id: string; root_id: string; district: string | null }>(sql`
+    SELECT rc_c.claim_case_id, rc_c.deceased_member_id, rc_c.root_id::text AS root_id,
+           ${latestPostingDistrictSql(sql`${pariwarId}::uuid`, sql`rc_c.deceased_member_id`)} AS district
+      FROM (SELECT rc_o.claim_case_id, rc_o.deceased_member_id, rc_o.created_at, ${nomineeVersionRootSql(sql`rc_k.claimant_nominee_version_id`)} AS root_id
+              FROM claims rc_o
+              JOIN claim_contacts rc_k ON rc_k.pariwar_id = rc_o.pariwar_id AND rc_k.claim_case_id = rc_o.claim_case_id AND rc_k.claimant_nominee_version_id IS NOT NULL
+             WHERE rc_o.pariwar_id = ${pariwarId}
+               AND rc_o.current_state = 'denied'
+               AND rc_o.deceased_member_id IN (SELECT rc_d.deceased_member_id FROM claim_nominee_investigation_steps rc_d
+                                                WHERE rc_d.pariwar_id = ${pariwarId} AND rc_d.step = 'found_took_part')) rc_c
+     WHERE EXISTS (
+             SELECT 1
+               FROM claim_nominee_investigation_steps rc_f
+               JOIN claim_nominee_findings rc_n ON rc_n.pariwar_id = rc_f.pariwar_id AND rc_n.finding_id = rc_f.finding_id
+              WHERE rc_f.pariwar_id = ${pariwarId}
+                AND rc_f.deceased_member_id = rc_c.deceased_member_id
+                AND rc_f.step = 'found_took_part'
+                AND rc_n.beside_root_version_id IS DISTINCT FROM rc_c.root_id
+                AND NOT EXISTS (
+                      SELECT 1
+                        FROM claim_nominee_investigation_steps rc_s
+                       WHERE rc_s.pariwar_id = rc_f.pariwar_id
+                         AND rc_s.investigation_id = rc_f.investigation_id
+                         AND ((rc_s.step IN ('found_took_part', 'version_same_person', 'version_different_person') AND rc_s.nominee_root_version_id = rc_c.root_id)
+                              OR (rc_s.step = 'review_set_aside' AND rc_s.nominee_root_version_id = rc_f.nominee_root_version_id))))
+     ORDER BY rc_c.created_at, rc_c.claim_case_id
+     LIMIT ${limit}
+  `);
+  return (result.rows ?? []).map((r) => ({
+    claimCaseId: r.claim_case_id as ClaimId, deceasedMemberId: r.deceased_member_id as MemberId, rootVersionId: r.root_id, district: r.district,
+  }));
+}
+
+/**
+ * ⭐ Story 6.45 (Task 3.2; DL6, AC6) — the `identify` items of REFUSED claims: only where a claimant is WAITING for the answer. The claimant's own
+ * claim may have ⛔ determination, so ⛔ place to answer: the item then names another refused claim of the death where the same entry stands. ONE
+ * person is listed once — the answer counts on every claim of the death.
+ */
+async function listRefusedIdentifyWork(db: Db, pariwarId: PariwarId, cap: number): Promise<{ readonly items: readonly NomineeWorkItem[]; readonly truncated: boolean }> {
+  const candidates = await readRefusedClaimantCandidates(db, pariwarId, cap + 1);
+  const items: NomineeWorkItem[] = [];
+  const listed = new Set<string>();
+  for (const candidate of candidates.slice(0, cap)) {
+    const { deceasedMemberId, rootVersionId, district } = candidate;
+    const person = `${deceasedMemberId as string}:${rootVersionId}`;
+    if (listed.has(person)) continue;
+    if ((await readClaimantOnFile(db, pariwarId, candidate.claimCaseId, deceasedMemberId)).kind !== 'wait') continue;
+    // EVERY claim of the death, ⛔ only the candidates: the entry may stand on one with ⛔ contact record at all.
+    const all = await db
+      .select()
+      .from(claims)
+      .where(and(eq(claims.pariwarId, pariwarId), eq(claims.deceasedMemberId, deceasedMemberId)))
+      .orderBy(desc(claims.createdAt), claims.claimCaseId);
+    const declarations = await getEffectiveNomineeDeclarationBulk(db, pariwarId, all.map((c) => c.claimCaseId));
+    const unansweredOn = (claimCaseId: string) => declarations.get(claimCaseId)?.standing.find((p) => p.rootVersionId === rootVersionId)?.unansweredFindingIds ?? [];
+    const isOpen = (state: string) => !(NOMINEE_ACT_CLOSED_STATES as readonly string[]).includes(state);
+    // Already on the list, on the open claim that waits for the same answer.
+    if (all.some((c) => isOpen(c.currentState) && declarations.get(c.claimCaseId)?.status === 'person_unconfirmed' && unansweredOn(c.claimCaseId).length > 0)) continue;
+    const refused = all.filter((c) => c.currentState === 'denied' && unansweredOn(c.claimCaseId).length > 0);
+    const on = refused.find((c) => c.claimCaseId === candidate.claimCaseId) ?? refused[0];
+    if (on === undefined) continue; // nobody can be asked: the writer would answer `nothing_to_answer`
+    const { investigations } = await readNomineeInvestigationsOfDeath(db, pariwarId, deceasedMemberId);
+    const since = new Date(Math.max(...investigations.flatMap((i) => i.steps).filter((s) => s.step === 'found_took_part').map((s) => s.actedAt.getTime())));
+    for (const findingId of unansweredOn(on.claimCaseId)) {
+      const investigation = investigations.find((i) => i.findingId === findingId);
+      const own = all.find((c) => c.claimCaseId === investigation?.claimCaseId);
+      // ⛔ Send anybody to an answer the writer would refuse (DL3: the doubt's own claim is being paid).
+      if (investigation === undefined || own === undefined || nomineePersonAnswerStateRefusal(own, on, all) !== null) continue;
+      listed.add(person);
+      items.push({
+        kind: 'identify', claimCaseId: on.claimCaseId, deceasedMemberId, claimState: on.currentState, district, investigationId: investigation.investigationId,
+        rootVersionId, since, investigation, successionClaimId: null,
+      });
+    }
+  }
+  return { items, truncated: candidates.length > cap };
+}
+
+/**
+ * ⭐ AC9 / N8 — everything about a nominee, or a person who proves succession, that waits for a human in this Pariwar, oldest first. A death
+ * whose every claim is denied, closed, approved or settled is ⛔ here (DL16 (1): one open claim keeps it, whichever the doubt was raised on) — ⭐ but
+ * for a refused claim whose claimant waits for the "same person?" answer (Story 6.45; {@link listRefusedIdentifyWork}), read by a statement and a
+ * cap of its own. `caps` is for the tests.
+ */
+export async function listNomineeWork(
+  db: Db,
+  pariwarId: PariwarId,
+  caps: { readonly deaths?: number; readonly refused?: number } = {},
+): Promise<{ readonly items: readonly NomineeWorkItem[]; readonly truncated: boolean }> {
+  const deathsCap = caps.deaths ?? NOMINEE_WORK_DEATHS_CAP;
   const rows = (
     await db.execute<{
       deceased_member_id: string; claim_case_id: string; current_state: string; district: string | null; clock: string | Date;
@@ -121,7 +234,7 @@ export async function listNomineeWork(db: Db, pariwarId: PariwarId): Promise<{ r
                                AND o.current_state NOT IN ('denied', 'closed', 'approved', 'settled'))
                GROUP BY r.deceased_member_id
                ORDER BY min(r.acted_at), r.deceased_member_id
-               LIMIT ${NOMINEE_WORK_DEATHS_CAP + 1}) nl_d
+               LIMIT ${deathsCap + 1}) nl_d
         JOIN claims nl_c ON nl_c.pariwar_id = ${pariwarId} AND nl_c.deceased_member_id = nl_d.deceased_member_id
                         AND nl_c.current_state NOT IN ('denied', 'closed', 'approved', 'settled')
        ORDER BY nl_d.first_at, nl_d.deceased_member_id, nl_c.created_at DESC, nl_c.claim_case_id
@@ -129,9 +242,9 @@ export async function listNomineeWork(db: Db, pariwarId: PariwarId): Promise<{ r
   ).rows ?? [];
   const deaths = new Map<string, typeof rows>();
   for (const r of rows) deaths.set(r.deceased_member_id, [...(deaths.get(r.deceased_member_id) ?? []), r]);
-  const truncated = deaths.size > NOMINEE_WORK_DEATHS_CAP;
+  const truncated = deaths.size > deathsCap;
   const items: NomineeWorkItem[] = [];
-  for (const openClaims of [...deaths.values()].slice(0, NOMINEE_WORK_DEATHS_CAP)) {
+  for (const openClaims of [...deaths.values()].slice(0, deathsCap)) {
     const newest = openClaims[0]!;
     const facts: NomineeStepFact[] = newest.steps.map((s) => ({
       stepId: s.step_id, investigationId: s.investigation_id, claimCaseId: s.claim_case_id, step: s.step, nomineeVersionId: s.version_id,
@@ -188,7 +301,8 @@ export async function listNomineeWork(db: Db, pariwarId: PariwarId): Promise<{ r
       for (const p of waiting) items.push(item(c, { kind: 'authorise', since: new Date(p.recorded_at), successionClaimId: p.id }));
     }
   }
-  return { items: items.sort((a, b) => a.since.getTime() - b.since.getTime()), truncated };
+  const refused = await listRefusedIdentifyWork(db, pariwarId, caps.refused ?? NOMINEE_WORK_REFUSED_CAP);
+  return { items: [...items, ...refused.items].sort((a, b) => a.since.getTime() - b.since.getTime()), truncated: truncated || refused.truncated };
 }
 
 /**

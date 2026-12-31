@@ -231,4 +231,45 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the nominee investigation routes 
     const verifier = await h.staff(w, ['verifier']);
     expect((await h.get(verifier, `/api/v1/p/${w.pariwarId}/admin/nominee-work`)).statusCode).toBe(403);
   });
+
+  it('⭐ Story 6.45 (`2026-12-29-717` B) — on a REFUSED request: the District Admin of its district finds it on the list and answers; the raiser is refused; another district sees ⛔', async () => {
+    const w = await h.world();
+    const raiser = await h.staff(w, ['district_admin']);
+    const da = await h.staff(w, ['district_admin']);
+    const elsewhere = await h.staff(w, ['district_admin'], 'D-another');
+    const investigationId = ((await h.raise(raiser, w)).json() as Json).investigation_id as string;
+    await h.stepUp(da, h.CONTEXTS.finding);
+    expect((await h.find(da, w, investigationId)).statusCode).toBe(201);
+    const refuse = async (on: typeof w) => {
+      const res = await h.post(da, `${h.claimUrl(on)}/verifier-decision`, { outcome: 'denied', reason_code: 'concealment_flag_uphold', rationale: 'Not shown to anybody.' });
+      expect(res.statusCode, res.body).toBeLessThan(300);
+    };
+    await refuse(w);
+    // Declared again (a later entry), and a second request filed by that nominee: nobody has said whether they are the person found.
+    const later = await h.declareAgain(w);
+    const second = { ...w, claimCaseId: await h.anotherClaim(w, { accountsOnly: true }) };
+    await refuse(second);
+    expect(await h.stateOf(second)).toBe('denied');
+
+    const listed = async (a: typeof da) => {
+      const res = await h.get(a, `/api/v1/p/${w.pariwarId}/admin/nominee-work`);
+      expect(res.statusCode, res.body).toBe(200);
+      return (res.json() as { items: Json[] }).items.map((i) => [i.kind, i.claim_case_id, i.claim_state, i.not_yours]);
+    };
+    expect(await listed(da)).toEqual([['identify', second.claimCaseId, 'denied', false]]);
+    expect(await listed(raiser)).toEqual([['identify', second.claimCaseId, 'denied', true]]);
+    expect(await listed(elsewhere)).toEqual([]);
+
+    const body = { investigation_id: investigationId, nominee_version_id: later, answer: 'different_person', note: 'ZZ-ANSWER-NOTE' };
+    await h.stepUp(raiser, h.CONTEXTS.finding);
+    expect(errCode(await h.inv(raiser, second, 'answer', body))).toBe('nominee_investigation.answerer_is_raiser');
+    await h.stepUp(da, h.CONTEXTS.finding);
+    // Every other act on it stays shut.
+    expect(errCode(await h.raise(da, second, 1, { nominee_version_id: later }))).toBe('nominee_investigation.claim_not_in_window');
+    const answered = await h.inv(da, second, 'answer', body);
+    expect(answered.statusCode, answered.body).toBe(201);
+    expect(answered.json()).toMatchObject({ step: 'version_different_person', claims_to_approve_again: [], replayed: false });
+    expect(await h.stateOf(second)).toBe('denied');
+    expect([await listed(da), await listed(raiser)]).toEqual([[], []]);
+  });
 });

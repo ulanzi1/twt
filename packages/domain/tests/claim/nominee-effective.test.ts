@@ -356,6 +356,67 @@ describe('⭐ Story 6.22c — the finding follows the PERSON (DL3, N1; AC2)', ()
     expect(whole.liveFindingIds).toEqual([]);
   });
 
+  describe('⭐ Story 6.45 (DL5) — `clearedRootVersionIds`: settled by EVERY live finding, named by ⛔ one', () => {
+    const cleared = (over: Parameters<typeof resolve>[0]) => resolve({ ...both, standing: [at(1, A), at(2, B)], ...over }).clearedRootVersionIds;
+
+    it('whoever stood beside the person found; whoever was answered "a different person"; ⛔ the person found', () => {
+      expect(cleared({ findings: [F()] })).toEqual([V(B)]);
+      expect(cleared({ findings: [F([step('version_different_person', 7)])] })).toEqual([V(B), V(7)]);
+      expect(cleared({ findings: [F([step('version_same_person', 7)])] })).toEqual([V(B)]);
+    });
+
+    it('added by "the same person" and then set aside on review ⇒ cleared', () => {
+      expect(cleared({ findings: [F([step('version_same_person', 7), step('review_set_aside', 7)])] })).toEqual([V(B), V(7)]);
+    });
+
+    it('⭐ ⛔ a root only ONE of two live findings has settled; ⛔ one the other finding names', () => {
+      const other = finding('f2', V(8), null);
+      expect(cleared({ findings: [F([step('version_different_person', 7)]), other] })).toEqual([]);
+      expect(cleared({ findings: [F([step('version_different_person', 7)]), finding('f2', V(8), V(7))] })).toEqual([V(7)]);
+      // B stood beside A, and was found in their own right.
+      expect(cleared({ findings: [F(), finding('f2', V(B), V(A))] })).toEqual([]);
+    });
+
+    it('⭐ by DEATH: the same on a claim whose determination discards that entry, and on one with ⛔ determination or ⛔ version', () => {
+      const findings = [F([step('version_different_person', 7)])];
+      expect(cleared({ standing: [at(1, 9)], findings })).toEqual([V(B), V(7)]);
+      for (const over of [{ determinationId: null }, { versionedRanks: [1] }]) {
+        const e = resolve({ ...both, standing: [], findings, ...over });
+        expect([e.status, e.clearedRootVersionIds]).toEqual([over.determinationId === null ? 'undetermined' : 'unversioned', [V(B), V(7)]]);
+      }
+    });
+
+    it('`[]` with ⛔ finding, and once the finding is set aside', () => {
+      expect(cleared({})).toEqual([]);
+      expect(cleared({ findings: [F([step('version_different_person', 7), step('review_set_aside', A)])] })).toEqual([]);
+    });
+  });
+
+  describe('⭐ Story 6.45 (DL9) — a yes the claim was already approved on', () => {
+    const S = '00000000-0000-4000-8000-0000000000e1';
+    const alone = { standing: [at(1, A)], projectionRanks: [1], versionedRanks: [1] };
+    const now = (steps: Input['findings'][number]['steps'], authorisation: Input['authorisation'], over: Parameters<typeof resolve>[0] = {}) => {
+      const e = resolve({ ...alone, findings: [F(steps, null)], authorisation, ...over });
+      return [e.status, e.successionClaimId, e.emptiedBy];
+    };
+    const givenOn = resolve({ ...alone, findings: [F([], null)] }).token;
+    const later = [step('version_different_person', 7)];
+
+    it('⭐ an answer since ⇒ an old token: `succession` still, where the claim was approved to pay THIS person; else `empty`, as before', () => {
+      expect(now([], { successionClaimId: S, declarationToken: givenOn })).toEqual(['succession', S, 'disqualification']);
+      expect(now(later, { successionClaimId: S, declarationToken: givenOn, paidToThem: true })).toEqual(['succession', S, 'disqualification']);
+      expect(now(later, { successionClaimId: S, declarationToken: givenOn, paidToThem: false })).toEqual(['empty', null, 'disqualification']);
+      expect(now(later, { successionClaimId: S, declarationToken: givenOn })).toEqual(['empty', null, 'disqualification']);
+      expect(now(later, null)).toEqual(['empty', null, 'disqualification']);
+    });
+
+    it('⛔ with somebody standing, and ⛔ on a set the determination emptied: the branches before it are untouched', () => {
+      const paid = { successionClaimId: S, declarationToken: givenOn, paidToThem: true };
+      expect(now([], paid, { ...both, standing: [at(1, A), at(2, B)] })[0]).toBe('person_unconfirmed'); // `beside` is null: B is asked about
+      expect(now([], paid, { standing: [] })).toEqual(['empty', null, 'determination']);
+    });
+  });
+
   it('⭐ a claim with ⛔ finding keeps the EXACT token it had before Story 6.22c (a name check on file stays current)', () => {
     // Computed at `a4e6ae200`, before this story touched the accessor.
     expect(resolve().token).toBe('583f5b20f95bd7f51ff2d08908d62997');

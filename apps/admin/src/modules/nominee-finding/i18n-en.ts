@@ -71,6 +71,15 @@ export const nomineeFindingEn = {
     undetermined: 'The nominees in place at the death have not been determined yet.',
   },
 
+  // ── The same block on a REFUSED claim (Story 6.45; S1–S5 approved by BigDev, `2026-12-31-748`): ⛔ promise that a text goes out ──
+  onRefused: {
+    tellApart: 'Staff must still say whether this is the person found to have taken part. This claim stays refused either way.',
+    differentPersonDone: 'Recorded: a different person. This claim stays refused.',
+    answerIntro: 'Your answer counts on every claim for this death, also a later one.',
+    nobodyPaid: 'This claim is refused, so nobody is paid on it.',
+    claimCommitted: 'The payment for this death was already approved on another claim, so this can no longer be recorded.',
+  },
+
   step: {
     raised: 'Doubt raised',
     found_took_part: 'Found: took part in the fraud',

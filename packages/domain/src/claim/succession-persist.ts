@@ -8,6 +8,7 @@
 //
 // ⭐ N6 — ⛔ payment to a non-nominee without a live authorisation, and ⛔ one while an honest nominee stands. An authorisation is given ON the
 // declaration as it stands (its token); ANY later change voids it for good, without a writer having to notice (`nominee-effective.ts`).
+// ⭐ Until the claim is approved to pay them: from then on it keeps counting (Story 6.45 DL9; `2026-12-31-750` Q2 (b) B).
 // ⭐ AC15 — the death's locks → authority and the actor exclusions → the REPLAY → everything else. A replay is the same id, actor and act AND
 // a record still in the state that act produced: an authorise retried after a withdrawal is refused, ⛔ answered "authorised".
 // ⛔ Note, name, paper or reason in an event or an error (N7). ⛔ This module decides who a member's heirs are.

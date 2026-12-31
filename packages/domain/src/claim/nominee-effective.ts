@@ -30,7 +30,9 @@
 //
 // ⭐ `succession` (Story 6.22c DL6) — a set emptied by a finding, and a LIVE authorisation to pay one person who proved succession, given on
 // THIS declaration. `entries` stays `[]`: that person is ⛔ a nominee, and ⛔ a fake one is ever written into the member's declaration. An
-// authorisation given on another declaration ⛔ counts, for good.
+// authorisation given on another declaration ⛔ counts, for good — ⭐ but for ONE case (Story 6.45 DL9; `2026-12-31-750` Q2 (b) B: *"the payment is
+// not touched"*): on a claim ALREADY `approved` / `settled` whose contact record names that person, the yes it was approved on keeps counting,
+// whatever staff say later about somebody else's refused claim of the same death.
 //
 // ⭐ Findings, answers and set-asides are read by (Pariwar, deceased member), ⛔ by claim (Story 6.22c DL16; `2026-12-25-649` Q7 A).
 // Each carries a TOKEN too, so a name check recorded against one of these states goes STALE the moment
@@ -171,6 +173,12 @@ export interface EffectiveNomineeDeclaration {
   readonly standing: readonly StandingNominee[];
   /** The roots of every person a LIVE finding for this death names, whether or not they stand here. */
   readonly foundRootVersionIds: readonly string[];
+  /**
+   * ⭐ Story 6.45 (DL5) — the roots EVERY live finding of the death has settled and ⛔ none names: whoever stood beside the person found, and
+   * whoever a District Admin has told apart from them. By DEATH, so on every status, a claim with ⛔ determination included; `[]` when ⛔ finding is
+   * live. ⛔ In no token.
+   */
+  readonly clearedRootVersionIds: readonly string[];
   /** The live findings for this death — set aside ones are ⛔ here. */
   readonly liveFindingIds: readonly string[];
   /** TRUE once any finding was recorded for the death, set aside since or not (Story 6.22c AC7). */
@@ -246,7 +254,7 @@ type RawRow = {
   projection_ranks: number[] | null;
   versioned_ranks: number[] | null;
   findings: RawFinding[] | null;
-  authorisation: { succession_claim_id: string; declaration_token: string } | null;
+  authorisation: { succession_claim_id: string; declaration_token: string; paid_to_them: boolean } | null;
   version_heads: string[] | null;
 };
 
@@ -285,16 +293,22 @@ export function resolveEffectiveNomineeDeclaration(input: {
   findings: readonly NomineeDisqualification[];
   /** `rank:highest version_no` per versioned rank — folded into the FAIL-CLOSED token only. */
   versionHeads?: readonly string[];
-  /** This claim's authorisation to pay a person who proved succession, with the token of the declaration it was given on (DL6). */
-  authorisation?: { readonly successionClaimId: string; readonly declarationToken: string } | null;
+  /**
+   * This claim's authorisation to pay a person who proved succession, with the token of the declaration it was given on (DL6). `paidToThem`
+   * (Story 6.45 DL9): the claim is `approved` / `settled` AND its contact record names this very person.
+   */
+  authorisation?: { readonly successionClaimId: string; readonly declarationToken: string; readonly paidToThem?: boolean } | null;
 }): EffectiveNomineeDeclaration {
   const reaches = input.findings.map((f) => ({ findingId: f.findingId, ...reachOf(f) }));
   const live = reaches.filter((r) => r.live);
+  const found = new Set(live.flatMap((r) => [...r.roots]));
   const base = {
     claimCaseId: input.claimCaseId as ClaimId,
     deceasedMemberId: input.deceasedMemberId as MemberId,
     determinationId: (input.determinationId ?? null) as NomineeDeterminationId | null,
-    foundRootVersionIds: [...new Set(live.flatMap((r) => [...r.roots]))].sort(),
+    foundRootVersionIds: [...found].sort(),
+    // ⛔ "some": a root one finding has settled may still be the person another one names.
+    clearedRootVersionIds: [...new Set(live.flatMap((r) => [...r.settled]))].filter((root) => !found.has(root) && live.every((r) => r.settled.has(root))).sort(),
     liveFindingIds: live.map((r) => r.findingId).sort(),
     // TRUE once ANY finding was recorded, set aside since or not — a check older than either is stale and somebody must redo it (AC7).
     everFound: input.findings.length > 0,
@@ -345,7 +359,10 @@ export function resolveEffectiveNomineeDeclaration(input: {
     const empty = failClosed('empty', standing, people.length > 0 ? 'disqualification' : 'determination');
     const authorised = input.authorisation ?? null;
     // ⭐ DL6 / N6 — given on THIS declaration, or it does ⛔ count. The token carries every finding, answer and set-aside and the determination.
-    if (empty.emptiedBy !== 'disqualification' || authorised === null || authorised.declarationToken !== empty.token) return empty;
+    // ⭐ Story 6.45 DL9 — or the claim was approved to pay THIS person. ⛔ "Any live yes on a paid claim": one that had lapsed before a nominee was
+    // paid would count again.
+    const counts = authorised !== null && (authorised.declarationToken === empty.token || authorised.paidToThem === true);
+    if (empty.emptiedBy !== 'disqualification' || !counts) return empty;
     return {
       ...empty,
       status: 'succession',
@@ -403,6 +420,7 @@ export function resolveEffectiveNomineeDeclaration(input: {
  * `superseded_at` and the new row's `decided_at` with the same `now()`, so at most one row matches), and bounds the
  * disqualification findings to `recorded_at <= asOf` and (Story 6.22c) their answers and set-asides to `acted_at <= asOf`. The selection
  * RULE is the same — ⛔ a copy of it.
+ * ⭐ Story 6.45 (DL9) — `paid_to_them` reads the claim's state and contact record as they are NOW, also with `asOf`.
  */
 async function readRaw(
   db: Db,
@@ -483,7 +501,12 @@ async function readRaw(
                 AND fc.deceased_member_id = c.deceased_member_id
            ) AS findings,
            (
-             SELECT json_build_object('succession_claim_id', sc.succession_claim_id, 'declaration_token', sc.declaration_token)
+             SELECT json_build_object('succession_claim_id', sc.succession_claim_id, 'declaration_token', sc.declaration_token,
+                      'paid_to_them', c.current_state IN ('approved', 'settled') AND EXISTS (
+                        SELECT 1 FROM claim_contacts pc
+                         WHERE pc.pariwar_id = c.pariwar_id
+                           AND pc.claim_case_id = c.claim_case_id
+                           AND pc.claimant_succession_claim_id = sc.succession_claim_id))
                FROM claim_succession_claims sc
               WHERE sc.pariwar_id = c.pariwar_id
                 AND sc.claim_case_id = c.claim_case_id
@@ -534,7 +557,11 @@ function fromRaw(row: RawRow): EffectiveNomineeDeclaration {
     })),
     versionHeads: row.version_heads ?? [],
     authorisation: row.authorisation
-      ? { successionClaimId: row.authorisation.succession_claim_id, declarationToken: row.authorisation.declaration_token }
+      ? {
+          successionClaimId: row.authorisation.succession_claim_id,
+          declarationToken: row.authorisation.declaration_token,
+          paidToThem: row.authorisation.paid_to_them,
+        }
       : null,
   });
 }

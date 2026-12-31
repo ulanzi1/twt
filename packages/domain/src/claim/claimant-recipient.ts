@@ -4,8 +4,8 @@
 //   · the claim's contact record, at `-293` item 1 B's number (`readRefusedFilerRecipient`): a non-nominee claimant's own number, or, for a nominee, the
 //     number on the latest correction of their entry;
 //   · under BOTH successor rules of `readCorrectionRecipients` (6.42 DL6);
-//   · ⭐ `2026-12-29-716` — while a live finding stands, a NOMINEE claimant whose entry it names is ⛔ this person; one ⛔ yet CLEARED on this claim ⇒ `wait`.
-//     6.42 waits; the helpline treats it as nobody (`2026-12-30-728` Q1 A).
+//   · ⭐ `2026-12-29-716` — while a live finding stands, a NOMINEE claimant whose entry it names is ⛔ this person; one ⛔ yet CLEARED ⇒ `wait`.
+//     6.42 waits; the helpline treats it as nobody (`2026-12-30-728` Q1 A). CLEARED is a fact of the DEATH, ⛔ of this claim (Story 6.45 DL5).
 // ⛔ The agreement to be contacted: each caller's own rule (6.42 DL7 asks for it; Story 6.41 DL2 does ⛔, because the caller is on the line and asks).
 // ⛔ Nothing here decrypts, writes or locks. The deceased is a parameter: every caller has already read its claim row.
 
@@ -17,7 +17,7 @@ import { getNomineeVersionsByIds } from '../nominee/declaration-history.js';
 import { getMemberNominees } from '../nominee/declaration-read.js';
 import { memberNomineeVersions } from '../schema/member_nominee_versions.js';
 import { type ClaimContactSnapshot, correctionChainOf, readClaimContact, readVersionChainIndex } from './claim-contact-check.js';
-import { getEffectiveNomineeDeclaration, payeeOfDeclaration, withheldNomineeRoots } from './nominee-effective.js';
+import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
 import { resolveClaimNomineeRecipient } from './nominee-handover.js';
 import { readRefusedFilerRecipient, type SuspicionNoticeRecipient } from './suspicion-notice.js';
 
@@ -53,17 +53,17 @@ export async function readClaimantOnFile(db: Db, pariwarId: PariwarId, claimCase
   if (contact.claimantNomineeVersionId === null && recordedSuccessor !== null && recordedSuccessor !== declaration.successionClaimId) {
     return { kind: 'claimant_not_authorised', contact };
   }
-  // `2026-12-29-716`. ⭐ CLEARED, ⛔ "not on the withheld list": `withheldNomineeRoots` computes "unanswered" only over the people standing on THIS claim,
-  // so an entry re-declared by the person found, or any entry on a claim with ⛔ determination, would pass that list untouched.
+  // `2026-12-29-716`. ⭐ CLEARED (Story 6.45 DL5, which widens `-715`'s dated line): EVERY live finding of the death has settled this entry — it stood
+  // beside the person found, or a District Admin told it apart — and ⛔ none names it. Whether it stands on THIS claim is ⛔ asked: a refused claim may
+  // have ⛔ determination and can ⛔ get one, so its honest claimant would wait for ever. ⛔ "Not on the withheld list": `withheldNomineeRoots` computes
+  // "unanswered" only over the people standing HERE, so an entry declared again by the person found would pass it untouched.
   const claimantVersion = (contact.claimantNomineeVersionId as string | null) ?? null;
   if (claimantVersion !== null && declaration.foundRootVersionIds.length > 0) {
     const chain = correctionChainOf(claimantVersion, await readVersionChainIndex(db, pariwarId, deceasedMemberId));
     // Q1 A — the person found: never.
     if (chain.some((v) => declaration.foundRootVersionIds.includes(v))) return { kind: 'claimant_not_authorised', contact };
     // Q2 B — ⛔ yet said: wait.
-    const withheld = withheldNomineeRoots(declaration);
-    const cleared = new Set(declaration.standing.map((p) => p.rootVersionId as string).filter((root) => !withheld.has(root)));
-    if (!chain.some((v) => cleared.has(v))) return { kind: 'wait', contact };
+    if (!chain.some((v) => declaration.clearedRootVersionIds.includes(v))) return { kind: 'wait', contact };
   }
   const { recipient, locale } = await readRefusedFilerRecipient(db, pariwarId, claimCaseId);
   return {

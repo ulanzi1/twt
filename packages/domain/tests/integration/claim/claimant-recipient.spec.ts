@@ -31,7 +31,7 @@ import {
   seedNomineeDeclaration,
   seedNomineeNameCheck,
 } from '../_helpers.js';
-import { HELPLINE, LATER, determinedClaim, foundAndOver, seedTrustee, versionsOf } from './_nominee-finding-fixtures.js';
+import { HELPLINE, LATER, answer, claimantIs, declarationOf, determinedClaim, earlierEntriesStand, found, foundAndOver, raise, refuse, seedTrustee, unconfirmedClaim, versionsOf } from './_nominee-finding-fixtures.js';
 import { emitClaim } from './_one-payment-fixtures.js';
 import { DA, appealAtStage, refusedClaim, reverseAtStage1, seedAppealPanel } from './_suspicion-refusal-fixtures.js';
 
@@ -116,6 +116,73 @@ describe.skipIf(!hasDatabase)('Story 6.41 — the claimant now on file (live DB)
     expect((await onFile(other.cid, c.mid)).kind).toBe('claimant');
     await foundAndOver(c, 1);
     expect((await onFile(other.cid, c.mid)).kind).toBe('wait');
+  });
+
+  describe('⭐ Story 6.45 (DL5, AC5) — cleared by every finding of the DEATH, whether or not they stand on this claim', () => {
+    /** A refused claim of `mid` with ⛔ determination, its claimant the entry `versionId`. */
+    async function undetermined(mid: string, versionId: string) {
+      const other = await determinedClaim(2, { mid, determine: false });
+      await claimantIs(other, versionId);
+      await refuse(other);
+      expect((await declarationOf(other.cid)).status).toBe('undetermined');
+      return other;
+    }
+
+    it('⛔ determination: whoever stood beside the person found ⇒ the claimant; the person found ⇒ ⛔', async () => {
+      for (const [rank, kind] of [[2, 'claimant'], [1, 'claimant_not_authorised']] as const) {
+        const c = await determinedClaim();
+        const other = await undetermined(c.mid, (await versionsOf(c.mid)).get('1:1')!);
+        await foundAndOver(c, rank);
+        expect((await onFile(other.cid, c.mid)).kind, `found rank ${rank}`).toBe(kind);
+      }
+    });
+
+    it('⛔ determination: answered on ANOTHER claim, "a different person" ⇒ the claimant, "the same" ⇒ ⛔; ⛔ answered ⇒ wait', async () => {
+      const c = await unconfirmedClaim();
+      const other = await undetermined(c.mid, c.one);
+      await refuse(c);
+      expect((await onFile(other.cid, c.mid)).kind).toBe('wait');
+      for (const [said, kind] of [['different_person', 'claimant'], ['same_person', 'claimant_not_authorised']] as const) {
+        await c.client.query('SAVEPOINT said');
+        await answer(c, c.inv, c.one, said);
+        expect((await onFile(other.cid, c.mid)).kind, said).toBe(kind);
+        await c.client.query('ROLLBACK TO SAVEPOINT said');
+      }
+    });
+
+    it('a determination that does ⛔ leave their entry standing ⇒ the claimant all the same', async () => {
+      const c = await determinedClaim();
+      const [first, second] = [(await versionsOf(c.mid)).get('1:1')!, (await versionsOf(c.mid)).get('2:1')!];
+      await foundAndOver(c, 2); // rank 1 stood beside them
+      await seedNomineeDeclaration(getTx().tx, PARIWAR_A, c.mid, { nominees: [{}, {}], declaredAt: LATER });
+      const other = await determinedClaim(2, { mid: c.mid });
+      await claimantIs(other, first);
+      const standing = (await declarationOf(other.cid)).standing.map((p) => p.rootVersionId as string);
+      expect(standing).toHaveLength(2);
+      expect(standing).not.toContain(first);
+      expect((await onFile(other.cid, c.mid)).kind).toBe('claimant');
+      await claimantIs(other, second);
+      expect((await onFile(other.cid, c.mid)).kind).toBe('claimant_not_authorised');
+    });
+
+    it('⭐ one of TWO live findings has ⛔ settled them ⇒ wait', async () => {
+      const c = await determinedClaim();
+      const honest = (await versionsOf(c.mid)).get('2:1')!;
+      const other = await undetermined(c.mid, honest);
+      const one = await foundAndOver(c, 1); // `2:1` stood beside: settled by this one
+      expect((await onFile(other.cid, c.mid)).kind).toBe('claimant');
+      await seedNomineeDeclaration(getTx().tx, PARIWAR_A, c.mid, { nominees: [{}, {}], declaredAt: LATER });
+      const later = await determinedClaim(2, { mid: c.mid });
+      const v = await versionsOf(c.mid);
+      await answer(later, one.investigationId, v.get('1:2')!, 'different_person');
+      await answer(later, one.investigationId, v.get('2:2')!, 'different_person');
+      const two = await raise(later, 1);
+      await found(later, two.investigationId); // `2:2` stood beside: of `2:1` this one says nothing
+      expect((await onFile(other.cid, c.mid)).kind).toBe('wait');
+      await earlierEntriesStand(c);
+      await answer(c, two.investigationId, honest, 'different_person');
+      expect((await onFile(other.cid, c.mid)).kind).toBe('claimant');
+    });
   });
 
   it('⭐ the ORDER 6.42 depends on: the agreement ⛔ live AND the claimant ⛔ authorised ⇒ its text ends `agreement_not_live`', async () => {

@@ -65,6 +65,14 @@ async function open(audience: 'console' | 'helpline' | 'trustee', data: NomineeI
   fireEvent.click(screen.getByTestId('nominee-finding-disclosure'));
   await screen.findByText(t.standing.heading);
 }
+/** As `open`, for a leg that opens several panels one after another. */
+async function openOnce(audience: 'console' | 'helpline' | 'trustee', data: NomineeInvestigationResponse) {
+  mocked.getNomineeInvestigation.mockResolvedValue(data);
+  const rendered = renderWithClient(<NomineeFindingPanel pariwarId="p1" claimCaseId={CLAIM} audience={audience} />);
+  fireEvent.click(screen.getByTestId('nominee-finding-disclosure'));
+  await screen.findByText(t.standing.heading);
+  return rendered;
+}
 const type = (id: string, value: string) => fireEvent.change(screen.getByTestId(id), { target: { value } });
 const click = (id: string) => fireEvent.click(screen.getByTestId(id));
 
@@ -148,6 +156,99 @@ describe('the District Admin decides (AC3)', () => {
     type(`nominee-answer-${P2}-note`, 'n');
     click(`nominee-answer-${P2}-submit`);
     await waitFor(() => expect(mocked.postNomineeInvestigationAct.mock.calls[0]![2]).toMatchObject({ act: 'answer', body: { answer: 'same_person', investigation_id: INV, nominee_version_id: P1 } }));
+  });
+});
+
+describe('⭐ Story 6.45 (AC7; DL8) — the words on a REFUSED claim', () => {
+  const asking = (claim_state: string, over: Partial<NomineeInvestigationResponse> = {}) =>
+    view({
+      claim_state, declaration_status: 'person_unconfirmed', investigations: [found('days_over', { can_answer: true })],
+      standing: [standing({ found: true }), standing({ person_id: P2, nominee_version_id: P2, declared_rank: 2, name: readable('Sita Devi'), to_tell_apart: [INV] })], ...over,
+    });
+  const form = `nominee-answer-${P2}`;
+  const answers = async (said: 'same_person' | 'different_person') => {
+    click(`${form}-answer-${said}`);
+    type(`${form}-note`, 'n');
+    click(`${form}-submit`);
+  };
+  const status = () => screen.getByTestId('nominee-finding-status').textContent;
+
+  it('S1 to S5 are the approved words', () => {
+    expect(t.onRefused).toEqual({
+      tellApart: 'Staff must still say whether this is the person found to have taken part. This claim stays refused either way.',
+      differentPersonDone: 'Recorded: a different person. This claim stays refused.',
+      answerIntro: 'Your answer counts on every claim for this death, also a later one.',
+      nobodyPaid: 'This claim is refused, so nobody is paid on it.',
+      claimCommitted: 'The payment for this death was already approved on another claim, so this can no longer be recorded.',
+    });
+  });
+
+  it('S1, S3 above the form, S2 after "a different person" — and then S4, ⛔ "Receives …"', async () => {
+    await open('console', asking('denied'));
+    expect(screen.getByText(t.onRefused.tellApart)).toBeTruthy();
+    expect(screen.queryByText(t.standing.tellApart)).toBeNull();
+    expect(screen.getByTestId(form).textContent).toContain(t.onRefused.answerIntro);
+    mocked.postNomineeInvestigationAct.mockResolvedValue({ ...stepResult, step: 'version_different_person' });
+    mocked.getNomineeInvestigation.mockResolvedValue(asking('denied', { declaration_status: 'effective', standing: [standing({ found: true }), standing({ person_id: P2, declared_rank: 2 })] }));
+    await answers('different_person');
+    await waitFor(() => expect(status()).toBe(t.onRefused.differentPersonDone));
+    expect(await screen.findByText(t.onRefused.nobodyPaid)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Receives (the|half|everything)/);
+  });
+
+  it('"the same person" keeps its words, which are true there', async () => {
+    await open('console', asking('denied'));
+    mocked.postNomineeInvestigationAct.mockResolvedValue({ ...stepResult, step: 'version_same_person' });
+    await answers('same_person');
+    await waitFor(() => expect(status()).toBe(t.answer.done.same_person));
+  });
+
+  it('S5 — a 409 `claim_committed` is about ANOTHER claim there; every other refusal reads as before', async () => {
+    await open('console', asking('denied'));
+    mocked.postNomineeInvestigationAct
+      .mockRejectedValueOnce(new ApiError(409, 'nominee_investigation.claim_committed', 'raw'))
+      .mockRejectedValueOnce(new ApiError(409, 'nominee_investigation.nothing_to_answer', 'raw'));
+    await answers('different_person');
+    await waitFor(() => expect(screen.getByTestId(`${form}-refused`).textContent).toBe(t.onRefused.claimCommitted));
+    click(`${form}-submit`);
+    await waitFor(() => expect(screen.getByTestId(`${form}-refused`).textContent).toBe(t.refusal.nothing_to_answer));
+  });
+
+  it('S4 for whoever would receive a share, for all three readers', async () => {
+    for (const audience of ['console', 'helpline', 'trustee'] as const) {
+      const { unmount } = await openOnce(audience, view({ claim_state: 'denied' }));
+      expect(screen.getAllByText(t.onRefused.nobodyPaid), audience).toHaveLength(2);
+      expect(screen.queryByText(t.standing.declaredShare), audience).toBeNull();
+      unmount();
+    }
+  });
+
+  it('⭐ on a claim that is ⛔ refused every word is the one of before, also of the 409', async () => {
+    await open('console', asking('verifier_review'));
+    expect(screen.getByText(t.standing.tellApart)).toBeTruthy();
+    for (const words of Object.values(t.onRefused)) expect(document.body.textContent).not.toContain(words);
+    mocked.postNomineeInvestigationAct.mockRejectedValueOnce(new ApiError(409, 'nominee_investigation.claim_committed', 'raw')).mockResolvedValueOnce({ ...stepResult, step: 'version_different_person' });
+    await answers('different_person');
+    await waitFor(() => expect(screen.getByTestId(`${form}-refused`).textContent).toBe(t.refusal.claim_committed));
+    mocked.getNomineeInvestigation.mockResolvedValue(asking('verifier_review', { standing: [standing({ found: true }), standing({ person_id: P2, declared_rank: 2 })] }));
+    click(`${form}-submit`);
+    await waitFor(() => expect(status()).toBe(t.answer.done.different_person));
+    expect(await screen.findByText(t.standing.whole)).toBeTruthy();
+  });
+
+  it('⭐ the banner: gone on the District Admin’s page of a refused claim for `nominee_review_period` ALONE', async () => {
+    const wait = (reason: 'nominee_review_period' | 'nominee_person_unconfirmed') => ({ reason, ends_on: null, waits_on: null });
+    for (const [audience, state, reason, shown] of [
+      ['console', 'denied', 'nominee_review_period', false],
+      ['console', 'denied', 'nominee_person_unconfirmed', true],
+      ['helpline', 'denied', 'nominee_review_period', true],
+      ['trustee', 'denied', 'nominee_review_period', true],
+      ['console', 'verifier_review', 'nominee_review_period', true],
+    ] as const) {
+      const { unmount } = await openOnce(audience, view({ claim_state: state, wait: wait(reason) }));
+      expect(screen.queryByTestId('nominee-wait') !== null, `${audience} ${state} ${reason}`).toBe(shown);
+      unmount();
+    }
   });
 });
 

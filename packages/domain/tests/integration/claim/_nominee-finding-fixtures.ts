@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 
 import {
+  adjudicateClaim,
   answerNomineePerson,
   decideNomineeReview,
   getEffectiveNomineeDeclaration,
@@ -30,7 +31,7 @@ import {
 import * as schema from '../../../src/schema/index.js';
 import { listNomineeDeclarationVersions } from '../../../src/nominee/declaration-history.js';
 import { getTx } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, driveClaimTo, enterAppScope, seedNomineeDeclaration, seedNomineeDetermination, seedRoleGrant } from '../_helpers.js';
+import { PARIWAR_A, driveClaimTo, enterAppScope, seedClaimContact, seedNomineeDeclaration, seedNomineeDetermination, seedRoleGrant } from '../_helpers.js';
 
 export const PID = PARIWAR_A as PariwarId;
 export type Client = pg.PoolClient;
@@ -182,6 +183,43 @@ export async function foundAndOver(on: On, rank: 1 | 2 = 1) {
   const f = await found(on, r.investigationId);
   await toldDaysAgo(on, r.investigationId, r.rootVersionId, 16);
   return { investigationId: r.investigationId, root: r.rootVersionId, findingId: f.findingId!, moved: f.movedBackClaimIds };
+}
+
+/**
+ * Two nominees declared, then declared AGAIN; the LATER first entry (`1:2`) is found; a redetermination then leaves the EARLIER entries standing, so
+ * ⛔ human has said whether `one` (`1:1`) or `two` (`2:1`) is the person found.
+ */
+export async function unconfirmedClaim() {
+  const c = await determinedClaim(2, { determine: false });
+  await seedNomineeDeclaration(getTx().tx, PID, c.mid, { nominees: [{}, {}], declaredAt: LATER });
+  await seedNomineeDetermination(c.client, PID, c.cid);
+  const r = await raise(c);
+  const f = await found(c, r.investigationId);
+  await earlierEntriesStand(c);
+  const v = await versionsOf(c.mid);
+  return { ...c, inv: r.investigationId, findingId: f.findingId!, found: v.get('1:2')!, one: v.get('1:1')!, two: v.get('2:1')! };
+}
+
+/** Determine the claim again: every FIRST version stands, everything declared later is discarded. */
+export async function earlierEntriesStand(on: { readonly client: Client; readonly cid: ClaimId; readonly mid: string }): Promise<void> {
+  await seedNomineeDetermination(on.client, PID, on.cid, {
+    certificateDate: DIED,
+    marks: [...(await versionsOf(on.mid))].map(([k, id]) => ({ versionId: id, mark: k.endsWith(':1') ? ('stands' as const) : ('discarded' as const) })),
+  });
+}
+
+/** The REAL District Admin's refusal: a finding holds up approvals, ⛔ this. */
+export const refuse = (on: On) =>
+  adjudicateClaim(on.client, {
+    claimCaseId: on.cid, pariwarId: on.pid ?? PID, outcome: 'denied', reasonCode: 'concealment_flag_uphold' as never, rationaleCiphertext: 'enc:v1:why',
+    actorId: 'd6d6d6d6-0000-4000-8000-00000000c104', actorDisplay: 'District Admin', actor: 'operator',
+  });
+
+/** The claim's contact record, its claimant the nominee entry `versionId`. */
+export async function claimantIs(on: On, versionId: string): Promise<void> {
+  await seedClaimContact(on.client, on.pid ?? PID, on.cid);
+  const done = await on.client.query('UPDATE claim_contacts SET claimant_nominee_version_id = $2 WHERE claim_case_id = $1', [on.cid, versionId]);
+  if (done.rowCount !== 1) throw new Error('no contact record');
 }
 
 export const stepsOf = async (client: Client, mid: string) =>

@@ -270,7 +270,7 @@ A file the system cannot prove is no longer skipped for ever. Staff add a list o
 - **The matcher** treats a transcribed upload as one whose rows are saved: never fetched, matched, and marked read once every verdict is written, with no deposits too. Until then it holds the drive.
 - **The days covered.** A statement read from a list counts as the one from after the close only if it reaches the drive's LAST day ([`2026-12-27-691`](../../.decision-log.md#decision-2026-12-27-691), DL7).
   A statement whose days hold none of the drive's never counts, and the drive is told so in its own words ([`2026-12-28-694`](../../.decision-log.md#decision-2026-12-28-694)). Before a list from a late file that ends before the last day is accepted, the person is asked whether the statement prints a later day.
-  Its lines match all the same. The first day is shown to the trustee and blocks nothing. ⚠ A statement the system reads by itself has no such test yet (row `7-18`).
+  Its lines match all the same. The first day is shown to the trustee and blocks nothing. A statement the system reads by itself is held to the days it shows too (Story 7.18, landed 2026-12-31; see its addendum below).
 - **Requests are answered one by one:** by their own file's list, by a reviewer, or by a later statement as before, but ⛔ never one of the family's other account (Story 7.18, `2026-12-31-745`, seventh dated line); ⛔ a list with no deposits answers no other file's request.
 
 ### Addendum (Story 7.16, 2026-12-30) — a statement that a reviewer withdraws

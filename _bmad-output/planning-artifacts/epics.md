@@ -5412,6 +5412,8 @@ So that a family whose file the system cannot prove is not left with a drive tha
 
 > Added 2026-12-26 by Decision `2026-12-26-660` (row 7-18). Required before the first real drive (Row 81 (g)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-18-a-late-statement-for-each-family-account.md` (created and validated 2026-12-31; its build decisions are answered by `2026-12-31-745`; the family's words are ruled by the Panel, `2026-12-31-746` and `-747`).
 
+> ⭐ *Dated note, 2026-12-31:* **LANDED** (PR #457). Also built from the Panel's `-746`, `-747` and `-758` and the code review (`-745`, sixth and seventh dated lines): the family is asked in the app and by phone, also where every payment is confirmed and no statement reaches the last day; a file waiting for staff is answered only by the same account.
+
 As a member who paid into one of a family's two accounts,
 I want a drive to be marked Verified only after both accounts' statements have been checked,
 So that my payment is not taken for missing because only the other account was looked at.

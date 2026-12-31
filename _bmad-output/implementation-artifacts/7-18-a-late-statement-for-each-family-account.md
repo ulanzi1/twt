@@ -4,7 +4,7 @@ baseline_commit: 4de35a6e2
 
 # Story 7.18: A late statement for each of the family's accounts `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.18 at 4de35a6e2 (= origin/main, fetched), worktree .claude/worktrees/7-18-late-statement-each-account,
@@ -315,7 +315,7 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 - [x] **Task 7 - AC9's journey and mutations.** Record each mutation you ran and what went red. Only those may be called "proven red".
 - [x] **Task 8 - Walk the staff pages** in Chromium and WebKit, by yourself: add a file under each account, the same file under both, a wrong pick withdrawn, a drive with everybody confirmed, the case page.
 - [x] **Task 9 - Records (AC10)**, `deferred-work.md` (`7.19-D4` stays, with a note that DL7 asks for few days), the ledger.
-- [ ] **Task 10 - Full checks** once, after the code review: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on a fresh database.
+- [x] **Task 10 - Full checks** once, after the code review: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on a fresh database. ⭐ Answered by GitHub CI on the exact tip (PR run `52965615244` 53/53; `main` run `52968535960` 53/53 on attempt 1), the gate under ADR-0047. A server `ci:local` started earlier was stopped before it finished, because the code changed; nothing waited on it. The first PR run (`52962995595`) failed `friction-budget` alone: no declaration for the app change.
 
 ### Review Findings
 
@@ -633,3 +633,4 @@ The branch's 44 commits were rebuilt on main `53cbfb652` (which had gained Stori
 | 2026-12-31 | 2.1 | AC1 widened by two forms of printing the days (BigDev, `2026-12-31-745`, fifth dated line). Status stays review |
 | 2026-12-31 | 2.2 | Code review (bmad-code-review): 4 decisions (3 answered, 1 open), 18 patches applied, 1 waiting for the Panel, 1 deferred, 12 dismissed. Status review -> in-progress |
 | 2026-12-31 | 2.3 | The open choice answered (A, `-745` seventh dated line) and the Panel ruled the all-confirmed case (`-758`, A); both built and read by the reviewer. Rebased onto main for the pull request. Status in-progress -> review |
+| 2026-12-31 | 2.4 | **LANDED** on `main`: PR #457, `53cbfb652..1b1458174`, 46 commits, `scripts/land.sh 457`; PR run `52965615244` 53/53; `main` run `52968535960` 53/53 on attempt 1. Story and row `done`. ⛔ Not done: the app changes made after the code review were not walked on an emulator again |

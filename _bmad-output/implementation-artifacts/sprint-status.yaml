@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31bo (STORY 7.18 - DONE. PR #457 LANDED on main by fast-forward, 53cbfb652..1b1458174, 46 commits, scripts/land.sh 457; PR run 52965615244 53/53; main's run 52968535960 53/53 on attempt 1. Row review -> done. A drive is checked against both of the family's accounts for every day before anyone is listed as not paid; the family is asked and staff phone. Migration 0275, no flag. Row 81 (g) met. Records only.)
 # last_updated: 2026-12-31bn (STORY 7.18 - the Panel ruled the all-confirmed case A (`-758`), built; every review item closed; rebased onto main 53cbfb652 for the pull request; row in-progress -> review.)
 # last_updated: 2026-12-31bm (RELABELLED from at, which main holds) (STORY 7.18 - the Panel routing note 'may we ask a family for a statement when every payment is confirmed' is SENT (BigDev), not ruled; frozen. Row stays in-progress. Records only.)
 # last_updated: 2026-12-31as (al to ap are on other branches) (STORY 7.18 - CODE REVIEW done via bmad-code-review: row review -> in-progress. 18 patches applied (f67ad8c5b), 1 waits for the Panel, 1 choice open for BigDev, 1 deferred, 12 dismissed. `2026-12-31-745`, sixth dated line. Panel note written, not sent. Task 10 next. Not pushed.)
@@ -23992,7 +23993,8 @@ development_status:
   # 2026-12-31 (ledger `2026-12-31as`): code review done, 18 patches applied; review -> in-progress: one patch waits for the Panel (a note is written, not sent) and one choice is BigDev's.
   # 2026-12-31 (ledger `2026-12-31bm`): the Panel note on the all-confirmed case is SENT (BigDev), not ruled. It holds one patch only.
   # 2026-12-31 (ledger `2026-12-31bn`): the Panel ruled A (`-758`), built; every review item is closed. Rebased onto main 53cbfb652 for the pull request. in-progress -> review; done when landed.
-  7-18-a-late-statement-for-each-family-account: review
+  # 2026-12-31 (ledger `2026-12-31bo`): LANDED, PR #457; `main` = `1b1458174`; review -> done.
+  7-18-a-late-statement-for-each-family-account: done
   # 2026-12-26: minted by `2026-12-26-663`. Real files: none of six banks reads correctly today. Any bank, Excel / CSV / text / readable PDF, proved by the running
   # balance; password kept on the server until the checking is done; ready-made libraries. The Panel note on the five-bank list is written, not sent.
   # Required before the first real drive (Row 81 (h)).

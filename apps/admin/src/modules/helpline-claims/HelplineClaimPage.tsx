@@ -38,6 +38,7 @@ import { MemberLookupForm } from '../member-status/MemberLookupForm.js';
 import { MemberSearchResults } from '../member-status/MemberSearchResults.js';
 import { BankDetailsCard } from './BankDetailsCard.js';
 import { HelplineCertificateReplacement } from './HelplineCertificateReplacement.js';
+import { HelplineAnswer } from './HelplineAnswer.js';
 import { HelplineAppeal } from './HelplineAppeal.js';
 import { HelplineFraudFlag } from './HelplineFraudFlag.js';
 import { HelplineNomineeFinding } from '../nominee-finding/HelplineNomineeFinding.js';
@@ -517,6 +518,15 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
       <HelplineCertificateReplacement
         pariwarId={pariwarId}
         memberId={selected?.memberId ?? null}
+        identityConfirmed={identityConfirmed}
+      />
+      {/* ⭐ Story 6.46 — approved, a won review, a closed request: the short line for any caller, the answer after the claimant's code. A fresh mount per member.
+          ⛔ `NAME_FALLBACK`: with no name on record the operator is told so (DL7). */}
+      <HelplineAnswer
+        key={`answer-${selected?.memberId ?? 'none'}`}
+        pariwarId={pariwarId}
+        memberId={selected?.memberId ?? null}
+        memberName={selected?.name?.trim() || null}
         identityConfirmed={identityConfirmed}
       />
       {/* ⭐ Story 6.24a (RF14 (b)) — the operator files an APPEAL for the family; a refusal on suspicion of a post-death

@@ -324,5 +324,12 @@
   "appeal.add_failed": "This did not go through. Please try again, or call us.",
   "appeal.paper_not_readable": "We could not open this file. Please send a photo or a PDF.",
   "appeal.paper_too_large": "This file is too large. Please send a smaller one.",
-  "appeal.add_full": "We cannot take more here. If there is more to tell us, please call us."
+  "appeal.add_full": "We cannot take more here. If there is more to tell us, please call us.",
+  "$comment.answer_helpline": "Story 6.46. What the helpline tells a family whose request was approved, won on review or closed. status_line.approved and status_line.collection_open are steps 3 and 4 of the Panel's five-step line (`2026-12-16-596` Q2 C, Trustee-ratified); row 6-44 shows the same two in the app: one text, one key. answer_helpline.short_line and answer_helpline.closed_paid_elsewhere are `2026-12-30-728` Q2 A; answer_helpline.closed_other_goes_ahead and answer_helpline.closed_can_file_again are `2026-12-31-767` Q3 A. short_line is read to every caller; the others only after a code to the person who made the request, and each only while it is true (`helpline-answer.ts`). All six are the Trustee Panel's, byte for byte, in BOTH languages (a test reads them out of the decisions); other words go back to the Panel first.",
+  "answer_helpline.short_line": "There is an answer. We can tell it only to the person who made the request.",
+  "status_line.approved": "We have approved your family's request. The next step is to open its collection. We cannot say when that will be. Your point of contact can tell you more.",
+  "status_line.collection_open": "The collection for your family is open. Members are being asked to contribute.",
+  "answer_helpline.closed_paid_elsewhere": "This request for support was closed, because support for {member}'s family is being given on another request.",
+  "answer_helpline.closed_other_goes_ahead": "This request for support was closed, because another request for {member}'s family is going ahead.",
+  "answer_helpline.closed_can_file_again": "This request for support was closed. You can now file a request again."
 }

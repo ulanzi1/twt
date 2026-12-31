@@ -3317,6 +3317,28 @@ export function useRefusalReasonCode(pariwarId: string, memberId: string, claimC
   };
 }
 
+export const helplineAnswersKey = (pariwarId: string, memberId: string) => ['helpline-answers', pariwarId, memberId] as const;
+
+/** Story 6.46 — the member's requests with an answer that is ⛔ a refusal. Audited ⇒ ⛔ not a window-focus refetch. */
+export function useHelplineAnswers(pariwarId: string, memberId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: helplineAnswersKey(pariwarId, memberId ?? ''),
+    queryFn: () => api.getHelplineAnswers(pariwarId, memberId as string),
+    enabled: Boolean(memberId) && enabled,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** The answer, after the claimant's code. `stale` — there is nothing to tell any more: read the member's list again. */
+export function useRequestAnswerCode(pariwarId: string, memberId: string, claimCaseId: string) {
+  const qc = useQueryClient();
+  return {
+    send: useHelplineCodeCall((locale: Parameters<typeof api.sendRequestAnswerCode>[2]) => api.sendRequestAnswerCode(pariwarId, claimCaseId, locale)),
+    verify: useHelplineCodeCall((code: string) => api.verifyRequestAnswerCode(pariwarId, claimCaseId, code)),
+    stale: () => void qc.invalidateQueries({ queryKey: helplineAnswersKey(pariwarId, memberId) }),
+  };
+}
+
 /** The check before a family files, and the nominee's code. */
 export function usePrefileCheck(pariwarId: string, memberId: string) {
   return {

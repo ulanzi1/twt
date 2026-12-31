@@ -18,6 +18,7 @@ import {
   ClaimDocumentUploadResponse,
   HelplineClaimIntakeRequest,
   HelplineClaimIntakeResponse,
+  HelplineAnswersResponse,
   HelplineCodeSendResponse,
   HelplineOperatorEventRequest,
   HelplineOperatorEventResponse,
@@ -36,6 +37,9 @@ import {
   RefusalReasonCodeRequest,
   RefusalReasonVerifyRequest,
   RefusalReasonVerifyResponse,
+  RequestAnswerCodeRequest,
+  RequestAnswerVerifyRequest,
+  RequestAnswerVerifyResponse,
   RevokeDpdpaConsentRequest,
   RevokeDpdpaConsentResponse,
 } from '@twt/contracts';
@@ -50,6 +54,7 @@ import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
 import { createHelplineCallerCodeHandlers } from './claims.helpline-caller-code.handlers.js';
+import { createHelplineAnswerHandlers } from './claims.helpline-answer.handlers.js';
 import { createHelplineClaimsHandlers } from './claims.helpline.handlers.js';
 import { createClaimDocumentHandlers } from './claims.documents.handlers.js';
 import { createNomineeBankHandlers } from './claims.nominee-bank.handlers.js';
@@ -99,6 +104,7 @@ export function registerHelplineClaimsRoutes(app: FastifyInstance, deps: AppDeps
   const bank = createNomineeBankHandlers(deps);
   const consent = createDpdpaConsentHandlers(deps);
   const callerCode = createHelplineCallerCodeHandlers(deps);
+  const answers = createHelplineAnswerHandlers(deps);
   const r = app.withTypeProvider<ZodTypeProvider>();
   const adminSession = requireAdminSession(deps);
   const scope = scopeResolutionHook(deps);
@@ -291,5 +297,32 @@ export function registerHelplineClaimsRoutes(app: FastifyInstance, deps: AppDeps
       preHandler: [adminSession, scope, canFileClaim, verifyThrottle],
     },
     callerCode.verifyPrefileCode,
+  );
+
+  // ── Story 6.46 (`2026-12-30-728` item 2; `2026-12-31-767`) — an answer that is ⛔ a refusal: approved, a won review, a closed request ──────────────────
+  // The same rights, code and limits. The limits count by claim id over BOTH purposes of a claim; an answered request is never a refused one.
+  r.get(
+    '/api/v1/p/:pariwarId/admin/members/:memberId/request-answers',
+    {
+      schema: { params: HelplineCallerCodeMemberParam, response: { 200: HelplineAnswersResponse }, tags: [HELPLINE_CLAIM_TAG] },
+      preHandler: [adminSession, scope, canFileClaim],
+    },
+    answers.listAnswers,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/request-answer/code',
+    {
+      schema: { params: HelplineCallerCodeClaimParam, body: RequestAnswerCodeRequest, response: { 200: HelplineCodeSendResponse }, tags: [HELPLINE_CLAIM_TAG] },
+      preHandler: [adminSession, scope, canFileClaim, sendThrottle],
+    },
+    answers.sendAnswerCode,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/request-answer/verify',
+    {
+      schema: { params: HelplineCallerCodeClaimParam, body: RequestAnswerVerifyRequest, response: { 200: RequestAnswerVerifyResponse }, tags: [HELPLINE_CLAIM_TAG] },
+      preHandler: [adminSession, scope, canFileClaim, verifyThrottle],
+    },
+    answers.verifyAnswerCode,
   );
 }

@@ -1,6 +1,7 @@
 // The helpline's code — one `send` and one `verify` for every purpose (Story 6.41, Task 3.4; `2026-12-28-698` items 1 and 3; `2026-12-30-726` items 2 to 5, 12 to 15).
 //
-// ⭐ ITS OWN CODE, useless anywhere else (DL3): the `step_up` pool under a made-up key — `helpline-reason:<claim>`, `helpline-prefile:<member>` or (Story 6.43) `helpline-words:<claim>` — so it can
+// ⭐ ITS OWN CODE, useless anywhere else (DL3): the `step_up` pool under a made-up key — `helpline-reason:<claim>`, `helpline-prefile:<member>`,
+// `helpline-words:<claim>` (Story 6.43) or `helpline-answer:<claim>` (Story 6.46) — so it can
 // never equal the app's `handover:<member>` or a real mobile's index; its `action_context` names WHO it was minted for. Verifying works out `who` AGAIN and accepts
 // only a match, so a finding, a correction or a new claimant kills a code already sent. ⛔ Never `claim_handover`, ⛔ no step-up is recorded: a code told
 // to an operator must ⛔ open bank details in the app.
@@ -35,7 +36,7 @@ export interface HelplineCodePurpose {
   readonly pariwarId: ids.PariwarId;
   readonly deceasedMemberId: ids.MemberId;
   readonly poolKey: string;
-  readonly context: 'helpline_reason' | 'helpline_prefile' | 'helpline_words';
+  readonly context: 'helpline_reason' | 'helpline_prefile' | 'helpline_words' | 'helpline_answer';
   /** `null` — nobody can be sent a code. Asked twice on a send and once on a verify. */
   readonly resolve: (scopeTx: ScopeTx) => Promise<CodeTarget | null>;
 }
@@ -62,6 +63,14 @@ export function refusalReasonPurpose(pariwarId: ids.PariwarId, claimCaseId: ids.
  */
 export function appealWordsPurpose(pariwarId: ids.PariwarId, claimCaseId: ids.ClaimId, deceasedMemberId: ids.MemberId): HelplineCodePurpose {
   return { ...refusalReasonPurpose(pariwarId, claimCaseId, deceasedMemberId), poolKey: `helpline-words:${claimCaseId.toLowerCase()}`, context: 'helpline_words' };
+}
+
+/**
+ * ⭐ Story 6.46 (DL4; Trustee-ratified `2026-12-30-728` item 2, `2026-12-31-767` item 1) — an answer that is ⛔ a refusal: the SAME person, or nobody, as after a
+ * refusal, by its own key and context, so a code for one of them opens ⛔ the others.
+ */
+export function answerPurpose(pariwarId: ids.PariwarId, claimCaseId: ids.ClaimId, deceasedMemberId: ids.MemberId): HelplineCodePurpose {
+  return { ...refusalReasonPurpose(pariwarId, claimCaseId, deceasedMemberId), poolKey: `helpline-answer:${claimCaseId.toLowerCase()}`, context: 'helpline_answer' };
 }
 
 /** Before filing: the nominee the app's own code would go to. */

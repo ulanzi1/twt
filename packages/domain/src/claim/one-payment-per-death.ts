@@ -515,6 +515,32 @@ export async function readClosedHolderRefusedBulk(db: Db, pariwarId: PariwarId, 
 }
 
 /**
+ * ⭐ Story 6.46 — is the claim that closed THIS one still going ahead: neither refused nor closed? The other side of {@link readClosedHolderRefusedBulk}, by the
+ * same `held_by_claim_case_id` join. ⛔ Its complement: with the holder refused and a third claim of the death open, both answer "no".
+ */
+export async function isClosedHolderGoingAhead(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<boolean> {
+  const result = await db.execute<{ ahead: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1
+        FROM claims op_c
+        JOIN events_log op_e
+          ON op_e.pariwar_id = op_c.pariwar_id
+         AND op_e.stream_id = op_c.claim_case_id
+         AND op_e.event_type = 'claim.closed'
+         AND COALESCE(op_e.payload ->> 'trigger', '') NOT IN (${sql.join(OP10_EXCLUDED_CLOSE_TRIGGERS.map((t) => sql`${t}`), sql`, `)})
+        JOIN claims op_h
+          ON op_h.pariwar_id = op_e.pariwar_id
+         AND op_h.claim_case_id = (op_e.payload ->> 'held_by_claim_case_id')::uuid
+       WHERE op_c.pariwar_id = ${pariwarId}
+         AND op_c.claim_case_id = ${claimCaseId}
+         AND op_c.current_state = 'closed'
+         AND op_h.current_state NOT IN ('denied', 'closed')
+    ) AS ahead
+  `);
+  return result.rows?.[0]?.ahead === true;
+}
+
+/**
  * ⭐ Story 6.22 (DL10 (iii) / (v)) — of MANY claims, the `closed` ones whose member was FOUND ALIVE, so the staff label reads
  * *"Closed — the member was found alive"* (the label WINS over OP10's "… later refused; the family may file again"):
  *   · (iii) the claim's OWN investigation carries a found step (`claim_fraud_investigation_steps` — the STEP table, ⛔ the

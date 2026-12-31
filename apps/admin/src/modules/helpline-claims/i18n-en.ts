@@ -238,6 +238,15 @@ const EN: Record<string, string> = {
   'helpline.prefile.tooMany': 'Too many checks for this member. Wait 15 minutes, then try again.',
   'helpline.code.changed': 'This request has changed.',
   'helpline.code.sentAgain': 'A new code was sent. Only the new one works.',
+  // Story 6.46 (`2026-12-31-765`, S1 to S8) — an answer that is ⛔ a refusal. What is READ to a family is the shared `claim` namespace's.
+  'helpline.answer.heading': 'Answer on a request for support',
+  'helpline.answer.needMember': 'Select the member and confirm the read-back to see whether there is an answer.',
+  'helpline.answer.loading': 'Looking for an answer…',
+  'helpline.answer.error': 'The answers could not be loaded just now.',
+  'helpline.answer.none': 'There is nothing to read out here for this member. Refused requests are in the next card.',
+  'helpline.answer.filed': 'Request filed {date}',
+  'helpline.answer.toTell': 'To tell the answer, send a code to the person who made the request.',
+  'helpline.answer.noName': "The request was closed. The line to read out needs the member's name, and no name is on record.",
   // ⭐ Story 6.22 (DL5, DL10 (ii)) — the helpline FLAGS a claim that may be about a member who is alive.
   'helpline.fraud.heading': 'Someone says this member is alive',
   'helpline.fraud.intro':

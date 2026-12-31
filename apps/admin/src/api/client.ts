@@ -400,6 +400,7 @@ import {
   type NomineeCorrectionRaiseRequest,
   type NomineeDeterminationRequest,
   DeathCertificateHelplineClaimsResponse,
+  HelplineAnswersResponse,
   HelplineAppealClaimsResponse,
   HelplineCodeSendResponse,
   type HelplineCodeLocale,
@@ -407,6 +408,7 @@ import {
   PrefileCheckResponse,
   PrefileVerifyResponse,
   RefusalReasonVerifyResponse,
+  RequestAnswerVerifyResponse,
   DeathCertificateHistoryResponse,
   DeathCertificateReviewWriteResponse,
   type FraudFindingRequest,
@@ -2605,6 +2607,16 @@ export function sendRefusalReasonCode(pariwarId: string, claimCaseId: string, lo
 }
 export function verifyRefusalReasonCode(pariwarId: string, claimCaseId: string, code: string) {
   return apiFetch(`${claimBase(pariwarId, claimCaseId)}/refusal-reason/verify`, RefusalReasonVerifyResponse, postJson({ code }));
+}
+/** Story 6.46 — the member's requests with an answer that is ⛔ a refusal: ids and dates, ⛔ which answer. */
+export function getHelplineAnswers(pariwarId: string, memberId: string) {
+  return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/members/${encodeURIComponent(memberId)}/request-answers`, HelplineAnswersResponse);
+}
+export function sendRequestAnswerCode(pariwarId: string, claimCaseId: string, locale: HelplineCodeLocale) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/request-answer/code`, HelplineCodeSendResponse, postJson({ locale }));
+}
+export function verifyRequestAnswerCode(pariwarId: string, claimCaseId: string, code: string) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/request-answer/verify`, RequestAnswerVerifyResponse, postJson({ code }));
 }
 /** What the records show for a death on `dateOfDeath`: whether something needs checking, ⛔ what. */
 export function checkBeforeFiling(pariwarId: string, memberId: string, dateOfDeath: string) {

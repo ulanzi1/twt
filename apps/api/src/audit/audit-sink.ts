@@ -402,6 +402,8 @@ export type AuthAuditEventType =
   | 'helpline_claim.caller_code_accepted'
   | 'helpline_claim.caller_code_refused'
   | 'helpline_claim.prefile_records_checked'
+  //   answers_read (Story 6.46, DL8) — the member's answers that are ⛔ a refusal were listed: `member:<lower-case uuid>`, context a COUNT, ⛔ which answers.
+  | 'helpline_claim.answers_read'
   // ── The correction-return CHASE (Story 6.19b, AC9b) ────────────────────────────────────────────────────
   // Every line carries `resourceLocator: 'claim:<lower-case uuid>'` (anything else is silently replaced). Context is
   // NON-PII: ids, dates, the person's ROLE KEY (`nominee:<version root>` / `claimant`), sizes and content types —

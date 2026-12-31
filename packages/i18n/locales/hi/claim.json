@@ -324,5 +324,12 @@
   "appeal.add_failed": "यह नहीं भेजा जा सका। कृपया फिर से कोशिश करें, या हमें कॉल करें।",
   "appeal.paper_not_readable": "हम यह फ़ाइल नहीं खोल सके। कृपया फ़ोटो या PDF भेजें।",
   "appeal.paper_too_large": "यह फ़ाइल बहुत बड़ी है। कृपया छोटी फ़ाइल भेजें।",
-  "appeal.add_full": "यहाँ इससे अधिक नहीं भेजा जा सकता। यदि कुछ और बताना हो, तो कृपया हमें कॉल करें।"
+  "appeal.add_full": "यहाँ इससे अधिक नहीं भेजा जा सकता। यदि कुछ और बताना हो, तो कृपया हमें कॉल करें।",
+  "$comment.answer_helpline": "Story 6.46. What the helpline tells a family whose request was approved, won on review or closed. status_line.approved and status_line.collection_open are steps 3 and 4 of the Panel's five-step line (`2026-12-16-596` Q2 C, Trustee-ratified); row 6-44 shows the same two in the app: one text, one key. answer_helpline.short_line and answer_helpline.closed_paid_elsewhere are `2026-12-30-728` Q2 A; answer_helpline.closed_other_goes_ahead and answer_helpline.closed_can_file_again are `2026-12-31-767` Q3 A. short_line is read to every caller; the others only after a code to the person who made the request, and each only while it is true (`helpline-answer.ts`). All six are the Trustee Panel's, byte for byte, in BOTH languages (a test reads them out of the decisions); other words go back to the Panel first.",
+  "answer_helpline.short_line": "उत्तर आ गया है। इसे हम केवल उसी व्यक्ति को बता सकते हैं जिसने यह अनुरोध किया है।",
+  "status_line.approved": "हमने आपके परिवार का अनुरोध स्वीकार कर लिया है। अगला चरण इसका सहयोग संग्रह शुरू करना है। यह कब होगा, हम अभी नहीं बता सकते। अधिक जानकारी के लिए आपके संपर्क व्यक्ति से बात करें।",
+  "status_line.collection_open": "आपके परिवार के लिए सहयोग संग्रह शुरू हो चुका है। सदस्यों से योगदान देने का अनुरोध किया जा रहा है।",
+  "answer_helpline.closed_paid_elsewhere": "सहायता का यह अनुरोध बंद कर दिया गया है, क्योंकि {member} के परिवार को सहायता एक दूसरे अनुरोध पर दी जा रही है।",
+  "answer_helpline.closed_other_goes_ahead": "सहायता का यह अनुरोध बंद कर दिया गया है, क्योंकि {member} के परिवार का एक दूसरा अनुरोध आगे बढ़ रहा है।",
+  "answer_helpline.closed_can_file_again": "सहायता का यह अनुरोध बंद कर दिया गया था। अब आप फिर से अनुरोध दर्ज कर सकते हैं।"
 }

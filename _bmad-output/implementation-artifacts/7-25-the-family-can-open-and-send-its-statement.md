@@ -10,11 +10,12 @@ Status: ready-for-dev
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.25 at 2cdcda6a5 (= origin/main, fetched), worktree .claude/worktrees/7-25-family-opens-statement,
 branch story/7-25-the-family-can-open-and-send-its-statement (no upstream set: push the first time with an explicit refspec). `pnpm install` was NOT run there.
 v1.1 (2026-12-31) - NO CODE for sending a statement (BigDev; `2026-12-31-760`, committed alone). DL3 and DL4 fell away, and with them the code panel, its hook and six texts. One route of the server changes.
-OPEN: DL1, DL2, DL5, DL6, DL7 (BigDev). PQ1 and PQ2, the family's words (the Panel; the note is WRITTEN, not sent; BigDev reads the Hindi first).
+v1.2 (2026-12-31) - DL1, DL2, DL5, DL6, DL7 ANSWERED, all A (BigDev; `2026-12-31-761`). BigDev has read the Hindi ("Hindi is fine").
+OPEN: PQ1 and PQ2, the family's words (the Panel; the note is READY TO SEND, not sent).
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
-  decision id: next free -761 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
-  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31bu (all before it are taken)
+  decision id: next free -762 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
+  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31bv (all before it are taken)
 
 ORDER: 7.18 has landed (PR #457), so the wait set by `-745` is over.
   Open branches that touch the same files: 5.15 (`(tabs)/index.tsx`, `app/_layout.tsx`, `top-bar-titles-render.test.ts`), 2.8 (`(tabs)/index.tsx`, `memorial.json`). Small merges, no order needed.
@@ -61,9 +62,9 @@ whose password took ten minutes to find works too. Nothing on the page tells the
 - **`2026-12-31-760`** (BigDev, *"B"*): no code for sending a statement. Claim filing, its papers, bank details and the memorial keep it.
 - **`2026-12-27-685`:** both gaps in one story; every new sentence for a family is the Panel's. Its asking for the code is narrowed by `-760`.
 
-## Decisions - PROPOSED, not answered (BigDev)
+## Decisions - ANSWERED, all A (`2026-12-31-761`)
 
-| # | Question | A (recommended) | B |
+| # | Question | A (⭐ CHOSEN) | B |
 |---|---|---|---|
 | **DL1** | How does Home know? | **The console's own read, asked without the accounts** (F4). *Cost:* one more small request each time Home comes to the front, for every member; if the server has a fault, the button is missing until the next time. | A route of its own that says yes or no. *Cost:* route, contract and tests for the same answer. |
 | **DL2** | Where on Home? | **High: right below the "My Pool" card and its two links.** *Cost:* above the Trust's other requests, on that one account. | Beside "A few words about them", far down. *Cost:* a family may not find it. |
@@ -73,8 +74,7 @@ whose password took ten minutes to find works too. Nothing on the page tells the
 | **DL7** | Two older gaps that real families would meet | **Both closed here:** the phone's copy of the file is deleted once it was sent or refused; an upload that hangs ends after two minutes (`UPLOAD_TIMEOUT_MS`). *Cost:* a file given up after two minutes may have arrived; sending it again does no harm. | Left in `deferred-work.md`. *Cost:* bank statements stay in the app's cache; the wheel can turn for ever. |
 
 **The Panel gate (template section 0), applied.** Where the button stands, whether a code is needed and what comes off are the author's. What the family READS is the Panel's:
-`trustee-panel-routing-note-2026-12-31-7-25-the-way-to-the-statement-page.md`. **PQ1:** the words on Home (one calm line; the same with a line while a statement is needed; others). **PQ2:** the four texts below. The note tells the Panel of `-760`, DL5 and DL6: if BigDev
-answers B to DL5 or DL6, correct the note before it goes out.
+`trustee-panel-routing-note-2026-12-31-7-25-the-way-to-the-statement-page.md`. **PQ1:** the words on Home (one calm line; the same with a line while a statement is needed; others). **PQ2:** the four texts below. The note tells the Panel of `-760`, DL5 and DL6.
 
 ### Words (PROPOSED; ⛔ not in force before the Panel answers)
 
@@ -139,23 +139,23 @@ A re-read that FAILS keeps the last answer: a missing button is the worse mistak
 
 A 401 stays with waiting: on a poor connection the app sends no token, and the next try works (read: `refreshAccessToken`).
 
-**AC7 — the three boxes** (if DL5 and DL6 are A). The list of helpers with its heading, the "being prepared" box and the "looking after" box are gone from the page, and their unused texts from both languages. The staff's review list is untouched.
+**AC7 — the three boxes** (DL5, DL6). The list of helpers with its heading, the "being prepared" box and the "looking after" box are gone from the page, and their unused texts from both languages. The staff's review list is untouched.
 
 **AC8 — it can be read and used by everyone.**
 The waiting line is an announced status, ⛔ a `progressbar` without a value. Texts 1 and 2 are said aloud when they appear. At letter size 2.0, in Hindi, no word or vowel sign is cut, on Home too, and the keyboard covers neither the password field nor its button.
 
 **AC9 — nothing is left behind.**
-The file's bytes and the password are forgotten after a final answer, and when the page closes. If DL7 is A: the picker's copy is deleted after a final answer, and kept while a password is awaited.
+The file's bytes and the password are forgotten after a final answer, and when the page closes. The picker's copy is deleted after a final answer, and kept while a password is awaited.
 
 **AC10 — the helpline's page tells the truth.** `helpline-bank-statement-files.md`: the ⚠ about row `7-25` goes; where the button is; that the phone must be signed in with the MEMBER's account; that no code is needed, and nobody from the Trust asks for one there; what to say.
 
 ## Tasks / Subtasks
 
-⛔ **Tests run on the server (`twt-test`), never on the Mac.** The answers to the open DLs come before Task 2. The Panel's answer comes before Task 7 is closed and before landing; everything else may be built with the proposed words.
+⛔ **Tests run on the server (`twt-test`), never on the Mac.** The Panel's answer comes before Task 7 is closed and before landing; everything else may be built with the proposed words.
 
 - [ ] **Task 0 — before any code**
   - [ ] 0.1 Fetch, rebase if `main` moved; `pnpm install` in this worktree; re-take the numbers in the header.
-  - [ ] 0.2 Record the answers to the open DLs (one decision entry, committed alone), and the Panel's ruling when it comes (its own entry, alone).
+  - [ ] 0.2 The Panel's ruling, when it comes: its own decision entry, committed alone.
 - [ ] **Task 1 — the server** (AC4)
   - [ ] 1.1 `modules/reconciliation/routes.ts`: take `requireMemberStepUp` off the member route, with its constant and import; add the limit (copy `memberWrite` from `modules/memorial/routes.ts`: `perMemberKey`, `hook: 'preHandler'`). ⛔ The staff route keeps its own step-up.
   - [ ] 1.2 Comments that say the upload needs the code: `reconciliation/routes.ts` and `handlers.ts`, `nominee-console/routes.ts` and `handlers.ts`, `self-verify/routes.ts`, `member-auth.handlers.ts` (`stepUpRequest`), `packages/domain`: `nominee-console/read.ts`, `claim/nominee-handover.ts`; `packages/api-client`: `memberUploadBankStatement`. ⛔ Comments only in those.
@@ -175,7 +175,7 @@ The file's bytes and the password are forgotten after a final answer, and when t
   - [ ] 4.3 `<StatementEntry />` in `(tabs)/index.tsx` right after `<SahyogVivranEntry />` (DL2).
 - [ ] **Task 5 — reading and hearing** (AC8). `BankStatementUpload.tsx` joins the 13 (b) scan.
 - [ ] **Task 6 — records** (AC10): the runbook; `friction-budget.md` (no new row: the code that stood in the way goes; the disposition block says so); a row in `docs/tone-review-checklist.md`; `epics.md` (7.25 built; dated notes at 9.1 for DL5 and DL6); `deferred-work.md` (`7.19-D1`, `-D2`, the progressbar item, "lasts 5 minutes" (its cause is gone), 9.1's
-  list item, and with DL7 A the cache and timeout items discharged by name; `11b.8-D14` in part).
+  list item, the cache and timeout items discharged by name; `11b.8-D14` in part).
 - [ ] **Task 7 — the words** (PQ1, PQ2): put in what the Panel ruled, with a test that reads them from the decision entry (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
 - [ ] **Task 8 — prove it**
   - [ ] 8.1 Unit, render and API tests (below), typecheck after writing them, lint, the wording gates.

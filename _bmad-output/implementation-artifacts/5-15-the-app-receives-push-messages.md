@@ -4,7 +4,7 @@ baseline_commit: d897cebbf
 
 # Story 5.15: The App Receives Push Messages `[CORRECTIVE / SURFACE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 **Decided:** DL1 to DL9 and the words W1 to W10 (BigDev, `2026-12-31-749`), all as proposed. **Still needed from BigDev:** the two files from Google (Task 0.2). Tasks 1, 2, 4, 5 and 6 can be written without them; ⛔ Task 7 cannot. No question for the Trustee Panel (see "Why no Panel question").
 
@@ -133,7 +133,7 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
   - [x] 0.1 BigDev answered DL1 to DL9 and the words (`2026-12-31-749`). ⚠ Commit the decision alone, before the other records and before any code.
   - [ ] 0.2 **BigDev, at Google:** (a) create a Firebase project for TESTS with the Android package `org.teacherswelfaretrust.p0prototype` and download `google-services.json`; (b) create a service-account key that may send messages. ⛔ Neither file goes into the repository or into a chat: BigDev puts them in a folder of their choice and names the path. The production project waits for the app's real name (Row 29 (a)).
   - [x] 0.3 Rows `5-17` (iPhones) and `5-18` (reported dead) are in `epics.md` and `sprint-status.yaml`, backlog; roster Row 84 is written.
-  - [ ] 0.4 `git fetch`; rebase if main moved; `pnpm install`; re-read F2, F3, F8, F11 and F14 to F17 in the code.
+  - [x] 0.4 `git fetch`; rebase if main moved; `pnpm install`; re-read F2, F3, F8, F11 and F14 to F17 in the code.
 - [ ] **Task 1: the links** (AC 12), `packages/contracts/src/`
   - [ ] 1.1 `alerts/alert.ts`: `alert_published` gets an OPTIONAL `opens`: `{ resource: 'polls' | 'membership', resource_id: uuid | null }`, `.strict()`. Its enum lives there, ⛔ not imported from `deep-links/` (an import cycle).
   - [ ] 1.2 `deep-links/deep-link.ts`: `DeepLinkResource` gains `polls` and `membership`. `alert_published` with `opens` ⇒ that target; without ⇒ `announcements`, as today. `deadline_reminder` without `pool_id` ⇒ `contributions`, id `null`; ⛔ no longer `renewals`. `renewals` stays in the list: an old message may carry it.

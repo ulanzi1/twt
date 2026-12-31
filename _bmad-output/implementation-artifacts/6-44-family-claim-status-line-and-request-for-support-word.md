@@ -3,7 +3,7 @@ baseline_commit: 976855e96
 ---
 # Story 6.44: A Family Sees Where Its Request Stands, in the Word "Request for Support" `[SURFACE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.7 - 2026-12-31, the Panel RULED, all A (`-770`); the words APPROVED (`-769`). DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
 on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run.
@@ -142,8 +142,8 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Before any code** (all ACs)
-  - [ ] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*). ⭐ Has 6.46 landed? Then its keys, its pool read and its found-alive read exist: use them, ⛔ a second copy. Its note is RULED (`-767`), so it may land first.
+- [x] **Task 0 — Before any code** (all ACs)
+  - [x] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*). ⭐ Has 6.46 landed? Then its keys, its pool read and its found-alive read exist: use them, ⛔ a second copy. Its note is RULED (`-767`), so it may land first.
   - [x] 0.2a DL1–DL14 with their costs and the questions at the end of this story: answered 2026-12-31 (`-768`).
   - [x] 0.2b The words file: BigDev approved it 2026-12-31, both languages (`-769`).
   - [x] 0.3 BigDev sent the Panel note, 2026-12-31. Its E4 was run again the same day.

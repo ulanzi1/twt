@@ -166,8 +166,8 @@ continuity words are PROPOSED until roster Row 71 (c) and (d) are met.
   messages, and under DL8 C ⛔ word until its follow-up (above);
 - ⛔ pause any job — the architecture's "Class C" pausing is NOT built: Class C includes audit integrity, and pausing it would
   breach the must-not-suspend rule;
-- ⛔ tell a held family anything new — what a family is told is the Panel's ruling of 2026-12-16 (Decision `-596`: a five-step line for every family, *Document needed*, the words *request for support*) and
-  is NOT built (roster Row 69); today a family is told nothing about approval or commit. A held family reads step 3 like any approved family not yet opened — there is no "held" state;
+- ⛔ tell a held family anything new — what a family is told is the Panel's ruling of 2026-12-16 (Decision `-596`: a five-step line for every family, *Document needed*, the words *request for support*),
+  BUILT by Story 6.44 (2026-12-31; roster Row 69 holds its go-live). A held family reads step 3, *Approved*, like any approved family whose collection has not opened yet — there is no "held" state, and the app does not say that it is held;
 - ⛔ approve, refuse, re-route or reorder a claim's own process; ⛔ change R9 voting or the Niyamavali.
 
 ## The Trustee Panel's answers (2026-12-16 — Decisions `-595`, `-596`; relayed by BigDev, DR + KB)
@@ -176,7 +176,7 @@ continuity words are PROPOSED until roster Row 71 (c) and (d) are met.
 |---|---|---|---|---|
 | **PQ0** | May approved families be held to later months at all? (FR-98 asks for it; RA-16 calls throttling claims "morally problematic") | **B** — a capped hold | As built | `trustee-panel-routing-note-2026-12-15-14-1-may-families-be-held.md` |
 | **PQ1** | In what order are held families served? | **B** — first filed, first served | As built (`orderClaimsForDisasterBudget`) | `…-14-1-held-family-order.md` |
-| **PQ2** | What is a held family told, and by whom? | *"none is ok"* — recorded as relayed, ⛔ read; answered in effect by `-596` (Q2 C, Q3 B) | NOT built — roster Row 69; a family is told nothing new today | `…-14-1-held-family-told.md` |
+| **PQ2** | What is a held family told, and by whom? | *"none is ok"* — recorded as relayed, ⛔ read; answered in effect by `-596` (Q2 C, Q3 B) | Built by Story 6.44 (2026-12-31): a held family reads *Step 3 of 5: Approved*. Roster Row 69 holds its go-live | `…-14-1-held-family-told.md` |
 | **PQ3** | Is there a longest hold? | **A** — no limit | As built | `…-14-1-longest-hold.md` |
 | **PQ4** | Who declares, who ends? | **B** — the Panel decides and records it; two Pariwar Admins carry it out; ending also takes two (`-597`: no exception for anyone; ending needs no new Panel decision) | Built by Story 14.1a (`-598`): the recorded decision (two trustee accounts), the Pariwar Admin signers, the two-account end | `…-14-1-who-declares.md`, `…-2026-12-16-14-1a-ending-and-super-admin.md` |
 

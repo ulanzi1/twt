@@ -4,6 +4,15 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: dev-story of 6-44-family-claim-status-line-and-request-for-support-word.md (2026-12-31, `2026-12-31-768` to `-770`; built, ⛔ landed)
+
+- **6.44-D1 — the helpline can read the line of a closed collection too.** Story 6.46 (built on its own branch) tells nothing once a collection has closed (its DL5, and an item of its own there) and left the words to this story. They exist now: `status_line.collection_closed`, ruled by the Panel (`2026-12-31-770` Q3 A), who had been told that the helpline follows this answer. Owner: Story 6.46, or whichever of the two lands second.
+- **6.44-D2 — the call scripts about fraud, read aloud in Hindi, still say "दावा"** (`apps/admin/src/modules/nominee-finding/i18n-en.ts`): row `6-50-fraud-call-scripts-say-request` (`2026-12-31-768` item 16). Until then the phone says one word and the app the other.
+- **6.44-D3 — a family whose collection ended with ⛔ confirmed payment sees no line** (`-768` DL4, accepted by BigDev: *"will call"*). The helpline has no words for it either.
+- **6.44-D4 — the Hindi text with the last date to appeal (template 11) now costs 3 parts instead of 2 for an ordinary name** (146 characters; the limit of two parts is 134). The Panel's note named only the English one, with a very long name. The words are the Panel's (`2026-12-31-770` Q1 A), so they are built as ruled; the cost stands in `docs/launch-gate-inventory/dlt-template-requests-6-19.md`. Template 6 now ends in its number, as 8 and 10 do: roster Row 30 (d)'s question covers it too. Owner: BigDev.
+- **6.44-D5 — "Your point of contact can tell you more" over a card that says nobody is named yet** (step 3). The sentence is the Panel's (`-596` item 2). The contact person is named by a job when the checking starts, and that job fails when no District Admin can be reached (Story 6.12); such a family reads both. Seen on the emulator with a made-up request. The helpline is one tap away on the home page, ⛔ on this page. Owner: BigDev (words) or whoever takes the job's failure further.
+- **6.44-D6 — the upload button says "Upload a NEW certificate" also when none was ever sent** (`certificate.replacement_upload`, Story 6.21b), right under "We have not received the death certificate yet". Seen on the emulator; ⛔ changed: it is not one of the approved words of this story. Owner: BigDev.
+
 ## Deferred from: code review of 7-23-a-real-safety-scan-of-uploaded-files.md (2027-01-01)
 
 - **7.23-CR-W1 — slow files can stop other people's uploads** (`2027-01-01-782` item 2, accepted for now). `clamd` checks 10 files at once and the rest wait (F6). While 10 slow ones run, every other file is answered 503 "try again"; the breaker stays closed, and nothing limits one sender. ⭐ Trigger: unfinished scans showing up in production (`[upload] the safety scan did not finish a file`). What would end it: a limit on the files of one sender in checking at once. Owner: BigDev.
@@ -17705,6 +17714,7 @@ Under [`-589`](../../.decision-log.md#decision-2026-12-13-589) (author-commit). 
 
 - **14.1-P-1** — PQ4 B (the Panel decides and records, two Pariwar Admins carry it out, ending also takes two) is RULED and NOT BUILT: the role grant, the recorded-decision check and the two-account end. Roster Row 70. Until it lands only two `super_admin` accounts can declare and one can end. Owner: BigDev. Re-trigger: before the first real declaration.
 - **14.1-P-2** — the family's five-step line, *Document needed* and the word *request for support* (`-596`): a new story, counsel's review and BigDev's reading of the Hindi. (The text the Panel received — `a9c84221`'s, WITH *Document needed* — was confirmed by BigDev 2026-12-16.) Roster Row 69. Owner: BigDev / counsel.
+  - *Dated 2026-12-31:* BUILT by Story 6.44 (`2026-12-31-768` to `-770`). It closes when 6.44 lands; counsel's review stays with roster Row 69 (a).
 - **14.1-P-3** — annotate (⛔ behaviour) the word "INTERIM" on the PQ0 / PQ1 build now that they are ratified: `orderClaimsForDisasterBudget`, `disasterPriorityOrderBy`, the admin intro line, `docs/disaster-window/README.md`, the OpenAPI prose. Owner: the session, on BigDev's go-ahead (code).
 
 ## Deferred from: code review of story 14-1a-disaster-window-recorded-panel-decision-and-two-account-end (2026-12-16, chunk 3 of 4 — the admin UI)

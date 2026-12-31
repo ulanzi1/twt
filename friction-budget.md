@@ -3724,3 +3724,9 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 
 **Story 2.9 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2027-01-01-775`; 2027-01-01, branch `story/2-9-the-privacy-policy-has-a-page`):** ⛔ step, screen or choice is added for a member, a family or a visitor. One link to the Privacy Policy, in five places: the foot of every public page, the app's home page, the sign-in page, the terms step of joining, and the claim's consent page. It is optional everywhere: nothing is forced, nothing waits on it, and no agreement is added (DL3 A).
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
+
+**Story 6.44 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-16-596`, `2026-12-31-768`, `-769`, `-770`; 2026-12-31, branch `story/6-44-family-claim-status-line-and-request-for-support-word`):** ⛔ step, press or choice is added.
+1. **The family's request page** (`apps/mobile/app/(claim)/shepherd.tsx`) starts with the step the request is at, so a family need not call to learn that it was approved. "We need a document from you to go on." asks for ⛔ more than the certificate notice under it asked before; the notice moved up so that its button follows the line.
+2. **A family still has to call** where the app says nothing or little: a closed request (the reason is told by phone only), a collection that ended with ⛔ confirmed payment, a member found alive. The payer is that family; the costs were accepted (`-596` item 2, `-768` DL4, DL9, DL10).
+3. **Words:** 77 texts say "request for support" for "claim"; seven of them are now under 30 words. The home page's button and four headings may take more room, and the helpline's low-emphasis button wraps ⛔ cuts its words.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

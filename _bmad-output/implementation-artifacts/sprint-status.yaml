@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31bh (STORY 2.8 - THE PANEL RULED (DR + KB, relayed by BigDev): 1 A, 2 B, 3 A, `2026-12-31-756`, committed alone. Story v1.2 builds those 8 texts together with the 32 of `-755`. Row stays ready-for-dev; only the counsel question (6 texts, not recorded as sent) is open and it does not hold up the build. Not pushed. Records only.)
 # last_updated: 2026-12-31bg (STORY 2.8 - the UPDATED Panel note is SENT by BigDev ("note sent"); it replaces the version sent earlier the same day; not ruled; channel, time and whether the text equals 0cc07048c not recorded. The counsel question is not recorded as sent. Row stays ready-for-dev; the build does not wait. Not pushed. Records only.)
 # last_updated: 2026-12-31bf (STORY 2.8 - the Panel note UPDATED, BigDev: "get rid of amount because that can change": the shorter leaving pages name no amount. It replaces the version sent earlier the same day and is NOT sent yet. Row stays ready-for-dev. Not pushed. Records only.)
 # last_updated: 2026-12-31be (bd is on another branch) (STORY 2.8 - the Panel note is SENT by BigDev ("note sent"), three questions on 8 texts, not ruled; channel, time and whether the text equals 56d718d9d not recorded. The counsel question is not recorded as sent. Row stays ready-for-dev; the build does not wait. Not pushed. Records only.)
@@ -22536,7 +22537,7 @@ development_status:
   2-6-tc-version-pinning-mechanism-public-render: done
   2-7-consent-registry-granular-revocable: done
   # 2026-12-31: MINTED by the Epic 12 retrospective (AI-12-1, BigDev: disclosures short and few, the terms carry the rest). epics.md "Story 2.8".
-  # 2026-12-31 (ledger `2026-12-31bc`): story v1.1; DL1 to DL9 and 32 texts decided (`2026-12-31-755`). The Panel note was SENT (ledger `2026-12-31be`), then UPDATED without the amount of the fee and SENT again (`2026-12-31bg`); nothing is ruled; the counsel question is written, not recorded as sent. Neither holds up the build.
+  # 2026-12-31 (ledger `2026-12-31bh`): story v1.2; 32 texts decided by BigDev (`2026-12-31-755`), 8 ruled by the Panel (`2026-12-31-756`), all 40 built here. The counsel question (6 texts) is written, not recorded as sent; it does not hold up the build.
   2-8-member-notices-are-short-and-the-terms-carry-the-rest: ready-for-dev
   # 2-9 - NEW 2026-12-31 (author-commit `2026-12-31-755` item 9): no page shows a privacy policy, and several go-live rows ask for a published one. NEEDED BEFORE GO-LIVE. epics.md "Story 2.9", a stub.
   2-9-the-privacy-policy-has-a-page: backlog

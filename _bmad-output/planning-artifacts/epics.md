@@ -1722,7 +1722,7 @@ So that every consent transaction is independently auditable, revocable, and res
 ### Story 2.8: Member Notices Are Short, and the Terms Carry the Rest `[GOVERNANCE]`
 
 > **Added 2026-12-31** by the Epic 12 retrospective (action **AI-12-1**, BigDev). A stub: its create-story writes the full text.
-> **2026-12-31, story file written (v1.0):** `_bmad-output/implementation-artifacts/2-8-member-notices-are-short-and-the-terms-carry-the-rest.md`. Its decisions DL1 to DL9 and 32 texts are decided (`2026-12-31-755`); 8 texts wait for the Panel, 6 for counsel.
+> **2026-12-31, story file written (v1.0):** `_bmad-output/implementation-artifacts/2-8-member-notices-are-short-and-the-terms-carry-the-rest.md`. Its decisions DL1 to DL9 and 32 texts are decided (`2026-12-31-755`), 8 are ruled by the Panel (`2026-12-31-756`); 6 wait for counsel.
 
 As **a member**,
 I want to be told only what I need at the moment I choose, in a few plain words,

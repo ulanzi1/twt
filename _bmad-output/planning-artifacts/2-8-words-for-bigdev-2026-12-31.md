@@ -1,6 +1,6 @@
 # Story 2.8: the shorter words, for BigDev to read
 
-**Written 2026-12-31 by the create-story session. Status: HINDI READ AND FINE, all 46 texts (BigDev, 2026-12-31, *"Hindi is fine"*, after the proposed Hindi was shown in the session).** **Part 1 is APPROVED in both languages** (*"yes to all"*, `2026-12-31-755`). For Parts 2 and 3 this is BigDev's reading only: the Panel and counsel have not seen them. Nothing is sent or built. The Hindi was written by the session.
+**Written 2026-12-31 by the create-story session. Status: HINDI READ AND FINE, all 46 texts (BigDev, 2026-12-31, *"Hindi is fine"*, after the proposed Hindi was shown in the session).** **Part 1 is APPROVED in both languages** (*"yes to all"*, `2026-12-31-755`). **Part 2 is RULED** by the Panel (`2026-12-31-756`). Part 3 is BigDev's reading only: counsel has not answered. Nothing is built. The Hindi was written by the session.
 
 "Not said any more" lists every fact or phrase a person would lose. `{name}`, `{reason}` and the like are filled in by the system. Counts are English words, today → proposed.
 
@@ -296,16 +296,16 @@ Not said any more: nothing.
 
 Not said any more: "there's nothing more you need to do", which is untrue when the certificate is missing. "A field worker" becomes "someone from the Trust": field workers do not visit families.
 
-## Part 2. For the Trustee Panel, after you have read them
+## Part 2. Ruled by the Trustee Panel, 2026-12-31 (`2026-12-31-756`: 1 A, 2 B, 3 A)
 
-The Panel approved today's words, or part of them. They change only if the Panel says so. One note carries all eight.
+These eight are final, and equal to the table in the decision. 37 and 38 carry the sentence of the Panel's 2 B.
 
 ### 33. `common:identity_check.notice.how` (45 → 33)
 
 | | English | Hindi |
 |---|---|---|
 | Today | To finish this, show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. Staff may phone you to arrange it, or you can ask for help here. | इसे पूरा करने के लिए, अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (जैसे आधार कार्ड, पैन कार्ड या वोटर आईडी कार्ड) ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी समय तय करने के लिए आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं। |
-| **Proposed** | Show the Trust's staff an original government photo ID (Aadhaar, PAN or voter ID card), in person or on a video call. Staff may phone you, or you can ask for help here. | ट्रस्ट के कर्मचारियों को अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (आधार, पैन या वोटर आईडी कार्ड) आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं। |
+| **Ruled** | Show the Trust's staff an original government photo ID (Aadhaar, PAN or voter ID card), in person or on a video call. Staff may phone you, or you can ask for help here. | ट्रस्ट के कर्मचारियों को अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (आधार, पैन या वोटर आईडी कार्ड) आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं। |
 
 Not said any more: "for example".
 
@@ -314,7 +314,7 @@ Not said any more: "for example".
 | | English | Hindi |
 |---|---|---|
 | Today | To finish this, show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. You can ask for help here to arrange it. | इसे पूरा करने के लिए, अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (जैसे आधार कार्ड, पैन कार्ड या वोटर आईडी कार्ड) ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर दिखाएँ। समय तय करने के लिए आप यहाँ मदद माँग सकते हैं। |
-| **Proposed** | Show the Trust's staff an original government photo ID (Aadhaar, PAN or voter ID card), in person or on a video call. Ask for help here to arrange it. | ट्रस्ट के कर्मचारियों को अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (आधार, पैन या वोटर आईडी कार्ड) आमने-सामने या वीडियो कॉल पर दिखाएँ। समय तय करने के लिए यहाँ मदद माँगें। |
+| **Ruled** | Show the Trust's staff an original government photo ID (Aadhaar, PAN or voter ID card), in person or on a video call. Ask for help here to arrange it. | ट्रस्ट के कर्मचारियों को अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (आधार, पैन या वोटर आईडी कार्ड) आमने-सामने या वीडियो कॉल पर दिखाएँ। समय तय करने के लिए यहाँ मदद माँगें। |
 
 Not said any more: nothing.
 
@@ -323,7 +323,7 @@ Not said any more: nothing.
 | | English | Hindi |
 |---|---|---|
 | Today | To finish this, show the Trust's staff an original government photo ID whose details match the ones you gave when you joined (for example your Aadhaar card, PAN card or voter ID card), in person or on a video call. You can ask for help here to arrange it. If a detail you gave was wrong, ask for help here too. | इसे पूरा करने के लिए, ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर अपना कोई ऐसा मूल सरकारी फ़ोटो पहचान पत्र (जैसे आधार कार्ड, पैन कार्ड या वोटर आईडी कार्ड) दिखाएँ, जिसका विवरण जुड़ते समय दिए गए आपके विवरण से मेल खाता हो। समय तय करने के लिए आप यहाँ मदद माँग सकते हैं। अगर आपका दिया कोई विवरण गलत था, तो उसके लिए भी यहाँ मदद माँगें। |
-| **Proposed** | Show the Trust's staff an original government photo ID that matches the details you gave, in person or on a video call. If a detail you gave was wrong, ask for help here. | ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर ऐसा मूल सरकारी फ़ोटो पहचान पत्र दिखाएँ, जो आपके दिए विवरण से मेल खाता हो। अगर आपका दिया कोई विवरण गलत था, तो यहाँ मदद माँगें। |
+| **Ruled** | Show the Trust's staff an original government photo ID that matches the details you gave, in person or on a video call. If a detail you gave was wrong, ask for help here. | ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर ऐसा मूल सरकारी फ़ोटो पहचान पत्र दिखाएँ, जो आपके दिए विवरण से मेल खाता हो। अगर आपका दिया कोई विवरण गलत था, तो यहाँ मदद माँगें। |
 
 Not said any more: "You can ask for help here to arrange it" (the button below says it); the three examples of an ID.
 
@@ -332,25 +332,25 @@ Not said any more: "You can ask for help here to arrange it" (the button below s
 | | English | Hindi |
 |---|---|---|
 | Today | To finish this, take new photos of your PAN card, your Aadhaar (showing only its last four digits) and your face, and send them here. Or show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. Staff may phone you to arrange it, or you can ask for help here. | इसे पूरा करने के लिए, अपने पैन कार्ड, अपने आधार (जिसमें केवल आख़िरी चार अंक दिखें) और अपने चेहरे की नई फ़ोटो लेकर यहाँ भेजें। या अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (जैसे आधार कार्ड, पैन कार्ड या वोटर आईडी कार्ड) ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी समय तय करने के लिए आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं। |
-| **Proposed** | Send new photos here, or show the Trust's staff an original government photo ID, in person or on a video call. Staff may phone you, or you can ask for help here. | यहाँ नई फ़ोटो भेजें, या ट्रस्ट के कर्मचारियों को अपना कोई मूल सरकारी फ़ोटो पहचान पत्र आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं। |
+| **Ruled** | Send new photos here, or show the Trust's staff an original government photo ID, in person or on a video call. Staff may phone you, or you can ask for help here. | यहाँ नई फ़ोटो भेजें, या ट्रस्ट के कर्मचारियों को अपना कोई मूल सरकारी फ़ोटो पहचान पत्र आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं। |
 
 Not said any more: which photos to take and that the Aadhaar is covered (the photo pages say both); the examples of an ID.
 
-### 37. `common:withdrawal.ack_body` (53 → 34)
+### 37. `common:withdrawal.ack_body` (53 → 44)
 
 | | English | Hindi |
 |---|---|---|
 | Today | We understand. Here is exactly what happens if you withdraw:<br>• Your ₹110 Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record, and is anonymised later.<br>• You will not be able to rejoin under the same identity for 12 months.<br>Take your time. Nothing happens until you confirm. | हम समझते हैं। यदि आप वापस लेते हैं तो ठीक-ठीक यह होगा:<br>• आपका ₹110 व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा, और बाद में गुमनाम कर दिया जाएगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>अपना समय लें। जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
-| **Proposed** | If you leave:<br>• Your Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record.<br>• You cannot rejoin under the same identity for 12 months.<br>Nothing happens until you confirm. | यदि आप सदस्यता छोड़ते हैं:<br>• आपका व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
+| **Ruled** | If you leave:<br>• Your Vyawastha Shulk will not be refunded.<br>• Your contribution history stays on record. After leaving, you can ask the Trust to anonymise it.<br>• You cannot rejoin under the same identity for 12 months.<br>Nothing happens until you confirm. | यदि आप सदस्यता छोड़ते हैं:<br>• आपका व्यवस्था शुल्क वापस नहीं किया जाएगा।<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा। छोड़ने के बाद आप ट्रस्ट से इसे गुमनाम करने को कह सकते हैं।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
 
-Not said any more: the amount of the fee, which can change (BigDev, 2026-12-31, after the Hindi was read); "We understand"; "Take your time"; "and is anonymised later", which is not what happens: it is done only if the member asks for it.
+Not said any more: the amount of the fee, which can change (BigDev, 2026-12-31, after the Hindi was read); "We understand"; "Take your time"; "and is anonymised later", replaced by the true sentence: the member may ask for it after leaving.
 
-### 38. `common:withdrawal.ack_body_unpaid` (44 → 26)
+### 38. `common:withdrawal.ack_body_unpaid` (44 → 36)
 
 | | English | Hindi |
 |---|---|---|
 | Today | We understand. Here is exactly what happens if you withdraw:<br>• Your contribution history stays on record, and is anonymised later.<br>• You will not be able to rejoin under the same identity for 12 months.<br>Take your time. Nothing happens until you confirm. | हम समझते हैं। यदि आप वापस लेते हैं तो ठीक-ठीक यह होगा:<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा, और बाद में गुमनाम कर दिया जाएगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>अपना समय लें। जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
-| **Proposed** | If you leave:<br>• Your contribution history stays on record.<br>• You cannot rejoin under the same identity for 12 months.<br>Nothing happens until you confirm. | यदि आप सदस्यता छोड़ते हैं:<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
+| **Ruled** | If you leave:<br>• Your contribution history stays on record. After leaving, you can ask the Trust to anonymise it.<br>• You cannot rejoin under the same identity for 12 months.<br>Nothing happens until you confirm. | यदि आप सदस्यता छोड़ते हैं:<br>• आपका योगदान इतिहास रिकॉर्ड में रहेगा। छोड़ने के बाद आप ट्रस्ट से इसे गुमनाम करने को कह सकते हैं।<br>• आप 12 महीने तक उसी पहचान से दोबारा शामिल नहीं हो पाएंगे।<br>जब तक आप पुष्टि नहीं करते, कुछ नहीं होगा। |
 
 Not said any more: the same, without the fee.
 
@@ -359,7 +359,7 @@ Not said any more: the same, without the fee.
 | | English | Hindi |
 |---|---|---|
 | Today | When you confirm, your membership ends: the ₹110 is forfeited, your history is retained then anonymised, and rejoining under the same identity is paused for 12 months. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाती है: ₹110 वापस नहीं होगा, आपका इतिहास रखा जाकर बाद में गुमनाम कर दिया जाएगा, और उसी पहचान से दोबारा शामिल होना 12 महीने के लिए रुक जाएगा। |
-| **Proposed** | When you confirm, your membership ends. Your Vyawastha Shulk is not refunded, and you will have to wait 12 months to rejoin under the same identity. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी। आपका व्यवस्था शुल्क वापस नहीं होगा, और उसी पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा। |
+| **Ruled** | When you confirm, your membership ends. Your Vyawastha Shulk is not refunded, and you will have to wait 12 months to rejoin under the same identity. | पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी। आपका व्यवस्था शुल्क वापस नहीं होगा, और उसी पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा। |
 
 Not said any more: the amount of the fee, for the same reason; the history (the page before says it).
 
@@ -368,7 +368,7 @@ Not said any more: the amount of the fee, for the same reason; the history (the 
 | | English | Hindi |
 |---|---|---|
 | Today | Your one-time membership fee is held during the lock-in period. This keeps the pool fair for every member. Once the lock-in has ended and the Trust has confirmed who you are, your family can receive your colleagues' support. | आपका एकमुश्त सदस्यता शुल्क लॉक-इन अवधि के दौरान सुरक्षित रखा जाता है। इससे पूल हर सदस्य के लिए निष्पक्ष बना रहता है। लॉक-इन अवधि समाप्त होने और ट्रस्ट द्वारा आपकी पहचान की पुष्टि हो जाने के बाद, आपके परिवार को साथियों का सहयोग मिल सकेगा। |
-| **Proposed** | Your membership starts with a lock-in period. Once the lock-in has ended and the Trust has confirmed who you are, your family can receive your colleagues' support. | आपकी सदस्यता एक लॉक-इन अवधि से शुरू होती है। लॉक-इन अवधि समाप्त होने और ट्रस्ट द्वारा आपकी पहचान की पुष्टि हो जाने के बाद, आपके परिवार को साथियों का सहयोग मिल सकेगा। |
+| **Ruled** | Your membership starts with a lock-in period. Once the lock-in has ended and the Trust has confirmed who you are, your family can receive your colleagues' support. | आपकी सदस्यता एक लॉक-इन अवधि से शुरू होती है। लॉक-इन अवधि समाप्त होने और ट्रस्ट द्वारा आपकी पहचान की पुष्टि हो जाने के बाद, आपके परिवार को साथियों का सहयोग मिल सकेगा। |
 
 Not said any more: "Your one-time membership fee is held during the lock-in period. This keeps the pool fair for every member".
 

@@ -6,7 +6,7 @@ baseline_commit: 6c196196e
 
 Status: ready-for-dev
 
-**Decided:** DL1 to DL9 and the 32 texts of Part 1, English and Hindi (BigDev, `2026-12-31-755`). **Nothing is open for the build.** The Panel note (8 texts) was SENT, 2026-12-31; BigDev then took the amount of the fee out of the leaving pages (*"get rid of amount because that can change"*), and the UPDATED note that replaces it is SENT too, the same day. Not ruled. The counsel question (6 texts) is written, not recorded as sent. Neither holds up the build (DL4). ⚠ The Hindi sentence of the note's Question 2 B was shown to BigDev before the send; no separate answer on it is recorded. If the Panel chooses 2 B, ask before building it.
+**Decided:** DL1 to DL9 and the 32 texts of Part 1 (BigDev, `2026-12-31-755`), and the 8 texts of Part 2 (the Trustee Panel, `2026-12-31-756`: 1 A, 2 B, 3 A). **All 40 are built in this story. Nothing is open for the build.** The counsel question (6 texts, Part 3) is written, not recorded as sent; it does not hold up the build (DL4).
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 2.8 at 6c196196e (= origin/main, fetched), worktree .claude/worktrees/2-8-short-notices, branch
@@ -14,6 +14,7 @@ story/2-8-member-notices-are-short-and-the-terms-carry-the-rest. Its upstream is
 NUMBERS, seen 2026-12-31 on every local and fetched branch and in every worktree: this story's decision is -755; the later lander renumbers. Migration, permission key, flag, ADR, event type: NONE.
 Everything below was READ. No test, build or gate was run, and no code or wording file was changed.
 v1.1 (2026-12-31) - DL1 to DL9 and Part 1 decided (-755); row 2-9 minted; the Panel note and the counsel question written, not sent.
+v1.2 (2026-12-31) - the Panel ruled (-756): Part 2 is built with Part 1. The leaving pages name no amount and carry the sentence of 2 B.
 Three files belong together: this story; the words, _bmad-output/planning-artifacts/2-8-words-for-bigdev-2026-12-31.md; who approved each text and which test pins it, 2-8-long-texts-trace.md beside this file.
 -->
 
@@ -79,10 +80,10 @@ No predicate that gates a member's access to a benefit is added or changed. Only
 **The words**
 
 4. **Every text over 30 words is dealt with:** it carries its approved shorter words, or it is on the list with its reason. No third kind.
-5. **Only approved words are built,** letter for letter, in both languages: Part 1 after BigDev's answer; Part 2 only after a Panel ruling; Part 3 only after counsel's answer and BigDev's.
+5. **Only approved words are built,** letter for letter, in both languages: Part 1 as `-755`, Part 2 as the table in `-756`, both now; Part 3 only after counsel's answer and BigDev's.
 6. **The three kinds stay on the screen:** agreeing to share details, what costs money, what cannot be undone. No text loses such a fact.
 7. **Texts that belong together change together** (Dev Notes), and the sentences the Panel approved inside a Part 1 text stay letter for letter.
-8. **No screen says what is untrue** of F7 (b), (c) and (d) after this story. (a) waits for the Panel.
+8. **No screen says what is untrue** of F7 after this story.
 
 **The way to the terms**
 
@@ -95,7 +96,7 @@ No predicate that gates a member's access to a benefit is added or changed. Only
   - [x] 0.1 BigDev answered DL1 to DL9 and Part 1: `2026-12-31-755`, committed alone. It names the earlier approvals it changes.
   - [ ] 0.2 `git fetch`; rebase if main moved; run the count of F1 again; look at new long texts of other branches (F10).
   - [x] 0.3 Row `2-9` (privacy policy page) is in `epics.md` and `sprint-status.yaml`, backlog; 6-44 has its dated line. Row `2-8a` only at landing, if something is unanswered (DL4).
-  - [x] 0.4 The Panel note is WRITTEN: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-2-8-shorter-words.md`. First version (`56d718d9d`) sent 2026-12-31 (BigDev: *"note sent"*); updated without the amount of the fee (`0cc07048c`) and SENT again the same day (*"note sent"*), ⛔ not ruled. A ruling is read against the updated note. If the Panel chooses 2 B, the leaving pages carry the sentence in the note, not the words file.
+  - [x] 0.4 The Panel note, sent and RULED 2026-12-31: `2026-12-31-756`, committed alone. ⚠ Both leaving pages (paid and never paid) carry the history line of 2 B.
   - [x] 0.5 The counsel question is WRITTEN: `_bmad-output/planning-artifacts/counsel-question-2026-12-31-2-8-shorter-messages.md`. ⛔ Not sent.
 - [ ] **Task 1: the rule** (AC 1)
   - [ ] 1.1 The rule text into tone guide §1 and one checkbox into checklist §1, linked to each other. ⚠ The guide says each checklist item maps to one of its dimensions: keep it inside "Voice", ⛔ no fifth dimension. §5's table: the length check joins the "Automated floor" row.
@@ -106,9 +107,9 @@ No predicate that gates a member's access to a benefit is added or changed. Only
   - [ ] 2.3 `check-parity.ts` runs it after the parity check and prints both kinds before it exits. ⛔ No new CI job, no new script name. ⚠ Add `long-texts.json` to the `inputs` of `i18n:check-parity` in `turbo.json`: it is not among them, and a cached pass would hide a change.
   - [ ] 2.4 Tests, both directions (AI-11b-6): 31 words unlisted fails; 30 passes; 31 listed passes; listed and gone fails; listed and 30 fails; empty reason fails; `$` key and admin-facing pass. One test over the real files.
   - [ ] 2.5 Fill the list from the table below.
-- [ ] **Task 3: the words of Part 1** (AC 4 to 8)
-  - [ ] 3.1 Both locale files, copied from the words file. ⛔ No own improvements: a wish is a question to BigDev.
-  - [ ] 3.2 The tests that hold old words (table below). ⛔ Never loosen one to pass: replace the old words by the new ones.
+- [ ] **Task 3: the words of Parts 1 and 2** (AC 4 to 8)
+  - [ ] 3.1 Both locale files, 40 texts, copied from the words file (its `<br>` is a line break; the leaving pages keep today's empty lines before and after the list). ⛔ No own improvements: a wish is a question to BigDev.
+  - [ ] 3.2 The tests that hold old words (table below, rows 1 and 2). ⚠ `$comment`s and test titles that name `-508`, `-547` or `-584` for these words gain `-756`. ⛔ Never loosen one to pass: replace the old words by the new ones.
   - [ ] 3.3 Take off `sahyog-drive:consent.note`: the line and its comment in `sahyog.astro`, its style, the key in both languages, and its entries in `sahyog-copy.test.ts` and `sahyog-empty-section.test.ts`. Close the item in `deferred-work.md`.
   - [ ] 3.4 `nominee_link.json`: its `$comment` still says the Hindi awaits approval; it was approved 2026-10-24. Correct it.
   - [ ] 3.5 `docs/policies/out-of-band-contributions.md` §6 and §7: name this story as the one that changed Screen 3; check that what §6 quotes is still there.
@@ -117,11 +118,11 @@ No predicate that gates a member's access to a benefit is added or changed. Only
   - [ ] 4.2 `components/settings/TermsEntry.tsx`, the look of `LanguageSettingsEntry`, label `t('tc.title')` (exists in both languages), `accessibilityRole="link"`, `Linking.openURL` in a `try` as in `LockInClockWidget`. On the home tab directly under `LanguageSettingsEntry`.
   - [ ] 4.3 `PublicShell.astro` footer: a link to `/terms?lang=<locale>`, label `terms:page_title`.
   - [ ] 4.4 Tests: the address in both languages; a failed open does not throw; the footer link is there in both languages, and the a11y job stays green.
-- [ ] **Task 5: Parts 2 and 3, if answered before landing** (AC 5)
-  - [ ] 5.1 Record the ruling or answer first, alone. Then the words, their tests, and the list (Part 2 and 3 texts that fall to 30 or fewer leave it).
+- [ ] **Task 5: Part 3, if counsel answers before landing** (AC 5)
+  - [ ] 5.1 Record the answer first, alone. Then the words, their tests, and the list (texts that fall to 30 or fewer leave it).
 - [ ] **Task 6: proof**
   - [ ] 6.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full `ci:local` once, after the code review.
-  - [ ] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, a nominee page, a payment that did not match. The public footer in a browser.
+  - [ ] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser.
   - [ ] 6.3 `docs/tone-review-checklist.md`, the ad-hoc table: one row for these words. BigDev did not write them and may sign; until then it says NONE.
 
 ## The rule text (Task 1)
@@ -139,7 +140,7 @@ Family 18: *"**Short member notices (AI-12-1)** - a story that adds or changes a
 
 ## The list of long texts (Task 2.5)
 
-After Part 1 it has 35 lines; after Parts 2 and 3 it has 30. Reasons, to be written per key:
+After Parts 1 and 2 it has 33 lines; after Part 3, 31. Reasons, to be written per key:
 
 | Texts | Reason |
 |---|---|
@@ -154,7 +155,7 @@ After Part 1 it has 35 lines; after Parts 2 and 3 it has 30. Reasons, to be writ
 | `contribution:close_of_cycle.holiday_aware.body`, `.body_a11y` | No screen shows them |
 | `contribution:out_of_band.helpline.acknowledge.script`, `.clarify.script`, `.boundary.instruction` | For staff; no screen shows them yet |
 | `contribution:suspension_disclosure.lock_in.a11y` | The Panel assigns who corrects it (`2026-08-07-088` item 7); its switch is off |
-| Part 2, seven texts (`withdrawal.confirm_body` is under 30 today) | The Panel's words; a shorter text is asked |
+| `common:identity_check.notice.how`, `.how_details`, `.how_resend`, `common:withdrawal.ack_body`, `.ack_body_unpaid` | The Panel's shorter words (`-756`); leaving costs money and cannot be undone |
 | Part 3, all six | With counsel |
 
 ## Dev Notes

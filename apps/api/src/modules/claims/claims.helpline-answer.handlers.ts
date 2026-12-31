@@ -62,9 +62,12 @@ export function createHelplineAnswerHandlers(deps: AppDeps) {
 
     async verifyAnswerCode(request: FastifyRequest): Promise<RequestAnswerVerifyResponse> {
       const { scopeTx } = scopeOf(request);
-      // Read BEFORE the code is spent: a failed read must ⛔ cost the caller their code.
-      const { answer, purpose, subject } = await answeredRequest(request, scopeTx);
+      // Read BEFORE the code is spent: a failure of THIS read must ⛔ cost the caller their code.
+      const { purpose, subject } = await answeredRequest(request, scopeTx);
       if (!(await verify(request, scopeTx, purpose, subject, (request.body as RequestAnswerVerifyRequest).code))) return { verified: false };
+      // And AGAIN after it: the check waits on the death's hold, so what was recorded meanwhile (a member found alive) is seen only now (AC4, AC5).
+      // ⚠ Nothing left to tell ⇒ 409, and a read that fails ⇒ an error, both with the code already spent: the caller needs a new one.
+      const { answer } = await answeredRequest(request, scopeTx);
       return { verified: true, answer };
     },
   };

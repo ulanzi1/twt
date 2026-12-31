@@ -154,6 +154,21 @@ describe.skipIf(!hasDatabase)('Story 6.46 — what the helpline can tell (live D
       expect(await answer(await closedBy(again, await closedBy(again, randomUUID())))).toBe('closed_can_file_again');
     });
 
+    it('⭐ the holder refused and under appeal ⇒ nothing: it is ⛔ "going ahead" (AC5), and it still counts as open, so ⛔ "file again"', async () => {
+      const control = await death();
+      expect(await answer(await closedBy(control, await at(control, 'verifier_review')))).toBe('closed_other_goes_ahead');
+      const mid = await death();
+      const holder = await at(mid, 'appeal_stage_1');
+      const cid = await closedBy(mid, holder);
+      expect(await answer(cid)).toBeNull();
+      for (const stage of [1, 2]) {
+        await move(holder, mid, `appeal_stage_${stage}`, `appeal_stage_${stage + 1}`, `claim.appeal_stage${stage}_reviewed`, { decision: 'advance' });
+        const { rows } = await getTx().client.query<{ current_state: string }>('SELECT current_state FROM claims WHERE claim_case_id = $1', [holder]);
+        expect(rows[0]!.current_state).toBe(`appeal_stage_${stage + 1}`);
+        expect(await answer(cid)).toBeNull();
+      }
+    });
+
     it('⭐ the claim door is shut (a banned member, found out on an EARLIER claim) ⇒ nothing; the same member with ⛔ ban ⇒ "file again"', async () => {
       for (const banned of [false, true]) {
         const { client, tx } = getTx();

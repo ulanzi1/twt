@@ -8,12 +8,14 @@
 //   | `approved`, its pool `live`                                            | `collection_open`         |
 //   | `approved`, its pool `closed` / `settled`; `settled`                   | ⛔ (DL5: row 6-44's line) |
 //   | `closed`, the death paid on another request                            | `closed_paid_elsewhere`   |
-//   | `closed` by a request that is itself neither refused nor closed        | `closed_other_goes_ahead` |
+//   | `closed` by a request neither refused (under appeal too) nor closed    | `closed_other_goes_ahead` |
 //   | `closed`, every other request refused or closed, a new one ⛔ refused  | `closed_can_file_again`   |
 //   | any other `closed`; `denied`; the three appeal stages                  | ⛔                        |
 //   | any other state, its appeal won, still being looked at                 | `being_reviewed_again`    |
 //   | any other state, its appeal won                                        | `review_won`              |
 //   | anything else                                                          | ⛔                        |
+//
+// ⚠ A request under appeal has been refused, so it is ⛔ "going ahead"; it still counts as open for "file again". Closed by such a request ⇒ ⛔.
 //
 // ⭐ The claim's state alone does ⛔ say which line is true (F6, F7, F11): an `approved` claim outlives "the next step is to open its collection", and stays
 // `approved` when the member is found alive. Each line is worked out when it is asked for, ⛔ stored.
@@ -59,7 +61,7 @@ export interface HelplineAnswerFacts {
   /** `null` — ⛔ pool for this claim. */
   readonly pool: PoolLifecycleState | null;
   readonly paidOnAnother: boolean;
-  /** The claim that closed this one is neither refused nor closed. */
+  /** The claim that closed this one is neither refused (under appeal included) nor closed. */
   readonly holderGoesAhead: boolean;
   /** Every other claim of the death is refused or closed, and a new one would ⛔ be refused. */
   readonly canFileAgain: boolean;

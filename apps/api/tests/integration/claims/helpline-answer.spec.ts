@@ -271,6 +271,44 @@ describe.skipIf(!hasDatabase)('Story 6.46 — the helpline tells an answer that 
       expect(await ok(verify(op, w, last().code))).toEqual({ verified: true, answer: 'approved' });
     });
 
+    it('⭐ a relative takes their place BETWEEN send and check: the code sent to the person who asked is dead', async () => {
+      const w = await world(1);
+      const [op, da, trustee, other] = [await h.staff(w, ['helpline_operator']), await h.staff(w, ['district_admin']), await h.staff(w, ['trustee_panel']), await h.staff(w, ['trustee_panel'])];
+      const during = async (state: string, act: () => Promise<void>) => {
+        await force(w, 'verification_in_progress');
+        await act();
+        await force(w, state);
+      };
+      await force(w, 'state_trustee_approved');
+      await ok(send(op, w));
+      const before = last().code;
+      await during('state_trustee_approved', async () => void (await h.foundAndUpheld(w, { op, da, trustee })));
+      const sid = randomUUID();
+      await during('state_trustee_approved', async () => {
+        const s = `${h.claimUrl(w)}/succession`;
+        expect((await h.post(op, s, { succession_claim_id: sid, ...RELATIVE, not_a_person_found: true })).statusCode).toBe(201);
+        const boundary = `----twt${randomUUID().replace(/-/g, '')}`;
+        const paper = await op.client.inject({
+          method: 'POST', url: `${s}/${sid}/papers?proof_id=${randomUUID()}`, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+          payload: Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="paper.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4 one\r\n--${boundary}--\r\n`),
+        });
+        expect(paper.statusCode, paper.body).toBe(201);
+        await h.stepUp(other, h.CONTEXTS.succession);
+        const yes = await h.post(other, `${s}/${sid}/authorise`, { note: 'ZZ-DECISION-NOTE' });
+        expect(yes.statusCode, yes.body).toBe(201);
+      });
+      await during('state_trustee_approved', async () => {
+        await h.stepUp(op, 'claim_file');
+        const contact = await h.post(op, `${h.claimUrl(w)}/contact`, { locale: 'hi', claimantIsAuthorisedPerson: true, agreed: true });
+        expect(contact.statusCode, contact.body).toBe(201);
+      });
+      // ⛔ A newer send in between: the code is dead because the claimant changed.
+      expect(await ok(verify(op, w, before))).toEqual({ verified: false });
+      await ok(send(op, w));
+      expect(last()).toMatchObject({ resolvedMobile: RELATIVE.mobile });
+      expect(await ok(verify(op, w, last().code))).toEqual({ verified: true, answer: 'approved' });
+    });
+
     it('⭐ ⛔ yet cleared ⇒ ⛔ code; a District Admin says they are a different person ⇒ the code goes', async () => {
       const w = await world();
       const raiser = await h.staff(w, ['district_admin']);
@@ -346,6 +384,34 @@ describe.skipIf(!hasDatabase)('Story 6.46 — the helpline tells an answer that 
       expect(await requests(op, w)).toEqual([]);
       await force(w, 'state_trustee_approved');
       expect(await ok(verify(op, w, code))).toEqual({ verified: true, answer: 'approved' });
+    });
+
+    it('⭐ the member is found alive WHILE the code is being checked ⇒ 409, ⛔ answer', async () => {
+      const w = await world(1);
+      const [op, flagger, finder] = [await h.staff(w, ['helpline_operator']), await h.staff(w, ['district_admin']), await h.staff(w, ['district_admin'])];
+      // The finding is another person's than the flag (the finder is ⛔ the flagger).
+      const step = (by: Staff) => ({
+        claimCaseId: ids.claimId(w.claimCaseId), pariwarId: ids.pariwarId(w.pariwarId), stepId: ids.claimFraudInvestigationStepId(randomUUID()),
+        noteCiphertext: 'enc:v1:n', actorId: by.userId, actorDisplay: 'Asha', actor: 'operator' as const,
+      });
+      await inScope(h.td, w.pariwarId, (s) => claim.flagClaimForFraudInvestigation(s.client, step(flagger)));
+      // AFTER the flag: its event works the state out again from the stream, which a state set by hand is not on.
+      await force(w, 'approved');
+      await ok(send(op, w));
+      const { code } = last();
+      let checking!: ReturnType<typeof verify>;
+      // The finding holds the death's key, uncommitted: the check reads "approved", then waits on that key.
+      await inScope(h.td, w.pariwarId, async (s) => {
+        await claim.recordFraudFinding(s.client, { ...step(finder), outcome: 'innocent', aliveConfirmation: 'in_person', findingId: ids.claimNomineeFindingId(randomUUID()) });
+        const { rows } = await s.client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+        checking = verify(op, w, code);
+        void checking.then(() => {}); // `inject` starts only when it is awaited or chained.
+        await expect
+          .poll(async () => (await h.td.pool.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [rows[0]!.pid])).rowCount, { timeout: 15_000 })
+          .toBeGreaterThan(0);
+      });
+      const res = await checking;
+      expect([res.statusCode, errCode(res)], res.body).toEqual([409, 'helpline_code.nothing_to_tell']);
     });
 
     it('the other request is paid between them ⇒ "being given", ⛔ "going ahead"', async () => {

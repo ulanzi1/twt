@@ -21,6 +21,7 @@ import type { Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import { DeathAlreadyFinallyApprovedError } from './errors.js';
+import { REFUSED_OR_UNDER_APPEAL_STATES } from './membership-check-read.js';
 import { standingSuspicionRefusalSql } from './suspicion-refusal.js';
 
 /**
@@ -517,6 +518,7 @@ export async function readClosedHolderRefusedBulk(db: Db, pariwarId: PariwarId, 
 /**
  * ⭐ Story 6.46 — is the claim that closed THIS one still going ahead: neither refused nor closed? The other side of {@link readClosedHolderRefusedBulk}, by the
  * same `held_by_claim_case_id` join. ⛔ Its complement: with the holder refused and a third claim of the death open, both answer "no".
+ * ⚠ A holder under appeal has been refused (AC5), so it is ⛔ going ahead; {@link readClosedHolderRefusedBulk} still counts it as open, so both answer "no".
  */
 export async function isClosedHolderGoingAhead(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<boolean> {
   const result = await db.execute<{ ahead: boolean }>(sql`
@@ -534,7 +536,7 @@ export async function isClosedHolderGoingAhead(db: Db, pariwarId: PariwarId, cla
        WHERE op_c.pariwar_id = ${pariwarId}
          AND op_c.claim_case_id = ${claimCaseId}
          AND op_c.current_state = 'closed'
-         AND op_h.current_state NOT IN ('denied', 'closed')
+         AND op_h.current_state NOT IN (${sql.join([...REFUSED_OR_UNDER_APPEAL_STATES, 'closed'].map((state) => sql`${state}`), sql`, `)})
     ) AS ahead
   `);
   return result.rows?.[0]?.ahead === true;

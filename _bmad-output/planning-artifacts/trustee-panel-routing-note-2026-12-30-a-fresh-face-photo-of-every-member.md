@@ -1,6 +1,6 @@
 # Trustee Panel — what every new member gives us to prove who they are, and who may see it (seven questions)
 
-> **Status: WRITTEN 2026-12-30, changed 2026-12-31, ⛔ NOT SENT** (BigDev reads the new Hindi in questions 3, 5 and 7 first, then sends).
+> **Status: WRITTEN 2026-12-30, changed 2026-12-31, ⛔ NOT SENT** (BigDev has read the Hindi, 2026-12-31: *"HIndi is fine"*; ready to send).
 > **It blocks no build in progress.** Nothing below is built. Questions 1 to 5 and 7 need their own piece of work after you answer; question 6 is about work in progress.
 > **Nothing is live.** The system is not in production, so no member has joined under the old rules.
 

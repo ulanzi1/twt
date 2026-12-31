@@ -18324,3 +18324,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 14-8-the-admin-site-loads-at-its-deployed-address.md (2026-12-31)
 
 - **The `api` service of `infra/dokploy/compose.yaml` is not given `OTP_AUDIT_CORRELATION_KEY`**, which `loadConfig` requires when `NODE_ENV=production`, so the api would not start. Seen with `loadConfig` given only the 19 names that service passes; ⛔ not tried on a server. Pre-existing. Owner: row `14-9`.
+
+## Deferred from: code review of 14-8-the-admin-site-loads-at-its-deployed-address.md, second round (2026-12-31)
+
+- **While the api is stopped or being replaced, `/api/v1` on the main domain answers 404**, because Traefik drops its router and no other takes the path; the app reads some 404s as final. The `/api/` 503 of Story 14.8 covers the admin address only. Pre-existing (the api's rule is older). Inferred, ⛔ not tried. Owner: row `14-9`.

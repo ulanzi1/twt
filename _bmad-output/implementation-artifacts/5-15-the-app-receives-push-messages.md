@@ -4,7 +4,7 @@ baseline_commit: d897cebbf
 
 # Story 5.15: The App Receives Push Messages `[CORRECTIVE / SURFACE]`
 
-Status: in-progress
+Status: review
 
 **Decided:** DL1 to DL9 and the words W1 to W10 (BigDev, `2026-12-31-749`), all as proposed. **Still needed from BigDev:** the two files from Google (Task 0.2). Tasks 1, 2, 4, 5 and 6 can be written without them; ⛔ Task 7 cannot. No question for the Trustee Panel (see "Why no Panel question").
 
@@ -129,9 +129,9 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0: before any code**
+- [x] **Task 0: before any code**
   - [x] 0.1 BigDev answered DL1 to DL9 and the words (`2026-12-31-749`). ⚠ Commit the decision alone, before the other records and before any code.
-  - [ ] 0.2 **BigDev, at Google:** (a) create a Firebase project for TESTS with the Android package `org.teacherswelfaretrust.p0prototype` and download `google-services.json`; (b) create a service-account key that may send messages. ⛔ Neither file goes into the repository or into a chat: BigDev puts them in a folder of their choice and names the path. The production project waits for the app's real name (Row 29 (a)).
+  - [x] 0.2 **BigDev, at Google:** (a) create a Firebase project for TESTS with the Android package `org.teacherswelfaretrust.p0prototype` and download `google-services.json`; (b) create a service-account key that may send messages. ⛔ Neither file goes into the repository or into a chat: BigDev puts them in a folder of their choice and names the path. The production project waits for the app's real name (Row 29 (a)).
   - [x] 0.3 Rows `5-17` (iPhones) and `5-18` (reported dead) are in `epics.md` and `sprint-status.yaml`, backlog; roster Row 84 is written.
   - [x] 0.4 `git fetch`; rebase if main moved; `pnpm install`; re-read F2, F3, F8, F11 and F14 to F17 in the code.
 - [x] **Task 1: the links** (AC 12), `packages/contracts/src/`
@@ -285,18 +285,27 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 - **Seen to fail without the fix:** 66 deliberate breakages, 57 in the app and 9 on the server. The first round left 8 of the app's alive: 7 got a new or sharper test; the eighth was a second check that did nothing, and was taken out. All are caught now.
 - Whole app suite: 4,578 passed. Contracts 2,193, channels 470, i18n 163, api-client 83, jobs without a database 1,911, API unit tests 1,829 passed. One failure on the way: the hash pin on `provider-composition.ts` in `claim-contact-ladder-whatsapp.test.ts` (not named in this story); taken again with its reason, as earlier stories did.
 - Gates on the committed branch: friction, i18n, microcopy, survey-advisory, DLT variables; before the commit: app-config, openapi determinism. All passed.
-- ⛔ Not run: the full `ci:local` (once, after the code review: Task 8.3), and everything of Task 7 that needs Google.
+- ⛔ Not run: the full `ci:local` (once, after the code review: Task 8.3). After the rebase: the whole app suite again (4,618), API unit tests, the touched jobs suites, typecheck and lint of app, API and jobs, and the gates: passed.
 
 ### Completion Notes List
 
-- **Tasks 1 to 6 are built. Task 7 waits:** a real message needs the test project's two files from Google (Task 0.2). 
+- **Built, and seen working with real messages.** Two things are open on purpose: BigDev's look at the pop-up and at a message in the tray (end of Task 7), and the full `ci:local`, which runs once after the code review (Task 8.3).
+- **For the reviewer:** rebased 2026-12-31 onto main `976855e96`; the story's diff is `976855e96..HEAD`, ⛔ not from `baseline_commit`, which is older than the rebase. One conflict in code: Home, beside Story 2.8's terms link.
 - **Seen on the emulator (Pixel 9, Android 15, 2026-12-31), a dev build with a PLACEHOLDER Firebase file; taps were started through `adb` as Google's library hands them over, ⛔ by a real message:**
   - The pop-up in Hindi and English, and in Hindi at font 2.0; both buttons; it comes before an open poll. Android's question: after a yes, a no and a second no. **F15 holds:** no poll follows, from the pop-up or from the page, and it comes at the next real return.
   - The page: on, off with "Turn on", off with the phone's settings (after a second no), only our channel blocked, and W9, since the placeholder can register nothing. Font 2.0 in Hindi. The channel has its name (W10) in Android's settings.
   - A tap with the app closed, behind and in front: the poll, membership, Home (from another tab and from a page above; one Home). On the appeal it stays. Signed out: the login, then the page. `useSegments()` answers as Task 6.3 says.
   - ⚠ **F16 is true, and one identifier was not enough:** the app's window keeps the tap that STARTED it. Started by one tap, tapped again while running, closed by Android and reopened from the recent apps: the FIRST poll opened again (seen twice). Fixed: the phone remembers the last 50 taps (`push.tap.v1`, identifiers only). Seen again with the fix: Home.
   - Two things that are as they are: Back at the login closes the app's window, and a waiting tap is lost with it. Android sets the channel's lock-screen setting itself and ignores ours; the message's own `visibility` carries DL8.
-  - ⛔ **Still open, needs the two files:** a real message; what Google answers for a phone with notifications off and for a deleted address; a sign-out and a second member with real messages; F14 to the end (a registration that then works); the icon in the tray; BigDev's look.
+- **With the real test project (Firebase `twt-push-test`; Pixel 9 emulator, Android 15, 2026-12-31 late evening; messages sent through `createFcmProvider`, code rebased onto main `976855e96`):**
+  - A message arrives with the app behind, in front and closed; the tap opens the poll or the membership page each time. The icon in the tray is the circles, no grey square.
+  - ⭐ **What Google answers. (a) Notifications switched off, the app not opened since: `accepted`, and nothing shows.** So F2 is true. **(b) A deleted address: refused, `registration-token-not-registered`,** which our server strikes. So F9 is true and **DL5 stays as decided** (B is not needed).
+  - Notifications off, then the app opened: the address is deleted. Allowed again: a new address, and the server retired the old one.
+  - Signed out with two notices in the tray: the tray is cleared, and a message to the first member is refused by Google. The second member signs in on the same phone and is registered without a question (the phone had allowed it already): only their message arrives, and it opens their own page.
+  - F14 to the end, by accident too: the emulator could not look up names, Google Play services answered `SERVICE_NOT_AVAILABLE` again and again, the page said W9; when the connection was back, the SAME run of the app registered on return.
+  - ⚠ A tap took 7 to 12 seconds to show its page, look-ups included: a debug build on a Mac short of memory. ⛔ Not measured on a real build (roster Row 84 (c)).
+  - ⛔ Not tried: a real phone, a battery saver, TalkBack.
+  - The service-account key stayed on BigDev's Mac. Neither file is in the repository.
 - **One departure from Task 4.3, in the direction of AC 6 and 7:** an address noted for ANOTHER member is deleted before the permission is read. As written, a permission that cannot be read would have kept the first member's address on the second member's phone. The member's own address is still never touched then (AC 5).
 - **A note nobody can read** counts as another member's: deleted first, then the member is registered.
 - **The poll and this pop-up know of each other through `push-prompt-memory.ts`:** the poll waits while this one is undecided or up. A poll still on the screen from an earlier opening keeps this one away until the next.
@@ -381,3 +390,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 | 2026-12-31 | 1.2 | Validated by reading: 9 must-fix and 7 smaller points, all applied (BigDev, "all"). F14 to F17 are new. No answer and no member word changed |
 | 2026-12-31 | 1.3 | Tasks 1 to 6 built and tested; Task 7 waits for the two files from Google |
 | 2026-12-31 | 1.4 | Emulator pass without Google; one fault found and fixed: an old tap came back after a newer one (F16) |
+| 2026-12-31 | 2.0 | Rebased; Task 7 done with real messages, but for BigDev's look; Google's two answers bear out F2, F9 and DL5. Status: review |

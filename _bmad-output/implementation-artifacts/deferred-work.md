@@ -18444,3 +18444,4 @@ All low. Found by reading; ⛔ run. Owner of each: BigDev. Trigger of each: befo
 
 - **The ordinary consent has no time limit** [`IdentityDocumentsFlow.tsx`, `api.kycDocumentsConsent(locale)`]. On a dead line Continue spins until the screen is left. Pre-existing (3.16). Owner: NONE YET. Trigger: a person reporting a stuck consent.
 - **A 10.27 job test fails for two hours on 31 December** [`apps/jobs/tests/missed-cycle-visibility-live.test.ts` near line 345]. It reads "this year's skips" at two hours after the cycle closed, so from 22:00 IST to midnight on 31 December that moment is in the next year and the count is 0. Seen on PR #460's runs. Pre-existing (10.27); ⛔ a product fault. Owner: NONE YET. Trigger: before 31 December 2027, or the next story that touches the file.
+  *2027-01-01:* FIXED on `main` by PR #462 (`8104dce19`), before this story landed. It was wider than written here: four job test files were red from 00:00 IST on 1 January.

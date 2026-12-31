@@ -544,6 +544,9 @@ camera after the photos were deleted on the server, the person's own PAN card ke
 ⛔ Walked: English; TalkBack (`-568`); a real Aadhaar (the emulator camera is black). The emulator was 94% full and Android deleted the app's cache files mid-walk; its low-storage
 threshold was lowered for the walk and removed after. The identity step was opened by deep link (no terms are published in the test setup).
 
+**Rebased again, 2027-01-01,** onto `main` `d7d81e8cd` (#462 and 7.25 landed): 53 commits replayed, each with the same changed lines. `25d5c5935` above is now `254994a5e`, `241354ba5` is now
+`9da6b0f7b`; the test fix pushed to the pull request is `ed1bbd6dd`.
+
 ## Dev Notes
 
 ### Current state, what changes, what must be preserved

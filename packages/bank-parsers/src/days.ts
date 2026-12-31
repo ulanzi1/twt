@@ -24,10 +24,14 @@ const LINE_OUTSIDE_DAYS = 1;
 /** Longer than this a row is a paragraph, not a line that says the period. */
 const PERIOD_ROW_CHARS = 1_000;
 
-const DATES = new RegExp(DATE_IN_TEXT.source, 'gi');
+/** `December 1, 2026`, `Dec 01 2026`. ⛔ Known here only: `parseDate` reads the payment lines too, and what it takes for a date decides their ids. */
+const MONTH_NAME_FIRST = String.raw`\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}[\s.]*(\d{1,2})[\s,]+(\d{4})\b`;
+const DATES = new RegExp(`${MONTH_NAME_FIRST}|${DATE_IN_TEXT.source}`, 'gi');
 const MARKS = String.raw`[\s:|()\[\],.–—-]*`;
 /** Right before the first date. */
 const FROM = new RegExp(String.raw`\bfrom(?:\s+date)?${MARKS}$`, 'i');
+/** Before the first date: "Statement of … Account … (D to D)". */
+const STATEMENT = /\bstatement\b/i;
 /** All that stands between the two dates: a time, "to" or a dash, and marks. */
 const BETWEEN = new RegExp(String.raw`^(?:\s*\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)?${MARKS}(?:(to|till|until|up\s?to)\b(?:\s+date)?${MARKS})?$`, 'i');
 
@@ -36,18 +40,23 @@ interface Period {
   readonly to: ParsedDate;
 }
 
-/** The period that this row prints: exactly two dates, the first not after the second, with "period" or "from … to" beside them. */
+function dateOf([text, month, day, year]: RegExpExecArray): ParsedDate | null {
+  return parseDate(month === undefined ? text : `${day!} ${month} ${year!}`);
+}
+
+/** The period that this row prints: exactly two dates, the first not after the second, with "period", "from … to" or "statement … to" beside them. */
 function periodOf(row: TableRow): Period | null {
   if (row.cells.reduce<number>((n, c) => n + cellText(c).length + 1, 0) > PERIOD_ROW_CHARS) return null;
   const text = row.cells.map(cellText).join(' ').replace(/\s+/g, ' ').trim();
   const dates = [...text.matchAll(DATES)];
   if (dates.length !== 2) return null;
   const [first, second] = dates as [RegExpExecArray, RegExpExecArray];
-  const [from, to] = [parseDate(first[0]), parseDate(second[0])];
+  const [from, to] = [dateOf(first), dateOf(second)];
   if (from === null || to === null || from.iso > to.iso) return null;
   const between = BETWEEN.exec(text.slice(first.index + first[0].length, second.index));
   if (between === null) return null;
-  const isSaid = /\bperiod\b/i.test(text) || (between[1] !== undefined && FROM.test(text.slice(0, first.index)));
+  const before = text.slice(0, first.index);
+  const isSaid = /\bperiod\b/i.test(text) || (between[1] !== undefined && (FROM.test(before) || STATEMENT.test(before)));
   return isSaid ? { from, to } : null;
 }
 

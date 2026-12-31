@@ -32,6 +32,12 @@ describe('the period that the bank prints above the headings', () => {
     ['… over three', ['Statement Period', '01 Dec 2026', '16 Dec 2026']],
     ['… with "Date" beside each', ['From Date : 01/Dec/2026', 'To Date : 16/Dec/2026']],
     ['… with the time', ['Period: 01/12/2026 00:00:00 to 16/12/2026 23:59:59']],
+    // The fifth dated line of `2026-12-31-745`: two more forms of the samples.
+    ['Statement of … (D to D)', ['STATEMENT OF SAVINGS ACCOUNT NO 30918273645 (01-12-2026 TO 16-12-2026)']],
+    ['… over three cells', ['Account Statement', '01/12/2026', 'to 16/12/2026']],
+    ['the month’s name first', ['Statement of Savings Account. Your lines for the period December 1, 2026 - December 16, 2026']],
+    ['… short, without the comma', ['From Dec 01 2026 To Dec 16 2026']],
+    ['… and "Statement"', ['Statement: Dec. 1, 2026 to Dec. 16, 2026']],
   ])('%s', async (_name, row) => {
     expect(await daysOf(withHead([['EXAMPLE BANK'], row, ['']]))).toEqual(PRINTED);
   });
@@ -59,6 +65,11 @@ describe('the period that the bank prints above the headings', () => {
     ['the first day after the second', [['From 16/12/2026 To 01/12/2026']]],
     ['three dates in the row', [['Printed 16/12/2026, period 01/12/2026 to 16/12/2026']]],
     ['two dates that no word calls a period', [['Opened 01/12/2026', 'Printed 16/12/2026'], ['01/12/2026 to 16/12/2026']]],
+    ['"statement" with a dash, or with nothing, between the dates', [['Statement 01/12/2026 - 16/12/2026'], ['Statement 01/12/2026 16/12/2026']]],
+    ['"statement" only after the dates', [['01/12/2026 to 16/12/2026, see the statement']]],
+    ['"statement" inside another word', [['Restatement 01/12/2026 to 16/12/2026']]],
+    ['a month-first day that does not exist', [['For the period November 31, 2026 - December 16, 2026']]],
+    ['a third date, written month first', [['Printed December 16, 2026, period 01/12/2026 to 16/12/2026']]],
     ['"from" without "to"', [['Customer from 01/12/2026', 'Printed 16/12/2026']]],
     ['"period" beside two dates with other words between', [['Period: monthly. Opened 01/12/2026, nominee added 16/12/2026']]],
     ['a paragraph', [[`${'Terms and conditions. '.repeat(60)} for the period 01/12/2026 to 16/12/2026`]]],

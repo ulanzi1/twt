@@ -1,5 +1,7 @@
 # Trustee Panel — the word "claim" in messages you approved, shorter refusal lines, and one missing line (three questions)
 
+> **Status: RULED — relayed by BigDev 2026-12-31, Decision `2026-12-31-770` (Trustee-ratified, DR + KB): Q1 A, Q2 A, Q3 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT to the Panel by BigDev, recorded 2026-12-31** (*"note sent"*), ⛔ ruled. Not recorded: the channel, the time, and whether the text sent equals this file as committed at `8de90c5bd`. The questions, options and suggestions are frozen from here. Written for Story 6.44. It follows your answers of 16 December (`2026-12-16-596`).
 > **Nothing is live.** The system is not in production; no family has read any of these messages.
 > **None of the three blocks the build.** Until you decide, questions 1 and 2 leave your words as they are, and question 3 shows no line.
@@ -10,9 +12,14 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-31, Decision `2026-12-31-770` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block and into `.decision-log.md` as a new decision id. Everything below is then kept unedited as the question as it was put.
+> Verbatim: *"by DR and KB / Q1 A, Q2 A, Q3 A"*
+>
+> **Q1 A:** the word changes in all eight messages. **Q2 A:** the shorter lines, with the new word. **Q3 A:** the new line for a closed collection.
+> **Not covered:** the lawyers' review; a message when a step changes.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

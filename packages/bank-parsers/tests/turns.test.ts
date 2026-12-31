@@ -1,7 +1,7 @@
 // Our own work in short turns — Story 7.27 (AC1). ⛔ No milliseconds are compared: the clock is made up, and TURNS are counted.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { checkListAgainstFile, readStatementFile, type ListedDeposit } from '../src/index.js';
+import { StatementReaderBusyError, checkListAgainstFile, readStatementFile, type ListedDeposit } from '../src/index.js';
 import type { Cell } from '../src/cells.js';
 import { openFile, type OpenedFile } from '../src/open-file.js';
 import type { PdfPage } from '../src/pdf-rows.js';
@@ -65,24 +65,37 @@ describe('the server goes on while a file is worked on', () => {
 
   // ⭐ Each floor is a little under what was counted (behind it): with low ones, a whole function stopped yielding and nobody saw it.
   it.each<[string, OpenedFile, () => Promise<{ readonly outcome: string }>, string, number]>([
-    ['the check of a list: every deposit is looked at', pages, check(aPdf, right.slice(1)), 'disagrees', 4_890], // 4,920
-    ['… and paired off, three times', pages, check(aPdf, right), 'agrees', 9_440], // 9,472
-    ['… and a number that is not in the file is looked for at every deposit', pages, check(aPdf, wrong), 'agrees', 10_890], // 10,924
-    ['… in a table, whose rows are joined to their payments', table(many), check(csvFile([]), []), 'disagrees', 91_200], // 91,295
-    ['… with a long foot under its last payment', table(withFoot), check(csvFile([]), footList), 'agrees', 1_430], // 1,439
+    ['the check of a list: every deposit is looked at', pages, check(aPdf, right.slice(1)), 'disagrees', 39_410], // 39,420
+    ['… and paired off, three times', pages, check(aPdf, right), 'agrees', 43_960], // 43,972
+    ['… and a number that is not in the file is looked for at every deposit', pages, check(aPdf, wrong), 'agrees', 45_410], // 45,424
+    ['… in a table, whose rows are joined to their payments', table(many), check(csvFile([]), []), 'disagrees', 451_400], // 451,413
+    ['… with a long foot under its last payment', table(withFoot), check(csvFile([]), footList), 'agrees', 2_196], // 2,206
     ['the reading of a PDF', opened({ wrap: (text) => ({ lines: [text], on: 0 }) }), read(aPdf), 'read', 330], // 338
     ['… whose headings are shapes', withoutHeadings, read(aPdf), 'read', 655], // 658
-    ['… the same, for a list', withoutHeadings, check(aPdf, []), 'disagrees', 4_690], // 4,737
+    ['… the same, for a list', withoutHeadings, check(aPdf, []), 'disagrees', 27_810], // 27,823
     ['… that shows no statement', { outcome: 'opened', passwordIndex: null, pages: Array.from({ length: 300 }, () => ({ words: [] })) }, read(aPdf), 'refused', 299], // 301
-    ['the reading of a table', table(many), read(csvFile([])), 'read', 234], // 238
-    ['… with a long foot', table([...csvRows(), blank, ['Date', 'Charge', 'Tax', '', '', ''], ...Array.from({ length: 30_000 }, () => ['x', 'some words', '3.00', '', '', ''])]), read(csvFile([])), 'read', 350], // 355
-    ['… of a workbook, with a long sheet that is no statement', { outcome: 'opened', tables: [{ name: 'a', rows: [CSV_HEADINGS, ...csvRows()] }, { name: 'b', rows: Array.from({ length: 30_000 }, () => ['words', '1']) }] }, read(book), 'read', 119], // 122
+    ['the reading of a table', table(many), read(csvFile([])), 'read', 350], // 356
+    ['… with a long foot', table([...csvRows(), blank, ['Date', 'Charge', 'Tax', '', '', ''], ...Array.from({ length: 30_000 }, () => ['x', 'some words', '3.00', '', '', ''])]), read(csvFile([])), 'read', 468], // 473
+    ['… of a workbook, with a long sheet that is no statement', { outcome: 'opened', tables: [{ name: 'a', rows: [CSV_HEADINGS, ...csvRows()] }, { name: 'b', rows: Array.from({ length: 30_000 }, () => ['words', '1']) }] }, read(book), 'read', 248], // 254
   ])('⭐ %s', async (_name, file, work, outcome, floor) => {
     thread.mockResolvedValueOnce(file);
     let got: { readonly outcome: string } | undefined;
     const turns = await turnsBeside(async () => (got = await work()));
     expect(got).toMatchObject({ outcome });
     expect(turns).toBeGreaterThan(floor);
+  });
+});
+
+describe('a payment’s line with very many cells (7.27-CR-W11)', () => {
+  const check = (extra: number) => {
+    thread.mockResolvedValueOnce({ outcome: 'opened', tables: [{ name: ',', rows: [CSV_HEADINGS, ['01/12/2026', 'BY CASH', '', '', '500.00', '500.00', ...Array<string>(extra).fill('x')]] }] });
+    return turnsBeside(() => checkListAgainstFile({ bytes: csvFile([]), lines: [{ date: '2026-12-01', paise: 50_000, number: null }], entered: [], context }));
+  };
+
+  it('⭐ takes turns between its cells', async () => {
+    const [none, many] = [await check(0), await check(25_600)];
+    // 100 turns where the row is asked whether it is a heading, and 100 where its numbers are read.
+    expect(many - none).toBeGreaterThanOrEqual(195);
   });
 });
 
@@ -127,7 +140,7 @@ describe('several files in hand', () => {
     const fault = (): void => { throw new TypeError('x'); };
     const got = await Promise.allSettled([inTurns(steps('a', 2, fault), LATER), inTurns(steps('b', 9), 0), inTurns(steps('c', 4), LATER)]);
     expect(got.map((g) => (g.status === 'rejected' ? (g.reason as Error).constructor : g.value))).toEqual([TypeError, OutOfTime, 'c']);
-    expect(told.filter((t) => t.startsWith('b'))).toEqual(['b1']);
+    expect(told.filter((t) => t.startsWith('b'))).toEqual([]); // its queued turn had already expired: no step runs
     expect(await inTurns(steps('d', 2), LATER)).toBe('d');
   });
 
@@ -162,6 +175,32 @@ describe('⛔ no more than two files are open at once, until our own work on the
     const got = await Promise.all([1, 2, 3, 4].map(() => check().finally(seen.done)));
     expect(got.map((g) => g.outcome)).toEqual(['agrees', 'agrees', 'agrees', 'agrees']);
     expect(seen).toMatchObject({ opened: 4, most: 2 });
+  });
+
+  it('⛔ no place is held while the passwords are fetched: two slow ones leave room for a third file (7.27-CR-W7)', async () => {
+    thread.mockResolvedValueOnce({ outcome: 'locked' }).mockResolvedValueOnce({ outcome: 'locked' }).mockResolvedValue(pages);
+    const given: (() => void)[] = [];
+    const passwords = () => new Promise<readonly string[]>((resolve) => given.push(() => resolve([])));
+    const slow = [1, 2].map(() => checkListAgainstFile({ bytes: aPdf, lines: right, entered: [], context, passwords }));
+    await vi.waitFor(() => expect(given).toHaveLength(2));
+    expect((await check()).outcome).toBe('agrees'); // while both are still asked
+    for (const give of given) give();
+    expect(await Promise.all(slow)).toMatchObject([{ reason: 'locked' }, { reason: 'locked' }]);
+  });
+
+  it('⭐ a locked file takes a place again for the opening with its passwords: still no more than two (7.27-CR-W7)', async () => {
+    const seen = counting(async () => pages);
+    const counted = thread.getMockImplementation()!;
+    thread.mockImplementation(async (file, asked) => (file.passwords.length === 0 ? { outcome: 'locked' } : counted(file, asked)));
+    const passwords = async () => ['secret'];
+    const got = await Promise.all([1, 2, 3, 4].map(() => checkListAgainstFile({ bytes: aPdf, lines: right, entered: [], context, passwords }).finally(seen.done)));
+    expect(got.map((g) => g.outcome)).toEqual(['agrees', 'agrees', 'agrees', 'agrees']);
+    expect(seen).toMatchObject({ opened: 4, most: 2 });
+  });
+
+  it('⛔ found locked, then ended by a limit before it opens: nobody tried, so nothing is said of the file', async () => {
+    thread.mockResolvedValueOnce({ outcome: 'locked' }).mockResolvedValueOnce({ outcome: 'limits' });
+    await expect(checkListAgainstFile({ bytes: aPdf, lines: right, entered: [], context, passwords: async () => ['secret'] })).rejects.toThrow(StatementReaderBusyError);
   });
 
   it('a place comes back after a file that is locked, that cannot be read, and that fails', async () => {

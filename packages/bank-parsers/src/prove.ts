@@ -9,7 +9,7 @@
 import { bankStatement } from '@twt/domain';
 
 import { cellText, daysBetween, parseBalance, parseDate, parseMoney, type Cell, type Money, type ParsedDate, type TableRow } from './cells.js';
-import { columnsOfRow, findHeading, type Columns } from './columns.js';
+import { columnsOfRowInTurns, findHeadingInTurns, type Columns } from './columns.js';
 import { deriveEntryType, extractSenderName, extractVpa, type BankParseResult, type RejectedRow } from './words.js';
 import { findPaymentNumber, holdsPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 import type { Work } from './turns.js';
@@ -258,7 +258,7 @@ export const isInWindow = (iso: string, { startInclusive, endInclusive }: Readin
  */
 export function* proveTable(rows: readonly TableRow[], context: ReadingContext, { loose = false }: ProveOptions = {}): Work<ProvedTable> {
   const no = (reason: NotProvedReason): ProvedTable => ({ ok: false, reason });
-  const heading = findHeading(rows);
+  const heading = yield* findHeadingInTurns(rows);
   if (heading === null) return no('no_headings');
   if (heading === 'ambiguous') return no('ambiguous');
   const { index: headingIndex, columns } = heading;
@@ -274,7 +274,7 @@ export function* proveTable(rows: readonly TableRow[], context: ReadingContext, 
     const row = rows[rowIndex]!;
     if (rowIndex % 256 === 0) yield;
     if (isBlank(row)) continue;
-    if (columnsOfRow(row) !== null) {
+    if ((yield* columnsOfRowInTurns(row)) !== null) {
       if (said(row) === said(rows[headingIndex]!)) continue; // repeated on the next page
       return no('ambiguous'); // a second table, with other columns
     }

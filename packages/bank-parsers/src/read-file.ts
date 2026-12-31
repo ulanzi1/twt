@@ -5,7 +5,7 @@
 // throws only when nothing could be tried (`StatementReaderBusyError`, or `passwords` itself). What goes wrong in our own work on a file is the
 // file's answer, `not_proved`: thrown, the matcher would try it for ever, nobody could set it aside, and its drive would never settle.
 
-import { findHeading, type Columns } from './columns.js';
+import { findHeadingInTurns, type Columns, type FoundHeading } from './columns.js';
 import { cellText, parseDate, parseMoney, type Cell, type TableRow } from './cells.js';
 import { decodeStatementText, saysLocked, statementFileKind } from './kind.js';
 import type { BankParseResult } from './words.js';
@@ -46,27 +46,30 @@ export type StatementOpening =
 
 /**
  * Open a file in the limited thread, with the first of these passwords that fits when it is locked, and do `work` on what came of it. The file keeps its
- * place until `work` is done ({@link inPlace}). ⛔ `work` opens no other file.
+ * place until `work` is done ({@link inPlace}). ⛔ `work` opens no other file. ⛔ No place is held while `passwords` is asked: it goes to the database and
+ * to the key service, and two slow answers would leave no place for anybody (7.27-CR-W7). A locked file therefore takes a place twice, by one deadline.
  */
 export async function withStatement<T>(bytes: Uint8Array, passwords: (() => Promise<readonly string[]>) | undefined, work: (file: StatementOpening) => T | Promise<T>): Promise<T> {
   const kind = statementFileKind(bytes);
   if (kind === 'picture' || kind === 'other') return work({ outcome: 'refused', reason: kind });
-  return inPlace(Date.now() + OPEN_FILE_LIMITS.totalMs - OPEN_FILE_LIMITS.timeMs, async () => work(await openStatement(kind, bytes, passwords)));
+  const until = Date.now() + OPEN_FILE_LIMITS.totalMs - OPEN_FILE_LIMITS.timeMs;
+  const first = await inPlace(until, async () => {
+    const file = await openStatement(kind, bytes, []);
+    return file.outcome === 'locked' && passwords !== undefined ? { isLocked: true as const } : { isLocked: false as const, value: await work(file) };
+  });
+  if (!first.isLocked) return first.value;
+  const candidates = await passwords!();
+  if (candidates.length === 0) return work({ outcome: 'locked' });
+  return inPlace(until, async () => work(await openStatement(kind, bytes, candidates, true)));
 }
 
-async function openStatement(kind: 'text' | 'excel' | 'pdf', bytes: Uint8Array, passwords?: () => Promise<readonly string[]>): Promise<StatementOpening> {
-  const file: OpenFileInput = kind === 'text' ? { kind, text: decodeStatementText(bytes)!, passwords: [] } : { kind, bytes, passwords: [] };
-
-  let opened = await openFile(file, { hasPlace: true });
-  let candidates: readonly string[] = [];
-  const isLocked = opened.outcome === 'locked';
-  if (isLocked) {
-    candidates = (await passwords?.()) ?? [];
-    if (candidates.length > 0) opened = await openFile({ ...file, passwords: candidates }, { hasPlace: true });
-  }
+/** One opening, with these passwords. `wasLocked`: an opening before this one found the file locked. */
+async function openStatement(kind: 'text' | 'excel' | 'pdf', bytes: Uint8Array, candidates: readonly string[], wasLocked = false): Promise<StatementOpening> {
+  const file: OpenFileInput = kind === 'text' ? { kind, text: decodeStatementText(bytes)!, passwords: candidates } : { kind, bytes, passwords: candidates };
+  const opened = await openFile(file, { hasPlace: true });
   if (opened.outcome === 'locked') return { outcome: 'locked' };
   if (opened.outcome === 'not_excel') return { outcome: 'refused', reason: 'other' };
-  if (opened.outcome === 'limits' && opened.opened === undefined && (isLocked || saysLocked(bytes))) return { outcome: 'not_opened' };
+  if (opened.outcome === 'limits' && opened.opened === undefined && (wasLocked || saysLocked(bytes))) return { outcome: 'not_opened' };
   // ⭐ Also when a limit stopped the reading after the lock was open: the family is not asked again for a password that fits.
   const password = candidates[(opened.outcome === 'limits' ? opened.opened : opened)?.passwordIndex ?? -1] ?? null;
   return opened.outcome === 'limits' ? { outcome: 'limits', password, ...(opened.outOfTime ? { outOfTime: true } : {}) } : { outcome: 'opened', kind, opened, password };
@@ -95,7 +98,7 @@ export function* rowsOfFile(
     const rows = yield* pdfRows(opened.pages, { keepNear });
     return rows.ok ? { ...rows, loose: true } : rows;
   }
-  const table = kind === 'text' ? tableOfText(opened.tables) : yield* tableOfWorkbook(opened.tables);
+  const table = kind === 'text' ? yield* tableOfText(opened.tables) : yield* tableOfWorkbook(opened.tables);
   return typeof table === 'string' ? { ok: false, reason: table } : { ok: true, rows: keepNear ? yield* nearInTable(table) : table, loose: false };
 }
 
@@ -104,7 +107,7 @@ export function* rowsOfFile(
  * money, under the payment. ⛔ A blank row ends what stands next to a payment: what follows it is the file's foot.
  */
 function* nearInTable(rows: readonly TableRow[]): Work<readonly TableRow[]> {
-  const heading = findHeading(rows);
+  const heading = yield* findHeadingInTurns(rows);
   if (heading === null || heading === 'ambiguous') return rows;
   const { date, debit, credit, amount, balance, narration, reference } = heading.columns;
   const money = [debit, credit, amount, balance].filter((i) => i !== undefined);
@@ -149,18 +152,24 @@ async function readOpened(file: StatementOpening, context: ReadingContext): Prom
   return { outcome: 'not_proved', reason: reading.reason, password, ...('fault' in reading && reading.fault !== undefined ? { fault: reading.fault } : {}) };
 }
 
-const rowsOf = (table: OpenedTable): TableRow[] => table.rows.map((cells) => ({ cells }));
+function* rowsOf(table: OpenedTable): Work<TableRow[]> {
+  const rows: TableRow[] = [];
+  for (const [i, cells] of table.rows.entries()) {
+    if (i % 256 === 0) yield;
+    rows.push({ cells });
+  }
+  return rows;
+}
 
 /** The separator that gives a heading row; of two, the one that gives more cells in it. */
-function tableOfText(tables: readonly OpenedTable[]): TableRow[] | 'no_headings' {
-  const best = tables
-    .map(rowsOf)
-    .flatMap((rows) => {
-      const heading = findHeading(rows);
-      if (heading === null) return [];
-      return [{ rows, cells: heading === 'ambiguous' ? 0 : rows[heading.index]!.cells.length }];
-    })
-    .sort((a, b) => b.cells - a.cells)[0];
+function* tableOfText(tables: readonly OpenedTable[]): Work<TableRow[] | 'no_headings'> {
+  const found: { readonly rows: TableRow[]; readonly cells: number }[] = [];
+  for (const table of tables) {
+    const rows = yield* rowsOf(table);
+    const heading = yield* findHeadingInTurns(rows);
+    if (heading !== null) found.push({ rows, cells: heading === 'ambiguous' ? 0 : rows[heading.index]!.cells.length });
+  }
+  const best = found.sort((a, b) => b.cells - a.cells)[0];
   return best?.rows ?? 'no_headings';
 }
 
@@ -169,8 +178,14 @@ function tableOfText(tables: readonly OpenedTable[]): TableRow[] | 'no_headings'
  * WITHOUT headings that holds what looks like payments may be the rest of the statement: dropped, its payers would look unpaid.
  */
 function* tableOfWorkbook(tables: readonly OpenedTable[]): Work<TableRow[] | 'no_headings' | 'ambiguous'> {
-  const sheets = tables.map(rowsOf).map((rows) => ({ rows, heading: findHeading(rows) }));
-  const withHeading = sheets.flatMap(({ rows, heading }) => (heading === null ? [] : [{ rows, lines: heading === 'ambiguous' || hasLines(rows, heading) }]));
+  const sheets: { readonly rows: TableRow[]; readonly heading: FoundHeading }[] = [];
+  const withHeading: { readonly rows: TableRow[]; readonly lines: boolean }[] = [];
+  for (const table of tables) {
+    const rows = yield* rowsOf(table);
+    const heading = yield* findHeadingInTurns(rows);
+    sheets.push({ rows, heading });
+    if (heading !== null) withHeading.push({ rows, lines: heading === 'ambiguous' || (yield* hasLines(rows, heading)) });
+  }
   const withLines = withHeading.filter((t) => t.lines);
   if (withLines.length > 1) return 'ambiguous';
   if (withHeading.length > 0) {
@@ -178,7 +193,7 @@ function* tableOfWorkbook(tables: readonly OpenedTable[]): Work<TableRow[] | 'no
       if (heading !== null) continue;
       for (const [i, row] of rows.entries()) {
         if (i % 256 === 0) yield;
-        if (looksLikePayment(row)) return 'ambiguous';
+        if (yield* looksLikePayment(row)) return 'ambiguous';
       }
     }
   }
@@ -186,14 +201,35 @@ function* tableOfWorkbook(tables: readonly OpenedTable[]): Work<TableRow[] | 'no
 }
 
 /** A date, two amounts (what moved and the balance) and a text. ⛔ Without the text it is a bank's summary of balances. */
-function looksLikePayment(row: TableRow): boolean {
+function* looksLikePayment(row: TableRow): Work<boolean> {
   const isText = (c: Cell): boolean => typeof c === 'string' && parseDate(c) === null && parseMoney(c).kind !== 'amount' && /\p{L}{2}/u.test(c);
-  return row.cells.some((c) => parseDate(c) !== null) && row.cells.filter((c) => parseMoney(c).kind === 'amount').length >= 2 && row.cells.some(isText);
+  let dated = false;
+  for (let i = 0; i < row.cells.length; i += 1) {
+    if (i > 0 && i % 256 === 0) yield;
+    if (parseDate(row.cells[i]) !== null) { dated = true; break; }
+  }
+  if (!dated) return false;
+  let amounts = 0;
+  for (let i = 0; i < row.cells.length; i += 1) {
+    if (i % 256 === 0) yield;
+    if (parseMoney(row.cells[i]).kind === 'amount') amounts += 1;
+  }
+  if (amounts < 2) return false;
+  for (let i = 0; i < row.cells.length; i += 1) {
+    if (i % 256 === 0) yield;
+    if (isText(row.cells[i]!)) return true;
+  }
+  return false;
 }
 
 /** Below its headings, a row with a date or with money. ⛔ Not the date alone: a sheet whose dates cannot be read would hide behind the other one. */
-function hasLines(rows: readonly TableRow[], heading: { readonly index: number; readonly columns: Columns }): boolean {
+function* hasLines(rows: readonly TableRow[], heading: { readonly index: number; readonly columns: Columns }): Work<boolean> {
   const { date, debit, credit, amount, balance } = heading.columns;
   const money = [debit, credit, amount, balance].filter((i) => i !== undefined);
-  return rows.slice(heading.index + 1).some((row) => parseDate(row.cells[date]) !== null || money.some((i) => parseMoney(row.cells[i]).kind !== 'nil'));
+  for (let at = heading.index + 1; at < rows.length; at += 1) {
+    if ((at - heading.index - 1) % 256 === 0) yield;
+    const row = rows[at]!;
+    if (parseDate(row.cells[date]) !== null || money.some((i) => parseMoney(row.cells[i]).kind !== 'nil')) return true;
+  }
+  return false;
 }

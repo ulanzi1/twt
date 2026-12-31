@@ -14,7 +14,7 @@
 import { schema } from '@twt/domain';
 
 import { cellText, type Side, type SideText } from './cells.js';
-import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber, saysChannel, saysNeft, withoutLineBreaks } from './payment-number.js';
+import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAroundInTurns, numbersIn, numbersPrinted, savedPaymentNumber, saysChannel, saysNeft, withoutLineBreaks } from './payment-number.js';
 import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
 import { StatementReaderBusyError } from './open-file.js';
 import { rowsOfFile, withStatement, withinTime, type StatementOpening } from './read-file.js';
@@ -123,24 +123,34 @@ function* depositOf(line: Line, columns: Columns): Work<Deposit> {
   const references = columns.reference.map((i) => cells[i]!);
   const all = cells.join(' ');
   const found = findPaymentNumber(references, textIn(line.row, columns.narration), all);
-  const own = new Set(cells.flatMap((cell) => [...numbersPrinted(cell)]));
+  // ⛔ Asked once: asking the whole line again at each of its cells takes the square of its length, in one step (7.27-CR-W11).
+  const said = saysNeft(all) ? 'NEFT' : '';
+  const own = new Set<string>();
+  const stated = new Set<string>(); // the numbers right after a channel word
+  let showsANumber = false;
+  for (const [i, cell] of cells.entries()) {
+    if (i % 256 === 255) yield;
+    for (const n of numbersPrinted(cell)) own.add(n);
+    for (const n of numbersAfterChannel(cell)) stated.add(n);
+    showsANumber ||= numbersIn(cell, said).length > 0;
+  }
   if (found.kind === 'found') own.add(found.number); // its place says so, a mobile's shape or not
   yield; // here and at the end: the text next to a file's last payment may be its whole foot
-  const printed = new Set([...own, ...numbersAround(line.row.near ?? '')]);
+  const printed = new Set([...own, ...(yield* numbersAroundInTurns(line.row.near ?? ''))]);
   // ⛔ Not `own.size`: any 22 letters and digits would do there, or a bank's own 16-character id beside a UPI payment, and a deposit without a number
   // would raise a doubt for nothing. `unsure` counts: the line shows a number, and a person has said whose it is.
-  const hasOwn = found.kind !== 'none' || cells.some((cell) => numbersIn(cell, all).length > 0);
-  const stated = new Set(cells.flatMap((cell) => [...numbersAfterChannel(cell)]));
+  const hasOwn = found.kind !== 'none' || showsANumber;
   // ⛔ A line that shows only a mobile number binds nothing: the payment's number may stand on the next row. In a reference column it does.
   const binds = hasOwn && (inReferences(references, all)?.kind === 'found' || [...own].some((n) => !isMobile(n)));
   const reach = stated.size > 0 ? stated : binds ? own : printed;
   const { sides } = line.row;
-  const on = (side: Side): ReadonlySet<string> =>
-    reach !== printed || sides === undefined ? reach : new Set([...own, ...numbersAround([sides[side].narration, ...sides[side].references].join('\n \n'))]);
+  const on = function* (side: Side): Work<ReadonlySet<string>> {
+    return reach !== printed || sides === undefined ? reach : new Set([...own, ...(yield* numbersAroundInTurns([sides[side].narration, ...sides[side].references].join('\n \n')))]);
+  };
   yield;
-  const above = on('above');
+  const above = yield* on('above');
   yield;
-  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach, above, below: on('below') };
+  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach, above, below: yield* on('below') };
 }
 
 /**
@@ -152,7 +162,7 @@ const CHARGE =
 
 /**
  * Does one line of a side's text, or two that follow one another, show a number? ⛔ Not only the text as one: a number that ends its line runs into the
- * digits that open the next one (a branch code, a phone-number address) and is lost. ⛔ Not {@link numbersAround}: any 22 letters and digits would do
+ * digits that open the next one (a branch code, a phone-number address) and is lost. ⛔ Not {@link numbersAroundInTurns}: any 22 letters and digits would do
  * there, part of an address too. `line`: see {@link numbersIn}.
  */
 function* showsOnALine({ narration, references }: SideText, line: string): Work<boolean> {
@@ -167,6 +177,13 @@ function* showsOnALine({ narration, references }: SideText, line: string): Work<
   }
   return false;
 }
+
+/**
+ * Above this, a side's text is a file's head or foot, and it is asked line by line only ({@link showsOnALine}): the whole rule reads it in one step. So
+ * there a number is not seen that only the whole rule finds: one broken over three lines or more, a mobile's shape in its place, a 16-character word
+ * with no NEFT anywhere.
+ */
+const LONG_SIDE = 32 * 1024;
 
 /**
  * If every text of the file stood on this side: how many of its payments, money out too, name UPI, IMPS, NEFT or RTGS and show no number? On the side
@@ -187,7 +204,9 @@ export function* paymentsWithoutNumber(proved: readonly Line[], columns: Columns
     const isAtEnd = i === 0 || i === proved.length - 1;
     if (!saysChannel(isAtEnd ? own : all) || (line.change < 0 && CHARGE.test(own))) continue;
     const isNone = (references: readonly string[], narration: string, said: string): boolean => findPaymentNumber(references, narration, said).kind === 'none';
-    if (isNone(columns.reference.map((c) => cells[c]!), textIn(line.row, columns.narration), own) && isNone(text.references, text.narration, all) && !(yield* showsOnALine(text, all))) count += 1;
+    if (!isNone(columns.reference.map((c) => cells[c]!), textIn(line.row, columns.narration), own)) continue;
+    const isLong = [text.narration, ...text.references].reduce((sum, t) => sum + t.length, 0) > LONG_SIDE;
+    if ((isLong || isNone(text.references, text.narration, all)) && !(yield* showsOnALine(text, all))) count += 1;
   }
   return count;
 }

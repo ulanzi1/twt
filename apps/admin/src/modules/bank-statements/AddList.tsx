@@ -180,6 +180,7 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
       {
         onSuccess: (res) => {
           write.setSending(false);
+          if (res.outcome === 'accepted' || res.outcome === 'waiting') setAnswer(null);
           if (res.outcome === 'accepted') onOutcome('done', res.line_count === 0 ? t.acceptedNone : fill(res.line_count === 1 ? t.acceptedOne : t.accepted, { count: String(res.line_count) }));
           else if (res.outcome === 'waiting') onOutcome('done', `${t.waiting} ${bankStatementsEn.handReading.waits[res.waits_for]}`);
           else {
@@ -218,7 +219,9 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
       if (covers.from === '' || covers.to === '' || covers.from > covers.to) return setPrompt(t.daysPrompt);
       own = covers;
     }
-    edited();
+    // ⭐ After an unfinished check the second person's button stays until the send has an answer: a failed one (the server busy) must not take it away.
+    if (secondPerson && isUnfinished) setPrompt(null);
+    else edited();
     send(
       {
         lines: lines.map((l) => ({ date: l.date, amount_paise: l.amountPaise, payment_number: l.paymentNumber })),

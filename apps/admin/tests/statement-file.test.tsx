@@ -389,6 +389,28 @@ describe('adding a list (AC3, AC4)', () => {
     expect(body(1)).toMatchObject({ covers: { from: '2026-12-01', to: '2026-12-15' }, second_person: true });
   });
 
+  it('⭐ 7.27 — a second-person send that fails keeps the answer and its button: one more press sends it, with no new check first', async () => {
+    api.sendStatementList
+      .mockResolvedValueOnce({ outcome: 'not_finished' })
+      .mockRejectedValueOnce(refusal('reconciliation.list_reader_busy', 503))
+      .mockResolvedValueOnce({ outcome: 'waiting', transcription_id: VERSION, line_count: 2, waits_for: 'not_finished' });
+    mount();
+    await sendList();
+    await screen.findByTestId('hand-list-second-person');
+    await free();
+    click('hand-list-enters-days');
+    type('hand-list-from', '2026-12-01');
+    type('hand-list-to', '2026-12-15');
+    click('hand-list-second-person');
+    await screen.findByTestId('statement-file-notice');
+    await free();
+    expect(text('hand-list-answer')).toContain(NOT_FINISHED);
+    click('hand-list-second-person');
+    await waitFor(() => expect(screen.queryByTestId('hand-list-answer')).toBeNull()); // saved: the answer goes
+    expect(api.sendStatementList).toHaveBeenCalledTimes(3);
+    expect(body(2)).toEqual(body(1));
+  });
+
   it('7.27 — "Check the list" again sends the same list under the same id; another list takes the answer and its button away', async () => {
     api.sendStatementList.mockResolvedValue({ outcome: 'not_finished' });
     mount();

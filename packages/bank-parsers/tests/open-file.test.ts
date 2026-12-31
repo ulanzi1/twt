@@ -48,7 +48,7 @@ describe('the limited thread', () => {
       seen.add(JSON.stringify(await got));
     }
     expect([...seen]).toEqual([JSON.stringify({ outcome: 'limits', opened: { passwordIndex: 1 } })]);
-  });
+  }, 90_000); // 150 threads one after another: 22 to 26 s with two busy loops on each core
 
   it('⛔ on a Node that cannot tell a thread’s memory: an error, no reading, and the server lives on', async () => {
     const proto = Worker.prototype as { getHeapStatistics?: unknown };

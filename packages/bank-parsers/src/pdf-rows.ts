@@ -292,12 +292,21 @@ export function* withNear(rows: readonly RowWithText[], narrations: number): Wor
     }
     const [above, below] = [before[at]!, before[at + 1]!];
     at += 1;
-    const textsOf = (lines: readonly RowWithText[]): string[] => item.text!.map((_, c) => lines.map((l) => l.text![c]!).filter((t) => t !== '').join('\n'));
-    const side = (lines: readonly RowWithText[]): SideText => {
-      const texts = textsOf(lines);
+    // ⛔ A turn between the columns: under one payment may stand a file's whole foot.
+    const textsOf = function* (lines: readonly RowWithText[]): Work<string[]> {
+      const texts: string[] = [];
+      for (let c = 0; c < item.text!.length; c += 1) {
+        yield;
+        texts.push(lines.map((l) => l.text![c]!).filter((t) => t !== '').join('\n'));
+      }
+      return texts;
+    };
+    const side = function* (lines: readonly RowWithText[]): Work<SideText> {
+      const texts = yield* textsOf(lines);
       return { narration: texts.slice(0, narrations).filter((t) => t !== '').join(' '), references: texts.slice(narrations) };
     };
-    out.push({ ...item.row, near: textsOf([...above, item, ...below]).join('\n \n'), sides: { above: side([...above, item]), below: side([item, ...below]) } });
+    const near = (yield* textsOf([...above, item, ...below])).join('\n \n');
+    out.push({ ...item.row, near, sides: { above: yield* side([...above, item]), below: yield* side([item, ...below]) } });
   }
   return out;
 }

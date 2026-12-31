@@ -6,6 +6,7 @@
 // money out and under headings we do not know (`2026-12-29-713` DL3): counted there, files that read well would stop reading.
 
 import { contribution } from '@twt/domain';
+import type { Work } from './turns.js';
 
 const { NEFT_NUMBER } = contribution;
 /** The one rule for what a payment number is and how it is saved: the domain's, given on from here for the callers of this package. */
@@ -192,17 +193,113 @@ export function numbersAfterChannel(text: string): ReadonlySet<string> {
   return new Set(besideChannel(text).filter((t) => !isMobile(t)).flatMap((t) => savedPaymentNumber(t) ?? []));
 }
 
+/** Bounded scans for neighbouring text, which can include the file's entire footer (7.27-CR-W2). */
+const TEXT_PART = 32 * 1024;
+const ALNUM = /^[A-Za-z0-9]$/;
+const SMALL_WORD = new RegExp(`^(?:${SMALL_WORDS})$`, 'i');
+
+/** Whether the original line's first/last word has a digit, without scanning an arbitrarily long word in one turn. */
+function* digitAtEdge(text: string, end: boolean): Work<boolean> {
+  for (let at = end ? text.length - 1 : 0, seen = 0; at >= 0 && at < text.length; at += end ? -1 : 1, seen += 1) {
+    if (seen > 0 && seen % TEXT_PART === 0) yield;
+    const c = text[at]!;
+    if (!ALNUM.test(c)) return false;
+    if (c >= '0' && c <= '9') return true;
+  }
+  return false;
+}
+
+/** Exactly `withoutLineBreaks`, retaining the digit rule of each ORIGINAL line. */
+function* joinLinesInTurns(lines: readonly string[]): Work<string> {
+  const first = lines[0] ?? '';
+  const parts = [first];
+  let endsInDigit = yield* digitAtEdge(first, true);
+  for (let i = 1; i < lines.length; i += 1) {
+    if (i % 256 === 0) yield;
+    const after = lines[i]!;
+    parts.push(endsInDigit && (yield* digitAtEdge(after, false)) ? after : ` ${after}`);
+    endsInDigit = yield* digitAtEdge(after, true);
+  }
+  yield;
+  return parts.join('');
+}
+
+/** TOKEN has at most 22 characters: one character before and 23 after preserve both boundary assertions. */
+function* printedTokensInTurns(text: string, found: Set<string>): Work<void> {
+  for (let from = 0; from < text.length; from += TEXT_PART) {
+    yield;
+    const end = Math.min(text.length, from + TEXT_PART);
+    const offset = Math.max(0, from - 1);
+    const part = text.slice(offset, end + 23);
+    for (const match of part.matchAll(TOKEN)) {
+      const start = offset + match.index;
+      if (start < from || start >= end || isMobile(match[0])) continue;
+      const number = savedPaymentNumber(match[0]);
+      if (number !== null) found.add(number);
+    }
+  }
+}
+
+/**
+ * AFTER_CHANNEL allows unlimited separators and small words. A fixed overlap would lose a mobile after a long `UPI / CR / ...` prefix, so consume
+ * those parts in turns too. The captured word and the small words have disjoint lengths; no regex backtracking changes which one can be taken.
+ */
+function* channelNumbersInTurns(text: string, found: Set<string>): Work<void> {
+  let from = 0;
+  while (from < text.length) {
+    yield;
+    const end = Math.min(text.length, from + TEXT_PART);
+    const offset = Math.max(0, from - 1);
+    const candidates = new RegExp(`${CHANNEL}(?=[^A-Za-z0-9])`, 'gi');
+    const part = text.slice(offset, end + 23);
+    let consumed = false;
+    for (const match of part.matchAll(candidates)) {
+      const start = offset + match.index;
+      if (start < from || start >= end) continue;
+      let at = start + match[0].length;
+      for (;;) {
+        while (at < text.length && !ALNUM.test(text[at]!)) {
+          at += 1;
+          if (at % TEXT_PART === 0) yield;
+        }
+        const wordFrom = at;
+        while (at < text.length && ALNUM.test(text[at]!) && at - wordFrom <= 22) at += 1;
+        const word = text.slice(wordFrom, at);
+        if (word.length >= 12 && word.length <= 22 && text[at] !== '@') {
+          const number = savedPaymentNumber(word);
+          if (number !== null) found.add(number);
+          from = at; // the global regex resumes AFTER its captured word, even when that word is not usable
+          consumed = true;
+          break;
+        }
+        if (!SMALL_WORD.test(word) || at === text.length) break;
+        if (at % TEXT_PART < word.length + 1) yield;
+      }
+      if (consumed) break;
+    }
+    if (!consumed) from = end;
+  }
+}
+
 /**
  * {@link numbersPrinted} for the text NEXT TO a payment, which holds the lines of several payments one under the other: each two that follow one
  * another are read together too. ⛔ Not only as one run: a number's tail, the next number and the following tail make one long word, and every one is
- * lost. Only the two halves at the break can add anything, so only they are looked at: this runs for every deposit, on the server's own thread.
+ * lost. Only the two halves at the break can add anything, so only they are looked at. It pauses INSIDE its scans: this text may be a file's whole foot.
  */
-export function numbersAround(text: string): ReadonlySet<string> {
+export function* numbersAroundInTurns(text: string): Work<ReadonlySet<string>> {
   const lines = text.split(/\r?\n/);
-  const found = new Set(numbersPrinted(text));
+  yield;
+  const joined = yield* joinLinesInTurns(lines);
+  const found = new Set<string>();
+  yield* printedTokensInTurns(text, found);
+  yield* printedTokensInTurns(joined, found);
+  yield* channelNumbersInTurns(joined, found);
   for (let i = 1; i < lines.length; i += 1) {
-    const [tail, head] = [wordAtEnd(lines[i - 1]!), /^[A-Za-z0-9]*/.exec(lines[i]!)![0]];
-    if (!/\d/.test(tail) || !/\d/.test(head) || lines[i]![head.length] === '@') continue; // an address is no number
+    if (i % 256 === 0) yield;
+    // More than 22 letters/digits can never be a saved number, so a long word need not be scanned in full here.
+    const tail = wordAtEnd(lines[i - 1]!.slice(-23));
+    const head = /^[A-Za-z0-9]*/.exec(lines[i]!.slice(0, 23))![0];
+    if (!/\d/.test(tail) || !/\d/.test(head) || lines[i]![head.length] === '@') continue;
     const word = `${tail}${head}`;
     const number = isMobile(word) ? null : savedPaymentNumber(word);
     if (number !== null) found.add(number);

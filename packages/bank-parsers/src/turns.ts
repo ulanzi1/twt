@@ -22,9 +22,10 @@ export async function inTurns<T>(work: Work<T>, untilMs: number): Promise<T> {
   await nextTurn();
   let from = performance.now();
   for (;;) {
-    const step = work.next();
-    if (step.done === true) return step.value;
     if (Date.now() > untilMs) throw new OutOfTime();
+    const step = work.next();
+    if (Date.now() > untilMs) throw new OutOfTime();
+    if (step.done === true) return step.value;
     if (performance.now() - from >= TURN_MS) {
       await nextTurn();
       from = performance.now();

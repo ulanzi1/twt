@@ -97,8 +97,18 @@ For a file that `readStatementFile` could not prove, a program on an office comp
 
 ### What it costs the server (Story 7.27; measured 2026-12-31 on an 8-core Mac, made-up files)
 
-- **The longest step without a `yield`,** on the largest files the limits allow (99,000 rows; 200,000 words; 300 pages): about 50 ms at most, garbage collection apart. One exception: a
-  single payment with a foot of 90,000 rows under it, 0.13 s. Before, single steps took up to 1.7 s, and 5,000 list lines whose numbers are not in the file 0.4 s.
+- **The longest step without a `yield`,** on the largest files tried (99,000 rows; 200,000 words; 300 pages): about 50 ms at most, garbage collection apart. ⚠ Not a
+  bound for every file: a step is counted in rows and lines, ⛔ in characters, so very long cells make longer ones (300 rows of 64,000 characters: 0.6 s).
+  Before, single steps took up to 1.7 s, and 5,000 list lines whose numbers are not in the file 0.4 s.
+- **Review follow-ups, 2026-12-31:** the text next to a payment, which may be a file's whole foot, is scanned in parts; workbook discovery pauses within wide rows
+  and on other sheets; the deadline is checked before each step and before a final result is taken (`review-boundaries.test.ts`).
+- **At most 8 narration and 8 reference columns are read** (`TEXT_COLUMNS`), and `withNear` pauses between them. Without both, a 215 KB file with thousands of
+  "Narration" headings held the server 186 s and took 3.3 GB; with them, 24 ms and under 400 MB (the test server).
+- **A side's text over 32 KB** (a file's head or foot) is asked by `paymentsWithoutNumber` line by line only. There it does not see a number that only the whole
+  rule finds: one broken over three lines or more, a mobile's shape after a channel word, a 16-character word with no NEFT. With a long foot under its last payment
+  (a 4.7 MB CSV) the longest step went from 410 ms to 46 ms.
+- **A payment's line with very many cells** is asked about NEFT once, ⛔ once for each cell.
+- **No place is held while a locked file's passwords are fetched**: it takes a place twice, by one deadline.
 - **What the thread hands back is unpacked in one step** before our first turn: no longer hold than 6 ms was seen, for 10.7 MB of CSV and for a PDF of 3.6 MB.
 - **Four of the largest files sent together** (10.7 MB of CSV each): 690 MB more memory when only the opening held a place, 576 MB since the work holds it too (the heap: 975 and 556 MB).
 

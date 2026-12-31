@@ -38,17 +38,20 @@ domain is ⛔ no address (404).
 
 | Setting (Dokploy project environment) | Holds |
 | --- | --- |
-| `ADMIN_HOST` | the bare host name in small letters, e.g. `admin.example.org`. ⛔ No `https://`, no slash, no path, no port |
+| `ADMIN_HOST` | the bare host name in small letters, e.g. `admin.example.org`. ⛔ No `https://`, no slash, no path, no port, no dot at the end |
 | `WEBAUTHN_RP_ID` | the Trust's MAIN domain, e.g. `example.org` (⛔ not the admin host): what staff passkeys are tied to |
 
 - `ADMIN_HOST` is the ONE place the address is written. The admin router, the api's sign-in check (`WEBAUTHN_EXPECTED_ORIGIN`) and
   the links in staff emails (`ADMIN_APP_ORIGIN`, `jobs`) are all made from it.
 - **Unset or empty:** the deployment stops and names it; the api is not deployed either. **Mistyped** (a capital letter, `https://`
-  in front, a slash or a path at the end): the api refuses to start and says so.
+  in front, a slash or a path at the end, a port, a dot at the end), or not a name UNDER `WEBAUTHN_RP_ID` (the main domain itself,
+  another domain), or its `www.`: the api refuses to start and says so. ⚠ The router is made from the value all the same: with the main
+  domain or `www.` in `ADMIN_HOST`, the admin site takes the public site's addresses until it is corrected.
 - ⚠ **`WEBAUTHN_RP_ID` cannot be changed later without a cost:** every passkey stops working, and every member of staff registers
   again. Because it is the main domain, the admin site can move to another name under it. The price: any site the Trust runs under
   that domain could ask for the passkey.
-- The DNS record is `cloudflare_record.admin` in `infra/cloudflare/zone.tf`; its name must be the first part of `ADMIN_HOST`.
+- The DNS record is `cloudflare_record.admin` in `infra/cloudflare/zone.tf`; it makes `admin.` + the zone's name, and `ADMIN_HOST` must be exactly that.
+  Another name means changing both.
 
 **The routing rules** (labels in `compose.yaml`; Dokploy's Traefik reads them from Docker):
 

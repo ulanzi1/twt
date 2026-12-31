@@ -260,9 +260,9 @@ describe('every in-site link written as text leads to a page (AC4, AC6)', () => 
     });
   }
 
-  /** `href="…"`, `href={'…'}`, ``href={`…`}``: what starts with `/`, or with `#/` (an address the site does not have). */
+  /** `href="…"`, `href={'…'}`, ``href={`…`}``, and `href: '…'` in an object, also after `condition ?`: what starts with `/`, or with `#/` (no such address). */
   function linksIn(source: string): string[] {
-    return [...source.matchAll(/\bhref=\{?(["'`])(#?\/.*?)\1/g)].map((match) => match[2]!);
+    return [...source.matchAll(/\bhref(?:=\{?|:\s*)(?:[^,'"`?\n]*\?\s*)?(["'`])(#?\/.*?)\1/g)].map((match) => match[2]!);
   }
 
   /** ⛔ `matchedRoutes` always holds `/`, even for an address that does not exist; only `foundRoute` says that a page was found. */
@@ -278,6 +278,14 @@ describe('every in-site link written as text leads to a page (AC4, AC6)', () => 
 
   it('there are links to check', () => {
     expect(links.length).toBeGreaterThan(0);
+  });
+
+  it('the links the helpdesk and Trustee-Lite pages hold as data are read too', () => {
+    const readFrom = (file: string): string[] => links.filter((found) => found.file === file).map(({ link }) => link);
+    expect(readFrom('src/modules/helpdesk/crossLinks.ts')).toHaveLength(3);
+    // two of the six are written `href: id ? '…' : null`
+    expect(readFrom('src/modules/trustee-lite/crossLinks.ts')).toHaveLength(6);
+    expect(linksIn('{ href: `/p/${p}/no-such-page` }').map(leadsToAPage)).toEqual([false]);
   });
 
   it('each one is a page of the router', () => {
@@ -364,6 +372,10 @@ describe('the image builds from a clean checkout, and its server never keeps an 
   it('the page itself is asked for again each time (F8)', () => {
     expect(location('/')).toMatch(/^\s*add_header Cache-Control "no-cache";$/m);
     expect(location('/')).toMatch(/try_files \$uri \$uri\/ \/index\.html;/);
+  });
+
+  it('⛔ an api address is never answered with the page (the api is down: its route is gone)', () => {
+    expect(location('/api/')).toMatch(/^\s*return 503;$/m);
   });
 
   it('⛔ a missing script is never answered with the page', () => {

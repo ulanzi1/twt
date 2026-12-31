@@ -192,7 +192,7 @@ describe('<MemberStatusPanel> (admin variant)', () => {
     const flags = screen.getByTestId('section-special-flags');
     expect(flags).toHaveTextContent(/concealment review required/i);
     // Story 14.8 (AC6) — the exact address: `/moderation/appeals`, without the Pariwar, is no page of the site.
-    expect(screen.getByRole('link', { name: 'View appeals for this member' })).toHaveAttribute('href', `/p/${PARIWAR}/moderation/appeals`);
+    expect(screen.getByRole('link', { name: 'View open appeals in this Pariwar' })).toHaveAttribute('href', `/p/${PARIWAR}/moderation/appeals`);
     expect(screen.getByTestId('appeal-cta')).toHaveAttribute('href', `/p/${PARIWAR}/moderation/appeals`);
     expect(screen.getByTestId('headline-status')).toHaveTextContent(/suspended/i);
   });

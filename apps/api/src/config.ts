@@ -361,6 +361,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     );
   }
 
+  // Story 14.8 (code review) — a deployment needs more than the spelling. A dot at the end, a port or `*.` is a valid URL that
+  // equals its own origin, yet refuses every sign-in or is not routed; the MAIN domain or `www.` gives the public site's addresses
+  // to the admin site; a wrong `WEBAUTHN_RP_ID` refuses every passkey. Development (http://localhost and a port) is not asked. ⚠ Not checked: that
+  // `WEBAUTHN_RP_ID` is not a public suffix such as `org.in` (that needs a list; browsers refuse the passkeys).
+  const rpId = requireEnv(env, 'WEBAUTHN_RP_ID');
+  if (isProd) {
+    const { hostname } = new URL(expectedOrigin);
+    const bare = expectedOrigin === `https://${hostname}` && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(hostname);
+    if (!bare || !hostname.endsWith(`.${rpId}`) || hostname === `www.${rpId}`) {
+      throw new Error(
+        `[config] WEBAUTHN_EXPECTED_ORIGIN must be https:// + ADMIN_HOST, a host name under WEBAUTHN_RP_ID: no port, no dot at the end, ` +
+          `not the main domain and not www. (got ${JSON.stringify(expectedOrigin)} with WEBAUTHN_RP_ID ${JSON.stringify(rpId)}). ` +
+          `E.g. ADMIN_HOST=admin.example.org and WEBAUTHN_RP_ID=example.org`,
+      );
+    }
+  }
+
   // Turnstile secret NAME is OPTIONAL (env[...] not requireEnv) — absent ⇒ no-op seam.
   const rawTurnstileSecretName = env['TURNSTILE_SECRET_NAME'];
   const turnstileSecretName =
@@ -392,7 +409,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     // Secure cookies are mandatory in production; relaxed for local http dev.
     cookieSecure: env['COOKIE_SECURE'] === '1' || isProd,
     webauthn: {
-      rpId: requireEnv(env, 'WEBAUTHN_RP_ID'),
+      rpId,
       rpName: env['WEBAUTHN_RP_NAME'] ?? 'TWT Admin',
       expectedOrigin,
     },

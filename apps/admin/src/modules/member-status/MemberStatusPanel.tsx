@@ -164,7 +164,7 @@ export function MemberStatusPanel({ pariwarId, payload, identity }: MemberStatus
             data-testid="appeal-cta"
             className="inline-block rounded border border-status-fail-border px-4 py-2 text-sm font-medium text-status-fail-fg"
           >
-            View appeals for this member
+            View open appeals in this Pariwar
           </a>
           <p className="mt-1 text-xs opacity-60">
             An appeal is the member&rsquo;s own act (Niyamavali §8.8). To record one taken by phone,

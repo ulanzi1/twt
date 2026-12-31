@@ -35,3 +35,35 @@ describe('WEBAUTHN_EXPECTED_ORIGIN — the exact origin a browser sends, or the 
     expect(() => load(origin)).toThrow(/WEBAUTHN_EXPECTED_ORIGIN[^]*ADMIN_HOST/);
   });
 });
+
+describe('in a deployment — a bare host name under the passkey domain', () => {
+  const deployed = (origin: string, rpId = 'example.org'): string =>
+    loadConfig({ ...base, NODE_ENV: 'production', OTP_AUDIT_CORRELATION_KEY: 'k', WEBAUTHN_RP_ID: rpId, WEBAUTHN_EXPECTED_ORIGIN: origin })
+      .webauthn.expectedOrigin;
+
+  it.each(['https://admin.example.org', 'https://admin.staging.example.org'])('%s starts, unchanged', (origin) => {
+    expect(deployed(origin)).toBe(origin);
+  });
+
+  it.each([
+    ['a dot at the end', 'https://admin.example.org.'],
+    ['a port', 'https://admin.example.org:8443'],
+    ['a wildcard', 'https://*.example.org'],
+    ['plain http', 'http://admin.example.org'],
+    ['the main domain', 'https://example.org'],
+    ['www', 'https://www.example.org'],
+    ['another domain', 'https://admin.example.net'],
+    ['a name that only ends alike', 'https://adminexample.org'],
+  ])('⛔ %s (%s) refuses, and names both settings', (_what, origin) => {
+    expect(() => deployed(origin)).toThrow(/ADMIN_HOST[^]*WEBAUTHN_RP_ID/);
+  });
+
+  it.each([
+    ['typed with https://', 'https://example.org'],
+    ['in capitals', 'Example.org'],
+    ['mistyped', 'exmaple.org'],
+    ['the admin address itself', 'admin.example.org'],
+  ])('⛔ a passkey domain %s (%s) refuses', (_what, rpId) => {
+    expect(() => deployed('https://admin.example.org', rpId)).toThrow(/WEBAUTHN_RP_ID/);
+  });
+});

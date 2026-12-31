@@ -7,6 +7,10 @@
 **/*.tsbuildinfo
 **/.env
 **/.env.*
+# Keys. The deploy workflow's sign-in step writes `gha-creds-*.json` into the checkout.
+**/gha-creds-*.json
+**/*.pem
+**/*.key
 .git
 .pnpm-store
 .claude

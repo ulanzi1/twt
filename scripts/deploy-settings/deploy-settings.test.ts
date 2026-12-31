@@ -95,14 +95,21 @@ describe('the scanner finds a name in each shape the code uses', () => {
     ['the environment under another name', ["const settings = process.env; settings['A_B'];"], ['A_B']],
     ['given to a parameter of another name', ["function a(from: NodeJS.ProcessEnv) { return from['A_B']; } a(process.env);"], ['A_B']],
     ['a comment, or a field of something else', ["// process.env['A_B']\nenv.payload; row.A_B;"], []],
+    ['taken apart in a parameter', ['function a({ A_B, C_D: c }: NodeJS.ProcessEnv) {} a(process.env); function b({ E_F } = process.env) {}'], ['A_B', 'C_D', 'E_F']],
+    ['taken apart in a parameter of another type, given the environment by a call', ['function a({ A_B }: Env) {} a(process.env);'], ['A_B']],
+    // ⚠ These two name the environment somewhere: a file that never does is not read at all, and they would pass by that alone.
+    ['taken apart in a parameter that is not the environment', ['function a({ A_B }: Options) {} a(options); // env'], []],
+    ['taken apart in a parameter that only holds the environment', ['function a({ env, ...rest }: { env: NodeJS.ProcessEnv }) {}'], []],
+    ['asked whether it is there', ["'A_B' in process.env; const K = 'C_D'; K in env;"], ['A_B', 'C_D']],
+    ['asked of something else', ["'A_B' in row; // env"], []],
   ])('%s', (_what, files, expected) => {
     expect(names(...files)).toEqual(expected);
   });
 
   it('a name it cannot follow is reported, not skipped', () => {
-    const { names: none, unreadable } = settingsIn([{ file: 'f.ts', text: 'process.env[`A_${x}`]; const { ...all } = process.env; function a(k: string) { return env[k]; }' }]);
+    const { names: none, unreadable } = settingsIn([{ file: 'f.ts', text: 'process.env[`A_${x}`]; const { ...all } = process.env; function a(k: string) { return env[k]; } const { [x]: y } = process.env;' }]);
     expect(none.size).toBe(0);
-    expect(unreadable.map(({ text }) => text)).toEqual(['process.env[`A_${x}`]', '{ ...all } = process.env', 'env[k]']);
+    expect(unreadable.map(({ text }) => text)).toEqual(['process.env[`A_${x}`]', '{ ...all } = process.env', 'env[k]', '{ [x]: y } = process.env']);
   });
 
   it('an Astro page: its first part and its body', () => {
@@ -171,14 +178,21 @@ describe('the form of each setting', () => {
     expect(JSON.stringify(compose)).not.toMatch(/\$\{DATABASE_URL\b/);
   });
 
-  it('⛔ an optional setting is really unset when nobody sets it (`NAME:`); the older `${NAME}` form does not spread', () => {
-    const older = SERVERS.flatMap((server) => Object.entries(passed(server)).filter(([name, value]) => value === `\${${name}}`).map(([name]) => `${server} ${name}`));
+  it('⛔ an optional setting is really unset when nobody sets it (`NAME:`); the older forms that give an empty text do not spread', () => {
+    // `${NAME}`, `${NAME:-}`, `${NAME-}` and `$NAME` all hand the server an empty text when nobody sets it, under this name or another.
+    const emptyText = (value: unknown): boolean => typeof value === 'string' && /^\$(\{[A-Z][A-Z0-9_]*(:?-)?\}|[A-Z][A-Z0-9_]*)$/.test(value);
+    const older = SERVERS.flatMap((server) => Object.entries(passed(server)).filter(([, value]) => emptyText(value)).map(([name]) => `${server} ${name}`));
+    expect(['${X}', '${X:-}', '${X-}', '${OTHER:-}', '$X'].every(emptyText)).toBe(true);
+    expect(['${X:-info}', '${X:?why}', 'twt-${X}', '$$X', null].some(emptyText)).toBe(false);
     expect(older.sort()).toEqual([
       'api APP_LINKS_BASE_URL',
+      'api CLAIM_NOMINEE_CALLS_CLEARED',
+      'api INVITE_LINKS_ENABLED',
       'api SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME',
       'api SMS_REPORT_WEBHOOK_TOKEN_NEXT_SECRET_NAME',
       'api SMS_REPORT_WEBHOOK_TOKEN_SECRET_NAME',
       'jobs APP_LINKS_BASE_URL',
+      'jobs CLAIM_NOMINEE_CALLS_CLEARED',
       'jobs SMS_GATEWAY_API_KEY_SECRET_NAME',
       'jobs SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME',
       'public APP_DISPLAY_NAME',

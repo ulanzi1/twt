@@ -8,7 +8,7 @@
 #
 # The image must be built already, from the root of the checkout:
 #   docker build -f apps/<app>/Dockerfile -t twt-check/<app>:check .
-# Needs Bash 4, Docker 25 with Compose 2.24, Node, and `pnpm install` done (for the migrations). IMAGE_TAG names another tag; COMPOSE another
+# Needs Docker 25 with Compose 2.24, Node, and `pnpm install` done (for the migrations). IMAGE_TAG names another tag; COMPOSE another
 # command for `docker compose`.
 #
 # ⛔ What this does not prove: that a value the operator sets is right, that Google answers as the stand-in does, or that a job does its work.
@@ -48,8 +48,9 @@ if [ "$app" != admin ]; then
   say "a database, migrated"
   compose up -d --wait postgres
   address="$(compose port postgres 5432)"
-  # From the checkout, as before a deployment. ⛔ Not the settings of the shell this runs in.
-  (cd "$root" && env -u GOOGLE_APPLICATION_CREDENTIALS -u DRIZZLE_FORCE_SECRET_MANAGER NODE_ENV=development \
+  # From the checkout, as before a deployment. ⛔ Not the settings of the shell this runs in, and ⛔ not a cloud database: the two that
+  # choose one are set EMPTY, not removed, because the migration reads packages/domain/.env for whatever is not set.
+  (cd "$root" && env GOOGLE_APPLICATION_CREDENTIALS= DRIZZLE_FORCE_SECRET_MANAGER= NODE_ENV=development \
     DATABASE_URL="postgresql://twt_dev_app:devpass@$address/twt_dev?sslmode=disable" pnpm --silent db:migrate | tail -1)
 fi
 
@@ -68,13 +69,16 @@ case "$app" in
     ;;
   jobs) docker exec "$container" wget -qO- http://127.0.0.1:8080/health ;;
   public)
-    mapfile -t pages < <(node "$here/public-pages.mjs")
+    pages=() # not `mapfile`: the Mac's own Bash (3.2) has none
+    while IFS= read -r line; do pages+=("$line"); done < <(node "$here/public-pages.mjs")
     [ "${#pages[@]}" -gt 10 ] || fail "the public site has no pages to ask for"
     for _ in $(seq 1 30); do docker exec "$container" wget -qO /dev/null http://127.0.0.1:4321/peer-request 2>/dev/null && break; sleep 1; done
     docker exec -i "$container" node --input-type=module - "${pages[@]}" <"$here/ask-public.mjs" || fail "a page is not answered as it should be"
     ;;
   admin)
-    page="$(docker exec "$container" wget -qO- http://127.0.0.1/login)" || fail "/login does not answer"
+    # It has no health check, so it is "started" before nginx listens.
+    for _ in $(seq 1 30); do page="$(docker exec "$container" wget -qO- http://127.0.0.1/login 2>/dev/null)" && break; sleep 1; done
+    [ -n "${page:-}" ] || fail "/login does not answer"
     [[ "$page" == *'<div id="root"'* ]] || fail "/login is not the admin site"
     echo "/login shows the admin site"
     ;;
@@ -88,7 +92,8 @@ if [ "$app" != admin ]; then
 fi
 if [ "$app" = api ] || [ "$app" = jobs ]; then
   # No bucket is set: each kind of upload is refused, and one line says so (AC5).
-  buckets="$(compose logs --no-color "$app" 2>&1 | grep -oE 'boot: [A-Z_]+_BUCKET is NOT set' | sort -u | wc -l | tr -d ' ')"
+  # `|| true`: with no such line `grep` fails, and the script would end here without saying why.
+  buckets="$(compose logs --no-color "$app" 2>&1 | { grep -oE 'boot: [A-Z_]+_BUCKET is NOT set' || true; } | sort -u | wc -l | tr -d ' ')"
   expected=6; [ "$app" = api ] || expected=3
   [ "$buckets" = "$expected" ] || fail "$buckets lines about a missing bucket, not $expected"
   echo "$buckets kinds of upload are refused, and the log says so"

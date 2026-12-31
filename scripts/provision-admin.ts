@@ -145,6 +145,10 @@ async function main(): Promise<void> {
   const role = (process.env['ADMIN_ROLE'] ?? 'pariwar_admin').trim();
   const pariwarId = (process.env['ADMIN_PARIWAR_ID'] ?? DEFAULT_BIHAR_PARIWAR_ID).trim();
   const dryRun = process.env['PROVISION_DRY_RUN'] === '1';
+  // Before anything is written: the role is given under this id. A value that is no id would fail after the account was made.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pariwarId)) {
+    throw new Error(`[provision-admin] ADMIN_PARIWAR_ID is not an id (8-4-4-4-12 hex): ${JSON.stringify(pariwarId)}`);
+  }
 
   // Validate the role against the DECLARED bundles rather than trusting the input — and prove the
   // account this creates can actually do the job it is being created for.

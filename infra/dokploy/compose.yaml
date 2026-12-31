@@ -244,8 +244,9 @@ services:
       # Story 14.7a (DL5 A): the log level — trace | debug | info | warn | error | fatal | silent; unset ⇒ info; an invalid
       # value refuses to start (it names LOG_LEVEL). A change = an env change + restart, ⛔ a code change.
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      # Story 14.9 — ⛔ not the shared DATABASE_URL: this server has a login of its own that can write nothing (ADR-0022 §3: it reads as
-      # `twt_app`). The Pariwar has no default in a deployment. The api is asked inside the stack.
+      # Story 14.9 — ⛔ not the shared DATABASE_URL: this server must have a login of its own that can only read (ADR-0022 §3). ⛔ That login
+      # does not exist yet: the code switches into `twt_app`, which can write (row 14-12, `2026-12-31-759`; infra/dokploy/README.md).
+      # The Pariwar has no default in a deployment. The api is asked inside the stack.
       DATABASE_URL: ${PUBLIC_DATABASE_URL:?the database address of the public site's own login}
       PUBLIC_PARIWAR_ID: ${PUBLIC_PARIWAR_ID:?the id of the Pariwar the public site shows}
       PUBLIC_API_ORIGIN: http://api:3000

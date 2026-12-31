@@ -36,7 +36,29 @@ Dokploy **application definitions** + the **per-Pariwar branding-swap recipe** +
 Cloudflare or Dokploy itself. The host needs **Docker 25 or later** (the health checks' `start_interval`).
 
 **In this order:** the Google project, the two keys and the rights; the secrets; the database, migrated (`docs/runbooks/deploy.md`
-§2 step 4); the certificate and the DNS records; the settings in Dokploy; the deployment; the first staff account.
+§2 step 4); the database logins (below); the certificate and the DNS records; the settings in Dokploy; the deployment; the first
+staff account.
+
+⛔⛔ **The first deployment cannot be made yet.** Four things about the database are still owed:
+
+- **The migrations do not run for a deployment's login** (row `14-13-the-migrations-run-on-a-real-database`). Tried on a test server,
+  PostgreSQL 16: they stop unless the login may bypass row security and a role named `twt_dev_app` exists.
+- **The public site's login**, one that can only read, does not exist (row `14-12-the-public-site-reads-with-a-login-that-can-only-read`,
+  `2026-12-31-759`). All four services deploy from one file, which asks for it.
+- **The service login** has no step that makes it (roster Row 26).
+- **The queue's schema** (`pgboss`) is made by whichever server starts first, and no step gives the other server's login any right on
+  it. The one grant step (`../gcp/README.md`) is for the app's login; `docs/runbooks/job-queue-operations.md` names the service login.
+  Read, not tried.
+
+### The database logins
+
+- **The app's login** (`twt_<ENV>_app`, made by Terraform) must be a member of the role `twt_app`: the api switches into it for each
+  Pariwar's data, and without this every such request is refused. Once, after the migrations, signed in as the login that ran them:
+  `GRANT twt_app TO twt_staging_app;` (production: `twt_prod_app`). ⚠ Tried on a test server (PostgreSQL 16): with this grant a login
+  that is no superuser makes the first staff account. ⛔ Not tried against Cloud SQL, and the api was not run under such a login.
+- **The service login** (`SERVICE_DATABASE_URL`): no step makes it or gives it its rights yet (roster Row 26, open).
+- **The public site's login** (`PUBLIC_DATABASE_URL`): does not exist yet (row `14-12`). ⛔ Never give the public site the app's or the
+  service login, or any login that can write.
 
 ### 1. The settings (Dokploy project environment)
 
@@ -53,7 +75,7 @@ Cloudflare or Dokploy itself. The host needs **Docker 25 or later** (the health 
 | `ADMIN_HMAC_KEY_VERSION` | api, jobs | the version of the signing key, a number: `1` for a new key. ⛔ **Changing it hides everybody stored before:** people are found by a value signed under it |
 | `ADMIN_KMS_LOCATION` | api, jobs | `asia-south1` |
 | `SERVICE_DATABASE_URL` | api, jobs | the database address of the service login |
-| `PUBLIC_DATABASE_URL` | public | the database address of the public site's OWN login, one that can write nothing (ADR-0022 §3). ⛔ Not the shared one |
+| `PUBLIC_DATABASE_URL` | public | the database address of the public site's OWN login, one that can only read (ADR-0022 §3). ⛔ **No such login exists yet** (row `14-12`, above) |
 | `PUBLIC_PARIWAR_ID` | public | the id of the Pariwar the public site shows |
 | `SESSION_SECRET` | api | at least 32 random characters |
 | `OTP_AUDIT_CORRELATION_KEY` | api | a long random text; the audit log's hashes of login codes are keyed with it |
@@ -70,9 +92,12 @@ a value.
 | --- | --- | --- |
 | `CLAIM_DOCUMENT_BUCKET`, `BANK_STATEMENT_BUCKET`, `IDENTITY_DOCUMENT_BUCKET` | api, jobs | that kind of upload is refused, and each start writes one error line that names the bucket. ⛔ Nothing is kept on the container's own disk |
 | `SELF_VERIFY_SCREENSHOT_BUCKET`, `HELPDESK_ATTACHMENT_BUCKET`, `MEMORIAL_PHOTO_BUCKET` | api | the same |
-| `DEFAULT_SIGNUP_PARIWAR_ID`, `VYAWASTHA_SHULK_VPA` | api | nobody can sign up in the app |
+| `DEFAULT_SIGNUP_PARIWAR_ID` | api | nobody can sign up in the app |
+| `VYAWASTHA_SHULK_VPA` | api | ⚠ people can still sign up, but nobody can pay the joining fee or renew: both are refused |
 | `TURNSTILE_SECRET_NAME` | api | ⚠ Cloudflare's check for robots lets every request pass |
-| `DIGILOCKER_CLIENT_ID_SECRET_NAME`, `DIGILOCKER_CLIENT_SECRET_SECRET_NAME`, `DIGILOCKER_REDIRECT_URI`, `DIGILOCKER_REDIRECT_URI_ALLOWLIST` | api | ⛔⛔ the api uses a TEST stand-in for DigiLocker, in production too: it answers for everybody "identity checked, Fixture Member". ⛔ Never set `DEFAULT_SIGNUP_PARIWAR_ID` before these are set, or before row `14-11` is done (`2026-12-31-757`) |
+| `DIGILOCKER_CLIENT_ID_SECRET_NAME`, `DIGILOCKER_CLIENT_SECRET_SECRET_NAME` | api | ⛔⛔ unless BOTH are set, the api uses a TEST stand-in for DigiLocker, in production too: it answers for everybody "identity checked, Fixture Member". ⛔ Never set `DEFAULT_SIGNUP_PARIWAR_ID` before both are set, or before row `14-11` is done (`2026-12-31-757`) |
+| `DIGILOCKER_REDIRECT_URI` | api | ⚠ DigiLocker is given an address on `localhost`, so nobody's check can finish, and nothing warns (with only the list below set, every check is refused). Set it with the two names above |
+| `DIGILOCKER_REDIRECT_URI_ALLOWLIST` | api | only `DIGILOCKER_REDIRECT_URI` is allowed |
 | `DIGILOCKER_ISSUER_CERT_PEM`, `DIGILOCKER_ISSUER_CERT_URL`, `DIGILOCKER_ISSUER_CERT_KEY_ID` | jobs | DigiLocker's certificate is not fetched; the daily job says so in its log |
 | `SHEPHERD_FALLBACK_ACTOR_ID`, `SHEPHERD_FALLBACK_DISPLAY`, `SHEPHERD_FALLBACK_PHONE`, `SHEPHERD_FALLBACK_WHATSAPP` | jobs | a death claim has nobody when no staff member can be reached |
 
@@ -98,7 +123,9 @@ In the project of `GOOGLE_CLOUD_PROJECT`, with exactly these names:
 
 ⚠ **Dots become dashes.** The DLT sheet and the code call the last two `sms.dlt.template_id.otp_login` and `….otp_step_up`. Google allows no
 dot in a secret's name, so the servers ask for `-` in its place. The same holds for every other name with dots (`sms.dlt.…`,
-`sms.claim_correction.helpline_number.…`, `wa.template.…`): create it with dashes.
+`sms.claim_correction.helpline_number.…`, `wa.template.…`): create it with dashes. Only the two above are needed to sign in; each of the
+others belongs to a kind of message that waits for its own roster row. All of them are collected in `apps/jobs/tests/secret-names.test.ts`,
+and the DLT ones are listed in `docs/launch-gate-inventory/dlt-template-requests-6-19.md`.
 
 ### 3. The rights of the machine's service account
 
@@ -112,7 +139,10 @@ On the Dokploy machine the servers sign in to Google as the machine itself. Its 
 - "Service Account Token Creator" ON ITSELF, with the IAM Service Account Credentials API switched on. A link to a stored file is signed, and
   the machine's account has no key of its own to sign with. ⚠ Without this, uploads work and no paper can be opened. ⛔ Not tried.
 
-### 4. The certificate
+### 4. The certificate and the DNS records
+
+The DNS records for the main domain, `www.` and the admin site are Terraform's (`infra/cloudflare/zone.tf`): apply it with
+`origin_hostname` set to the machine's HOST NAME (they are CNAME records, which take no IP address), or it makes none. It also sets Cloudflare's SSL mode to Full (strict), which asks for the certificate below.
 
 Cloudflare stands in front of both addresses and accepts only a valid certificate behind it. ⛔ Not Let's Encrypt: Cloudflare sends its
 check on port 80 on to HTTPS, so the first certificate may never come. Cloudflare's own **Origin CA** certificate is made for this:

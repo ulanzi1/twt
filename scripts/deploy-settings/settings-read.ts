@@ -3,7 +3,7 @@
 // Which settings does a server read? Every name that `apps/<app>/src` and the workspace packages it depends on (directly or through
 // another) take from the environment, read from the syntax tree. The shapes it follows, wherever the name stands:
 //   · `process.env['X']`, `process.env.X`, `import.meta.env.X`, and the same on anything NAMED `env` (or `…Env`) or given `process.env`;
-//   · `const { X } = env`;
+//   · `const { X } = env`, the same in a parameter given the environment (typed `ProcessEnv`, or handed it by a call), and `'X' in env`;
 //   · a constant, in this file or another, a value of a constant object, both sides of `??` and `? :`;
 //   · an argument: `intEnv(env, 'X', 5)`, also through a second function, or through one inside another.
 // ⛔ A read whose name it cannot follow is not skipped: it is returned in `unreadable`, and the test must name it.
@@ -249,6 +249,16 @@ export function settingsIn(sources: readonly Source[]): SettingsRead {
     }
   }
 
+  /** `{ X, Y: y }` taken out of the environment. */
+  const taken = (pattern: ts.ObjectBindingPattern, node: ts.Node, file: string): void => {
+    for (const element of pattern.elements) {
+      const name = (element.propertyName ?? element.name).getText().replace(/['"]/g, '');
+      // `{ ...rest }` and `{ [key]: v }` take names nobody can follow.
+      if (element.dotDotDotToken || (element.propertyName && ts.isComputedPropertyName(element.propertyName))) unreadable.push({ file, text: node.getText() });
+      else if (NAME.test(name)) found(name, node);
+    }
+  };
+
   for (const source of sources) {
     const tree = /env/i.test(source.text) || givenEnv.size > 0 ? treeOf(source) : undefined;
     const walk = (node: ts.Node): void => {
@@ -265,11 +275,21 @@ export function settingsIn(sources: readonly Source[]): SettingsRead {
         }
       }
       if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer && isEnv(node.initializer)) {
-        for (const element of node.name.elements) {
-          const name = (element.propertyName ?? element.name).getText().replace(/['"]/g, '');
-          if (element.dotDotDotToken) unreadable.push({ file: source.file, text: node.getText() });
-          else if (NAME.test(name)) found(name, node);
-        }
+        taken(node.name, node, source.file);
+      }
+      if (ts.isParameter(node) && ts.isObjectBindingPattern(node.name)) {
+        const fn = node.parent as Fn;
+        const index = fn.parameters.indexOf(node);
+        const isTheEnvironment =
+          /^(NodeJS\.)?ProcessEnv$/.test(node.type?.getText() ?? '') ||
+          (node.initializer && isEnv(node.initializer)) ||
+          callsOf(fn).some((call) => call.arguments[index] !== undefined && isEnv(call.arguments[index]));
+        if (isTheEnvironment) taken(node.name, node, source.file);
+      }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InKeyword && isEnv(node.right)) {
+        const values = valuesOf(node.left);
+        if (values === null) unreadable.push({ file: source.file, text: node.getText() });
+        else for (const { value, at } of values.filter((v) => NAME.test(v.value))) [at, node].forEach((where) => found(value, where));
       }
       ts.forEachChild(node, walk);
     };

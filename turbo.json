@@ -19,6 +19,12 @@
       "outputs": ["coverage/**"],
       "env": ["DATABASE_URL"]
     },
+    "@twt/api#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/provision-admin.ts"],
+      "outputs": ["coverage/**"],
+      "env": ["DATABASE_URL"]
+    },
     "@twt/admin#test": {
       "dependsOn": ["^build"],
       "inputs": [

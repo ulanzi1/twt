@@ -15,11 +15,11 @@ v1.3 (2026-12-31) - "There is no hurry" goes from Home's line and from the page 
 v1.4 (2026-12-31) - the page's first line (`intro`) goes whole (BigDev; `-761`, second dated line).
 v1.5 (2026-12-31) - the line on Home and on the page asks for statements at regular intervals (BigDev; `-761`, third dated line).
 v1.6 (2026-12-31) - that line says "twice a week" (BigDev; `-761`, fourth dated line); its Hindi is approved.
-OPEN: PQ1 and PQ2, the family's words (the Panel; the note's first version was sent 2026-12-31, not ruled; its SECOND version is to be sent again by BigDev).
+OPEN: PQ1 and PQ2, the family's words (the Panel; the note's SECOND version is SENT (BigDev, 2026-12-31), as committed at `8a69f6775`; it replaces the first; not ruled; frozen).
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: next free -762 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
-  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31ca (all before it are taken)
+  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31cb (all before it are taken)
 
 ORDER: 7.18 has landed (PR #457), so the wait set by `-745` is over.
   Open branches that touch the same files: 5.15 (`(tabs)/index.tsx`, `app/_layout.tsx`, `top-bar-titles-render.test.ts`), 2.8 (`(tabs)/index.tsx`, `memorial.json`). Small merges, no order needed.

@@ -10191,6 +10191,8 @@ without paying), and presses Submit — only Submit makes them a member. After s
 
 > **2026-12-31 — BUILT on `story/13-9a-field-worker-draft-id-photos`, ⛔ landed.** Off by default behind `REGISTRATION_DRAFT_PHOTOS_ENABLED`; go-live is roster Row 78.
 >
+> ⭐ **2027-01-01 — LANDED on `main`** (PR #460, `d7d81e8cd..6b62e7a8e`; row `done`). Off by default; not deployed.
+>
 > **2027-01-01 — the Panel ruled the note of 30 December, all seven A ([`2027-01-01-773`](../../.decision-log.md#decision-2027-01-01-773)).** Item 6 agrees what this story built. Items 1 to 5 and 7 (face photo, PAN and Aadhaar digits from every member, the inspector's use of the photo, address, gender, parent's or spouse's name) need their own stories; ⛔ no row yet.
 
 As a field worker, I want to photograph a person's PAN card, masked Aadhaar and face into the registration I started for them, so that they only have to check the photos and agree.

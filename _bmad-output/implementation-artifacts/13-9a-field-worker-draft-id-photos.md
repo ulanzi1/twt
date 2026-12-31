@@ -36,7 +36,7 @@ later lander renumbers):
 
 # Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
 
-Status: review
+Status: done
 
 > **Task 0:** QD1-QD9 and the new lines are decided (`2026-12-30-732`, committed alone) and the branch is rebased (2026-12-31). At dev-story: fetch again and
 > re-take the floors. **One Panel question holds only go-live:** BigDev removed the sentence the Panel approved about who saw and who sees the photos
@@ -547,6 +547,11 @@ threshold was lowered for the walk and removed after. The identity step was open
 **Rebased again, 2027-01-01,** onto `main` `d7d81e8cd` (#462 and 7.25 landed): 53 commits replayed, each with the same changed lines. `25d5c5935` above is now `254994a5e`, `241354ba5` is now
 `9da6b0f7b`; the test fix pushed to the pull request is `ed1bbd6dd`.
 
+**Landed 2027-01-01:** PR #460 by fast-forward, `d7d81e8cd..6b62e7a8e`, 55 commits (`scripts/land.sh 460`); the pull request's CI run `53034328547` and `main`'s run `53036786998`, both
+57/57. ⚠ Not deployed; the photo switch is off. Three earlier runs of the pull request were red: a 10.27 job test and then four job test files that depend on the year (none of them this story's; mended by
+PR #462), and twice a photo-flow test of this story that raced a 60 ms limit (mended in `ed1bbd6dd`, then for the whole file in `6b62e7a8e`). Still owed: `13.9a-D5` to `-D9`; the
+English and TalkBack walk of the review's screens; roster Row 78 (h).
+
 ## Dev Notes
 
 ### Current state, what changes, what must be preserved
@@ -892,3 +897,4 @@ Added by the code review (`7bb7e35f7`):
 - 2026-12-31: built (bmad-dev-story): the draft's photo table and its hourly deletion, the worker's camera, the person's consent, viewing and use, the number typed twice, the shorter line before DigiLocker and
   the right four Aadhaar digits. Status in-progress -> review.
 - 2026-12-31: code review (bmad-code-review): 18 patches applied (`7bb7e35f7`), 2 decisions (1A, 2B; `-732` dated line), 1 deferred, 28 dismissed; rebased onto `main` `4898bfcb3`. Status stays review until landed.
+- 2027-01-01: LANDED on `main` (PR #460, `d7d81e8cd..6b62e7a8e`, run `53034328547` 57/57). Status: done.

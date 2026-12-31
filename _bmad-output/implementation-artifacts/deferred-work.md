@@ -4,7 +4,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
-## Deferred from: dev-story of 7-29-members-are-told-of-a-poll.md (2026-12-31, `2026-12-30-741`, `-744`; built, ⛔ landed)
+## Deferred from: dev-story of 7-29-members-are-told-of-a-poll.md (2026-12-31, `2026-12-30-741`, `-744`; landed 2026-12-31, PR #452)
 
 - **7.29-D1 — a large Pariwar: members with a phone are sent to one after another.** Not measured. A run stops after 10 minutes and the next check goes on, so a long audience takes many checks. ⭐ Trigger: a Pariwar with more than about 10,000 registered phones, or the first measured run over an hour.
 - **7.29-D2 — on Android, anything that pauses the app counts as leaving it** (a link opened from outside; by the same mechanism probably a system permission question, ⛔ tried). The next pop-up can then come although the member did not close the app. Never twice for one poll. ⭐ Trigger: members who say it comes too often.
@@ -17,7 +17,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **7.22-D1 — written answers are left out for now (BigDev, DL1), and their code stays unused**: reading them, `free_text` in the questionnaire, "Show written answers", and the code for several questions in one poll. It still serves polls from before 7.22. ⭐ Trigger: BigDev asks for written answers, or says they never come (then remove it).
 - **7.22-D2 — the message that a poll has opened is in English only** (known since 10.5, the same dispatch as news). ⭐ Trigger: the story that gives news and polls a Hindi message.
   - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
-  - 2026-12-31 — **FIXED on branch** `story/7-29-members-are-told-of-a-poll`, not landed. For polls only: news is row `10-31`.
+  - 2026-12-31 — **FIXED, landed on main** (Story 7.29, PR #452). For polls only: news is row `10-31`.
 - **7.22-D3 — whether the app says that the trustees decided.** Panel note sent 2026-12-30, ⛔ ruled. Built meanwhile: "Our decision" and no line that names who. ⭐ Trigger: the ruling.
 - **7.22-D4 — one staff sentence is not among the words BigDev approved** (`survey.refused.noConnection`, when the answer to a press is lost): *"We could not reach the server, so we do not know whether this was saved. Look at the poll again before you try once more."* ⭐ Trigger: BigDev's answer.
   - 2026-12-30 — **CLOSED: approved as built** (BigDev, *"yes"*; `-730`, fourth dated line).
@@ -14276,7 +14276,7 @@ Decision `2026-08-17-126` cl. 6 mints the **narrow** `deferred-to-v2` value into
 
 - **No `try`/`catch` around the pg-boss job loop, claim-loop-throw leaking earlier claims, and fully sequential/unbatched large-Pariwar fan-out** in `apps/jobs/src/scheduler/survey-publish.ts`. Verified identical to the pre-existing pattern in `news-publish.ts` (the precedent this file explicitly cites) — both workers share: (1) no `try`/`catch` around the per-job handler inside `boss.work(...)`'s loop, so one job's exception can abort the rest of the pg-boss batch; (2) no `try`/`catch` around the idempotency-claim loop, so a transient `store.claim()` failure leaks already-acquired claims for the full TTL without releasing them; (3) a plain sequential `for` loop over the whole audience inline in one job invocation, despite both files' own comments describing a "4L-member" (400,000) scale and citing a `runContributionNotifyChild` child-job-fan-out precedent they don't actually adopt. Deferred rather than patched in one file: fixing only `survey-publish.ts` would leave `news-publish.ts` (and any other sibling worker built the same way) with the identical gap, which is worse than leaving both alone until a cross-cutting job-harness fix addresses all of them together.
   - 2026-12-30 — split (`-741`): the poll half goes to row `7-29`, the news half to row `10-31`. Both backlog or ready, ⛔ built. Sending members in parallel stays open here.
-  - 2026-12-31 — the poll half is **built** on branch `story/7-29-members-are-told-of-a-poll`, not landed: a run stops after 10 minutes and the next check goes on. Sending in parallel stays open.
+  - 2026-12-31 — the poll half is **built and on main** (Story 7.29, PR #452): a run stops after 10 minutes and the next check goes on. Sending in parallel stays open.
 - **`SurveyResults` has no "load more" pagination UI for free-text answers**, despite `listSurveyFreeText`/the API already supporting `limit`/`offset`. Real completeness gap for a survey with more free-text answers than the default page (50), but sizable new UI surface (pagination controls + state management) rather than a bug-fix-sized patch — deferred for a dedicated small story/task rather than folded into a review-fix pass.
   - 2026-12-30 — Story 7.22 (built, ⛔ landed): a new poll has no written answers, so this matters only for a poll from before it. Not worth building unless written answers come back.
 
@@ -18231,10 +18231,10 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **The poll notice can be lost for good.** If the enqueue after an approval fails, or the process dies between the COMMIT and the send, members are never told and nothing re-sends; on an unknown COMMIT outcome the act's audit lines are lost too, and the retry is refused by the poll's state. Since Story 10.15 (best-effort notice).
   - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
-  - 2026-12-31 — **FIXED on branch** `story/7-29-members-are-told-of-a-poll`, not landed. For polls only: news is row `10-31`. ⚠ Only the notice: the audit lines lost on an unknown COMMIT outcome are **still open** (code review of 7.29).
+  - 2026-12-31 — **FIXED, landed on main** (Story 7.29, PR #452). For polls only: news is row `10-31`. ⚠ Only the notice: the audit lines lost on an unknown COMMIT outcome are **still open** (code review of 7.29).
 - **A poll notice job that dies part-way** never reaches the members it had already claimed (claims held 24 h; the retry skips them). Since Story 10.15; 7.22 widens the audience to everyone who has joined.
   - 2026-12-30 — **MOVED to row `7-29`** (`-740`).
-  - 2026-12-31 — **FIXED on branch** `story/7-29-members-are-told-of-a-poll`, not landed. For polls only: news is row `10-31`.
+  - 2026-12-31 — **FIXED, landed on main** (Story 7.29, PR #452). For polls only: news is row `10-31`.
 - **A poll's `response_threshold` above 2,147,483,647** passes the contract and fails in Postgres as a 500. Since Story 10.15.
   - 2026-12-30 — **FIXED on branch** `fix/7-22-followups`, not landed (follow-ups of 7.22, `-740`): the contract refuses it.
 - **Polls console: typed text is lost without warning** on leaving the draft, or when another person sends or decides the poll (Story 7.22 Task 7.4 asks that it be kept; needs a design).

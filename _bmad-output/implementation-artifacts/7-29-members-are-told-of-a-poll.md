@@ -4,7 +4,7 @@ baseline_commit: a5c28288e
 
 # Story 7.29: Members Are Told of a Poll `[CORRECTIVE / SURFACE]`
 
-Status: review
+Status: done
 
 **Decided:** DL1 to DL10 and the words W1 to W5 (BigDev, `2026-12-30-741`), as amended by `2026-12-30-744`: **a poll is told to a member personally only by an app notification, never by WhatsApp, Telegram or SMS.** Nothing is open. No question for the Trustee Panel (see "Why no Panel question").
 
@@ -347,3 +347,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-31 | 1.7 | Validated again after the review (`bmad-create-story validate 7.29`): 9 points, all applied (BigDev: "yes"). The tasks, ACs 4, 8, 15, DL3, tests, limits and file list say what the code does since the review; the job's new tests are proven by mutants; one fault in the pop-up fixed. Status stays review |
 | 2026-12-31 | 1.8 | BigDev looked at the pop-up with the new button: *"yes"*. Records only |
 | 2026-12-31 | 1.9 | Full `ci:local` 45 of 45. A second reader's finding fixed (a session that ends while the polls are read). Rebased onto main `731494375` |
+| 2026-12-31 | 2.0 | PR #452 LANDED on main by fast-forward, `731494375..00d7321cc`, 17 commits, `scripts/land.sh 452`; PR run `52917854168` 53/53 on attempt 1; `main`'s run `52919978197` 53/53 on attempt 1. `code-escrow-mirror` red as on every push (unset secret). Row done. ⚠ Not live: nothing is deployed, and no phone receives the notification until row `5-15` is built |

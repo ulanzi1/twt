@@ -5655,6 +5655,8 @@ So that the trustees decide knowing what members think.
 > **2026-12-31: built, in review; BigDev looked at the pop-up and it is fine** (branch `story/7-29-members-are-told-of-a-poll`, not landed). Until Story 5.15 is built no phone receives the message; the pop-up works by itself.
 >
 > **2026-12-31: code review done** (v1.7), row still in review, not landed. The Hindi of *"Vote now"* is now *"अभी मतदान करें"* (`-741`, dated line).
+>
+> ⭐ **2026-12-31 — Story 7.29 LANDED.** PR #452 LANDED on main by fast-forward, `731494375..00d7321cc`, 17 commits, `scripts/land.sh 452`; PR run `52917854168` 53/53 on attempt 1; `main`'s run `52919978197` 53/53 on attempt 1. `code-escrow-mirror` red as on every push (unset secret). ⚠ Not live: nothing is deployed.
 
 As a member,
 I want to learn that a poll is open even when the first message fails, in my own language,

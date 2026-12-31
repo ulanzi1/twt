@@ -535,6 +535,12 @@ typecheck and lint of mobile and API on `twt-test`; 15 fixes taken out one at a 
 4,616; the API's draft, KYC and fence specs 195; the draft jobs 26; the domain's draft specs 119; the five repository gates. ⚠ The emulator pass of the review's changed screens is
 OWED (the emulator was in another session's use when the pull request was opened).
 
+**Emulator pass of the review's screens, 2026-12-31** (Pixel_9, Hindi, the rebased code; API and Metro on `twt-test`, a pass-through there holding chosen requests). Seen: the worker's camera
+held, *"भेजा जा रहा है…"*, after leaving a stalled send, and free when it ended; *"Use and continue"* held the same way and free after; the new retry line; *"no longer here"* above the next
+camera after the photos were deleted on the server, the person's own PAN card kept. `13.9a-D8` was SEEN: the worker's PAN card stayed listed after the person's own retake landed late.
+⛔ Walked: English; TalkBack (`-568`); a real Aadhaar (the emulator camera is black). The emulator was 94% full and Android deleted the app's cache files mid-walk; its low-storage
+threshold was lowered for the walk and removed after. The identity step was opened by deep link (no terms are published in the test setup).
+
 ## Dev Notes
 
 ### Current state, what changes, what must be preserved

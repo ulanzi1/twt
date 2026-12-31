@@ -13,7 +13,7 @@ NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before e
     Code review, 2026-12-31: it also holds `-771` (`-768` to `-770` are other branches') => next free `-772`.
     ⚠ 2027-01-01: `-772` is taken on the 5.15 branch (`b9e2ee55b`). RE-READ before the next decision.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31cq`, the Hindi read `2026-12-31ct`, the note sent `2026-12-31cv`, the ruling `2026-12-31cx`.
+  - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31dl` (relabelled from `cq`, which `main` also holds), the Hindi read `2026-12-31ct`, the note sent `2026-12-31cv`, the ruling `2026-12-31cx`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -333,3 +333,12 @@ Changed
 | `97a35d869` (decision `-771`) | `3809f38ef` |
 | `f359f3ae5` (review fixes) | `477d3fd4d` |
 | `c962ae547` (records: review) | `8990a7d5c` |
+
+**Commit ids after the second rebase of 2027-01-01** (onto `origin/main` `9b565b09b`; 15 commits, each with the same changes; conflicts in the record ledgers and `friction-budget.md` only):
+
+| Written as | After the first rebase | Now |
+|---|---|---|
+| `292f3f7b0` (records: built) | `b38dffa34` | `5215ce0e8` |
+| `97a35d869` (decision `-771`) | `3809f38ef` | `1b39c562d` |
+| `f359f3ae5` (review fixes) | `477d3fd4d` | `5585299a8` |
+| `c962ae547` (records: review) | `8990a7d5c` | `d3cd448e3` |

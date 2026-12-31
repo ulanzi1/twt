@@ -4,10 +4,11 @@
 //   `GET  /api/v1/field-worker/me/registrations?cursor=&limit=`                     the ones this worker started
 //   `PUT  …/registrations/:draftId/{details,workplace,designation,nominees}`        replace one section
 //   `POST …/registrations/:draftId/stop`                                            give one up
+//   (`POST …/registrations/:draftId/photos` is `registration-photos.ts`, Story 13.9a)
 //   `GET  …/registrations/workplaces/districts`, `GET …/registrations/workplaces`   the workplace picker's reads (the member ones need a member)
 //
 // ⭐ WRITE-ONLY for the worker (QE3 A): no route answers a stored number, date of birth, workplace, designation or nominee. The list answers the
-// person's name and which sections are filled. A WRITE answers not even the name: the `Idempotency-Key` store keeps its answer for a day (I15).
+// person's name, which sections are filled and which photos are there. A WRITE answers not even the name: the `Idempotency-Key` store keeps its answer for a day (I15).
 //
 // ⭐ THE ORDER OF REFUSALS (AC2). (1) 404, the switch — an `onRequest` hook, before the body is even read; (2) 403, the guard; (3) 429, ten start
 // ATTEMPTS an hour, refused ones counted; (4) 409, another Pariwar than the one the app signs people up to; (5) 503, the text cannot go out;
@@ -45,91 +46,37 @@ import {
   WorkplaceSearchResponse,
 } from '@twt/contracts';
 import { audit, encryption, ids, member as memberDomain, registrationDraft as drafts } from '@twt/domain';
-import type { FastifyInstance, FastifyRequest, RouteShorthandOptions } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { ZodTypeAny } from 'zod';
 
 import type { AppDeps } from '../../context.js';
 import { ApiError } from '../../http-errors.js';
-import { perMemberKey, type RouteRateLimit } from '../../plugins/rate-limit/index.js';
 import { numberHeldByCurrentWorker } from '../auth/field-worker/field-worker-auth.repo.js';
-import { requireFieldWorkerSession } from '../auth/shared/field-worker-session-guard.js';
 import { lockNumberRole } from '../auth/shared/number-role-lock.js';
 import { fieldWorkerLoginIndexFor, memberNumberIndexFor } from '../field-worker/field-worker-crypto.js';
-import { createFieldWorkerWriteSupport, payloadHash, releaseHookTx, type WriteCtx } from '../field-worker/write-support.js';
+import { createFieldWorkerWriteSupport, payloadHash, releaseHookTx } from '../field-worker/write-support.js';
 import { DIRECTORY_DECRYPT_CONCURRENCY, mapWithConcurrency } from '../kyc/bounded-decrypt.js';
 import { assertDraftWorkplace, readWorkplaceDistricts, searchListedWorkplaces } from '../life-events/workplace-reads.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
-import { requirePermissionHook } from '../rbac/index.js';
 import { mapDraftError } from '../registration-draft/errors.js';
+import { deleteDoomedDraftPhotos } from '../registration-draft/photo-objects.js';
+import { createRegistrationRouteSupport, draftOf, REGISTRATIONS_BASE, registrationPhotosOpen, workerOf, writeAnswer } from './registration-support.js';
 
-/** `2026-12-29-709` Q3 A — every route here. */
-export const FIELD_WORKER_SELF_REGISTER_KEY = 'field_worker.self_register';
 /** QE7 A — start attempts per worker per hour, refused ones counted. ⚠ Held in memory, per API instance: a brake, not a guarantee. */
 export const REGISTRATION_START_ATTEMPTS_PER_HOUR = 10;
 
-const BASE = '/api/v1/field-worker/me/registrations';
+const BASE = REGISTRATIONS_BASE;
 
 /** Drafts are on, and people sign up to this worker's Pariwar (F2: a draft in any other could never be found by the person). */
 export function registrationsOpenIn(deps: AppDeps, pariwarId: string): boolean {
   return deps.config.registrationDraftsEnabled && deps.config.defaultSignupPariwarId?.toLowerCase() === pariwarId.toLowerCase();
 }
 
-const writeAnswer = (draft: drafts.RegistrationDraftRef, existing = false): RegistrationDraftWriteResponse => ({
-  draftId: draft.draftId,
-  startedAt: draft.startedAt.toISOString(),
-  expiresAt: draft.expiresAt.toISOString(),
-  sections: draft.sections,
-  existing,
-});
-
-type Act = 'started' | 'reopened' | 'stopped' | `${drafts.RegistrationDraftSection}_saved`;
-
 export function registerFieldWorkerRegistrationRoutes(app: FastifyInstance, deps: AppDeps): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
-  const session = requireFieldWorkerSession(deps);
-  const permission = requirePermissionHook(deps, FIELD_WORKER_SELF_REGISTER_KEY, {
-    dimension: 'self' as const,
-    resolveValue: (req: FastifyRequest) => req.fieldWorker!.fieldWorkerId,
-  });
-  const switchHook = async (): Promise<void> => {
-    if (!deps.config.registrationDraftsEnabled) throw new ApiError(404, 'registration_draft.not_available', 'This is not available');
-  };
-  const limit = (max: number, timeWindow: string): RouteRateLimit => ({ max, timeWindow, keyGenerator: perMemberKey, hook: 'preHandler' });
-  /** One route's options. ⚠ A NEW `preHandler` array each time: the limiter pushes its hook onto it (`visits.ts`). */
-  const route = (rateLimit: RouteRateLimit, schema: Record<string, unknown> & { response: Record<number, ZodTypeAny> }): RouteShorthandOptions => ({
-    schema: { ...schema, tags: ['field-worker-self'] },
-    config: { rateLimit },
-    onRequest: switchHook,
-    preHandler: [session, permission],
-  });
-  const read = (): RouteRateLimit => limit(deps.config.readRateMax, '1 minute');
-  const search = (): RouteRateLimit => limit(deps.config.searchRateMax, '1 minute');
-  const write = (): RouteRateLimit => limit(deps.config.writeRateMax, '1 minute');
+  const { route, limit, read, search, write, audited } = createRegistrationRouteSupport(deps);
   const { tenantWrite } = createFieldWorkerWriteSupport(deps);
-
-  const workerOf = (request: FastifyRequest): ids.FieldWorkerId => ids.fieldWorkerId(request.fieldWorker!.fieldWorkerId);
-  const draftOf = (request: FastifyRequest): ids.RegistrationDraftId => ids.registrationDraftId((request.params as { draftId: string }).draftId);
-
-  /** The one audited write: the intent line, then `apply` and its COMMIT; a failure of either writes the compensating line. */
-  function audited<T>(ctx: WriteCtx, fieldWorkerId: ids.FieldWorkerId, draftId: ids.RegistrationDraftId, act: Act, apply: (auditId: string) => Promise<T>): Promise<T> {
-    return audit.withCompensatingAudit(deps.servicePool, {
-      auditIntent: {
-        pariwarId: ctx.pariwarId,
-        actorId: ctx.actorId,
-        actorRole: 'field_worker',
-        action: `registration_draft.${act}`,
-        resourceLocator: `field_worker/${fieldWorkerId}/registration_draft/${draftId}`,
-        requestPayloadHash: payloadHash({ field_worker_id: fieldWorkerId, draft_id: draftId, act }),
-        traceId: ctx.traceId,
-      },
-      mutate: async ({ auditId }) => {
-        const out = await apply(auditId);
-        await closeScopeTx(ctx.scopeTx, true);
-        return out;
-      },
-    });
-  }
 
   // ── Start (AC1, AC2) ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -256,7 +203,7 @@ export function registerFieldWorkerRegistrationRoutes(app: FastifyInstance, deps
   r.post(`${BASE}/:draftId/stop`, route(write(), { params: RegistrationDraftParams, body: RegistrationDraftStopBody, response: { 200: RegistrationDraftWriteResponse } }), async (request, reply) => {
     const fieldWorkerId = workerOf(request);
     const draftId = draftOf(request);
-    const nothing = { details: false, workplace: false, designation: false, nominees: false };
+    const nothing = { details: false, workplace: false, designation: false, nominees: false, pan_card: false, aadhaar_masked: false, selfie: false };
     const out = await tenantWrite(
       request,
       (p, a) => `registration_draft.stop:${p}:${a}:${fieldWorkerId}:${draftId}`,
@@ -272,6 +219,8 @@ export function registerFieldWorkerRegistrationRoutes(app: FastifyInstance, deps
         }
       },
     );
+    // At once, not at the next hour (Story 13.9a, AC9). A repeat finds nothing left, or tries again what failed.
+    await deleteDoomedDraftPhotos(deps, request.log, { pariwarId: ids.pariwarId(request.requestContext.pariwarId!), draftId });
     return reply.header('Cache-Control', 'no-store').send(out);
   });
 
@@ -289,6 +238,7 @@ export function registerFieldWorkerRegistrationRoutes(app: FastifyInstance, deps
         ...(q.cursor === undefined ? {} : { cursor: q.cursor }),
         ...(q.limit === undefined ? {} : { limit: q.limit }),
       });
+      const photosOpen = await registrationPhotosOpen(deps, request);
       await releaseHookTx(request); // before any KMS call
       const named = page.lines.filter((l) => l.personNameCiphertext !== null).map((l) => l.draftId);
       const out = await audit.withCompensatingAudit(deps.servicePool, {
@@ -317,6 +267,7 @@ export function registerFieldWorkerRegistrationRoutes(app: FastifyInstance, deps
               text: l.text,
             })),
             nextCursor: page.nextCursor,
+            photosOpen,
           };
         },
       });

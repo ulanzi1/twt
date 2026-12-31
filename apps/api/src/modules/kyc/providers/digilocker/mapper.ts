@@ -34,15 +34,21 @@ function text(doc: Node, localName: string): string {
     : '';
 }
 
+/** `XXXXXXXX1234` from the number's own last four digits; 'XXXX' when there are not four. */
+const masked = (last4: string): string => (last4.length === 4 ? `XXXXXXXX${last4}` : 'XXXX');
+
 /**
- * Mask an Aadhaar reference to its last 4 digits: `XXXXXXXX1234`. The reference id (or a
- * `uid` attribute) carries a digit tail; we keep only the last 4 visible. Empty in →
- * 'XXXX' (no digits to reveal).
+ * The last four digits of the AADHAAR NUMBER from UIDAI's offline REFERENCE ID (Story 13.9a, AC16; P11). They come FIRST: the id is those four digits and
+ * then the moment the file was made, `YYYYMMDDHHMMSSmmm` (`uidai.gov.in/en/aadhaar-paperless-offline-e-kyc`: `363220181001134543123` is an Aadhaar
+ * ending 3632). ⛔ Its last four are milliseconds.
  */
-export function maskAadhaar(reference: string): string {
-  const digits = reference.replace(/\D/g, '');
-  const last4 = digits.slice(-4);
-  return last4.length === 4 ? `XXXXXXXX${last4}` : 'XXXX';
+export function maskAadhaarReferenceId(referenceId: string): string {
+  return masked(referenceId.replace(/\D/g, '').slice(0, 4));
+}
+
+/** The same four digits from a `uid`, the number itself: masked (`xxxxxxxx1234`) or whole. They come LAST. */
+export function maskAadhaarUid(uid: string): string {
+  return masked(uid.replace(/\D/g, '').slice(-4));
 }
 
 /**
@@ -75,18 +81,15 @@ export function mapEaadhaarToKycProfile(xml: string | Node): KycProfile {
     throw new KycProviderError('verification_failed', 'eAadhaar XML carried no date of birth');
   }
 
-  // Reference id source (version-tolerant): the root `referenceId` attribute, else a
-  // `UidData`/`Poi` `uid` attribute. Only the last 4 digits survive masking.
+  // Two formats (version-tolerant): the root `referenceId` attribute (UIDAI's offline file), else a `UidData` `uid`. The four digits sit at OPPOSITE ends,
+  // so each has its own reader. ⚠ `||`: an attribute that is not there may be read as '' and not null. Only the four digits survive.
   const root = (doc as unknown as Document).documentElement;
-  const referenceId =
-    (root && typeof root.getAttribute === 'function' ? root.getAttribute('referenceId') : null) ??
-    attr(doc, 'UidData', 'uid') ??
-    '';
+  const referenceId = (root && typeof root.getAttribute === 'function' ? root.getAttribute('referenceId') : null) || '';
 
   const photo = text(doc, 'Pht');
 
   return {
-    aadhaarMaskedId: maskAadhaar(referenceId),
+    aadhaarMaskedId: referenceId !== '' ? maskAadhaarReferenceId(referenceId) : maskAadhaarUid(attr(doc, 'UidData', 'uid')),
     name,
     dob,
     // A handle the consumer (3.3b) may persist under its PII policy. Empty when no photo.

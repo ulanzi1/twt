@@ -153,15 +153,15 @@ describe.skipIf(!hasDatabase)('Story 3.16a — the re-send over HTTP (live DB)',
     const consentsBefore = await rows<{ n: number }>(t, `SELECT count(*)::int AS n FROM consent_records WHERE pariwar_id = $1`, [m.pariwarId]);
     expect((await consent(t, m)).status).toBe(200);
     expect((await rows<{ n: number }>(t, `SELECT count(*)::int AS n FROM consent_records WHERE pariwar_id = $1`, [m.pariwarId]))[0]!.n).toBe(consentsBefore[0]!.n);
-    expect((await status(t, m)).body).toEqual({ held: [], consent_current: true });
+    expect((await status(t, m)).body).toEqual({ held: [], consent_current: true, from_field_worker: null });
     await sendAll(t, m);
-    expect((await status(t, m)).body).toEqual({ held: [...KINDS], consent_current: true });
+    expect((await status(t, m)).body).toEqual({ held: [...KINDS], consent_current: true, from_field_worker: null });
     const signup = await submit(t, m);
     expect(signup.status).toBe(409);
     expect(errCode(signup)).toBe('kyc.not_pending');
     const r = await resend(t, m);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect(r.body).toEqual({ held: [], consent_current: true });
+    expect(r.body).toEqual({ held: [], consent_current: true, from_field_worker: null });
     const sets = await rows<{ set_id: string; current: boolean }>(
       t,
       `SELECT set_id, (submitted_at IS NOT NULL AND superseded_at IS NULL) AS current FROM member_identity_document_sets WHERE pariwar_id = $1 ORDER BY created_at`,

@@ -55,7 +55,7 @@ describe.skipIf(!hasDatabase)('Story 13.9 — the person reviews a registration 
       personName: name,
       startedAt: expect.any(String) as string,
       expiresAt: expect.any(String) as string,
-      sections: { details: true, workplace: true, designation: true, nominees: true },
+      sections: { details: true, workplace: true, designation: true, nominees: true, pan_card: false, aadhaar_masked: false, selfie: false },
       otherCodeRecorded: false,
       told: 'district_admin',
     });
@@ -75,6 +75,7 @@ describe.skipIf(!hasDatabase)('Story 13.9 — the person reviews a registration 
         workplace: { request: { choice: 'retired', district: DISTRICT, startedOn: '2020-01-31' }, summary: null },
         designation: 'Head Teacher',
         nominees: [{ name: 'Ravi Kumar', relationship: 'son', mobile: '9876543210' }],
+        photos: [],
       },
       workerCodeRecorded: true,
       told: 'district_admin',

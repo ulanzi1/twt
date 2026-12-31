@@ -126,6 +126,9 @@ const STORAGE_REACHERS = [
   'apps/api/src/modules/identity-checks/handlers.ts',
   'apps/api/src/modules/kyc-documents/erasure.ts',
   'apps/api/src/modules/kyc-documents/handlers.ts',
+  // Story 13.9a — the worker's upload into a draft, and the delete right after a draft ends. The hourly job gets the port injected, as the sweep does.
+  'apps/api/src/modules/field-worker-self/registration-photos.ts',
+  'apps/api/src/modules/registration-draft/photo-objects.ts',
   'apps/jobs/src/boot.ts',
   'packages/platform-adapters/src/identity-document-storage/gcs.ts',
   'packages/platform-adapters/src/identity-document-storage/in-memory.ts',

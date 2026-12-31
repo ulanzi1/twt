@@ -123,6 +123,8 @@ export type AuthAuditEventType =
   // Story 3.16a (DL4) — a JOINED member whose photos staff could not read sent a new set (`POST …/kyc/documents/resend`). After
   // COMMIT, best effort; `context: { source: 'documents' }` — ⛔ PII.
   | 'member_kyc.documents_resent'
+  // Story 13.9a — `member_kyc.field_worker_photo_viewed` and `member_kyc.field_worker_photos_adopted` are NOT here: both are audit-or-throw lines written to the
+  // log directly (`kyc-documents/handlers.ts`), because this sink is best effort and drops a locator over 128 characters.
   // Story 3.4 — signup nominee declaration. NON-PII context only (nominee_count + split);
   // NEVER nominee name/mobile/address. Emitted once per declare (and re-declare via 3.9).
   //   declared — 1–2 nominees were declared with a server-derived 75/25 (or sole) split.

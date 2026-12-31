@@ -11,47 +11,51 @@
 // no-store`, THEN one transaction; the new object is deleted ONLY when that transaction CERTAINLY did not commit
 // (`!committed && !outcomeUnknown` — memorial review Z1: a COMMIT that threw with a failed read-back may have landed, so the
 // object is KEPT). A replaced object is deleted after COMMIT (the sweep retries a failure).
+// ⭐ Story 13.9a — the photos a FIELD WORKER took into this person's registration: seen only after the person's own consent of the field-worker version, by the
+// member who accepted the draft, and used by pointing the person's own copy at the SAME object while the draft's row goes in the same transaction (one
+// object, one owner). Signup only: a re-send never looks at a draft.
 // ⛔ I3: the request carries the image and `kind` only; ⛔ a number, OCR text or a barcode payload; the server never reads text
 // out of an image. ⛔ The object key on the wire, in a log line or an audit line.
 
 import { createHash, randomUUID } from 'node:crypto';
 
 import {
-  IDENTITY_DOCUMENT_MAX_BYTES,
+  IDENTITY_DOCUMENT_URL_TTL_SECONDS,
+  type IdentityDocumentKind,
   type KycDocumentsConsentRequest,
   type KycDocumentsConsentResponse,
   type KycDocumentsStatusResponse,
   type KycDocumentsSubmitRequest,
   type KycDocumentUploadQuery,
   type KycDocumentUploadResponse,
+  type KycFieldWorkerPhotoLinkResponse,
+  type KycFieldWorkerPhotoParams,
+  type KycFieldWorkerPhotosUseRequest,
   type KycStatusResponse,
 } from '@twt/contracts';
-import { audit, canonicalJsonStringify, claim, idempotency, ids, kyc, member as memberDomain } from '@twt/domain';
+import { audit, canonicalJsonStringify, claim, idempotency, ids, kyc, member as memberDomain, registrationDraft as drafts } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import {
   BadRequestError,
   ConflictError,
-  PayloadTooLargeError,
+  NotFoundError,
+  ServiceUnavailableError,
   UnauthorizedError,
-  UnsupportedMediaTypeError,
 } from '../../http-errors.js';
 import { readAfterAmbiguousCommit } from '../../lib/intake-readback.js';
-import { stripPhotoMetadata } from '../../lib/photo-metadata.js';
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
+import { payloadHash } from '../field-worker/write-support.js';
 import { kycStatusBuilder } from '../kyc/kyc.handlers.js';
 import { encryptKycField } from '../kyc/kyc-crypto.js';
 import { isManualFallbackEnabled } from '../kyc/manual-fallback-seam.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import { mapDraftError } from '../registration-draft/errors.js';
+import { askPhotoStore, doomDraftPhotosAfterIdentity } from '../registration-draft/photo-objects.js';
 import { decryptIdentityDocumentKey, encryptIdentityDocumentKey, identityDocumentObjectKey } from './crypto.js';
-
-/** The upload's ONE form field (AC 5 — the FormData's fields equal `['file']`). */
-export const KYC_DOCUMENT_FILE_FIELD = 'file';
-
-/** Per-request multipart limits: one file, ⛔ text fields; read 64 KiB past the cap so an over-cap file is SEEN as too large. */
-const UPLOAD_LIMITS = { files: 1, fields: 0, parts: 1, fileSize: IDENTITY_DOCUMENT_MAX_BYTES + 64 * 1024 } as const;
+import { PHOTO_UPLOAD_CODES, readIdentityPhoto } from './photo-upload.js';
 
 /** How long an upload's idempotency claim is held (the personal-event precedent). */
 const UPLOAD_IDEMPOTENCY_TTL_SECONDS = 300;
@@ -60,13 +64,13 @@ export const CODES = {
   idempotencyKeyRequired: 'kyc_documents.idempotency_key_required',
   idempotencyInProgress: 'kyc_documents.idempotency_in_progress',
   consentRequired: 'kyc_documents.consent_required',
-  unsupportedType: 'kyc_documents.unsupported_type',
-  tooLarge: 'kyc_documents.too_large',
-  empty: 'kyc_documents.empty',
-  unreadable: 'kyc_documents.unreadable',
-  fieldNotAllowed: 'kyc_documents.field_not_allowed',
+  ...PHOTO_UPLOAD_CODES,
   incomplete: 'kyc_documents.incomplete',
   deathReported: 'kyc_documents.not_available',
+  // Story 13.9a — the photos a field worker took.
+  noFieldWorkerPhotos: 'kyc_documents.no_field_worker_photos',
+  photoNotFound: 'kyc_documents.not_found',
+  auditUnavailable: 'kyc_documents.audit_unavailable',
 } as const;
 
 function memberCtx(request: FastifyRequest): { memberIdStr: string; pariwarIdStr: string } {
@@ -74,34 +78,6 @@ function memberCtx(request: FastifyRequest): { memberIdStr: string; pariwarIdStr
   const pariwarIdStr = request.requestContext.pariwarId;
   if (!memberIdStr || !pariwarIdStr) throw new UnauthorizedError('Authentication required', 'auth.session_required');
   return { memberIdStr, pariwarIdStr };
-}
-
-/** Read the ONE file part (`file`) — a text field, a second file or another field name is refused; the stream is drained. */
-async function readUpload(request: FastifyRequest): Promise<{ bytes: Buffer; truncated: boolean }> {
-  if (!request.isMultipart()) throw new BadRequestError('Expected a multipart/form-data body', CODES.fieldNotAllowed);
-  let file: { bytes: Buffer; truncated: boolean } | null = null;
-  let refused = false;
-  try {
-    for await (const part of request.parts({ limits: UPLOAD_LIMITS })) {
-      if (part.type !== 'file' || part.fieldname !== KYC_DOCUMENT_FILE_FIELD || file !== null) {
-        refused = true;
-        if (part.type === 'file') part.file.resume();
-        continue;
-      }
-      const bytes = await part.toBuffer();
-      file = { bytes, truncated: part.file.truncated };
-    }
-  } catch (err) {
-    const code = (err as { code?: string }).code;
-    if (code === 'FST_REQ_FILE_TOO_LARGE') throw new PayloadTooLargeError('The photo is too large', CODES.tooLarge);
-    if (code === 'FST_FILES_LIMIT' || code === 'FST_FIELDS_LIMIT' || code === 'FST_PARTS_LIMIT') {
-      throw new BadRequestError('Send one photo only', CODES.fieldNotAllowed);
-    }
-    throw err;
-  }
-  if (refused) throw new BadRequestError('Send one photo only', CODES.fieldNotAllowed);
-  if (file === null) throw new BadRequestError('No photo was sent', CODES.empty);
-  return file;
 }
 
 export function createKycDocumentsHandlers(deps: AppDeps) {
@@ -194,6 +170,35 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
     });
   }
 
+  /** Story 13.9a — the worker's photos this person may look at and use: of the draft THEY accepted, of a kind they do not hold themselves. */
+  async function offeredPhotos(scopeTx: ScopeTx, pariwarId: ids.PariwarId, memberId: ids.MemberId, held: readonly IdentityDocumentKind[]): Promise<drafts.OfferedDraftPhoto[]> {
+    return (await drafts.readOfferedDraftPhotos(scopeTx.client, { pariwarId, memberId })).filter((p) => !held.includes(p.kind));
+  }
+
+  const mayUseFieldWorkerPhotos = (scopeTx: ScopeTx, pariwarId: ids.PariwarId, memberId: ids.MemberId): Promise<boolean> =>
+    kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId, kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER);
+
+  async function photosStatus(scopeTx: ScopeTx, pariwarId: ids.PariwarId, memberId: ids.MemberId, mode: 'signup' | 'resend'): Promise<KycDocumentsStatusResponse> {
+    const held = await kyc.readHeldKindsInOpenSet(scopeTx.tx, pariwarId, memberId);
+    const offered = mode === 'signup' ? await offeredPhotos(scopeTx, pariwarId, memberId, held) : [];
+    return {
+      held,
+      consent_current: await kyc.hasOpenIdentityDocumentStorageConsentOfEitherVersion(scopeTx.tx, pariwarId, memberId),
+      from_field_worker:
+        offered.length === 0 ? null : { kinds: offered.map((p) => p.kind), consent_current: await mayUseFieldWorkerPhotos(scopeTx, pariwarId, memberId) },
+    };
+  }
+
+  /** Run a read on its own scope transaction, which ends before anything else is asked. */
+  async function readInScope<T>(pariwarIdStr: string, run: (tx: ScopeTx) => Promise<T>): Promise<T> {
+    const tx = await openScopeTx(deps, pariwarIdStr);
+    try {
+      return await run(tx);
+    } finally {
+      await closeScopeTx(tx, false);
+    }
+  }
+
   return {
     /** POST /api/v1/member/kyc/documents/consent — the person's own tick (I5); idempotent for the current version. */
     async consent(request: FastifyRequest): Promise<KycDocumentsConsentResponse> {
@@ -207,9 +212,22 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       let closed = false; // the scope transaction was already closed (COMMITTED) inside the audit chain
       try {
         await lockIntake(scopeTx, pariwarId, memberId);
-        await gate(scopeTx, request, pariwarId, memberId, { locked: true });
-        // An open consent of the CURRENT version is REUSED: no new row, so no grant to audit (the first grant carries its line).
-        if (!(await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId))) {
+        const { mode } = await gate(scopeTx, request, pariwarId, memberId, { locked: true });
+        // Story 13.9a (AC5) — the field-worker version is recorded only while such a photo is offered, so that no record claims it for nothing.
+        const version = body.for === 'field_worker_photos' ? kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER : kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION;
+        if (body.for === 'field_worker_photos') {
+          const held = await kyc.readHeldKindsInOpenSet(scopeTx.tx, pariwarId, memberId);
+          if (mode !== 'signup' || (await offeredPhotos(scopeTx, pariwarId, memberId, held)).length === 0) {
+            throw new ConflictError('There are no photos from a field worker any more', CODES.noFieldWorkerPhotos);
+          }
+        }
+        // An open consent that already says it is REUSED: no new row, so no grant to audit (the first grant carries its line). To send photos either version
+        // says it; to see a field worker's photos only its own does.
+        const already =
+          body.for === 'field_worker_photos'
+            ? await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId, version)
+            : await kyc.hasOpenIdentityDocumentStorageConsentOfEitherVersion(scopeTx.tx, pariwarId, memberId);
+        if (!already) {
           // Code review R3 (AC 2; ADR-0030): the audit-or-throw chain every other member consent runs — the intent line is written
           // FIRST (servicePool, its own tx, a NON-PII hash over version + locale), its id is threaded into `recordConsent`, and a
           // failure of the write OR of the COMMIT (done INSIDE `mutate`) settles the chain with a `_rolled_back` line. ⛔ A consent
@@ -226,12 +244,12 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
               action: 'member_kyc.document_consent_recorded',
               resourceLocator: `member:${memberIdStr}:identity-document-consent`,
               requestPayloadHash: createHash('sha256')
-                .update(canonicalJsonStringify({ version: kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION, locale: body.locale }), 'utf8')
+                .update(canonicalJsonStringify({ version, locale: body.locale }), 'utf8')
                 .digest('hex'),
               traceId,
             },
             mutate: async ({ auditId }) => {
-              await kyc.recordIdentityDocumentStorageConsent(scopeTx.tx, { pariwarId, memberId, locale: body.locale, auditId });
+              await kyc.recordIdentityDocumentStorageConsent(scopeTx.tx, { pariwarId, memberId, locale: body.locale, auditId, version });
               ok = true;
               closed = true; // set BEFORE the COMMIT: if it throws, the `finally` below must not close a second time
               try {
@@ -278,11 +296,8 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       const pariwarId = ids.pariwarId(pariwarIdStr);
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       try {
-        await gate(scopeTx, request, pariwarId, memberId, { locked: false });
-        return {
-          held: await kyc.readHeldKindsInOpenSet(scopeTx.tx, pariwarId, memberId),
-          consent_current: await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId),
-        };
+        const { mode } = await gate(scopeTx, request, pariwarId, memberId, { locked: false });
+        return await photosStatus(scopeTx, pariwarId, memberId, mode);
       } finally {
         await closeScopeTx(scopeTx, false);
       }
@@ -311,28 +326,14 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       let settled = false;
       try {
         // (1) The body — one JPEG, metadata stripped, within the cap (AC 6 (a)).
-        const file = await readUpload(request);
-        if (file.truncated) throw new PayloadTooLargeError('The photo is too large', CODES.tooLarge);
-        if (file.bytes.length === 0) throw new BadRequestError('No photo was sent', CODES.empty);
-        // JPEG ONLY, by MAGIC BYTES (the camera's output) — decided before the strip, so a PNG is 415, ⛔ "unreadable".
-        if (!(file.bytes[0] === 0xff && file.bytes[1] === 0xd8 && file.bytes[2] === 0xff)) {
-          throw new UnsupportedMediaTypeError('Only a JPEG photo', CODES.unsupportedType);
-        }
-        const stripped = stripPhotoMetadata(new Uint8Array(file.bytes));
-        if (!stripped.ok) {
-          if (stripped.problem === 'photo_type') throw new UnsupportedMediaTypeError('Only a JPEG photo', CODES.unsupportedType);
-          if (stripped.problem === 'photo_too_large') throw new PayloadTooLargeError('The photo is too large', CODES.tooLarge);
-          throw new BadRequestError('The photo could not be read', CODES.unreadable);
-        }
-        if (stripped.mime !== 'image/jpeg') throw new UnsupportedMediaTypeError('Only a JPEG photo', CODES.unsupportedType);
-        if (stripped.bytes.length > IDENTITY_DOCUMENT_MAX_BYTES) throw new PayloadTooLargeError('The photo is too large', CODES.tooLarge);
+        const bytes = await readIdentityPhoto(request);
 
         // (2) The gates and the consent, BEFORE anything is stored (re-checked under the lock below).
         {
           const pre = await openScopeTx(deps, pariwarIdStr);
           try {
             await gate(pre, request, pariwarId, memberId, { locked: false });
-            if (!(await kyc.hasOpenIdentityDocumentStorageConsent(pre.tx, pariwarId, memberId))) {
+            if (!(await kyc.hasOpenIdentityDocumentStorageConsentOfEitherVersion(pre.tx, pariwarId, memberId))) {
               throw new ConflictError('Agree to the Trust keeping the photos first', CODES.consentRequired);
             }
           } finally {
@@ -344,7 +345,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
         const documentId = randomUUID();
         const objectKey = identityDocumentObjectKey(pariwarIdStr, memberIdStr, documentId);
         const keyCiphertext = await encryptIdentityDocumentKey(objectKey, pariwarIdStr, enc);
-        await deps.identityDocumentStorage.put(objectKey, stripped.bytes, { contentType: 'image/jpeg' });
+        await deps.identityDocumentStorage.put(objectKey, bytes, { contentType: 'image/jpeg' });
         let committed = false;
         let outcomeUnknown = false;
         let replaced: kyc.DestroyedCopy[] = [];
@@ -354,7 +355,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
           try {
             await lockIntake(tx, pariwarId, memberId);
             await gate(tx, request, pariwarId, memberId, { locked: true });
-            if (!(await kyc.hasOpenIdentityDocumentStorageConsent(tx.tx, pariwarId, memberId))) {
+            if (!(await kyc.hasOpenIdentityDocumentStorageConsentOfEitherVersion(tx.tx, pariwarId, memberId))) {
               throw new ConflictError('Agree to the Trust keeping the photos first', CODES.consentRequired);
             }
             replaced = (
@@ -364,7 +365,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
                 documentId: ids.identityDocumentId(documentId),
                 kind,
                 storageObjectKeyCiphertext: keyCiphertext,
-                byteSize: stripped.bytes.length,
+                byteSize: bytes.length,
               })
             ).replaced;
             ok = true;
@@ -400,7 +401,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
           pariwarId: pariwarIdStr,
           // Code review R34: `context` is only HASHED into the persisted row — the locator is the ONE channel that names WHAT it was about.
           resourceLocator: `member:${memberIdStr.toLowerCase()}:identity-document:${documentId.toLowerCase()}`,
-          context: { document_id: documentId, kind, byte_size: stripped.bytes.length, replaced: replaced.length },
+          context: { document_id: documentId, kind, byte_size: bytes.length, replaced: replaced.length },
         });
         await deleteReplacedObjects(request, pariwarIdStr, replaced);
         const response: KycDocumentUploadResponse = { document_id: documentId, kind };
@@ -429,6 +430,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
         // I9 — the intake key FIRST, then the UNBOUNDED state read (footgun #74 (a)): a second submit waits here and then
         // finds the member in `pending-fee` (409 `kyc.not_pending`) — ⛔ a second event.
         await lockIntake(scopeTx, pariwarId, memberId);
+        await drafts.lockMemberJoining(scopeTx.client, memberId); // before the state is read: Continue, "This wasn't me" and using a photo take it too
         const { state, mode } = await gate(scopeTx, request, pariwarId, memberId, { locked: true });
         // Story 3.16a DL4 (I2) — a JOINED member re-sends through `…/resend`: this submit would overwrite the typed identity and
         // project a lifecycle event. The same code a non-`pending-kyc` person always got here.
@@ -456,6 +458,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
           payload: { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'documents_uploaded' },
           actorId: memberIdStr,
         });
+        await doomDraftPhotosAfterIdentity(scopeTx, request.log, { pariwarId, memberId });
         status = await buildStatus(scopeTx, pariwarId, memberId, request, state);
         ok = true;
       } finally {
@@ -467,6 +470,159 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
         context: { source: 'documents' },
       });
       return status;
+    },
+
+    /**
+     * Story 13.9a (AC6; P2, P8) — GET /api/v1/member/kyc/documents/from-field-worker/:kind: a 300-second link to ONE photo a field worker took. Not offered
+     * (another's draft, used, replaced by the person's own, the draft gone) is one 404. The audit line is WRITTEN before the link exists: no line, no link.
+     */
+    async fieldWorkerPhotoLink(request: FastifyRequest, reply: FastifyReply): Promise<KycFieldWorkerPhotoLinkResponse> {
+      const { kind } = request.params as KycFieldWorkerPhotoParams;
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      void reply.header('Cache-Control', 'no-store');
+      const photo = await readInScope(pariwarIdStr, async (tx) => {
+        const { mode } = await gate(tx, request, pariwarId, memberId, { locked: false });
+        const held = await kyc.readHeldKindsInOpenSet(tx.tx, pariwarId, memberId);
+        const offered = mode === 'signup' ? (await offeredPhotos(tx, pariwarId, memberId, held)).find((p) => p.kind === kind) : undefined;
+        if (offered === undefined) throw new NotFoundError('This photo is not here', CODES.photoNotFound);
+        if (!(await mayUseFieldWorkerPhotos(tx, pariwarId, memberId))) throw new ConflictError('Agree to the Trust keeping the photos first', CODES.consentRequired);
+        return offered;
+      });
+      let objectKey: string;
+      try {
+        objectKey = await drafts.openDraftValue(photo.storageObjectKeyCiphertext, { pariwarId, draftId: photo.draftId }, enc);
+      } catch (err) {
+        return mapDraftError(err);
+      }
+      try {
+        await audit.writeAuditEntry(deps.servicePool, {
+          pariwarId: pariwarIdStr,
+          actorId: memberIdStr,
+          actorRole: 'member',
+          action: 'member_kyc.field_worker_photo_viewed',
+          resourceLocator: `member/${memberId}/field_worker/${photo.fieldWorkerId}/registration_draft/${photo.draftId}/photo/${photo.photoId}`,
+          requestPayloadHash: payloadHash({ member_id: memberId, draft_id: photo.draftId, photo_id: photo.photoId, kind }),
+          traceId: request.requestContext.traceId ?? null,
+          responseStatus: 200,
+        });
+      } catch (err) {
+        request.log.error({ errorName: err instanceof Error ? err.name : typeof err }, 'kyc-documents: the audit line of a photo was not written — no link');
+        throw new ServiceUnavailableError('This photo could not be shown. Try again shortly.', CODES.auditUnavailable);
+      }
+      const url = await askPhotoStore(() => deps.identityDocumentStorage.signedReadUrl(objectKey, IDENTITY_DOCUMENT_URL_TTL_SECONDS));
+      return { url, expires_at: new Date(deps.clock().getTime() + IDENTITY_DOCUMENT_URL_TTL_SECONDS * 1000).toISOString() };
+    },
+
+    /**
+     * Story 13.9a (AC7; P3, P4) — POST /api/v1/member/kyc/documents/from-field-worker: "Use". For each of the kinds still offered, the member's own copy is
+     * stored pointing at the SAME object and the draft's row is deleted, in ONE transaction under the intake lock. ⭐ Audit-or-throw (⛔ `emitAuthAudit`, which
+     * is best effort and drops a locator this long): the line is what ties the photos to the draft and its worker, so no line, no use. A repeat, or a kind
+     * no longer there, changes nothing. `captured_at` is the day of use (QD6 A), by its default.
+     */
+    async useFieldWorkerPhotos(request: FastifyRequest): Promise<KycDocumentsStatusResponse> {
+      const { kinds } = request.body as KycFieldWorkerPhotosUseRequest;
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const signupOnly = (mode: 'signup' | 'resend'): void => {
+        if (mode !== 'signup') throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
+      };
+      const agreed = async (tx: ScopeTx): Promise<void> => {
+        if (!(await mayUseFieldWorkerPhotos(tx, pariwarId, memberId))) throw new ConflictError('Agree to the Trust keeping the photos first', CODES.consentRequired);
+      };
+
+      // (1) What is asked for and still offered; then, with no transaction open, each key sealed again for the member's class.
+      const seen = await readInScope(pariwarIdStr, async (tx) => {
+        const { mode } = await gate(tx, request, pariwarId, memberId, { locked: false });
+        signupOnly(mode);
+        const held = await kyc.readHeldKindsInOpenSet(tx.tx, pariwarId, memberId);
+        const wanted = (await offeredPhotos(tx, pariwarId, memberId, held)).filter((p) => kinds.includes(p.kind));
+        if (wanted.length > 0) await agreed(tx);
+        return { wanted, status: await photosStatus(tx, pariwarId, memberId, mode) };
+      });
+      if (seen.wanted.length === 0) return seen.status;
+      let sealed: { readonly photo: drafts.OfferedDraftPhoto; readonly documentId: ids.IdentityDocumentId; readonly keyCiphertext: string }[];
+      try {
+        sealed = await Promise.all(
+          seen.wanted.map(async (photo) => ({
+            photo,
+            documentId: ids.identityDocumentId(randomUUID()),
+            keyCiphertext: await encryptIdentityDocumentKey(
+              await drafts.openDraftValue(photo.storageObjectKeyCiphertext, { pariwarId, draftId: photo.draftId }, enc),
+              pariwarIdStr,
+              enc,
+            ),
+          })),
+        );
+      } catch (err) {
+        return mapDraftError(err);
+      }
+
+      // (2) ONE transaction. ⚠ The joining lock BEFORE the state is read: "This wasn't me", Submit and the other ways of sending identity take it too.
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      let closed = false; // closed (COMMITTED) inside the audit chain
+      try {
+        await lockIntake(scopeTx, pariwarId, memberId);
+        await drafts.lockMemberJoining(scopeTx.client, memberId);
+        const { mode } = await gate(scopeTx, request, pariwarId, memberId, { locked: true });
+        signupOnly(mode);
+        await agreed(scopeTx);
+        const held = await kyc.readHeldKindsInOpenSet(scopeTx.tx, pariwarId, memberId);
+        const there = await drafts.lockOfferedDraftPhotos(scopeTx.client, { pariwarId, memberId }, sealed.map((x) => x.photo.photoId));
+        const using = sealed.filter((x) => there.has(x.photo.photoId) && !held.includes(x.photo.kind));
+        const first = using[0];
+        if (first === undefined) return await photosStatus(scopeTx, pariwarId, memberId, mode);
+        const documentIds = using.map((x) => x.documentId);
+        const outcome = await audit.withCompensatingAudit(deps.servicePool, {
+          auditIntent: {
+            pariwarId: pariwarIdStr,
+            actorId: memberIdStr,
+            actorRole: 'member',
+            action: 'member_kyc.field_worker_photos_adopted',
+            resourceLocator: `member/${memberId}/field_worker/${first.photo.fieldWorkerId}/registration_draft/${first.photo.draftId}/identity_document/${documentIds.join(',')}`,
+            requestPayloadHash: payloadHash({ member_id: memberId, draft_id: first.photo.draftId, kinds: using.map((x) => x.photo.kind), document_ids: documentIds }),
+            traceId: request.requestContext.traceId ?? null,
+          },
+          mutate: async () => {
+            for (const x of using) {
+              await kyc.storeIdentityDocumentCopy(scopeTx.client, {
+                pariwarId,
+                memberId,
+                documentId: x.documentId,
+                kind: x.photo.kind,
+                storageObjectKeyCiphertext: x.keyCiphertext,
+                byteSize: x.photo.byteSize,
+              });
+              await drafts.deleteUsedDraftPhoto(scopeTx.client, { pariwarId, photoId: x.photo.photoId });
+            }
+            const status = await photosStatus(scopeTx, pariwarId, memberId, mode);
+            closed = true; // set BEFORE the COMMIT: if it throws, the `finally` below must not close a second time
+            try {
+              await closeScopeTx(scopeTx, true);
+            } catch (commitErr) {
+              // The consent's rule (R29): a COMMIT that threw is AMBIGUOUS. One that landed is answered; an unreadable outcome is RETURNED, ⛔ thrown: a throw
+              // would write `_rolled_back` for a use that may stand.
+              let landedNow: boolean;
+              try {
+                landedNow = await landed(pariwarIdStr, memberId, first.documentId);
+              } catch {
+                request.log.error({ documentIds }, 'kyc-documents: using a field worker’s photos: COMMIT failed and the read-back failed — outcome unknown');
+                return { kind: 'unknown', err: commitErr } as const;
+              }
+              if (!landedNow) throw commitErr;
+            }
+            return { kind: 'used', status } as const;
+          },
+        });
+        if (outcome.kind === 'unknown') throw outcome.err;
+        ok = true;
+        return outcome.status;
+      } finally {
+        if (!closed) await closeScopeTx(scopeTx, ok);
+      }
     },
 
     /**
@@ -502,10 +658,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
           if ('missing' in sent) throw new ConflictError('Send all three photos first', CODES.incomplete, { missing: sent.missing });
           throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
         }
-        status = {
-          held: await kyc.readHeldKindsInOpenSet(scopeTx.tx, pariwarId, memberId),
-          consent_current: await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId),
-        };
+        status = await photosStatus(scopeTx, pariwarId, memberId, mode);
         ok = true;
       } finally {
         await closeScopeTx(scopeTx, ok);

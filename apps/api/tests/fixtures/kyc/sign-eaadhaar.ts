@@ -30,7 +30,8 @@ export interface SampleEaadhaarOptions {
 
 /** Build an UNSIGNED sample eAadhaar offline-eKYC XML (the shape the mapper reads). */
 export function sampleEaadhaarXml(opts: SampleEaadhaarOptions = {}): string {
-  const referenceId = opts.referenceId ?? '999988887777123420260625';
+  // UIDAI's shape: the Aadhaar's LAST four digits, then `YYYYMMDDHHMMSSmmm`. ⛔ A whole number followed by a date (Story 13.9a, AC16).
+  const referenceId = opts.referenceId ?? '777720260625101112131';
   const name = opts.name ?? 'Asha Devi';
   const dob = opts.dob ?? '1990-01-01';
   const gender = opts.gender ?? 'F';

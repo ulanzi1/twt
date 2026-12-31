@@ -22,7 +22,7 @@ import {
   generateState,
   type DigiLockerProviderConfig,
 } from '../../src/modules/kyc/providers/digilocker/client.js';
-import { mapEaadhaarToKycProfile, maskAadhaar } from '../../src/modules/kyc/providers/digilocker/mapper.js';
+import { mapEaadhaarToKycProfile, maskAadhaarReferenceId, maskAadhaarUid } from '../../src/modules/kyc/providers/digilocker/mapper.js';
 import { verifyEaadhaarSignature } from '../../src/modules/kyc/providers/digilocker/signature.js';
 import {
   CERT_STALENESS_HARD_LIMIT_MS,
@@ -91,7 +91,7 @@ describe('verifyEaadhaarSignature (AC7 — never silently accept)', () => {
 // ── AC4: eAadhaar → KycProfile mapping + masking ──────────────────────────────
 describe('mapEaadhaarToKycProfile (AC4)', () => {
   it('maps the demographic fields + masks the Aadhaar to last 4', () => {
-    const profile = mapEaadhaarToKycProfile(sampleEaadhaarXml({ referenceId: '123456789012' }));
+    const profile = mapEaadhaarToKycProfile(sampleEaadhaarXml({ referenceId: '901220260625101112131' }));
     expect(KycProfile.parse(profile)).toMatchObject({
       name: 'Asha Devi',
       dob: '1990-01-01',
@@ -114,7 +114,7 @@ describe('mapEaadhaarToKycProfile (AC4)', () => {
   });
 
   it('accepts a pre-parsed Node to avoid a second DOMParser round-trip (P3)', () => {
-    const signed = signedSampleEaadhaar({ referenceId: '111122223333' });
+    const signed = signedSampleEaadhaar({ referenceId: '333320260625101112131' });
     const sigResult = verifyEaadhaarSignature(signed, TEST_ISSUER_CERT_PEM);
     expect(sigResult.valid).toBe(true);
     // Pass the verified doc — should produce the same profile as passing the string.
@@ -123,11 +123,29 @@ describe('mapEaadhaarToKycProfile (AC4)', () => {
     expect(fromNode).toEqual(fromString);
   });
 
-  it('maskAadhaar reveals only the last 4 digits', () => {
-    expect(maskAadhaar('999988887777')).toBe('XXXXXXXX7777');
-    expect(maskAadhaar('')).toBe('XXXX');
-    // P4: a reference with 1–3 digits is masked to 'XXXX' (not XXXXXXXX<short>).
-    expect(maskAadhaar('123')).toBe('XXXX');
+  it('the four digits are the Aadhaar number’s own, never a part of the file’s date (Story 13.9a, AC16, P11)', () => {
+    // UIDAI's own example: an Aadhaar ending 3632, its file made on 1 October 2018 …
+    expect(maskAadhaarReferenceId('363220181001134543123')).toBe('XXXXXXXX3632');
+    // … and a `uid` is the number itself, masked or whole.
+    expect(maskAadhaarUid('xxxxxxxx1234')).toBe('XXXXXXXX1234');
+    expect(maskAadhaarUid('999988887777')).toBe('XXXXXXXX7777');
+    // P4: with 1–3 digits nothing is shown (not XXXXXXXX<short>).
+    for (const short of ['', '123', 'xxxxxxxxxx12']) {
+      expect(maskAadhaarReferenceId(short)).toBe('XXXX');
+      expect(maskAadhaarUid(short)).toBe('XXXX');
+    }
+  });
+
+  it('each format is read from its own attribute, and the whole number never leaves the mapper (AC16)', () => {
+    const file = (root: string, uid: string): string =>
+      `<OfflinePaperlessKyc${root}><UidData${uid}><Poi name="Asha Devi" dob="1990-01-01"/></UidData></OfflinePaperlessKyc>`;
+    const last4 = (xml: string): string => mapEaadhaarToKycProfile(xml).aadhaarMaskedId;
+    expect(last4(file(' referenceId="363220181001134543123"', ''))).toBe('XXXXXXXX3632');
+    for (const root of ['', ' referenceId=""']) {
+      expect(last4(file(root, ' uid="xxxxxxxx1234"'))).toBe('XXXXXXXX1234');
+      expect(JSON.stringify(mapEaadhaarToKycProfile(file(root, ' uid="999988887777"')))).not.toMatch(/9999|8888/);
+    }
+    expect(last4(file('', ''))).toBe('XXXX');
   });
 });
 

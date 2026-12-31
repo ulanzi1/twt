@@ -111,7 +111,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
 
   it('⭐ AC 2 — the consent is idempotent for the current version (ONE row), carries `copyVersion`, and `status` reports it', async () => {
     const m = await seedMember(t);
-    expect((await status(t, m)).body).toEqual({ held: [], consent_current: false });
+    expect((await status(t, m)).body).toEqual({ held: [], consent_current: false, from_field_worker: null });
     await consent(t, m);
     await consent(t, m);
     const consents = await rows<{ consent_payload: Record<string, unknown> }>(
@@ -121,7 +121,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
     );
     expect(consents).toHaveLength(1);
     expect(consents[0]!.consent_payload).toMatchObject({ copyVersion: kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION, locale: 'hi' });
-    expect((await status(t, m)).body).toEqual({ held: [], consent_current: true });
+    expect((await status(t, m)).body).toEqual({ held: [], consent_current: true, from_field_worker: null });
   });
 
   it('⭐ AC 2 — a person holding only an OLDER consent version is refused and asked again', async () => {
@@ -218,7 +218,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
       [second.body.document_id, null, false, false],
     ]);
     expect(t.identityDocumentStorage.store.has(`pariwar/${m.pariwarId}/identity-documents/${m.memberId}/${String(first.body.document_id)}`)).toBe(false);
-    expect((await status(t, m)).body).toEqual({ held: ['pan_card'], consent_current: true });
+    expect((await status(t, m)).body).toEqual({ held: ['pan_card'], consent_current: true, from_field_worker: null });
   });
 
   it('⭐ AC 6 (a) / Trap 19 — a failure BEFORE the COMMIT deletes the new object (nothing landed)', async () => {
@@ -292,7 +292,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
     await upload(t, m, 'selfie');
     await upload(t, m, 'pan_card');
     const s = await status(t, m);
-    expect(s.body).toEqual({ held: ['pan_card', 'selfie'], consent_current: true });
+    expect(s.body).toEqual({ held: ['pan_card', 'selfie'], consent_current: true, from_field_worker: null });
   });
 
   it('⭐ AC 6 (c) — an incomplete set is 409 `incomplete` naming the missing kinds; nothing moves', async () => {
@@ -548,7 +548,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
         );
         holder = await openScopeTx(t.deps, m.pariwarId);
         await claim.lockAndReadDeathReport(holder.client, pariwarId, memberId);
-        await kyc.recordIdentityDocumentStorageConsent(holder.tx, { pariwarId, memberId, locale: 'hi', auditId: intent[0]!.audit_id });
+        await kyc.recordIdentityDocumentStorageConsent(holder.tx, { pariwarId, memberId, locale: 'hi', auditId: intent[0]!.audit_id, version: kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION });
         const h = holder;
         setTimeout(() => void closeScopeTx(h, true), 400);
       },
@@ -613,11 +613,11 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
         traceId: null,
         responseStatus: 200,
       });
-      await kyc.recordIdentityDocumentStorageConsent(winner.tx, { pariwarId, memberId, locale: 'hi', auditId: intent.auditId });
+      await kyc.recordIdentityDocumentStorageConsent(winner.tx, { pariwarId, memberId, locale: 'hi', auditId: intent.auditId, version: kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION });
       const done = winner;
       winner = undefined;
       await closeScopeTx(done, true);
-      expect(await kyc.hasOpenIdentityDocumentStorageConsent(loser.tx, pariwarId, memberId)).toBe(true);
+      expect(await kyc.hasOpenIdentityDocumentStorageConsent(loser.tx, pariwarId, memberId, kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION)).toBe(true);
     } finally {
       if (winner !== undefined) await closeScopeTx(winner, false); // a write that threw must not leak the winner's client
       await closeScopeTx(loser, false);

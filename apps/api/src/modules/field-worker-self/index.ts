@@ -34,6 +34,7 @@ import { nextVisitsOrNull } from './next-visits.js';
 import { peopleCountsOrNull } from './people-counts.js';
 import { peopleListOnOrClosed } from './people-switch.js';
 import { registerFieldWorkerReachCheckRoutes } from './reach-checks.js';
+import { registerFieldWorkerRegistrationPhotoRoutes } from './registration-photos.js';
 import { registerFieldWorkerRegistrationRoutes, registrationsOpenIn } from './registrations.js';
 import { registerFieldWorkerVisitRoutes } from './visits.js';
 
@@ -100,4 +101,6 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
   registerFieldWorkerReachCheckRoutes(app, deps);
   // Story 13.9 — the registrations the worker starts for people (`field_worker.self_register`).
   registerFieldWorkerRegistrationRoutes(app, deps);
+  // Story 13.9a — the photos the worker takes for one of them (the same key).
+  registerFieldWorkerRegistrationPhotoRoutes(app, deps);
 }

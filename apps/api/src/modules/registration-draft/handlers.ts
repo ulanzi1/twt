@@ -14,7 +14,7 @@
 
 import type { MemberRegistrationDraft, RegistrationDraftAcceptResponse, RegistrationDraftContents, RegistrationDraftDeleteResponse } from '@twt/contracts';
 import { NomineeDeclareEntry, WorkplacePostingRequest } from '@twt/contracts';
-import { audit, fieldWorker, ids, member as memberDomain, payment, registrationDraft as drafts } from '@twt/domain';
+import { audit, fieldWorker, ids, kyc, member as memberDomain, payment, registrationDraft as drafts } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -26,6 +26,7 @@ import { payloadHash } from '../field-worker/write-support.js';
 import { recordMemberCode } from '../member-attribution/handlers.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { mapDraftError } from './errors.js';
+import { deleteDoomedDraftPhotos } from './photo-objects.js';
 
 type Act = 'accepted' | 'refused' | 'dismissed';
 
@@ -61,10 +62,12 @@ export function createRegistrationDraftHandlers(deps: AppDeps) {
         if (draft.kind === 'none') return null;
         const recorded = (await payment.readMemberAttributionForMember(scopeTx.tx, p.memberId))?.attributionSource ?? null;
         const ofThisWorker = recorded !== null && recorded === (await codeOf(request, scopeTx)(draft.fieldWorkerId));
-        return { draft, recorded, ofThisWorker };
+        // What the person holds themselves is taken out of the worker's photos here: the domain's draft module may not import the identity photos' (a cycle).
+        const own = draft.kind === 'accepted' && draft.photos.length > 0 ? await kyc.readHeldKindsInOpenSet(scopeTx.tx, p.pariwarId, p.memberId) : [];
+        return { draft, recorded, ofThisWorker, own };
       });
       if (seen === null) return { status: 'none' };
-      const { draft, recorded, ofThisWorker } = seen;
+      const { draft, recorded, ofThisWorker, own } = seen;
       return await audit.withCompensatingAudit(deps.servicePool, {
         auditIntent: {
           pariwarId: p.pariwarId,
@@ -101,6 +104,7 @@ export function createRegistrationDraftHandlers(deps: AppDeps) {
             workplace: workplace == null ? null : await workplaceNow(p.pariwarId, WorkplacePostingRequest.parse(JSON.parse(workplace))),
             designation: designation ?? null,
             nominees: nominees == null ? null : NomineeDeclareEntry.omit({ memberLink: true }).array().parse(JSON.parse(nominees)),
+            photos: draft.photos.filter((k) => !own.includes(k)),
           };
           return { status: 'accepted', workerName, expiresAt: dates.expiresAt, contents, workerCodeRecorded: ofThisWorker, told: draft.told };
         },
@@ -149,7 +153,11 @@ export function createRegistrationDraftHandlers(deps: AppDeps) {
 
   async function notMe(request: FastifyRequest): Promise<RegistrationDraftDeleteResponse> {
     const out = await act(request, (scopeTx, p) => drafts.refuseRegistrationDraft(scopeTx.client, p, codeOf(request, scopeTx)));
-    if (out.kind === 'deleted') record(request, 'refused', out);
+    if (out.kind === 'deleted') {
+      record(request, 'refused', out);
+      // "Deletes it at once" (`2026-11-27-522` D2 A): the photos' objects too, now that the COMMIT stands.
+      await deleteDoomedDraftPhotos(deps, request.log, { pariwarId: personOf(request).pariwarId, draftId: out.draftId });
+    }
     return { result: out.kind };
   }
 

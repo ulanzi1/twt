@@ -10,6 +10,9 @@ import {
   KycDocumentsSubmitRequest,
   KycDocumentUploadQuery,
   KycDocumentUploadResponse,
+  KycFieldWorkerPhotoLinkResponse,
+  KycFieldWorkerPhotoParams,
+  KycFieldWorkerPhotosUseRequest,
   KycStatusResponse,
 } from '@twt/contracts';
 import type { FastifyInstance } from 'fastify';
@@ -75,6 +78,26 @@ export function registerKycDocumentsRoutes(app: FastifyInstance, deps: AppDeps):
       preHandler: [memberSession],
     },
     h.submit,
+  );
+
+  // Story 13.9a (AC6, AC7) — the photos a field worker took: a link to look at one, and "Use". ⛔ OpenAPI entry, as the other photo routes of a member.
+  r.get(
+    '/api/v1/member/kyc/documents/from-field-worker/:kind',
+    {
+      schema: { params: KycFieldWorkerPhotoParams, response: { 200: KycFieldWorkerPhotoLinkResponse }, tags: [TAG] },
+      config: { rateLimit: { ...memberWrite, max: deps.config.readRateMax } },
+      preHandler: [memberSession],
+    },
+    h.fieldWorkerPhotoLink,
+  );
+  r.post(
+    '/api/v1/member/kyc/documents/from-field-worker',
+    {
+      schema: { body: KycFieldWorkerPhotosUseRequest, response: { 200: KycDocumentsStatusResponse }, tags: [TAG] },
+      config: { rateLimit: memberWrite },
+      preHandler: [memberSession],
+    },
+    h.useFieldWorkerPhotos,
   );
 
   // Story 3.16a (DL4) — a joined member's NEW set after "the photos could not be read". The same session and rate limit as submit;

@@ -28,13 +28,14 @@ import type {
   MemberKycState,
 } from '@twt/contracts';
 import { KycProviderError } from '@twt/contracts';
-import { ids, kyc, member as memberDomain } from '@twt/domain';
+import { ids, kyc, member as memberDomain, registrationDraft as drafts } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import { doomDraftPhotosAfterIdentity } from '../registration-draft/photo-objects.js';
 import type { ScopeTx } from '../../types.js';
 import { decryptKycField, encryptKycField } from './kyc-crypto.js';
 import { isManualFallbackEnabled } from './manual-fallback-seam.js';
@@ -334,6 +335,8 @@ export function createKycHandlers(deps: AppDeps) {
         }
 
         // Idempotent: only emit while still pending-kyc (the projector + a re-confirm guard).
+        // Story 13.9a (AC8) — one joining act of a person at a time, taken before the state is read: using a field worker's photo takes it too.
+        await drafts.lockMemberJoining(scopeTx.client, memberId);
         const state = await memberDomain.getMemberStateAt(scopeTx.tx, memberId, deps.clock());
         if (state === 'pending-kyc') {
           await memberDomain.projectMemberState(scopeTx.client, {
@@ -349,6 +352,7 @@ export function createKycHandlers(deps: AppDeps) {
             },
             actorId: memberIdStr,
           });
+          await doomDraftPhotosAfterIdentity(scopeTx, request.log, { pariwarId, memberId });
           emitAuthAudit(deps, request, 'member_kyc.confirmed', {
             actorId: memberIdStr,
             pariwarId: pariwarIdStr,
@@ -378,6 +382,7 @@ export function createKycHandlers(deps: AppDeps) {
       try {
         const memberId = ids.memberId(memberIdStr);
         const pariwarId = ids.pariwarId(pariwarIdStr);
+        await drafts.lockMemberJoining(scopeTx.client, memberId); // as `confirm` (Story 13.9a, AC8)
         const state = await memberDomain.getMemberStateAt(scopeTx.tx, memberId, deps.clock());
         // FR-58C server-side gate (Story 10.8: now flag-resolved per cohort). Moved INSIDE the scope
         // tx because the flag rows are tenant-scoped — RLS is what selects this Pariwar's override.
@@ -438,6 +443,7 @@ export function createKycHandlers(deps: AppDeps) {
           },
           actorId: memberIdStr,
         });
+        await doomDraftPhotosAfterIdentity(scopeTx, request.log, { pariwarId, memberId });
         emitAuthAudit(deps, request, 'member_kyc.manual', {
           actorId: memberIdStr,
           pariwarId: pariwarIdStr,

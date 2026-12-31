@@ -131,6 +131,12 @@ export interface ApiConfig {
    */
   readonly registrationDraftsEnabled: boolean;
   /**
+   * ⭐ Story 13.9a (`2026-12-30-732` QD4 A) — may a field worker add PHOTOS to a registration? OFF by default (`REGISTRATION_DRAFT_PHOTOS_ENABLED=1` turns it
+   * on), and it does nothing while `registrationDraftsEnabled` is off. ⚠ It stops NEW photos only: a person can still see and use those already there, and
+   * the hourly job still deletes. It stays off until roster Row 78 (h) and the Panel's answer about who is said to see the photos.
+   */
+  readonly registrationDraftPhotosEnabled: boolean;
+  /**
    * Story 13.9 (AC5) — the text that tells the person is ready to go out (`REGISTRATION_DRAFT_SMS_READY=1`, turned on WITH the jobs' two template ids).
    * Off ⇒ a start is refused, 503: nobody's details may be typed in when they cannot be told. The jobs alarm when the two disagree.
    */
@@ -465,6 +471,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     memorialAuthorshipEnabled: env['MEMORIAL_AUTHORSHIP_ENABLED'] === '1',
     inMemoriamEnabled: env['IN_MEMORIAM_ENABLED'] === '1',
     registrationDraftsEnabled: env['REGISTRATION_DRAFTS_ENABLED'] === '1',
+    registrationDraftPhotosEnabled: env['REGISTRATION_DRAFT_PHOTOS_ENABLED'] === '1',
     registrationDraftSmsReady: env['REGISTRATION_DRAFT_SMS_READY'] === '1',
     loginOtpTtlMs: intEnv(env, 'LOGIN_OTP_TTL_MS', 5 * MINUTE),
     dataExportDeliveryOtpTtlMs: intEnv(env, 'DATA_EXPORT_DELIVERY_OTP_TTL_MS', 60 * MINUTE),

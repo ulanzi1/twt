@@ -40,6 +40,7 @@ describe.skipIf(!hasDatabase)('Story 13.9 — a field worker starts registration
     expect(page.body).toEqual({
       items: [{ draftId: r.body.draftId, state: 'undecided', personName: name, startedAt: r.body.startedAt, expiresAt: r.body.expiresAt, sections: r.body.sections, text: 'waiting' }],
       nextCursor: null,
+      photosOpen: true,
     });
   });
 
@@ -245,7 +246,7 @@ describe.skipIf(!hasDatabase)('Story 13.9 — a field worker starts registration
       await put(w, draftId, 'nominees', { nominees: [{ name: secret.nominee, relationship: 'son', mobile: '9876543210' }] }),
     ];
     for (const r of saves) expect(r.status, r.raw).toBe(200);
-    expect(saves[3]!.body.sections).toEqual({ details: true, workplace: true, designation: true, nominees: true });
+    expect(saves[3]!.body.sections).toEqual({ details: true, workplace: true, designation: true, nominees: true, pan_card: false, aadhaar_masked: false, selfie: false });
     for (const r of [...saves, await list(w)]) for (const s of [secret.nominee, secret.post, '1980-02-29', '9876543210']) expect(r.raw).not.toContain(s);
     // Nothing typed rests anywhere in plain text: not in the saved answers, not in the audit log.
     for (const s of [...Object.values(secret), '1980-02-29']) {
@@ -271,7 +272,7 @@ describe.skipIf(!hasDatabase)('Story 13.9 — a field worker starts registration
     const { draftId } = (await d.start(w)).body;
     const r = await put(w, draftId, section, body);
     expect([r.status, codeOf(r)], r.raw).toEqual([status, code]);
-    expect(((await list(w)).body.items as { sections: object }[])[0]!.sections).toEqual({ details: false, workplace: false, designation: false, nominees: false });
+    expect(((await list(w)).body.items as { sections: object }[])[0]!.sections).toEqual({ details: false, workplace: false, designation: false, nominees: false, pan_card: false, aadhaar_masked: false, selfie: false });
   });
 
   it('another worker’s draft, an expired one and one that never was: the same 404 for a save and a stop (I6, I17)', async () => {

@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import { mmkvStorage } from './mmkv'
+import { serializeWithoutAccountNumbers } from '../components/nominee-console/nominee-console-cache'
 
 // QueryClient sized for the P0-5 prototype's P4 offline-cache measurement.
 // Conservative staleTime + generous gcTime per the prototype's discipline
@@ -28,6 +29,7 @@ export const queryClient = new QueryClient({
 export const persister = createSyncStoragePersister({
   storage: mmkvStorage,
   key: 'twt-p0-5-cache',
+  serialize: serializeWithoutAccountNumbers,
   // Throttle persistence writes; default 1000ms is fine for the prototype.
   // Production may want to tune this per architecture line 2591 MMKV-write-discipline.
   throttleTime: 1000,

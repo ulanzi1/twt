@@ -327,6 +327,8 @@ export const ReconciliationStatementTranscribedPayloadSchema = z
     coversDrive: z.boolean(),
     /** It holds a day of the drive AND reaches the drive's LAST day (`-691` DL7, `-694`). Only then can it be the statement from after the close. */
     coversClose: z.boolean(),
+    /** Did the file print these days, or are they its first and last line (Story 7.18, DL11)? Absent: nobody knows — staff entered them, or a second person accepted an older list. */
+    daysPrinted: z.boolean().optional(),
     sentByActorId: z.string().uuid(),
     checkedBy: z.enum(['system', 'person']),
     transcribedAt: z.string().datetime(),

@@ -74,6 +74,7 @@ import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkS
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
 import { pollKey, pollsListKey } from '../../components/polls/polls-cache'
+import { nomineeConsoleKey } from '../../components/nominee-console/nominee-console-cache'
 import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 import { queryClient } from '../../lib/query-client'
 import { SessionProvider, useSession } from '../../lib/session-context'
@@ -113,6 +114,8 @@ function seedMemberA(): void {
   queryClient.setQueryData(pollsListKey('p-a', A), { pages: [], pageParams: [] })
   queryClient.setQueryData(pollKey('p-a', A, 's-1'), { view: 'voted', result: { votes: 3 } })
   queryClient.setQueryData(['polls', 'list', 'p-a'], { pages: [], pageParams: [] })
+  // Story 7.18 — A's family console, with the two account numbers.
+  queryClient.setQueryData(nomineeConsoleKey, { isNominee: true, accounts: [{ accountNumber: '30918273645501' }] })
   queryClient.setQueryData(CONTROL_KEY, { events: [] })
   // Story 13.7 review round 2 (CR2-P6 (e); AC4) — A's SMS count for today, on the phone: an account change must LEAVE it (a clear would reset the cap).
   mock.store.set(inviteSmsKey(A), SMS_COUNT)
@@ -145,6 +148,8 @@ function expectBothGone(label: string): void {
   // Story 13.9 (AC17) — so are the started registration and the act on it.
   expect(queryClient.getQueryCache().findAll({ queryKey: ['registration-draft'] }), `${label}: the started registration is gone`).toHaveLength(0)
   expect(queryClient.getMutationCache().findAll({ mutationKey: ['registration-draft'] }), `${label}: the act on it is gone`).toHaveLength(0)
+  // Story 7.18 — so is the family console.
+  expect(queryClient.getQueryCache().findAll({ queryKey: nomineeConsoleKey }), `${label}: the family console is gone`).toHaveLength(0)
   // Story 7.22 — A's polls are gone, the old version's too.
   expect(queryClient.getQueryCache().findAll({ queryKey: ['polls'] }), `${label}: the polls are gone`).toHaveLength(0)
   // Story 13.7 review round 2 (CR2-P6 (e); AC4) — today's SMS count is ⛔ cleared: a date and a number, kept per account.
@@ -220,6 +225,10 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — source pins: the three clears s
     expect(session.match(/clearRenewalStatusCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (AC4)
     expect(session.match(/clearMemberValidityCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (`3.19a-D1`)
     expect(session.match(/clearRegistrationDraftCache\(queryClient\)/g)).toHaveLength(4) // Story 13.9 (AC17)
+  })
+
+  it('Story 7.18 — `clearNomineeConsoleCache(queryClient)` stands on each of the four paths', () => {
+    expect(session.match(/clearNomineeConsoleCache\(queryClient\)/g)).toHaveLength(4)
   })
 
   it('Story 3.19b (AC7) — `clearFeeCardsCache(queryClient)` sits DIRECTLY after each of the four `clearHomeSectionsCache(queryClient)`', () => {

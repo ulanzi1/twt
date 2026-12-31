@@ -215,7 +215,7 @@ per bank" regime described above; those sections stay as history.
 - **A period is believed only as far as the file bears it out.** Not when a line stands more than one day outside it (one written month first would cover months that the file does not show), not a last day after the day
   the file was added, not one of more than 366 days, and none when the head prints two. ⛔ Never from a payment line: "interest from … to …" stands there.
 - **The head travels beside the rows,** never in them: a line's id is made from its row's number. `READER_VERSION` stays.
-- **The days are written once, on the upload's event,** with the account. The matcher neither writes nor compares them: it does not read a file again once its lines are saved.
+- **The days are written once:** on the upload's event, with the account, for a file that the system reads; on the transcribed event for a file that staff list. The matcher neither writes nor compares them: it does not read a file again once its lines are saved.
 - **Which account a file is from, a person says.** Not found in the file: some files print no number, and the samples have theirs removed, so it could not be proved. A wrong pick is taken back by a fourth reason for
   withdrawing; the same payment under both accounts shows one by itself (ADR-0035).
 - **Two more forms were added the same day** (`-745`, fifth dated line), from two sample PDFs: "Statement of … (D to D)", and a date with the month's name first. The second is read in the head only: payment lines are read as before.

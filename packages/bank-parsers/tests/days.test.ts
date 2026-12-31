@@ -38,6 +38,7 @@ describe('the period that the bank prints above the headings', () => {
     ['the month’s name first', ['Statement of Savings Account. Your lines for the period December 1, 2026 - December 16, 2026']],
     ['… short, without the comma', ['From Dec 01 2026 To Dec 16 2026']],
     ['… and "Statement"', ['Statement: Dec. 1, 2026 to Dec. 16, 2026']],
+    ['"from … till …"', ['From 01/12/2026 till 16/12/2026']],
   ])('%s', async (_name, row) => {
     expect(await daysOf(withHead([['EXAMPLE BANK'], row, ['']]))).toEqual(PRINTED);
   });
@@ -66,6 +67,7 @@ describe('the period that the bank prints above the headings', () => {
     ['three dates in the row', [['Printed 16/12/2026, period 01/12/2026 to 16/12/2026']]],
     ['two dates that no word calls a period', [['Opened 01/12/2026', 'Printed 16/12/2026'], ['01/12/2026 to 16/12/2026']]],
     ['"statement" with a dash, or with nothing, between the dates', [['Statement 01/12/2026 - 16/12/2026'], ['Statement 01/12/2026 16/12/2026']]],
+    ['"statement" with "till" or "up to": only "to" says a period after it', [['Statement 01/12/2026 till 16/12/2026'], ['Statement of Account 01/12/2026 up to 16/12/2026']]],
     ['"statement" only after the dates', [['01/12/2026 to 16/12/2026, see the statement']]],
     ['"statement" inside another word', [['Restatement 01/12/2026 to 16/12/2026']]],
     ['a month-first day that does not exist', [['For the period November 31, 2026 - December 16, 2026']]],
@@ -96,6 +98,16 @@ describe('the lines bear the period out', () => {
     const few = PAYMENTS.slice(0, 4); // 2 to 5 December
     const file = workbook({ S: [['From 12/01/2026 To 12/05/2026'], CSV_HEADINGS, ...excelRows(few)] });
     expect(await daysOf(file)).toEqual({ from: '2026-12-02', to: '2026-12-05', printed: false });
+  });
+
+  it('⛔ written month first, and the lines stand inside BOTH readings: the wider one is not believed', async () => {
+    const few = PAYMENTS.slice(0, 4); // 2 to 5 December; "1 to 12 December", written month first, reads day first as January to December
+    expect(await daysOf(withHead([['From 12/01/2026 To 12/12/2026']], few))).toEqual({ from: '2026-12-02', to: '2026-12-05', printed: false });
+  });
+
+  it('⭐ a period that would be shorter month first is believed where the lines bear out only the day-first reading', async () => {
+    const february = PAYMENTS.slice(0, 3).map((p) => ({ ...p, date: p.date.replace('-12-', '-02-') })); // 10 January to 10 March; month first: 1 to 3 October
+    expect(await daysOf(withHead([['From 10/01/2026 To 10/03/2026']], february))).toEqual({ from: '2026-01-10', to: '2026-03-10', printed: true });
   });
 
   it('⛔ a last day after the day the file was added: the last line instead; the first day may still be believed', async () => {

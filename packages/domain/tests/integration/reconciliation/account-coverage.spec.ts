@@ -145,6 +145,8 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
         settles: settle.ready ? 'ready' : settle.reason,
         listed: own.some((r) => r.memberId === member && r.mismatchReason === 'no_statement_entry'),
         missing: [takeover?.missingStatement ?? null, detail.missingStatement, page.missing],
+        takeover: takeover !== undefined,
+        awaitingStaff: detail.uncheckedStatements.awaitingTranscription,
         checked: detail.statementsChecked,
         states: [detail.statementCoverage?.accounts, page.coverage?.accounts, family.accounts].map((a) => a?.map((x) => x.state) ?? null),
         asked: [page.coverage!.accounts, family.accounts].map((a) => a.map((x) => x.askedFor)),
@@ -158,7 +160,7 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
       const member = await d.attest();
       await d.statement(1);
       expect(await everyone(tx, d, member)).toEqual({
-        settles: 'no_statement', listed: false, missing: thrice('after_close'), checked: false, states: thrice(['covered', 'after_close']), asked: [[null, 'none'], [null, 'none']],
+        settles: 'no_statement', listed: false, missing: thrice('after_close'), takeover: true, awaitingStaff: 0, checked: false, states: thrice(['covered', 'after_close']), asked: [[null, 'none'], [null, 'none']],
       });
     });
 
@@ -181,7 +183,7 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
       await d.confirm(member);
       await d.statement(1);
       expect(await everyone(tx, d, member)).toEqual({
-        settles: 'ready', listed: false, missing: thrice(null), checked: false, states: [null, ['covered', 'after_close'], ['covered', 'after_close']], asked: [[null, null], [null, null]],
+        settles: 'ready', listed: false, missing: thrice(null), takeover: false, awaitingStaff: 0, checked: false, states: [null, ['covered', 'after_close'], ['covered', 'after_close']], asked: [[null, null], [null, null]],
       });
     });
 
@@ -192,7 +194,7 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
       await d.statement(1);
       await d.statement(2);
       expect(await everyone(tx, d, member)).toEqual({
-        settles: 'unresolved_contributions', listed: true, missing: thrice(null), checked: true, states: thrice(['covered', 'covered']), asked: [[null, null], [null, null]],
+        settles: 'unresolved_contributions', listed: true, missing: thrice(null), takeover: false, awaitingStaff: 0, checked: true, states: thrice(['covered', 'covered']), asked: [[null, null], [null, null]],
       });
     });
 
@@ -208,8 +210,32 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
       await d.statement(1);
       await d.statement(2, [], { days });
       expect(await everyone(tx, d, member)).toEqual({
-        settles: 'no_statement', listed: false, missing: thrice(state), checked: false, states: thrice(['covered', state]), asked: [[null, 'days'], [null, 'days']],
+        settles: 'no_statement', listed: false, missing: thrice(state), takeover: true, awaitingStaff: 0, checked: false, states: thrice(['covered', state]), asked: [[null, 'days'], [null, 'days']],
       });
+    });
+
+    it('⛔ one confirmed and one not, seen on the CONFIRMED one’s case: everybody’s payments count, so both accounts are needed', async () => {
+      const { tx } = getTx();
+      const d = await drive(tx);
+      const paid = await d.attest();
+      await d.confirm(paid);
+      await d.attest();
+      await d.statement(1);
+      expect(await everyone(tx, d, paid)).toMatchObject({ settles: 'no_statement', missing: thrice('after_close'), asked: [[null, 'none'], [null, 'none']] });
+    });
+
+    it('⭐ AC5 — a request to staff is answered only by a later statement of the SAME account', async () => {
+      const { tx } = getTx();
+      const d = await drive(tx);
+      const member = await d.attest();
+      const objectKey = `key-${randomUUID()}`;
+      await d.put(d.poolId, 'reconciliation.statement-uploaded', { poolId: d.poolId, claimCaseId: d.claimCaseId, bankCode: 'Axis Bank', objectKey, parsed: false, uploadedByRole: 'staff', accountRank: 1 }, at(17));
+      await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, claimCaseId: d.claimCaseId, bankCode: 'Axis Bank', objectKey }, at(17));
+      expect((await everyone(tx, d, member)).awaitingStaff).toBe(1);
+      await d.statement(2);
+      expect((await everyone(tx, d, member)).awaitingStaff).toBe(1); // the other account’s says nothing about that file
+      await d.statement(1);
+      expect((await everyone(tx, d, member)).awaitingStaff).toBe(0);
     });
 
     it('the same payment under both; and an unread one', async () => {
@@ -219,7 +245,7 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
       await d.statement(1, [{}]);
       await d.statement(2, [{}]);
       expect(await everyone(tx, d, member)).toEqual({
-        settles: 'no_statement', listed: false, missing: thrice('same_payments'), checked: false, states: thrice(['same_payments', 'same_payments']), asked: [[null, null], [null, null]],
+        settles: 'no_statement', listed: false, missing: thrice('same_payments'), takeover: true, awaitingStaff: 0, checked: false, states: thrice(['same_payments', 'same_payments']), asked: [[null, null], [null, null]],
       });
       await d.statement(2, [], { read: false });
       expect(await everyone(tx, d, member)).toMatchObject({ settles: 'unread_statement', listed: false, missing: thrice('same_payments'), checked: false });
@@ -237,13 +263,29 @@ describe.skipIf(!hasDatabase)('Story 7.18 — what a drive’s statements prove 
     expect([...(await listFamilyAccountNumbers(tx, { pariwarId, claimCaseIds, only: 'own_claim' })).keys()]).toEqual([one.claimCaseId, two.claimCaseId]);
   });
 
-  it('⭐ Task 3.2 — whoever may read what settling reads today may read the accounts: the same grants, role by role', async () => {
-    const { client } = getTx();
-    const { rows } = await client.query<{ role: string; t: string; may: boolean }>(
-      `SELECT r AS role, t, has_table_privilege(r, t, 'SELECT') AS may
-         FROM unnest(ARRAY['twt_app', 'twt_service']) AS r, unnest(ARRAY['pools', 'alerts', 'bank_statement_entries', 'claim_nominee_bank_accounts']) AS t`,
-    );
-    const of = (role: string) => new Set(rows.filter((r) => r.role === role).map((r) => r.may));
-    expect([rows.length, [...of('twt_app')], of('twt_service').size]).toEqual([8, [true], 1]);
+  it('⭐ Task 3.2 — the settle read, run as a login of the production jobs’ shape (BYPASSRLS, in `twt_service`), with exactly the grants it needs', async () => {
+    const { tx, client } = getTx();
+    const d = await drive(tx);
+    await d.attest();
+    await d.statement(1, [{}]);
+    await d.statement(2, [{}]);
+    const role = `jobs_shape_${randomUUID().replaceAll('-', '')}`;
+    await client.query(`CREATE ROLE ${role} NOLOGIN BYPASSRLS IN ROLE twt_service`); // gone with the test's transaction
+    // `twt_service` holds `events_log` alone of these. What the login must be given besides is roster Row 26's to decide: this is the list.
+    await client.query(`GRANT SELECT ON pools, alerts, bank_statement_entries TO ${role}`);
+    const settle = async () => {
+      await client.query('SAVEPOINT jobs');
+      await client.query(`SET LOCAL ROLE ${role}`);
+      try {
+        const got = await readPoolSettlement(tx, { pariwarId, alertId: toAlertId(d.alertId), poolIds: [toPoolId(d.poolId)], closedAt: at(16), tailDeadlineAt: at(25), now: NOW });
+        return got.get(toPoolId(d.poolId))!;
+      } finally {
+        await client.query('ROLLBACK TO SAVEPOINT jobs');
+      }
+    };
+    // Without the accounts it cannot run at all: the read that 7.18 adds.
+    await expect(settle()).rejects.toMatchObject({ cause: { code: '42501' } });
+    await client.query(`GRANT SELECT ON claim_nominee_bank_accounts TO ${role}`);
+    expect(await settle()).toMatchObject({ ready: false, reason: 'no_statement' });
   });
 });

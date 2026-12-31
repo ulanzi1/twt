@@ -42,8 +42,9 @@ function file({ id, account = 1, bank = 'Axis Bank', days = [1, 16], at = LATE, 
     })),
   ];
 }
-const list = (id: string, days: readonly [number, number]): StatementEvent => ({
+const list = (id: string, days: readonly [number, number], printed?: boolean): StatementEvent => ({
   ...base, eventType: 'reconciliation.statement-transcribed', eventId: `e${String((v += 1))}`, eventVersion: v, occurredAt: LATE, statementEventId: id, coversFrom: day(days[0]), coversTo: day(days[1]), lineCount: '1',
+  ...(printed === undefined ? {} : { daysPrinted: String(printed) }),
 });
 const cover = (files: readonly (readonly StatementEvent[])[], over: Partial<ClosedDrive> = {}) =>
   accountCoverage(
@@ -152,10 +153,19 @@ describe('⭐ two answers, never one flag (DL1 B)', () => {
 });
 
 describe('the same payment under both accounts (DL10)', () => {
-  it('neither account is covered, and it is the LAST thing said', () => {
+  it('neither account is covered', () => {
     const got = cover([file({ id: 'a' }), SECOND()], { samePayments: true });
     expect([got.accounts.map((a) => a.state), got.mayBeListed, got.hasWhatItNeeds, got.missing]).toEqual([['same_payments', 'same_payments'], false, false, 'same_payments']);
-    expect(first([file({ id: 'a', days: [2, 16] })], { samePayments: true }).state).toBe('days_missing');
+  });
+  it('⭐ it outranks the days that are missing: staff are told, and nobody is asked over a file that may be under the wrong account', () => {
+    for (const short of [file({ id: 'a', days: [2, 16] }), file({ id: 'a', days: [1, 10] })]) {
+      const got = cover([short, file({ id: 'b', account: 2, days: [1, 10] })], { samePayments: true });
+      expect([got.accounts.map((a) => a.state), got.accounts.map((a) => a.askedFor), got.missing]).toEqual([['same_payments', 'same_payments'], [null, null], 'same_payments']);
+    }
+  });
+  it('… but not one that waits to be read, and ⛔ not where everybody is confirmed: there the day states stay', () => {
+    expect(cover([file({ id: 'a', then: [] }), SECOND()], { samePayments: true }).accounts.map((a) => a.state)).toEqual(['unread', 'same_payments']);
+    expect(first([file({ id: 'a', days: [1, 10] })], { samePayments: true, everyoneConfirmed: true }).state).toBe('stops_early');
   });
   it('⭐ nobody is asked for a statement: staff withdraw one first', () => {
     expect(cover([file({ id: 'a' }), SECOND()], { samePayments: true }).accounts.map((a) => a.askedFor)).toEqual([null, null]);
@@ -182,6 +192,14 @@ describe('is the family asked (AC8), and are staff told to phone (W3)?', () => {
     expect(asked([file({ id: 'x', account: null, then: [] })])).toEqual([null, null]); // nobody's
     expect(asked([file({ id: 'a', byHand: true, then: [], at: onDay(3) })])).toEqual(['none', 'none']); // one from before the close holds nobody up
   });
+  it('⭐ a file for staff that a later statement of the SAME account has answered holds nobody up', () => {
+    const got = cover([file({ id: 'old', byHand: true, then: [] }), file({ id: 'new' })]);
+    expect([got.accounts.map((a) => a.state), got.accounts.map((a) => a.askedFor)]).toEqual([['covered', 'after_close'], [null, 'none']]);
+  });
+  it('⛔ … one of the OTHER account does not answer it', () => {
+    const got = cover([file({ id: 'old', byHand: true, then: [] }), file({ id: 'b', account: 2 })]);
+    expect([got.accounts.map((a) => a.state), got.accounts.map((a) => a.askedFor)]).toEqual([['by_hand', 'covered'], [null, null]]);
+  });
   it('from seven days before the drive', () => {
     expect(cover([])).toMatchObject({ askFrom: '2026-06-24' });
     expect(cover([], { days: { endInclusive: day(15) } }).askFrom).toBeNull();
@@ -193,6 +211,7 @@ describe('is the family asked (AC8), and are staff told to phone (W3)?', () => {
     expect(newest(file({ id: 'a', printed: false, days: [1, 3] }), file({ id: 'b', printed: true, days: [1, 10] }))).toBe(true);
     expect(newest(file({ id: 'a', printed: true }), file({ id: 'b', printed: false, then: ['read', 'withdrawn'] }))).toBe(true);
     expect(newest([...file({ id: 'a', byHand: true }), list('a', [1, 9])])).toBeNull(); // from a list: nobody recorded it
+    expect(newest([...file({ id: 'a', byHand: true }), list('a', [1, 9], false)])).toBe(false); // … or the list says the file printed none
   });
 });
 

@@ -94,7 +94,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — from a file the system cannot read
     const opened = (await asha.open(id)).json<{ url: string }>();
     expect(opened.url).toContain('attachment=statement-');
     expect(said(await asha.send(id, { lines: listOf(list, today) }))).toBe('200 accepted');
-    expect((await j.eventsOf(d.poolId, 'reconciliation.statement-transcribed'))[0]).toMatchObject({ checkedBy: 'system', lineCount: 2, coversClose: true });
+    expect((await j.eventsOf(d.poolId, 'reconciliation.statement-transcribed'))[0]).toMatchObject({ checkedBy: 'system', lineCount: 2, coversClose: true, daysPrinted: false });
     expect([await missing(asha, d), await why(d)]).toEqual(['unread', 'unread_statement']); // saved, and the matcher has not run
 
     j.store.clear(); // the matcher never asks storage for that file

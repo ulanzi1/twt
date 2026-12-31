@@ -24,7 +24,7 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 4. **They have the file: they send it in the app.** *Share your bank statement* → the account → *Choose a file to share*. For the other account they do the same again, below the answer. ⚠ Until row `7-25` is built, a family cannot open that page: staff add the files.
 5. **The app asks for a password.** Many banks lock the file. The bank's own e-mail or message says what the password is, often a part of the name with the date of birth or the mobile number. **The family types it in the app.**
    - ⛔ **Never ask for the password, and do not listen to it or write it down.** The app tells the family that our staff never ask for it.
-6. **They have the file but cannot use the app.** They send it to the Trust's official address, and you add it: **Bank statements** → the drive → **Add a bank statement**. **Choose the account it is from.** If the file prints an account number, compare it with the one on the page first: nothing else finds a wrong pick. ⛔ Never read a whole account number out on the phone. Check the name, the drive and the account on the confirm step: you cannot take a file back yourself. If it was the wrong drive, see section 3.
+6. **They have the file but cannot use the app.** They send it to the Trust's official address, and you add it: **Bank statements** → the drive → **Add a bank statement**. **Choose the account it is from.** Where both accounts are at one bank the page shows the whole account number: if the file prints one, compare them first. Where the banks differ the page shows no number: check that the file is from the bank you choose. The system itself finds a wrong pick only when the same payment stands in both accounts' files. ⛔ Never read a whole account number out on the phone. Check the name, the drive and the account on the confirm step: you cannot take a file back yourself. If it was the wrong drive, see section 3.
    - ⛔ **Only the official Trust address.** Never your own phone, e-mail or WhatsApp. ⚠ **No such address exists yet** (roster Row 81 (h)): until it does, staff cannot receive a family's file.
    - **Delete your copy** once the page shows the statement, and empty it from any downloads folder (`2026-12-27-686`).
    - A **locked** file opens for staff only when this drive already has its password, from an earlier file the family sent in the app. If the page says the file is locked, the family sends it in the app, or asks the branch for a file without a password. ⛔ Never ask for the password.
@@ -32,10 +32,10 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 7. ⛔ **Do not type payments from paper.** Staff do not enter a paper statement by hand (`2026-12-27-678`, `-681` DL9).
 
 8. ⭐ **Phoning the family** (`2026-12-31-746`). When *Phone the family and ask for a statement …* stands under a drive, phone them. The app asks them for the same, so you say the same:
-   - Name the **bank and the last four digits** of the account, and the days. ⛔ Never the whole number.
+   - Name the **bank** of the account and the days; where both accounts are at one bank, also the **last four digits**, which tell them apart. ⛔ Never the whole number.
    - It is needed even if no money came into that account.
    - ⛔ **Do not say why,** and never that a member's payment has not been found, or whose.
-   - The line goes away by itself once a file has been added and read. While a file is being read, nobody is to be phoned.
+   - The line goes away when that account's statements show every day of the drive and one added after the drive closed reaches the last day, or when every payment that members entered is confirmed. It comes back if that stops being true (a file is withdrawn). It is also not there while a statement added after the drive closed waits to be read or waits for staff (or, where one already reaches the last day, while any statement of that account waits to be read), nor while both accounts show the same payments: nobody is to be phoned then.
 
 ### What to say
 
@@ -45,7 +45,7 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 | "We only have a passbook." | "Please ask your branch to e-mail you the statement of this account. When the e-mail comes, send us that file in the app." |
 | "It asks for a password." | "Your bank put it on the file. The bank's e-mail or message usually says what it is. Please type it in the app. Please do not tell it to me." |
 | "It says my password did not open the file." | "Please look at the bank's message again: capital letters and spaces count. If it still does not open, ask the branch for a file without a password." |
-| "Why do you need the other account too?" | "We check the statements of both accounts. Please send this one too, even if nothing came in." |
+| "Why do you need the other account too?" | "We also need a statement for this account: *(the bank; where both accounts are at one bank, and the last four digits)*. It should show *(the day the page names)* to today, even if no money came in." |
 | "It says someone will read it for me." | "Your file has arrived. A person will read it. You need not send it again." |
 
 ## 3. Rollback procedure

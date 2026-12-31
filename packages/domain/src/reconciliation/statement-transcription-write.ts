@@ -174,6 +174,8 @@ export interface SendStatementListInput extends Ids, Person {
   readonly covers: { readonly from: string; readonly to: string };
   /** Staff entered the days; else they are the file's own first and last line. */
   readonly coversEntered: boolean;
+  /** Where the days are the file's own: did it print them? `null` or absent: nobody knows. */
+  readonly daysPrinted?: boolean | null;
   readonly doubts: readonly TranscriptionDoubt[];
   /** `null`: every check of the system passed, and the system accepts (`2026-12-28-692`, PQ2 A). */
   readonly waitsFor: TranscriptionWait | null;
@@ -216,6 +218,7 @@ export async function sendStatementList(client: pg.PoolClient, input: SendStatem
         coversFrom: input.covers.from,
         coversTo: input.covers.to,
         coversEntered: input.coversEntered,
+        daysPrinted: input.daysPrinted ?? null,
         doubts: input.doubts,
         waitsFor: input.waitsFor,
         contentDigest: input.contentDigest,
@@ -279,6 +282,7 @@ async function saveAccepted(
       coversTo: row.coversTo,
       coversDrive,
       coversClose: coversDrive && endInclusive !== undefined && row.coversTo >= endInclusive, // the last day unknown: it is not said to reach it
+      ...(row.daysPrinted === null ? {} : { daysPrinted: row.daysPrinted }),
       sentByActorId: row.sentByActorId,
       checkedBy: row.waitsFor === null ? 'system' : 'person',
       transcribedAt: now.toISOString(),

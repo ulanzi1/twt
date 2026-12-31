@@ -75,6 +75,7 @@ interface PickedFile {
 export function BankStatementUpload({
   poolCanonicalIdentifier,
   accounts,
+  accountsKnown,
   driveClosed,
   answeredAt,
   onAskAgain,
@@ -82,6 +83,8 @@ export function BankStatementUpload({
   poolCanonicalIdentifier: string
   /** The family's accounts, and whether a statement of each is asked for. ⛔ A number goes on the screen and nowhere else. */
   accounts: readonly NomineeConsoleAccount[]
+  /** `false` until the console has answered: the accounts are not known, so no file is taken yet. */
+  accountsKnown: boolean
   /** The days to pay are over. */
   driveClosed: boolean
   /** When the server gave the answer that `accounts` is from. */
@@ -141,6 +144,19 @@ export function BankStatementUpload({
   useEffect(() => {
     if (askingAgain) announce(t(promptKey, undefined, NS))
   }, [askingAgain])
+
+  // A request that APPEARS while the page is open is said aloud too: a screen reader would pass it by (checklist 13 (d)). ⛔ Not what stands there when
+  // the page opens, which is read as the page is. `queue`: it waits for what is being said.
+  const busy = stage === 'upload-in-progress' || stage === 'parse-processing'
+  const shownAsks = stage !== 'password' && !busy ? asks : []
+  const askText = shownAsks.flatMap((a) => a.lines).join(' ')
+  const saidAsk = useRef(askText)
+  useEffect(() => {
+    // Off the screen for a while (a file on its way, a password) is not gone: what was said once is not said again over what comes after it.
+    if (askText === '' || askText === saidAsk.current) return
+    saidAsk.current = askText
+    announce(askText, { queue: true })
+  }, [askText])
 
   /** Auto-save the paused draft (UX-DR50) — a restart resumes here rather than cold. */
   function persistDraft(nextStage: BankStatementUploadStage, file: PickedFile | null): void {
@@ -221,7 +237,10 @@ export function BankStatementUpload({
         setPicked(null) // the server would not take it: it is asked again, even when the list comes back the same
       }
       askConsoleAgain() // the question then stands on screen, on this stage too, with the accounts as they are now; and a lost answer may have been a filed one
-      if (typed === undefined) heldBytes.current = null // the next file is chosen anew
+      if (typed === undefined) {
+        heldBytes.current = null // the next file is chosen anew
+        setPicked(null) // … and so is its account: this one may have been filed, and the next file may be the other account's (Trap 11)
+      }
       // Dignified failure — retry, never a hard crash/countdown. A locked file and what was typed for it stay on screen.
       setNotice(t(uploadErrorNoticeKey(err), undefined, NS))
       setStage(typed === undefined ? 'default' : 'password')
@@ -249,8 +268,6 @@ export function BankStatementUpload({
     // client-supplied filename (P9: a hardcoded .csv would misrepresent the pick in the "resume this upload?" draft).
     await upload({ uri: a.uri, name: a.name ?? `statement-${Date.now()}`, type: a.mimeType ?? 'application/octet-stream' })
   }
-
-  const busy = stage === 'upload-in-progress' || stage === 'parse-processing'
 
   // Each account is a choice of its own, always with its bank's name and its number (AC8).
   const accountQuestion = asksAccount ? (
@@ -294,9 +311,9 @@ export function BankStatementUpload({
       <WideButton
         label={t('upload.choose_file', undefined, NS)}
         size="$4"
-        disabled={accountMissing}
+        disabled={!accountsKnown || accountMissing}
         accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
-        accessibilityState={{ disabled: accountMissing }}
+        accessibilityState={{ disabled: !accountsKnown || accountMissing }}
         onPress={() => void pickAndUpload()}
       />
     </YStack>
@@ -340,6 +357,7 @@ export function BankStatementUpload({
             accessibilityLabel={t('upload.resume.discard', undefined, NS)}
             onPress={() => {
               clearNomineeConsoleUploadDraft(poolCanonicalIdentifier)
+              setPicked(null) // the draft's account goes with it
               setStage('default')
             }}
           >
@@ -349,17 +367,15 @@ export function BankStatementUpload({
       ) : null}
 
       {/* What is asked of the family (F2, F3, F6; RULED `2026-12-31-746`). ⛔ Never why: not that a payment is unconfirmed, nor whose. */}
-      {stage !== 'password' && !busy
-        ? asks.map(({ accountRank, lines }) => (
-            <YStack key={accountRank} gap="$1" testID={`statement-ask-${accountRank}`}>
-              {lines.map((line) => (
-                <Text key={line} fontFamily="$body" fontSize="$3" color="$color">
-                  {line}
-                </Text>
-              ))}
-            </YStack>
-          ))
-        : null}
+      {shownAsks.map(({ accountRank, lines }) => (
+        <YStack key={accountRank} gap="$1" testID={`statement-ask-${accountRank}`}>
+          {lines.map((line) => (
+            <Text key={line} fontFamily="$body" fontSize="$3" color="$color">
+              {line}
+            </Text>
+          ))}
+        </YStack>
+      ))}
 
       {sentToLabel}
 
@@ -501,7 +517,7 @@ export function BankStatementUpload({
           gap="$2"
           accessible
           accessibilityRole="summary"
-          accessibilityLabel={t('upload.success.a11y', undefined, NS)}
+          accessibilityLabel={[t('upload.success.a11y', undefined, NS), t('upload.success.rows', summaryCounts(outcome.summary), NS), t(driveClosed ? 'upload.success.body_closed' : 'upload.success.body', undefined, NS)].join(' ')}
         >
           <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
             {t('upload.success.title', undefined, NS)}
@@ -525,7 +541,7 @@ export function BankStatementUpload({
           rounded="$4"
           accessible
           accessibilityRole="summary"
-          accessibilityLabel={t('upload.fallback.a11y', undefined, NS)}
+          accessibilityLabel={[t('upload.fallback.a11y', undefined, NS), t(outcome.reasonCopyKey, undefined, NS), t(driveClosed ? 'upload.fallback.body_closed' : 'upload.fallback.body', undefined, NS)].join(' ')}
         >
           <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
             {t('upload.fallback.title', undefined, NS)}

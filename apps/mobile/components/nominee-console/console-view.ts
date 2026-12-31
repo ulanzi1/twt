@@ -30,6 +30,8 @@ export type NomineeConsoleView =
       readonly lastUpdatedIso: string
       /** The family's accounts: with two, the upload asks which one (Story 7.18). */
       readonly accounts: readonly NomineeConsoleAccount[]
+      /** `false`: the answer is one read back from the phone, which keeps no accounts. ⛔ Not the same as a claim that has none. */
+      readonly accountsKnown: boolean
       /** The days to pay are over: what is said after a file is sent then differs (F4, F5). */
       readonly driveClosed: boolean
     }
@@ -52,8 +54,9 @@ export function resolveNomineeConsoleView(
     daysSinceEngagement: data.takeover.daysSinceEngagement,
     poolOpenAtIso: data.poolOpenAtIso,
     lastUpdatedIso: data.lastUpdatedIso,
-    // An answer that an older app left on the phone has none. Then nobody is asked, and if the server must know it says so (`isAccountListOld`).
+    // The copy kept on the phone has none, and nor has an older app's. Nobody is asked from it, and nothing is sent until the console has answered.
     accounts: data.accounts ?? [],
+    accountsKnown: data.accounts !== undefined,
     driveClosed: data.driveClosed ?? false,
   }
 }

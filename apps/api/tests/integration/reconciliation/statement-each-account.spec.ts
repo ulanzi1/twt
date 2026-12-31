@@ -268,17 +268,28 @@ describe.skipIf(!hasDatabase)('a late statement for each account — END TO END 
   });
 
   it('⛔ AC5 — staff at two banks read no number, and none is decrypted; the family reads both of its own', async () => {
-    const d = await drive([], { banks: [BANK, 'Canara Bank'], numbers: [ONE, TWO], leaveOpen: true });
-    const bina = await reviewer(d);
+    const d = await drive([newNumber()], { banks: [BANK, 'Canara Bank'], numbers: [ONE, TWO] });
+    const same = await drive([newNumber()]); // the same drive with both accounts at one bank
     const kms = vi.spyOn(app.deps.encryption.kms, 'decryptDek');
-    await bina.drives();
-    const withNames = kms.mock.calls.length; // the late member's name
-    const res = await bina.drives();
-    expect(kms.mock.calls.length - withNames).toBe(withNames);
+    /** How many values are decrypted to draw this drive's page. */
+    const decrypts = async (who: OfficeWorker): Promise<number> => {
+      const before = kms.mock.calls.length;
+      await who.drives();
+      return kms.mock.calls.length - before;
+    };
+    const [bina, atOne] = [await reviewer(d), await reviewer(same)];
+    const [two, one] = [await decrypts(bina), await decrypts(atOne)];
+    expect(one - two).toBe(2); // the two account numbers, and only where the label needs them
     kms.mockRestore();
+    const res = await bina.drives();
     expect(res.body).not.toContain(ONE);
     expect(res.body).not.toContain(TWO);
     expect((await page(bina, d)).accounts.map((a) => a.label)).toEqual([BANK, 'Canara Bank']);
+    // … and the case page the same.
+    const caseNow = await bina.caseOf(`mismatch:${d.poolId}:${d.contributors[0]!}`);
+    expect(caseNow.body).not.toContain(ONE);
+    expect(caseNow.body).not.toContain(TWO);
+    expect(ReconciliationCaseDetail.parse(caseNow.json()).statement_accounts!.map((a) => a.label)).toEqual([BANK, 'Canara Bank']);
     expect((await family(d)).accounts!.map((a) => [a.bankName, a.accountNumber])).toEqual([[BANK, ONE], ['Canara Bank', TWO]]);
   });
 

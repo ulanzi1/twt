@@ -81,6 +81,7 @@ export async function listLatestStatementLists(
       coversFrom: t.coversFrom,
       coversTo: t.coversTo,
       coversEntered: t.coversEntered,
+      daysPrinted: t.daysPrinted,
       waitsFor: t.waitsFor,
       sentByActorId: t.sentByActorId,
       sentByName: t.sentByName,

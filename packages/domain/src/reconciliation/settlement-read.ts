@@ -316,6 +316,8 @@ export interface TranscribedStatement {
   readonly coversFrom: string;
   readonly coversTo: string;
   readonly lineCount: number;
+  /** Did the file print those days? `null`: nobody knows. */
+  readonly daysPrinted: boolean | null;
 }
 
 /** Every statement of the scanned pools, and what became of each. */
@@ -365,7 +367,7 @@ export function foldStatementFacts(events: Iterable<StatementEvent>): StatementF
       if (held) held.push(at);
       else failures.set(e.statementEventId, [at]);
     } else if (e.eventType === RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE) {
-      transcribed.set(e.statementEventId, { coversFrom: e.coversFrom ?? '', coversTo: e.coversTo ?? '', lineCount: Number(e.lineCount ?? 0) });
+      transcribed.set(e.statementEventId, { coversFrom: e.coversFrom ?? '', coversTo: e.coversTo ?? '', lineCount: Number(e.lineCount ?? 0), daysPrinted: e.daysPrinted ? e.daysPrinted === 'true' : null });
     } else if (e.eventType === RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE) {
       closedByStaff.set(e.statementEventId, e.reasonCode ?? '');
       if (e.readStatementEventId) readInAnother.set(e.statementEventId, e.readStatementEventId);
@@ -378,7 +380,7 @@ export function foldStatementFacts(events: Iterable<StatementEvent>): StatementF
   const uploads = found.map((u) => {
     const list = transcribed.get(u.statementEventId);
     if (list === undefined) return u;
-    return { ...u, readable: true, days: list.coversFrom && list.coversTo ? { from: list.coversFrom, to: list.coversTo, printed: null } : null };
+    return { ...u, readable: true, days: list.coversFrom && list.coversTo ? { from: list.coversFrom, to: list.coversTo, printed: list.daysPrinted } : null };
   });
   uploads.sort((a, b) => (a.poolId < b.poolId ? -1 : a.poolId > b.poolId ? 1 : a.version - b.version));
   for (const at of failures.values()) at.sort((a, b) => a.getTime() - b.getTime());
@@ -512,7 +514,12 @@ export function accountCoverage(drive: ClosedDrive, facts: StatementFacts): Driv
   const { closedAt, accounts, days: { startInclusive: first, endInclusive: last } } = drive;
   const all = facts.uploads.filter((u) => u.poolId === drive.poolId);
   const isLate = (u: FoldedStatement): boolean => u.uploadedAt.getTime() >= closedAt.getTime(); // ⛔ when the FILE arrived, never when its list did
-  const isWaiting = (u: FoldedStatement): boolean => isUnread(u, facts.read) || statementStatus(u, facts, NOTHING_SAVED) === 'needs_transcription';
+  // A file for staff waits only until a later statement of the SAME account answers it (AC5). Where it names no account, any later one does.
+  const isAnswered = (u: FoldedStatement): boolean => {
+    const own = accountOf(u, accounts);
+    return isTranscriptionAnswered(u.poolId, u.version, facts, (id) => own === undefined || all.some((other) => other.statementEventId === id && accountOf(other, accounts) === own));
+  };
+  const isWaiting = (u: FoldedStatement): boolean => isUnread(u, facts.read) || (statementStatus(u, facts, NOTHING_SAVED) === 'needs_transcription' && !isAnswered(u));
   const nobodyAsked = all.some((u) => isLate(u) && isWaiting(u)); // the first file may be the one that is being matched
   const bothNeeded = accounts.length > 1 && !drive.everyoneConfirmed;
 
@@ -526,13 +533,18 @@ export function accountCoverage(drive: ClosedDrive, facts: StatementFacts): Driv
     const gap = first === undefined || last === undefined ? null : firstGap(counted, { first, last }, isLate);
     const isDriveDay = ({ days }: FoldedStatement): boolean => days !== null && first !== undefined && last !== undefined && days.from <= last && days.to >= first;
 
+    // ⭐ Where somebody is not confirmed, a payment shown by both accounts outranks what days are missing: staff are told, and nobody is asked, until one
+    // file is withdrawn (DL10).
+    const isShared = drive.samePayments && bothNeeded;
     const state = ((): AccountState => {
       if (reachesTheEnd) {
         if (own.some((u) => isUnread(u, facts.read))) return 'unread'; // it may fill the gap, and nobody is listed over it
+        if (isShared) return 'same_payments';
         if (first === undefined) return 'wrong_days';
         return gap !== null ? 'days_missing' : drive.samePayments ? 'same_payments' : 'covered';
       }
       if (late.some((u) => isUnread(u, facts.read))) return 'unread';
+      if (isShared) return 'same_payments';
       if (late.some(isWaiting)) return 'by_hand';
       if (lateRead.length === 0) return 'after_close';
       return lateRead.some(isDriveDay) ? 'stops_early' : 'wrong_days';

@@ -50,7 +50,7 @@ vi.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 } }))
 vi.mock('tamagui', async () => {
   const { createElement, forwardRef, useImperativeHandle } = await import('react')
   type Props = Record<string, unknown> & { children?: ReactNode; testID?: string }
-  const box = (props: Props) => createElement('div', { 'data-testid': props.testID }, props.children)
+  const box = (props: Props) => createElement('div', { 'data-testid': props.testID, 'data-spoken': props['accessibilityLabel'] as string | undefined }, props.children)
   return {
     YStack: box, XStack: box, Text: box, Paragraph: box, Spinner: () => null,
     Input: forwardRef((props: Props & { value?: string; onChangeText?: (v: string) => void }, ref) => {
@@ -74,9 +74,9 @@ const account = (accountRank: 1 | 2, bankName: string, over: Partial<NomineeCons
 const TWO_BANKS = [account(1, GRAMIN), account(2, HDFC)]
 const ONE_BANK = [account(1, GRAMIN), account(2, GRAMIN)]
 const label = (a: NomineeConsoleAccount, locale: 'en' | 'hi' = 'en') => (locale === 'en' ? `${a.bankName}, account ${a.accountNumber}` : `${a.bankName}, खाता संख्या ${a.accountNumber}`)
-interface Given { readonly accounts?: readonly NomineeConsoleAccount[]; readonly driveClosed?: boolean; readonly answeredAt?: string }
-const page = (locale: 'en' | 'hi', { accounts = [account(1, GRAMIN)], driveClosed = false, answeredAt = '2026-12-31T06:00:00.000Z' }: Given) =>
-  createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', accounts, driveClosed, answeredAt, onAskAgain: mock.askAgain }))
+interface Given { readonly accounts?: readonly NomineeConsoleAccount[]; readonly accountsKnown?: boolean; readonly driveClosed?: boolean; readonly answeredAt?: string }
+const page = (locale: 'en' | 'hi', { accounts = [account(1, GRAMIN)], accountsKnown = true, driveClosed = false, answeredAt = '2026-12-31T06:00:00.000Z' }: Given) =>
+  createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', accounts, accountsKnown, driveClosed, answeredAt, onAskAgain: mock.askAgain }))
 const mount = (locale: 'en' | 'hi' = 'en', given: Given = {}) => {
   const view = render(page(locale, given))
   return { ...view, answer: (next: Given) => view.rerender(page(locale, next)) }
@@ -420,6 +420,29 @@ describe('which account (Story 7.18, AC8)', () => {
     expect(screen.queryByText(words()['upload.error.generic']!)).toBeNull() // ⛔ nor once it is answered
   })
 
+  it('⛔ from the copy kept on the phone, which has no accounts, no file is taken until the console has answered', async () => {
+    const { answer } = mount('en', { accounts: [], accountsKnown: false })
+    expect(pickButton()).toBeDisabled()
+    answer({ accounts: ONE_BANK, answeredAt: '2026-12-31T06:01:00.000Z' })
+    await press(screen.getByTestId('statement-account-2'))
+    expect(pickButton()).toBeEnabled()
+  })
+
+  it('⛔ after a lost answer the account is not left picked: that file may have been filed, and the next may be the other account’s', async () => {
+    mock.upload.mockRejectedValueOnce(new TypeError('Network request failed'))
+    mount('en', { accounts: ONE_BANK })
+    await press(screen.getByTestId('statement-account-1'))
+    await chooseFile()
+    expect([isPicked(), pickButton().disabled]).toEqual([['false', 'false'], true])
+  })
+
+  it('⛔ "start again" on a paused upload keeps no pick', async () => {
+    mock.stored.set('nominee-console.resume.v1.P-1', JSON.stringify({ uploadDraft: { pickedFileName: 's.pdf', pickedFileType: 'application/pdf', accountRank: 1, stage: 'default', savedIso: '2026-12-31T06:00:00.000Z' } }))
+    mount('en', { accounts: ONE_BANK })
+    await press(screen.getByText(words()['upload.resume.discard']!))
+    expect([isPicked(), pickButton().disabled]).toEqual([['false', 'false'], true])
+  })
+
   it('after a refused file: the question stands again before the next one is chosen, with nothing picked', async () => {
     mock.upload.mockRejectedValue(refusal('not_a_statement_file'))
     mount('en', { accounts: ONE_BANK })
@@ -466,6 +489,60 @@ describe('what the family is asked for (`2026-12-31-746`; F2, F3, F6)', () => {
     mount('en', { accounts: ONE_BANK, driveClosed: true })
     expect([said(1), said(2)]).toEqual([null, null])
   })
+
+  it('a request that appears while the page is open is said aloud, after what is being said; ⛔ not one that stands there when the page opens', () => {
+    const accounts = asked({ why: 'none', from, printsNoDays: false })
+    mount('en', { accounts, driveClosed: true })
+    expect(mock.announce).not.toHaveBeenCalled()
+    cleanup()
+    const { answer } = mount('en', { accounts: ONE_BANK, driveClosed: true, answeredAt: 'T1' })
+    answer({ accounts, driveClosed: true, answeredAt: 'T2' })
+    expect(mock.announce.mock.calls).toEqual([[said(2), { queue: true }]])
+    answer({ accounts, driveClosed: true, answeredAt: 'T3' })
+    expect(mock.announce).toHaveBeenCalledTimes(1) // the same request is not said again
+  })
+
+  it('⛔ a request that was off the screen while a photo was refused is not said again over the refusal', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('not_a_statement_file'))
+    const { answer } = mount('en', { accounts: ONE_BANK, driveClosed: true, answeredAt: 'T1' })
+    answer({ accounts: asked({ why: 'none', from, printsNoDays: false }), driveClosed: true, answeredAt: 'T2' })
+    const request = said(2)
+    await press(screen.getByTestId('statement-account-2'))
+    await chooseFile()
+    expect(said(2)).toBe(request)
+    expect(mock.announce.mock.calls.filter(([text]) => text === request)).toHaveLength(1)
+  })
+
+  it('⛔ a request is not said while it is off the screen, over the password field', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('password_needed'))
+    const { answer } = mount('en', { accounts: ONE_BANK, driveClosed: true, answeredAt: 'T1' })
+    await press(screen.getByTestId('statement-account-2'))
+    await chooseFile()
+    mock.announce.mockClear()
+    answer({ accounts: asked({ why: 'none', from, printsNoDays: false }), driveClosed: true, answeredAt: 'T2' })
+    expect([said(2), mock.announce.mock.calls]).toEqual([null, []])
+  })
+
+  it.each([['read', parsed, 'success'], ['for staff', { outcome: 'fallback', fallback: { reason: 'parse_failed', slaHours: 48 } }, 'fallback']] as const)(
+    'the answer to a file (%s) is spoken as one group, and what comes next is in its words, on a closed drive and an open one',
+    async (_name, answer, kind) => {
+      for (const driveClosed of [true, false]) {
+        mock.upload.mockResolvedValueOnce(answer)
+        const { container } = mount('en', { driveClosed })
+        await chooseFile()
+        const body = words()[`upload.${kind}.body${driveClosed ? '_closed' : ''}`]!
+        const group = container.querySelector('[data-spoken]')!
+        const spoken = group.getAttribute('data-spoken')!
+        expect(spoken.startsWith(words()[`upload.${kind}.a11y`]!)).toBe(true)
+        expect(spoken.endsWith(body)).toBe(true)
+        // … and the line between them that stands on screen: the counts of what was read, or why a person must read it.
+        const between = kind === 'success' ? '4' : words()['upload.fallback.reason_parse_failed']!
+        expect(spoken.slice(words()[`upload.${kind}.a11y`]!.length, -body.length)).toContain(between)
+        cleanup()
+        mock.stored.clear()
+      }
+    },
+  )
 
   it('⭐ Trap 12 — hidden from the moment a file is sent until the console has answered AFTER it; ⛔ an answer from before it does not bring it back', async () => {
     const accounts = asked({ why: 'none', from, printsNoDays: false })

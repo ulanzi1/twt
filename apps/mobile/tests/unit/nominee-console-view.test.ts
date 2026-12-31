@@ -38,8 +38,12 @@ describe('resolveNomineeConsoleView — self-suppress (AC1)', () => {
 })
 
 describe('resolveNomineeConsoleView — console view (AC1/AC3)', () => {
+  it('Story 7.18 — a fresh answer’s accounts are known', () => {
+    expect(resolveNomineeConsoleView(VALIDATED({}))).toMatchObject({ kind: 'console', accountsKnown: true })
+  })
+
   it('Stories 7.19, 7.18 — an answer an older app left on the phone names no accounts: the console shows, and nobody is asked', () => {
-    expect(resolveNomineeConsoleView(VALIDATED({ accounts: undefined, driveClosed: undefined }))).toMatchObject({ kind: 'console', accounts: [], driveClosed: false })
+    expect(resolveNomineeConsoleView(VALIDATED({ accounts: undefined, driveClosed: undefined }))).toMatchObject({ kind: 'console', accounts: [], accountsKnown: false, driveClosed: false })
   })
 
   it('renders the console for a validated nominee, staffTakeover=false below threshold', () => {

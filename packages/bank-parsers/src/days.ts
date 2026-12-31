@@ -56,7 +56,9 @@ function periodOf(row: TableRow): Period | null {
   const between = BETWEEN.exec(text.slice(first.index + first[0].length, second.index));
   if (between === null) return null;
   const before = text.slice(0, first.index);
-  const isSaid = /\bperiod\b/i.test(text) || (between[1] !== undefined && (FROM.test(before) || STATEMENT.test(before)));
+  const word = between[1]?.toLowerCase();
+  // After "statement" only "to" says a period (`-745`, fifth dated line).
+  const isSaid = /\bperiod\b/i.test(text) || (word !== undefined && FROM.test(before)) || (word === 'to' && STATEMENT.test(before));
   return isSaid ? { from, to } : null;
 }
 
@@ -72,6 +74,10 @@ function* printedPeriod(head: readonly TableRow[]): Work<Period | null> {
   }
   return found;
 }
+
+/** Do the first and last line stand inside these days, give or take {@link LINE_OUTSIDE_DAYS}? */
+const bearsOut = (from: string, to: string, lines: { readonly from: string; readonly to: string }): boolean =>
+  daysBetween(lines.from, from) <= LINE_OUTSIDE_DAYS && daysBetween(to, lines.to) <= LINE_OUTSIDE_DAYS;
 
 /** Would the same period, read month first, be a shorter one? The reading that spans fewer days is the likelier one, as for the lines (`prove.ts`, rule 4). */
 function isLikelierMonthFirst({ from, to }: Period): boolean {
@@ -100,6 +106,9 @@ export function* coveredDays(head: readonly TableRow[], lines: readonly { readon
     // No line bears it out: ⛔ neither a last day that is still to come nor a doubtful order of day and month.
     return to > addedOn || isLikelierMonthFirst(period) ? null : { from, to, printed: true };
   }
-  if (daysBetween(own.from, from) > LINE_OUTSIDE_DAYS || daysBetween(to, own.to) > LINE_OUTSIDE_DAYS) return byLines;
+  if (!bearsOut(from, to, own)) return byLines;
+  // The lines bear out both readings, and the shorter one is month first: which is meant is in doubt, so ⛔ the wider one is not believed. The lines
+  // alone only ever ask the family for more.
+  if (isLikelierMonthFirst(period) && bearsOut(period.from.monthFirst!, period.to.monthFirst!, own)) return byLines;
   return { from: from < own.from ? from : own.from, to: to > own.to && to <= addedOn ? to : own.to, printed: true };
 }

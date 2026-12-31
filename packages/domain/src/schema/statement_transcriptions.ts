@@ -65,6 +65,8 @@ export const statementTranscriptions = pgTable(
     coversTo: date('covers_to', { mode: 'string' }).notNull(),
     /** Staff entered the days; else they are the file's first and last line. */
     coversEntered: boolean('covers_entered').notNull(),
+    /** Did the file print the days (Story 7.18, DL11)? `null`: nobody knows. */
+    daysPrinted: boolean('days_printed'),
     doubts: jsonb('doubts').notNull().$type<readonly TranscriptionDoubt[]>(),
     waitsFor: text('waits_for').$type<TranscriptionWait>(),
     /** Of what the person sent: the same act again after a lost answer is told by it. */

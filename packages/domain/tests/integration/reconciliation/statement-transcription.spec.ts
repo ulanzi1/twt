@@ -193,6 +193,18 @@ describe.skipIf(!DATABASE_URL)('Story 7.17 — a list for a statement (own-commi
     expect(await states(id)).toEqual(['accepted']);
   });
 
+  it('⭐ 7.18 (DL11) — whether the file printed the days goes on the event, after a second person too; unknown, the event says nothing', async () => {
+    const [bySystem, byPerson, unknown] = [await upload(), await upload(), await upload()];
+    await send(bySystem, { waitsFor: null, daysPrinted: false });
+    const version = input(byPerson, { daysPrinted: true });
+    await inTx((c) => sendStatementList(c, version));
+    await accept(byPerson, version.transcriptionId);
+    await send(unknown, { waitsFor: null });
+    const said = async (id: string) => (await eventsAbout(id))[0]!.payload;
+    expect([await said(bySystem), await said(byPerson)]).toMatchObject([{ daysPrinted: false }, { daysPrinted: true }]);
+    expect(await said(unknown)).not.toHaveProperty('daysPrinted');
+  });
+
   it('AC6 — two lines that say the same are two lines; no lines at all is accepted too; one day short of the last day does not reach it', async () => {
     const [twin, none, short] = [await upload(), await upload(), await upload()];
     await send(twin, { waitsFor: null, lines: [LINES[1]!, LINES[1]!] });

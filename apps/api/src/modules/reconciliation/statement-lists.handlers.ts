@@ -297,7 +297,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
       return { cycleId: null, body: { outcome: 'disagrees', missing: check.missing.map((m) => ({ date: m.date, amount_paise: m.paise })), added: [...check.added] } };
     }
     const daysNeeded = (): never => refuse(request, actor, REJECTED, 'days_required', new UnprocessableError('Enter the first and last day that this statement covers', 'reconciliation.list_days_required'));
-    let verdict: Pick<reconciliation.SendStatementListInput, 'covers' | 'coversEntered' | 'doubts' | 'waitsFor'>;
+    let verdict: Pick<reconciliation.SendStatementListInput, 'covers' | 'coversEntered' | 'daysPrinted' | 'doubts' | 'waitsFor'>;
     if (check.outcome === 'not_proved') {
       if (check.fault !== undefined) request.log.error({ statementEventId: actor.statementEventId, fault: check.fault }, '[reconciliation] a fault of ours while a list was checked');
       // ⭐ Before the days: a check that only ran out of TIME may finish the next time, so nothing is asked and nothing is saved (Story 7.27, AC4). ⛔ Not
@@ -326,7 +326,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
         return { cycleId: null, body: { outcome: 'doubts', doubts: doubtsForSender(check.doubts) } };
       }
       const waitsFor = check.doubts.length > 0 ? 'numbers' : coversEntered ? 'days' : ACCEPT_WITHOUT_SECOND_PERSON ? null : 'always';
-      verdict = { covers, coversEntered, doubts: check.doubts, waitsFor };
+      verdict = { covers, coversEntered, daysPrinted: coversEntered ? null : check.days!.printed, doubts: check.doubts, waitsFor };
     }
 
     const result = await withBusyStream(request, actor, REJECTED, () =>

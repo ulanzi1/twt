@@ -178,6 +178,25 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
   - [x] 6.2 Typecheck, lint and tests of `domain`, `api` and `admin`; `pnpm microcopy:test`; a browser look at a refused claim's console page and the work-list (`project_admin_browser_pass_launcher`), WebKit too.
   - [ ] 6.3 `ci:local` once, after the code review.
 
+### Review Findings
+
+Code review 2026-12-31 (`bmad-code-review 6.45`), range `740a3ead4..46c2afe49` without `_bmad-output/` and `.decision-log.md`: Blind Hunter, Edge Case Hunter, Acceptance Auditor. Read only; no test run. 1 decision (resolved to a patch), 5 other patches, 2 deferred, 11 dismissed. The invariant families (1 to 17) showed no gap beyond the cap (family 7). Family 14: a patch made here is read by somebody other than its author, named here.
+
+- [x] [Review][Patch] DL9's premise does not hold on one path: a claim can be approved for a relative its contact record does not name (medium) — Claim B is `state_trustee_approved` for S1. A change to the declaration (a "different person" answer, which does not step B back) ends S1's yes. A trustee agrees to S2, or records and agrees to the same human again. The cycle commit re-checks neither the contact record nor the authorisation (`recheckCommitCandidate`, `commit-recheck.ts:137-144`), so B becomes `approved` on S2 while the record names S1. `paid_to_them` is then false, and a later answer on a refused claim ends S2's yes on a paid claim, against AC2 and `-750` Q2 (b). The record cannot be written after approval. The commit gap is from 6.22c; `-751` item 2 ("No claim is finally approved on a yes unless that record names them") rests on it. Found by reading, not reproduced. **Decided 2026-12-31 (BigDev, option 1):** hold it at the drive opening. `recheckCommitCandidate` skips and keeps a claim whose contact record does not name the agreed relative, as `nominee_declaration_changed`, with a test. The same comparison holds a claim whose record still names a relative while a nominee is paid. ⛔ No path through the writers to that case was found (no determination after the final vote; the approval waits for every review), so it is a backstop, tested with a hand-written row; the reason first given here, that a set-aside does not step a claim back, was wrong (dated line on `-754`). Cost, accepted: the claim waits until the helpline records the right person, and no page was found that says why it was held.
+- [x] [Review][Patch] A claimant found under one finding stays a candidate through another finding that has not settled them, so is never listed and holds a place in the refused cap; the statement's comment says the opposite (low) [`packages/domain/src/claim/nominee-investigation-read.ts:117`]
+- [x] [Review][Patch] No test reaches the `settled` half of DL9: narrowing the condition to `approved` passes everything (low) [`packages/domain/src/claim/nominee-effective.ts:505`]
+- [x] [Review][Patch] Two ordering rules of the refused list have no test that would fail: `since` is the newest finding, and the claimant's own claim is taken first (low) [`packages/domain/src/claim/nominee-investigation-read.ts:182`]
+- [x] [Review][Patch] The list also calls `nomineePersonAnswerStateRefusal`; DL4 (`-748` item 4) says "called by this answer alone". Task 3.2's own wording (skip where the doubt's claim is `approved` / `settled`) gives the same result (low) [`packages/domain/src/claim/nominee-investigation-read.ts:190`]
+- [x] [Review][Patch] The DL7 cap test runs `ALTER TABLE … DISABLE TRIGGER`, which locks the table for the other test files; the repo's way is `SET LOCAL session_replication_role = 'replica'` (low) [`packages/domain/tests/integration/claim/nominee-work-refused.spec.ts:232`]
+- [x] [Review][Defer] Other refused claims that can never be listed also stay candidates (the doubt's own claim being paid, the entry standing on no claim, a claimant displaced by an authorised person), each read again on every work-list request; 500 of them in one Pariwar would hide newer ones (low) [`packages/domain/src/claim/nominee-investigation-read.ts:125`] — deferred: a doubt about a nominee is rare
+- [x] [Review][Defer] "The same person", answered from a refused claim, also changes how a claim already approved for NOMINEES reads (that entry drops and the other takes rank 1); DL9 keeps a relative's yes only. As AC2 ("whoever that claim pays") and `-649` Q7 A have it (low) [`packages/domain/src/claim/nominee-lock.ts:312`] — deferred, pre-existing (6.22c: the same with any claim of the death open)
+
+**Applied 2026-12-31** (decision `2026-12-31-754`, committed alone before the code). All six patches. The first case of the DL9 gap was built through the real writers: without the new check the claim is committed.
+- **Read by somebody other than the author (family 14):** a separate reviewer agent read the fix diff, read only. No bugs; two test gaps and one stale comment, all three fixed. ⚠ The two legs and the comment made for them after that read, and the rewritten mirror-case test, were ⛔ read by anybody else.
+- **On `twt-test`, on the final code:** domain 11,737 (1 skipped), api 5,310 (2 skipped), jobs 2,904, all green, with build, typecheck and lint for the three.
+- **Proven red,** each with that fix switched off, the control green: the commit check, and its mirror arm; the statement's found-claimant part, its "same person" half and both halves of its release list; the `settled` half of DL9; `since` taking the oldest; the first refused claim taken instead of the claimant's own.
+
+
 ## Tests
 
 | Where | Legs |
@@ -265,10 +284,12 @@ Claude Opus 5.6 (`bmad-dev-story`, 2026-12-31)
 - **Browser, Chromium and WebKit** (real API, seeded database): the refused claim on the list, its console, the step-up, both answers, the words, the focus, the list empty after. With everybody told apart the server says `nominee_review_period` and the page shows no banner. ⛔ Seen in a browser: S5, and the raiser's view (tests only).
 - **Noticed, as DL6 accepted:** after the claimant is answered about, the second entry on that claim can still be unanswered. The claim leaves the list, and its page goes on saying that a District Admin must say who that person is.
 - Open: 6.3, `ci:local` once, after the code review.
+- 2026-12-31 (code review): see Review Findings. The work-list no longer calls `nomineePersonAnswerStateRefusal` (the answer alone does, as DL4 says); the commit re-check is new (`-754`).
 
 ### File List
 
 - `packages/domain/src/claim/nominee-lock.ts`, `nominee-investigation-persist.ts`, `nominee-effective.ts`, `claimant-recipient.ts`, `nominee-investigation-read.ts`
+- `packages/domain/src/claim/commit-recheck.ts` (code review, `-754`)
 - `packages/domain/src/claim/answer-notice.ts`, `errors.ts`, `succession-persist.ts`, `packages/domain/src/schema/claim_succession.ts` (comments only)
 - `apps/admin/src/modules/nominee-finding/i18n-en.ts`, `NomineeFindingPanel.tsx`
 - `packages/domain/tests/claim/nominee-effective.test.ts`
@@ -292,3 +313,4 @@ Claude Opus 5.6 (`bmad-dev-story`, 2026-12-31)
 | 2026-12-31 | 1.8 | DL9 approved (`2026-12-31-751`), no second note to the Panel. Task 0 is open only at 0.3, the rebase |
 | 2026-12-31 | 1.9 | Rebased onto `main` = `951b769e8`; the ledger letter of v1.1 relabelled; Task 0 done |
 | 2026-12-31 | 2.0 | Built (`bmad-dev-story 6.45`); status `review`. Open: the code review, then `ci:local` once |
+| 2026-12-31 | 2.1 | Code review (`bmad-code-review 6.45`): six patches applied, `-754`; two deferred. Open: 6.3, then landing |

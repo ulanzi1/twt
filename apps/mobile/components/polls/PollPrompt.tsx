@@ -73,6 +73,8 @@ export function PollPrompt(): React.ReactElement | null {
     const { data, isSuccess } = await refetch()
     // The turn is asked again after the wait: a poll's own page may have been left meanwhile.
     if (read.current !== mine || !isSuccess || !hasPollTurn(memberId)) return
+    // ⛔ The session ended meanwhile and the polls were dropped (`clearPollsCache`): `refetch` then ends with the OLD answer, as if it had succeeded.
+    if (queryClient.getQueryData(key) !== data) return
     // ⛔ Nothing "appears" while the app is away, and nothing is remembered: its return asks again.
     if (AppState.currentState === 'background') return
     const polls = flattenPolls(data)

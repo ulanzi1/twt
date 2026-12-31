@@ -101,7 +101,7 @@ import * as navigation from '@react-navigation/native'
 import PollScreen from '../../app/(polls)/[surveyId]'
 import { PollPrompt } from '../../components/polls/PollPrompt'
 import { pollToAsk } from '../../components/polls/copy'
-import { pollsListKey } from '../../components/polls/polls-cache'
+import { clearPollsCache, pollsListKey } from '../../components/polls/polls-cache'
 import { pollsAsked, restartPollPromptMemory } from '../../lib/poll-prompt-memory'
 
 const { Front } = navigation as unknown as { Front: React.Context<boolean> }
@@ -545,6 +545,29 @@ describe('when it does not appear (AC 10, 15)', () => {
     await appears()
   })
 
+  it('⭐⭐ the session ends while the polls are read again: the old answer decides nothing, and that poll is still asked about later', async () => {
+    serve([item(1), item(2)])
+    const view = render(tree([true]))
+    await appears()
+    press(LATER)
+    held([item(1), item(2)]) // the next read is never answered
+    await act(async () => {
+      for (const s of ['background', 'active']) {
+        mock.appState = s
+        for (const h of [...mock.appStateHandlers]) h(s)
+      }
+    })
+    await drawn()
+    await act(async () => clearPollsCache(qc)) // what every way out of a session does
+    await drawn()
+    expect(dialog()).toBeNull()
+    expect([...pollsAsked('m-1')]).toEqual([ID(1)])
+    view.unmount()
+    serve([item(1), item(2)])
+    render(tree([true])) // signed in again
+    expect(await appears()).toHaveTextContent('मत 2')
+  })
+
   it('⭐ a page that comes in front just as the FIRST request is sent anew: the polls are read all the same (the card on Panchayat shares that read)', async () => {
     const answer = held([item(1)])
     const view = render(tree([false]))
@@ -554,6 +577,7 @@ describe('when it does not appear (AC 10, 15)', () => {
     answer()
     await settled()
     expect(dialog()).toBeNull()
+    expect(mock.list).toHaveBeenCalledTimes(2) // else nothing was sent anew, and this leg tested nothing
     expect(qc.getQueryData(pollsListKey('p-1', 'm-1'))).toBeDefined()
     view.rerender(tree([true]))
     await appears()

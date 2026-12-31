@@ -728,7 +728,7 @@ describe('answers that arrive late (the independent read of the build)', () => {
     expect(pictures().map((p) => p.alt)).toEqual([photoName('selfie')])
   })
 
-  it('… and while they take the SAME one again: the second photo stays and is the one that counts', async () => {
+  it.each(['the button', 'the phone’s Back'])('… and while they take the SAME one again: the second photo stays; left by %s, on to what is missing', async (how) => {
     const api = server({ taken: ['pan_card'], agreedWorker: true })
     let land!: () => void
     api.kycDocumentUpload.mockImplementationOnce((_f, kind) => new Promise((r) => { land = () => { api.s.held.push(kind); r({ document_id: 'x', kind }) } }))
@@ -750,7 +750,8 @@ describe('answers that arrive late (the independent read of the build)', () => {
     expect(pictures().map((p) => p.src)).toEqual([mine])
     expect(mock.files.has(mine)).toBe(true)
     // Leaving now: nothing is offered any more, so on to what is missing, ⛔ an empty list with a "Use".
-    press('identity-documents-go-back')
+    if (how === 'the button') press('identity-documents-go-back')
+    else act(() => void mock.back.at(-1)!())
     await settle()
     expect(screen.queryByTestId('field-worker-photos')).toBeNull()
     expect(screen.getByRole('header')).toHaveTextContent(d('camera_aadhaar'))

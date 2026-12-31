@@ -275,8 +275,9 @@ export function IdentityDocumentsFlow({
   /** Back to the photos without a new one — the button, and the phone's Back, from every view of the camera step. */
   function leaveRetake(): void {
     setRetaking(0)
-    // None left when an earlier try landed during this one: on to what is missing.
-    setStep(offer.length > 0 ? 'worker_photos' : nextStep(held, mode))
+    // None left when an earlier try landed during this one: on to what is missing. ⚠ From the ref: the phone's Back holds the render the visit began in.
+    const { offer: o, held: h } = now.current
+    setStep(o.length > 0 ? 'worker_photos' : nextStep(h, mode))
   }
   useEffect(() => {
     // ⛔ While another screen is over this one: its Back is not ours to take.

@@ -18402,6 +18402,8 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **13.9a-D1 — staff who check a person's photos are not told that a paid field worker took them** (`2026-12-30-732` QD7 A). The worker gains from the registration; the audit log can answer it afterwards. Owner: BigDev (probably a question for the Panel, as a disclosure). Trigger: before `REGISTRATION_DRAFT_PHOTOS_ENABLED` goes on.
 - **13.9a-D2 — which of its two formats DigiLocker really sends is not known.** ⛔ A live reply has ever been seen. An offline file carries a reference id (the last four Aadhaar digits come FIRST); an e-Aadhaar may carry a `uid` (they come LAST). Each has its own reader now. Owner: BigDev. Trigger: the first live reply; keep its shape, ⛔ its content.
+- **13.9a-D3 — a photo the person gave up on can still replace the one they then chose.** They take a photo again, send it on a slow line, go back "without a new photo" and use the field worker's; the slow upload then lands and replaces it. It is their own photo of the same card. Leaving during an upload is asked for (AC6). Found by an independent read; ⛔ run. Owner: BigDev. Trigger: someone reports a photo that is not the one they chose.
+- **13.9a-D4 — if a Pariwar closes sending photos while a person is looking at them, "Try again" repeats the refusal** (`kyc.manual_fallback_disabled`), and typing one's details is behind the same switch. They must leave the screen and come back to get DigiLocker. An older dead end (3.16) in a new place; rare. Owner: BigDev. Trigger: before a Pariwar is switched to DigiLocker only.
 
 ## Deferred from: code review of 7-18-a-late-statement-for-each-family-account (2026-12-31)
 

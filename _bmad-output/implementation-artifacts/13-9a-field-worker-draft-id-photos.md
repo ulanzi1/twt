@@ -36,7 +36,7 @@ later lander renumbers):
 
 # Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
 
-Status: in-progress
+Status: review
 
 > **Task 0:** QD1-QD9 and the new lines are decided (`2026-12-30-732`, committed alone) and the branch is rebased (2026-12-31). At dev-story: fetch again and
 > re-take the floors. **One Panel question holds only go-live:** BigDev removed the sentence the Panel approved about who saw and who sees the photos
@@ -284,106 +284,106 @@ FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX`
 
 ### Task 0 - Before any code
 
-- [ ] 0.1 (Rebased 2026-12-31 onto `6c196196e`; backup `backup/13-9a-pre-rebase-2026-12-31`.) At dev-story: `git fetch`; rebase if `main` moved; re-take the number floors over all branches and worktree files; re-quote the decisions by id.
-- [ ] 0.2 The new lines are approved (BigDev, "Hindi ok"; `-732` item 10; they pass the tone rules). The whole consent screen was shown to BigDev on
+- [x] 0.1 (Rebased 2026-12-31 onto `6c196196e`; backup `backup/13-9a-pre-rebase-2026-12-31`.) At dev-story: `git fetch`; rebase if `main` moved; re-take the number floors over all branches and worktree files; re-quote the decisions by id.
+- [x] 0.2 The new lines are approved (BigDev, "Hindi ok"; `-732` item 10; they pass the tone rules). The whole consent screen was shown to BigDev on
   2026-12-30: the "who sees them" sentence is removed; the last line ("you do not have to send photos") was explained and is unchanged unless
   BigDev says otherwise. If the Panel has answered question 6, build what they ruled.
 - [x] 0.3 QD1-QD9 are `2026-12-30-732` in `.decision-log.md`, committed alone; its dated line of 2026-12-31 too.
 
 ### Task 1 - Schema (AC3, AC9, AC10, AC14; P4-P6)
 
-- [ ] Migration, hand-written, plus journal entry. `registration_draft_photos`: `photo_id` PK, `pariwar_id`, `draft_id` (**no FK**, so a
+- [x] Migration, hand-written, plus journal entry. `registration_draft_photos`: `photo_id` PK, `pariwar_id`, `draft_id` (**no FK**, so a
   doomed row outlives its draft), `kind` (CHECK, three values), `storage_object_key_ciphertext` NOT NULL, `byte_size` > 0, `captured_at`
   default `clock_timestamp()`, `stored_at`, `doomed_at`. Partial UNIQUE `(draft_id, kind)` where stored and not doomed. Indexes for the
   flag lookup and for the job's two selects.
-- [ ] Guard trigger: everything frozen except `stored_at` and `doomed_at`, each set once.
-- [ ] Forced RLS and per-command policies. `twt_app`: SELECT, DELETE, column INSERT (not `captured_at`, `stored_at`, `doomed_at`), UPDATE
+- [x] Guard trigger: everything frozen except `stored_at` and `doomed_at`, each set once.
+- [x] Forced RLS and per-command policies. `twt_app`: SELECT, DELETE, column INSERT (not `captured_at`, `stored_at`, `doomed_at`), UPDATE
   (`stored_at`, `doomed_at`). **`twt_service`: SELECT, DELETE, UPDATE (`doomed_at`)** - the purge runs the remover as the jobs login, and
   without this it is 42501 in production only, while CI stays green.
-- [ ] Drizzle table goes IN `schema/registration_drafts.ts` (a fence pins which files name `REGISTRATION_DRAFT_FIELD_CLASS`). Key column is
+- [x] Drizzle table goes IN `schema/registration_drafts.ts` (a fence pins which files name `REGISTRATION_DRAFT_FIELD_CLASS`). Key column is
   `piiColumn(1, REGISTRATION_DRAFT_FIELD_CLASS)`, `rowKey = draft_id`. `storageobjectkey` is already censored.
-- [ ] Object path, minted by the server: `pariwar/<pariwar>/registration-drafts/<photo_id>`, a random id, no draft or member id (P8). It keeps
+- [x] Object path, minted by the server: `pariwar/<pariwar>/registration-drafts/<photo_id>`, a random id, no draft or member id (P8). It keeps
   this path after adoption.
-- [ ] Extend `integration/rls/registration-drafts-policy-regression.spec.ts` (its `TABLES`, exact grants, FORCE) and
+- [x] Extend `integration/rls/registration-drafts-policy-regression.spec.ts` (its `TABLES`, exact grants, FORCE) and
   `integration/registration-draft/jobs.spec.ts` (`becomeJobsLogin`) to the new table and statements.
 
 ### Task 2 - Domain (AC2, AC3, AC7-AC10; P4-P6)
 
-- [ ] New `packages/domain/src/registration-draft/photos.ts`: the only writer of the table (add a fence, with
+- [x] New `packages/domain/src/registration-draft/photos.ts`: the only writer of the table (add a fence, with
   one plant it must catch and one read it must let through: AI-11b-6). Insert pending; make held (dooming
   the previous one; only a row that is still pending and NOT doomed, else throw `RegistrationDraftChangedMeanwhileError`); doom by draft ids; doom by member (number index, drafts
   locked first); read offered kinds; lock one held photo; delete an adopted row; select what the job must delete (oldest first, minus the
   ids tried this run, as `selectIdentityDocumentObjectRetries`). **It calls no encrypt or decrypt function** (the crypto fence counts
   exactly two, in `crypto.ts`): the API seals with `sealDraftValue` and opens with `openDraftValue`.
-- [ ] `remove.ts`: **delete the draft rows first, then doom the photos of the ids returned** (same transaction). The other order deadlocks
+- [x] `remove.ts`: **delete the draft rows first, then doom the photos of the ids returned** (same transaction). The other order deadlocks
   with adopt, which holds the draft row and then takes the photo row.
-- [ ] `commands.ts` `applyDraftStop`, `keep_bare` arm: doom the photos too.
-- [ ] Flags: `REGISTRATION_DRAFT_SECTIONS` stays the four column-backed sections; add the three photo flags as `EXISTS` subqueries in
+- [x] `commands.ts` `applyDraftStop`, `keep_bare` arm: doom the photos too.
+- [x] Flags: `REGISTRATION_DRAFT_SECTIONS` stays the four column-backed sections; add the three photo flags as `EXISTS` subqueries in
   `SECTION_FLAG_COLUMNS` / `sectionFlagsOf`; true only for a held photo of an UNDECIDED draft (P9). **Qualify the outer column**
   (`p.draft_id = <outer alias>.draft_id`): an unqualified `draft_id` binds to the photo table and is always true. The outer alias differs
   between `REF_COLUMNS`, `pageOwnDrafts` and `readPersonsDraft`.
-- [ ] `readPersonsDraft`, accepted arm: the held photo kinds, empty once the member is past `pending-kyc`.
-- [ ] Lock order, written in `photos.ts` and proven with two connections: intake lock, then `member_joining:<member>`, then worker row
+- [x] `readPersonsDraft`, accepted arm: the held photo kinds, empty once the member is past `pending-kyc`.
+- [x] Lock order, written in `photos.ts` and proven with two connections: intake lock, then `member_joining:<member>`, then worker row
   (`FOR NO KEY UPDATE`, worker routes only), then draft row, then photo rows. Nothing may take the intake lock while holding `member_joining`.
-- [ ] On the worker's and the person's routes, every read and lock of a photo requires its draft's `expires_at > clock_timestamp()` (expired but
+- [x] On the worker's and the person's routes, every read and lock of a photo requires its draft's `expires_at > clock_timestamp()` (expired but
   not yet purged is gone). Dooming and the job's selects do NOT ask it.
-- [ ] `tests/registration-draft/fences.test.ts`: add `registration-photos.ts` to the no-health-question roots.
+- [x] `tests/registration-draft/fences.test.ts`: add `registration-photos.ts` to the no-health-question roots.
 
 ### Task 3 - Contracts and client (AC2, AC4-AC7, AC13)
 
-- [ ] `RegistrationDraftSections` gains `pan_card`, `aadhaar_masked`, `selfie`. `RegistrationDraftsPage` gains `photosOpen`.
+- [x] `RegistrationDraftSections` gains `pan_card`, `aadhaar_masked`, `selfie`. `RegistrationDraftsPage` gains `photosOpen`.
   `RegistrationDraftContents` gains `photos` (kinds). Tests that pin the four section keys: contracts `registration-drafts.test.ts` (keys
   equal the domain tuple plus `IDENTITY_DOCUMENT_KINDS`), domain `commands.spec.ts`, API `worker.spec.ts`, api-client
   `registration-draft-client.test.ts`, mobile `registration-draft-render` and `field-worker-registrations-render`.
-- [ ] `KycDocumentsStatusResponse` gains required, nullable `from_field_worker: {kinds, consent_current}` (null in re-send mode and when
+- [x] `KycDocumentsStatusResponse` gains required, nullable `from_field_worker: {kinds, consent_current}` (null in re-send mode and when
   nothing is offered; the `resend` handler answers this schema too and must send null). It carries no worker name: the photo screens say
   "the field worker", so they need no second read and no key-service call. `KycDocumentsConsentRequest` gains optional
   `for: 'field_worker_photos'`. New link and adopt schemas. New consent version constant in domain and contracts, pinned equal.
-- [ ] api-client: worker `uploadRegistrationPhoto(draftId, kind, form, key)` (`createFieldWorkerClient` must take `callMultipart`); member
+- [x] api-client: worker `uploadRegistrationPhoto(draftId, kind, form, key)` (`createFieldWorkerClient` must take `callMultipart`); member
   link and adopt; consent takes the variant. The mobile wrapper is `lib/field-worker-api.ts` (`workerCall`).
-- [ ] Fixtures that go red without the new field (contracts tests are outside `tsc`): contracts `kyc-identity-documents.test.ts`; api-client
+- [x] Fixtures that go red without the new field (contracts tests are outside `tsc`): contracts `kyc-identity-documents.test.ts`; api-client
   `kyc-documents-client.test.ts` (status and re-send); mobile `identity-documents-flow-render.test.ts` (every `status`).
-- [ ] OpenAPI: add the upload route to `packages/contracts/scripts/emit-openapi.ts` beside the other worker routes, `photosOpen` and the flags;
+- [x] OpenAPI: add the upload route to `packages/contracts/scripts/emit-openapi.ts` beside the other worker routes, `photosOpen` and the flags;
   regenerate `openapi/v1.yaml`. The member photo routes have no entry today and get none.
 
 ### Task 4 - Worker API (AC1-AC4, AC9, AC13)
 
-- [ ] Move `readUpload` and the magic-byte / strip / size checks out of `kyc-documents/handlers.ts` into
+- [x] Move `readUpload` and the magic-byte / strip / size checks out of `kyc-documents/handlers.ts` into
   `kyc-documents/photo-upload.ts`, used by both. Do not copy them.
-- [ ] The upload route goes in a NEW file `field-worker-self/registration-photos.ts` (a config test pins `registrations.ts` to six routes),
+- [x] The upload route goes in a NEW file `field-worker-self/registration-photos.ts` (a config test pins `registrations.ts` to six routes),
   with the same switch `onRequest` hook, guard, `field_worker.self_register` and a per-worker write limit. Use `tenantWrite`: body read,
   checks, seal, pending row and put all happen in `prepare` (no transaction open); `run` makes it held. Namespace includes draft and kind.
   The body-check errors are `ApiError`s and pass through `mapFieldWorkerError`; the draft check inside `prepare` throws DOMAIN errors, so wrap
   it in `mapDraftError` there as well as in `run`, or a stopped draft answers 500.
-- [ ] `photosOpen` and the `photos_closed` check read `isManualFallbackEnabled` on the hook's scope transaction, BEFORE `tenantWrite` releases it.
-- [ ] `audited(...)` is private to `registrations.ts`: move it to a small shared file and use it from both. Do not write a second one.
-- [ ] `registrations.ts`: the list's `photosOpen`; Stop's hard-coded `nothing` flags; delete doomed objects after Stop commits.
-- [ ] New `registration-draft/photo-objects.ts`: delete a draft's stored, doomed objects (decrypt, delete, delete row), best effort; used by
+- [x] `photosOpen` and the `photos_closed` check read `isManualFallbackEnabled` on the hook's scope transaction, BEFORE `tenantWrite` releases it.
+- [x] `audited(...)` is private to `registrations.ts`: move it to a small shared file and use it from both. Do not write a second one.
+- [x] `registrations.ts`: the list's `photosOpen`; Stop's hard-coded `nothing` flags; delete doomed objects after Stop commits.
+- [x] New `registration-draft/photo-objects.ts`: delete a draft's stored, doomed objects (decrypt, delete, delete row), best effort; used by
   Stop and "This wasn't me". It skips rows never marked stored (AC10). Add it and `registration-photos.ts` to `STORAGE_REACHERS`.
   `config.ts`: `REGISTRATION_DRAFT_PHOTOS_ENABLED`, `=== '1'`, with a leg for unset in `registration-draft-config.test.ts`.
-- [ ] The same test proves the switch, session, permission and limit only for `registrations.ts`, which it reads by name: make it read
+- [x] The same test proves the switch, session, permission and limit only for `registrations.ts`, which it reads by name: make it read
   `registration-photos.ts` too, or an upload route without a guard passes.
-- [ ] If 14-9 has landed: its `scripts/deploy-settings` test fails on a setting that is neither in the service's block of the deployment file nor in its
+- [x] If 14-9 has landed: its `scripts/deploy-settings` test fails on a setting that is neither in the service's block of the deployment file nor in its
   list of exceptions. Add `REGISTRATION_DRAFT_PHOTOS_ENABLED` as it treats `REGISTRATION_DRAFTS_ENABLED`.
 
 ### Task 5 - Person's API (AC5-AC8)
 
-- [ ] In `kyc-documents/handlers.ts` (so the fences on `storeIdentityDocumentCopy` and on the storage port stay as they are): status gains
+- [x] In `kyc-documents/handlers.ts` (so the fences on `storeIdentityDocumentCopy` and on the storage port stay as they are): status gains
   `from_field_worker`; consent takes the variant (recorded only when a draft photo is offered, so no record claims a worker saw cards when
   none did; otherwise 409 `kyc_documents.no_field_worker_photos`), and its `requestPayloadHash` uses the version actually recorded; upload
   accepts either version; `GET .../documents/from-field-worker/:kind` (link; audit line persisted first, 503 if it cannot be; `no-store`;
   404 when not offered); `POST .../documents/from-field-worker` (adopt, AC7).
-- [ ] Adopt: read candidates, close, re-encrypt outside any transaction, then ONE transaction under the intake lock that re-runs `gate()`
+- [x] Adopt: read candidates, close, re-encrypt outside any transaction, then ONE transaction under the intake lock that re-runs `gate()`
   and the consent check, locks the accepted draft and each photo row, stores, deletes. Audit `member_kyc.field_worker_photos_adopted`
   through `withCompensatingAudit`, its locator naming member, draft, FIELD WORKER and document ids, the COMMIT inside `mutate`, and an
   ambiguous COMMIT read back as `consent` does. ⛔ `emitAuthAudit`: it is best effort, keeps `context` only as a hash, and silently drops a
   locator over 128 characters (`RESOURCE_LOCATOR_PATTERN`), which three ids already exceed. Add the new action names to `audit-sink.ts`
   where that list needs them.
-- [ ] `recordIdentityDocumentStorageConsent` and `hasOpenIdentityDocumentStorageConsent` take the version; add an "either version" check.
+- [x] `recordIdentityDocumentStorageConsent` and `hasOpenIdentityDocumentStorageConsent` take the version; add an "either version" check.
   There is no uniqueness on consent type, so a second row is correct.
-- [ ] AC8 hooks: `kyc.handlers.ts` `confirm` and `manual`, `kyc-documents` `submit`.
+- [x] AC8 hooks: `kyc.handlers.ts` `confirm` and `manual`, `kyc-documents` `submit`.
 
-- [ ] AC16, server: in `providers/digilocker/mapper.ts` the reference id and the `uid` go through one `maskAadhaar` that takes the last four characters of
+- [x] AC16, server: in `providers/digilocker/mapper.ts` the reference id and the `uid` go through one `maskAadhaar` that takes the last four characters of
   either. Take the first four of a `referenceId`, the last four of a `uid`. The format is on UIDAI's page (`uidai.gov.in/en/aadhaar-paperless-offline-e-kyc`:
   `363220181001134543123` is an Aadhaar ending 3632). The tests hide the fault: `kyc-provider.test.ts` passes a 12-digit number AS a reference id, and the
   default in `fixtures/kyc/sign-eaadhaar.ts` is a whole number followed by a date. Correct both to the real shape, and add the `uid` shape. No stored
@@ -391,7 +391,7 @@ FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX`
 
 ### Task 6 - Job (AC10)
 
-- [ ] Extend `registration-draft-purge.ts` (not a new queue): after drafts and refusals, the photo pass (cross-tenant ids select with a
+- [x] Extend `registration-draft-purge.ts` (not a new queue): after drafts and refusals, the photo pass (cross-tenant ids select with a
   DELIBERATE block; decrypt; `storage.delete`; scoped row delete). Alarm past 24 h. Deps gain the storage port and encryption; wire
   `resolveIdentityDocumentStorage(process.env)` in `boot.ts`. Name the field `storage`, as the identity-photo sweep does, and do NOT add this
   file to `STORAGE_REACHERS`: that fence matches the name `identityDocumentStorage`, so a listed file that does not use it turns the test red
@@ -399,60 +399,60 @@ FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX`
 
 ### Task 7 - Worker app (AC1, AC4, AC12, AC13)
 
-- [ ] `registrations/start.tsx` (AC15): two boxes on the one form; remove the `confirming` state and screen, and the `registration.confirm_*` lines
+- [x] `registrations/start.tsx` (AC15): two boxes on the one form; remove the `confirming` state and screen, and the `registration.confirm_*` lines
   and `mobileForReading` (used only there) once nothing uses them. First box: `secureTextEntry` with `keyboardType="number-pad"`. ⚠ Not today's `phone-pad`: Android hides digits for a
   NUMBER password, not for a phone one (read in React Native 0.83.6's source, not tried: look at it on the emulator). No autofill
   (`autoComplete="off"`, `importantForAutofill="no"`), or a password manager offers to save it. Compare `normalizeMobileOnPhone` of both. Check the
   name first, so a name mistake never empties the numbers. One press at a time (`useRegistrationWrite`), "Starting…" on this screen.
-- [ ] New route `registrations/photo.tsx?draftId=&kind=`, with `section.tsx`'s checks BEFORE the camera mounts: a settled list answer, then
+- [x] New route `registrations/photo.tsx?draftId=&kind=`, with `section.tsx`'s checks BEFORE the camera mounts: a settled list answer, then
   loading, failed, gone, stopped, accepted and bad parameters, and `photosOpen` false (read it from the newest page of the list). Do not add
   the kinds to `REGISTRATION_SECTIONS`: it also drives `parseSectionParams` and the save routes.
-- [ ] **Do not put `CaptureStep` inside `RegistrationFrame`** (it is a `ScrollView`; the camera needs `flex: 1`): own flex container with
+- [x] **Do not put `CaptureStep` inside `RegistrationFrame`** (it is a `ScrollView`; the camera needs `flex: 1`): own flex container with
   `BackButton` above. Pass `facing="back"` for all three; do not import `CAPTURES` (it pulls the member API into the worker's area).
-- [ ] After EVERY settled upload invalidate `workerRegistrationsKey(fieldWorkerId)` (`CaptureStep` calls `upload` itself, so nothing else does).
+- [x] After EVERY settled upload invalidate `workerRegistrationsKey(fieldWorkerId)` (`CaptureStep` calls `upload` itself, so nothing else does).
   Do not send the upload through `useRegistrationWrite`: it would make a second key.
-- [ ] `CaptureStep` takes a words override (the `workerNomineeWords` pattern), including the preview line and image label for all three kinds
+- [x] `CaptureStep` takes a words override (the `workerNomineeWords` pattern), including the preview line and image label for all three kinds
   (`3.16-W11`: they are the capture instruction today); its self-signup words and behaviour are unchanged. No `onUseTypedRoute`.
-- [ ] `CaptureStep` takes an upload time limit (default `CALL_TIMEOUT_MS`, so self-signup is unchanged); the worker's route passes `UPLOAD_TIMEOUT_MS` from
+- [x] `CaptureStep` takes an upload time limit (default `CALL_TIMEOUT_MS`, so self-signup is unchanged); the worker's route passes `UPLOAD_TIMEOUT_MS` from
   `lib/with-timeout.ts`. At 15 seconds each press on a slow line starts the whole upload again.
-- [ ] `registration_draft.changed_meanwhile` is a definite answer: show `registration.error_changed`, unlock Retake, and let the same photo be sent again.
-- [ ] `leaveOn.leave` receives the CODE (the re-send ignores it), so the route can say which: `already_accepted`, `not_found`, `not_available`,
+- [x] `registration_draft.changed_meanwhile` is a definite answer: show `registration.error_changed`, unlock Retake, and let the same photo be sent again.
+- [x] `leaveOn.leave` receives the CODE (the re-send ignores it), so the route can say which: `already_accepted`, `not_found`, `not_available`,
   `photos_closed`. Add `photos_closed` to `BY_CODE` in `lib/worker-registration.ts`. The line is shown on the draft screen and announced.
-- [ ] `CaptureStep.usePhoto`: an "in progress" answer (`field_worker.idempotency_in_progress`, `kyc_documents.idempotency_in_progress`) keeps the
+- [x] `CaptureStep.usePhoto`: an "in progress" answer (`field_worker.idempotency_in_progress`, `kyc_documents.idempotency_in_progress`) keeps the
   outcome UNKNOWN. Today it unlocks Retake while the first upload may still land and replace the newer photo. A 429 or 503 reads as "busy"
   (`registration.error_busy`; not `error_attempts`, which says an hour), never "check your connection". The screen can always be left: a
   claim left by a dead server lasts 24 hours.
-- [ ] Draft screen: an "optional" photo group under the four parts, only while undecided and `photosOpen`; list rows name added photos.
-- [ ] Export a gate-availability check from `aadhaar-gate-ports.ts` (`AadhaarGateModule !== null`) and use it before the camera opens.
-- [ ] `forgetWorker` empties both capture folders: a new non-once function in `capture-files.ts`, loaded with a dynamic `import()` and `.catch`,
+- [x] Draft screen: an "optional" photo group under the four parts, only while undecided and `photosOpen`; list rows name added photos.
+- [x] Export a gate-availability check from `aadhaar-gate-ports.ts` (`AadhaarGateModule !== null`) and use it before the camera opens.
+- [x] `forgetWorker` empties both capture folders: a new non-once function in `capture-files.ts`, loaded with a dynamic `import()` and `.catch`,
   as `app/_layout.tsx` does. A static import would load `expo-file-system` in `worker-session-context.test.ts`, which does not mock it. Cover
   all its callers: sign-out, not active, session lost, a different worker.
-- [ ] `microcopy.yaml` lists field-worker screens one by one: add `photo.tsx`. Add it to the seeds of
+- [x] `microcopy.yaml` lists field-worker screens one by one: add `photo.tsx`. Add it to the seeds of
   `identity-documents-import-fence.test.ts`.
 
 ### Task 8 - Person's app (AC4-AC6, AC9, AC12)
 
-- [ ] `registration-draft/words.ts`: the photos are their OWN sentence, not more `SECTIONS` (a photo is not "filled in").
-- [ ] `kyc.tsx`: QD1's line on the choice screen, from the draft read's `photos`, only when `manualEnabled` is true and at least one of those
+- [x] `registration-draft/words.ts`: the photos are their OWN sentence, not more `SECTIONS` (a photo is not "filled in").
+- [x] `kyc.tsx`: QD1's line on the choice screen, from the draft read's `photos`, only when `manualEnabled` is true and at least one of those
   kinds is not already held. The API's draft read (`registration-draft/handlers.ts`) takes the kinds the person holds out of `photos`, in the
   same transaction, with `kyc.readHeldKindsInOpenSet`; do not import the kyc module into the domain's `registration-draft` (import cycle).
-- [ ] AC16, app: replace the text of `kyc.consent_explainer` in both languages. `kyc.tsx` uses the same key twice (the line and the button's hint), so nothing
+- [x] AC16, app: replace the text of `kyc.consent_explainer` in both languages. `kyc.tsx` uses the same key twice (the line and the button's hint), so nothing
   else changes. It is not the photo consent: no version, no pin.
-- [ ] **The status answer alone decides what is offered** (`from_field_worker`). The draft read is only a signal: a draft that WAS there and
+- [x] **The status answer alone decides what is offered** (`from_field_worker`). The draft read is only a signal: a draft that WAS there and
   becomes `none` means "read the status again"; one that could not be read is not "gone".
-- [ ] `IdentityDocumentsFlow`, the step rule, applied on mount and after every consent, adopt and Retake: something offered and the new consent
+- [x] `IdentityDocumentsFlow`, the step rule, applied on mount and after every consent, adopt and Retake: something offered and the new consent
   missing: the variant consent; offered and consented: the photo list; else today's rule. Read the status again after a consent before
   choosing. If the first status read fails after its retries, today's flow falls back to the ordinary consent, which would show the wrong
   sentence and skip the photos. A new prop `mayHaveDraftPhotos` (default false; `kyc.tsx` passes true when the draft read listed photos,
   failed, or has NOT ANSWERED YET, and follows it while the flow is open) makes it show "Try again" instead; with false the fallback and its test stay as they are. ⚠ `useStepDraft`
   cannot tell these apart today: a failed read, one still running and "no draft" all give `draft: null`, and `kyc.tsx` does not look at `ready`. Let the hook
   say which it is, without changing what it gives the other steps. `resend` mode never looks at any of this.
-- [ ] Retake: `onUploaded` returns to the list while anything is offered; a visible control and hardware Back return to it; no Aadhaar Retake
+- [x] Retake: `onUploaded` returns to the list while anything is offered; a visible control and hardware Back return to it; no Aadhaar Retake
   when the gate is unavailable (AC6).
-- [ ] `ConsentStep`: a second literal list `CONSENT_LINE_KEYS_FIELD_WORKER` (the five existing lines without `consent_who`; no new words), still exactly ONE computed `t(...)`. **Edit
+- [x] `ConsentStep`: a second literal list `CONSENT_LINE_KEYS_FIELD_WORKER` (the five existing lines without `consent_who`; no new words), still exactly ONE computed `t(...)`. **Edit
   `identity-documents-consent-pin.test.ts`:** it demands the literal text `CONSENT_LINE_KEYS.map((k) => ... t(k)`; make it accept the chosen list,
   prove both lists are read, and pin the new version's hash beside the old one, which must not change.
-- [ ] New `components/identity-documents/FieldWorkerPhotos.tsx`. File work goes through `capture-files.ts` (its mock in
+- [x] New `components/identity-documents/FieldWorkerPhotos.tsx`. File work goes through `capture-files.ts` (its mock in
   `identity-documents-flow-render.test.ts` has three functions and must grow; `expo-file-system` is not mocked there).
   - Fetch: a NEW path per try, tracked before `File.downloadFileAsync` starts; deleted on failure, on timeout, and when it finishes after the
     step has gone (it cannot be aborted, and a dropped connection leaves a partial file).
@@ -460,36 +460,36 @@ FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX`
     Use stays disabled for ever. `onLoad` and `onError` per image; both a failed download and a failed draw lead to "Try again".
   - `usePreventScreenCapture`; bounded calls (`withTimeout`; the photo files with `UPLOAD_TIMEOUT_MS`, a new link per try); an adopt timeout is an unknown outcome, so re-read the status, and say "could not
     be saved" only when the status shows it was not.
-- [ ] Draft gone (AC9): delete the files and hide the photos at once; move on only when the kyc screen is focused (`useFocusEffect`).
-- [ ] Accessibility (checklist family 13): each image `accessible`, role `image`, labelled with its kind; each Retake is its own line naming the
+- [x] Draft gone (AC9): delete the files and hide the photos at once; move on only when the kyc screen is focused (`useFocusEffect`).
+- [x] Accessibility (checklist family 13): each image `accessible`, role `image`, labelled with its kind; each Retake is its own line naming the
   photo; loading, failed, saved, replaced and "no longer here" are announced.
 
 ### Task 9 - Prove it and record it
 
-- [ ] Tests below; mutate the code for each invariant and record only legs actually mutated.
-- [ ] ⛔ No test on the Mac (BigDev, 2026-12-31), subagents included: every `vitest`, `turbo test`, live-database and `ci:local` run goes to the server
+- [x] Tests below; mutate the code for each invariant and record only legs actually mutated.
+- [x] ⛔ No test on the Mac (BigDev, 2026-12-31), subagents included: every `vitest`, `turbo test`, live-database and `ci:local` run goes to the server
   `twt-test`, in this story's own folder, container and port. Targeted tests during the build and per review chunk; ONE full `ci:local` after the last
   review fixes, in parallel with other sessions' runs. Only the emulator pass runs on the Mac.
-- [ ] `friction-budget.md`: this story's disposition (the `friction-budget` gate is red without one, because `apps/mobile/**` changes): a second number box and
+- [x] `friction-budget.md`: this story's disposition (the `friction-budget` gate is red without one, because `apps/mobile/**` changes): a second number box and
   one screen fewer for the worker, three optional photos; for the person one more list to look at and up to three photos fewer to take.
-- [ ] Review checklist families 14 to 17: someone other than the author reads every review fix, and the story names them; the job's real statements run as a role
+- [x] Review checklist families 14 to 17: someone other than the author reads every review fix, and the story names them; the job's real statements run as a role
   shaped like the jobs login (Testing, "Jobs"); the changed consent-pin test and the new fence are tested in both directions; `done` only after landing.
-- [ ] Emulator pass in Hindi and English (see Testing: what an emulator cannot show).
-- [ ] Breach runbook (`docs/runbooks/personal-data-breach-response.md`), with a changelog row like 13.9's: the new table in "Registrations a field
+- [x] Emulator pass in Hindi and English (see Testing: what an emulator cannot show).
+- [x] Breach runbook (`docs/runbooks/personal-data-breach-response.md`), with a changelog row like 13.9's: the new table in "Registrations a field
   worker started", whose "deleted at Submit, ..." is not true of a photo the person used; `member_identity_documents`, missing there since
   3.16; identity photos under "Files in object storage"; the photo-key decrypt sites (the worker's Stop, the person's "This wasn't me", link
   and adopt; `registration-draft-purge.ts` in the Jobs list). **An object under `registration-drafts/` may be a member's own photo after
   adoption: never delete by path prefix or add a bucket lifecycle rule.**
-- [ ] ADR-0034, a dated addendum to Amendment A (still unratified): four statements stop being true. Reads are no longer "only the two
+- [x] ADR-0034, a dated addendum to Amendment A (still unratified): four statements stop being true. Reads are no longer "only the two
   checkers" (the person sees a worker's photos); photos are held of people who have not joined or agreed; an unused DRAFT photo goes 30 days
   after the draft's START, not after the last photo; a draft photo's row is deleted by an hourly job, not marked and swept every 15 minutes.
-- [ ] Roster, dated lines only: **Row 78** (`REGISTRATION_DRAFT_PHOTOS_ENABLED` stays off until (h); (e) open again for these lines; (g) must
+- [x] Roster, dated lines only: **Row 78** (`REGISTRATION_DRAFT_PHOTOS_ENABLED` stays off until (h); (e) open again for these lines; (g) must
   see a photo's object go; (c) the privacy policy must name the photos); **Row 61** ((c) the trustees sign the text WITH the addendum; (d); (e)
   the worker's phone too); **Row 26** (the new `twt_service` grants); **Row 53** (non-members' ID photos); **Row 64** (the worker's app gains a
   camera and the Aadhaar check).
-- [ ] Roster Row 78, one more dated line: what is kept from DigiLocker is said in the terms or the privacy
+- [x] Roster Row 78, one more dated line: what is kept from DigiLocker is said in the terms or the privacy
   policy before real people use it, because the app no longer says it.
-- [ ] `deferred-work.md`: which of the two formats DigiLocker really sends, owner BigDev, at its first live reply (none has been seen); QD7's item; `3.16-DL11e` looked at again; pointers from `3.16-W2` (iPhone), `-W8` (large photos), `-W9` (no bucket in the
+- [x] `deferred-work.md`: which of the two formats DigiLocker really sends, owner BigDev, at its first live reply (none has been seen); QD7's item; `3.16-DL11e` looked at again; pointers from `3.16-W2` (iPhone), `-W8` (large photos), `-W9` (no bucket in the
   Dokploy stack), `-W11` (words), `13.9-KD2` (the data download lists no open draft, now with photos). `3.16-W1` stays open for the member's own
   upload: P6 mends only the draft's. `epics.md` line. Ledger.
 
@@ -666,7 +666,16 @@ one migration. No new package, queue or permission.
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
+
 ### Debug Log References
+
+- **Floors at dev-story, 2026-12-31:** migration `0276` (7-18 landed `0275` during the build), permission catalog 86 unchanged, no roster row, no new decision. Rebased twice, onto
+  `7be651e61` and `1b1458174`, by replaying each commit's own lines. Backups: `backup/13-9a-pre-rebase2-2026-12-31`, `backup/13-9a-pre-rebase3-2026-12-31`.
+- **Every test ran on `twt-test`**, in this story's own folders and containers; ⛔ one on the Mac. The emulator pass ran on the Mac with the API and Metro on the server.
+- **Mutation:** 103 mutants of the code (P1 to P11 and the traps), each on its own copy. Four survived a first run. Two showed tests that proved nothing and were mended: a refused link (M31), and
+  the path in a log line (A12), whose new test then found a real leak (below). `A12` itself still survives, because the logger blanks a field of that name. `A25` survives: an offered photo in re-send mode
+  needs the marking of AC8 to have failed first. `J5` (the job without its UPDATE grant) survives in the jobs suite and is caught by the domain suite, which runs the same statements as `twt_service` (D15).
 
 ### Completion Notes List
 
@@ -689,5 +698,131 @@ one migration. No new package, queue or permission.
   digits are read from the right end of a reference id. No test run, no code.
 - v1.7, 2026-12-31: the DigiLocker line is shortened, not corrected; go-live of the photos also waits for row 3-16b (BigDev). No test run, no code.
 - v1.8, 2026-12-31: row 3-16b dropped (BigDev); nothing here waits for it. No test run, no code.
+- **BUILT, 2026-12-31 (bmad-dev-story). Off by default; nothing is live; ⛔ landed.** AC1 to AC16 are built as written, without the "who sees them" sentence: the Panel has not been asked yet.
+- **Found by testing, and mended:** (1) when the photo store failed, its own error, which can name the file's path, reached the log through the general error handler: in the worker's upload, in the
+  person's link and, since 3.16, in a member's own upload and the staff link. All four now say only that the store failed. (2) With two different numbers both boxes emptied, and the keyboard hid the line
+  that says why; it now stands above the boxes. (3) In large text the preview of a Retake had no room for the picture and its last button; it scrolls there. A person's ordinary capture is unchanged.
+- **Full regression, on `feb0235dc` from clean clones (server):** `ci:local` 42 of 42 jobs; live database in five parts, each its own container: domain 11,842, API 5,382, jobs 2,908, and channels, public,
+  validity, niyamavali, events and queue all passed, with the accessibility scan. 3 skipped, as their files say. Mobile 4,576.
+- **Read by someone other than the author, three times** (a separate reader, reading only): seven findings on the build, four on the fixes, one on theirs. Mended: an answer that arrived under "This wasn't me"
+  opened the camera behind it; a hung status read left "Saving…" for ever; an upload the person had gone back from interrupted a later Retake; the phone's Back was swallowed. Not mended, for
+  BigDev: `13.9a-D3` and `13.9a-D4` in `deferred-work.md`. Checklist families 14 to 17: the same rule holds for the code review's own fixes; `done` only after landing.
+- **Beyond the task list, small:** `identity-checks/handlers.ts` (the staff link's error, as above), and every read of the photo status now ends after 15 seconds a try, for self-signup too.
+- **Emulator pass** (Pixel_9, Hindi and English, text size 1.0 and 2.0; made-up people and cards): the hidden number box shows no digit at any time; numbers that differ; the PAN taken, sent and replaced;
+  a black Aadhaar refused; screenshots black on the photo screens; the first screen's sentence, the choice, the consent without the sentence; three photos shown, one dropped half-way and fetched again,
+  Retake left by the button and by Back, a real Retake, Use, and the name filled in after it; "This wasn't me" over the photos: gone from the phone and the store at once, no camera behind it. Files on the
+  phone were counted after Android's own cache clearing was held off, because it had emptied the folder by itself. **⛔ Shown there:** a real Aadhaar through the check (the camera is black), a slow download
+  (proven by test only), and TalkBack (not run, `-568`). The fixes after the third reading were tested, ⛔ walked on the emulator again.
+- **For go-live, ⛔ this build:** roster Row 78 (h), a real card on a real phone; question 6 of the Panel note, not sent.
 
 ### File List
+
+All paths from the repository root; compared with `main` `1b1458174`.
+
+- `.decision-log.md`
+- `_bmad-output/implementation-artifacts/13-9a-field-worker-draft-id-photos.md` (NEW)
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-30-a-fresh-face-photo-of-every-member.md` (NEW)
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/config.ts`
+- `apps/api/src/modules/field-worker-self/index.ts`
+- `apps/api/src/modules/field-worker-self/registration-photos.ts` (NEW)
+- `apps/api/src/modules/field-worker-self/registration-support.ts` (NEW)
+- `apps/api/src/modules/field-worker-self/registrations.ts`
+- `apps/api/src/modules/identity-checks/handlers.ts`
+- `apps/api/src/modules/kyc-documents/handlers.ts`
+- `apps/api/src/modules/kyc-documents/index.ts`
+- `apps/api/src/modules/kyc-documents/photo-upload.ts` (NEW)
+- `apps/api/src/modules/kyc-documents/routes.ts`
+- `apps/api/src/modules/kyc/kyc.handlers.ts`
+- `apps/api/src/modules/kyc/providers/digilocker/mapper.ts`
+- `apps/api/src/modules/registration-draft/handlers.ts`
+- `apps/api/src/modules/registration-draft/photo-objects.ts` (NEW)
+- `apps/api/tests/fixtures/kyc/sign-eaadhaar.ts`
+- `apps/api/tests/integration/identity-checks/identity-documents-review.spec.ts`
+- `apps/api/tests/integration/kyc/kyc-documents-resend.spec.ts`
+- `apps/api/tests/integration/kyc/kyc-documents.spec.ts`
+- `apps/api/tests/integration/registration-draft/_harness.ts`
+- `apps/api/tests/integration/registration-draft/person.spec.ts`
+- `apps/api/tests/integration/registration-draft/photos-person.spec.ts` (NEW)
+- `apps/api/tests/integration/registration-draft/photos-worker.spec.ts` (NEW)
+- `apps/api/tests/integration/registration-draft/worker.spec.ts`
+- `apps/api/tests/unit/identity-documents-fence.test.ts`
+- `apps/api/tests/unit/kyc-provider.test.ts`
+- `apps/api/tests/unit/registration-draft-config.test.ts`
+- `apps/jobs/src/boot.ts`
+- `apps/jobs/src/scheduler/registration-draft-purge.ts`
+- `apps/jobs/tests/registration-draft-live.test.ts`
+- `apps/mobile/app/(field-worker)/field-worker/registrations/draft.tsx`
+- `apps/mobile/app/(field-worker)/field-worker/registrations/index.tsx`
+- `apps/mobile/app/(field-worker)/field-worker/registrations/photo.tsx` (NEW)
+- `apps/mobile/app/(field-worker)/field-worker/registrations/start.tsx`
+- `apps/mobile/app/(signup)/kyc.tsx`
+- `apps/mobile/app/(signup)/started-for-you.tsx`
+- `apps/mobile/components/field-worker/useWorkerRegistrations.ts`
+- `apps/mobile/components/identity-documents/CaptureStep.tsx`
+- `apps/mobile/components/identity-documents/ConsentStep.tsx`
+- `apps/mobile/components/identity-documents/FieldWorkerPhotos.tsx` (NEW)
+- `apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx`
+- `apps/mobile/components/identity-documents/aadhaar-gate-ports.ts`
+- `apps/mobile/components/identity-documents/capture-files.ts`
+- `apps/mobile/components/registration-draft/useRegistrationDraft.ts`
+- `apps/mobile/components/registration-draft/words.ts`
+- `apps/mobile/lib/field-worker-api.ts`
+- `apps/mobile/lib/worker-registration.ts`
+- `apps/mobile/lib/worker-session-context.tsx`
+- `apps/mobile/tests/unit/field-worker-api.test.ts`
+- `apps/mobile/tests/unit/field-worker-photo-render.test.ts` (NEW)
+- `apps/mobile/tests/unit/field-worker-photos-render.test.ts` (NEW)
+- `apps/mobile/tests/unit/field-worker-registrations-render.test.ts`
+- `apps/mobile/tests/unit/identity-documents-capture-files.test.ts`
+- `apps/mobile/tests/unit/identity-documents-consent-pin.test.ts`
+- `apps/mobile/tests/unit/identity-documents-entry-points.test.ts`
+- `apps/mobile/tests/unit/identity-documents-flow-render.test.ts`
+- `apps/mobile/tests/unit/identity-documents-import-fence.test.ts`
+- `apps/mobile/tests/unit/kyc-manual-render.test.ts`
+- `apps/mobile/tests/unit/registration-draft-render.test.ts`
+- `apps/mobile/tests/unit/worker-session-context.test.ts`
+- `docs/adr/ADR-0034-object-storage-tier-policy.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/personal-data-breach-response.md`
+- `friction-budget.md`
+- `microcopy.yaml`
+- `openapi/v1.yaml`
+- `packages/api-client/src/index.ts`
+- `packages/api-client/tests/kyc-documents-client.test.ts`
+- `packages/api-client/tests/registration-draft-client.test.ts`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `packages/contracts/src/kyc/identity-documents.ts`
+- `packages/contracts/src/registration-drafts/index.ts`
+- `packages/contracts/tests/kyc-identity-documents.test.ts`
+- `packages/contracts/tests/registration-drafts.test.ts`
+- `packages/domain/migrations/0276_registration-draft-photos.sql` (NEW)
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/ids/index.ts`
+- `packages/domain/src/kyc/identity-documents.ts`
+- `packages/domain/src/policies/registration-drafts-rls.ts`
+- `packages/domain/src/registration-draft/commands.ts`
+- `packages/domain/src/registration-draft/index.ts`
+- `packages/domain/src/registration-draft/photos.ts` (NEW)
+- `packages/domain/src/registration-draft/read.ts`
+- `packages/domain/src/registration-draft/remove.ts`
+- `packages/domain/src/schema/registration_drafts.ts`
+- `packages/domain/tests/integration/registration-draft/_fixtures.ts`
+- `packages/domain/tests/integration/registration-draft/commands.spec.ts`
+- `packages/domain/tests/integration/registration-draft/concurrency.spec.ts`
+- `packages/domain/tests/integration/registration-draft/jobs.spec.ts`
+- `packages/domain/tests/integration/registration-draft/photos.spec.ts` (NEW)
+- `packages/domain/tests/integration/rls/registration-drafts-policy-regression.spec.ts`
+- `packages/domain/tests/registration-draft/fences.test.ts`
+- `packages/i18n/locales/en/common.json`
+- `packages/i18n/locales/en/field_worker_app.json`
+- `packages/i18n/locales/hi/common.json`
+- `packages/i18n/locales/hi/field_worker_app.json`
+
+## Change Log
+
+- 2026-12-31: built (bmad-dev-story): the draft's photo table and its hourly deletion, the worker's camera, the person's consent, viewing and use, the number typed twice, the shorter line before DigiLocker and
+  the right four Aadhaar digits. Status in-progress -> review.

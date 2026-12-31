@@ -17,7 +17,7 @@
 
 import { useT } from '@twt/i18n/react'
 import { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, ScrollView, View as RNView } from 'react-native'
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, View as RNView } from 'react-native'
 import { Text, View, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
@@ -86,6 +86,17 @@ export function NomineeConsole(): React.ReactElement {
   // The page starts below the bar: without its own offset the keyboard covers the password field by the bar's height (`(claim)/shepherd.tsx`).
   const pageRef = useRef<RNView>(null)
   const [top, setTop] = useState(0)
+  // ⚠ Android tells a HIDDEN keyboard's place short of the screen's bottom: with the offset above, a band then stayed under the page (seen on the emulator).
+  // So the room is made only while the keyboard is up. iOS takes it away itself.
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
+    return () => {
+      shown.remove()
+      hidden.remove()
+    }
+  }, [])
   // The phone scrolls the focused field into sight when the keyboard comes, but only the field: its button stayed under the keyboard (seen on the emulator).
   const scrollRef = useRef<ScrollView>(null)
   const contentRef = useRef<RNView>(null)
@@ -138,7 +149,7 @@ export function NomineeConsole(): React.ReactElement {
   return (
     <RNView ref={pageRef} style={{ flex: 1 }} onLayout={() => pageRef.current?.measure((_x, _y, _w, _h, _pageX, pageY) => setTop(pageY))}>
       {/* Story 7.19 — a locked statement's password is typed here: without this the keyboard covers its field. */}
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'ios' || typing} keyboardVerticalOffset={top} style={{ flex: 1 }}>
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={{ flexGrow: 1 }}

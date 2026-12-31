@@ -4,8 +4,7 @@
 //
 // "Donors never see false-yellow forever because a human silently picked up the work" (UX spec L121).
 // When a bereaved nominee disengages from daily reconciliation for ≥ N days, the case is flagged for
-// District-Admin takeover (into the Story 9.8 reconciliation review queue) and the console renders the
-// grey "staff is helping" state. This module owns ONLY the derivation — a total, pure function of its
+// District-Admin takeover (into the Story 9.8 reconciliation review queue). This module owns ONLY the derivation — a total, pure function of its
 // inputs — never the writer, the queue render, or the admin console.
 //
 // ── PURE + replay-deterministic (AC3, the load-bearing property) ────────────────────────────────────────
@@ -23,10 +22,9 @@
 // adds the reset-on-upload writer that pushes `lastEngagedAt` forward, and this derivation consumes it
 // with ZERO change (the `?? poolOpenAt` fall-through simply stops firing once a real timestamp exists).
 //
-// ── grey state is NEUTRAL "on record", never blame (AC3) ────────────────────────────────────────────────
-// A `takeoverEligible` verdict drives a strictly-neutral grey console state ("staff is helping with
-// today's uploads"), never "you failed / you're behind" — the grey-neutrality convention from
-// [[project_yogdaan_status_derivation_convention]] (grey = neutral, never missed/failed).
+// ── the family is shown nothing of it (Story 7.25, `2026-12-31-761`, DL6) ───────────────────────────────
+// Story 9.1 drew a grey "staff is helping" box on the family's page from `takeoverEligible`. It is gone:
+// without the family's file staff can do nothing, so it was not so. The verdict is still computed and sent.
 //
 // ── the flag is a RESERVED SEAM for Story 9.8 (no live consumer today) ──────────────────────────────────
 // `takeoverEligible` IS the derivation the 9.8 reconciliation review queue consumes (run over the live

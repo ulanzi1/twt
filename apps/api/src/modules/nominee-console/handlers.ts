@@ -16,15 +16,15 @@
 //
 // ── Fail-soft (AC1) — every degrade is `{ isNominee:false }`, never a 500 ───────────────────────────────
 // Not a nominee, no active pool, an active pool with no pool-open event (integrity anomaly), or ANY thrown
-// error in the pipeline → `{ isNominee:false }` (the console self-suppresses to null). The only
+// error in the pipeline → `{ isNominee:false }` (Home then has no button, and the page says so in words: Story 7.25). The only
 // propagating error is the 401 (no member session) — resolved BEFORE the tx opens. The 8.2/8.3 posture.
 //
 // ── The staff-takeover verdict is server-computed (AC3) ─────────────────────────────────────────────────
 // The PURE `nomineeConsole.computeStaffTakeover` derivation runs HERE over `poolOpenAt` (resolved off the
 // `pool.opened_for_contributions` event) with `lastEngagedAt=null` while the Story 9.3 engagement writer
 // is unbuilt (the clock correctly runs from pool-open). The threshold is `deps.config`-driven (default 7 —
-// not a magic literal). The client renders the grey "staff is helping" state on `eligible`; it resolves
-// nothing itself.
+// not a magic literal). The answer carries `eligible`; the family's page draws nothing from it (Story 7.25,
+// `2026-12-31-761`, DL6).
 
 import { ids, nomineeConsole, pool as poolDomain, reconciliation } from '@twt/domain';
 import type { NomineeConsoleQuery, NomineeConsoleResponse, ValidatedNomineeConsole } from '@twt/contracts';
@@ -82,7 +82,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
     /**
      * GET /api/v1/member/nominee-console — the Nominee Console's server-authoritative read. Returns the
      * fully-resolved console model ONLY for a validated nominee with an ACTIVE pool (`live`, or `closed` and still being checked);
-     * `{ isNominee:false }` (self-suppression) for every other case, incl. any error (fail-soft).
+     * `{ isNominee:false }` for every other case, incl. any error (fail-soft).
      */
     async nomineeConsole(request: FastifyRequest, reply: FastifyReply): Promise<NomineeConsoleResponse> {
       void reply.header('cache-control', 'no-store'); // it may hold the family's account numbers
@@ -116,7 +116,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
         }
 
         // (2) The pool-open instant (the day-N clock origin) — off the `pool.opened_for_contributions`
-        //     event. An active pool with no open event is an integrity anomaly → fail-soft self-suppress
+        //     event. An active pool with no open event is an integrity anomaly → fail-soft, answered as "no"
         //     (never fabricate a clock origin, [[feedback_record_unattested_no_backfill]]).
         const poolOpenAt = await nomineeConsole.resolvePoolOpenAt(scopeTx.tx, {
           pariwarId,
@@ -188,7 +188,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
           lastUpdatedIso: now.toISOString(),
         };
       } catch (err) {
-        // Fail-soft (AC1): the console self-suppresses on ANY error rather than showing an error wall.
+        // Fail-soft (AC1): ANY error is answered as "no", never as an error; the family's page says so in words (Story 7.25).
         request.log.error({ err, memberId: memberIdStr }, 'nominee-console: fail-soft to non-nominee');
         ok = true; // the scope tx did no writes — a clean close is correct
         return NON_NOMINEE;

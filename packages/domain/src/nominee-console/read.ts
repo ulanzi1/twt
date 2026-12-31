@@ -54,8 +54,8 @@ export interface ActiveNomineePool {
 }
 
 /**
- * Resolve the acting member's ACTIVE-pool nominee context, or `null` (AC1 — the console self-suppresses on
- * null). "Validated nominee with an active pool" = a pool that still accepts statements (Story 7.12: `live`, or `closed` and
+ * Resolve the acting member's ACTIVE-pool nominee context, or `null` (AC1 — the console's answer is then "no").
+ * "Validated nominee with an active pool" = a pool that still accepts statements (Story 7.12: `live`, or `closed` and
  * not yet `settled`) whose originating claim's `deceased_member_id` is the acting member (the Ravi-mode
  * session-as-deceased identity, decision #3).
  *

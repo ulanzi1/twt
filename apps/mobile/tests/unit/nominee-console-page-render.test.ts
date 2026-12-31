@@ -11,7 +11,7 @@ import { getCatalog } from '@twt/i18n'
 import { LocaleProvider } from '@twt/i18n/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mock = vi.hoisted(() => ({ read: vi.fn(), upload: vi.fn(), pick: vi.fn(), announce: vi.fn(), stored: new Map<string, string>() }))
+const mock = vi.hoisted(() => ({ read: vi.fn(), upload: vi.fn(), pick: vi.fn(), announce: vi.fn(), stored: new Map<string, string>(), keyboard: new Map<string, () => void>(), os: 'android' }))
 vi.mock('expo-file-system', () => ({
   Paths: { cache: 'file:///cache' },
   File: class {
@@ -30,7 +30,11 @@ vi.mock('expo-document-picker', () => ({ getDocumentAsync: mock.pick }))
 vi.mock('expo-linking', () => ({ openURL: vi.fn() }))
 vi.mock('react-native', () => {
   const box = ({ children }: { children?: ReactNode }) => createElement('div', null, children)
-  return { StyleSheet: { hairlineWidth: 1 }, KeyboardAvoidingView: box, ScrollView: box, View: box }
+  const KeyboardAvoidingView = ({ children, enabled }: { children?: ReactNode; enabled?: boolean }) => createElement('div', { 'data-testid': 'room-for-keyboard', 'data-enabled': String(enabled) }, children)
+  return {
+    StyleSheet: { hairlineWidth: 1 }, KeyboardAvoidingView, ScrollView: box, View: box, Platform: { get OS() { return mock.os } },
+    Keyboard: { addListener: (event: string, run: () => void) => (mock.keyboard.set(event, run), { remove: () => void mock.keyboard.delete(event) }) },
+  }
 })
 vi.mock('tamagui', async () => {
   const { createElement, forwardRef, useImperativeHandle } = await import('react')
@@ -83,6 +87,7 @@ beforeEach(() => {
   mock.read.mockReset()
   mock.upload.mockReset()
   mock.stored.clear()
+  mock.os = 'android'
   mock.pick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/s.pdf', name: 's.pdf', mimeType: 'application/pdf' }] })
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1, refetchOnWindowFocus: false } } })
   vi.stubGlobal('FormData', class { append() {} })
@@ -226,6 +231,29 @@ describe('the read has a limit, and “Try again”', () => {
     expect(line()).toContain(words()['page.nothing_here'])
     await act(async () => answer(NO))
     expect(said()).toEqual([])
+  })
+})
+
+describe('room for the keyboard (code review 2026-12-31)', () => {
+  it('⛔ is made only while the keyboard is up: Android puts a hidden one short of the bottom, and a band stayed under the page', async () => {
+    mock.read.mockResolvedValue(YES)
+    const view = mount()
+    await opened()
+    const room = () => screen.getByTestId('room-for-keyboard').getAttribute('data-enabled')
+    expect(room()).toBe('false')
+    await act(async () => mock.keyboard.get('keyboardDidShow')!())
+    expect(room()).toBe('true')
+    await act(async () => mock.keyboard.get('keyboardDidHide')!())
+    expect(room()).toBe('false')
+    view.unmount()
+    expect(mock.keyboard.size).toBe(0)
+  })
+  it('on iOS, which takes the room away itself, it is made from the start', async () => {
+    mock.os = 'ios'
+    mock.read.mockResolvedValue(YES)
+    mount()
+    await opened()
+    expect(screen.getByTestId('room-for-keyboard').getAttribute('data-enabled')).toBe('true')
   })
 })
 

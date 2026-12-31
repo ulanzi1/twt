@@ -288,6 +288,14 @@ export function BankStatementUpload({
     }
   }
 
+  // The note can go while this page stands open: the upload of an earlier visit got its final answer. ⛔ Never a card with nothing to press, ⛔ nor its account left picked.
+  const noteGone = stage === 'save-and-resume' && !draft
+  useEffect(() => {
+    if (!noteGone) return
+    setPicked(null)
+    setStage('default')
+  }, [noteGone])
+
   async function pickAndUpload(): Promise<void> {
     if (pickingNow.current) return
     pickingNow.current = true

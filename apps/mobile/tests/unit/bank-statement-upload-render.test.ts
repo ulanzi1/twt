@@ -816,6 +816,23 @@ describe('what is left on the phone (Story 7.25, AC9)', () => {
   })
 })
 
+describe('the note of an earlier visit goes while this one stands open (code review 2026-12-31)', () => {
+  it('⛔ the card is not left with nothing to press, ⛔ nor with that account picked', async () => {
+    let arrives: (v: unknown) => void = () => undefined
+    mock.upload.mockReturnValueOnce(new Promise((resolve) => (arrives = resolve)))
+    const first = mount('en', { accounts: TWO_BANKS.slice(0, 1) })
+    await chooseFile()
+    first.unmount()
+    const next = mount('en', { accounts: TWO_BANKS })
+    expect(screen.getByText(words()['upload.resume.prompt']!)).toBeInTheDocument()
+    await act(async () => arrives(parsed)) // the first visit's upload is taken: its note goes
+    await act(async () => next.answer({ accounts: TWO_BANKS, answeredAt: '2026-12-31T06:01:00.000Z' }))
+    expect(screen.queryByText(words()['upload.resume.prompt']!)).toBeNull()
+    expect(screen.getByTestId('statement-account-1')).toHaveAttribute('data-selected', 'false')
+    expect(screen.getByText(words()['upload.choose_file']!)).toBeInTheDocument()
+  })
+})
+
 describe('what the page must not take away (Story 7.25, AC3)', () => {
   const held = () => mock.holds.mock.lastCall?.[0] as boolean
   it('nothing at first; then the file window, the way, the password, and the answer until another file is wanted', async () => {

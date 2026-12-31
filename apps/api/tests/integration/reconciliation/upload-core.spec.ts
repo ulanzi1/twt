@@ -599,6 +599,11 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
       expect((await send()).status).toBe(401);
       const other = await send(memberToken(app, randomUUID(), w.pariwarId)); // the same Pariwar: nothing but the drive’s own family separates them
       expect([other.status, codeOf(other)]).toEqual([404, 'reconciliation.no_active_pool']);
+      // ⛔ The drive's own member id under ANOTHER Pariwar's session is refused.
+      const elsewhere = await seedMemorialWorld(app, { poolState: 'live', legalName: null });
+      expect(elsewhere.pariwarId).not.toBe(w.pariwarId);
+      const across = await send(memberToken(app, w.memberId, elsewhere.pariwarId));
+      expect([across.status, codeOf(across)]).toEqual([404, 'reconciliation.no_active_pool']);
       expect(await uploads(w.poolId)).toEqual([]);
       expect(stored.store.size).toBe(before);
     });

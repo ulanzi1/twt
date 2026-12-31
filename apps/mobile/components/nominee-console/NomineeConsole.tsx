@@ -178,7 +178,7 @@ export function NomineeConsole() {
               {available:false} placeholder). Rendered here in the static ScrollView region, OUTSIDE the
               FlashList below, so it never nests inside a virtualized list ([[project_fabric_flatlist_empty_populated_crash]]). */}
           <View px="$5">
-            <BankStatementUpload poolCanonicalIdentifier={view.pool.canonicalIdentifier} banks={view.banks} onBankListOld={() => void refetch()} />
+            <BankStatementUpload poolCanonicalIdentifier={view.pool.canonicalIdentifier} accounts={view.accounts} driveClosed={view.driveClosed} answeredAt={view.lastUpdatedIso} onAskAgain={() => void refetch()} />
           </View>
 
           {/* Story 9.6 <StatusPill> slot — a neutral text placeholder, NOT the unbuilt DS component. */}

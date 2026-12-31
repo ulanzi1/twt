@@ -23,7 +23,7 @@ import { mmkvStorage } from '../../lib/mmkv'
 /**
  * A paused bank-statement upload draft (Story 9.3, UX-DR50). Persists the nominee's place in the upload
  * flow across app restarts so a returning bereaved nominee resumes rather than starting cold. Holds ONLY
- * a non-sensitive descriptor of the picked file (the display name + the picker MIME + the declared bank)
+ * a non-sensitive descriptor of the picked file (the display name + the picker MIME + which account)
  * and the flow stage — NEVER the file bytes, and NEVER a locked file's password. `stage` mirrors the
  * pure `BankStatementUploadStage` (upload-view.ts) at the point the flow was paused.
  */
@@ -32,8 +32,8 @@ export interface NomineeConsoleUploadDraft {
   readonly pickedFileName: string | null
   /** The picker-reported MIME (so resume re-offers the right retry hint), or null. */
   readonly pickedFileType: string | null
-  /** The bank chosen for this upload, by its name on the claim; null when none was asked for or chosen. */
-  readonly bankName: string | null
+  /** Which of the family's accounts was chosen, by its rank; null when none was asked for or chosen. ⛔ Never its number (Story 7.18). */
+  readonly accountRank: 1 | 2 | null
   /** The flow stage at pause-time (a `BankStatementUploadStage` value). */
   readonly stage: string
   /** ISO-8601 of when the draft was saved (staleness/"paused a while ago" affordance). */
@@ -70,7 +70,7 @@ function parseUploadDraft(raw: unknown): NomineeConsoleUploadDraft | null | 'cor
   return {
     pickedFileName: typeof d.pickedFileName === 'string' ? d.pickedFileName : null,
     pickedFileType: typeof d.pickedFileType === 'string' ? d.pickedFileType : null,
-    bankName: typeof d.bankName === 'string' ? d.bankName : null,
+    accountRank: d.accountRank === 1 || d.accountRank === 2 ? d.accountRank : null,
     stage: d.stage,
     savedIso: d.savedIso,
   }

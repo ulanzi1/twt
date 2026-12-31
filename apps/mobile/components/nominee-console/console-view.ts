@@ -8,7 +8,7 @@
 // Server-authoritative (the 8.2/8.3 posture): the client resolves NOTHING about nominee-hood or takeover
 // eligibility — it only maps the already-decided `NomineeConsoleResponse` to a view descriptor.
 
-import type { NomineeConsoleResponse } from '@twt/contracts'
+import type { NomineeConsoleAccount, NomineeConsoleResponse } from '@twt/contracts'
 
 /**
  * The view the console renders, derived PURELY from the server response.
@@ -28,8 +28,10 @@ export type NomineeConsoleView =
       readonly daysSinceEngagement: number
       readonly poolOpenAtIso: string
       readonly lastUpdatedIso: string
-      /** The different banks of the claim's accounts: with two or more, the upload asks which one (Story 7.19). */
-      readonly banks: readonly string[]
+      /** The family's accounts: with two, the upload asks which one (Story 7.18). */
+      readonly accounts: readonly NomineeConsoleAccount[]
+      /** The days to pay are over: what is said after a file is sent then differs (F4, F5). */
+      readonly driveClosed: boolean
     }
 
 /**
@@ -50,8 +52,9 @@ export function resolveNomineeConsoleView(
     daysSinceEngagement: data.takeover.daysSinceEngagement,
     poolOpenAtIso: data.poolOpenAtIso,
     lastUpdatedIso: data.lastUpdatedIso,
-    // An answer that an older app left on the phone has none. Then nobody is asked, and if the server must know it says so (`resolveUploadRefusal`).
-    banks: data.banks ?? [],
+    // An answer that an older app left on the phone has none. Then nobody is asked, and if the server must know it says so (`isAccountListOld`).
+    accounts: data.accounts ?? [],
+    driveClosed: data.driveClosed ?? false,
   }
 }
 

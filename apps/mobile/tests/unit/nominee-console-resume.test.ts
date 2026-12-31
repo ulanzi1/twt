@@ -93,7 +93,7 @@ describe('nominee-console upload draft (Story 9.3, UX-DR50)', () => {
   const DRAFT = {
     pickedFileName: 'july-statement.csv',
     pickedFileType: 'text/csv',
-    bankName: 'Uttar Bihar Gramin Bank',
+    accountRank: 2,
     stage: 'upload-in-progress',
     savedIso: '2026-07-11T09:00:00.000Z',
   } as const

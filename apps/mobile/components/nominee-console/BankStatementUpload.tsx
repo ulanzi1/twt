@@ -1,9 +1,9 @@
 // <BankStatementUpload> — Sunita's daily reconciliation upload surface (Story 9.3, Task 6; AC1/AC2/AC5).
 //
 // Fills the Story 9.1 `{available:false}` upload-queue slot in <NomineeConsole> with the REAL transport:
-// pick a file → POST to /member/reconciliation/statements → render the ~5s parse-success summary OR the dignified "Hum aapke liye padh
-// lenge" human fallback (a real file that needs a person). Story 7.19: any bank; the bank is asked only when the claim has accounts at two;
-// a photo or a scan is told what to send; a locked file is asked for its password, in the Panel's words (`2026-12-27-683`). The render DECISIONS are the pure `upload-view.ts`
+// pick the account, then a file → POST to /member/reconciliation/statements → render the ~5s parse-success summary OR the dignified "Hum aapke liye padh
+// lenge" human fallback (a real file that needs a person). Story 7.19: any bank; Story 7.18: which of the family's two accounts,
+// and what is still asked of it; a photo or a scan is told what to send; a locked file is asked for its password, in the Panel's words (`2026-12-27-683`). The render DECISIONS are the pure `upload-view.ts`
 // resolver (node-tested); this component is a thin projection + the UX-DR50 save-and-resume draft.
 //
 // ── Grief-paced + a11y + i18n (AC5) ─────────────────────────────────────────────────────────────────
@@ -17,7 +17,7 @@
 // ⛔ The password lives in this component's memory only, until the file opens: never in the draft, an address or a log. The picked file's bytes
 // wait in memory too (`lib/held-file.ts`), and are sent again with it.
 
-import { BANK_STATEMENT_MAX_BYTES, BANK_STATEMENT_PASSWORD_FIELD, BANK_STATEMENT_PASSWORD_MAX_CHARS } from '@twt/contracts'
+import { BANK_STATEMENT_MAX_BYTES, BANK_STATEMENT_PASSWORD_FIELD, BANK_STATEMENT_PASSWORD_MAX_CHARS, type NomineeConsoleAccount } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
 import * as DocumentPicker from 'expo-document-picker'
 import { useEffect, useRef, useState } from 'react'
@@ -35,8 +35,11 @@ import {
 } from './console-resume'
 import {
   STATEMENT_PICKER_TYPES,
-  bankToSend,
-  isBankListOld,
+  accountLabel,
+  accountPromptKey,
+  accountToSend,
+  askLines,
+  isAccountListOld,
   resolveUploadOutcomeView,
   resolveUploadRefusal,
   summaryCounts,
@@ -70,23 +73,41 @@ interface PickedFile {
 
 export function BankStatementUpload({
   poolCanonicalIdentifier,
-  banks,
-  onBankListOld,
+  accounts,
+  driveClosed,
+  answeredAt,
+  onAskAgain,
 }: {
   poolCanonicalIdentifier: string
-  /** The different banks of the claim's accounts. */
-  banks: readonly string[]
-  /** The server knows other banks than `banks`: ask the console again. */
-  onBankListOld: () => void
+  /** The family's accounts, and whether a statement of each is asked for. ⛔ A number goes on the screen and nowhere else. */
+  accounts: readonly NomineeConsoleAccount[]
+  /** The days to pay are over. */
+  driveClosed: boolean
+  /** When the server gave the answer that `accounts` is from. */
+  answeredAt: string
+  /** Ask the console again, and drop an answer that is on its way: it may be from before the file. */
+  onAskAgain: () => void
 }): React.ReactElement {
   const t = useT()
+  const own = (key: string, params?: Record<string, string>): string => t(key, params, NS)
+  const labelOf = (a: NomineeConsoleAccount): string => accountLabel(a, own, (rank) => t('bank.account_label', { rank }, { namespace: 'member-drive-detail' }))
   const rawDraft = loadNomineeConsoleUploadDraft(poolCanonicalIdentifier)
   // A 'corrupt' draft means something WAS paused but couldn't be restored — the resume-failed helpline
   // state, never silently treated as if she'd never started (P11).
   const draft = rawDraft === 'corrupt' ? null : rawDraft
 
-  const [bank, setBank] = useState<string | null>(draft?.bankName ?? null)
-  const { ask: asksBank, bankName } = bankToSend(banks, bank)
+  const [picked, setPicked] = useState<1 | 2 | null>(draft?.accountRank ?? null)
+  const { ask: asksAccount, account } = accountToSend(accounts, picked)
+  /** The account the file on its way, or just answered, went to: its label stays above the answer, though nothing is picked any more (Trap 11). */
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  /**
+   * What is asked of the family is hidden from the moment a file is sent until the console has answered AFTER it: ⛔ a request that the file just sent may meet.
+   * `true`: a file is on its way; a string: the answer on screen then, and any other one is newer.
+   */
+  const [askStale, setAskStale] = useState<true | string | null>(null)
+  const latestAnswer = useRef(answeredAt) // an upload that is on its way sees the props of when it began
+  latestAnswer.current = answeredAt
+  const asks = askStale === true || askStale === answeredAt ? [] : askLines(accounts, labelOf, own)
   const [stage, setStage] = useState<BankStatementUploadStage>(
     rawDraft === 'corrupt' ? 'resume-failed' : draft ? 'save-and-resume' : 'default',
   )
@@ -98,17 +119,18 @@ export function BankStatementUpload({
   const [passwordShown, setPasswordShown] = useState(false)
   const passwordRef = useRef<TextInput>(null)
   const heldBytes = useRef<Uint8Array | null>(null) // the phone may delete its copy at any time after the choice
-  // The server knew other banks than we did: once the question can be asked, it is the answer, ⛔ "try again later".
-  const [bankRefused, setBankRefused] = useState(false)
-  const askingAgain = bankRefused && asksBank
-  const bankMissing = asksBank && bankName === undefined
+  // The server knew other accounts than we did: once the question can be asked, it is the answer, ⛔ "try again later".
+  const [accountRefused, setAccountRefused] = useState(false)
+  const askingAgain = accountRefused && asksAccount
+  const accountMissing = asksAccount && account === undefined
+  const promptKey = accountPromptKey(accounts)
 
   // Said aloud when the screen changes under a screen reader, and the field is ready to type in. ⛔ With that we KEEP the password: focus goes
   // past those words to the field, and a person who types has agreed to them (`2026-12-27-683`).
   useEffect(() => {
     if (stage === 'refused') announce(t('upload.refused.title', undefined, NS))
     if (stage === 'password') {
-      // ⛔ After a bank refusal the question is what is said (below), ⛔ "try again later"; only when there is no question to ask is the rest said.
+      // ⛔ After a refused account the question is what is said (below), ⛔ "try again later"; only when there is no question to ask is the rest said.
       if (!askingAgain) announce(notice ?? ['title', 'kept', 'never'].map((key) => t(`upload.password.${key}`, undefined, NS)).join(' '))
       passwordRef.current?.focus()
     }
@@ -116,7 +138,7 @@ export function BankStatementUpload({
   }, [stage])
 
   useEffect(() => {
-    if (askingAgain) announce(t('upload.bank_prompt', undefined, NS))
+    if (askingAgain) announce(t(promptKey, undefined, NS))
   }, [askingAgain])
 
   /** Auto-save the paused draft (UX-DR50) — a restart resumes here rather than cold. */
@@ -124,10 +146,16 @@ export function BankStatementUpload({
     saveNomineeConsoleUploadDraft(poolCanonicalIdentifier, {
       pickedFileName: file?.name ?? null,
       pickedFileType: file?.type ?? null,
-      bankName: bankName ?? null,
+      accountRank: account?.accountRank ?? null, // ⛔ never its number
       stage: nextStage,
       savedIso: new Date().toISOString(),
     })
+  }
+
+  /** The console is asked again: the first answer newer than the one on screen NOW may ask the family for something. */
+  function askConsoleAgain(): void {
+    setAskStale(latestAnswer.current)
+    onAskAgain()
   }
 
   function forgetLockedFile(): void {
@@ -139,7 +167,9 @@ export function BankStatementUpload({
 
   async function upload(file: PickedFile, typed?: string): Promise<void> {
     setNotice(null)
-    setBankRefused(false)
+    setAccountRefused(false)
+    setSentTo(account === undefined ? null : labelOf(account))
+    setAskStale(true)
     setStage('upload-in-progress')
     persistDraft('upload-in-progress', file)
     // ⭐ Before the first request, ⛔ after its answer: the phone may delete its copy while that one is on its way.
@@ -151,6 +181,7 @@ export function BankStatementUpload({
       setNotice(t('upload.error.generic', undefined, NS))
       announce(t('upload.error.generic', undefined, NS))
       setStage('default')
+      setAskStale(null) // nothing was sent
       return
     }
     try {
@@ -160,14 +191,16 @@ export function BankStatementUpload({
       // RN multipart: append the { uri, name, type } descriptor (cast — RN's FormData accepts it).
       form.append('file', { ...file, uri: sent.uri } as unknown as Blob)
       setStage('parse-processing')
-      const res = await memberAuth.memberUploadBankStatement(form, bankName)
+      const res = await memberAuth.memberUploadBankStatement(form, account?.accountRank)
       const view = resolveUploadOutcomeView(res)
       forgetLockedFile()
       setOutcome(view)
       setStage(view.kind) // 'parse-success' | 'parse-failure'
+      setPicked(null) // ⛔ left picked, the second account's file would go under the first (Trap 11)
       // A resolved upload (parsed OR routed to the human fallback) ends the paused draft — the nominee is
       // never stranded, and there is nothing to resume.
       clearNomineeConsoleUploadDraft(poolCanonicalIdentifier)
+      askConsoleAgain()
     } catch (err) {
       persistDraft('default', file) // the draft stays, so a return resumes
       const refusal = resolveUploadRefusal(err)
@@ -175,6 +208,7 @@ export function BankStatementUpload({
         forgetLockedFile()
         clearNomineeConsoleUploadDraft(poolCanonicalIdentifier) // that file is no use: nothing to come back to
         setStage('refused')
+        setAskStale(null) // nothing was kept of it
         return
       }
       if (refusal === 'password-needed' || refusal === 'password-wrong') {
@@ -184,11 +218,11 @@ export function BankStatementUpload({
         setStage('password')
         return
       }
-      if (isBankListOld(err)) {
-        setBankRefused(true)
-        setBank(null) // the server would not take it: it is asked again, even when the list comes back the same
-        onBankListOld() // the question then stands on screen, on this stage too, with the banks as they are now
+      if (isAccountListOld(err)) {
+        setAccountRefused(true)
+        setPicked(null) // the server would not take it: it is asked again, even when the list comes back the same
       }
+      askConsoleAgain() // the question then stands on screen, on this stage too, with the accounts as they are now; and a lost answer may have been a filed one
       if (typed === undefined) heldBytes.current = null // the next file is chosen anew
       // Dignified failure — retry, never a hard crash/countdown. A locked file and what was typed for it stay on screen.
       setNotice(t(uploadErrorNoticeKey(err), undefined, NS))
@@ -200,7 +234,7 @@ export function BankStatementUpload({
 
   async function pickAndUpload(): Promise<void> {
     let res: DocumentPicker.DocumentPickerResult
-    setBankRefused(false) // whatever this says next is new
+    setAccountRefused(false) // whatever this says next is new
     try {
       res = await DocumentPicker.getDocumentAsync({
         type: STATEMENT_PICKER_TYPES,
@@ -220,27 +254,52 @@ export function BankStatementUpload({
 
   const busy = stage === 'upload-in-progress' || stage === 'parse-processing'
 
-  const bankQuestion = asksBank ? (
+  // Each account is a choice of its own, always with its bank's name and its number (AC8).
+  const accountQuestion = asksAccount ? (
     <>
       <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityRole="header">
-        {t('upload.bank_prompt', undefined, NS)}
+        {t(promptKey, undefined, NS)}
       </Text>
       <XStack gap="$2" flexWrap="wrap">
-        {banks.map((name) => (
+        {accounts.map((a) => (
           <WideButton
-            key={name}
-            label={name}
+            key={a.accountRank}
+            label={labelOf(a)}
             size="$3"
             maxW="100%"
-            chromeless={bank !== name}
-            accessibilityLabel={name}
-            accessibilityState={{ selected: bank === name }}
-            onPress={() => setBank(name)}
+            chromeless={picked !== a.accountRank}
+            testID={`statement-account-${a.accountRank}`}
+            accessibilityLabel={labelOf(a)}
+            accessibilityState={{ selected: picked === a.accountRank }}
+            onPress={() => setPicked(a.accountRank)}
           />
         ))}
       </XStack>
     </>
   ) : null
+
+  /** Which account the file goes to, or went to. A label only: no sentence (AC8). On the password screen the question, when it stands there, marks the picked one. */
+  const sentToLabel =
+    sentTo !== null && (busy || (stage === 'password' && !asksAccount) || stage === 'parse-success' || stage === 'parse-failure') ? (
+      <Text fontFamily="$body" fontSize="$3" color="$color" fontWeight="600" testID="statement-sent-to">
+        {sentTo}
+      </Text>
+    ) : null
+
+  /** The question and the file button. ⭐ Below an answer too: from the first day both accounts' files can be sent one after the other (`2026-12-31-746`, F24). */
+  const chooser = (
+    <YStack gap="$2" testID="statement-chooser">
+      {accountQuestion}
+      <WideButton
+        label={t('upload.choose_file', undefined, NS)}
+        size="$4"
+        disabled={accountMissing}
+        accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
+        accessibilityState={{ disabled: accountMissing }}
+        onPress={() => void pickAndUpload()}
+      />
+    </YStack>
+  )
 
   return (
     <YStack
@@ -288,20 +347,23 @@ export function BankStatementUpload({
         </YStack>
       ) : null}
 
-      {/* The bank chooser + file picker (default state). */}
-      {stage === 'default' ? (
-        <YStack gap="$2">
-          {bankQuestion}
-          <WideButton
-            label={t('upload.choose_file', undefined, NS)}
-            size="$4"
-            disabled={bankMissing}
-            accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
-            accessibilityState={{ disabled: bankMissing }}
-            onPress={() => void pickAndUpload()}
-          />
-        </YStack>
-      ) : null}
+      {/* What is asked of the family (F2, F3, F6; RULED `2026-12-31-746`). ⛔ Never why: not that a payment is unconfirmed, nor whose. */}
+      {stage !== 'password' && !busy
+        ? asks.map(({ accountRank, lines }) => (
+            <YStack key={accountRank} gap="$1" testID={`statement-ask-${accountRank}`}>
+              {lines.map((line) => (
+                <Paragraph key={line} fontFamily="$body" fontSize="$3" color="$color">
+                  {line}
+                </Paragraph>
+              ))}
+            </YStack>
+          ))
+        : null}
+
+      {sentToLabel}
+
+      {/* The account chooser + file picker (default state). */}
+      {stage === 'default' ? chooser : null}
 
       {/* A photo, a scan, or no statement at all (`2026-12-27-683` Q1): what to send, how to get it, and that we help. */}
       {stage === 'refused' ? (
@@ -320,11 +382,11 @@ export function BankStatementUpload({
             size="$4"
             testID="statement-refused-again"
             accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
-            // ⭐ Straight to the file window, and the words stay if nothing is chosen. With two banks the question goes first: this file may be the other's.
+            // ⭐ Straight to the file window, and the words stay if nothing is chosen. With two accounts the question goes first: this file may be the other's.
             onPress={() => {
               setNotice(null)
-              if (asksBank) {
-                setBank(null) // ⛔ preselected, the other bank's file would go under this name
+              if (asksAccount) {
+                setPicked(null) // ⛔ preselected, the other account's file would go under this one
                 setStage('default')
               } else void pickAndUpload()
             }}
@@ -348,7 +410,7 @@ export function BankStatementUpload({
           <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.password.never', undefined, NS)}
           </Paragraph>
-          {bankQuestion}
+          {accountQuestion}
           {/* Above the field: the keyboard hides what stands below it. */}
           {notice && !askingAgain ? (
             <Paragraph fontFamily="$body" fontSize="$3" color="$color" fontWeight="600" accessibilityRole="text" testID="statement-password-notice">
@@ -367,7 +429,7 @@ export function BankStatementUpload({
               value={password}
               onChangeText={setPassword}
               returnKeyType="done"
-              onSubmitEditing={() => password !== '' && !bankMissing && void upload(lockedFile, password)} // the keyboard covers the button below
+              onSubmitEditing={() => password !== '' && !accountMissing && void upload(lockedFile, password)} // the keyboard covers the button below
               accessibilityLabel={t('upload.password.ask', undefined, NS)}
               secureTextEntry={!passwordShown}
               maxLength={BANK_STATEMENT_PASSWORD_MAX_CHARS}
@@ -391,9 +453,9 @@ export function BankStatementUpload({
             label={t('upload.password.continue', undefined, NS)}
             size="$4"
             testID="statement-password-send"
-            disabled={password === '' || bankMissing}
+            disabled={password === '' || accountMissing}
             accessibilityLabel={t('upload.password.continue', undefined, NS)}
-            accessibilityState={{ disabled: password === '' || bankMissing }}
+            accessibilityState={{ disabled: password === '' || accountMissing }}
             onPress={() => void upload(lockedFile, password)}
           />
           <WideButton
@@ -405,7 +467,9 @@ export function BankStatementUpload({
             onPress={() => {
               forgetLockedFile()
               setNotice(null)
+              setPicked(null)
               setStage('default')
+              setAskStale(null) // nothing was sent
             }}
           />
         </YStack>
@@ -446,7 +510,7 @@ export function BankStatementUpload({
             {t('upload.success.rows', summaryCounts(outcome.summary), NS)}
           </Paragraph>
           <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
-            {t('upload.success.body', undefined, NS)}
+            {t(driveClosed ? 'upload.success.body_closed' : 'upload.success.body', undefined, NS)}
           </Paragraph>
         </YStack>
       ) : null}
@@ -470,7 +534,7 @@ export function BankStatementUpload({
             {t(outcome.reasonCopyKey, undefined, NS)}
           </Paragraph>
           <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
-            {t('upload.fallback.body', undefined, NS)}
+            {t(driveClosed ? 'upload.fallback.body_closed' : 'upload.fallback.body', undefined, NS)}
           </Paragraph>
           {/* Path (a): retry with a different file (no data lost — the fallback task is already raised). */}
           <Button
@@ -478,6 +542,7 @@ export function BankStatementUpload({
             accessibilityLabel={t('upload.fallback.retry', undefined, NS)}
             onPress={() => {
               setOutcome(null)
+              setPicked(null)
               setStage('default')
             }}
           >
@@ -485,6 +550,9 @@ export function BankStatementUpload({
           </Button>
         </YStack>
       ) : null}
+
+      {/* Below the answer: the next file, of either account, with none picked. */}
+      {stage === 'parse-success' || stage === 'parse-failure' ? chooser : null}
 
       {/* Resume-failed — the helpline fallback (UX-DR50). */}
       {stage === 'resume-failed' ? (

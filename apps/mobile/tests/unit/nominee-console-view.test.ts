@@ -19,7 +19,8 @@ const VALIDATED = (overrides?: Partial<Extract<NomineeConsoleResponse, { isNomin
   takeover: { eligible: false, daysSinceEngagement: 2 },
   poolOpenAtIso: '2026-07-01T00:00:00.000Z',
   lastUpdatedIso: '2026-07-03T09:30:00.000Z',
-  banks: ['State Bank of India'],
+  accounts: [{ accountRank: 1, bankName: 'State Bank of India', accountNumber: '1', branch: null, ask: null }],
+  driveClosed: true,
   ...overrides,
 })
 
@@ -37,8 +38,8 @@ describe('resolveNomineeConsoleView — self-suppress (AC1)', () => {
 })
 
 describe('resolveNomineeConsoleView — console view (AC1/AC3)', () => {
-  it('Story 7.19 — an answer an older app left on the phone names no banks: the console shows, and nobody is asked', () => {
-    expect(resolveNomineeConsoleView(VALIDATED({ banks: undefined }))).toMatchObject({ kind: 'console', banks: [] })
+  it('Stories 7.19, 7.18 — an answer an older app left on the phone names no accounts: the console shows, and nobody is asked', () => {
+    expect(resolveNomineeConsoleView(VALIDATED({ accounts: undefined, driveClosed: undefined }))).toMatchObject({ kind: 'console', accounts: [], driveClosed: false })
   })
 
   it('renders the console for a validated nominee, staffTakeover=false below threshold', () => {

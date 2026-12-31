@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest'
 import { createElement, type ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ApiError } from '@twt/api-client'
-import { BANK_STATEMENT_MAX_BYTES } from '@twt/contracts'
+import { BANK_STATEMENT_MAX_BYTES, type NomineeConsoleAccount } from '@twt/contracts'
 import { getCatalog } from '@twt/i18n'
 import { LocaleProvider } from '@twt/i18n/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -59,7 +59,7 @@ vi.mock('tamagui', async () => {
       return createElement('input', { 'data-testid': props.testID, value: props.value ?? '', onChange: (e: { target: { value: string } }) => props.onChangeText?.(e.target.value) })
     }),
     Button: (props: Props & { onPress?: () => void; disabled?: boolean }) =>
-      createElement('button', { onClick: props.onPress, disabled: props.disabled, 'data-testid': props.testID }, props.children),
+      createElement('button', { onClick: props.onPress, disabled: props.disabled, 'data-testid': props.testID, 'data-selected': String((props['accessibilityState'] as { selected?: boolean } | undefined)?.selected) }, props.children),
   }
 })
 
@@ -68,8 +68,19 @@ import { BankStatementUpload } from '../../components/nominee-console/BankStatem
 const FILE = { uri: 'file:///cache/s.pdf', name: 's.pdf', mimeType: 'application/pdf' }
 const refusal = (code: string) => new ApiError(422, `reconciliation.${code}`, 'x')
 const parsed = { outcome: 'parsed', summary: { rows_parsed: 4, rows_rejected: 0 } }
-const mount = (locale: 'en' | 'hi' = 'en', banks: string[] = ['Uttar Bihar Gramin Bank']) =>
-  render(createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', banks, onBankListOld: mock.askAgain })))
+const [GRAMIN, HDFC] = ['Uttar Bihar Gramin Bank', 'HDFC Bank']
+const account = (accountRank: 1 | 2, bankName: string, over: Partial<NomineeConsoleAccount> = {}): NomineeConsoleAccount => ({ accountRank, bankName, accountNumber: `3091827364550${accountRank}`, branch: null, ask: null, ...over })
+/** At two banks, and at one. */
+const TWO_BANKS = [account(1, GRAMIN), account(2, HDFC)]
+const ONE_BANK = [account(1, GRAMIN), account(2, GRAMIN)]
+const label = (a: NomineeConsoleAccount, locale: 'en' | 'hi' = 'en') => (locale === 'en' ? `${a.bankName}, account ${a.accountNumber}` : `${a.bankName}, खाता संख्या ${a.accountNumber}`)
+interface Given { readonly accounts?: readonly NomineeConsoleAccount[]; readonly driveClosed?: boolean; readonly answeredAt?: string }
+const page = (locale: 'en' | 'hi', { accounts = [account(1, GRAMIN)], driveClosed = false, answeredAt = '2026-12-31T06:00:00.000Z' }: Given) =>
+  createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', accounts, driveClosed, answeredAt, onAskAgain: mock.askAgain }))
+const mount = (locale: 'en' | 'hi' = 'en', given: Given = {}) => {
+  const view = render(page(locale, given))
+  return { ...view, answer: (next: Given) => view.rerender(page(locale, next)) }
+}
 const press = async (el: HTMLElement) => act(async () => void fireEvent.click(el))
 const words = (locale: 'en' | 'hi' = 'en') => getCatalog(locale, 'nominee-console')!
 const chooseFile = (locale: 'en' | 'hi' = 'en') => press(screen.getByText(words(locale)['upload.choose_file']!))
@@ -159,7 +170,7 @@ describe('the password', () => {
     await send('RAME1987')
     expect(saved.length).toBeGreaterThan(0)
     expect(saved.join()).not.toContain('RAME1987')
-    expect(mock.upload.mock.calls.map((c) => c[1])).toEqual([undefined, undefined])
+    expect(mock.upload.mock.calls.map((c) => c[1])).toEqual([1, 1]) // the only account, by its rank
     // The connection was lost: the file and what was typed stay, so nobody types it a second time.
     expect(screen.getByTestId('statement-password-input')).toHaveValue('RAME1987')
     expect(screen.getByText(words()['upload.error.generic']!)).toBeInTheDocument()
@@ -284,79 +295,222 @@ describe('the password', () => {
   })
 })
 
-describe('the bank (DL1)', () => {
-  it('one bank: not asked, none sent', async () => {
+describe('which account (Story 7.18, AC8)', () => {
+  const pickButton = () => screen.getByText(words()['upload.choose_file']!).closest('button')!
+  const isPicked = () => [1, 2].map((rank) => screen.queryByTestId(`statement-account-${rank}`)?.getAttribute('data-selected'))
+
+  it('one account: not asked; its rank is sent, and its label stands above the answer', async () => {
     mock.upload.mockResolvedValue(parsed)
     mount()
-    expect(screen.queryByText(words()['upload.bank_prompt']!)).toBeNull()
+    expect(screen.queryByTestId('statement-account-1')).toBeNull()
     await chooseFile()
-    expect(mock.upload.mock.calls[0]![1]).toBeUndefined()
+    expect(mock.upload.mock.calls[0]![1]).toBe(1)
+    expect(screen.getByTestId('statement-sent-to')).toHaveTextContent(label(account(1, GRAMIN)))
   })
 
-  it('two banks: asked with the existing question, by their own names; the choice is sent and remembered', async () => {
+  it.each([
+    ['at one bank: the ruled question', ONE_BANK, 'upload.account_prompt'],
+    ['at two banks: the bank question stays as it is', TWO_BANKS, 'upload.bank_prompt'],
+  ] as const)('two accounts %s; each choice names its bank AND its whole number', async (_name, accounts, prompt) => {
+    for (const locale of ['en', 'hi'] as const) {
+      mount(locale, { accounts })
+      expect(screen.getByText(words(locale)[prompt]!)).toBeInTheDocument()
+      expect(accounts.map((a) => screen.getByTestId(`statement-account-${a.accountRank}`).textContent)).toEqual(accounts.map((a) => label(a, locale)))
+      cleanup()
+    }
+    mount('en', { accounts })
+    expect(pickButton()).toBeDisabled()
+  })
+
+  it('the choice is sent by its rank and remembered by it; ⛔ its digits are in no draft', async () => {
     mock.upload.mockRejectedValue(new TypeError('Network request failed'))
-    mount('en', ['Uttar Bihar Gramin Bank', 'HDFC Bank'])
-    expect(screen.getByText(words()['upload.bank_prompt']!)).toBeInTheDocument()
-    expect(screen.getByText(words()['upload.choose_file']!).closest('button')).toBeDisabled()
-    await press(screen.getByText('HDFC Bank'))
+    mount('en', { accounts: ONE_BANK })
+    await press(screen.getByTestId('statement-account-2'))
     await chooseFile()
-    expect(mock.upload.mock.calls[0]![1]).toBe('HDFC Bank')
-    expect(mock.stored.get('nominee-console.resume.v1.P-1')).toContain('"bankName":"HDFC Bank"')
-    expect(mock.askAgain).not.toHaveBeenCalled()
+    expect(mock.upload.mock.calls[0]![1]).toBe(2)
+    const draft = mock.stored.get('nominee-console.resume.v1.P-1')!
+    expect(draft).toContain('"accountRank":2')
+    expect(draft).not.toContain('3091827364550')
   })
 
-  it('⛔ the banks change while a locked file waits: the question stands on the password screen, and the file can still be sent', async () => {
-    mock.upload
-      .mockRejectedValueOnce(refusal('password_needed'))
-      .mockRejectedValueOnce(new ApiError(400, 'reconciliation.bank_required', 'x'))
-      .mockResolvedValueOnce(parsed)
-    const { rerender } = mount('en', ['Uttar Bihar Gramin Bank'])
+  it.each([['read', parsed], ['for staff', { outcome: 'fallback', fallback: { reason: 'parse_failed', slaHours: 48 } }]] as const)(
+    '⭐ F24, Trap 11 — after a file is sent (%s) the question stands below the answer with NOTHING picked, and the second file goes under the second account',
+    async (_name, answer) => {
+      mock.upload.mockResolvedValue(answer)
+      mount('en', { accounts: ONE_BANK })
+      await press(screen.getByTestId('statement-account-1'))
+      expect(isPicked()).toEqual(['true', 'false'])
+      await chooseFile()
+      const sentTo = screen.getByTestId('statement-sent-to')
+      expect(sentTo).toHaveTextContent(label(ONE_BANK[0]!))
+      expect(sentTo.compareDocumentPosition(screen.getByTestId('statement-chooser')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(isPicked()).toEqual(['false', 'false'])
+      expect(pickButton()).toBeDisabled()
+      await press(screen.getByTestId('statement-account-2'))
+      await chooseFile()
+      expect(mock.upload.mock.calls.map((c) => c[1])).toEqual([1, 2])
+      expect(screen.getByTestId('statement-sent-to')).toHaveTextContent(label(ONE_BANK[1]!))
+    },
+  )
+
+  it('⛔ "Share a different file instead" keeps no pick either, after an answer and on the password screen', async () => {
+    mock.upload.mockResolvedValueOnce({ outcome: 'fallback', fallback: { reason: 'parse_failed', slaHours: 48 } }).mockRejectedValueOnce(refusal('password_needed'))
+    mount('en', { accounts: ONE_BANK })
+    await press(screen.getByTestId('statement-account-1'))
+    await chooseFile()
+    await press(screen.getByTestId('statement-account-1')) // picked again below the answer, then thought better of
+    await press(screen.getByText(words()['upload.fallback.retry']!))
+    expect(isPicked()).toEqual(['false', 'false'])
+    await press(screen.getByTestId('statement-account-2'))
+    await chooseFile()
+    expect(screen.getByTestId('statement-password')).toHaveTextContent(label(ONE_BANK[1]!))
+    await press(screen.getByTestId('statement-password-other-file'))
+    expect(isPicked()).toEqual(['false', 'false'])
+  })
+
+  it('the label stands there while the file is on its way, and on the password screen', async () => {
+    let answer: (v: unknown) => void = () => undefined
+    mock.upload.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    mount()
+    await chooseFile()
+    expect(screen.getByTestId('statement-sent-to')).toHaveTextContent(label(account(1, GRAMIN)))
+    await act(async () => answer(parsed))
+    cleanup()
+    mock.upload.mockRejectedValue(refusal('password_needed'))
+    mount()
+    await chooseFile()
+    expect(screen.getByTestId('statement-sent-to')).toHaveTextContent(label(account(1, GRAMIN)))
+  })
+
+  it('a number that cannot be had: the branch, and else their place, in the words of the drive’s own page', () => {
+    const lost = ONE_BANK.map((a) => ({ ...a, accountNumber: null }))
+    mount('en', { accounts: [{ ...lost[0]!, branch: 'Gaya' }, lost[1]!] })
+    expect([1, 2].map((r) => screen.getByTestId(`statement-account-${r}`).textContent)).toEqual([`${GRAMIN}, Gaya`, `${GRAMIN}, Account 2`])
+    cleanup()
+    mount('hi', { accounts: lost })
+    expect(screen.getByTestId('statement-account-1')).toHaveTextContent(`${GRAMIN}, खाता 1`)
+  })
+
+  it('⛔ the accounts change while a locked file waits: the question stands on the password screen, and the file can still be sent', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockRejectedValueOnce(new ApiError(400, 'reconciliation.account_required', 'x')).mockResolvedValueOnce(parsed)
+    const { answer } = mount()
     await chooseFile()
     await send('RAME1987')
-    const banks = ['Uttar Bihar Gramin Bank', 'HDFC Bank']
-    rerender(createElement(LocaleProvider, { initialLocale: 'en' }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', banks, onBankListOld: mock.askAgain })))
-    expect(screen.getByTestId('statement-password')).toHaveTextContent(words()['upload.bank_prompt']!)
+    answer({ accounts: ONE_BANK, answeredAt: '2026-12-31T06:01:00.000Z' })
+    expect(screen.getByTestId('statement-password')).toHaveTextContent(words()['upload.account_prompt']!)
     expect(screen.queryByText(words()['upload.error.generic']!)).toBeNull()
-    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.bank_prompt'])
+    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.account_prompt'])
     expect(screen.getByTestId('statement-password-send')).toBeDisabled()
-    await press(screen.getByText('HDFC Bank'))
+    await press(screen.getByTestId('statement-account-2'))
     await press(screen.getByTestId('statement-password-send'))
-    expect(mock.upload.mock.calls[2]![1]).toBe('HDFC Bank')
+    expect(mock.upload.mock.calls[2]![1]).toBe(2)
     expect(screen.getByText(words()['upload.success.title']!)).toBeInTheDocument()
   })
 
-  it('⛔ the server refuses the chosen bank and the list comes back the same: the question is asked again, and nothing says “try later”', async () => {
-    mock.upload.mockRejectedValue(new ApiError(400, 'reconciliation.bank_not_on_claim', 'x'))
-    mount('en', ['Uttar Bihar Gramin Bank', 'HDFC Bank'])
-    await press(screen.getByText('HDFC Bank'))
+  it('⛔ the server refuses the chosen account and the list comes back the same: the question is asked again, and nothing says “try later”', async () => {
+    mock.upload.mockRejectedValue(new ApiError(400, 'reconciliation.account_not_on_claim', 'x'))
+    mount('en', { accounts: ONE_BANK })
+    await press(screen.getByTestId('statement-account-2'))
     await chooseFile()
-    expect(screen.getByText(words()['upload.bank_prompt']!)).toBeInTheDocument()
-    expect(screen.getByText(words()['upload.choose_file']!).closest('button')).toBeDisabled()
+    expect(screen.getByText(words()['upload.account_prompt']!)).toBeInTheDocument()
+    expect(pickButton()).toBeDisabled()
     expect(screen.queryByText(words()['upload.error.generic']!)).toBeNull()
-    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.bank_prompt'])
-    await press(screen.getByText('Uttar Bihar Gramin Bank'))
+    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.account_prompt'])
+    await press(screen.getByTestId('statement-account-1'))
     expect(screen.queryByText(words()['upload.error.generic']!)).toBeNull() // ⛔ nor once it is answered
   })
 
-  it('two banks, after a refused file: the question stands again before the next one is chosen', async () => {
+  it('after a refused file: the question stands again before the next one is chosen, with nothing picked', async () => {
     mock.upload.mockRejectedValue(refusal('not_a_statement_file'))
-    mount('en', ['Uttar Bihar Gramin Bank', 'HDFC Bank'])
-    await press(screen.getByText('HDFC Bank'))
+    mount('en', { accounts: ONE_BANK })
+    await press(screen.getByTestId('statement-account-2'))
     await chooseFile()
     await press(screen.getByTestId('statement-refused-again'))
-    expect(screen.getByText(words()['upload.bank_prompt']!)).toBeInTheDocument()
+    expect(isPicked()).toEqual(['false', 'false'])
     expect(mock.pick).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['bank_required', 'bank_not_on_claim'])('the server knows other banks than the phone (%s): the console is asked again, and the question can be answered', async (code) => {
+  it.each(['account_required', 'account_not_on_claim', 'bank_required', 'bank_not_on_claim'])('the server knows other accounts than the phone (%s): the console is asked again, and the question can be answered', async (code) => {
     mock.upload.mockRejectedValueOnce(new ApiError(400, `reconciliation.${code}`, 'x')).mockResolvedValueOnce(parsed)
-    const { rerender } = mount('en', [])
+    const { answer } = mount('en', { accounts: [] })
     await chooseFile()
+    expect(mock.upload.mock.calls[0]![1]).toBeUndefined()
     expect(mock.askAgain).toHaveBeenCalledTimes(1)
-    const banks = ['Uttar Bihar Gramin Bank', 'HDFC Bank']
-    rerender(createElement(LocaleProvider, { initialLocale: 'en' }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', banks, onBankListOld: mock.askAgain })))
-    await press(screen.getByText('HDFC Bank'))
+    answer({ accounts: ONE_BANK, answeredAt: '2026-12-31T06:01:00.000Z' })
+    await press(screen.getByTestId('statement-account-2'))
     await chooseFile()
-    expect(mock.upload.mock.calls[1]![1]).toBe('HDFC Bank')
+    expect(mock.upload.mock.calls[1]![1]).toBe(2)
+  })
+})
+
+describe('what the family is asked for (`2026-12-31-746`; F2, F3, F6)', () => {
+  const asked = (ask: NomineeConsoleAccount['ask']) => [ONE_BANK[0]!, { ...ONE_BANK[1]!, ask }]
+  const said = (rank: 1 | 2) => screen.queryByTestId(`statement-ask-${rank}`)?.textContent ?? null
+  const from = '2026-12-24'
+
+  it('F2 and F3, by the account’s label and from which day; F6 after F3; in the ruled words', () => {
+    const second = ONE_BANK[1]!
+    const cases = [
+      [{ why: 'none', from, printsNoDays: false }, `We also need a statement for this account: ${label(second)}. It should show 24-12-2026 to today, even if no money came in.`],
+      [{ why: 'days', from, printsNoDays: false }, `The statement for this account does not show all the days we need: ${label(second)}. Please share one from 24-12-2026 to today.`],
+      [{ why: 'days', from, printsNoDays: true }, `The statement for this account does not show all the days we need: ${label(second)}. Please share one from 24-12-2026 to today.The file you sent does not say which days it covers. If your bank also gives a PDF, please share that one.`],
+    ] as const
+    for (const [ask, sentence] of cases) {
+      mount('en', { accounts: asked(ask), driveClosed: true })
+      expect([said(1), said(2)]).toEqual([null, sentence])
+      cleanup()
+    }
+    mount('hi', { accounts: asked({ why: 'none', from, printsNoDays: false }), driveClosed: true })
+    expect(said(2)).toBe(`हमें इस खाते का स्टेटमेंट भी चाहिए: ${label(second, 'hi')}। इसमें 24-12-2026 से आज तक के दिन होने चाहिए, चाहे कोई पैसा न आया हो।`)
+    cleanup()
+    mount('en', { accounts: ONE_BANK, driveClosed: true })
+    expect([said(1), said(2)]).toEqual([null, null])
+  })
+
+  it('⭐ Trap 12 — hidden from the moment a file is sent until the console has answered AFTER it; ⛔ an answer from before it does not bring it back', async () => {
+    const accounts = asked({ why: 'none', from, printsNoDays: false })
+    let filed: (v: unknown) => void = () => undefined
+    mock.upload.mockReturnValueOnce(new Promise((resolve) => (filed = resolve)))
+    const { answer } = mount('en', { accounts, driveClosed: true, answeredAt: 'T1' })
+    expect(said(2)).not.toBeNull()
+    await press(screen.getByTestId('statement-account-2'))
+    await chooseFile()
+    expect(said(2)).toBeNull()
+    answer({ accounts, driveClosed: true, answeredAt: 'T2' }) // the console's own clock, while the file is on its way
+    await act(async () => filed(parsed))
+    expect([said(2), mock.askAgain.mock.calls.length]).toEqual([null, 1])
+    answer({ accounts, driveClosed: true, answeredAt: 'T2' })
+    expect(said(2)).toBeNull()
+    answer({ accounts: asked({ why: 'days', from, printsNoDays: false }), driveClosed: true, answeredAt: 'T3' })
+    expect(said(2)).toContain('does not show all the days we need')
+  })
+
+  it('a photo is kept nowhere, so what is asked for stands there again at once; after a lost answer it waits for the console', async () => {
+    const accounts = asked({ why: 'none', from, printsNoDays: false })
+    mock.upload.mockRejectedValueOnce(refusal('not_a_statement_file'))
+    mount('en', { accounts, driveClosed: true })
+    await press(screen.getByTestId('statement-account-2'))
+    await chooseFile()
+    expect(said(2)).not.toBeNull()
+    cleanup()
+    mock.upload.mockRejectedValueOnce(new TypeError('Network request failed'))
+    mount('en', { accounts, driveClosed: true })
+    await press(screen.getByTestId('statement-account-2'))
+    await chooseFile()
+    expect([said(2), mock.askAgain.mock.calls.length]).toEqual([null, 1])
+  })
+
+  it.each(['en', 'hi'] as const)('F4 and F5 — on a CLOSED drive nobody is told that nothing more is needed; on an open one the words stay (%s)', async (locale) => {
+    const w = words(locale)
+    const answers = [[parsed, 'upload.success.body'], [{ outcome: 'fallback', fallback: { reason: 'parse_failed', slaHours: 48 } }, 'upload.fallback.body']] as const
+    for (const [answer, key] of answers) {
+      for (const driveClosed of [false, true]) {
+        mock.upload.mockResolvedValueOnce(answer)
+        mount(locale, { driveClosed })
+        await chooseFile(locale)
+        expect([screen.queryByText(w[key]!) !== null, screen.queryByText(w[`${key}_closed`]!) !== null]).toEqual([!driveClosed, driveClosed])
+        cleanup()
+      }
+    }
   })
 })

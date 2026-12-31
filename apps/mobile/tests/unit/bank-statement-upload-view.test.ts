@@ -5,11 +5,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '@twt/api-client'
-import type { BankStatementUploadResponse, ParseResultSummary } from '@twt/contracts'
+import type { BankStatementUploadResponse, NomineeConsoleAccount, ParseResultSummary } from '@twt/contracts'
 
 import {
   STATEMENT_PICKER_TYPES,
-  bankToSend,
+  accountPromptKey,
+  accountToSend,
+  isAccountListOld,
   fallbackReasonCopyKey,
   resolveUploadOutcomeView,
   resolveUploadRefusal,
@@ -127,12 +129,24 @@ describe('Story 7.19 — a refusal is not a failure: nothing was stored, and the
   })
   it('a lost connection is no refusal', () => expect(resolveUploadRefusal(new TypeError('Network request failed'))).toBeNull())
 
-  it('the bank is asked only with two banks or more, and only one of THEM is sent', () => {
-    expect(bankToSend([], null)).toEqual({ ask: false, bankName: undefined })
-    expect(bankToSend(['HDFC Bank'], 'SBI')).toEqual({ ask: false, bankName: undefined })
-    expect(bankToSend(['HDFC Bank', 'SBI'], null)).toEqual({ ask: true, bankName: undefined })
-    expect(bankToSend(['HDFC Bank', 'SBI'], 'SBI')).toEqual({ ask: true, bankName: 'SBI' })
-    expect(bankToSend(['HDFC Bank', 'SBI'], 'sbi')).toEqual({ ask: true, bankName: undefined }) // an old draft
+  const one = (accountRank: 1 | 2, over: Partial<NomineeConsoleAccount> = {}): NomineeConsoleAccount => ({ accountRank, bankName: 'Axis Bank', accountNumber: `3091827364550${accountRank}`, branch: null, ask: null, ...over })
+
+  it('the account is asked only of a family with two, and only one of THEM is sent; the only one is known (Story 7.18)', () => {
+    const [a, b] = [one(1), one(2)]
+    expect(accountToSend([], null)).toEqual({ ask: false, account: undefined })
+    expect(accountToSend([a], null)).toEqual({ ask: false, account: a })
+    expect(accountToSend([a, b], null)).toEqual({ ask: true, account: undefined })
+    expect(accountToSend([a, b], 2)).toEqual({ ask: true, account: b })
+  })
+
+  it('"which account" where both are at one bank; where the banks differ, the bank question stays', () => {
+    expect(accountPromptKey([one(1), one(2, { bankName: ' axis  bank' })])).toBe('upload.account_prompt')
+    expect(accountPromptKey([one(1), one(2, { bankName: 'Canara Bank' })])).toBe('upload.bank_prompt')
+  })
+
+  it('any refusal about the account or the bank asks the console again', () => {
+    for (const code of ['account_required', 'account_not_on_claim', 'bank_required', 'bank_not_on_claim']) expect(isAccountListOld(new ApiError(400, `reconciliation.${code}`, 'x'))).toBe(true)
+    expect(isAccountListOld(new ApiError(400, 'reconciliation.empty', 'x'))).toBe(false)
   })
 
   it('every label a phone puts on a text statement is offered', () => {

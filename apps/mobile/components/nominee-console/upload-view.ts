@@ -11,7 +11,7 @@
 // Pattern-4 i18n key.
 
 import { ApiError } from '@twt/api-client'
-import { BANK_STATEMENT_REFUSALS, type BankStatementUploadResponse, type ParseResultSummary } from '@twt/contracts'
+import { BANK_STATEMENT_REFUSALS, type BankStatementUploadResponse, type NomineeConsoleAccount, type ParseResultSummary } from '@twt/contracts'
 
 /**
  * The upload flow stages (UX-DR36, adapted to the CSV-first-with-fallback reality — no OCR path, D1):
@@ -103,15 +103,48 @@ export function resolveUploadRefusal(err: unknown): UploadRefusal | null {
   }
 }
 
-/** The server's list of banks is not the one on screen: an old answer on the phone, or the claim was changed. The console must be asked again. */
-export function isBankListOld(err: unknown): boolean {
-  return err instanceof ApiError && (err.code === BANK_STATEMENT_REFUSALS.bankRequired || err.code === BANK_STATEMENT_REFUSALS.bankNotOnClaim)
+const ACCOUNT_LIST_OLD: readonly string[] = [
+  BANK_STATEMENT_REFUSALS.accountRequired, BANK_STATEMENT_REFUSALS.accountNotOnClaim, BANK_STATEMENT_REFUSALS.bankRequired, BANK_STATEMENT_REFUSALS.bankNotOnClaim,
+]
+/** The server's accounts are not the ones on screen: an old answer on the phone, or the claim was changed. The console must be asked again. */
+export function isAccountListOld(err: unknown): boolean {
+  return err instanceof ApiError && ACCOUNT_LIST_OLD.includes(err.code)
 }
 
-/** The bank to send: only when the claim's accounts are at two banks or more (Story 7.19, DL1). `ask` holds the file button until one is chosen. */
-export function bankToSend(banks: readonly string[], chosen: string | null): { readonly ask: boolean; readonly bankName: string | undefined } {
-  if (banks.length < 2) return { ask: false, bankName: undefined }
-  return { ask: true, bankName: chosen !== null && banks.includes(chosen) ? chosen : undefined }
+/** The account a file goes to (Story 7.18, AC8): the only one, or the one of two that was picked. `ask` holds the file button until one is. */
+export function accountToSend(accounts: readonly NomineeConsoleAccount[], chosen: 1 | 2 | null): { readonly ask: boolean; readonly account: NomineeConsoleAccount | undefined } {
+  if (accounts.length < 2) return { ask: false, account: accounts[0] }
+  return { ask: true, account: accounts.find((a) => a.accountRank === chosen) }
+}
+
+/** "Which account?" where both are at one bank; where the banks differ, the bank question stays as it is (AC8). */
+export function accountPromptKey(accounts: readonly NomineeConsoleAccount[]): 'upload.account_prompt' | 'upload.bank_prompt' {
+  const banks = new Set(accounts.map((a) => a.bankName.trim().replace(/\s+/g, ' ').toLowerCase()))
+  return banks.size < accounts.length ? 'upload.account_prompt' : 'upload.bank_prompt'
+}
+
+type Translate = (key: string, params?: Record<string, string>) => string
+/**
+ * "{bank}, account {number}" (F1, `2026-12-31-747`: the whole number). Where the number cannot be had just now, the branch; and where that does not tell the two
+ * apart either, their place, in the words the drive's own page has for it.
+ */
+export function accountLabel({ bankName, accountNumber, branch, accountRank }: NomineeConsoleAccount, t: Translate, placeOf: (rank: string) => string): string {
+  if (accountNumber !== null) return t('upload.account_label', { bank: bankName, number: accountNumber })
+  return `${bankName}, ${branch ?? placeOf(String(accountRank))}`
+}
+
+/** What is asked of the family, account by account: F2 or F3, and F6 after F3. Empty when nothing is. */
+export function askLines(accounts: readonly NomineeConsoleAccount[], label: (a: NomineeConsoleAccount) => string, t: Translate): readonly { readonly accountRank: 1 | 2; readonly lines: readonly string[] }[] {
+  return accounts.flatMap((a) => {
+    if (a.ask === null) return []
+    const { why, from, printsNoDays } = a.ask
+    return [{ accountRank: a.accountRank, lines: [t(`upload.ask.${why}`, { account: label(a), from: dayMonthYear(from) }), ...(why === 'days' && printsNoDays ? [t('upload.ask.prints_no_days')] : [])] }]
+  })
+}
+
+/** `2026-12-24` as `24-12-2026`: the app's own form, in Latin digits, the same in both languages. */
+export function dayMonthYear(day: string): string {
+  return day.split('-').reverse().join('-')
 }
 
 /**

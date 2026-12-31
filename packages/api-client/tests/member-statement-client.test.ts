@@ -1,5 +1,5 @@
-// Story 7.19 (AC7) — what this app sends the server about a bank. ⛔ Dropped, nothing else would fail: the server would keep the question to itself,
-// and a family whose claim holds two banks could never send its statement.
+// Story 7.18 (AC8) — what this app sends the server about an account. ⛔ Dropped, nothing else would fail: the server would keep the question to itself,
+// and a family with two accounts at one bank could never send a statement.
 import { describe, expect, it } from 'vitest';
 
 import { createMemberAuthClient } from '../src/index';
@@ -14,17 +14,17 @@ function fakeFetch() {
 }
 
 describe('the family’s statement calls', () => {
-  it('asks the console for the banks', async () => {
+  it('asks the console for the accounts', async () => {
     const { urls, client } = fakeFetch();
     await client.memberNomineeConsole().catch(() => undefined);
-    expect(urls[0]).toMatch(/\/nominee-console\?with=banks$/);
+    expect(urls[0]).toMatch(/\/nominee-console\?with=accounts$/);
   });
 
-  it('names the bank only when one was chosen, by its name', async () => {
+  it('names the account only when it is known, by its rank', async () => {
     const { urls, client } = fakeFetch();
-    await client.memberUploadBankStatement(new FormData(), 'Uttar Bihar Gramin Bank').catch(() => undefined);
+    await client.memberUploadBankStatement(new FormData(), 2).catch(() => undefined);
     await client.memberUploadBankStatement(new FormData()).catch(() => undefined);
-    expect(urls[0]).toMatch(/\/reconciliation\/statements\?bank_name=Uttar%20Bihar%20Gramin%20Bank$/);
+    expect(urls[0]).toMatch(/\/reconciliation\/statements\?account_rank=2$/);
     expect(urls[1]).toMatch(/\/reconciliation\/statements$/);
   });
 });

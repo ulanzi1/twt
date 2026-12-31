@@ -872,7 +872,7 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      */
     memberNomineeConsole(): Promise<NomineeConsoleResult> {
       return call(
-        `${MEMBER_HOME_BASE}/nominee-console?with=banks`, // this app knows the field (`NomineeConsoleQuery`)
+        `${MEMBER_HOME_BASE}/nominee-console?with=accounts`, // this app knows the fields (`NomineeConsoleQuery`)
         NomineeConsoleResponse,
         undefined,
         true,
@@ -884,16 +884,16 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      * Upload a bank statement for reconciliation (Story 9.3; session + `claim_handover` step-up). The
      * nominee's Ravi-mode session resolves the pool server-side. The caller builds the `FormData` with the
      * picked file (RN: `{ uri, name, type }` appended as `file`). A locked file's password is a form field
-     * (`BANK_STATEMENT_PASSWORD_FIELD`), appended BEFORE the file — ⛔ never part of the address. `bankName` only when the
-     * console names two or more banks (Story 7.19). Returns `{ outcome: 'parsed', summary }` (read, and it proved its
+     * (`BANK_STATEMENT_PASSWORD_FIELD`), appended BEFORE the file — ⛔ never part of the address. `accountRank`: which of the family's
+     * accounts it is from, as the console lists them (Story 7.18) — ⛔ never its number. Returns `{ outcome: 'parsed', summary }` (read, and it proved its
      * reading) OR `{ outcome: 'fallback', fallback }` (a real file a person will read — NOT an error). A
      * 400/413/422/503 surfaces as `ApiError`: key on `error.code` (`BANK_STATEMENT_REFUSALS`).
      */
     memberUploadBankStatement(
       form: FormData,
-      bankName?: string,
+      accountRank?: 1 | 2,
     ): Promise<BankStatementUploadResult> {
-      const qs = bankName === undefined ? '' : `?bank_name=${encodeURIComponent(bankName)}`;
+      const qs = accountRank === undefined ? '' : `?account_rank=${accountRank}`;
       return callMultipart(
         `${MEMBER_HOME_BASE}/reconciliation/statements${qs}`,
         BankStatementUploadResponse,

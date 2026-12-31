@@ -19,6 +19,7 @@ v1.5 - 2026-12-31: rebased onto `main` `6c196196e` (209 commits; the three commi
 12 findings, all applied (BigDev, "apply all"). No test run, no code written.
 v1.6 - 2026-12-31: AC16 added (BigDev, "can't we build this fix in 13.9a"): the line before DigiLocker, and where the last four Aadhaar digits are read from.
 v1.7 - 2026-12-31: that line is only shortened (BigDev: "drop this"); real Aadhaar photos also wait for row 3-16b (the QR code is checked, not hidden).
+v1.8 - 2026-12-31: row 3-16b is DROPPED (BigDev); the photos no longer wait for it, and the QR code stays hidden as built.
 
 ADDRESSING RULE: never cite a line number into `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` or the roster. Code is cited
 by function.
@@ -30,7 +31,7 @@ later lander renumbers):
 - `PERMISSION_CATALOG_VERSION`: this story adds NO key (86 on main)
 - roster: no new row (Rows 78 and 61 carry it); 5-15's branch takes Row 84
 - DLT: none
-- ledger letter after `2026-12-31ba` (this story's)
+- ledger letter after `2026-12-31bd` (this story's)
 -->
 
 # Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
@@ -41,8 +42,8 @@ Status: ready-for-dev
 > re-take the floors. **One Panel question holds only go-live:** BigDev removed the sentence the Panel approved about who saw and who sees the photos
 > (`-709` Q6 A). Question 6 of `trustee-panel-routing-note-2026-12-30-a-fresh-face-photo-of-every-member.md` asks the Panel to agree. ⚠ That note is
 > WRITTEN, NOT SENT (BigDev, 2026-12-31): the Panel has not been asked yet. Build WITHOUT the sentence; `REGISTRATION_DRAFT_PHOTOS_ENABLED` stays off until
-> they answer. **It also waits for row `3-16b`** (BigDev, 2026-12-31: the QR code on an Aadhaar card is checked, not hidden): a code once hidden can never
-> be checked. This story does not change the Aadhaar check; `3-16b` changes the same files (`aadhaar-gate.ts`, the native module).
+> they answer. The Aadhaar check on the phone stays as built: the first eight digits and
+> every QR code are hidden (BigDev, 2026-12-31).
 
 ## What this story is, in one paragraph
 
@@ -486,7 +487,7 @@ FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX`
   see a photo's object go; (c) the privacy policy must name the photos); **Row 61** ((c) the trustees sign the text WITH the addendum; (d); (e)
   the worker's phone too); **Row 26** (the new `twt_service` grants); **Row 53** (non-members' ID photos); **Row 64** (the worker's app gains a
   camera and the Aadhaar check).
-- [ ] Roster Row 78, one more dated line: real Aadhaar photos also wait for row `3-16b`; and what is kept from DigiLocker is said in the terms or the privacy
+- [ ] Roster Row 78, one more dated line: what is kept from DigiLocker is said in the terms or the privacy
   policy before real people use it, because the app no longer says it.
 - [ ] `deferred-work.md`: which of the two formats DigiLocker really sends, owner BigDev, at its first live reply (none has been seen); QD7's item; `3.16-DL11e` looked at again; pointers from `3.16-W2` (iPhone), `-W8` (large photos), `-W9` (no bucket in the
   Dokploy stack), `-W11` (words), `13.9-KD2` (the data download lists no open draft, now with photos). `3.16-W1` stays open for the member's own
@@ -687,5 +688,6 @@ one migration. No new package, queue or permission.
 - v1.6, 2026-12-31: AC16, P11 and their tasks and tests added (BigDev): the line before DigiLocker names everything that is kept, and the last four Aadhaar
   digits are read from the right end of a reference id. No test run, no code.
 - v1.7, 2026-12-31: the DigiLocker line is shortened, not corrected; go-live of the photos also waits for row 3-16b (BigDev). No test run, no code.
+- v1.8, 2026-12-31: row 3-16b dropped (BigDev); nothing here waits for it. No test run, no code.
 
 ### File List

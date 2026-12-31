@@ -13,6 +13,9 @@
 // + `theme` + `height` for a prominent primary-CTA rendering; keep the default chromeless treatment
 // for the low-emphasis third-tier recovery-ladder placement (UX-DR62).
 //
+// ⭐ Story 6.44 — in the low-emphasis form the words may take a second line: a Tamagui Button cuts a plain text child to ONE line, and the certificate notice's sentence was cut in
+// Hindi at the normal letter size (seen on the emulator, 2026-12-31). The prominent form (a `height`, or ⛔ `chromeless`) is as it was: its label is short, and its colours are the theme's.
+//
 // Tenant-agnostic internal name (`CallHelplineCTA`, per UX §component-naming); the UX label lives in
 // the bilingual copy. The default label resolves from the NAMESPACE-NEUTRAL `common` catalog
 // (`common.call_helpline.label`) so a contribution surface rendering the bare component gets
@@ -22,7 +25,7 @@
 
 import * as Linking from 'expo-linking'
 import { useT } from '@twt/i18n/react'
-import { Button, type ThemeName } from 'tamagui'
+import { Button, Text, type ThemeName } from 'tamagui'
 
 const HELPLINE_TEL = process.env.EXPO_PUBLIC_HELPLINE_TEL ?? '+911800000000'
 
@@ -51,19 +54,26 @@ export function CallHelplineCTA({
   // every existing bare claim call site renders unchanged.
   const t = useT()
   const text = label ?? t('call_helpline.label')
+  const mayWrap = chromeless && height === undefined
   return (
     <Button
       chromeless={chromeless}
       theme={theme}
-      height={height}
       size={height ? undefined : '$4'}
+      {...(mayWrap ? { height: 'auto' as const, minH: 44, py: '$2' as const, noTextWrap: true } : { height })}
       accessibilityRole="button"
       accessibilityLabel={text}
       onPress={() => {
         void Linking.openURL(`tel:${HELPLINE_TEL}`)
       }}
     >
-      {text}
+      {mayWrap ? (
+        <Text shrink={1} text="center" fontFamily="$body" fontSize="$4" color="$color">
+          {text}
+        </Text>
+      ) : (
+        text
+      )}
     </Button>
   )
 }

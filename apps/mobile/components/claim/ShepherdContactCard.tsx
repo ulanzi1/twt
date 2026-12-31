@@ -99,7 +99,7 @@ export function ShepherdContactCard({
   if (state.phase === 'error') {
     return (
       <YStack borderWidth={1} borderColor="$borderColor" p="$4" gap="$3" testID="shepherd-card-error">
-        <H4>{t('shepherd.title')}</H4>
+        <H4 lineHeight="$9">{t('shepherd.title')}</H4>
         <Paragraph color="$colorPress">{t('shepherd.error')}</Paragraph>
         <CallHelplineCTA />
       </YStack>
@@ -112,7 +112,7 @@ export function ShepherdContactCard({
     if (hideWhenUnassigned) return null
     return (
       <YStack borderWidth={1} borderColor="$borderColor" p="$4" gap="$2" testID="shepherd-card-not-assigned">
-        <H4>{t('shepherd.title')}</H4>
+        <H4 lineHeight="$9">{t('shepherd.title')}</H4>
         <Paragraph color="$colorPress">{t('shepherd.not_assigned')}</Paragraph>
       </YStack>
     )
@@ -123,7 +123,7 @@ export function ShepherdContactCard({
   return (
     <YStack borderWidth={1} borderColor="$borderColor" p="$4" gap="$3" testID="shepherd-card-assigned">
       <YStack gap="$1">
-        <H4>{data.display_name}</H4>
+        <H4 lineHeight="$9">{data.display_name}</H4>
         <Paragraph color="$colorPress">{data.role_label}</Paragraph>
       </YStack>
       <Paragraph>{t('shepherd.body')}</Paragraph>

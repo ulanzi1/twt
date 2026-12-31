@@ -77,7 +77,7 @@ export default function ShepherdScreen(): React.ReactElement {
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top} style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <YStack flex={1} p="$4" gap="$4" pt="$6">
-        <H2>{t('shepherd.screen_title')}</H2>
+        <H2 lineHeight="$10">{t('shepherd.screen_title')}</H2>
         {claimCaseId ? (
           <>
             <RequestStatusLine view={line} helplineButton={!hasAppealCard} />

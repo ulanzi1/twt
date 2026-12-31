@@ -4,7 +4,8 @@
 // everything else Home, where the drive's card stands first.
 //
 // ⭐ A TAP NEVER TAKES A MEMBER OUT OF A PAGE WHERE THEY FILL SOMETHING IN OR PAY. `mayLeave` lists the pages it may leave; on every other the tap is dropped,
-// and the app only comes to the front. ⛔ A list of what it MAY leave, so a new page with a form is safe without anyone thinking of this file.
+// and the app only comes to the front. ⚠ A new group, or a page with an id under a group that lists its index alone, is safe without anyone thinking of
+// this file. A new form page under `(contribution)`, `(settings)` or `(tabs)` must be named here: the test lists every screen.
 // ⚠ NOT COVERED (AC 11): it sees the page IN FRONT only. A form page lying under it is closed by a tap that leads Home (`deferred-work.md`).
 //
 // ⚠ A DEPARTURE FROM `architecture.md` §4.7 item 2: for another Pariwar's link that asks for an offer to change over. The app holds ONE Pariwar for each

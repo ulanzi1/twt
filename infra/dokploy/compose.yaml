@@ -198,7 +198,7 @@ services:
       # Story 5.15 (`2026-12-31-749`) — the Secret Manager NAME (⛔ the key) of the Firebase service account that sends the app
       # notifications. Unset ⇒ every push is refused, the messages go on to WhatsApp and SMS, and jobs logs one error line at its
       # start. Values: roster Row 84 (a) — the operator applies.
-      PUSH_FIREBASE_SA_SECRET_NAME: ${PUSH_FIREBASE_SA_SECRET_NAME}
+      PUSH_FIREBASE_SA_SECRET_NAME:
       # Story 6.37c (`2026-10-18-355` decision 11, LD11; `-354` decision 5) — the ONE nominee-call switch, set in ONE place
       # (the Dokploy project env) and passed to BOTH the api and jobs. Only the exact value 1 clears nominee calls
       # (`parseNomineeCallsClearedFlag`); unset / empty / anything else ⇒ refused (fail closed). Set to 1 ONLY when roster

@@ -166,7 +166,6 @@ export const EXCEPTIONS: readonly Exception[] = [
     names: ['IN_MEMORIAM_ENABLED', 'MEMORIAL_AUTHORSHIP_ENABLED', 'REGISTRATION_DRAFTS_ENABLED', 'REGISTRATION_DRAFT_PHOTOS_ENABLED', 'REGISTRATION_DRAFT_SMS_READY'],
   },
   { servers: ['jobs'], reason: 'staff emails stay off until roster Row 24 closes', names: STAFF_EMAIL },
-  { servers: ['jobs'], reason: 'row 5-15 passes it, with the messages to the phone app', names: ['PUSH_FIREBASE_SA_SECRET_NAME'] },
   {
     servers: ['api', 'jobs'],
     reason: 'not read in production, where the address comes from the secret or from SERVICE_DATABASE_URL',

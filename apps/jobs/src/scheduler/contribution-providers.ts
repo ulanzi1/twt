@@ -308,7 +308,7 @@ export async function buildContributionProviderResolver(
   // ── The GLOBAL SMS gateway client (resolved ONCE at boot; restart-required-on-rotation) — buildSmsGatewayClients ──
   const { smsAppClient, smsTemplateReader, smsPreflightReadsWithSendKey: readsWithSendKey } = await buildSmsGatewayClients();
 
-  // The GLOBAL Firebase service-account secret NAME (D1). ⚠ Compose hands an unset variable over as `''`.
+  // The GLOBAL Firebase service-account secret NAME (D1). ⚠ A blank value counts as unset.
   const firebaseServiceAccountSecretName = process.env['PUSH_FIREBASE_SA_SECRET_NAME']?.trim() || undefined;
   if (firebaseServiceAccountSecretName === undefined) reportPushNotProvisioned('PUSH_FIREBASE_SA_SECRET_NAME is unset or blank');
   /**

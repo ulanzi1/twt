@@ -5410,7 +5410,7 @@ So that a family whose file the system cannot prove is not left with a drive tha
 
 ### Story 7.18: A Late Statement for Each of the Family's Accounts `[CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-18). Required before the first real drive (Row 81 (g)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-18-a-late-statement-for-each-family-account.md` (created 2026-12-31; its build decisions are proposed, not answered).
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-18). Required before the first real drive (Row 81 (g)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-18-a-late-statement-for-each-family-account.md` (created and validated 2026-12-31; its build decisions are answered by `2026-12-31-745`; the family's words are the Panel's, not asked yet).
 
 As a member who paid into one of a family's two accounts,
 I want a drive to be marked Verified only after both accounts' statements have been checked,
@@ -5418,9 +5418,16 @@ So that my payment is not taken for missing because only the other account was l
 
 **Acceptance Criteria:**
 
-**Given** a family with two accounts and a closed drive
+**Given** a family with two accounts and a closed drive in which a payment that a member entered is not confirmed *(narrowed 2026-12-31, `2026-12-31-745` DL1)*
 **When** a statement from after the close has been read for only one of them
 **Then** the drive is not Verified, no member is listed as having no statement entry, and staff see which account is missing
+**And** where every member who entered a payment number is confirmed, one statement from after the close is enough
+
+*Added 2026-12-31 (`2026-12-31-745` DL10):*
+
+**Given** a closed drive
+**When** the statements of both accounts show the same payment
+**Then** neither account counts as covered, and staff see that one file was added under the wrong account
 
 *Added 2026-12-27 (`2026-12-27-676`; found by Story 7.17):*
 

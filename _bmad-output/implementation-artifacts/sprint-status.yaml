@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31o (h to n are on other branches. STORY 7.18 - VALIDATED via bmad-create-story validate, v1.1: 11 must-fix, 8 smaller, all applied. DL1 B, DL2 to DL9 as recommended, new DL10 and DL11, W1 to W10 ANSWERED (`2026-12-31-745`, committed alone). Both accounts are needed only where a payment is not confirmed; a drive is held while both accounts show the same payment. Open: the staff sentences marked with a warning sign, and PQ1, the family's words (note not written). Row stays ready-for-dev; Task 1 waits for row 7-27; row 7-25 must not land before its Task 6. Not pushed. Records only)
 # last_updated: 2026-12-31g (c to f are on other branches. STORY 7.18 - CREATED via bmad-create-story, v1.0, at 4de35a6e2: a drive is checked against both of the family's accounts, for every day of the drive; row backlog -> ready-for-dev. DL1 to DL9 and the staff words proposed, not answered; PQ1, the family's words, for the Panel, note not written. Measured on the samples, counts only: the last line is up to 7 days before the printed last day. Waits for row 7-27 to land. Not validated, not pushed. Records only)
 # last_updated: 2026-12-31bl (au to bk are on other branches) (STORY 6.45 - DONE. PR #456 LANDED on main by fast-forward, 6c196196e..7be651e61, 19 commits, scripts/land.sh 456; PR run 52952830145 53/53; main's run 52959628086 53/53 on attempt 1. Row review -> done. Staff can say on a refused claim too whether a person is the one found; a claim whose contact record does not name the agreed relative now waits at the cycle commit. No migration, no flag. Records only.)
 # last_updated: 2026-12-31az (au to ay are on other branches) (STORY 6.45 - rebased onto main 6c196196e for the pull request, only ledger hunks conflicted; the old and new commit ids are in the story file; row stays review. Records only.)
@@ -23966,6 +23967,7 @@ development_status:
   # 2026-12-27: AND the FIRST day a statement covers, for every file (`-676`, second dated line, found validating 7.17).
   # 2026-12-31 (ledger `2026-12-31g`): CREATED by bmad-create-story 7.18 (v1.0, own worktree, at 4de35a6e2): backlog -> ready-for-dev. DL1 to DL9 and the staff words PROPOSED, not answered; PQ1 (the
   # family's words) is the Panel's, its note not written. Found: every family has exactly two accounts, so the rule touches every drive (DL1). ⛔ Its Task 1 starts only after row 7-27 has landed (same reader files).
+  # 2026-12-31 (ledger `2026-12-31o`): VALIDATED (v1.1). DL1 B, DL2 to DL11 and W1 to W10 ANSWERED (`2026-12-31-745`). Open: the staff sentences marked with a warning sign (Task 5) and the Panel's PQ1 (Task 6).
   7-18-a-late-statement-for-each-family-account: ready-for-dev
   # 2026-12-26: minted by `2026-12-26-663`. Real files: none of six banks reads correctly today. Any bank, Excel / CSV / text / readable PDF, proved by the running
   # balance; password kept on the server until the checking is done; ready-made libraries. The Panel note on the five-bank list is written, not sent.
@@ -24016,6 +24018,7 @@ development_status:
   7-24-accept-a-16-character-payment-number: done
   # 2026-12-27: minted by `2026-12-27-685`. Nothing in the app opens the family's statement page, and its upload never asks for the handover code it needs (both since 9.3; `7.19-D1`, `-D2`).
   # Required before the first real drive (Row 81 (k)). Every new sentence for a family needs a Panel note, written by its create-story.
+  # 2026-12-31 (`2026-12-31-745`): ⛔ does not land before 7-18's Task 6: until then the app cannot ask which account, and a family with both accounts at one bank could not send a file.
   7-25-the-family-can-open-and-send-its-statement: backlog
   # 2026-12-27: minted by `2026-12-27-691` (from `-690`). A program on an office computer makes the list (date, payment number, amount) from a bank's file the system cannot read;
   # nothing leaves the computer. 7-17 checks the list. Required before the first real drive (Row 81 (l)).

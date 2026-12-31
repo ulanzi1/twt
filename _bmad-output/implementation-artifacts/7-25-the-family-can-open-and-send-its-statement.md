@@ -328,7 +328,8 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 
 ### Debug Log References
 
-**Rebased twice** (the branch was never pushed): onto `b0da2bc52` (old head `72b5117b6`) and onto `feb2a1d69` (old head `e3b614124`). The old heads are kept as `refs/backup/7-25-before-rebase-1` and `-2`. The frontmatter keeps the first baseline.
+**Rebased three times** (twice while the branch was unpushed): onto `b0da2bc52` (old head `72b5117b6`) and onto `feb2a1d69` (old head `e3b614124`). The old heads are kept as `refs/backup/7-25-before-rebase-1` and `-2`. The frontmatter keeps the first baseline.
+The third, for the pull request, onto `origin/main` `976855e96` (backup branch `backup/7-25-pre-rebase3-2026-12-31`): 38 commits for 38, only the status ledger's context differs, the decision log byte for byte. The reviewed commit `878975b92` is now `ad9591e27`; the review's fix `e55c62d94` -> `609806766`, its record `0634279e9` -> `25c5a5cc0`. The tests ran before this rebase, which brought in records only.
 
 **Tests** all ran on `twt-test` (own folder, database and port), none on the Mac.
 - After the first rebase: the whole API suite, 5,358 passed, 2 skipped; the app 4,584 passed; i18n, api-client, 16 gates, lint and typecheck green.

@@ -2416,15 +2416,18 @@ the Panel BEFORE it is used. ⛔ Re-send after any other reason. The AI-10-1 Pol
 
 ---
 
-### Story 3.16b: The QR Code on an Aadhaar Card Is Checked, Not Hidden `[PRIMITIVE]` `[SURFACE]`
+### Story 3.16b: One Scan of the Aadhaar QR Code Checks the Card and Fills In the Form `[PRIMITIVE]` `[SURFACE]`
 
 > **Added 2026-12-31** by BigDev ([`2026-12-30-732`](../../.decision-log.md#decision-2026-12-30-732), dated line; it amends `-532` DL4 by name). The row is `3-16b-the-aadhaar-qr-code-is-checked-not-hidden` (`backlog`). A stub: its create-story writes the full text.
 
 As the Trust, I want the app to check the signed QR code on an Aadhaar card instead of hiding it, so that a printed false card is noticed.
+As a person joining, or a field worker helping one, I want to scan the card instead of typing, so that joining is quick and has no typing mistakes.
 
 **Scope (in brief):** the app reads the code, checks UIDAI's signature and tells staff the result (genuine, not genuine, could not be checked); a genuine code stays visible in the photo; an older code, which can hold the full Aadhaar number, stays hidden and the photo is still accepted; the last four digits, name and date of birth in the code are compared with the card and what the person typed; the full number is never kept or logged. For everyone who photographs an Aadhaar, also through a field worker.
+- **The scan fills in the form:** a scanner in the app, for the person and for a field worker's draft. It fills in the name and date of birth; the person checks them before sending. Typing stays when the scan does not work. ⛔ An older code's content never leaves the phone.
+- **Only after the Panel answers question 7** of `trustee-panel-routing-note-2026-12-30-a-fresh-face-photo-of-every-member.md`: gender, the parent's or spouse's name and the address (no fields exist for the first two), and the photo of the back when the scan fails. A row of its own then.
 
-**To settle at create-story:** checked on the phone or on the server; what is kept from the code (counsel); whether the Trust must register with UIDAI (counsel; the sources found disagree); what a person is told when a code is not genuine; the staff words. Tests in both directions (a changed detection pattern), on real cards old and new. **It lands before any real person's Aadhaar is photographed** (roster Rows 61 and 78).
+**To settle at create-story:** first, a trial: real codes, old and new, on a cheap Android phone and an iPhone; UIDAI's own QR specification (not read yet) for the fields and the signature. Then: checked on the phone or on the server; what is kept from the code (counsel); whether the Trust must register with UIDAI (counsel; the sources found disagree); what a person is told when a code is not genuine; the staff words. Tests in both directions (a changed detection pattern), on real cards old and new. **It lands before any real person's Aadhaar is photographed** (roster Rows 61 and 78).
 
 ### Story 3.17: The Joining and Renewal Fee Can Be Made Optional — a Switch That Stays Off Until the Panel Rules `[PRIMITIVE]`
 

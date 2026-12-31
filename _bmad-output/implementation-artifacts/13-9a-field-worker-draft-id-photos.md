@@ -30,7 +30,7 @@ later lander renumbers):
 - `PERMISSION_CATALOG_VERSION`: this story adds NO key (86 on main)
 - roster: no new row (Rows 78 and 61 carry it); 5-15's branch takes Row 84
 - DLT: none
-- ledger letter after `2026-12-31ay` (this story's)
+- ledger letter after `2026-12-31ba` (this story's)
 -->
 
 # Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`

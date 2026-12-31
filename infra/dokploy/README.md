@@ -140,6 +140,7 @@ with the api's own settings beside them, spelled as the api gets them: `DATABASE
 `SESSION_SECRET`, `OTP_AUDIT_CORRELATION_KEY`, `GOOGLE_CLOUD_PROJECT` and the four `ADMIN_…` of the keys. ⛔ Without
 `NODE_ENV=production` and `KMS_TEST_MODE=live` the account is stored under stand-in keys, and that person can never sign in.
 `PROVISION_DRY_RUN=1` shows what it would do and writes nothing; without `ADMIN_ROLE` the account is a `pariwar_admin`.
+A role for a state, a district or a block also needs `ADMIN_SCOPE_VALUE`, the place it is for.
 ⚠ Without `ADMIN_PARIWAR_ID` the role is given in the built-in Bihar Pariwar: use the same id as `PUBLIC_PARIWAR_ID`. The password is
 shown once, when the account is made; a second run does not make another.
 

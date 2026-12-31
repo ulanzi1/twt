@@ -188,6 +188,9 @@ async function main(): Promise<void> {
     );
   }
 
+  // Before anything is written: a role that needs ADMIN_SCOPE_VALUE stops here, not after its account was made.
+  const { scopeDimension, scopeValue } = grantShapeFor(bundle.scopeCeiling, pariwarId);
+
   const { db, pool } = createDb(connectionString, { max: 1, logger: false });
 
   // A MINIMAL deps object, mirroring `apps/api/src/deps.ts` `createDeps` for exactly the fields the
@@ -229,9 +232,9 @@ async function main(): Promise<void> {
     // The role grant. `role_grants` has NO write path in `src` — this raw INSERT is the whole of it.
     // $3 is a separate parameter rather than a reused $2: pg deduces inconsistent types for a
     // reused param here (uuid vs text), the landmine documented in scope-tx.spec.ts.
-    const { scopeDimension, scopeValue } = grantShapeFor(bundle.scopeCeiling, pariwarId);
-    const client = await pool.connect();
+    let client: Awaited<ReturnType<typeof pool.connect>> | undefined;
     try {
+      client = await pool.connect();
       // `role_grants` answers only inside its Pariwar's scope, to its owner too (FORCE ROW LEVEL SECURITY). A deployment's login is no
       // superuser: without this the grant is refused and leaves an account that has no role (Story 14.9; development never showed it).
       await client.query('BEGIN');
@@ -260,14 +263,14 @@ async function main(): Promise<void> {
       }
       await client.query('COMMIT');
     } catch (err) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      await client?.query('ROLLBACK').catch(() => undefined);
       if (created) {
         // The account stands already, and a second run will not make another password.
         console.error(`[provision-admin] the account was created, its role was NOT granted. Password: ${generated ? password : 'as given'}`);
       }
       throw err;
     } finally {
-      client.release();
+      client?.release();
     }
 
     if (dryRun) {

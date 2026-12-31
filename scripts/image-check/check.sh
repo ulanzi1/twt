@@ -74,7 +74,7 @@ case "$app" in
     docker exec -i "$container" node --input-type=module - "${pages[@]}" <"$here/ask-public.mjs" || fail "a page is not answered as it should be"
     ;;
   admin)
-    page="$(docker exec "$container" wget -qO- http://127.0.0.1/login)"
+    page="$(docker exec "$container" wget -qO- http://127.0.0.1/login)" || fail "/login does not answer"
     [[ "$page" == *'<div id="root"'* ]] || fail "/login is not the admin site"
     echo "/login shows the admin site"
     ;;

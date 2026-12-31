@@ -1,5 +1,7 @@
 # Trustee Panel — when every request for a death is finished: who is told, and may staff still say? (two questions)
 
+> **Status: SENT by BigDev, recorded 2026-12-31** (*"note sent"*). ⛔ RULED yet. Not recorded: the channel, the time, and whether the text sent equals this file as committed at `6a04074d9`; the file was not changed since that commit. The questions, options and suggestions are frozen from here. E4 was run again when the sending was recorded: all as stated. This status line was added AFTER the send: it was never shown to the Panel. The original status follows, unedited.
+>
 > **Status: WRITTEN 2026-12-31, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.45 under decision `2026-12-31-748` (author-commit). It follows your answers of 25 and 29 December (`2026-12-25-649`, `2026-12-29-717`).
 > **Neither question blocks the build.** Until you decide, the more cautious side is built: no call (Q1), no answer taken (Q2).
 > **Nothing is live.** The system is not in production.

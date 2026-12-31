@@ -4,7 +4,7 @@ baseline_commit: 4de35a6e2
 
 # Story 7.18: A late statement for each of the family's accounts `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.18 at 4de35a6e2 (= origin/main, fetched), worktree .claude/worktrees/7-18-late-statement-each-account,
@@ -284,32 +284,32 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
         and the pages before. ⛔ Its `rows` do not change. Prove with the existing suite that no line id and no proof moved, and with a PDF test of each kind that the period is found.
   - [x] 1.3 `checkListAgainstFile` returns the same days. Its answer for a file with no line but a printed period: the period, no longer `null`.
   - [x] 1.4 Measure again on BigDev's samples (`statement/` in the main checkout, git-ignored): counts and yes/no only, ⛔ never a line, a name or a number. Write the table into Debug Log.
-- [ ] **Task 2 - The account and the days on the event (AC2)**
-  - [ ] 2.1 `ReconciliationStatementUploadedPayloadSchema`: the four optional fields. `FamilyBank` gains `accountRank`. `chooseStatementAccount` beside `chooseStatementBank`, which it uses.
-  - [ ] 2.2 `bankOf` in `routes.ts` becomes `accountOf`, for both routes; `UploadTarget` carries the rank. Contracts: `account_rank`, the two refusals. Regenerate `openapi/v1.yaml`, compare with anchors resolved.
-  - [ ] 2.3 A reader of the account numbers beside `listFamilyBanks`, that returns ciphertext: for the family's claim always, for staff only for claims whose accounts are at one bank. The API decrypts and makes the
+- [x] **Task 2 - The account and the days on the event (AC2)**
+  - [x] 2.1 `ReconciliationStatementUploadedPayloadSchema`: the four optional fields. `FamilyBank` gains `accountRank`. `chooseStatementAccount` beside `chooseStatementBank`, which it uses.
+  - [x] 2.2 `bankOf` in `routes.ts` becomes `accountOf`, for both routes; `UploadTarget` carries the rank. Contracts: `account_rank`, the two refusals. Regenerate `openapi/v1.yaml`, compare with anchors resolved.
+  - [x] 2.3 A reader of the account numbers beside `listFamilyBanks`, that returns ciphertext: for the family's claim always, for staff only for claims whose accounts are at one bank. The API decrypts and makes the
         label with one function. Tests: staff get no number where the banks differ; no event, audit line, log or draft holds one.
-- [ ] **Task 3 - The rule (AC3, AC4)**
-  - [ ] 3.1 `accountCoverage` in `settlement-read.ts`: pure, both answers, unit-tested by AC3's table first. `foldStatementFacts` keeps each statement's account and days; `coversFrom` and `coversTo` are read already (F10),
+- [x] **Task 3 - The rule (AC3, AC4)**
+  - [x] 3.1 `accountCoverage` in `settlement-read.ts`: pure, both answers, unit-tested by AC3's table first. `foldStatementFacts` keeps each statement's account and days; `coversFrom` and `coversTo` are read already (F10),
         `accountRank` and `daysPrinted` join `STATEMENT_EVENT_COLUMNS`.
-  - [ ] 3.1a Shared payments: ONE query over `bank_statement_entries` for all pools asked about (a self-join on pool, number, date, amount and type, two statements), only for pools where both accounts have a counted
+  - [x] 3.1a Shared payments: ONE query over `bank_statement_entries` for all pools asked about (a self-join on pool, number, date, amount and type, two statements), only for pools where both accounts have a counted
         statement. ⛔ A number that stands twice in ONE account's files is nothing: daily files overlap.
-  - [ ] 3.1b Who is confirmed: take the payment half of `readPoolSettlement` out as a reader for several alerts, and use it there, for the drives page, for a `takeover` case and for the console. The review list has the facts already.
-  - [ ] 3.2 `readPoolSettlement` asks for the accounts and the drive's days itself. ⚠ It runs in the jobs process: prove that its login may read `claim_nominee_bank_accounts` (0056 grants `twt_app` only, as 0071, 0078 and 0083 do for
+  - [x] 3.1b Who is confirmed: take the payment half of `readPoolSettlement` out as a reader for several alerts, and use it there, for the drives page, for a `takeover` case and for the console. The review list has the facts already.
+  - [x] 3.2 `readPoolSettlement` asks for the accounts and the drive's days itself. ⚠ It runs in the jobs process: prove that its login may read `claim_nominee_bank_accounts` (0056 grants `twt_app` only, as 0071, 0078 and 0083 do for
         `pools`, `alerts` and the lines it reads today) with the login the sweeps really use, not a superuser.
-  - [ ] 3.3 `listOpenReconciliationCases`: one accounts query for all pools, and the drive's days from its one scan, which must first take in `alert.live` and the column `close_at`
+  - [x] 3.3 `listOpenReconciliationCases`: one accounts query for all pools, and the drive's days from its one scan, which must first take in `alert.live` and the column `close_at`
         (F21). ⛔ No query per cycle. Take the arithmetic
         out of `resolveAlertLiveWindow` as a pure function and use it in both, so there are not two.
-  - [ ] 3.4 `getReconciliationCaseDetail`, `listStatementDrives`, `missingStatementOf`; the two new codes mirrored in contracts and in the two maps of words.
-  - [ ] 3.5 Then delete `poolsWithLateStatementRead` and `ReadStatements.stopsBeforeClose`. `banksReadSinceClose` goes with W10.
-- [ ] **Task 4 - The API and the fourth reason (AC5, AC6)**
-  - [ ] 4.1 `StatementDrive.accounts` and the case's `statement_accounts` in contracts, strict, with labels made on the server. 4.2 The reason `wrong_account`; the API refuses it for a claim with one account or none.
-- [ ] **Task 5 - Staff screens (AC5, AC6; W1 to W14)**: `StatementDrivesList.tsx`, `WithdrawStatement.tsx`, `i18n-en.ts`, `ReconciliationReviewRoute.tsx`, client and hooks.
-- [ ] **Task 6 - The family's page (AC8)**: the domain read, the console's contract and handler, `upload-view.ts`, `BankStatementUpload.tsx`, `console-resume.ts`, both locale files. Then the emulator pass, by yourself.
+  - [x] 3.4 `getReconciliationCaseDetail`, `listStatementDrives`, `missingStatementOf`; the two new codes mirrored in contracts and in the two maps of words.
+  - [x] 3.5 Then delete `poolsWithLateStatementRead` and `ReadStatements.stopsBeforeClose`. `banksReadSinceClose` goes with W10.
+- [x] **Task 4 - The API and the fourth reason (AC5, AC6)**
+  - [x] 4.1 `StatementDrive.accounts` and the case's `statement_accounts` in contracts, strict, with labels made on the server. 4.2 The reason `wrong_account`; the API refuses it for a claim with one account or none.
+- [x] **Task 5 - Staff screens (AC5, AC6; W1 to W14)**: `StatementDrivesList.tsx`, `WithdrawStatement.tsx`, `i18n-en.ts`, `ReconciliationReviewRoute.tsx`, client and hooks.
+- [x] **Task 6 - The family's page (AC8)**: the domain read, the console's contract and handler, `upload-view.ts`, `BankStatementUpload.tsx`, `console-resume.ts`, both locale files. Then the emulator pass, by yourself.
       ⛔ The story may land without this task only while row `7-25` has not; the row then stays `in-progress`, and `7-25` waits for it (`-745`).
-- [ ] **Task 7 - AC9's journey and mutations.** Record each mutation you ran and what went red. Only those may be called "proven red".
-- [ ] **Task 8 - Walk the staff pages** in Chromium and WebKit, by yourself: add a file under each account, the same file under both, a wrong pick withdrawn, a drive with everybody confirmed, the case page.
-- [ ] **Task 9 - Records (AC10)**, `deferred-work.md` (`7.19-D4` stays, with a note that DL7 asks for few days), the ledger.
+- [x] **Task 7 - AC9's journey and mutations.** Record each mutation you ran and what went red. Only those may be called "proven red".
+- [x] **Task 8 - Walk the staff pages** in Chromium and WebKit, by yourself: add a file under each account, the same file under both, a wrong pick withdrawn, a drive with everybody confirmed, the case page.
+- [x] **Task 9 - Records (AC10)**, `deferred-work.md` (`7.19-D4` stays, with a note that DL7 asks for few days), the ledger.
 - [ ] **Task 10 - Full checks** once, after the code review: `pnpm turbo run lint test typecheck`, `pnpm microcopy:check`, `pnpm microcopy:test`, `ci:local` on a fresh database.
 
 ## Dev Notes
@@ -416,12 +416,142 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 
   ⚠ The two PDFs of the fourth row DO print their days: one as "Statement of … account … (D to D)", with neither "period" nor "from"; one as "for the period …" with dates in a form that no reader of ours knows.
   AC1 names the words, so the rule was not widened: such a file counts by its first and last line, which only ever asks for more. Put to BigDev at the end of the story.
+- 2026-12-31, Task 3.2, the sweeps' login. Settling runs on the jobs service login and switches to no role. `pools`, `alerts` and `bank_statement_entries`, which it reads today, are granted to `twt_app` only, and so is
+  `claim_nominee_bank_accounts`: whoever may settle today may read the accounts (pinned in `account-coverage.spec.ts`). ⚠ Which role the PRODUCTION jobs login holds is written nowhere (ADR-0040): not proven here.
+- 2026-12-31, Task 7, mutations, each on a copy, one at a time. ⭐ PROVEN RED (25 in the domain, unit + live): the account left out; the last day; the first day; one gap day; the half day; the half day by the UTC day; "after the
+  close" by the day; a withdrawn file counted; the shared payment left out, and without its amount, day, direction, or with an empty number; a rejected payment taken for a confirmed one; the two answers swapped in the settle read
+  and in the case; each of the FIVE readers given yesterday's rule; the family asked while a file waits, and though everybody is confirmed; an unread file passed over; staff's reader taking every number.
+  In `bank-parsers` (9): a period below the headings believed; a future last day believed, with lines and with none; a month-first period with no line; a line two days outside believed, and none allowed outside; the lines alone; the
+  first of two periods; the head of a PDF without headings dropped. On the family's page (6): the account left picked; asked while the file is on its way; an old answer brings the request back; no chooser below the answer; the open
+  drive's words on a closed one; the number in the draft. ⚠ Two of these survived at first. The period below the headings: no test covered it, one was added. The request while a file is on its way: the mutated line did nothing, it was
+  removed, and the condition that does the work was mutated instead.
+- 2026-12-31, the checks on the final code `b26e5ed85`, all on the test server, all green. With a database: api reconciliation 123 (AC9's journey is one of them), domain (reconciliation, settle, races, console) 191, jobs live 13.
+  Every package's own suite without a database: bank-parsers 458, contracts 2,186, domain 5,236, api 1,903, admin 4,145, mobile 4,454, jobs 1,902 and the smaller ones. ⚠ There the database tests are SKIPPED (in the domain 6,518, in the API
+  3,411): beyond the live ones named here they have not been run on this code. That is Task 10. Typecheck and lint of every package, microcopy, friction, survey-advisory, i18n parity and OpenAPI: green.
+  ⚠ SURVIVED, and cannot be seen: the two answers swapped in the review LIST. They differ only when everybody is confirmed, and then there is nobody to list.
+- 2026-12-31, Task 8, the staff pages in Chromium and in WebKit, 19 of 19 checks in each, on a seeded API with real sign-ins and codes: a file under each account, one that stops early, the same payment under both, a wrong pick
+  withdrawn, a drive with everybody confirmed, two banks (names, no number), the case page. Nothing in the console; no account number in the server's log.
+- 2026-12-31, Task 6, the emulator (Pixel_9), Hindi and English, letter size 1.0 and 2.0: both accounts asked for; a file for account 1; the question again below the answer with nothing picked; after the matcher only account 2 is asked
+  for; a file that stops early, then F3 and F6; a file for staff (F5), and nothing asked meanwhile. Found there and fixed: an account not picked looked like plain text; a button that cannot be pressed did not look it; the tops of Hindi
+  vowel signs were cut at 2.0; *"Share a different file instead"* was cut at 2.0 (changed after the walk, not looked at again). Also found, by a mutation that survived: a photo sent right
+  after a file brought back the request from before that file (fixed, pinned). Not walked there: two banks, the password step (render tests only). TalkBack: not run (non-blocking, `-568`).
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created.
+- 2026-12-31, dev-story. AC1 to AC10 are built. Tasks 0 to 9 are done; ⛔ Task 10 (one full `ci:local`) waits for the code review, as the task says.
+- ⭐ The rule is one pure function, `accountCoverage`, with two answers. `poolsWithLateStatementRead`, `stopsBeforeClose` and `banksReadSinceClose` are gone.
+- **Read this in review, choices the story left open or that differ from today:**
+  1. A drive that waits and has ANY unread statement now says `unread_statement`, also when no late one was read (AC3's words). Until now it said `no_statement` there. Five tests pinned the old word and were changed.
+  2. Where everybody is confirmed and one statement is enough, `missing` names the account that is furthest on, not the first (else the page would say "needs a statement" beside one that is being read).
+  3. A printed last day in the future with NO line at all gives no days (there is no last line to take): staff enter them. A period with no line that is shorter read month first is not believed either.
+  4. The family's fallback label, where a number cannot be had and the branch says nothing, is *"Account 1"* / *"खाता 1"*, the words the drive's own page has: *"first account"* has no ruled Hindi. Staff read *"first account"*.
+  5. The refusal "wrong account" on a claim without two accounts shows an existing sentence on the page; the page never offers that reason there.
+- `openapi/v1.yaml` does not change: these routes were never in it.
+- ⚠ **For BigDev:** two of the sample PDFs print their days in a form that AC1's rule does not know (Debug Log). They fall back to the first and last line, so staff and the family would be told that *"the file does not print its days"*,
+  which is not true of them. Widening the rule is a decision.
 
 ### File List
+
+- `.decision-log.md` (changed)
+- `_bmad-output/implementation-artifacts/7-18-a-late-statement-for-each-family-account.md` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (changed)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (changed)
+- `_bmad-output/planning-artifacts/epics.md` (changed)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md` (new)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md` (new)
+- `apps/admin/src/api/client.ts` (changed)
+- `apps/admin/src/api/hooks.ts` (changed)
+- `apps/admin/src/modules/bank-statements/AddList.tsx` (changed)
+- `apps/admin/src/modules/bank-statements/CloseRequest.tsx` (changed)
+- `apps/admin/src/modules/bank-statements/StatementDrivesList.tsx` (changed)
+- `apps/admin/src/modules/bank-statements/StatementFile.tsx` (changed)
+- `apps/admin/src/modules/bank-statements/WithdrawStatement.tsx` (changed)
+- `apps/admin/src/modules/bank-statements/i18n-en.ts` (changed)
+- `apps/admin/src/modules/bank-statements/index.ts` (changed)
+- `apps/admin/src/modules/bank-statements/words.ts` (changed)
+- `apps/admin/src/routes/ReconciliationReviewRoute.tsx` (changed)
+- `apps/admin/tests/bank-statement-client.test.ts` (changed)
+- `apps/admin/tests/bank-statements.test.tsx` (changed)
+- `apps/admin/tests/reconciliation-statement-warnings.test.tsx` (changed)
+- `apps/admin/tests/statement-file.test.tsx` (changed)
+- `apps/api/src/modules/nominee-console/handlers.ts` (changed)
+- `apps/api/src/modules/reconciliation-review/handlers.ts` (changed)
+- `apps/api/src/modules/reconciliation/account-labels.ts` (new)
+- `apps/api/src/modules/reconciliation/handlers.ts` (changed)
+- `apps/api/src/modules/reconciliation/routes.ts` (changed)
+- `apps/api/src/modules/reconciliation/statement-drives.handlers.ts` (changed)
+- `apps/api/src/modules/reconciliation/statement-lists.handlers.ts` (changed)
+- `apps/api/tests/integration/reconciliation/_journey.ts` (changed)
+- `apps/api/tests/integration/reconciliation/review-derived-case.spec.ts` (changed)
+- `apps/api/tests/integration/reconciliation/statement-drives.spec.ts` (changed)
+- `apps/api/tests/integration/reconciliation/statement-each-account.spec.ts` (new)
+- `apps/api/tests/integration/reconciliation/statement-lists-days-and-requests.spec.ts` (changed)
+- `apps/api/tests/integration/reconciliation/statement-lists-end-to-end.spec.ts` (changed)
+- `apps/api/tests/integration/reconciliation/statement-lists.spec.ts` (changed)
+- `apps/api/tests/unit/account-labels.test.ts` (new)
+- `apps/api/tests/unit/nominee-console.test.ts` (changed)
+- `apps/jobs/tests/matcher-races-live.test.ts` (changed)
+- `apps/jobs/tests/pool-lifecycle-live.test.ts` (changed)
+- `apps/jobs/tests/statement-wrong-drive-live.test.ts` (changed)
+- `apps/mobile/components/nominee-console/BankStatementUpload.tsx` (changed)
+- `apps/mobile/components/nominee-console/NomineeConsole.tsx` (changed)
+- `apps/mobile/components/nominee-console/console-resume.ts` (changed)
+- `apps/mobile/components/nominee-console/console-view.ts` (changed)
+- `apps/mobile/components/nominee-console/upload-view.ts` (changed)
+- `apps/mobile/tests/unit/bank-statement-upload-render.test.ts` (changed)
+- `apps/mobile/tests/unit/bank-statement-upload-view.test.ts` (changed)
+- `apps/mobile/tests/unit/nominee-console-resume.test.ts` (changed)
+- `apps/mobile/tests/unit/nominee-console-view.test.ts` (changed)
+- `docs/adr/ADR-0033-bank-statement-intake-pipeline.md` (changed)
+- `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md` (changed)
+- `docs/launch-gate-inventory/inventory-roster.md` (changed)
+- `docs/runbooks/helpline-bank-statement-files.md` (changed)
+- `docs/runbooks/staff-bank-statement-list.md` (changed)
+- `packages/api-client/src/index.ts` (changed)
+- `packages/api-client/tests/member-statement-client.test.ts` (changed)
+- `packages/bank-parsers/README.md` (changed)
+- `packages/bank-parsers/src/cells.ts` (changed)
+- `packages/bank-parsers/src/check-list.ts` (changed)
+- `packages/bank-parsers/src/days.ts` (new)
+- `packages/bank-parsers/src/index.ts` (changed)
+- `packages/bank-parsers/src/pdf-rows.ts` (changed)
+- `packages/bank-parsers/src/pdf-without-headings.ts` (changed)
+- `packages/bank-parsers/src/prove.ts` (changed)
+- `packages/bank-parsers/src/read-file.ts` (changed)
+- `packages/bank-parsers/src/words.ts` (changed)
+- `packages/bank-parsers/tests/check-list.test.ts` (changed)
+- `packages/bank-parsers/tests/days.test.ts` (new)
+- `packages/contracts/src/nominee-console/nominee-console.ts` (changed)
+- `packages/contracts/src/reconciliation/reconciliation-review.ts` (changed)
+- `packages/contracts/src/reconciliation/statement-drives.ts` (changed)
+- `packages/contracts/src/reconciliation/statement-storage.ts` (changed)
+- `packages/contracts/src/reconciliation/statement-transcription.ts` (changed)
+- `packages/contracts/src/reconciliation/statement-withdraw.ts` (changed)
+- `packages/contracts/tests/reconciliation.test.ts` (changed)
+- `packages/domain/src/reconciliation/events.ts` (changed)
+- `packages/domain/src/reconciliation/family-banks-read.ts` (changed)
+- `packages/domain/src/reconciliation/family-statement-read.ts` (new)
+- `packages/domain/src/reconciliation/index.ts` (changed)
+- `packages/domain/src/reconciliation/matcher-reads.ts` (changed)
+- `packages/domain/src/reconciliation/reconciliation-review-read.ts` (changed)
+- `packages/domain/src/reconciliation/settlement-read.ts` (changed)
+- `packages/domain/src/reconciliation/statement-drives-read.ts` (changed)
+- `packages/domain/src/reconciliation/statement-withdraw-write.ts` (changed)
+- `packages/domain/tests/integration/_helpers.ts` (changed)
+- `packages/domain/tests/integration/alert/payment-decision-races.spec.ts` (changed)
+- `packages/domain/tests/integration/alert/settle-cycle.spec.ts` (changed)
+- `packages/domain/tests/integration/pool/cycle-lifecycle-concurrency.spec.ts` (changed)
+- `packages/domain/tests/integration/reconciliation/account-coverage.spec.ts` (new)
+- `packages/domain/tests/integration/reconciliation/review-queue-read.spec.ts` (changed)
+- `packages/domain/tests/integration/reconciliation/statement-drives-read.spec.ts` (changed)
+- `packages/domain/tests/integration/reconciliation/statement-set-aside.spec.ts` (changed)
+- `packages/domain/tests/integration/reconciliation/statement-transcription.spec.ts` (changed)
+- `packages/domain/tests/integration/reconciliation/statement-withdraw.spec.ts` (changed)
+- `packages/domain/tests/reconciliation/account-coverage.test.ts` (new)
+- `packages/domain/tests/reconciliation/payment-resolution.test.ts` (changed)
+- `packages/i18n/locales/en/nominee-console.json` (changed)
+- `packages/i18n/locales/hi/nominee-console.json` (changed)
 
 ### Change Log
 
@@ -436,3 +566,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 | 2026-12-31 | 1.6 | The family sees its whole account number, always (BigDev; `-745`, third dated line). A follow-up note to the Panel written, not sent |
 | 2026-12-31 | 1.7 | W3 replaced: staff phone the family (`-745`, fourth dated line). The follow-up note is SENT, not ruled |
 | 2026-12-31 | 1.8 | The Panel has ruled the follow-up: A, the whole account number (`2026-12-31-747`). No question is open |
+| 2026-12-31 | 2.0 | Built (bmad-dev-story), on main `951b769e8`: AC1 to AC10, Tasks 0 to 9. Status in-progress -> review. Task 10 follows the code review |

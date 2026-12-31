@@ -1,11 +1,11 @@
-# Trustee Panel — what every new member gives us to prove who they are, and who may see it (six questions)
+# Trustee Panel — what every new member gives us to prove who they are, and who may see it (seven questions)
 
-> **Status: WRITTEN 2026-12-30, changed 2026-12-31, ⛔ NOT SENT** (BigDev reads the new Hindi in questions 3 and 5 first, then sends).
-> **It blocks no build in progress.** Nothing below is built. Questions 1 to 5 need their own piece of work after you answer; question 6 is about work in progress.
+> **Status: WRITTEN 2026-12-30, changed 2026-12-31, ⛔ NOT SENT** (BigDev reads the new Hindi in questions 3, 5 and 7 first, then sends).
+> **It blocks no build in progress.** Nothing below is built. Questions 1 to 5 and 7 need their own piece of work after you answer; question 6 is about work in progress.
 > **Nothing is live.** The system is not in production, so no member has joined under the old rules.
 
-**§0 gate (applied before writing):** all six are the Panel's: what the Trust holds about a person and asks of them (1, 3), what counts as proof of who
-they are (2), who sees it (4), and what they are told (5, 6). How a number is read from a card, and how things are stored, is ours.
+**§0 gate (applied before writing):** all seven are the Panel's: what the Trust holds about a person and asks of them (1, 3, 7), what counts as proof of who
+they are (2), who sees it (4, 7), and what they are told (5, 6). How a number is read from a card, and how things are stored, is ours.
 
 ---
 
@@ -17,10 +17,10 @@ they are (2), who sees it (4), and what they are told (5, 6). How a number is re
 
 # The question
 
-**In one sentence:** should everyone who joins give a fresh photo of their face, their PAN number and the last four digits of their Aadhaar, so that we
+**In one sentence:** should everyone who joins give a fresh photo of their face, their PAN number, the last four digits of their Aadhaar and their address, so that we
 know each member is who they say, a banned person cannot come back, and an inspector can tell our member from someone with the same name?
 
-**Why it cannot be decided without you:** it asks new things of every member, changes when a person counts as confirmed, and changes three things you
+**Why it cannot be decided without you:** it asks new things of every member, changes when a person counts as confirmed, and changes several things you
 ruled earlier.
 
 ## The one fact that decides it
@@ -125,6 +125,21 @@ workers cannot take photos of real people's cards.
 
 ---
 
+# Question 7 — Does everyone give their address when they join?
+
+Today nobody is asked for an address when they join. They can add one afterwards, and older ones are kept, but no member of staff can see it. After a
+death, the only addresses staff have are the postal addresses the family gives with the claim (the claimant's and each nominee's).
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | **Yes, and both are kept if they differ.** For a DigiLocker user the address comes from their Aadhaar, and we ask: *"Do you still live at this address?"* / *"क्या आप अब भी इसी पते पर रहते हैं?"* If not, they add the one they live at. *"We keep both addresses."* / *"हम दोनों पते रखते हैं।"* Everyone else types where they live; a field worker helping them may type it. **Who sees it:** the District Admin for their district and the Pariwar Admin; after a death is reported, also the inspector of that visit. | One question for a DigiLocker user, one thing more to type for everyone else. | The Trust holds the home address of every member, so a leak would harm more people. Nobody checks a typed address. |
+| **B** | **Only the address where they live now, typed by everyone.** Nothing is taken from the Aadhaar. | DigiLocker users type it too. | If it is wrong, there is no second address to go to. |
+| **C** | **No change.** | Nothing. | Staff still depend on what the family tells them. |
+
+**Our reading:** **A** — because an Aadhaar address is often old, and the old one may still be where the family lives.
+
+---
+
 # What is at stake right now
 
 - **Live today:** nothing.
@@ -150,7 +165,7 @@ digits, and cannot start unless both are the same.
 - **Corrected in this note, before sending:** it first asked only about the face photo and suggested that a DigiLocker user stays confirmed while staff
   compare the faces. BigDev decided to propose the stricter rule (question 2 A) and added the two numbers (question 3). The words in question 5 were
   first one long text; what the short lines leave out is now their stated cost. On 31 December: a PAN may be shared from DigiLocker (question 3), and the
-  cost of question 6 A was wider than first written.
+  cost of question 6 A was wider than first written. The address (question 7) is new.
 - **Still uncertain:**
   - **The law.** A lawyer must say whether a face photo and a PAN may be asked of every member and used this way, whether the Aadhaar photo from
     DigiLocker may be used for the comparison, whether the photo may be used after a death, and whether the short lines tell people enough. The question
@@ -160,6 +175,8 @@ digits, and cannot start unless both are the same.
   - **Who checks a DigiLocker user's PAN.** If they share it from DigiLocker, nobody has to check the number. Other companies take a PAN that way, with
     the person's permission. We have not tried it, and the Trust's own access to DigiLocker must allow it. If they send a photo of
     the card later, staff check it, as they do for those who send photos of their cards.
+  - **The address.** A lawyer must also say whether we may take it from the Aadhaar and keep it. Those who send photos of their cards must type it: they
+    photograph the front of the Aadhaar card, and the address is on the back.
   - **How much work it is for staff.** Every member needs one look within 15 days. Nothing is measured.
   - How people who cannot or will not be photographed finish joining (question 1 A).
 - **What we do not propose:** no computer compares faces; people do. Inspectors never see the PAN card or the Aadhaar card.
@@ -172,8 +189,8 @@ digits, and cannot start unless both are the same.
 We want to be sure of three things: that the person joining is who they say, that someone you banned cannot come back with a new phone number, and that
 the person who died is our member and not someone with the same name. A fresh face photo, a PAN number and four Aadhaar digits from everyone would do all
 three. We suggest: everyone gives a face photo (1 A); DigiLocker counts only once the face matches (2 A); everyone gives the two numbers, and a missing PAN
-delays being confirmed but shuts nobody out (3 A); the inspector may use the face photo at the visit (4 A); two short lines tell people (5 A); and one line
-is dropped from the screen about card photos (6 A). If this section and the evidence below disagree, the evidence is the record.
+delays being confirmed but shuts nobody out (3 A); the inspector may use the face photo at the visit (4 A); two short lines tell people (5 A); one line
+is dropped from the screen about card photos (6 A); and everyone gives an address, the old one kept beside the new (7 A). If this section and the evidence below disagree, the evidence is the record.
 
 ---
 ---
@@ -226,6 +243,8 @@ is dropped from the screen about card photos (6 A). If this section and the evid
 - `createDigiLockerProvider` reads the Aadhaar profile only; no code asks DigiLocker for a PAN. The line people read first says *"We only read your name,
   date of birth and photo"* (`kyc.consent_explainer`). It leaves out the last four Aadhaar digits, which are kept too; Story 13.9a corrects it. The PAN sentence in question 3 comes
   only when a PAN can be shared.
+- `member_addresses` (Story 3.9) keeps every address a member adds after joining; nothing overwrites one. It does not record where an address came from. Only
+  the member's own data download reads it, and gives the newest alone. The mapper for DigiLocker's reply reads no address.
 - `3.16-DL11c` in `deferred-work.md` already records that the after-death check cannot see the copies.
 - No column holds a member's PAN. `aadhaar_masked_id` holds the last four Aadhaar digits, and only DigiLocker fills it.
 - `lock-in-expiry.ts`: at the end of the waiting period a member whose identity is not confirmed goes to `pending-valid`; the claim side then needs an
@@ -236,6 +255,8 @@ is dropped from the screen about card photos (6 A). If this section and the evid
 ## E4 — Commands to re-verify every claim
 
 ```
+grep -c "Poa" apps/api/src/modules/kyc/providers/digilocker/mapper.ts                                # 0
+grep -rlE "from\(memberAddresses\)" apps/*/src packages/*/src | sort | tr '\n' ' '                    # data-export/assemble.ts and member/address.ts, both in packages/domain/src
 grep -c "Nothing changes at joining for now" .decision-log.md                                       # at least 1
 grep -c "Nothing is copied or kept" .decision-log.md                                                # at least 1
 grep -c "a banned person can join again on a NEW mobile" _bmad-output/implementation-artifacts/deferred-work.md          # at least 1

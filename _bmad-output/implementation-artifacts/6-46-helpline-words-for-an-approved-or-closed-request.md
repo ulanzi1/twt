@@ -323,3 +323,13 @@ Changed
 | 2026-12-31 | 1.5 | Code review: `6.46-D5` decided by BigDev (`2026-12-31-771`), the table and AC5 name the case; 4 patches open. Next free decision `-772` |
 | 2026-12-31 | 1.6 | Code review: the 4 patches applied and read by a second set of readers; 2 deferred. Stays `review` until it lands |
 | 2027-01-01 | 1.7 | A fourth reader over the two review commits: records corrected (`6.46-D7`, who read what); `6.46-D8` recorded |
+| 2027-01-01 | 1.8 | Rebased onto `origin/main` `8104dce19` (the new-year fix for four `apps/jobs` tests, PR #462). The commit ids changed (below); `git range-diff` shows all 14 commits unchanged |
+
+**Commit ids after the 2027-01-01 rebase** (the lines above keep the ids they were written with):
+
+| Written as | Now |
+|---|---|
+| `292f3f7b0` (records: built) | `b38dffa34` |
+| `97a35d869` (decision `-771`) | `3809f38ef` |
+| `f359f3ae5` (review fixes) | `477d3fd4d` |
+| `c962ae547` (records: review) | `8990a7d5c` |

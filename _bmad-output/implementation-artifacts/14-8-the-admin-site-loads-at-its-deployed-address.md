@@ -104,6 +104,26 @@ No predicate that gates a member's access to a benefit is added or changed.
 - [x] **Task 6 - Papers and Cloudflare** (AC8): `terraform fmt -check` and `terraform validate` (`init -backend=false`; ⛔ do not commit the lock file); ⛔ no `plan`, no `apply`.
 - [ ] **Task 7 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review.
 
+### Review Findings
+
+Code review 2026-12-31 of `a5c28288e..1a511d4d2` (Blind Hunter, Edge Case Hunter, Acceptance Auditor). The Auditor found AC1 to AC8 met (AC7 on the record only) and no gap on the invariant checklist. 1 decision (answered), 7 patches (all applied, BigDev "apply every patch"), 1 deferred (found while applying), 2 dismissed.
+
+- [x] [Review][Decision] "View appeals for this member" opens a page that is not about this member [apps/admin/src/modules/member-status/MemberStatusPanel.tsx:163] — `/p/<id>/moderation/appeals` lists every OPEN appeal of the Pariwar; a decided appeal of this member is not there. Only `trustee_panel` holds `member.decide_moderation_appeal`, so anyone else reads "Could not load appeals." DL5 chose the address without `member`; the words were not asked about. **Answered by BigDev, 2026-12-31: rename the button "View open appeals in this Pariwar"** (cost: staff find the member by the ID column; other roles still see the load error). ⇒ the patch below.
+- [x] [Review][Patch] (low) Rename the button "View open appeals in this Pariwar", with its test [apps/admin/src/modules/member-status/MemberStatusPanel.tsx:167]
+- [x] [Review][Patch] (medium) The start-up check does not compare the admin address with `WEBAUTHN_RP_ID` [apps/api/src/config.ts:352] — `ADMIN_HOST` = the main domain or `www.` passes: `twt-admin` (10000) then outranks both public routers, so `/p/…`, `/invite`, `/peer-request` and the two `.well-known` files answer with the admin page. A mistyped or foreign `WEBAUTHN_RP_ID` also passes, and every passkey fails. In production, refuse unless the host is a name UNDER the RP ID and not `www.`. ⚠ The api refusing is a signal; it does not stop Traefik applying the labels.
+- [x] [Review][Patch] (low) A trailing dot, a port or `*.` passes the start-up check [apps/api/src/config.ts:355] — tried: `new URL(v).origin === v` for all three. Dot: the site opens, every sign-in is refused. Port or `*`: not the address the README allows ("no port"). In production, require a bare host name.
+- [x] [Review][Patch] (low) While the api is down, the admin address answers `/api/v1` with the admin page and 200 [apps/admin/nginx.conf:24] — Traefik drops a stopped container's router, so `twt-admin` takes the path. Add `location /api/ { return 503; }` and a test leg.
+- [x] [Review][Patch] (low) The link check misses links written as `href:` in an object [apps/admin/tests/deployed-address.test.ts:265] — `trustee-lite/crossLinks.ts` and `helpdesk/crossLinks.ts` are not read; their addresses all exist today. AC4 names only the attribute forms.
+- [x] [Review][Patch] (low) The README's rule for the DNS record is not enough [infra/dokploy/README.md:51] — `admin.test.example.org` has the right first part, but the record made is `admin.<zone>`. Say `ADMIN_HOST` is `admin.` + the zone's name.
+- [x] [Review][Patch] (low) The File List leaves out `epics.md` and `.decision-log.md` [this file, Dev Agent Record]
+
+**The fixes were read by a fresh reviewer before commit:** the `href:` scan still missed the two Trustee-Lite links written `id ? '…' : null` (fixed; a dead one of them now fails the test); two comments and one README sentence corrected. Left as a limit: a public suffix as `WEBAUTHN_RP_ID` (`org.in`) passes the start-up check.
+
+**Checked after the fixes:** the admin and api tests touched (56 and 24), lint and typecheck of `@twt/admin` and `@twt/api`, `microcopy:check`, `friction:check`: green. Each new leg goes red with its fix removed. The `/api/` rule tried on `nginx:1.27-alpine`: 503 there; the page and `/assets/` as before.
+
+Dismissed: no certificate for the main domain and port 80 closed (row `14-9` has the first, `-742`; Cloudflare's `always_use_https` is on) · other stacks on the same Dokploy host (each environment has its own).
+- [x] [Review][Defer] `compose.yaml` does not give the `api` service `OTP_AUDIT_CORRELATION_KEY`, which the api requires in production, so it cannot start [infra/dokploy/compose.yaml:30] — deferred, pre-existing; to row `14-9`. Seen with `loadConfig` given only the names that file passes: this one was missing. ⛔ Not tried on a server.
+
 ## Dev Notes
 
 ### The files
@@ -189,8 +209,9 @@ New: `apps/admin/tests/deployed-address.test.ts`, `apps/admin/tests/_traefik-rul
 
 Changed: `infra/dokploy/compose.yaml`, `infra/dokploy/README.md`, `infra/cloudflare/zone.tf`, `infra/cloudflare/.terraform-plan-expectations.md`, `apps/admin/Dockerfile`, `apps/admin/nginx.conf`, `apps/admin/vite.config.ts`, `apps/admin/README.md`, `apps/admin/package.json`, `apps/admin/src/modules/member-status/MemberStatusPanel.tsx`, `apps/admin/src/modules/member-status/MemberSearchPage.tsx`, `apps/admin/tests/member-status-panel.test.tsx`, `apps/api/src/config.ts`, `turbo.json`, `pnpm-lock.yaml`
 
-Records: this file, `sprint-status.yaml`, `deferred-work.md`
+Records: this file, `sprint-status.yaml`, `deferred-work.md`, `epics.md`, `.decision-log.md`
 
 ### Change Log
 
 - 2026-12-31: built (Tasks 1 to 6); status review. Task 7 (code review, then one full gate) is open.
+- 2026-12-31: code review done, its fixes applied; status stays review. Beyond AC3, a deployment now also refuses an address that is not a bare host under `WEBAUTHN_RP_ID`; the appeals button reads "View open appeals in this Pariwar". Task 7: the full gate and the other packages' tests are still to run.

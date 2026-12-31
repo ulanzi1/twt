@@ -18320,3 +18320,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Seen at the landing of 7.27 (2026-12-31) — one time limit, not in that row
 
 - **`apps/api/tests/integration/member-moderation/member-moderation.spec.ts`, "AC4: an audit line is written per action"** failed once on `main`'s run `52925342716` (attempt 1; attempt 2 and the PR run passed): the audit write is fire-and-forget and the test waits a fixed 200 ms before it reads. Fix: wait until the line is there. Owner: NONE.
+
+## Deferred from: code review of 14-8-the-admin-site-loads-at-its-deployed-address.md (2026-12-31)
+
+- **The `api` service of `infra/dokploy/compose.yaml` is not given `OTP_AUDIT_CORRELATION_KEY`**, which `loadConfig` requires when `NODE_ENV=production`, so the api would not start. Seen with `loadConfig` given only the 19 names that service passes; ⛔ not tried on a server. Pre-existing. Owner: row `14-9`.

@@ -14,13 +14,13 @@ const claimT = (key: string, locale: 'en' | 'hi') => t(key, undefined, { locale,
 const APPROVED = {
   en: {
     refused:
-      'This claim was not approved: the person was not a member of the Trust when they died. If you believe that was a mistake, you can ask us to look at it again.',
-    identityWait: 'We need to confirm a few details before this claim can go ahead. Our staff will contact you.',
+      'This request was not approved: the person was not a member of the Trust when they died. If you think this is wrong, you can ask us to look again.',
+    identityWait: 'We need to confirm a few details before this request can go ahead. Our staff will contact you.',
   },
   hi: {
     refused:
-      'यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय वे ट्रस्ट के सदस्य नहीं थे। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
-    identityWait: 'इस दावे के आगे बढ़ने से पहले हमें कुछ विवरणों की पुष्टि करनी है। हमारे कर्मचारी आपसे संपर्क करेंगे।',
+      'यह अनुरोध स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय वे ट्रस्ट के सदस्य नहीं थे। यदि आपको यह गलत लगता है, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
+    identityWait: 'इस अनुरोध के आगे बढ़ने से पहले हमें कुछ विवरणों की पुष्टि करनी है। हमारे कर्मचारी आपसे संपर्क करेंगे।',
   },
 } as const
 

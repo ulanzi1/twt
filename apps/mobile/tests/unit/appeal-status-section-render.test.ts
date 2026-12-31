@@ -140,15 +140,15 @@ import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/pe
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const claimT = (key: string, locale: 'en' | 'hi' = 'en') => realT(key, undefined, { locale, namespace: 'claim' })
 
-// `2026-12-26-656` item 13 — the approved words, over 90 days then within them.
+// `2026-12-26-656` item 13 — the approved words, over 90 days then within them, as `2026-12-31-770` Q2 A made them shorter.
 const LAPSED = {
   en: [
-    "This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, you can ask us to look at it again.",
-    "This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, or if something they could not control stopped them from paying, you can ask us to look at it again.",
+    "This request was not approved: the membership had lapsed before the death, because the fee was unpaid. If you think this is wrong, you can ask us to look again.",
+    "This request was not approved: the membership had lapsed before the death, because the fee was unpaid. If this is wrong, or something outside their control stopped them from paying, you can ask us to look again.",
   ],
   hi: [
-    'यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
-    'यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, या वे किसी ऐसे कारण से शुल्क नहीं दे सके जो उनके वश में नहीं था, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
+    'यह अनुरोध स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले सदस्यता समाप्त हो चुकी थी। यदि आपको यह गलत लगता है, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
+    'यह अनुरोध स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले सदस्यता समाप्त हो चुकी थी। यदि यह गलत है, या वे किसी ऐसे कारण से शुल्क नहीं दे सके जो उनके वश में नहीं था, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
   ],
 } as const
 

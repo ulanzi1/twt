@@ -41,10 +41,18 @@ export const CLAIM_CONTACT_AGREEMENT_VERSIONS: Readonly<Record<string, ClaimCont
     namesWhatsapp: true,
     hiReviewed: false,
   },
+  // v3 — Story 6.44 (`2026-12-31-768` DL13; `2026-12-31-769` item 3): v2 with "request for support" / "सहायता का अनुरोध" for "claim" / "दावा" (`2026-12-16-596` Q3 B),
+  // every other word as it was. BigDev's reading of the Hindi counts as the human review of roster Row 36 (a) (`-768` item 15).
+  '2026-12-31.v3-pending-story-0.13': {
+    en: 'I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this request for support.',
+    hi: 'मैं सहमति देता/देती हूँ कि ट्रस्ट सहायता के इस अनुरोध के बारे में मुझसे टेक्स्ट संदेश, व्हाट्सएप, फ़ोन कॉल या डाक द्वारा संपर्क कर सकता है।',
+    namesWhatsapp: true,
+    hiReviewed: true,
+  },
 };
 
 /** The version recorded on every NEW `claim_contact_agreement` row. */
-export const CLAIM_CONTACT_AGREEMENT_COPY_VERSION = '2026-10-20.v2-pending-story-0.13';
+export const CLAIM_CONTACT_AGREEMENT_COPY_VERSION = '2026-12-31.v3-pending-story-0.13';
 
 /** The version a recorded id names — `undefined` for an id this registry does not know (read it as ⛔ eligible). */
 export function claimContactAgreementVersion(copyVersion: unknown): ClaimContactAgreementVersion | undefined {

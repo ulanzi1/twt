@@ -370,9 +370,9 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
     await contact(d, s, { linked: null });
     const h = harness({ config: { [`sms.claim_correction.helpline_number.${PARIWAR}`]: '+911800123456' } });
     await tick(h, [s]);
-    const a = h.sent.filter((m) => m.body.includes('दावा आगे नहीं बढ़ सका') && m.to.endsWith(A));
+    const a = h.sent.filter((m) => m.body.includes('अनुरोध आगे नहीं बढ़ सका') && m.to.endsWith(A));
     expect(a).toHaveLength(1);
-    expect(a[0]!.body).toBe(`${NAME} के लिए किया गया एक दावा आगे नहीं बढ़ सका। कृपया हेल्पलाइन +911800123456 पर कॉल करें।`); // ⛔ normalised
+    expect(a[0]!.body).toBe(`${NAME} के लिए किया गया सहायता का एक अनुरोध आगे नहीं बढ़ सका। कृपया हेल्पलाइन +911800123456 पर कॉल करें।`); // ⛔ normalised
     const appeal = textsTo(h, CLAIMANT);
     expect(appeal).toHaveLength(1);
     expect(appeal[0]!.body).not.toContain('+911800123456');
@@ -398,9 +398,9 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
     const s = await refusedS(d);
     const h = harness();
     await tick(h, [s]);
-    const a = h.sent.filter((m) => m.body.includes('दावा आगे नहीं बढ़ सका') && m.to.endsWith(A));
+    const a = h.sent.filter((m) => m.body.includes('अनुरोध आगे नहीं बढ़ सका') && m.to.endsWith(A));
     expect(a).toHaveLength(1);
-    expect(a[0]!.body).toBe(`${NAME} के लिए किया गया एक दावा आगे नहीं बढ़ सका। कृपया हेल्पलाइन ${HELPLINE} पर कॉल करें।`);
+    expect(a[0]!.body).toBe(`${NAME} के लिए किया गया सहायता का एक अनुरोध आगे नहीं बढ़ सका। कृपया हेल्पलाइन ${HELPLINE} पर कॉल करें।`);
     expect(textsTo(h, B)).toEqual([]);
     const rows = await rowsOf(s);
     expect(rows.find((r) => r.purpose === 'suspicion_refusal')).toMatchObject({ outcome: 'accepted', recipient_version_id: d.v1, attempt_count: 1 });
@@ -479,7 +479,7 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
     expect(await of(sentinel)).toMatchObject({ outcome: 'no_target', detail: 'no_target:no_sendable_number' });
     expect(await of(erased)).toMatchObject({ outcome: 'no_target', detail: 'name:erased' });
     expect(h.sent.some((m) => m.body.includes('[anonymized]'))).toBe(false);
-    expect(h.sent.filter((m) => m.body.includes('एक दावा आगे नहीं बढ़ सका'))).toEqual([]);
+    expect(h.sent.filter((m) => m.body.includes('एक अनुरोध आगे नहीं बढ़ सका'))).toEqual([]);
   });
 
   // ── (c) `-293` item 1 B — the refused person ──────────────────────────────────────────────────────────────────
@@ -494,7 +494,7 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
     const until = claim.suspicionRefusalAppealUntil(decidedAt);
     const ddmmyyyy = `${until.slice(8, 10)}-${until.slice(5, 7)}-${until.slice(0, 4)}`;
     expect(textsTo(h, CLAIMANT).map((m) => m.body)).toEqual([
-      `The claim for ${NAME} could not go ahead. It can be appealed until ${ddmmyyyy}. Please call the helpline.`, // `-379` Q2 A — ⛔ number
+      `The request for support for ${NAME} could not go ahead. It can be appealed until ${ddmmyyyy}. Please call the helpline.`, // `-379` Q2 A — ⛔ number
     ]);
     expect((await rowsOf(s)).find((r) => r.purpose === 'refusal_appeal_notice')).toMatchObject({ outcome: 'accepted', recipient_version_id: null });
   });
@@ -585,7 +585,7 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
     const closure = h.sent.filter((m) => m.body.includes('बंद कर दिया गया है'));
     expect(closure).toHaveLength(1);
     expect(closure[0]!.to.endsWith(A)).toBe(true);
-    expect(closure[0]!.body).toBe(`${NAME} के लिए आपका दावा बंद कर दिया गया है। कृपया हेल्पलाइन ${HELPLINE} पर कॉल करें।`);
+    expect(closure[0]!.body).toBe(`${NAME} के लिए सहायता का आपका अनुरोध बंद कर दिया गया है। कृपया हेल्पलाइन ${HELPLINE} पर कॉल करें।`);
     expect((await rowsOf(r)).find((x) => x.purpose === 'closed_after_appeal')).toMatchObject({ outcome: 'accepted', recipient_version_id: d.v1 });
     // A second run: ⛔ second closure text (the finished row).
     await tick(h, [r, s]);
@@ -610,8 +610,8 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
   });
 
   it.each([
-    ['innocent', 'en', 'Your claim for Ramesh Kumar Sharma has been closed. Please call the helpline 1800123456.'],
-    ['guilty', 'hi', 'Ramesh Kumar Sharma के लिए आपका दावा बंद कर दिया गया है। कृपया हेल्पलाइन 1800123456 पर कॉल करें।'],
+    ['innocent', 'en', 'Your request for support for Ramesh Kumar Sharma has been closed. Please call the helpline 1800123456.'],
+    ['guilty', 'hi', 'Ramesh Kumar Sharma के लिए सहायता का आपका अनुरोध बंद कर दिया गया है। कृपया हेल्पलाइन 1800123456 पर कॉल करें।'],
   ] as const)('⭐ (d) found %s ⇒ swept end to end: ONE registered `closed_notice` text to the FILER in `%s`; a second run sends ⛔', async (outcome, locale, words) => {
     const own = isolated();
     const d = await seedDeath({ pariwarId: own });

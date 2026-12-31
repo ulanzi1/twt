@@ -37,8 +37,8 @@ import type { DpdpaConsentLocale, DpdpaConsentType } from '@twt/contracts';
  */
 const DPDPA_CONSENT_COPY: Record<DpdpaConsentType, Record<DpdpaConsentLocale, string>> = {
   claim_time_dpdpa: {
-    en: 'I consent to the Trust processing the deceased member’s, my, and the nominees’ personal information as needed to verify and settle this claim.',
-    hi: 'मैं ट्रस्ट को इस दावे की जाँच और निपटान के लिए दिवंगत सदस्य की, मेरी और नामितों की व्यक्तिगत जानकारी संसाधित करने की सहमति देता/देती हूँ।',
+    en: 'I consent to the Trust processing the deceased member’s, my, and the nominees’ personal information as needed to verify and settle this request for support.',
+    hi: 'मैं ट्रस्ट को सहायता के इस अनुरोध की जाँच और निपटान के लिए दिवंगत सदस्य की, मेरी और नामितों की व्यक्तिगत जानकारी संसाधित करने की सहमति देता/देती हूँ।',
   },
   sahyog_vivran_publication: {
     en: 'I consent to publishing the contributor list and verifier names on the deceased member’s Sahyog Vivran (contribution transparency) page. You may decline this without affecting the claim.',

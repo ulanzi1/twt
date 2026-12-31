@@ -160,17 +160,17 @@ describe.skipIf(!hasDatabase)('Story 6.37d — the claimant\'s WhatsApp step (li
     return mine;
   };
 
-  async function seed(opts: SeedReturnedClaimOptions & { readonly pariwarId?: string; readonly basis?: 'v2_en' | 'old' } = {}) {
+  async function seed(opts: SeedReturnedClaimOptions & { readonly pariwarId?: string; readonly basis?: 'current_en' | 'old' } = {}) {
     const pariwarId = opts.pariwarId ?? PARIWAR;
     const s = await seedReturnedClaim(pool, pariwarId, enc, opts);
     claims.push(s.claimCaseId);
     members.push(s.deceasedMemberId);
     const { rows } = await pool.query<{ day0: string }>(`SELECT to_char(day0, 'YYYY-MM-DD') AS day0 FROM claim_correction_runs WHERE run_id = $1`, [s.runId]);
-    if ((opts.basis ?? 'v2_en') === 'v2_en') {
+    if ((opts.basis ?? 'current_en') === 'current_en') {
       await pool.query(
         `UPDATE consent_records SET consent_payload = $2::jsonb
           WHERE consent_id = (SELECT agreement_consent_id FROM claim_contacts WHERE claim_case_id = $1)`,
-        [s.claimCaseId, JSON.stringify({ checkboxTextShown: 'v2', locale: 'en', copyVersion: claim.CLAIM_CONTACT_AGREEMENT_COPY_VERSION })],
+        [s.claimCaseId, JSON.stringify({ checkboxTextShown: 'x', locale: 'en', copyVersion: claim.CLAIM_CONTACT_AGREEMENT_COPY_VERSION })],
       );
     }
     await pool.query(`UPDATE claim_contacts SET contact_locale = 'en' WHERE claim_case_id = $1`, [s.claimCaseId]);
@@ -246,7 +246,7 @@ describe.skipIf(!hasDatabase)('Story 6.37d — the claimant\'s WhatsApp step (li
   }
 
   // ── The CERTIFICATE chase's own fixture (Review R8, 2026-10-20) — ported from `claim-contact-ladder-live.test.ts`'s
-  // `seedWait` (itself "6.19d's own fixture, copied"), + a v2 WhatsApp-eligible agreement (that fixture's own payload
+  // `seedWait` (itself "6.19d's own fixture, copied"), + a WhatsApp-eligible agreement (that fixture's own payload
   // carries no `copyVersion`, so WhatsApp would never be eligible on a claim seeded by it alone). A claim at
   // `verifier_review` with a MISSING (or rejected) certificate — the correction chase's `seedReturnedClaim` bakes in an
   // ACCEPTED certificate, which makes any certificate run on it self-stop immediately (CR5), so this is a SEPARATE
@@ -313,7 +313,7 @@ describe.skipIf(!hasDatabase)('Story 6.37d — the claimant\'s WhatsApp step (li
           consentType: 'claim_contact_agreement',
           consentArtifactRef: cid,
           grantedViaActor: 'member_self',
-          consentPayload: { checkboxTextShown: 'v2', locale: 'en', copyVersion: claim.CLAIM_CONTACT_AGREEMENT_COPY_VERSION },
+          consentPayload: { checkboxTextShown: 'x', locale: 'en', copyVersion: claim.CLAIM_CONTACT_AGREEMENT_COPY_VERSION },
           grantedAt: new Date(Date.now() - 60_000),
         } as never)
         .returning({ consentId: schema.consentRecords.consentId });

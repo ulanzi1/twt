@@ -130,9 +130,9 @@ describe('<HelplineClaimContact>', () => {
   it('⭐ the agreement is read aloud from the SAME copy the app shows — in Hindi and English', async () => {
     renderCard();
     const box = await screen.findByTestId('helpline-contact-agreement');
-    expect(box).toHaveTextContent('मैं सहमति देता/देती हूँ कि ट्रस्ट इस दावे के बारे में');
+    expect(box).toHaveTextContent('मैं सहमति देता/देती हूँ कि ट्रस्ट सहायता के इस अनुरोध के बारे में');
     expect(box).toHaveTextContent(
-      'I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this claim.',
+      'I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this request for support.',
     );
     // Story 6.37d (`-367` decision 2 / `-368` Q2 A): the old words are gone — ⛔ the nominees, ⛔ "any other means".
     expect(box).not.toHaveTextContent(/the nominees and the claimant named here/);

@@ -28,8 +28,8 @@ describe('Story 6.24a — the closed claim', () => {
     })
   }
 
-  it('the English is RF12\'s words exactly — and ⛔ no member-facing word mentions suspicion, fraud, a changed nominee or a reason', () => {
-    expect(t('closed.body', undefined, { locale: 'en', namespace: 'claim' })).toBe('This claim has been closed. Please call the helpline.')
+  it('the English is RF12\'s words exactly, with "request" for "claim" (`2026-12-31-770` Q1 A) — and ⛔ no member-facing word mentions suspicion, fraud, a changed nominee or a reason', () => {
+    expect(t('closed.body', undefined, { locale: 'en', namespace: 'claim' })).toBe('This request has been closed. Please call the helpline.')
     const en = Object.values(CLOSED_HELPLINE_COPY).map((k) => t(k, undefined, { locale: 'en', namespace: 'claim' })).join(' ')
     expect(en).not.toMatch(/suspicio|fraud|chang|nominee|appeal|refus|after the death/i)
     const hi = Object.values(CLOSED_HELPLINE_COPY).map((k) => t(k, undefined, { locale: 'hi', namespace: 'claim' })).join(' ')

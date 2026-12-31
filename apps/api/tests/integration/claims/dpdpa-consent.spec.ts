@@ -40,7 +40,7 @@ const ACCESS_TTL_MS = 15 * 60 * 1000;
 type Json = Record<string, unknown>;
 
 const EN_PROCESSING_COPY =
-  'I consent to the Trust processing the deceased member’s, my, and the nominees’ personal information as needed to verify and settle this claim.';
+  'I consent to the Trust processing the deceased member’s, my, and the nominees’ personal information as needed to verify and settle this request for support.';
 
 /**
  * ⭐ Seed a PRE-11b.9 publication grant directly — the row `2026-08-28-160` cl.5 preserves.

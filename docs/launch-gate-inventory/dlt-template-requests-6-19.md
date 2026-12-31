@@ -119,6 +119,7 @@ shorter per-segment length.
   Templates 27–28 (Story 13.9, dated 2026-12-26): 27 (hi) 71.7 %, 28 (en) 70.6 %; two name boxes side by side, both alphanumeric (the real `checkDltTemplateShape`, no problem found).
   Templates 29–30 (Story 6.42, dated 2026-12-29): 29 (hi) 56.9 %, 30 (en) 55.9 % (the real `checkDltTemplateShape`, no problem found). 30 ends `… helpline <variable>.`, as 8 and 10 do (Row 30 (d)'s question below).
   Templates 31–32 (Story 6.41, dated 2026-12-30): 31 (hi) 95.3 %, 32 (en) 95.8 %, one variable of six digits (the real `checkDltTemplateShape`, no problem found).
+  ⭐ Templates 1–12, their words changed (Story 6.44, dated 2026-12-31; this replaces their figures above): 1–6 at 86.0–88.5 %, 7–12 at 49.7–62.6 % (the real `checkDltTemplateShape`, no problem found).
 - **⛔ Another type for `{member}` / `{date}`** — the claim texts' words are ratified; a type that needs a different text (a date type, a
   shorter name) is a text change and goes back through the §0 gate.
   ⚠ *Dated note, 2026-10-22 (row 6-37e, [`2026-10-22-377`](../../.decision-log.md#decision-2026-10-22-377)):* the shorter name form for an over-long name (`-359` / `-362` B —
@@ -126,7 +127,7 @@ shorter per-segment length.
   it is a VALUE of the same alphanumeric `{member}` variable. Its full stop is asked at Row 30 (d) with the date's hyphen.
   ⚠ *Dated note, 2026-10-22 ([`2026-10-22-380`](../../.decision-log.md#decision-2026-10-22-380)) — ⛔ a word above edited:* the `-377` note above is SUPERSEDED by [`2026-10-22-379`](../../.decision-log.md#decision-2026-10-22-379) Q1 A — ⛔ "Ramesh S."; the name travels in two 30-letter alphanumeric variables side by side, whole whenever it fits 60, shortened above 60 by the Panel's rule (titles dropped, then initials from the front, ⛔ never the last word); only a name that still does not fit is refused / `no_target:name_too_long`. The rows and rules change with the code.
 - ⚠ *"A variable cannot be the last word"* (MSG91's FAQ — secondary, undated): templates 8 and 10 end `… helpline <variable>.` (a
-  final full stop) — asked at Row 30 (d). Since Story 6.37e's rework 12 and 14 end in words (`-379` Q2 A).
+  final full stop) — asked at Row 30 (d). Since Story 6.37e's rework 12 and 14 end in words (`-379` Q2 A). ⭐ Since Story 6.44 template 6 ends the same way as 8 and 10 (`… on <variable>.`): the same question.
 - Each registry's unit test runs `checkDltTemplateShape` over every entry; the CI gate `dlt-typed-variables` keeps every variable typed.
 
 ## ⛔ Not registrable — the five alert categories (Story 6.34 TV6)
@@ -146,18 +147,18 @@ by the alert SMS rung; provisioning `sms.dlt.template_id.<category>` still does 
 
 | # | Message | Locale | Owning story | Config key (D7) | Variable types — select in SmartPing's tagging section, in order | MSG91 template (`##name##` per variable — TV13) |
 |---|---|---|---|---|---|---|
-| 1 | Correction-return reminder | hi | 6.19b | `sms.dlt.template_id.claim_correction.reminder.hi` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | दावा ##reference##: आपके परिवार के दावे के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन ##helpline## पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका दावा अब भी खुला है। |
-| 2 | Correction-return reminder | en | 6.19b | `sms.dlt.template_id.claim_correction.reminder.en` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | Claim ##reference##: the bank details on your family's claim need correcting. Please call the helpline on ##helpline##, or the District Admin will contact you. Your claim is still open. |
-| 3 | Closure notice | hi | 6.19b builds (D32, `2026-09-29-266` §5); 6.19c sends | `sms.dlt.template_id.claim_correction.closure_notice.hi` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | दावा ##reference##: बैंक विवरण में सुधार प्राप्त न होने के कारण यह दावा बंद कर दिया गया है। इस बंद किए जाने के विरुद्ध अपील नहीं की जा सकती। नया दावा हेल्पलाइन ##helpline## या ज़िला प्रशासक के माध्यम से दर्ज किया जा सकता है। |
-| 4 | Closure notice | en | 6.19b builds (D32); 6.19c sends | `sms.dlt.template_id.claim_correction.closure_notice.en` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | Claim ##reference##: this claim was closed because no correction of the bank details was received. This closure cannot be appealed. A new claim may be filed through the helpline on ##helpline## or the District Admin. |
-| 5 | Replacement-certificate reminder | hi | 6.19d | `sms.dlt.template_id.claim_correction.certificate_reminder.hi` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | दावा ##reference##: आपके परिवार के दावे के लिए ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन ##helpline## पर कॉल करें। आपका दावा अब भी खुला है। |
-| 6 | Replacement-certificate reminder | en | 6.19d | `sms.dlt.template_id.claim_correction.certificate_reminder.en` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | Claim ##reference##: your family's claim still needs a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on ##helpline##. Your claim is still open. |
-| 7 | Suspicion refusal notice (`-262` FQ7 B) | hi | 6.24b | `sms.dlt.template_id.suspicion_notice.refusal_notice.hi` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | ##member1####member2## के लिए किया गया एक दावा आगे नहीं बढ़ सका। कृपया हेल्पलाइन ##helpline## पर कॉल करें। |
-| 8 | Suspicion refusal notice (`-262` FQ7 B) | en | 6.24b | `sms.dlt.template_id.suspicion_notice.refusal_notice.en` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | A claim for ##member1####member2## could not go ahead. Please call the helpline ##helpline##. |
-| 9 | Closure after an allowed appeal (`-291` Q2 B); and a claim closed by a fraud finding, to the person who filed (`-477` Q8 (a) A, `-635` — 6.22f) | hi | 6.24b | `sms.dlt.template_id.suspicion_notice.closed_notice.hi` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | ##member1####member2## के लिए आपका दावा बंद कर दिया गया है। कृपया हेल्पलाइन ##helpline## पर कॉल करें। |
-| 10 | Closure after an allowed appeal (`-291` Q2 B); and a claim closed by a fraud finding, to the person who filed (`-477` Q8 (a) A, `-635` — 6.22f) | en | 6.24b | `sms.dlt.template_id.suspicion_notice.closed_notice.en` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | Your claim for ##member1####member2## has been closed. Please call the helpline ##helpline##. |
-| 11 | The refused person's appeal date (`-293` item 1 B, `-379` Q2 A) | hi | 6.24b | `sms.dlt.template_id.suspicion_notice.appeal_notice.hi` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 alphanumeric (last date to appeal, `DD-MM-YYYY`, ≤ 10) | ##member1####member2## के लिए किया गया दावा आगे नहीं बढ़ सका। इसके विरुद्ध ##date## तक अपील की जा सकती है। कृपया हेल्पलाइन पर कॉल करें। |
-| 12 | The refused person's appeal date (`-293` item 1 B, `-379` Q2 A) | en | 6.24b | `sms.dlt.template_id.suspicion_notice.appeal_notice.en` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 alphanumeric (last date to appeal, `DD-MM-YYYY`, ≤ 10) | The claim for ##member1####member2## could not go ahead. It can be appealed until ##date##. Please call the helpline. |
+| 1 | Correction-return reminder | hi | 6.19b | `sms.dlt.template_id.claim_correction.reminder.hi` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | सहायता का अनुरोध ##reference##: आपके परिवार के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन ##helpline## पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका अनुरोध अब भी खुला है। |
+| 2 | Correction-return reminder | en | 6.19b | `sms.dlt.template_id.claim_correction.reminder.en` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | Request for support ##reference##: your family's bank details need correcting. Please call the helpline on ##helpline##, or the District Admin will contact you. Your request is still open. |
+| 3 | Closure notice | hi | 6.19b builds (D32, `2026-09-29-266` §5); 6.19c sends | `sms.dlt.template_id.claim_correction.closure_notice.hi` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | सहायता का अनुरोध ##reference## बंद कर दिया गया है, क्योंकि ठीक किए गए बैंक विवरण हमें नहीं मिले। इसके विरुद्ध अपील नहीं की जा सकती। नया अनुरोध दर्ज करने के लिए हेल्पलाइन ##helpline## पर कॉल करें। |
+| 4 | Closure notice | en | 6.19b builds (D32); 6.19c sends | `sms.dlt.template_id.claim_correction.closure_notice.en` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | Request for support ##reference## was closed because the corrected bank details did not reach us. This cannot be appealed. Call the helpline on ##helpline## to file a new request. |
+| 5 | Replacement-certificate reminder | hi | 6.19d | `sms.dlt.template_id.claim_correction.certificate_reminder.hi` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | सहायता का अनुरोध ##reference##: हमें अब भी ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन ##helpline## पर कॉल करें। |
+| 6 | Replacement-certificate reminder | en | 6.19d | `sms.dlt.template_id.claim_correction.certificate_reminder.en` | 1 alphanumeric (claim reference, ≤ 8) · 2 cbn (helpline number, ≤ 14) | Request for support ##reference##: we still need a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on ##helpline##. |
+| 7 | Suspicion refusal notice (`-262` FQ7 B) | hi | 6.24b | `sms.dlt.template_id.suspicion_notice.refusal_notice.hi` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | ##member1####member2## के लिए किया गया सहायता का एक अनुरोध आगे नहीं बढ़ सका। कृपया हेल्पलाइन ##helpline## पर कॉल करें। |
+| 8 | Suspicion refusal notice (`-262` FQ7 B) | en | 6.24b | `sms.dlt.template_id.suspicion_notice.refusal_notice.en` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | A request for support for ##member1####member2## could not go ahead. Please call the helpline ##helpline##. |
+| 9 | Closure after an allowed appeal (`-291` Q2 B); and a claim closed by a fraud finding, to the person who filed (`-477` Q8 (a) A, `-635` — 6.22f) | hi | 6.24b | `sms.dlt.template_id.suspicion_notice.closed_notice.hi` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | ##member1####member2## के लिए सहायता का आपका अनुरोध बंद कर दिया गया है। कृपया हेल्पलाइन ##helpline## पर कॉल करें। |
+| 10 | Closure after an allowed appeal (`-291` Q2 B); and a claim closed by a fraud finding, to the person who filed (`-477` Q8 (a) A, `-635` — 6.22f) | en | 6.24b | `sms.dlt.template_id.suspicion_notice.closed_notice.en` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 cbn (helpline number, ≤ 14) | Your request for support for ##member1####member2## has been closed. Please call the helpline ##helpline##. |
+| 11 | The refused person's appeal date (`-293` item 1 B, `-379` Q2 A) | hi | 6.24b | `sms.dlt.template_id.suspicion_notice.appeal_notice.hi` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 alphanumeric (last date to appeal, `DD-MM-YYYY`, ≤ 10) | ##member1####member2## के लिए किया गया सहायता का अनुरोध आगे नहीं बढ़ सका। इसके विरुद्ध ##date## तक अपील की जा सकती है। कृपया हेल्पलाइन पर कॉल करें। |
+| 12 | The refused person's appeal date (`-293` item 1 B, `-379` Q2 A) | en | 6.24b | `sms.dlt.template_id.suspicion_notice.appeal_notice.en` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 alphanumeric (last date to appeal, `DD-MM-YYYY`, ≤ 10) | The request for support for ##member1####member2## could not go ahead. It can be appealed until ##date##. Please call the helpline. |
 | 13 | Request to each of the five neighbours (`-303` Q1 A, `-304` Q6 A, `-379` Q2 A) | hi | 6.27c | `sms.dlt.template_id.peer_mesh.request.hi` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 url (app link to the questions, ≤ 120) | हमें बताया गया है कि ##member1####member2## का निधन हो गया है। यदि आप उन्हें जानते थे, तो कृपया कुछ प्रश्नों के उत्तर दें: ##link##, या हमें कॉल करें। |
 | 14 | Request to each of the five neighbours (`-303` Q1 A, `-304` Q6 A, `-379` Q2 A) | en | 6.27c | `sms.dlt.template_id.peer_mesh.request.en` | 1 alphanumeric (deceased member name — first part, ≤ 30) · 2 alphanumeric (deceased member name — second part, ≤ 30) · 3 url (app link to the questions, ≤ 120) | We have been told that ##member1####member2## has died. If you knew them, please answer a few questions: ##link##, or call us. |
 | 15 | OTP — login (5 min) | en | 5.9; typed by 6.34 | `sms.dlt.template_id.otp_login` | 1 numeric (OTP code, ≤ 6) | ##otp## is your TWT login code. Valid 5 min. Do not share. |
@@ -204,10 +205,10 @@ carries it. ⚠ The **Hindi** is agent-authored and ⛔ not yet human-reviewed �
 
 | # | Registered text |
 |---|---|
-| 1 | दावा {#var#}: आपके परिवार के दावे के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन {#var#} पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका दावा अब भी खुला है। |
-| 2 | Claim {#var#}: the bank details on your family's claim need correcting. Please call the helpline on {#var#}, or the District Admin will contact you. Your claim is still open. |
-| 3 | दावा {#var#}: बैंक विवरण में सुधार प्राप्त न होने के कारण यह दावा बंद कर दिया गया है। इस बंद किए जाने के विरुद्ध अपील नहीं की जा सकती। नया दावा हेल्पलाइन {#var#} या ज़िला प्रशासक के माध्यम से दर्ज किया जा सकता है। |
-| 4 | Claim {#var#}: this claim was closed because no correction of the bank details was received. This closure cannot be appealed. A new claim may be filed through the helpline on {#var#} or the District Admin. |
+| 1 | सहायता का अनुरोध {#var#}: आपके परिवार के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन {#var#} पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका अनुरोध अब भी खुला है। |
+| 2 | Request for support {#var#}: your family's bank details need correcting. Please call the helpline on {#var#}, or the District Admin will contact you. Your request is still open. |
+| 3 | सहायता का अनुरोध {#var#} बंद कर दिया गया है, क्योंकि ठीक किए गए बैंक विवरण हमें नहीं मिले। इसके विरुद्ध अपील नहीं की जा सकती। नया अनुरोध दर्ज करने के लिए हेल्पलाइन {#var#} पर कॉल करें। |
+| 4 | Request for support {#var#} was closed because the corrected bank details did not reach us. This cannot be appealed. Call the helpline on {#var#} to file a new request. |
 
 ## The wording of templates 5–6 (Story 6.19d — the text to register)
 
@@ -220,8 +221,8 @@ gate **row 21** (`inventory-roster.md`, `certificate-reminder-hindi-human-review
 
 | # | Registered text |
 |---|---|
-| 5 | दावा {#var#}: आपके परिवार के दावे के लिए ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन {#var#} पर कॉल करें। आपका दावा अब भी खुला है। |
-| 6 | Claim {#var#}: your family's claim still needs a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {#var#}. Your claim is still open. |
+| 5 | सहायता का अनुरोध {#var#}: हमें अब भी ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन {#var#} पर कॉल करें। |
+| 6 | Request for support {#var#}: we still need a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {#var#}. |
 
 ## The wording of templates 7–12 (Story 6.24b — the text to register)
 
@@ -230,6 +231,7 @@ then is a dev / staging deploy, where these ids stay unset and every send fails 
 that template's approval** — a provider-side template fault after the sweep's config check (`dlt_template_not_approved`, `auth`) is a FINAL
 `error`, and for a once-ever notice that uses up its only slot (`2026-10-08-295` RB12, edge ii).
 
+⭐ Since Story 6.44 they say "request for support" for "claim" (`2026-12-31-770` Q1 A), every other word as it was.
 The en words are the Trustee Panel's, verbatim (`-262` FQ7 B, `-291` Q2 B, `-293` item 1 B — its *"Please call the helpline."* returned to
 by `2026-10-22-379` Q2 A), with ONE addition in 7–10: the Pariwar's helpline number after *"Please call the helpline"* — 6.19's
 per-Pariwar key (`claimCorrectionHelplineConfigKey`), the number the Panel told the family to call; 11–12 carry ⛔ number (`-379` Q2 A).
@@ -254,12 +256,12 @@ does not fit is refused (`value_too_long` + alarm), ⛔ never truncated. ⛔ Tex
 
 | # | Registered text |
 |---|---|
-| 7 | {#var#}{#var#} के लिए किया गया एक दावा आगे नहीं बढ़ सका। कृपया हेल्पलाइन {#var#} पर कॉल करें। |
-| 8 | A claim for {#var#}{#var#} could not go ahead. Please call the helpline {#var#}. |
-| 9 | {#var#}{#var#} के लिए आपका दावा बंद कर दिया गया है। कृपया हेल्पलाइन {#var#} पर कॉल करें। |
-| 10 | Your claim for {#var#}{#var#} has been closed. Please call the helpline {#var#}. |
-| 11 | {#var#}{#var#} के लिए किया गया दावा आगे नहीं बढ़ सका। इसके विरुद्ध {#var#} तक अपील की जा सकती है। कृपया हेल्पलाइन पर कॉल करें। |
-| 12 | The claim for {#var#}{#var#} could not go ahead. It can be appealed until {#var#}. Please call the helpline. |
+| 7 | {#var#}{#var#} के लिए किया गया सहायता का एक अनुरोध आगे नहीं बढ़ सका। कृपया हेल्पलाइन {#var#} पर कॉल करें। |
+| 8 | A request for support for {#var#}{#var#} could not go ahead. Please call the helpline {#var#}. |
+| 9 | {#var#}{#var#} के लिए सहायता का आपका अनुरोध बंद कर दिया गया है। कृपया हेल्पलाइन {#var#} पर कॉल करें। |
+| 10 | Your request for support for {#var#}{#var#} has been closed. Please call the helpline {#var#}. |
+| 11 | {#var#}{#var#} के लिए किया गया सहायता का अनुरोध आगे नहीं बढ़ सका। इसके विरुद्ध {#var#} तक अपील की जा सकती है। कृपया हेल्पलाइन पर कॉल करें। |
+| 12 | The request for support for {#var#}{#var#} could not go ahead. It can be appealed until {#var#}. Please call the helpline. |
 
 ## The wording of templates 13–14 (Story 6.27c — the text to register)
 
@@ -458,24 +460,24 @@ before its first real send. Status: ⛔ **none provisioned** (2026-09-30).
 Each reminder is ONE transactional DLT SMS per person per slot — at most **22** slots per 90-day run (the Panel's days, `-250` #5), per
 person reached (each effective nominee, plus the claimant when they are none of them); a mark switch back to the family opens a new run.
 Rendered with an 8-character reference and a 10-digit helpline number (re-derived 2026-10-12 for a digits-only number — Story 6.34; a
-13-character `+91…` number added 3 characters and ⛔ no segment): the English reminder is 178 characters (**2 GSM segments**),
-the Hindi reminder 168 characters of Unicode (**3 segments** at 67 per concatenated part); the closure notice is 209 (en, 2 segments) and
-217 (hi, 4 segments), sent at most once per person. ⇒ a Hindi reminder costs about **1.5×** an English one (3 segments against 2). ⚠ The per-segment price is the
+13-character `+91…` number added 3 characters and ⛔ no segment): the English reminder is 181 characters (**2 GSM segments**),
+the Hindi reminder 174 characters of Unicode (**3 segments** at 67 per concatenated part); the closure notice is 172 (en, 2 segments) and
+188 (hi, 3 segments — 4 until Story 6.44), sent at most once per person (all four counted again 2026-12-31 for Story 6.44's words). ⇒ a Hindi reminder costs about **1.5×** an English one (3 segments against 2). ⚠ The per-segment price is the
 gateway's and is ⛔ not recorded here (⛔ no contract exists yet).
 
 ⭐ **The certificate reminder (templates 5–6, Story 6.19d):** ONE transactional DLT SMS per **contact-record person** per slot (CR6 — each
 nominee person on the contact record, plus the claimant block; one text per NUMBER per slot) — at most **25** slots per rejected
 certificate (the 22 correction days to day 84, then days 120, 150 and 180 — `-259` cl.1, `-260` G6); a second rejected certificate
-(`-260` G5) starts a new 25. Rendered with an 8-character reference and a 10-digit helpline number: the English reminder is 194
-characters (**2 GSM segments**), the Hindi 182 characters of Unicode (**3 segments**).
+(`-260` G5) starts a new 25. Rendered with an 8-character reference and a 10-digit helpline number: the English reminder is 164
+characters (**2 GSM segments**), the Hindi 153 characters of Unicode (**3 segments**) (counted again 2026-12-31, Story 6.44).
 
 ⭐ **The suspicion notices (templates 7–12, Story 6.24b):** ONE transactional DLT SMS per claim per purpose, **EVER** (the notice table's
 UNIQUE) — a refused claim's notice (7–8) and its refused person's appeal date (11–12), and a closed claim's notice (9–10); refusals are
 rare. ⚠ Delivery is at-least-once (a timeout or crash after a gateway accept may send a second — recorded, ⛔ never hidden). Rendered with
 a 19-character name, a 10-digit helpline number and a 10-character date (re-derived 2026-10-22 for Story 6.37e's rework — the name in two
-boxes, ⛔ number in 11–12): 8 and 10 are 88 characters (**1 GSM segment**), 12 is 116 (**1**); 7 is 101, 9 is 96 and 11 is 134 characters
-of Unicode (**2 segments** each). With a 60-character name (the longest sent whole): 8 and 10 are 129 and 12 is 157 (**1** each); 7 is
-142, 9 is 137 and 11 is 175 (**3** each).
+boxes, ⛔ number in 11–12; counted again 2026-12-31 for Story 6.44's words): 8 and 10 are 102 characters (**1 GSM segment**), 12 is 130 (**1**); 7 is 113 and
+9 is 108 characters of Unicode (**2 segments** each), and 11 is 146 (**3** — 2 until Story 6.44). With a 60-character name (the longest sent whole): 8 and 10 are 143
+(**1** each) and 12 is 171 (**2** — 1 until Story 6.44); 7 is 154, 9 is 149 and 11 is 187 (**3** each).
 
 ⭐ **The request to the five neighbours (templates 13–14, Story 6.27c):** ONE transactional DLT SMS per neighbour, **EVER** (a ping's
 send is begun once — the CAS from ⛔ begun), at most five TEXTS per reported death (a neighbour skipped at send time is replaced by the next eligible one — a
@@ -597,3 +599,4 @@ copy in `packages/i18n/locales/{en,hi}/` to the approved words, and set the id o
 | 2026-12-26 | 27–28 | ⭐ Wording, the two typed slots (alphanumeric `worker1` / `worker2` ≤ 30 each), config keys `sms.dlt.template_id.field_worker.registration_started.<locale>`, the MSG91 form, the fixed shares, the cost line (3 parts, 4 at the longest name) and a rejection row written (Story 13.9 Task 0.5; BigDev's words, `-661`). ⛔ Submitted: the Trust is ⛔ registered yet | Story 13.9 | registry file with Task 6; roster Row 78 |
 | 2026-12-29 | 29–30 | ⭐ Wording (the Panel's, both languages, `-699`), the typed slots (alphanumeric `member1` / `member2` ≤ 30 each · cbn `helpline` ≤ 14), config keys `sms.dlt.template_id.claim_answer_notice.<locale>`, the MSG91 form, the fixed shares, the three-variable justification, the cost line (2 parts, 3 at the longest name) and a rejection row written (Story 6.42). ⛔ Submitted: the Trust is ⛔ registered yet | Story 6.42 | `claim-answer-sms-templates.ts`; roster Row 82 |
 | 2026-12-30 | 31–32 | ⭐ Wording, the typed slot (numeric `otp` ≤ 6), config keys `sms.dlt.template_id.otp_helpline.<locale>`, the MSG91 form, the fixed shares, the cost line (31: 2 parts; 32: 1 part) and a rejection row written (Story 6.41; BigDev's words, `-726`). ⛔ Submitted: the Trust is ⛔ registered yet | Story 6.41 | `otp-sms-template.ts`; roster Row 60 |
+| 2026-12-31 | 1–12 | ⭐ The WORDS changed, "request for support" / "सहायता का अनुरोध" for "claim" / "दावा" (`2026-12-16-596` Q3 B): 1–6 `2026-12-31-769` (3–6 also shorter), 7–12 `2026-12-31-770` Q1 A (the word only). Slots, order, types and config keys as before; MSG91 column, fixed shares and cost lines counted again. ⛔ **Submit 1–12 with the words above only.** ⛔ Submitted before: nothing has to be registered again | Story 6.44 | `claim-correction-sms-templates.ts`, `suspicion-notice-sms-templates.ts` |

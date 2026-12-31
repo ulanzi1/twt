@@ -200,7 +200,9 @@ describe('AC11 — nothing else moves (each fenced file PINNED)', () => {
     // (`getLogger().warn(m)`, was `console.warn(m)`) + its import — ⛔ a behaviour change to the fan-out; only this pin re-taken. The rest
     // of the fence stands.
     ['apps/jobs/src/scheduler/contribution-notify.ts', '1141e25a4f120eec4bc75fed1c6181735e0a0fb1a796455ba0a8fdd6b57938c2'],
-    ['apps/jobs/src/scheduler/claim-correction-sms-templates.ts', '0c9c9147554c3a4bebd7ce3e961be545940d7d8639b8ea973b3c5ac922e27030'],
+    // 2026-12-31 Story 6.44 (Decision 2026-12-31-769): the WORDS of the three texts ("request for support") and one comment; keys, slots and code are byte-unchanged. The WhatsApp
+    // bodies of the two reminders changed with them (the lockstep above).
+    ['apps/jobs/src/scheduler/claim-correction-sms-templates.ts', 'bb2c83a142a3e184824708987381358734b0ef0e76ddbd92e547424f0d22b75a'],
     ['packages/channels/src/sms-dlt-registry.ts', '3bf86f9b9350602d9d7484b6976a748de42bcd4a9424f9bd3842f7cda66daee5'],
     // 2026-10-23 Story 6.35 (Decision 2026-10-23-387 LS9 / LS10 (b′); `-385`): the reminder's begin resolves the language per
     // RECIPIENT (`templates` in, `waiting_template` / `pariwar_fallback` out) and its sweep listing carries the language codes —
@@ -231,15 +233,15 @@ describe('AC11 — nothing else moves (each fenced file PINNED)', () => {
     const SMS_PINS: Readonly<Record<'en' | 'hi', Readonly<Record<string, string>>>> = {
       en: {
         'correction_sms.reminder':
-          "Claim {reference}: the bank details on your family's claim need correcting. Please call the helpline on {helpline}, or the District Admin will contact you. Your claim is still open.",
+          "Request for support {reference}: your family's bank details need correcting. Please call the helpline on {helpline}, or the District Admin will contact you. Your request is still open.",
         'certificate_sms.reminder':
-          "Claim {reference}: your family's claim still needs a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {helpline}. Your claim is still open.",
+          "Request for support {reference}: we still need a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {helpline}.",
       },
       hi: {
         'correction_sms.reminder':
-          'दावा {reference}: आपके परिवार के दावे के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन {helpline} पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका दावा अब भी खुला है।',
+          'सहायता का अनुरोध {reference}: आपके परिवार के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन {helpline} पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका अनुरोध अब भी खुला है।',
         'certificate_sms.reminder':
-          'दावा {reference}: आपके परिवार के दावे के लिए ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन {helpline} पर कॉल करें। आपका दावा अब भी खुला है।',
+          'सहायता का अनुरोध {reference}: हमें अब भी ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन {helpline} पर कॉल करें।',
       },
     };
     for (const locale of ['en', 'hi'] as const) {

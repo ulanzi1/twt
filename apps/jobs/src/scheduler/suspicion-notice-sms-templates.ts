@@ -8,13 +8,14 @@
 //   · `closed_notice`  — `-291` Q2 B: to the true nominee when an allowed appeal closes her claim; ⭐ and (Story 6.22f, `2026-11-21-477`
 //     Q8 (a) A) to the filer when a claim is closed because the member was found alive — the SAME registered words, ⛔ a new template;
 //   · `appeal_notice`  — `-293` item 1 B: to the refused person, with the last date to appeal.
+// ⭐ Story 6.44 (`2026-12-31-770` Q1 A): "request for support" for "claim" in all three, both languages, every other word as it was.
 // The en words are the Panel's, verbatim; `refusal_notice` and `closed_notice` add `{helpline}` — the per-Pariwar number 6.19's
 // texts carry (`sms.claim_correction.helpline_number.<pariwarId>`), which supplies the number the Panel told the family to call.
 // ⭐ Story 6.37e rework (`2026-10-22-379` Q2 A): `appeal_notice` ends *"Please call the helpline."* — `-293` item 1's own words,
 // ⛔ number (the name needs two variables, and a text carries at most three).
 //
 // ⭐ THE D33 CARVE-OUT (recorded in `2026-10-08-295`): these texts NAME THE MEMBER (`{member}`) because the Panel's ratified
-// texts do (FQ7 / Q2 / item 1 — *"A claim for [member] …"*). 6.19's D33 *"⛔ No name"* is ⛔ NOT weakened — it binds 6.19's
+// texts do (FQ7 / Q2 / item 1 — *"A claim for [member] …"*, now *"A request for support for [member] …"*). 6.19's D33 *"⛔ No name"* is ⛔ NOT weakened — it binds 6.19's
 // registry, which stays name-free. The name is MODE-RESOLVED (`-181`, `resolveMemberFacingDeceasedName`), ⛔ never
 // hard-coded; an erased / unresolvable name ⇒ `no_target`, ⛔ never a blank (RB5).
 // ⭐ THE S4 / T6 CARVE-OUT (RB16, recorded in `2026-10-08-295`): ⛔ no deadline threat in any of the three — EXCEPT
@@ -93,23 +94,23 @@ export const SUSPICION_NOTICE_SMS_TEMPLATES: Readonly<
   Record<SuspicionNoticeSmsMessage, Readonly<Record<SuspicionNoticeSmsLocale, SuspicionNoticeSmsTemplate>>>
 > = {
   refusal_notice: {
-    hi: entry('refusal_notice', 'hi', '{#var#}{#var#} के लिए किया गया एक दावा आगे नहीं बढ़ सका। कृपया हेल्पलाइन {#var#} पर कॉल करें।'),
-    en: entry('refusal_notice', 'en', 'A claim for {#var#}{#var#} could not go ahead. Please call the helpline {#var#}.'),
+    hi: entry('refusal_notice', 'hi', '{#var#}{#var#} के लिए किया गया सहायता का एक अनुरोध आगे नहीं बढ़ सका। कृपया हेल्पलाइन {#var#} पर कॉल करें।'),
+    en: entry('refusal_notice', 'en', 'A request for support for {#var#}{#var#} could not go ahead. Please call the helpline {#var#}.'),
   },
   closed_notice: {
-    hi: entry('closed_notice', 'hi', '{#var#}{#var#} के लिए आपका दावा बंद कर दिया गया है। कृपया हेल्पलाइन {#var#} पर कॉल करें।'),
-    en: entry('closed_notice', 'en', 'Your claim for {#var#}{#var#} has been closed. Please call the helpline {#var#}.'),
+    hi: entry('closed_notice', 'hi', '{#var#}{#var#} के लिए सहायता का आपका अनुरोध बंद कर दिया गया है। कृपया हेल्पलाइन {#var#} पर कॉल करें।'),
+    en: entry('closed_notice', 'en', 'Your request for support for {#var#}{#var#} has been closed. Please call the helpline {#var#}.'),
   },
   appeal_notice: {
     hi: entry(
       'appeal_notice',
       'hi',
-      '{#var#}{#var#} के लिए किया गया दावा आगे नहीं बढ़ सका। इसके विरुद्ध {#var#} तक अपील की जा सकती है। कृपया हेल्पलाइन पर कॉल करें।',
+      '{#var#}{#var#} के लिए किया गया सहायता का अनुरोध आगे नहीं बढ़ सका। इसके विरुद्ध {#var#} तक अपील की जा सकती है। कृपया हेल्पलाइन पर कॉल करें।',
     ),
     en: entry(
       'appeal_notice',
       'en',
-      'The claim for {#var#}{#var#} could not go ahead. It can be appealed until {#var#}. Please call the helpline.',
+      'The request for support for {#var#}{#var#} could not go ahead. It can be appealed until {#var#}. Please call the helpline.',
     ),
   },
 };

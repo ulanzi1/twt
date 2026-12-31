@@ -107,9 +107,9 @@ describe('the claim screens take the name from the hook (`-409`); the entry has 
 
 describe('`-410` — the no-name wording, through the REAL t() (hi + en, as decided)', () => {
   it.each([
-    ['en', 'entry.question_no_name', "Are you a family member of the person this phone belongs to? We can guide you through filing a claim. We need to verify it's you."],
+    ['en', 'entry.question_no_name', "Are you a family member of the person this phone belongs to? We can guide you through filing a request for support. We need to verify it's you."],
     ['en', 'entry.no_no_name', 'No — this is my own phone'],
-    ['hi', 'entry.question_no_name', 'क्या आप उस व्यक्ति के परिजन हैं जिनका यह फ़ोन है? हम दावा दर्ज करने में आपका मार्गदर्शन कर सकते हैं। हमें यह सत्यापित करना होगा कि यह आप ही हैं।'],
+    ['hi', 'entry.question_no_name', 'क्या आप उस व्यक्ति के परिजन हैं जिनका यह फ़ोन है? हम सहायता का अनुरोध दर्ज करने में आपका मार्गदर्शन कर सकते हैं। हमें यह सत्यापित करना होगा कि यह आप ही हैं।'],
     ['hi', 'entry.no_no_name', 'नहीं — यह मेरा अपना फ़ोन है'],
   ] as const)('%s %s', async (locale, key, text) => {
     const { t } = await import('@twt/i18n')

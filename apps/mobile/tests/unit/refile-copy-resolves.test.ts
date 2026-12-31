@@ -82,12 +82,12 @@ describe('Story 6.22f — the HELD variant', () => {
 
   it('PQ3 (b) (ruled A) — both locales read exactly as approved, and give ⛔ reason', () => {
     expect([say(REFILE_HELD_COPY.title, 'en'), say(REFILE_HELD_COPY.body, 'en')]).toEqual([
-      'This claim cannot be filed yet',
-      'A District Admin must check this claim before it can be filed. Please call the helpline.',
+      'This request cannot be filed yet',
+      'A District Admin must check this request before it can be filed. Please call the helpline.',
     ])
     expect([say(REFILE_HELD_COPY.title, 'hi'), say(REFILE_HELD_COPY.body, 'hi')]).toEqual([
-      'यह दावा अभी दर्ज नहीं किया जा सकता',
-      'यह दावा दर्ज होने से पहले ज़िला प्रशासक को इसकी जाँच करनी होगी। कृपया हेल्पलाइन पर कॉल करें।',
+      'यह अनुरोध अभी दर्ज नहीं किया जा सकता',
+      'यह अनुरोध दर्ज होने से पहले ज़िला प्रशासक को इसकी जाँच करनी होगी। कृपया हेल्पलाइन पर कॉल करें।',
     ])
     for (const locale of LOCALES) for (const key of Object.values(REFILE_HELD_COPY)) expect(say(key, locale).trim().length, `${locale} :: ${key}`).toBeGreaterThan(0)
     expect(Object.values(REFILE_HELD_COPY).map((k) => say(k, 'en')).join(' ')).not.toMatch(/alive|fraud|innocent|closed/i)

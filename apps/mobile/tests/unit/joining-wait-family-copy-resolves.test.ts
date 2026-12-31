@@ -17,10 +17,10 @@ import { REFUSED_WITHIN_WAIT_KEY, deriveAppealView } from '../../lib/appeal-stat
 
 const claimT = (key: string, locale: 'en' | 'hi') => t(key, undefined, { locale, namespace: 'claim' })
 
-// `-536` Q1 B — the approved words.
+// `-536` Q1 B — the approved words, as `2026-12-31-770` Q2 A made them shorter.
 const APPROVED = {
-  en: 'This claim was not approved: the person had not yet completed the waiting period after joining when they died. If you believe that was a mistake, you can ask us to look at it again.',
-  hi: 'यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय तक सदस्य बनने के बाद की उनकी प्रतीक्षा अवधि पूरी नहीं हुई थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
+  en: 'This request was not approved: the waiting period after joining was not over when the person died. If you think this is wrong, you can ask us to look again.',
+  hi: 'यह अनुरोध स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय सदस्य बनने के बाद की प्रतीक्षा अवधि पूरी नहीं हुई थी। यदि आपको यह गलत लगता है, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
 } as const
 
 const view = deriveAppealView({

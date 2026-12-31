@@ -231,7 +231,7 @@ describe.skipIf(!hasDatabase)('claim contact record — routes (Story 6.19a)', {
       expect(dpdpa.rows).toHaveLength(0);
     });
 
-    it('⭐ Story 6.37d (AC1) — the recorded agreement carries v2’s id and v2’s words in the locale shown; the claim’s WhatsApp basis reads it', async () => {
+    it('⭐ Story 6.37d (AC1) — the recorded agreement carries v3’s id and v3’s words (Story 6.44) in the locale shown; the claim’s WhatsApp basis reads it', async () => {
       const { memberId, pariwarId, claimCaseId } = await fileClaim();
       const res = await inject('POST', memberUrl(claimCaseId), {
         payload: { locale: 'en', nominees: [{ rank: 1, address: 'House 1, Kanpur' }], claimantNomineeRank: 1, agreed: true },
@@ -243,15 +243,15 @@ describe.skipIf(!hasDatabase)('claim contact record — routes (Story 6.19a)', {
         [claimCaseId],
       );
       expect(row.rows[0]!.consent_payload).toEqual({
-        checkboxTextShown: 'I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this claim.',
+        checkboxTextShown: 'I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this request for support.',
         locale: 'en',
-        copyVersion: '2026-10-20.v2-pending-story-0.13',
+        copyVersion: '2026-12-31.v3-pending-story-0.13',
       });
       const scopeTx = await openScopeTx(t.deps, pariwarId);
       try {
         await expect(
           claim.readClaimantWhatsappBasis(scopeTx.tx, ids.pariwarId(pariwarId), ids.claimId(claimCaseId)),
-        ).resolves.toEqual({ eligible: true, copyVersion: '2026-10-20.v2-pending-story-0.13' });
+        ).resolves.toEqual({ eligible: true, copyVersion: '2026-12-31.v3-pending-story-0.13' });
       } finally {
         await closeScopeTx(scopeTx, true);
       }

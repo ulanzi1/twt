@@ -352,7 +352,7 @@ describe.skipIf(!hasDatabase)('Story 6.19d — the certificate reminder (live DB
     for (const m of h.sent) {
       expect(m.templateId).toBe('64b0c0ffee0123456789a0c1');
       expect(m.body).toBe(
-        `Claim ${ref}: your family's claim still needs a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on ${HELPLINE}. Your claim is still open.`,
+        `Request for support ${ref}: we still need a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on ${HELPLINE}.`,
       );
       expect(m.body).not.toContain('Nominee');
     }

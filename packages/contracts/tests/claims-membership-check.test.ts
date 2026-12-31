@@ -386,7 +386,8 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     for (const request_step of ['verifier_review', 'under_correction', 'document_needed', '']) {
       expect(MemberClaimStatusResponse.safeParse({ ...appeal, request_step }).success, request_step).toBe(false);
     }
-    const { request_step: _step, ...without } = appeal;
+    const without: Record<string, unknown> = { ...appeal };
+    delete without['request_step'];
     expect(MemberClaimStatusResponse.safeParse(without).success).toBe(false);
   });
 

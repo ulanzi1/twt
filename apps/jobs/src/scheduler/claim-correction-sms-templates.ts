@@ -59,14 +59,14 @@ export const CLAIM_CORRECTION_SMS_TEMPLATES: Readonly<
       copyKey: 'correction_sms.reminder',
       dltTemplateIdConfigKey: 'sms.dlt.template_id.claim_correction.reminder.hi',
       registeredText:
-        'दावा {#var#}: आपके परिवार के दावे के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन {#var#} पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका दावा अब भी खुला है।',
+        'सहायता का अनुरोध {#var#}: आपके परिवार के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन {#var#} पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका अनुरोध अब भी खुला है।',
       slots: REFERENCE_HELPLINE_SLOTS,
     },
     en: {
       copyKey: 'correction_sms.reminder',
       dltTemplateIdConfigKey: 'sms.dlt.template_id.claim_correction.reminder.en',
       registeredText:
-        "Claim {#var#}: the bank details on your family's claim need correcting. Please call the helpline on {#var#}, or the District Admin will contact you. Your claim is still open.",
+        "Request for support {#var#}: your family's bank details need correcting. Please call the helpline on {#var#}, or the District Admin will contact you. Your request is still open.",
       slots: REFERENCE_HELPLINE_SLOTS,
     },
   },
@@ -75,31 +75,31 @@ export const CLAIM_CORRECTION_SMS_TEMPLATES: Readonly<
       copyKey: 'correction_sms.closure_notice',
       dltTemplateIdConfigKey: 'sms.dlt.template_id.claim_correction.closure_notice.hi',
       registeredText:
-        'दावा {#var#}: बैंक विवरण में सुधार प्राप्त न होने के कारण यह दावा बंद कर दिया गया है। इस बंद किए जाने के विरुद्ध अपील नहीं की जा सकती। नया दावा हेल्पलाइन {#var#} या ज़िला प्रशासक के माध्यम से दर्ज किया जा सकता है।',
+        'सहायता का अनुरोध {#var#} बंद कर दिया गया है, क्योंकि ठीक किए गए बैंक विवरण हमें नहीं मिले। इसके विरुद्ध अपील नहीं की जा सकती। नया अनुरोध दर्ज करने के लिए हेल्पलाइन {#var#} पर कॉल करें।',
       slots: REFERENCE_HELPLINE_SLOTS,
     },
     en: {
       copyKey: 'correction_sms.closure_notice',
       dltTemplateIdConfigKey: 'sms.dlt.template_id.claim_correction.closure_notice.en',
       registeredText:
-        'Claim {#var#}: this claim was closed because no correction of the bank details was received. This closure cannot be appealed. A new claim may be filed through the helpline on {#var#} or the District Admin.',
+        'Request for support {#var#} was closed because the corrected bank details did not reach us. This cannot be appealed. Call the helpline on {#var#} to file a new request.',
       slots: REFERENCE_HELPLINE_SLOTS,
     },
   },
-  // Story 6.19d (CR7) — ⚠ the Hindi is agent-authored, ⛔ not yet human-reviewed (go-live gate Row 21).
+  // Story 6.19d (CR7); the words are Story 6.44's, the Hindi read by BigDev (`2026-12-31-769`; go-live gate Row 21).
   certificate_reminder: {
     hi: {
       copyKey: 'certificate_sms.reminder',
       dltTemplateIdConfigKey: 'sms.dlt.template_id.claim_correction.certificate_reminder.hi',
       registeredText:
-        'दावा {#var#}: आपके परिवार के दावे के लिए ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन {#var#} पर कॉल करें। आपका दावा अब भी खुला है।',
+        'सहायता का अनुरोध {#var#}: हमें अब भी ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन {#var#} पर कॉल करें।',
       slots: REFERENCE_HELPLINE_SLOTS,
     },
     en: {
       copyKey: 'certificate_sms.reminder',
       dltTemplateIdConfigKey: 'sms.dlt.template_id.claim_correction.certificate_reminder.en',
       registeredText:
-        "Claim {#var#}: your family's claim still needs a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {#var#}. Your claim is still open.",
+        'Request for support {#var#}: we still need a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {#var#}.',
       slots: REFERENCE_HELPLINE_SLOTS,
     },
   },

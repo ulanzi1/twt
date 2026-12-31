@@ -98,7 +98,7 @@ describe('the claim-correction SMS templates (D32 — all three messages × both
   it.each([
     ['a Hindi "within N days"', ' 7 दिनों के भीतर उत्तर दें।'],
     ['a Hindi "immediately"', ' तुरंत संपर्क करें।'],
-    ['a Hindi "otherwise"', ' अन्यथा दावा बंद होगा।'],
+    ['a Hindi "otherwise"', ' अन्यथा अनुरोध बंद होगा।'],
     ['Devanagari digits', ' ७'],
     ['an English "within 7 days"', ' Reply within 7 days.'],
   ])('the deny-list is LIVE — the SAME assertion THROWS on %s written into a real Hindi body', (_label, threat) => {
@@ -115,10 +115,10 @@ describe('the claim-correction SMS templates (D32 — all three messages × both
     expect(en.toLowerCase()).not.toContain('app');
   });
 
-  it('⭐ the closure notice says it cannot be appealed and a new claim goes through the helpline or the District Admin (`-254`)', () => {
+  it('⭐ the closure notice says it cannot be appealed and a new request goes through the helpline (`-254`; Story 6.44 left the District Admin out, `2026-12-31-769` text 46)', () => {
     const en = renderClaimCorrectionSms('closure_notice', 'en', { reference: 'X', helpline: 'Y' });
     expect(en).toContain('cannot be appealed');
-    expect(en).toContain('new claim may be filed through the helpline');
+    expect(en).toContain('Call the helpline on Y to file a new request.');
   });
 
   it('⭐ Story 6.19d — the certificate reminder states the REQUIREMENT every certificate must meet (`-236` BB), ⛔ never why one was refused', () => {
@@ -130,19 +130,23 @@ describe('the claim-correction SMS templates (D32 — all three messages × both
     }
     const en = renderClaimCorrectionSms('certificate_reminder', 'en', { reference: 'X', helpline: 'Y' });
     expect(en).toContain('clearly shows the date of death');
-    expect(en).toContain('Your claim is still open.');
+    expect(en).toContain('we still need');
+    expect(en).not.toContain('Your request is still open.'); // Story 6.44 (`2026-12-31-769` text 47): the app says it, on the page the text sends them to
     // ⭐ The house words (`-244` §3 call 7): तिथि and प्रमाणपत्र.
     const hi = renderClaimCorrectionSms('certificate_reminder', 'hi', { reference: 'X', helpline: 'Y' });
     expect(hi).toContain('तिथि');
     expect(hi).toContain('प्रमाणपत्र');
   });
 
-  it('⭐ Story 6.19d — the two 6.19b / 6.19c messages render BYTE-IDENTICALLY to their registered text (AC9)', () => {
+  it('⭐ the three registered English texts, byte for byte (Story 6.19d AC9; the words are Story 6.44\'s, `2026-12-31-769`)', () => {
     expect(CLAIM_CORRECTION_SMS_TEMPLATES.reminder.en.registeredText).toBe(
-      "Claim {#var#}: the bank details on your family's claim need correcting. Please call the helpline on {#var#}, or the District Admin will contact you. Your claim is still open.",
+      "Request for support {#var#}: your family's bank details need correcting. Please call the helpline on {#var#}, or the District Admin will contact you. Your request is still open.",
     );
     expect(CLAIM_CORRECTION_SMS_TEMPLATES.closure_notice.en.registeredText).toBe(
-      'Claim {#var#}: this claim was closed because no correction of the bank details was received. This closure cannot be appealed. A new claim may be filed through the helpline on {#var#} or the District Admin.',
+      'Request for support {#var#} was closed because the corrected bank details did not reach us. This cannot be appealed. Call the helpline on {#var#} to file a new request.',
+    );
+    expect(CLAIM_CORRECTION_SMS_TEMPLATES.certificate_reminder.en.registeredText).toBe(
+      'Request for support {#var#}: we still need a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {#var#}.',
     );
   });
 

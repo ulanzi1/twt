@@ -10,7 +10,7 @@
 // words and its two variables are ⛔ adjacent (Meta's "leading or trailing parameters" rule is ⛔ hit — F4).
 // If Meta files or re-files a template as MARKETING, the operator UNSETS that Pariwar's key (⇒ `skipped:whatsapp_not_configured`)
 // — ⛔ re-worded here (a wording change is the Panel's). A later change to an SMS text must re-submit BOTH its SMS registration and
-// its Meta template (T8). ⚠ The certificate Hindi is ⛔ yet human-reviewed (roster Row 21) — its WhatsApp twin inherits that.
+// its Meta template (T8). ⭐ Both changed with Story 6.44 (`2026-12-31-769`), before anything was registered.
 // ⚠ This file is scanned by the DLT typed-variables gate — it carries ⛔ marker of the SMS registry, ⛔ even in a comment.
 
 /** The ladder's two chases (`claim_contact_ladders.chase`). */
@@ -32,12 +32,12 @@ export const CLAIM_CONTACT_WA_PARAM_ORDER = ['reference', 'helpline'] as const;
 /** ⭐ WS9 — the Meta template body per chase per locale (to be registered with Meta exactly as written). */
 export const CLAIM_CONTACT_WA_BODY: Readonly<Record<ContactLadderChase, Readonly<Record<ClaimContactWaLocale, string>>>> = {
   correction: {
-    en: "Claim {{1}}: the bank details on your family's claim need correcting. Please call the helpline on {{2}}, or the District Admin will contact you. Your claim is still open.",
-    hi: 'दावा {{1}}: आपके परिवार के दावे के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन {{2}} पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका दावा अब भी खुला है।',
+    en: "Request for support {{1}}: your family's bank details need correcting. Please call the helpline on {{2}}, or the District Admin will contact you. Your request is still open.",
+    hi: 'सहायता का अनुरोध {{1}}: आपके परिवार के बैंक विवरण ठीक किए जाने हैं। कृपया हेल्पलाइन {{2}} पर कॉल करें, या ज़िला प्रशासक आपसे संपर्क करेंगे। आपका अनुरोध अब भी खुला है।',
   },
   certificate: {
-    en: "Claim {{1}}: your family's claim still needs a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {{2}}. Your claim is still open.",
-    hi: 'दावा {{1}}: आपके परिवार के दावे के लिए ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन {{2}} पर कॉल करें। आपका दावा अब भी खुला है।',
+    en: 'Request for support {{1}}: we still need a death certificate that clearly shows the date of death. Please send it in the app, or call the helpline on {{2}}.',
+    hi: 'सहायता का अनुरोध {{1}}: हमें अब भी ऐसा मृत्यु प्रमाणपत्र चाहिए जिसमें मृत्यु की तिथि स्पष्ट हो। कृपया ऐप से भेजें या हेल्पलाइन {{2}} पर कॉल करें।',
   },
 };
 

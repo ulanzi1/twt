@@ -11,6 +11,7 @@ import { evaluateClaimantWhatsappBasis } from '../../src/claim/claim-contact-wha
 
 const V1 = '2026-09-28.v1-pending-story-0.13';
 const V2 = '2026-10-20.v2-pending-story-0.13';
+const V3 = '2026-12-31.v3-pending-story-0.13';
 
 describe('evaluateClaimantWhatsappBasis', () => {
   it('⭐ v2 agreed in English ⇒ eligible', () => {
@@ -25,6 +26,14 @@ describe('evaluateClaimantWhatsappBasis', () => {
       eligible: false,
       reason: 'hindi_not_reviewed',
     });
+  });
+
+  it('⭐ Story 6.44 — v3 agreed in English or in Hindi ⇒ eligible: its Hindi was reviewed (`2026-12-31-768` item 15). ⛔ That moves nothing for a row under v2', () => {
+    for (const locale of ['en', 'hi']) {
+      expect(evaluateClaimantWhatsappBasis({ revoked: false, payload: { copyVersion: V3, locale } }), locale).toEqual({ eligible: true, copyVersion: V3 });
+    }
+    expect(evaluateClaimantWhatsappBasis({ revoked: true, payload: { copyVersion: V3, locale: 'hi' } })).toEqual({ eligible: false, reason: 'not_live' });
+    expect(evaluateClaimantWhatsappBasis({ revoked: false, payload: { copyVersion: V2, locale: 'hi' } })).toEqual({ eligible: false, reason: 'hindi_not_reviewed' });
   });
 
   it('a Hindi agreement on a version whose Hindi IS reviewed ⇒ eligible', () => {

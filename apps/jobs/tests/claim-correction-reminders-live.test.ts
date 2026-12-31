@@ -332,7 +332,7 @@ describe.skipIf(!hasDatabase)('Story 6.19b — the claim-correction reminders (l
     const ref = claim.claimShortReference(s.claimCaseId);
     expect(h.sent[0]!.body).toContain(ref);
     expect(h.sent[0]!.body).toContain(HELPLINE);
-    expect(h.sent[0]!.body.startsWith('दावा')).toBe(true);
+    expect(h.sent[0]!.body.startsWith('सहायता का अनुरोध ')).toBe(true);
     expect(h.sent[0]!.body).not.toContain('Nominee');
     const family = (await rowsOf(s.claimCaseId)).filter((r) => r.purpose === 'family_sms');
     expect(family).toHaveLength(2);
@@ -695,7 +695,7 @@ describe.skipIf(!hasDatabase)('Story 6.19b — the claim-correction reminders (l
     const surfaces = JSON.stringify({ enqueued: h.enqueued, alarms: h.alarms, rows: await rowsOf(s.claimCaseId) });
     expect(surfaces).not.toContain(MOBILE);
     expect(surfaces).not.toContain(ADDRESS);
-    expect(h.sent[0]!.body.startsWith('Claim ')).toBe(true); // `en` per contact_locale
+    expect(h.sent[0]!.body.startsWith('Request for support ')).toBe(true); // `en` per contact_locale
   });
   // ── Story 6.37 (MG5) — ⛔ hold on 6.19b: a PROVEN pre-flight fault ends the row as a missing id does; the rest FAIL OPEN ──
   const fixed = (verdict: Msg91PreflightResult): ClaimDltSmsPreflight => ({ memo: { get: () => Promise.resolve(verdict) }, readsWithSendKey: true });

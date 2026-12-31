@@ -157,12 +157,15 @@ function agreement(tx: Tx, cid: ClaimId, consentPayload: Record<string, unknown>
     ).consentId as string;
 }
 
-/** Story 6.37d — a payload on the CURRENT wording (v2), agreed in `locale`. */
-const V2_PAYLOAD = (locale: 'en' | 'hi') => ({
+/** Story 6.37d — a payload on the CURRENT wording, agreed in `locale`. */
+const CURRENT_PAYLOAD = (locale: 'en' | 'hi') => ({
   checkboxTextShown: CLAIM_CONTACT_AGREEMENT_VERSIONS[CLAIM_CONTACT_AGREEMENT_COPY_VERSION]![locale],
   locale,
   copyVersion: CLAIM_CONTACT_AGREEMENT_COPY_VERSION,
 });
+/** A row recorded under version 2: its words and its Hindi review stay as they were when it was agreed to (Story 6.44). */
+const V2 = '2026-10-20.v2-pending-story-0.13';
+const V2_PAYLOAD = (locale: 'en' | 'hi') => ({ checkboxTextShown: CLAIM_CONTACT_AGREEMENT_VERSIONS[V2]![locale], locale, copyVersion: V2 });
 
 function member(tx: Tx, cid: ClaimId, mid: MemberId, over: Partial<MemberClaimContactInput> = {}): MemberClaimContactInput {
   return {
@@ -489,7 +492,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
 
     it('⭐ Story 6.37d — an ignored tick over a v2 agreement is ⛔ the earlier wording; a recorded one never is', async () => {
       const { tx, cid, mid } = await setup();
-      const first = await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      const first = await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       expect(first.agreementOnFileEarlierWording).toBe(false);
       await forceState(tx, cid, 'verifier_approved');
       const res = await writeClaimContact(tx, helpline(tx, cid, { agreed: true }));
@@ -524,15 +527,23 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual({ eligible: false, reason: 'not_live' });
     });
 
-    it('⭐ the old wording (⛔ copyVersion — every fixture, T7) ⇒ old_wording; a member re-save on v2 MOVES the claim onto it (WS3)', async () => {
+    it('⭐ the old wording (⛔ copyVersion — every fixture, T7) ⇒ old_wording; a member re-save on the current version MOVES the claim onto it (WS3)', async () => {
       const { tx, cid, mid } = await setup();
       await writeClaimContact(tx, member(tx, cid, mid));
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual({ eligible: false, reason: 'old_wording' });
-      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual({
         eligible: true,
         copyVersion: CLAIM_CONTACT_AGREEMENT_COPY_VERSION,
       });
+    });
+
+    it('⭐ Story 6.44 — v3, agreed in Hindi ⇒ eligible (its Hindi was reviewed, `2026-12-31-768` item 15); a claim that agreed to v2 moves onto it only by agreeing again', async () => {
+      const { tx, cid, mid } = await setup();
+      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, V2_PAYLOAD('hi')) }));
+      await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual({ eligible: false, reason: 'hindi_not_reviewed' });
+      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('hi')) }));
+      await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual({ eligible: true, copyVersion: '2026-12-31.v3-pending-story-0.13' });
     });
 
     it('⭐ v2 agreed in Hindi ⇒ hindi_not_reviewed; a REVOKED v2 ⇒ not_live — while the nominees’ gate still reads `live` / `revoked` only', async () => {
@@ -557,7 +568,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
 
     it('⭐ R3 — a helpline swap of the claimant WITHOUT a tick ⇒ claimant_changed (the old agreement does ⛔ transfer); a fresh tick covers the new one', async () => {
       const { tx, cid, mid } = await setup();
-      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual(ELIGIBLE);
       const swap = await writeClaimContact(tx, helpline(tx, cid, { claimantBlock: BLOCK }));
       expect(swap).toMatchObject({ mode: 'full', claimantSideWritten: true, agreementRecorded: false });
@@ -568,7 +579,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
       expect(stale.agreement).toBe('other_claimant');
       expect(stale.missing).not.toBe('agreement_missing');
       expect(stale.missing).not.toBe('agreement_withdrawn');
-      await writeClaimContact(tx, helpline(tx, cid, { agreed: true, recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      await writeClaimContact(tx, helpline(tx, cid, { agreed: true, recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       expect(await generations(tx, cid)).toEqual([2, 2]);
       const fresh = (await readClaimContactPresence(tx, PARIWAR_A, cid))!;
       expect(fresh.agreement).toBe('live');
@@ -577,13 +588,13 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
       await writeClaimContact(tx, helpline(tx, cid, { claimantBlock: { ...BLOCK, mobile: '9999999999' } }));
       await revokeConsent(tx, { pariwarId: PARIWAR_A, consentId: (await readClaimContact(tx, PARIWAR_A, cid)).contact!.agreementConsentId, reason: 'test' });
       expect((await readClaimContactPresence(tx, PARIWAR_A, cid))!.agreement).toBe('revoked');
-      await writeClaimContact(tx, helpline(tx, cid, { agreed: true, recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      await writeClaimContact(tx, helpline(tx, cid, { agreed: true, recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual(ELIGIBLE);
     });
 
     it('⭐ -369 d2 — an IDENTICAL full re-send (the same version, or the same block) leaves the generation, so the basis stands', async () => {
       const { tx, cid, mid } = await setup();
-      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       const stored = (await readClaimContact(tx, PARIWAR_A, cid)).contact!.claimantNomineeVersionId as string;
       const same = await writeClaimContact(tx, helpline(tx, cid, { claimantNomineeVersionId: stored }));
       expect(same).toMatchObject({ claimantSideWritten: true, compareDecrypts: 0 });
@@ -595,7 +606,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
         claimantNomineeRank: undefined,
         claimantBlock: BLOCK,
         ranks: [{ rank: 1, address: 'Rank one address', relationship: 'son' }],
-        recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')),
+        recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')),
       }));
       expect(await generations(tx, cid)).toEqual([2, 2]);
       const sameBlock = await writeClaimContact(tx, helpline(tx, cid, { claimantBlock: BLOCK }));
@@ -614,7 +625,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
         claimantNomineeRank: undefined,
         claimantBlock: BLOCK,
         ranks: [{ rank: 1, address: 'Rank one address', relationship: 'son' }],
-        recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')),
+        recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')),
       }));
       const broken = { encrypt: crypto.encrypt, decrypt: async (): Promise<string> => Promise.reject(new Error('kms unavailable')) };
       const res = await writeClaimContact(tx, helpline(tx, cid, { claimantBlock: BLOCK, crypto: broken }));
@@ -626,7 +637,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
     it('⭐ -369 d1 — after verification, the (b) FILL moves the generation; the helpline tick then RECORDS a fresh agreement (⛔ ignored) and the basis returns', async () => {
       const { client, tx, cid, mid } = await setup({ postDeathChange: true, determine: 'post_death', state: 'verifier_review' });
       const [effective] = await effectiveIds(tx, cid);
-      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       await writeClaimContact(tx, helpline(tx, cid, { rows: [{ nomineeVersionId: effective!, address: 'Effective address' }] }));
       await forceState(tx, cid, 'verifier_approved');
       const corrected = await applyCorrection(tx, cid, mid, effective!);
@@ -640,7 +651,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual({ eligible: false, reason: 'claimant_changed' });
 
       // The tick over that live-but-uncovering agreement is RECORDED (before -369 it was ignored, for good).
-      const tick = await writeClaimContact(tx, helpline(tx, cid, { agreed: true, recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      const tick = await writeClaimContact(tx, helpline(tx, cid, { agreed: true, recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       expect(tick).toMatchObject({ mode: 'add_only', agreementRecorded: true, agreementIgnored: false });
       expect(await generations(tx, cid)).toEqual([2, 2]);
       await expect(readClaimantWhatsappBasis(tx, PARIWAR_A, cid)).resolves.toEqual(ELIGIBLE);
@@ -653,7 +664,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
     it('⭐ -369 d1 — a fill AND a tick in ONE add-only write records the agreement at the generation that write leaves', async () => {
       const { client, tx, cid, mid } = await setup({ postDeathChange: true, determine: 'post_death', state: 'verifier_review' });
       const [effective] = await effectiveIds(tx, cid);
-      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }));
+      await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
       await writeClaimContact(tx, helpline(tx, cid, { rows: [{ nomineeVersionId: effective!, address: 'Effective address' }] }));
       await forceState(tx, cid, 'verifier_approved');
       const corrected = await applyCorrection(tx, cid, mid, effective!);
@@ -661,7 +672,7 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
       await forceState(tx, cid, 'verifier_approved');
       const both = await writeClaimContact(
         tx,
-        helpline(tx, cid, { claimantNomineeVersionId: corrected, agreed: true, recordAgreement: agreement(tx, cid, V2_PAYLOAD('en')) }),
+        helpline(tx, cid, { claimantNomineeVersionId: corrected, agreed: true, recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }),
       );
       expect(both).toMatchObject({ mode: 'add_only', agreementRecorded: true, agreementIgnored: false });
       expect(await generations(tx, cid)).toEqual([2, 2]);

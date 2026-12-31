@@ -33,9 +33,9 @@ describe('Story 6.38 — the after-death refusals on the member\'s own account',
     })
   }
 
-  it('the en lines say a claim was filed and send the family to the helpline', () => {
-    expect(t(DEATH_REPORTED_COPY.withdrawal, undefined, { locale: 'en' })).toMatch(/claim has been filed.*cannot be withdrawn.*helpline/i)
-    expect(t(DEATH_REPORTED_COPY.lifeEvents, undefined, { locale: 'en' })).toMatch(/claim has been filed.*can no longer be changed.*correction.*helpline/i)
+  it('the en lines say a request for support was filed and send the family to the helpline', () => {
+    expect(t(DEATH_REPORTED_COPY.withdrawal, undefined, { locale: 'en' })).toMatch(/request for support has been filed.*cannot be withdrawn.*helpline/i)
+    expect(t(DEATH_REPORTED_COPY.lifeEvents, undefined, { locale: 'en' })).toMatch(/request for support has been filed.*can no longer be changed.*correction.*helpline/i)
   })
 
   it('the codes map to their keys; anything else keeps the screen\'s own words', () => {

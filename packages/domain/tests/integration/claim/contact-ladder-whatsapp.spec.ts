@@ -86,7 +86,7 @@ interface Setup {
 async function setup(
   client: Client,
   tx: Tx,
-  o: { readonly hoursAgo?: number; readonly basis?: 'v2_en' | 'old' | 'v2_hi'; readonly waOn?: boolean } = {},
+  o: { readonly hoursAgo?: number; readonly basis?: 'v3_en' | 'old' | 'v2_hi' | 'v3_hi'; readonly waOn?: boolean } = {},
 ): Promise<Setup> {
   await enterAppScope(client, PARIWAR_A);
   const c = await returnedClaim(client);
@@ -102,12 +102,12 @@ async function setup(
        VALUES ('cr', $1, $2, 'req1', 'undelivered', '2', now(), now())`,
       [originRowId, PARIWAR_A],
     );
-    const basis = o.basis ?? 'v2_en';
+    const basis = o.basis ?? 'v3_en';
     if (basis !== 'old') {
       await client.query(
         `UPDATE consent_records SET consent_payload = $2::jsonb
           WHERE consent_id = (SELECT agreement_consent_id FROM claim_contacts WHERE claim_case_id = $1)`,
-        [c.cid, JSON.stringify({ checkboxTextShown: 'v2', locale: basis === 'v2_hi' ? 'hi' : 'en', copyVersion: CLAIM_CONTACT_AGREEMENT_COPY_VERSION })],
+        [c.cid, JSON.stringify({ checkboxTextShown: 'x', locale: basis.endsWith('_hi') ? 'hi' : 'en', copyVersion: basis === 'v2_hi' ? '2026-10-20.v2-pending-story-0.13' : CLAIM_CONTACT_AGREEMENT_COPY_VERSION })],
       );
     }
     if (o.waOn !== false) {
@@ -237,6 +237,12 @@ describe.skipIf(!hasDatabase)('Story 6.37d — the claimant\'s WhatsApp step: th
       expect(await begin(client, s, b)).toEqual({ kind: 'skipped', reason, where: 'step' });
       expect(await stepOf(tx, s)).toBe(`skipped:${reason}`);
       expect(await sendRowOf(client, s)).toBeNull();
+    });
+
+    it('⭐ Story 6.44 — a v3 agreement given in Hindi ⇒ the step begins: its Hindi was reviewed (`2026-12-31-768` item 15)', async () => {
+      const { client, tx } = getTx();
+      const s = await setup(client, tx, { basis: 'v3_hi' });
+      expect(await begin(client, s)).toMatchObject({ kind: 'begun' });
     });
 
     it('⭐ a STOP from the ladder\'s number in this Pariwar ⇒ `skipped:stopped` (WS10)', async () => {

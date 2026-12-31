@@ -106,12 +106,12 @@ describe('the contact screen (source pins)', () => {
   })
 })
 
-describe('Story 6.37d — the agreement is the claimant\'s own, v2 (`-367` decision 2, `-368` Q2 A)', () => {
+describe('Story 6.37d — the agreement is the claimant\'s own, v3 (`-367` decision 2, `-368` Q2 A; the word: `2026-12-31-769`)', () => {
   it('[en] first person; text, WhatsApp, call or post; ⛔ the nominees, ⛔ "any other means"', () => {
     const a = t('contact.agreement', undefined, { locale: 'en', namespace: 'claim' })
-    expect(a).toBe('I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this claim.')
+    expect(a).toBe('I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this request for support.')
     expect(t('contact.agreement_required', undefined, { locale: 'en', namespace: 'claim' })).toBe(
-      'Please agree, so that we can contact you about this claim.',
+      'Please agree, so that we can contact you about this request.',
     )
   })
 
@@ -127,8 +127,8 @@ describe('the relationship question fixes its DIRECTION in both locales', () => 
   for (const locale of ['en', 'hi'] as const) {
     it(`[${locale}] names the claimant as the subject, with an example`, () => {
       const q = t('contact.relationship_question', { rank: 1 }, { locale, namespace: 'claim' })
-      expect(q).toMatch(locale === 'en' ? /^The claimant is nominee 1's/ : /^दावेदार, नॉमिनी 1 के\/की/)
-      expect(q).toMatch(locale === 'en' ? /the claimant is their son/ : /दावेदार उनका बेटा है/)
+      expect(q).toMatch(locale === 'en' ? /^The person making this request is nominee 1's/ : /^यह अनुरोध करने वाले व्यक्ति, नॉमिनी 1 के\/की/)
+      expect(q).toMatch(locale === 'en' ? /for example: their son/ : /जैसे: उनका बेटा/)
     })
   }
 

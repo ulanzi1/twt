@@ -33,7 +33,7 @@ describe('the claim-contact agreement copy — server evidence ↔ the app’s `
 });
 
 // Story 6.37d (WS2 (ii)) — the versions live in the DOMAIN registry; the api re-exports the current one.
-describe('the agreement registry — v1 kept as evidence, v2 current', () => {
+describe('the agreement registry — v1 and v2 kept as evidence, v3 current', () => {
   const v1 = claim.CLAIM_CONTACT_AGREEMENT_VERSIONS['2026-09-28.v1-pending-story-0.13'];
 
   it('⭐ v1 is BYTE-IDENTICAL to Story 6.19a’s words (every row written under it stays explicable)', () => {
@@ -45,13 +45,24 @@ describe('the agreement registry — v1 kept as evidence, v2 current', () => {
     });
   });
 
-  it('⭐ the current version is v2 — it names WhatsApp, its Hindi ⛔ yet reviewed (Row 36 (a)), the api re-exports it', () => {
+  it('⭐ v2 is BYTE-IDENTICAL to Story 6.37d’s words, its Hindi still ⛔ reviewed: a later review of v3 says nothing about what was agreed to before', () => {
+    expect(claim.CLAIM_CONTACT_AGREEMENT_VERSIONS['2026-10-20.v2-pending-story-0.13']).toEqual({
+      en: 'I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this claim.',
+      hi: 'मैं सहमति देता/देती हूँ कि ट्रस्ट इस दावे के बारे में मुझसे टेक्स्ट संदेश, व्हाट्सएप, फ़ोन कॉल या डाक द्वारा संपर्क कर सकता है।',
+      namesWhatsapp: true,
+      hiReviewed: false,
+    });
+  });
+
+  it('⭐ Story 6.44 — the current version is v3 ("request for support", `2026-12-31-769` item 3): it names WhatsApp, its Hindi reviewed (`2026-12-31-768` item 15), the api re-exports it', () => {
     expect(CLAIM_CONTACT_AGREEMENT_COPY_VERSION).toBe(claim.CLAIM_CONTACT_AGREEMENT_COPY_VERSION);
-    expect(CLAIM_CONTACT_AGREEMENT_COPY_VERSION).toBe('2026-10-20.v2-pending-story-0.13');
-    const v2 = claim.CLAIM_CONTACT_AGREEMENT_VERSIONS[CLAIM_CONTACT_AGREEMENT_COPY_VERSION]!;
-    expect(v2.namesWhatsapp).toBe(true);
-    expect(v2.hiReviewed).toBe(false);
-    expect(v2.en).toBe('I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this claim.');
+    expect(CLAIM_CONTACT_AGREEMENT_COPY_VERSION).toBe('2026-12-31.v3-pending-story-0.13');
+    expect(claim.CLAIM_CONTACT_AGREEMENT_VERSIONS[CLAIM_CONTACT_AGREEMENT_COPY_VERSION]).toEqual({
+      en: 'I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this request for support.',
+      hi: 'मैं सहमति देता/देती हूँ कि ट्रस्ट सहायता के इस अनुरोध के बारे में मुझसे टेक्स्ट संदेश, व्हाट्सएप, फ़ोन कॉल या डाक द्वारा संपर्क कर सकता है।',
+      namesWhatsapp: true,
+      hiReviewed: true,
+    });
   });
 
   it('every version id carries the marker; only v1 omits WhatsApp', () => {

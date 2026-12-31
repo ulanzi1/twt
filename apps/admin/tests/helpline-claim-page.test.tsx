@@ -528,7 +528,7 @@ describe('<HelplineClaimPage> — a failed REFRESH keeps the card and what was t
 
 // ── Story 6.38 (AC9, DL9; `2026-10-30-423` reading 3, `2026-10-31-424` Q3 B) — the operator is told WHY the claim door refused ─
 describe('<HelplineClaimPage> — the claim door refusal (Story 6.38)', () => {
-  const TELL = "If the details are right, tell the caller: the person was not a member of the Trust when they died, so a claim cannot be filed.";
+  const TELL = "If the details are right, tell the caller: the person was not a member of the Trust when they died, so a request for support cannot be filed.";
 
   async function submitFor(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await searchAndGetBothResults(user);

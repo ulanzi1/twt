@@ -67,9 +67,9 @@ function assertNoDeadlineThreat(body: string, label: string): void {
 /** The Panel's words (FQ7 B, `-291` Q2 B, `-293` item 1 B / `-379` Q2 A), `[member]` as two `{#var#}`, `[date]` as one, + the
  * helpline slot in the two that keep it. */
 const PANEL_EN: Record<SuspicionNoticeSmsMessage, string> = {
-  refusal_notice: 'A claim for {#var#}{#var#} could not go ahead. Please call the helpline {#var#}.',
-  closed_notice: 'Your claim for {#var#}{#var#} has been closed. Please call the helpline {#var#}.',
-  appeal_notice: 'The claim for {#var#}{#var#} could not go ahead. It can be appealed until {#var#}. Please call the helpline.',
+  refusal_notice: 'A request for support for {#var#}{#var#} could not go ahead. Please call the helpline {#var#}.',
+  closed_notice: 'Your request for support for {#var#}{#var#} has been closed. Please call the helpline {#var#}.',
+  appeal_notice: 'The request for support for {#var#}{#var#} could not go ahead. It can be appealed until {#var#}. Please call the helpline.',
 };
 
 const CASES = SUSPICION_NOTICE_SMS_MESSAGES.flatMap((message) => (['hi', 'en'] as const).map((locale) => ({ message, locale })));

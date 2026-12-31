@@ -99,8 +99,8 @@ describe('the root bar', () => {
   })
 
   it.each([
-    ['hi', 'दावा', 'पंजीकरण'],
-    ['en', 'Claim', 'Registration'],
+    ['hi', 'सहायता का अनुरोध', 'पंजीकरण'],
+    ['en', 'Request for support', 'Registration'],
   ] as const)('%s: the titles of the claim and joining screens', (locale, claim, registration) => {
     mock.locale = locale
     root()

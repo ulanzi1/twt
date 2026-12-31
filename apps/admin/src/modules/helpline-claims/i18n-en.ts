@@ -172,17 +172,17 @@ const EN: Record<string, string> = {
   'helpline.certificate.refresh': 'Refresh',
   // The D4 read-out lines (`-249` §6) — spoken by the operator, verbatim.
   'helpline.certificate.line.unclear_date':
-    "The certificate we have doesn't show a clear date of death — the family needs to send another. The claim is still open.",
+    "The certificate we have doesn't show a clear date of death — the family needs to send another. The request is still open.",
   'helpline.certificate.line.future_date':
-    'The date of death on the certificate we have is a future date — the family needs to send a certificate with the correct date. The claim is still open.',
+    'The date of death on the certificate we have is a future date — the family needs to send a certificate with the correct date. The request is still open.',
   'helpline.certificate.line.missing':
-    "We haven't received the death certificate yet — the family needs to send it. The claim is still open.",
+    "We haven't received the death certificate yet — the family needs to send it. The request is still open.",
   'helpline.certificate.line.awaiting_review':
     "We have the certificate; it is waiting for the District Admin's review. Nothing more is needed from the family.",
   'helpline.certificate.line.accepted': 'The death certificate has been accepted.',
-  'helpline.certificate.line.not_needed': 'Nothing is needed about the death certificate on this claim right now.',
+  'helpline.certificate.line.not_needed': 'Nothing is needed about the death certificate on this request right now.',
   // ⭐ Story 6.24a (`2026-10-07-292` RF12) — a CLOSED claim: the family's own words (⛔ no reason, ⛔ no other claim).
-  'helpline.certificate.line.closed': 'This claim has been closed. Please call the helpline.',
+  'helpline.certificate.line.closed': 'This request has been closed. Please call the helpline.',
   // ⭐ Story 6.24a (`2026-10-07-292` RF14 (b)) — the helpline APPEAL card: the operator files an appeal FOR THE FAMILY
   // (AR-61) through the existing on-behalf route. Staff chrome in English; the line read to the family is bilingual
   // (`appealReadBack` — the shared @twt/i18n `claim` namespace).
@@ -394,7 +394,7 @@ const EN: Record<string, string> = {
   // finished joining" (a payer with steps outstanding stays there too; no app button is labelled "Submit").
   'helpline.intake.refused.not_paid': 'This person gave their details but never finished joining. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.',
   'helpline.intake.refused.tellCaller':
-    'If the details are right, tell the caller: the person was not a member of the Trust when they died, so a claim cannot be filed.',
+    'If the details are right, tell the caller: the person was not a member of the Trust when they died, so a request for support cannot be filed.',
 };
 
 /** Resolve a console-chrome key to English (loud-ish fallback: return the key if unmapped). */

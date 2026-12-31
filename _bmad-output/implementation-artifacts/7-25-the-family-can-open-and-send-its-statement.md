@@ -11,11 +11,12 @@ v1.0 (2026-12-31) - CREATED by bmad-create-story 7.25 at 2cdcda6a5 (= origin/mai
 branch story/7-25-the-family-can-open-and-send-its-statement (no upstream set: push the first time with an explicit refspec). `pnpm install` was NOT run there.
 v1.1 (2026-12-31) - NO CODE for sending a statement (BigDev; `2026-12-31-760`, committed alone). DL3 and DL4 fell away, and with them the code panel, its hook and six texts. One route of the server changes.
 v1.2 (2026-12-31) - DL1, DL2, DL5, DL6, DL7 ANSWERED, all A (BigDev; `2026-12-31-761`). BigDev has read the Hindi ("Hindi is fine").
+v1.3 (2026-12-31) - "There is no hurry" goes from Home's line and from the page (BigDev; `-761`, dated line).
 OPEN: PQ1 and PQ2, the family's words (the Panel; the note is READY TO SEND, not sent).
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: next free -762 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
-  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31bv (all before it are taken)
+  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31bw (all before it are taken)
 
 ORDER: 7.18 has landed (PR #457), so the wait set by `-745` is over.
   Open branches that touch the same files: 5.15 (`(tabs)/index.tsx`, `app/_layout.tsx`, `top-bar-titles-render.test.ts`), 2.8 (`(tabs)/index.tsx`, `memorial.json`). Small merges, no order needed.
@@ -74,11 +75,18 @@ whose password took ten minutes to find works too. Nothing on the page tells the
 | **DL7** | Two older gaps that real families would meet | **Both closed here:** the phone's copy of the file is deleted once it was sent or refused; an upload that hangs ends after two minutes (`UPLOAD_TIMEOUT_MS`). *Cost:* a file given up after two minutes may have arrived; sending it again does no harm. | Left in `deferred-work.md`. *Cost:* bank statements stay in the app's cache; the wheel can turn for ever. |
 
 **The Panel gate (template section 0), applied.** Where the button stands, whether a code is needed and what comes off are the author's. What the family READS is the Panel's:
-`trustee-panel-routing-note-2026-12-31-7-25-the-way-to-the-statement-page.md`. **PQ1:** the words on Home (one calm line; the same with a line while a statement is needed; others). **PQ2:** the four texts below. The note tells the Panel of `-760`, DL5 and DL6.
+`trustee-panel-routing-note-2026-12-31-7-25-the-way-to-the-statement-page.md`. **PQ1:** the words on Home (one calm line; the same with a line while a statement is needed; others). PQ1 also holds the two shortened texts. **PQ2:** the four texts below. The note tells the Panel of `-760`, DL5 and DL6.
 
 ### Words (PROPOSED; ⛔ not in force before the Panel answers)
 
-Home: `upload.intro` and `upload.title`, both as they stand. New keys in `nominee-console`:
+Home: `upload.intro` and `upload.title`. ⭐ *"There is no hurry"* goes (BigDev, `-761`, dated line); two texts are shortened, nothing else in them changes:
+
+| Key | English | Hindi |
+|---|---|---|
+| `upload.intro` (page and Home) | *"When you feel ready, share your bank statement and we will read it for you."* | *"जब आप तैयार महसूस करें, अपना बैंक स्टेटमेंट साझा कीजिए और हम उसे आपके लिए पढ़ लेंगे।"* |
+| `intro` (page) | *"Take your time here. Look whenever you feel ready."* | *"यहाँ अपना समय लीजिए। जब आपका मन हो तब देखिए।"* |
+
+⛔ Other pages keep the sentence, and the `fursat-pressure` rule goes on allowing it. New keys in `nominee-console`:
 
 | # | Key | English | Hindi |
 |---|---|---|---|
@@ -176,7 +184,7 @@ The file's bytes and the password are forgotten after a final answer, and when t
 - [ ] **Task 5 — reading and hearing** (AC8). `BankStatementUpload.tsx` joins the 13 (b) scan.
 - [ ] **Task 6 — records** (AC10): the runbook; `friction-budget.md` (no new row: the code that stood in the way goes; the disposition block says so); a row in `docs/tone-review-checklist.md`; `epics.md` (7.25 built; dated notes at 9.1 for DL5 and DL6); `deferred-work.md` (`7.19-D1`, `-D2`, the progressbar item, "lasts 5 minutes" (its cause is gone), 9.1's
   list item, the cache and timeout items discharged by name; `11b.8-D14` in part).
-- [ ] **Task 7 — the words** (PQ1, PQ2): put in what the Panel ruled, with a test that reads them from the decision entry (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
+- [ ] **Task 7 — the words** (PQ1, PQ2): put in what the Panel ruled, the two shortened texts included, with a test that reads them from the decision entry (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
 - [ ] **Task 8 — prove it**
   - [ ] 8.1 Unit, render and API tests (below), typecheck after writing them, lint, the wording gates.
   - [ ] 8.2 ⭐ Emulator, Hindi and English, letter size 1.0 and 2.0, with a real API and a made-up drive whose code has lapsed: Home → page → file → read; a locked file with more than five minutes before its password; both accounts one after the other; airplane mode; the drive settled while the page is open; the arrow

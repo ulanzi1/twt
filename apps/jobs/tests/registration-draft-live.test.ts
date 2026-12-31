@@ -1,4 +1,4 @@
-// Story 13.9 — the two draft jobs, LIVE (AC5, AC12): the real domain, real audit lines, the fake KMS, a RECORDING gateway in place of MSG91 (no real SMS
+// Story 13.9 and 13.9a — the two draft jobs, LIVE (AC5, AC12; the photos, AC10): the real domain, real audit lines, the fake KMS, a RECORDING gateway in place of MSG91 (no real SMS
 // can run here). Own-committing; `apps/jobs` runs one file at a time. A tick sweeps the whole database, so every assertion names its own rows.
 // The same statements under the production login's exact grants: `packages/domain/tests/integration/registration-draft/jobs.spec.ts`.
 
@@ -56,7 +56,7 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
     const c = await pool.connect();
     await c.query('BEGIN');
     await c.query("SET LOCAL session_replication_role = 'replica'");
-    for (const t of ['registration_draft_refusals', 'registration_draft_sms_sends', 'registration_drafts', 'field_workers', 'pariwar_passport']) {
+    for (const t of ['registration_draft_photos', 'registration_draft_refusals', 'registration_draft_sms_sends', 'registration_drafts', 'field_workers', 'pariwar_passport']) {
       await c.query(`DELETE FROM ${t} WHERE pariwar_id = ANY($1::uuid[])`, [pariwars]);
     }
     await c.query('COMMIT');
@@ -242,6 +242,24 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
     }
   });
 
+  /** The bucket, in memory: `down` makes every delete fail, a name in `broken` only that one's. */
+  function bucket() {
+    const objects = new Set<string>();
+    const asked: string[] = [];
+    const state = { down: false, broken: new Set<string>() };
+    const storage = {
+      delete: (key: string) => {
+        asked.push(key);
+        if (state.down || state.broken.has(key)) return Promise.reject(new Error(`cannot delete ${key}`));
+        objects.delete(key);
+        return Promise.resolve();
+      },
+    };
+    return { objects, asked, state, storage };
+  }
+  const purge = (o: { pool?: pg.Pool; storage?: ReturnType<typeof bucket>['storage']; onAlarm?: (m: string) => void } = {}) =>
+    runRegistrationDraftPurge({ pool: o.pool ?? pool, storage: o.storage ?? bucket().storage, encryption: enc, onAlarm: o.onAlarm ?? ((m) => alarms.push(m)) });
+
   describe('the hourly deletion', () => {
     async function age(draftId: string, hours: number): Promise<void> {
       const c = await pool.connect();
@@ -269,7 +287,7 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
       await holder.query('BEGIN');
       await holder.query('SELECT 1 FROM registration_drafts WHERE draft_id = $1 FOR UPDATE', [stuck.draftId]);
       try {
-        const run = await runRegistrationDraftPurge({ pool: impatient, onAlarm: (m) => alarms.push(m) });
+        const run = await purge({ pool: impatient });
         expect(run.failed).toBe(1);
         expect(run.refusals).toBeGreaterThanOrEqual(1);
       } finally {
@@ -282,7 +300,7 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
       expect([await exists('registration_draft_refusals', old.draftId), await exists('registration_draft_refusals', young.draftId)]).toEqual([false, true]);
       // The text's record outlives the draft: a late delivery report must find it (TR7).
       expect(await exists('registration_draft_sms_sends', old.draftId)).toBe(true);
-      await runRegistrationDraftPurge({ pool });
+      await purge();
       expect(await exists('registration_drafts', stuck.draftId)).toBe(false);
     });
 
@@ -291,8 +309,7 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
       try {
         const old = await started();
         await age(old.draftId, 721);
-        const alarm = { onAlarm: (m: string) => alarms.push(m) };
-        expect(await runRegistrationDraftPurge({ pool: bound, ...alarm })).toMatchObject({ refused: true });
+        expect(await purge({ pool: bound })).toMatchObject({ refused: true, photos: 0 });
         expect(await runRegistrationDraftSmsTick(deps(gateway(), { pool: bound }))).toMatchObject({ refused: true });
         expect(alarms).toEqual([expect.stringContaining('rls_bound_role'), expect.stringContaining('rls_bound_role')]);
         expect(await exists('registration_drafts', old.draftId)).toBe(true);
@@ -300,12 +317,118 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
         await bound.end();
       }
     });
+
+    // ── Story 13.9a (AC10) — the photos ──
+    type Draft = Awaited<ReturnType<typeof started>>;
+    const keyOf = (d: Draft, photoId: string): string => `pariwar/${d.pariwarId}/registration-drafts/${photoId}`;
+    /** As the API does it: the pending row, committed; then the object; then, unless it is left pending, held. */
+    async function photo(b: ReturnType<typeof bucket>, d: Draft, kind: 'pan_card' | 'selfie', o: { pending?: boolean } = {}): Promise<ids.RegistrationDraftPhotoId> {
+      const photoId = ids.registrationDraftPhotoId(randomUUID());
+      const storageObjectKeyCiphertext = await drafts.sealDraftValue(keyOf(d, photoId), d, enc);
+      await withPariwarScope(pool, d.pariwarId, async (_db, client) => {
+        await drafts.checkDraftSave(client, d);
+        await drafts.insertPendingDraftPhoto(client, { ...d, photoId, kind, storageObjectKeyCiphertext, byteSize: 9 });
+      });
+      b.objects.add(keyOf(d, photoId));
+      if (o.pending !== true) {
+        await withPariwarScope(pool, d.pariwarId, async (_db, client) => {
+          await drafts.checkDraftSave(client, d);
+          await drafts.applyDraftPhoto(client, d, { photoId, kind });
+        });
+      }
+      return photoId;
+    }
+    async function agePhoto(photoId: string, minutes: number): Promise<void> {
+      const c = await pool.connect();
+      await c.query('BEGIN');
+      await c.query("SET LOCAL session_replication_role = 'replica'");
+      await c.query(
+        `UPDATE registration_draft_photos SET captured_at = captured_at - $2 * interval '1 minute', doomed_at = doomed_at - $2 * interval '1 minute' WHERE photo_id = $1`,
+        [photoId, minutes],
+      );
+      await c.query('COMMIT');
+      c.release();
+    }
+    /** What the run asked the store to delete of THIS draft's Pariwar: a run takes every Pariwar's, other files' included. */
+    const askedOf = (b: ReturnType<typeof bucket>, ...ds: Draft[]): string[] => b.asked.filter((k) => ds.some((d) => k.includes(d.pariwarId)));
+    const left = async (...photoIds: string[]): Promise<string[]> => {
+      const { rows } = await pool.query<{ photo_id: string }>('SELECT photo_id FROM registration_draft_photos WHERE photo_id = ANY($1::uuid[])', [photoIds]);
+      return photoIds.filter((id) => rows.some((r) => r.photo_id === id));
+    };
+
+    it('the photos of an expired draft go with it, a replaced one too; a held one of a live draft stays; the object before the row', async () => {
+      const b = bucket();
+      const [old, live] = [await started(), await started()];
+      const [a, z] = [await photo(b, old, 'pan_card'), await photo(b, old, 'selfie')];
+      const [replaced, held] = [await photo(b, live, 'pan_card'), await photo(b, live, 'pan_card')];
+      await age(old.draftId, 721);
+      const run = await purge({ storage: b.storage });
+      expect(run.photos).toBeGreaterThanOrEqual(3);
+      expect(await left(a, z, replaced, held)).toEqual([held]);
+      expect([...b.objects]).toEqual([keyOf(live, held)]);
+    });
+
+    it('a delete that fails keeps the row and is tried again; one that always fails does not stop the others; after a day it is reported', async () => {
+      const b = bucket();
+      const d = await started();
+      const [stuck, other] = [await photo(b, d, 'pan_card'), await photo(b, d, 'selfie')];
+      await withPariwarScope(pool, d.pariwarId, (db) => drafts.removeRegistrationDrafts(db, d.pariwarId, [d.draftId]));
+      b.state.broken.add(keyOf(d, stuck));
+      const logs = captureLogs();
+      try {
+        expect((await purge({ storage: b.storage })).photosFailed).toBeGreaterThanOrEqual(1);
+        expect(alarms.filter((a) => a.includes(stuck))).toEqual([]);
+        expect(await left(stuck, other)).toEqual([stuck]);
+        expect(b.asked.filter((k) => k === keyOf(d, stuck))).toHaveLength(1); // once a run
+        await agePhoto(stuck, 24 * 60 + 1);
+        expect((await purge({ storage: b.storage })).photosStuck).toBeGreaterThanOrEqual(1);
+        expect(alarms.filter((a) => a.includes(stuck))).toEqual([expect.stringContaining(`photo ${stuck} should have been deleted over a day ago`)]);
+        expect([...alarms, logs.text()].join('\n')).not.toContain('registration-drafts/'); // ⛔ the key, which the store's own error quotes
+      } finally {
+        logs.restore();
+      }
+      b.state.broken.clear();
+      await purge({ storage: b.storage });
+      expect([await left(stuck), [...b.objects]]).toEqual([[], []]);
+    });
+
+    it('one never confirmed stored is left alone for an hour, its draft refused or not; then its object goes and a late upload is refused', async () => {
+      const b = bucket();
+      const [refused, open] = [await started(), await started()];
+      const [mid, abandoned] = [await photo(b, refused, 'pan_card', { pending: true }), await photo(b, open, 'pan_card', { pending: true })];
+      await withPariwarScope(pool, refused.pariwarId, (db) => drafts.removeRegistrationDrafts(db, refused.pariwarId, [refused.draftId]));
+      await purge({ storage: b.storage });
+      expect([await left(mid, abandoned), askedOf(b, refused, open)]).toEqual([[mid, abandoned], []]);
+      for (const id of [mid, abandoned]) await agePhoto(id, 61);
+      b.state.down = true;
+      await purge({ storage: b.storage });
+      // Its object may or may not be there now. So the upload that comes back is refused, and no draft shows a photo that is gone.
+      await expect(
+        withPariwarScope(pool, open.pariwarId, async (_db, client) => {
+          await drafts.checkDraftSave(client, open);
+          await drafts.applyDraftPhoto(client, open, { photoId: abandoned, kind: 'pan_card' });
+        }),
+      ).rejects.toBeInstanceOf(drafts.RegistrationDraftChangedMeanwhileError);
+      b.state.down = false;
+      await purge({ storage: b.storage });
+      expect([await left(mid, abandoned), [...b.objects]]).toEqual([[], []]);
+    });
+
+    it('a used photo is the person’s: its row has gone, and no run touches its object (P4)', async () => {
+      const b = bucket();
+      const d = await started();
+      const used = await photo(b, d, 'pan_card');
+      await withPariwarScope(pool, d.pariwarId, (_db, client) => drafts.deleteUsedDraftPhoto(client, { pariwarId: d.pariwarId, photoId: used }));
+      await age(d.draftId, 721);
+      await purge({ storage: b.storage });
+      expect([askedOf(b, d), [...b.objects]]).toEqual([[], [keyOf(d, used)]]);
+    });
   });
 
   it('registration and boot: each queue, its cron, one at a time; one pool of their own, ended at both shutdown sites', async () => {
     const boss = { createQueue: vi.fn(async () => undefined), work: vi.fn(async () => 'w'), schedule: vi.fn(async () => undefined) };
     await registerRegistrationDraftSmsCron(boss as never, deps(gateway()), { tz: 'Asia/Kolkata' });
-    await registerRegistrationDraftPurgeCron(boss as never, { pool });
+    await registerRegistrationDraftPurgeCron(boss as never, { pool, storage: bucket().storage, encryption: enc });
     expect(boss.schedule.mock.calls).toEqual([
       [QUEUE_NAMES.REGISTRATION_DRAFT_SMS, '* * * * *', {}, { tz: 'Asia/Kolkata' }],
       [QUEUE_NAMES.REGISTRATION_DRAFT_PURGE, '17 * * * *', {}, { tz: 'Asia/Kolkata' }],
@@ -315,7 +438,7 @@ describe.skipIf(!DATABASE_URL)('Story 13.9 — the draft jobs (live DB, own-comm
     expect(boot).toMatch(/const \{ pool: registrationDraftPool \} = createDb\(connectionString, \{ max: 3, logger: false \}\)/);
     expect(boot.match(/registrationDraftPool\.end\(\)/g)).toHaveLength(2);
     expect(boot).toMatch(/registerRegistrationDraftSmsCron\(boss, \{ pool: registrationDraftPool, encryption: jobsEncryption, smsAppClient: contributionProviders\.smsAppClient, resolveConfig: resolveSmsDltConfig,/);
-    expect(boot).toMatch(/registerRegistrationDraftPurgeCron\(boss, \{ pool: registrationDraftPool \}, \{ cron: REGISTRATION_DRAFT_PURGE_CRON/);
+    expect(boot).toMatch(/registerRegistrationDraftPurgeCron\(boss, \{ pool: registrationDraftPool, storage: resolveIdentityDocumentStorage\(process\.env\), encryption: jobsEncryption \}, \{ cron: REGISTRATION_DRAFT_PURGE_CRON/);
     expect(REGISTRATION_DRAFT_SMS_TEMPLATES.en.dltTemplateIdConfigKey).toBe('sms.dlt.template_id.field_worker.registration_started.en');
   });
 });

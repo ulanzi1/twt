@@ -922,7 +922,12 @@ async function main(): Promise<void> {
       },
       { cron: REGISTRATION_DRAFT_SMS_CRON, tz: REGISTRATION_DRAFT_TZ },
     );
-    await registerRegistrationDraftPurgeCron(boss, { pool: registrationDraftPool }, { cron: REGISTRATION_DRAFT_PURGE_CRON, tz: REGISTRATION_DRAFT_TZ });
+    // Story 13.9a — it deletes the photos too, from the identity photos' own bucket: the same rule, and the same alarm above when it is not set.
+    await registerRegistrationDraftPurgeCron(
+      boss,
+      { pool: registrationDraftPool, storage: resolveIdentityDocumentStorage(process.env), encryption: jobsEncryption },
+      { cron: REGISTRATION_DRAFT_PURGE_CRON, tz: REGISTRATION_DRAFT_TZ },
+    );
     // ⭐ Story 13.1d (AD8 (a)) — every hour, a move request `pending` for 7 × 24 h goes to the Pariwar Admin (actor `system`); ⛔ ever
     // accepted. Refuses, with ONE `rls_bound_role` alarm, under a login that cannot read across Pariwars (roster Row 26).
     await registerFieldWorkerMoveRequestEscalationCron(

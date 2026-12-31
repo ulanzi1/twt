@@ -67,6 +67,7 @@ No predicate that gates a member's access to a benefit is added or changed.
 4. `api`, `admin`, `public`: `traefik.enable=true`, `traefik.docker.network=dokploy-network`, `networks: [dokploy-network, default]`; at the root `dokploy-network` is `external: true`. ⛔ `jobs` gets none of it.
 5. **All four routers** (`twt-api`, `twt-admin`, `twt-public`, `twt-public-app-links`): `entrypoints=websecure`, and only that (F11). Nothing of ours answers on port 80.
 - The `PathPrefix(/admin)` rule is gone. `/admin` on the main domain answers 404.
+- *Added 2026-12-31 (BigDev: "close open items first"):* a fifth router, `twt-api-down`, on `admin`: `PathPrefix(`/api/v1`)`, `priority=15000`, `websecure`. It wins only while the api has no router (its container stopped or gone); nginx then answers 503 on every host, ⛔ not Traefik's 404, whatever the size of the body. A new api container that does not listen yet is not covered (502).
 
 **AC2 - The public site keeps its addresses.** On any other host, `/p/…`, the app-link paths and `/_astro/` reach `public`, and `/api/v1` the api. `app-link-pages-lockstep.test.ts` passes unedited.
 
@@ -105,7 +106,7 @@ No predicate that gates a member's access to a benefit is added or changed.
 - [x] **Task 4 - The two wrong links** (AC6): `pariwarId` as a REQUIRED property from `MemberSearchPage`. `member-status-panel.test.tsx` draws the panel in 14 places: each needs it, or the typecheck fails.
 - [x] **Task 5 - The real trial** (AC7).
 - [x] **Task 6 - Papers and Cloudflare** (AC8): `terraform fmt -check` and `terraform validate` (`init -backend=false`; ⛔ do not commit the lock file); ⛔ no `plan`, no `apply`.
-- [ ] **Task 7 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review.
+- [x] **Task 7 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review. (The gate: see the Debug Log, 2026-12-31: 44 of 45 in one run, the unit job finished apart.)
 
 ### Review Findings
 
@@ -134,7 +135,7 @@ Dismissed: no certificate for the main domain and port 80 closed (row `14-9` has
 - [x] [Review][Patch] (low) The link check reads only the first address after a `?`: a dead one in the other branch, after `??`, after `row?.id ?`, or on the next line passes. No link in the code today is missed. Read every address in a link's expression [apps/admin/tests/deployed-address.test.ts:265]
 - [x] [Review][Patch] (low) AC3 and AC6 do not say what the first round changed (the production rule under `WEBAUTHN_RP_ID`; the button "View open appeals in this Pariwar"). Add a dated line to each [this file]
 - [x] [Review][Patch] (low) "Each new leg goes red with its fix removed" is not true of the two "starts, unchanged" legs, which are controls. Say it of the refusing legs [this file, "Checked after the fixes"]
-- [x] [Review][Defer] While the api is stopped or being replaced, `/api/v1` on the main domain answers 404, not 503, and some of the app's screens read a 404 as final (an offer "no longer available", a contribution not found) [infra/dokploy/compose.yaml:77] — deferred, pre-existing; to row `14-9`. Inferred, ⛔ not tried.
+- [x] [Review][Defer] While the api is stopped or being replaced, `/api/v1` on the main domain answers 404, not 503, and some of the app's screens read a 404 as final (an offer "no longer available", a contribution not found) [infra/dokploy/compose.yaml:77] — deferred, pre-existing; to row `14-9`. Inferred, ⛔ not tried. **Closed here, 2026-12-31** (BigDev: *"close open items first"*): the `twt-api-down` router; see AC1's added line and the Debug Log. Not covered, both tried: a new api container that does not listen yet (502), and the api and `admin` containers both away at once, as a release that replaces both can be (404).
 
 Dismissed: no TLS label on any router (Dokploy's production `websecure` entry point turns TLS on for every router attached to it, read in its source) · no redirect from HTTP (Cloudflare `always_use_https` is on, `ssl` strict) · `/api/v1` on every host, and clashes between stacks (one stack to a host) · the services visible on `dokploy-network` (the same) · a future page under `/api/` or `/assets/` (none exists) · "mistyped" in the README overstated (it lists what is caught) · `jobs` does not check `ADMIN_APP_ORIGIN` (the same `ADMIN_HOST` stops the api; no email is sent) · the "rules before this story" test leg is not the old file · the image test reads only what is copied before the install (`COPY . .` follows) · the two repaired links lose context (decided: DL5 and the first round) · the newest ledger line says a rebase is owed (superseded by the next entry).
 
@@ -209,6 +210,26 @@ Headless Chromium on `https://admin.example.org`: `/login` and `/p/<id>/members`
 
 **All packages, on the test server (2026-12-31, commit `70381e9af`, a fresh clone, no database):** install, build, lint, typecheck (21 of 21), test (39 of 39 tasks), `microcopy:check`, `microcopy:test` (453), `friction:check`: all green. ⚠ The specs that need a database were skipped; they run in the full gate of Task 7. The changed config check is not covered by them beyond the value they set, `http://localhost:3001`, which it accepts.
 
+**Closing the open items (BigDev: *"close open items first"*, 2026-12-31).** The `/api/v1` 404 of the second round is repaired here (`twt-api-down`, `da77b7199`). The same reader read it before commit and found one real fault: inside `location /api/`, nginx refuses a body over 1 MB first, with a 413 that the app words as "file too big", and reads `/api/v1/..%2F..%2Flogin` as the sign-in page. Both are answered now by a rule at server level.
+
+**AC7 tried again, on the test server (2026-12-31, `da77b7199`), ⛔ not deployed.** The admin image built from `git archive`; Traefik 3.8.3 read the labels of the real `compose.yaml` from Docker (`exposedByDefault=false`, `dokploy-network`, `web` and `websecure` with TLS), published on 127.0.0.1 only. The api, jobs and public images were stand-ins. Compose 5.8.1 from the `docker:cli` image; a constraint kept Traefik to the trial's own containers. No Traefik warning or error. Containers, network and built image removed.
+
+| Asked | Answer |
+|---|---|
+| api up, admin host: `/`, `/index.html`, `/login`, `/p/<id>/members`, `/admin`, `/peer-request`, an unknown path | the page, 200, `Cache-Control: no-cache` |
+| api up: the real script · a missing one | 200, kept a year · 404 |
+| api up, main domain: `/p/…`, `/peer-request?c=1`, `/invite`, `assetlinks.json`, `/_astro/a.css` · `/`, `/login`, `/admin`, `/assets/x.js`, `/peer-requests` | public · 404 |
+| api up: two `/api/v1` addresses (GET, POST) on the admin host, the main domain, `www`, a bare address | api, all 8 |
+| port 80, both hosts, 6 addresses each | 404, all 12 |
+| **api STOPPED:** the same 8 asks · a 3 MB POST on both hosts · `/api/v1`, `/api/v1x`, `//api/v1/x`, `..%2F..%2Flogin` | **503**, all |
+| api stopped: `/api/v1/../…` and `%2e%2e` forms · `..%2f..%2f..%2findex.html` · HTTP | 404 (Traefik) · 400 · 404 |
+| api started again · `admin` stopped, api up · both stopped | api · api · 404 |
+| the SAME image with the server config of `8b73b2962`: the 3 MB POST · `..%2F..%2Flogin` | 413 · 200 (the fault, seen) |
+
+Headless Chromium on `https://admin.example.org`: `/login` and `/p/<id>/members` (signed out, so it goes on to the sign-in form) opened and reloaded, with no failed script, style or document; there the reload of the members address was of the sign-in page it had gone on to. So a second short run, same commit, held the session answer back: the page stayed on `/p/<id>/members` and came back there after the reload. The same run tried an api container that runs and does not listen: **502** on both hosts.
+
+**The full gate, on the test server (2026-12-31, `da77b7199`, a clean tree, its own database).** `ci:local`: 44 of 45 jobs green, the live-database integration tests among them. ⛔ Red: `test (unit)`, only in `@twt/bank-parsers` `tests/work.test.ts`: 3 of its "check of a list" cases ran out of their time limit on a loaded server (a known load failure; this story touches nothing there). Turbo stopped there with 31 of 38 tasks done, so the job was finished apart, on the same commit: `@twt/bank-parsers` alone, 10 of 10 test files; then every other task with `--continue`, 38 of 38. ⚠ Not one green `ci:local` run. ⚠ The base was `4de35a6e2`; `main` has moved since (7.29 and 6.43's second review; no code file of this story).
+
 **Commit ids after the rebase onto `origin/main` `4de35a6e2` (2026-12-31).** Each commit carries the same changes; the ids above are the old ones. The AC7 image was built before the rebase, so without 6.43's admin changes.
 
 | Before | After |
@@ -249,3 +270,4 @@ Records: this file, `sprint-status.yaml`, `deferred-work.md`, `epics.md`, `.deci
 - 2026-12-31: built (Tasks 1 to 6); status review. Task 7 (code review, then one full gate) is open.
 - 2026-12-31: code review done, its fixes applied; status stays review. Beyond AC3, a deployment now also refuses an address that is not a bare host under `WEBAUTHN_RP_ID`; the appeals button reads "View open appeals in this Pariwar". Task 7: the full gate and the other packages' tests are still to run.
 - 2026-12-31: second code review (the whole story after the rebase): 5 low patches applied, 1 deferred to row 14-9. In a deployment a one-word `WEBAUTHN_RP_ID` now stops the api. Status stays review: Task 7's full gate has not run on these last patches; landing is open.
+- 2026-12-31: the open items closed (BigDev): `/api/v1` answers 503, not 404, while the api has no container (`da77b7199`); AC7 tried again with the api stopped; the full gate run (one unit-test package on a time limit, then green alone). Status stays review: the rebase, the pull request and the landing are open.

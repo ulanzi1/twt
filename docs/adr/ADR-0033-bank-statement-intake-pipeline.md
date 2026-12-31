@@ -218,7 +218,8 @@ per bank" regime described above; those sections stay as history.
 - **The days are written once, on the upload's event,** with the account. The matcher neither writes nor compares them: it does not read a file again once its lines are saved.
 - **Which account a file is from, a person says.** Not found in the file: some files print no number, and the samples have theirs removed, so it could not be proved. A wrong pick is taken back by a fourth reason for
   withdrawing; the same payment under both accounts shows one by itself (ADR-0035).
-- **Known limit.** Two of the sample PDFs print their days in a form this rule does not know (no "period" or "from", or a date no reader of ours reads). They count by their first and last line, which only ever asks for more.
+- **Two more forms were added the same day** (`-745`, fifth dated line), from two sample PDFs: "Statement of … (D to D)", and a date with the month's name first. The second is read in the head only: payment lines are read as before.
+- **Known limit.** A file that prints its days in yet another form counts by its first and last line, which only ever asks for more.
 
 ## Ratification (2026-08-01)
 

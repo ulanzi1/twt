@@ -169,6 +169,8 @@ not in this repository. Story 7.12 checked its definition of "a skip" on 2026-12
 - The line ids do not change: `READER_VERSION` stays.
 - These seven forms, seen in the samples, are tests rebuilt with made-up data: "for the period (From : D To : D)", "From D To D", "Date from D to D", "Statement From : D to D", "For period: D - D", no period, and an
   interest line with a range below the headings. So are: a month-first period, a period with a line two days outside, and a PDF without readable headings whose first page prints one.
+- *Added 2026-12-31 (BigDev, `-745`, fifth dated line):* "statement" before the first date with "to" between the two says a period too, *"Statement of … Account … (D to D)"*; and in the head a date may have the month's name first,
+  *"for the period December 1, 2026 - December 31, 2026"*. ⛔ How a payment line's date is read does not change.
 
 **AC2 - An upload says which account it is from (DL4).**
 **Given** a claim with its two accounts
@@ -436,6 +438,10 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
   vowel signs were cut at 2.0; *"Share a different file instead"* was cut at 2.0 (changed after the walk, not looked at again). Also found, by a mutation that survived: a photo sent right
   after a file brought back the request from before that file (fixed, pinned). Not walked there: two banks, the password step (render tests only). TalkBack: not run (non-blocking, `-568`).
 
+- 2026-12-31, the widened rule (`-745`, fifth dated line). Tests first: 6 red on the old rule, then the whole of bank-parsers green, 468. The 16 samples again, on BigDev's Mac, counts only: the two PDFs' days are believed, each 0 days
+  wider at the start and 2 at the end; the other fourteen read as in the table above. PROVEN RED (5): a dash enough after "statement"; "statement" anywhere in the row; inside another word; not known; the month's name first not known.
+  Live again on the rebuilt reader: api reconciliation 123, jobs 13, both green.
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created.
@@ -448,8 +454,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
   4. The family's fallback label, where a number cannot be had and the branch says nothing, is *"Account 1"* / *"खाता 1"*, the words the drive's own page has: *"first account"* has no ruled Hindi. Staff read *"first account"*.
   5. The refusal "wrong account" on a claim without two accounts shows an existing sentence on the page; the page never offers that reason there.
 - `openapi/v1.yaml` does not change: these routes were never in it.
-- ⚠ **For BigDev:** two of the sample PDFs print their days in a form that AC1's rule does not know (Debug Log). They fall back to the first and last line, so staff and the family would be told that *"the file does not print its days"*,
-  which is not true of them. Widening the rule is a decision.
+- The two sample PDFs whose printed days AC1's rule did not know are read now: BigDev, *"widen it"* (`2026-12-31-745`, fifth dated line; AC1's last point; commit `2371b6e5d`).
 
 ### File List
 
@@ -567,3 +572,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 | 2026-12-31 | 1.7 | W3 replaced: staff phone the family (`-745`, fourth dated line). The follow-up note is SENT, not ruled |
 | 2026-12-31 | 1.8 | The Panel has ruled the follow-up: A, the whole account number (`2026-12-31-747`). No question is open |
 | 2026-12-31 | 2.0 | Built (bmad-dev-story), on main `951b769e8`: AC1 to AC10, Tasks 0 to 9. Status in-progress -> review. Task 10 follows the code review |
+| 2026-12-31 | 2.1 | AC1 widened by two forms of printing the days (BigDev, `2026-12-31-745`, fifth dated line). Status stays review |

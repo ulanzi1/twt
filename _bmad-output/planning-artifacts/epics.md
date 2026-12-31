@@ -3090,6 +3090,7 @@ only links that exist; the frozen channel core and the per-member Telegram mirro
 
 > Added 2026-12-30 by BigDev (`2026-12-30-741` item 10; row 5-15, from Story 7.29). Wanted before go-live. Backlog: no story file yet.
 > The server can send push messages since Story 5.2, but the app never asks for permission and never registers the phone, so no member receives any, from any part of the system. A tap would open nothing: the link in the message has no reader ("D8" in `deferred-work.md`).
+> **2026-12-31: story file created** (ready-for-dev; validated the same day, v1.2); its build decisions and the member words are answered, all as proposed (`2026-12-31-749`). Android only; iPhones: Story 5.17. Account it needs: a Google account with a Firebase project (free).
 
 As a member,
 I want the Trust's messages to reach my phone and open the right page,
@@ -3128,6 +3129,44 @@ So that I can open the app and vote.
 **And** nothing is posted for a poll that was stopped, has ended or is not approved, or while the channels are off.
 
 **And** the Panel is told that the channels carry polls too: they were told of drive openings and last days (`2026-10-23-390` Q2 A). It does not hold the build.
+
+### Story 5.17: iPhones Receive the Trust's Push Messages `[CORRECTIVE / SURFACE]`
+
+> Added 2026-12-31 by BigDev (`2026-12-31-749` item 1; row 5-17, from Story 5.15). Backlog: no story file yet. It follows Story 5.15 (Android).
+> The app's notification library gives Apple's own address on an iPhone; our server sends through Firebase, which needs a Firebase address. So a second library is needed, an Apple developer account (paid yearly) and a real iPhone to test on.
+
+As a member with an iPhone,
+I want the Trust's messages to reach my phone and open the right page,
+So that I am told as members with Android phones are.
+
+**Acceptance Criteria:**
+
+**Given** everything Story 5.15 promises on Android
+**When** the member has an iPhone
+**Then** the same holds there, with the same words
+
+**And** until it is built, iPhone members get WhatsApp and SMS as before.
+
+### Story 5.18: No Contribution Messages to a Member Reported Dead `[CORRECTIVE]`
+
+> Added 2026-12-31 by BigDev (`2026-12-31-749` item 9; row 5-18, from Story 5.15). Wanted before go-live (roster Row 84). Backlog: no story file yet.
+> Architecture §3.4 ("Lifecycle-driven dispatch suppression") requires it, and it was never built: the place for it exists and nothing is plugged in (roster Row 40 (g) says so for SMS). News and polls already leave these members out.
+> It also takes over "KD-4" in `deferred-work.md` (architecture §4.5): notices still on such a member's phone are cleared when the app is next opened.
+
+As a family that holds the phone of a member who died,
+I want not to be reminded to pay on their behalf,
+So that the Trust does not ask the dead for money.
+
+**Acceptance Criteria:**
+
+**Given** a member whose death is reported, and the report stands
+**When** a drive opens, a reminder is due or a payment is checked
+**Then** nothing goes to them by push, WhatsApp or SMS, and the system records why
+
+**Given** the member is found alive
+**Then** messages go to them again
+
+**And** the story first settles what a wrongly reported member misses: they still owe the contribution. If they would lose a notice they are owed, that question is the Trustee Panel's.
 
 ---
 

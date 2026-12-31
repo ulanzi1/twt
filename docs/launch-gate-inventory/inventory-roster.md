@@ -2999,3 +2999,29 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-30 — code review, [Decision 2026-12-29-725](../../.decision-log.md#decision-2026-12-29-725).** A new question for the Panel: a person who has LEFT the Trust (`…-13-6a-a-person-who-has-left.md`, written, ⛔ sent). The cautious side is built (they are off the officers' list). ⚠ **Leg (a) is OPEN again for this one question**: the gate waits for its answer too.
   - **2026-12-30 — renumbered at the rebase over rows 7-21 and 6.39d:** the migration is `0271` (was `0268`, here and under Row 26) and the permission catalog 85 (was 83).
   - **2026-12-30 — LANDED:** PR #442, `731c4e896..a609caeb2` by fast-forward, PR run `52613377821` 53/53, main's run `52618093892` 53/53 on attempt 1. ⛔ The gate is NOT met: (a) waits for the Panel's answer on a person who has left (note ⛔ sent), and (c) is ⏳ OPEN.
+
+---
+
+## Row 84 — Story 5.15: the app receives push messages (decision-authored, `-749`)
+
+> **Appended 2026-12-31 by Story 5.15 (Task 0.3)** under [Decision 2026-12-31-749](../../.decision-log.md#decision-2026-12-31-749) (author-commit, BigDev) — the next free row after 83, re-read on every
+> worktree 2026-12-31; the later lander renumbers. It blocks no build and no merge: nothing is in production.
+
+### Row 84 — `app-notifications-live`
+
+- **gate_name:** ⛔ a real member's phone is registered for push messages in production until (a) to (e) are met.
+- **architecture_source_line:** Architecture §3.4 (push; "Lifecycle-driven dispatch suppression"); [`-749`](../../.decision-log.md#decision-2026-12-31-749) items 1 and 9.
+- **owner:** BigDev (gate).
+- **support:** Story 5.15; rows `5-17`, `5-18`.
+- **closure_criteria:** ALL FIVE, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the PRODUCTION Firebase project made for the app's real package name (Row 29 (a)); its file in the production build, its key in Secret Manager, and the key's NAME set for the jobs service (`PUSH_FIREBASE_SA_SECRET_NAME`).
+  **(b)** ⏳ OPEN — row `5-18-no-contribution-messages-to-a-member-reported-dead` landed.
+  **(c)** ⏳ OPEN — a message seen on a real Android phone from a production build, with the app closed and a battery saver on.
+  **(d)** ⏳ OPEN — the privacy notice names Google as a receiver of the phone's address and of the text of the notices.
+  **(e)** ⏳ OPEN — row `5-17-iphones-receive-push-messages` landed, or BigDev records that iPhone members start without app notifications.
+- **target_date:** before the production app is given to the first real member (relative-to-fact).
+- **current_status:** `open` — (a)–(e) ⏳ OPEN at creation.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a), (c), (d) BigDev; (b) row `5-18` — Row 40 (g) waits for the same control, for SMS: settle both there; (e) row `5-17`.
+- **notes:** the control is the Firebase file: a production build without it registers no phone. A push that Google accepts ends the ladder, so WhatsApp and SMS do not follow it; a phone whose notifications were switched off is noticed only when the app is next opened (`-749` item 4).

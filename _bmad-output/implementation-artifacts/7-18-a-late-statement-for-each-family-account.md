@@ -12,12 +12,12 @@ branch story/7-18-a-late-statement-for-each-family-account (no upstream set: pus
 v1.1 (2026-12-31) - VALIDATED (bmad-create-story validate): 11 must-fix, 8 smaller, all applied. DL1 to DL11 and W1 to W10 are ANSWERED (`2026-12-31-745`; DL1 is B).
 v1.2 (2026-12-31) - the staff sentences and the reading of a rejected payment are ANSWERED (`-745`, dated line). The Panel note: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`.
 v1.5 (2026-12-31) - the Panel has RULED (`2026-12-31-746`, Trustee-ratified): PQ1 A and C together, amended; PQ2 A. Task 6 waits for no answer any more.
-v1.6 (2026-12-31) - the family sees its WHOLE account number (BigDev; `-745`, third dated line). It changes one phrase of `-746`: a follow-up note is WRITTEN, not sent: `trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`. Build it with the whole number.
-OPEN: W3's new wording (marked ⚠; BigDev's; until then build W3 as approved), and the Panel's answer to the follow-up, before a real family sees the page. Neither stops a task.
+v1.6 (2026-12-31) - the family sees its WHOLE account number (BigDev; `-745`, third dated line). It changes one phrase of `-746`: a follow-up note is SENT (BigDev, 2026-12-31), not ruled: `trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`. Build it with the whole number.
+OPEN: only the Panel's answer to the follow-up, before a real family sees the page. It stops no task.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: this branch holds -746, so next free -747 | migration: NONE | permission key: NONE | feature flag: NONE
-  ADR: none new (0035 and 0033 get an addendum) | roster row: none new (Row 81 (g) gets a dated line at landing) | ledger letter: 2026-12-31v (all before it are taken)
+  ADR: none new (0035 and 0033 get an addendum) | roster row: none new (Row 81 (g) gets a dated line at landing) | ledger letter: 2026-12-31x (all before it are taken)
 
 ORDER: row 7-27 (review, not landed) rewrites `prove.ts`, `read-file.ts`, `check-list.ts` and `statement-lists.handlers.ts`. ⛔ Task 1 starts only on a main that holds it.
   ⛔ Row 7-25 does not land before this story's Task 6 (`-745`).
@@ -134,7 +134,7 @@ In each case the review list says "no statement entry", and a trustee may reject
 |---|---|---|
 | W1 | Bank statements, intro | *"Every open or closed drive, and the statements added to it. After a drive closes it needs a statement. If a payment is not confirmed, each of the family's two accounts needs one, and every day of the drive must be covered."* |
 | W2 | One line per account, closed drive, where both are needed (AC5) | covered: *"{account}: every day of the drive is covered."* · none: *"{account}: needs a statement added after the drive closed."* · unread: *"{account}: a statement is waiting to be read."* · by hand: *"{account}: a statement waits for staff."* · early: *"{account}: its statement stops on {to}, before the last day to pay ({last})."* · wrong days: *"{account}: its statement covers no day of this drive."* · gap: *"{account}: no statement shows {from} to {to}."* (one day: *"… shows {from}."*) |
-| W3 | What to ask for, under W2 | *"Ask the family for a statement from {from} to today."* · ⚠ PROPOSED instead: *"Phone the family and ask for a statement from {from} to today. The app asks them too."* |
+| W3 | What to ask for, under W2 | *"Phone the family and ask for a statement from {from} to today. The app asks them too."* |
 | W4 | Add form | *"Which account is the statement from?"* · *"Choose an account…"* · prompt *"Choose the account."* |
 | W5 | Add form, confirm | today's sentence, with *"as a statement from {account}"* |
 | W6 | Add form, refused | *"Choose which account the statement is from."* · *"The family's accounts have changed meanwhile. Nothing was added. Open the form again and choose the account."* |
@@ -270,8 +270,8 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
   - [x] 0.2 PQ1 and PQ2: the note is written (`trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`), after BigDev read the Hindi.
   - [x] 0.2a It is SENT (BigDev, 2026-12-31, as committed at `577754ab2`). ⛔ Its questions are frozen: a change is a follow-up note.
   - [x] 0.2b It is ruled and recorded: `2026-12-31-746`.
-  - [ ] 0.2c W3's new wording is answered (BigDev).
-  - [ ] 0.2d The follow-up note (`trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`) is sent and ruled. It stops no task. ⛔ Before the first real family sees the page; if the Panel says B, the family's label goes back to the last four digits.
+  - [x] 0.2c W3's new wording is answered (`-745`, fourth dated line).
+  - [ ] 0.2d The follow-up note (`trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`; SENT 2026-12-31, frozen) is ruled. It stops no task. ⛔ Before the first real family sees the page; if the Panel says B, the family's label goes back to the last four digits.
   - [ ] 0.3 ⛔ Row `7-27` is on `main`. `git fetch`, rebase, diff `4de35a6e2..origin/main` over "Files to change", re-read what moved. It turns `proveTable` and `readTable` into generators that work in
         turns: write AC1 in that form.
   - [ ] 0.4 Reproduce the three harms of "What is wrong today" with the real matcher on a fresh database, before fixing. If one does not reproduce, stop.
@@ -415,3 +415,4 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 | 2026-12-31 | 1.4 | The Panel note is SENT (BigDev), not ruled; its questions are frozen |
 | 2026-12-31 | 1.5 | The Panel has ruled (`2026-12-31-746`): the app asks and staff phone; both accounts from the first day; F1 to F6 in force. New: F24, the second file on the same page, W3 as the sign to phone, the runbook's step, the bank named throughout the upload (AC8, BigDev). W3's new wording proposed |
 | 2026-12-31 | 1.6 | The family sees its whole account number, always (BigDev; `-745`, third dated line). A follow-up note to the Panel written, not sent |
+| 2026-12-31 | 1.7 | W3 replaced: staff phone the family (`-745`, fourth dated line). The follow-up note is SENT, not ruled |

@@ -1,6 +1,9 @@
 # Trustee Panel — a follow-up: may the family see its whole account number, not only the last four digits?
 
-> **Status: WRITTEN 2026-12-31; READY TO SEND, not sent.** A follow-up to the note you ruled today (`2026-12-31-746`). One question, about one phrase. Your answers on Q1 and Q2 stand.
+> **Status: SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `16f44e2a1`; the channel, the time and whether the text sent was that file are not recorded. The question,
+> options and suggestion are frozen from here. The original status follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-31; READY TO SEND, not sent.** A follow-up to the note you ruled today (`2026-12-31-746`). One question, about one phrase. Your answers on Q1 and Q2 stand.
 > ⭐ **Nothing is live.** The system is not in production, and this page is not built yet.
 > **Checked:** every command in E4 was run on 2026-12-31 on the code and records at `d1c266c93`, and each result is as stated.
 

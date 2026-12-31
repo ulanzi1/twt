@@ -12,6 +12,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { APP_LINK_PATH_LIST } from '@twt/contracts';
+import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { router } from '../src/router.js';
@@ -260,9 +261,38 @@ describe('every in-site link written as text leads to a page (AC4, AC6)', () => 
     });
   }
 
-  /** `href="…"`, `href={'…'}`, ``href={`…`}``, and `href: '…'` in an object, also after `condition ?`: what starts with `/`, or with `#/` (no such address). */
-  function linksIn(source: string): string[] {
-    return [...source.matchAll(/\bhref(?:=\{?|:\s*)(?:[^,'"`?\n]*\?\s*)?(["'`])(#?\/.*?)\1/g)].map((match) => match[2]!);
+  /**
+   * Every address a link is given, read from the syntax tree: `href="…"`, `href={…}`, `href: …` in an object and `….href = …`.
+   * Each string in that expression that starts with `/` (or `#/`, no such address) is one: in either branch of a condition, after
+   * `??`, on any line. A comment is not read. ⚠ Not read: what stands INSIDE a `${…}` (it is only a place to fill), a template that
+   * starts with one, a relative address, an address kept in a variable, and `location.assign` or `window.open`.
+   */
+  function linksIn(source: string, file = 'source.tsx'): string[] {
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const found: string[] = [];
+    const take = (text: string): void => {
+      if (/^#?\//.test(text)) found.push(text);
+    };
+    const strings = (node: ts.Node): void => {
+      if (ts.isStringLiteralLike(node)) take(node.text);
+      else if (ts.isTemplateExpression(node)) take(node.head.text + node.templateSpans.map((span) => '${…}' + span.literal.text).join(''));
+      else ts.forEachChild(node, strings);
+    };
+    const walk = (node: ts.Node): void => {
+      if (ts.isJsxAttribute(node) && node.name.getText(tree) === 'href' && node.initializer) strings(node.initializer);
+      else if (ts.isPropertyAssignment(node) && node.name.getText(tree) === 'href') strings(node.initializer);
+      else if (
+        ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        ts.isPropertyAccessExpression(node.left) &&
+        node.left.name.text === 'href'
+      ) {
+        strings(node.right);
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(tree);
+    return found;
   }
 
   /** ⛔ `matchedRoutes` always holds `/`, even for an address that does not exist; only `foundRoute` says that a page was found. */
@@ -273,7 +303,7 @@ describe('every in-site link written as text leads to a page (AC4, AC6)', () => 
   }
 
   const links = sources(path.join(ADMIN, 'src')).flatMap((file) =>
-    linksIn(readFileSync(file, 'utf8')).map((link) => ({ file: path.relative(ADMIN, file), link })),
+    linksIn(readFileSync(file, 'utf8'), file).map((link) => ({ file: path.relative(ADMIN, file), link })),
   );
 
   it('there are links to check', () => {
@@ -285,7 +315,7 @@ describe('every in-site link written as text leads to a page (AC4, AC6)', () => 
     expect(readFrom('src/modules/helpdesk/crossLinks.ts')).toHaveLength(3);
     // two of the six are written `href: id ? '…' : null`
     expect(readFrom('src/modules/trustee-lite/crossLinks.ts')).toHaveLength(6);
-    expect(linksIn('{ href: `/p/${p}/no-such-page` }').map(leadsToAPage)).toEqual([false]);
+    expect(linksIn('({ href: `/p/${p}/no-such-page` })').map(leadsToAPage)).toEqual([false]);
   });
 
   it('each one is a page of the router', () => {
@@ -294,16 +324,27 @@ describe('every in-site link written as text leads to a page (AC4, AC6)', () => 
 
   it('⭐ the two links this story repaired would be refused', () => {
     const before = [
-      '<a href={`/moderation/appeals?member=${encodeURIComponent(payload.memberId)}`}>',
-      "<a className=\"underline\" href={`#/niyamavali/${String(s.data['clauseId'])}`}>",
-      '<a href="/moderation/appeals">',
+      '<a href={`/moderation/appeals?member=${encodeURIComponent(payload.memberId)}`} />',
+      "<a className=\"underline\" href={`#/niyamavali/${String(s.data['clauseId'])}`} />",
+      '<a href="/moderation/appeals" />',
     ].map((source) => linksIn(source));
     expect(before.map((found) => found.length)).toEqual([1, 1, 1]);
     expect(before.flat().map(leadsToAPage)).toEqual([false, false, false]);
   });
 
-  it('a jump inside a page and a telephone link are not addresses of the site', () => {
-    expect(linksIn('<a href={`#${DECISION_SLOT_ID}`}> <a href={`tel:${number}`}>')).toEqual([]);
+  it.each([
+    ['in the other branch of a condition', '<a href={ok ? `/login` : `/no-such-page`} />'],
+    ['after ??', '<a href={given ?? "/no-such-page"} />'],
+    ['after a condition with ?.', '({ href: row?.id ? `/no-such-page` : null })'],
+    ['on the next line', '({ href: id\n  ? "/no-such-page"\n  : null })'],
+    ['assigned', 'window.location.href = "/no-such-page";'],
+  ])('a dead address %s is refused', (_where, source) => {
+    expect(linksIn(source).filter((link) => !leadsToAPage(link))).toEqual(['/no-such-page']);
+  });
+
+  it('a jump inside a page, a telephone link and a comment are not addresses of the site', () => {
+    expect(linksIn('<><a href={`#${DECISION_SLOT_ID}`} /><a href={`tel:${number}`} /></>')).toEqual([]);
+    expect(linksIn('// href: "/no-such-page"\nexport const none = null;')).toEqual([]);
   });
 });
 

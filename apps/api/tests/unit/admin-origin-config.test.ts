@@ -62,6 +62,7 @@ describe('in a deployment — a bare host name under the passkey domain', () => 
     ['typed with https://', 'https://example.org'],
     ['in capitals', 'Example.org'],
     ['mistyped', 'exmaple.org'],
+    ['of one word', 'org'],
     ['the admin address itself', 'admin.example.org'],
   ])('⛔ a passkey domain %s (%s) refuses', (_what, rpId) => {
     expect(() => deployed('https://admin.example.org', rpId)).toThrow(/WEBAUTHN_RP_ID/);

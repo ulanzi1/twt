@@ -45,7 +45,7 @@ domain is ⛔ no address (404).
   the links in staff emails (`ADMIN_APP_ORIGIN`, `jobs`) are all made from it.
 - **Unset or empty:** the deployment stops and names it; the api is not deployed either. **Mistyped** (a capital letter, `https://`
   in front, a slash or a path at the end, a port, a dot at the end), or not a name UNDER `WEBAUTHN_RP_ID` (the main domain itself,
-  another domain), or its `www.`: the api refuses to start and says so. ⚠ The router is made from the value all the same: with the main
+  another domain), or its `www.`, or under a `WEBAUTHN_RP_ID` of one word (`org`): the api refuses to start and says so. ⚠ The router is made from the value all the same: with the main
   domain or `www.` in `ADMIN_HOST`, the admin site takes the public site's addresses until it is corrected.
 - ⚠ **`WEBAUTHN_RP_ID` cannot be changed later without a cost:** every passkey stops working, and every member of staff registers
   again. Because it is the main domain, the admin site can move to another name under it. The price: any site the Trust runs under

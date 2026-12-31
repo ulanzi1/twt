@@ -1,3 +1,4 @@
+# last_updated: 2027-01-01k (STORY 6.46 - DONE. PR #463 LANDED on main by fast-forward, 9b565b09b..a5dcc327c, 16 commits; the PR's run 53039436274 and main's run 53041572522 57/57; story and row done; Row 82 (e) met. Records only.)
 # last_updated: 2027-01-01j (STORY 6.46 - rebased a second time, onto origin/main 9b565b09b (7.25 and 13.9a landed), for the pull request; 15 commits, each with the same changes; conflicts in the record ledgers and friction-budget only; 5215ce0e8 built, 1b39c562d decision -771, 5585299a8 review fixes, d3cd448e3 review records; ledger 2026-12-31cq RELABELLED dl. Row stays review. Records only.)
 # last_updated: 2027-01-01f (b to e are on other branches) (STORY 6.46 - rebased onto origin/main 8104dce19 (the new-year jobs fix, PR #462), 14 commits, range-diff all unchanged; 292f3f7b0 -> b38dffa34, 97a35d869 -> 3809f38ef, f359f3ae5 -> 477d3fd4d, c962ae547 -> 8990a7d5c. After it, the 6.46 specs passed on twt-test: domain 47, API 33, admin 24, i18n 8. Row stays review. Not pushed. Records only.)
 # last_updated: 2027-01-01a (STORY 6.46 - a fourth reader over `f359f3ae5` and `c962ae547`; CORRECTS 2026-12-31dk: the three readers read the three code patches (`f359f3ae5`), the fourth patch (owners, in the records commit) was read by the Auditor only. `6.46-D7` now names the nominee-finding card too; `6.46-D8` added. No code changed. Row stays review. Not pushed.)
@@ -23976,7 +23977,8 @@ development_status:
   # 2026-12-31 (ledger `2026-12-31cv`): the Panel note is SENT (BigDev), not ruled.
   # 2026-12-31 (ledger `2026-12-31cx`): RULED, Q1 A, Q2 A, Q3 A (`2026-12-31-767`, DR + KB); story v1.3. ⛔ Question open.
   # 2026-12-31 (ledger `2026-12-31df`, `bmad-dev-story 6.46`): BUILT, ready-for-dev -> in-progress -> review. Next: `bmad-code-review 6.46`, then the PR.
-  6-46-helpline-words-for-an-approved-or-closed-request: review
+  # 2027-01-01 (ledger `2027-01-01k`): LANDED (PR #463, `a5dcc327c`, main's run 57/57), review -> done.
+  6-46-helpline-words-for-an-approved-or-closed-request: done
   # 6-47 — NEW 2026-12-30 (author-commit `2026-12-30-734` item 5; BigDev: "email separate"): staff are emailed when a family asks for a review, or adds words or a paper to it. Takes over `6.16a-D1`.
   # ⛔ To whoever refused the claim, about something the family sent. Its own table and job (Story 6.25's pattern). Best after 6-43. Its date is BigDev's.
   6-47-staff-are-emailed-when-a-family-asks-for-a-review-or-adds-to-it: backlog

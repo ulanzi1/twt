@@ -3,7 +3,7 @@ baseline_commit: feb2a1d69
 ---
 # Story 6.46: The Helpline Can Tell a Family That Its Request Was Approved or Closed
 
-Status: review
+Status: done
 
 <!-- v1.3 - 2026-12-31: the Panel RULED Q1 A, Q2 A, Q3 A (`-767`). v1.2: DL1-DL9 and S1-S8 APPROVED (`-765`). v1.1 validated, v1.0 by bmad-create-story, the same day. Worktree `.claude/worktrees/6-46-helpline-answers`, branch `story/6-46-helpline-words-for-an-approved-or-closed-request` (no upstream set: push with an
 explicit refspec), on `origin/main` = `feb2a1d69`. Read from the code and the rulings; NOTHING was run. No question is open.
@@ -342,3 +342,4 @@ Changed
 | `97a35d869` (decision `-771`) | `3809f38ef` | `1b39c562d` |
 | `f359f3ae5` (review fixes) | `477d3fd4d` | `5585299a8` |
 | `c962ae547` (records: review) | `8990a7d5c` | `d3cd448e3` |
+| 2027-01-01 | 1.9 | LANDED on `main` by fast-forward: PR #463, `9b565b09b..a5dcc327c`; PR run 57/57, `main`'s run 57/57. `review` → `done`. The "not pushed" lines above are as written at the time |

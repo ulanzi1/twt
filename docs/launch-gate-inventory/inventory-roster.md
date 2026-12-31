@@ -1669,6 +1669,7 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-30 — Story 6.41 BUILT on its branch, ⛔ landed** ([`-726`](../../.decision-log.md#decision-2026-12-30-726)): `-535` item 9's words are written and read out by the operator. ⛔ Leg moves until it lands. **The row then STAYS OPEN until DLT templates 31 (Hindi) and 32 (English) are approved and their ids set** (`sms.dlt.template_id.otp_helpline.{hi,en}`): until then no code goes out, so every caller hears only the short line, and before filing only the general line. PQ1 and PQ3 of `trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md` were with the Panel and are RULED A, as built ([`-728`](../../.decision-log.md#decision-2026-12-30-728), Trustee-ratified, DR + KB): nothing to change. Counsel's answer on PAN / Aadhaar digits is ⛔ a condition here; it is one for the second check (row `6-22e`).
   - **2026-12-30 — Story 6.41 LANDED** (PR #443, `5dbc27719`): `-535` item 9's words are on main, and `6.39b-DL13a` is closed. **The row STAYS OPEN:** templates 31 and 32 are ⛔ registered, so no code goes out yet.
   - **2026-12-31 — the same two ids now hold back Story 6.46 too** (BUILT on its branch, ⛔ landed): the helpline tells an approved, a won or a closed request after the same code. Until templates 31 and 32 are approved and their ids set, no such answer can be told either: every caller hears only that there is an answer. ⛔ Leg moves.
+  - **2027-01-01 — Story 6.46 has LANDED** (PR #463, `a5dcc327c`). The two template ids still hold back every one of its codes.
 
 
 ## Row 61 — Story 3.16: photos of ID documents when DigiLocker does not work (decision-authored, `-531` / `-532`)
@@ -2490,6 +2491,7 @@ a production build, the browser console (⛔ captured), the member app.
 - **cross_story_discharge_path:** (a) counsel; (b) BigDev; (c) the story; (d) discharged by BigDev's confirmation above.
 - **notes:** Not part of Story 14.1 (`-594`), which tells a family nothing. A held family reads step 3, the same as any approved family not yet opened — there is no "held" state.
   - **2026-12-31 — two of the five lines are now read out on the PHONE** (Story 6.46, BUILT on its branch, ⛔ landed; [`-728`](../../.decision-log.md#decision-2026-12-30-728) item 2, [`-767`](../../.decision-log.md#decision-2026-12-31-767) item 2): *Approved* and *Collection open*, from `status_line.approved` and `status_line.collection_open`. ⚠ Counsel has read neither (leg (a)). No family hears them while templates 31 and 32 are unset (Row 60). The app shows nothing new. ⛔ Leg moves.
+  - **2027-01-01 — Story 6.46 has LANDED** (PR #463, `a5dcc327c`): the two phone lines of the entry above are on `main`. ⛔ Leg of this row moves.
 
 
 ## Row 70 — Story (to be created): who declares and ends a disaster window — PQ4 B (decision-authored, `-595`)
@@ -2965,6 +2967,7 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-30 — (e) needs a SECOND row** ([`-726`](../../.decision-log.md#decision-2026-12-30-726) item 19, author-commit, BigDev): Story 6.41 gives the operator words for a REFUSAL only. A family texted about a request that was approved, or closed because the death is being paid on another request, still hears no approved words. That is row `6-46-helpline-words-for-an-approved-or-closed-request` (backlog; Q2 of the 6.41 Panel note, RULED A 2026-12-30, [`-728`](../../.decision-log.md#decision-2026-12-30-728)). (e) is MET when BOTH rows have landed.
   - **2026-12-30 — the first of (e)'s two rows has LANDED** (Story 6.41, PR #443, `5dbc27719`). (e) is ⛔ met until row `6-46` lands too.
   - **2026-12-31 — (e)'s second row, `6-46`, is BUILT and in `review`, ⛔ landed.** (e) is MET when it lands. It has words for an approved request, an open collection, a won review and a closed request; ⛔ for a request whose collection has closed, nor for a member found alive (`deferred-work.md`, Story 6.46).
+  - **2027-01-01 — (e) is MET:** its second row, `6-46`, has LANDED (PR #463, `a5dcc327c`; `main`'s run 53041572522, 57/57). The limits of the entry above stand.
 
 ---
 

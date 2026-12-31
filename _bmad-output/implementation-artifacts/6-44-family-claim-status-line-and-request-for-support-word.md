@@ -5,7 +5,7 @@ baseline_commit: 976855e96
 
 Status: ready-for-dev
 
-<!-- v1.2 - 2026-12-31, DL1-DL14 APPROVED (`-768`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
+<!-- v1.3 - 2026-12-31, DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
 on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run. The words are PROPOSED.
 
 Three files belong together: this story; the words, `_bmad-output/planning-artifacts/6-44-words-for-bigdev-2026-12-31.md` ("the words file"); the Panel note,
@@ -14,7 +14,7 @@ Three files belong together: this story; the words, `_bmad-output/planning-artif
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's); this story holds `-768` => next free `-769`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -93,7 +93,7 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
 | # | Decision | Why, and what it costs |
 |---|---|---|
 | DL1 | **The line and the words land together,** as separate commits | One reading for you, one for counsel. Cost: a large change to review; a doubt about one word holds the line too |
-| DL2 | **The step comes with the answer the page already asks for** (`GET …/member/claims/:id/appeal`), as a new field `request_step`, ⛔ a route of its own | The good news and the step come from one read, so they cannot contradict each other, and the page makes no fourth request. Cost: that route's name says "appeal", and its answer still carries `claim_state`, as today |
+| DL2 | **The step comes with the answer the page already asks for** as a new field `request_step`, ⛔ a second route. ⭐ That read moves from `GET …/member/claims/:id/appeal` to `GET …/member/claims/:id/status` (`-768`, dated line); `POST …/appeal`, `…/appeal/words` and `…/appeal/papers` stay | The good news and the step come from one read, so they cannot contradict each other, and the page makes no fourth request. Cost: one commit of renaming; the answer still carries `claim_state`, as today, because the appeal card chooses by it |
 | DL3 | **The table above,** worked out by one pure function over all 16 states | F2. Cost: one more read (the pool, and found alive) when the request is approved |
 | DL4 | **"Completed" does ⛔ wait for row 7-15:** it reads the settled pool, and needs at least one confirmed payment | F4. Cost: a family that got no confirmed payment at all sees no step at the end, and will call |
 | DL5 | **After the close: no line until the Panel answers PQ3** | No ruled line is true. Cost: until then the step disappears after "Collection open". Nothing is live |
@@ -151,13 +151,15 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
   - [ ] 1.2 The pool and the found-alive rule are read only for `state_trustee_approved`, `approved` and `settled`. Read `pools` by `claim_case_id` AND `pariwar_id`, all rows, and pick by the order under the table. `NO_LATER_ALIVE_FINDING` names the bare `"claims"`: select from `claims` UNALIASED. ⭐ The confirmed payment: `CONFIRMED_CONTRIBUTION_COUNT(now)` (`pool/public-read.ts`; it takes reversals off and names the bare `"pools"`), asked only for a `settled` pool, ⛔ a count of your own. Import both from `../pool/public-read.js`: that file reaches ⛔ `claim/index.ts`, so ⛔ cycle (traced).
   - [ ] 1.3 Tests, pure: every row; all 16 states × each pool state and none × a confirmed payment or not × found alive or not. Live database: a `spawned`, `live`, `closed`, `settled` pool; a settled one with ⛔ payment, with only a rejected one, and with one confirmed and then reversed; no pool; two pools in each pair; a finding on the claim, on another claim of the member, and one OLDER than the claim (⇒ the ordinary step).
 - [ ] **Task 2 — The answer** (AC1, AC7)
-  - [ ] 2.1 `request_step: RequestStep.nullable()` in `MemberAppealStatusResponse` (`packages/contracts/src/claims/appeal.ts`), required. A lockstep test pins the enum to the domain's tuple. Regenerate `openapi/v1.yaml`.
+  - [ ] 2.0 ⭐ **The rename, FIRST and in a commit of its own, ⛔ behaviour changed** (before 1.1 is easiest). `GET …/member/claims/:id/appeal` → `…/status`; `MemberAppealStatusResponse` → `MemberClaimStatusResponse`; `getAppealStatus` → `getClaimStatus` (`packages/api-client`); `useMemberAppealStatusQuery` → `useMemberClaimStatusQuery` and `memberAppealStatusKey` → `memberClaimStatusKey`, with their two files, their query key text, `lib/session-context.tsx` (which clears it on a change of account) and their two lines in `microcopy.yaml`. ⛔ The old address stays; ⛔ the POST, `/words` or `/papers` move; `AppealStatusCard`, `AppealStatusSection`, `appeal-status.ts` keep their names (they are the appeal card). The header comments that name the address change too; `friction-budget.md` gets ⛔ edit of its old entries.
+    - ⚠ **A 404 can now lie.** A test that still reads the old address gets 404 because the route is gone, and *"another member's claim ⇒ 404"* stays green for the wrong reason. Move every GET (`_lapsed-fee-world.ts`, `appeal.spec.ts`, `appeal-family-routes.spec.ts`, `correction-closure.spec.ts`, `lapse-exception-routes.spec.ts`; two of them build ONE address for GET and POST), and let each 404 leg also check the code `claim.not_found`.
+  - [ ] 2.1 `request_step: RequestStep.nullable()` in `MemberClaimStatusResponse` (`packages/contracts/src/claims/appeal.ts`), required. A lockstep test pins the enum to the domain's tuple. (The member claim routes are ⛔ in `openapi/v1.yaml`: nothing to regenerate.)
   - [ ] 2.2 `getMemberStatus` (`claims.appeal.handlers.ts`) reads it in the SAME transaction, after the ownership check.
   - [ ] 2.3 Every fixture of that response gets the field; the contracts tests are ⛔ typechecked, so grep `being_reviewed_again`.
   - [ ] 2.4 Over HTTP: the step at filing, in review, after the vote, after the commit, with the pool opened, closed and settled; a won review; both closures; ⭐ three claims in the SAME `claim_state`, one that waits for a correction, one with an open doubt and one that simply waits: the whole answer is equal but for `claim_case_id`; 404 for another member's claim.
 - [ ] **Task 3 — The page** (AC2 to AC6, AC8, AC9)
   - [ ] 3.1 `apps/mobile/lib/request-status.ts`, pure: from the answer, whether its last read succeeded, and the certificate hook's state ⇒ `{ kind: 'none' } | { kind: 'document_needed' } | { kind: 'step', step, … } | { kind: 'closed' }`. "The certificate was read" is `freshRead != null` (`undefined` counts as unread), ⛔ `phase === 'ready'`: the phase goes back to `loading` on every focus and the line would blink.
-  - [ ] 3.2 `components/claim/RequestStatusLine.tsx`: `useMemberAppealStatusQuery` (the same key, so one request), the step as a heading, the sentence under it. The keys come from a `Record<RequestStep, …>`.
+  - [ ] 3.2 `components/claim/RequestStatusLine.tsx`: `useMemberClaimStatusQuery` (the same key, so one request), the step as a heading, the sentence under it. The keys come from a `Record<RequestStep, …>`.
   - [ ] 3.3 `shepherd.tsx`, from top to bottom: title, the line, the certificate notice, the contact card, the appeal card. The notice moves up so that it follows the headline; for a refused claim it renders nothing, so AC5 holds.
   - [ ] 3.4 `closed`: the line and `<CallHelplineCTA label={t('closed.call')}>`; ⛔ the certificate notice while the line shows (if the step could not be read, the notice stays as today); ⛔ the button when the appeal card is there, which has its own. ⭐ `ShepherdContactCard` gets `hideWhenUnassigned`, set when the line shows `closed` or `completed`: with `not_assigned` it then renders nothing. Every other state of the card stays.
   - [ ] 3.5 `deriveAppealView`: `showReversed` only when `request_step === 'being_checked'`. The write after an ask (`setQueryData`) spreads the old answer: `null` stays `null`, which is right.
@@ -185,7 +187,7 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
 - [ ] **Task 8 — Proof.** ⛔ On the Mac: every test runs on the server `twt-test`.
   - [ ] 8.1 Turn each guard off once and see its test fail, at least: the pool read, the pool order, the confirmed payment, found alive, the failed-read rule, the certificate marker, the good-news rule, each half of the word check. Say "proven red" only for those actually broken.
   - [ ] 8.2 Emulator, Hindi and English, font 1.0 and 2.0: each step, document needed before and after an upload, closed, refused, a won review; step 2 with nobody named; the changed button and header title; the nominee pages. TalkBack does ⛔ hold the landing (`-568`).
-  - [ ] 8.3 `turbo` lint and typecheck, `pnpm microcopy:test`, the wording gate, the OpenAPI determinism check; then a green CI run on the pull request.
+  - [ ] 8.3 `turbo` lint and typecheck, `pnpm microcopy:test`, the wording gate; then a green CI run on the pull request.
 
 ## Dev Notes
 
@@ -199,7 +201,7 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
 ### Traps
 1. **Two readings, one page.** The step and the certificate come from two requests. Until the certificate was read, steps 1 and 2 show nothing (DL7); the other steps do ⛔ wait for it.
 2. TanStack keeps the old data after a failed re-read and sets `status: 'error'`. The appeal card shows it on purpose; the line must ⛔ (`isSuccess`, ⛔ `data !== undefined`). Until the query's one retry has failed too, the status still reads `success`: that is accepted.
-3. `useMemberAppealStatusQuery` will have two users on the page. Both re-read on focus with `cancelRefetch: false`, so one request goes out; keep it so, and pin it with a call count.
+3. `useMemberClaimStatusQuery` will have two users on the page. Both re-read on focus with `cancelRefetch: false`, so one request goes out; keep it so, and pin it with a call count.
 4. A request can go BACK from step 3 to 2 (`claim.nominee_disqualified` and its two siblings) and from 2 to refused. ⛔ "Never goes back" logic, ⛔ a remembered highest step.
 5. A request approved by the vote and then sent to the nine trustees keeps `state_trustee_approved` and reads *Approved*. That is the ruled reading (⛔ named); 6.42's text counts it the same way.
 6. `appeal.refused_within_wait` has the Panel's leave for the word, ⛔ for being shorter (PQ2).
@@ -213,7 +215,7 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
 | Change | Files |
 |---|---|
 | New | `packages/domain/src/claim/request-step.ts` · `apps/mobile/lib/request-status.ts` · `apps/mobile/components/claim/RequestStatusLine.tsx` · `packages/i18n/claim-word-exceptions.json` · tests |
-| Changed, code | `packages/domain/src/claim/index.ts` · `packages/contracts/src/claims/appeal.ts` · `openapi/v1.yaml` · `apps/api/src/modules/claims/claims.appeal.handlers.ts` · `apps/mobile/app/(claim)/shepherd.tsx` · `apps/mobile/lib/appeal-status.ts` · `apps/mobile/components/claim/{ClaimPointOfContactEntry,ShepherdContactCard}.tsx` · `.github/workflows/ci.yml` · `scripts/ci-wiring/ci-wiring.test.ts` · `packages/i18n/scripts/{lib,check-parity}.ts` · `turbo.json` · `microcopy.yaml` |
+| Changed, code | `packages/domain/src/claim/index.ts` · `packages/contracts/src/claims/appeal.ts` · `packages/api-client/src/index.ts` · `apps/api/src/modules/claims/{claims.appeal.handlers,claims.appeal.routes}.ts` · `apps/mobile/components/claim/{AppealStatusSection.tsx,useMemberAppealStatusQuery.ts,member-appeal-status-cache.ts}` (the last two renamed) · `apps/mobile/lib/session-context.tsx` · `apps/mobile/app/(claim)/shepherd.tsx` · `apps/mobile/lib/appeal-status.ts` · `apps/mobile/components/claim/{ClaimPointOfContactEntry,ShepherdContactCard}.tsx` · `.github/workflows/ci.yml` · `scripts/ci-wiring/ci-wiring.test.ts` · `packages/i18n/scripts/{lib,check-parity}.ts` · `turbo.json` · `microcopy.yaml` |
 | Changed, words | `packages/i18n/locales/{en,hi}/{claim,common,helpdesk,field_worker_app}.json` · `packages/i18n/long-texts.json` · the places of Task 4.3 and 4.4 |
 
 **Tests that hold old words** (searched for the Hindi word and the commonest English phrases; run the suites for the rest): `apps/mobile/tests/unit/{appeal-status-section-render,claim-contact,claim-member-name,closed-copy-resolves,joining-wait-family-copy-resolves,panel-473-family-copy-resolves,refile-copy-resolves,top-bar-titles-render}.test.ts` · `apps/jobs/tests/{claim-correction-sms-templates,suspicion-notice-sms-templates,claim-contact-ladder-whatsapp,claim-correction-reminders-live,claim-certificate-reminders-live,claim-suspicion-notices-live}.test.ts` · `apps/api/tests/unit/{dpdpa-consent-copy,claim-contact-copy}.test.ts` · `apps/api/tests/integration/claims/{claim-contact,dpdpa-consent}.spec.ts` · `apps/admin/tests/{helpline-claim-contact,helpline-bank-details,helpline-claim-page}.test.tsx` · `packages/channels/tests/{dlt-variables,sms-preflight,providers}.test.ts`.
@@ -271,6 +273,7 @@ The rule and its read live in `packages/domain/src/claim/`; the phone's part is 
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-31 | 1.3 | The family's status read moves from `GET …/appeal` to `GET …/status`, a commit of its own (Task 2.0; `-768`, dated line). The order to regenerate `openapi/v1.yaml` is gone: the route is not in it |
 | 2026-12-31 | 1.2 | DL1–DL14 approved as proposed; the agreement's version 3 is built as reviewed; the fraud call scripts get row `6-50` (`2026-12-31-768`). The words file is ⛔ approved yet |
 | 2026-12-31 | 1.1 | Validated. PQ1 has eight messages: two texts ratified by `-637` and one quoted in `-318` stood in BigDev's list. "Completed" needs a confirmed payment (F4, DL4). The contact card no longer contradicts step 2 or a closed request (F6, DL9). A sixth helpline line. `-767` taken in. The test of equal answers made possible; the certificate mock; the new test runs on a change of texts only; two texts whose "request" was ambiguous; the Hindi pattern; costs, test files and open branches completed |
 | 2026-12-31 | 1.0 | Created: `backlog` → `ready-for-dev`. DL1–DL14 and the words proposed; PQ1 to PQ3 are the Panel's, in one note, ⛔ sent; none blocks the build |

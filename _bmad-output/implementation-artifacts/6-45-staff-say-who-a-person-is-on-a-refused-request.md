@@ -7,7 +7,7 @@ Status: ready-for-dev
 
 <!-- v1.0 - 2026-12-31 by bmad-create-story. Worktree `.claude/worktrees/6-45-refused-request-answer`, branch `story/6-45-staff-say-who-a-person-is-on-a-refused-request`
 (its upstream is origin/main: push with an explicit refspec), on `main` = `4de35a6e2`. v1.1 - 2026-12-31: validated; Tasks 1 to 3 and the DL3 guard were tried in a throwaway copy on a live database (domain only; the api, admin and jobs suites were not run). v1.2 - 2026-12-31: a second validation, reading only. v1.3 - 2026-12-31: DL1-DL8 and S1-S5 APPROVED by BigDev (`2026-12-31-748`).
-PQ1 and PQ2 are the Panel's, in one note, SENT 2026-12-31, ⛔ ruled; neither blocks the build.
+PQ1 and PQ2 are the Panel's, in one note, RULED 2026-12-31 (`2026-12-31-750`): Q1 B, Q2 (a) A, Q2 (b) B. ⚠ DL3 (b) has ended with it: see the box above the build decisions.
 
 NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: this story's is `2026-12-31-748` (`-745` to `-747` are on the 7.18 branch).
@@ -78,6 +78,9 @@ Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not
 - ⭐ **F13** Every answer adds its step id to the declaration token of **every** claim of the death (`a=` in `resolveEffectiveNomineeDeclaration`). An authorisation to pay a person who proved succession counts only on the token it was given on. So an answer on refused claim A turns approved claim B from `succession` to `empty`: B's authorised person is no longer the claimant on file, and B's approval text, if not yet sent, ends `no_target:claimant_not_authorised` for good. It is so today when a third claim is open; this story would open it with every claim finished.
 - **F14** The app's filing code (`resolveClaimNomineeRecipient`) goes to nobody while anybody standing on the refused claim is not told apart. Once **everybody** there has been answered about and one can be paid, it goes to them (`survivor`).
 
+> ⚠ **RULED 2026-12-31 (`2026-12-31-750`, DR + KB), after these decisions were approved.** PQ1: no call until a new request is made, as built. PQ2 (a): the paid claim stays shut, so DL3 (a) stands. PQ2 (b): staff MAY answer, and the payment is not touched, so **DL3 (b) has ended** with Task 1.2a, its half of Task 3.2 and its legs in AC2, AC6 and the tests.
+> ⛔ Start Tasks 1 and 3 before BigDev has said where PQ2 (b) is built (this story, or one of its own): the text below still describes the guard.
+
 ## Build decisions: APPROVED (`2026-12-31-748`, BigDev, author-commit; all are the author's, except that the second half of DL3 narrows a ruling until the Panel answers PQ2 (b))
 
 | # | Decision | Why, and what it costs |
@@ -103,7 +106,7 @@ Niyamavali: `-649` checked it on 2026-12-25 and found it silent on this. ⛔ Not
 
 `answer.done.same_person` (*"Recorded. This entry receives nothing either."*) is true on a refused claim and stays. ⛔ Promise in S2 that a text goes out: that also depends on the agreement and the templates.
 
-## Two questions for the Panel (neither blocks the build; SENT 2026-12-31, ⛔ ruled)
+## Two questions for the Panel (RULED 2026-12-31, `2026-12-31-750`: Q1 B, Q2 (a) A, Q2 (b) B; kept as put)
 
 Both are the Panel's by the §0 gate, because each is about whether a person is told something. They are Q1, Q2 (a) and Q2 (b) of `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-45-after-every-request-is-finished.md` (SENT by BigDev 2026-12-31, ⛔ ruled). Its suggestion: call the person (Q1 A), and let staff answer in both cases of Q2 (B). A ruling that way is a separate piece of work, ⛔ built here.
 
@@ -147,7 +150,7 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
 
 - [ ] **Task 0 — Decisions first** (governance, committed alone, before code)
   - [x] 0.1 BigDev approved DL1 to DL8 and S1 to S5 as written; recorded as the author-commit `2026-12-31-748`, committed alone. It names the dated line on `-715` that DL5 widens, and says that DL3 (b) narrows `-717` B until the Panel answers PQ2 (b).
-  - [ ] 0.2 PQ1 and PQ2: the Panel note is SENT (BigDev, 2026-12-31), ⛔ ruled. ⛔ Wait for the answer to start. Once ruled: the decision entry alone, then a row for whatever it orders. PQ2 (b) conflicts with a ruling: ⛔ close it as the author's.
+  - [ ] 0.2 PQ1 and PQ2: RULED (`2026-12-31-750`), the entry committed alone. Open: where Q2 (b) B is built (BigDev). Then this story's DL3, AC2, AC6, Tasks 1.2a and 3.2 and the tests follow it, or a row is minted. PQ2 (b) conflicts with a ruling: ⛔ close it as the author's.
   - [ ] 0.3 `git fetch` and rebase onto `main` (it was 21 commits ahead on 2026-12-31, none in this story's files). `deferred-work.md` and `sprint-status.yaml` conflict, records only: keep both sides. Then re-read `main` and the open branches for changes to the files listed below.
 - [ ] **Task 1 — The answer** (AC1 to AC4)
   - [ ] 1.1 `nominee-lock.ts`: add `nomineePersonAnswerStateRefusal(own, lookedAt, all)`: the result of `nomineeActStateRefusal(own, all)`, except that `claim_not_open` becomes `null` when `lookedAt.currentState === 'denied'`. Leave `nomineeActStateRefusal` and `NOMINEE_ACT_CLOSED_STATES` untouched.
@@ -252,3 +255,4 @@ Rules live in `packages/domain/src/claim/` and are transport-free; the API trans
 | 2026-12-31 | 1.3 | DL1 to DL8 and S1 to S5 approved by BigDev as written (`2026-12-31-748`); Task 0.1 done. Open in Task 0: 0.2 (PQ1, PQ2) and 0.3 (rebase) |
 | 2026-12-31 | 1.4 | The Panel note for PQ1 and PQ2 written, ⛔ sent; PQ1 says that the no-call limit was ours and not told |
 | 2026-12-31 | 1.5 | The Panel note is SENT (BigDev), ⛔ ruled |
+| 2026-12-31 | 1.6 | The Panel ruled (`2026-12-31-750`): Q1 B, Q2 (a) A, Q2 (b) B. DL3 (b) has ended; where Q2 (b) B is built is open |

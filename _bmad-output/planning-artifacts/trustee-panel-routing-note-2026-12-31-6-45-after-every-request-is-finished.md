@@ -1,5 +1,7 @@
 # Trustee Panel — when every request for a death is finished: who is told, and may staff still say? (two questions)
 
+> **Status: RULED — relayed by BigDev 2026-12-31, Decision `2026-12-31-750` (Trustee-ratified, DR + KB): Q1 B, Q2 (a) A, Q2 (b) B.** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, recorded 2026-12-31** (*"note sent"*). ⛔ RULED yet. Not recorded: the channel, the time, and whether the text sent equals this file as committed at `6a04074d9`; the file was not changed since that commit. The questions, options and suggestions are frozen from here. E4 was run again when the sending was recorded: all as stated. This status line was added AFTER the send: it was never shown to the Panel. The original status follows, unedited.
 >
 > **Status: WRITTEN 2026-12-31, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.45 under decision `2026-12-31-748` (author-commit). It follows your answers of 25 and 29 December (`2026-12-25-649`, `2026-12-29-717`).
@@ -12,9 +14,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-31, Decision `2026-12-31-750` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id. Everything below is then kept **unedited** as the question **as it was put**.
+> Verbatim: *"by DR and KB / Q1 B, Q2 (a) A, Q2 (b) B"*
+>
+> Q2 (b) is our suggestion; Q1 and Q2 (a) are not. ⚠ Not in the note: where the death is already being paid, a new request is closed as it is filed, so under Q1 B that person is never called.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

@@ -120,8 +120,11 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
       await w.unreadable(lost, null); // so the poll is NOT finished: else that would hide what is tested here
       expect(await w.run(surveyId, () => from(-25 * HOUR))).toMatchObject({ told: 1, toRetry: 1, finished: false });
       await w.cleanUp(surveyId);
+      // The note of the one not reached outlives the clean-up too: else they would again count as never tried.
+      expect((await created.pool.query('SELECT 1 FROM idempotency_keys WHERE key = $1', [w.retryKey(surveyId, lost)])).rowCount).toBe(1);
       await w.unreadable(lost, 'lost');
-      expect(await w.run(surveyId)).toMatchObject({ told: 1, finished: true });
+      // 23 hours after the opening by the job's clock: still time to try the one not reached.
+      expect(await w.run(surveyId, () => from(-3 * HOUR))).toMatchObject({ told: 1, finished: true });
       expect([w.times('told'), w.times('lost')]).toEqual([1, 1]);
     });
 
@@ -177,6 +180,9 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
       const surveyId = await w.poll();
       expect(await w.run(surveyId)).toMatchObject({ told: 1, toRetry: 0, finished: true });
       expect(await w.mark(surveyId, m)).not.toBeNull();
+      // Nothing proves that it arrived: said, once. When one phone took it, nothing to say.
+      const said = w.alarms.filter((a) => a.includes('may not have been told'));
+      expect(said).toHaveLength(Object.values(phones).includes('accepted') ? 0 : 1);
       // Also when the poll is NOT finished, so that it is the member's own mark which holds.
       await created.pool.query('DELETE FROM idempotency_keys WHERE key = $1', [surveys.surveyNoticeDoneKey(surveyId)]);
       await w.run(surveyId);
@@ -185,12 +191,16 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
   });
 
   describe('AC 4 — it ends', () => {
-    it.each(['a refusal that proves nothing was sent', 'a registration that cannot be read'])('⭐ %s: tried again at 23 hours, given up at 25', async (why) => {
+    it.each<[string, Answer | null]>([
+      ['a refusal that proves nothing was sent', RATE],
+      ['a sign-in the push service refused', 'transient:app/invalid-credential'],
+      ['a registration that cannot be read', null],
+    ])('⭐ %s: tried again at 23 hours, given up at 25', async (_why, answer) => {
       const w = world(created);
       await w.passport('hi');
       const m = await w.member(['p1']);
-      if (why.startsWith('a refusal')) w.answers.set('p1', RATE);
-      else await w.unreadable(m, null);
+      if (answer === null) await w.unreadable(m, null);
+      else w.answers.set('p1', answer);
       const opened = from(-HOUR);
       const surveyId = await w.poll({ validFrom: opened });
       const after = (hours: number) => () => new Date(opened.getTime() + hours * HOUR);
@@ -198,10 +208,11 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
         expect(await w.run(surveyId, after(hours))).toMatchObject({ told: 0, toRetry: 1, finished: false });
         expect(await w.mark(surveyId, m)).toBeNull();
       }
-      expect(await w.run(surveyId, after(25))).toMatchObject({ toRetry: 1, finished: true });
+      const sends = w.sent.length;
+      expect(await w.run(surveyId, after(25))).toMatchObject({ told: 0, toRetry: 1, finished: true });
+      expect(w.sent).toHaveLength(sends); // ⛔ not sent to once more
       expect(w.alarms).toHaveLength(3);
       expect(w.alarms[2]).toContain('not tried again');
-      const sends = w.sent.length;
       expect(await w.run(surveyId, after(26))).toEqual({ notified: false, reason: 'finished' });
       expect(w.sent).toHaveLength(sends);
     });
@@ -234,6 +245,40 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
       expect(await w.run(surveyId)).toEqual({ notified: false, reason: 'finished' });
       expect(w.sent.map((s) => s.address)).toEqual(['p1']);
     });
+
+    it('⭐ also one that another run finishes just before this one takes the run mark', async () => {
+      const w = world(created);
+      await w.member(['p1']);
+      const surveyId = await w.poll();
+      const runKey = `survey.notice.run:${surveyId}`;
+      let other: unknown;
+      const bound = (target: object, name: string | symbol): unknown => {
+        const value: unknown = Reflect.get(target, name);
+        return typeof value === 'function' ? value.bind(target) : value;
+      };
+      // The first query that names the run mark waits until another whole run has come and gone.
+      const pool = new Proxy(created.pool, {
+        get: (target, name) =>
+          name !== 'connect'
+            ? bound(target, name)
+            : async () =>
+                new Proxy(await target.connect(), {
+                  get: (client, what) =>
+                    what !== 'query'
+                      ? bound(client, what)
+                      : async (...args: unknown[]) => {
+                          if (other === undefined && Array.isArray(args[1]) && args[1][0] === runKey) {
+                            other = 'at work';
+                            other = await w.run(surveyId);
+                          }
+                          return (client.query as (...a: unknown[]) => unknown).apply(client, args);
+                        },
+                }),
+      });
+      expect(await runSurveyPublish({ notify: { ...w.notify, pool } }, { surveyId }, w.pariwarId)).toEqual({ notified: false, reason: 'finished' });
+      expect(other).toMatchObject({ told: 1, finished: true });
+      expect(w.times('p1')).toBe(1);
+    });
   });
 
   it('⭐ AC 6 — after 10 minutes the run stops between two members; it is not finished, and the next one goes on', async () => {
@@ -247,6 +292,25 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
     expect(await w.isFinished(surveyId)).toBe(false);
     expect(await w.run(surveyId)).toMatchObject({ told: 1, finished: true });
     expect([w.times('p1'), w.times('p2')]).toEqual([1, 1]);
+  });
+
+  it('⭐⭐ AC 4, 6 — members to try again come after those not yet tried: retries never fill a run ahead of them', async () => {
+    const w = world(created);
+    await w.passport('hi');
+    await w.member(['p1']);
+    await w.member(['p2']);
+    w.answers.set('p1', RATE);
+    w.answers.set('p2', RATE);
+    const surveyId = await w.poll();
+    let late = 0;
+    w.hooks.onSend = () => (late += 10 * 60_000); // each send uses a whole run
+    const clock = () => from(late);
+    expect(await w.run(surveyId, clock)).toMatchObject({ toRetry: 1, stopped: 'budget', finished: false });
+    expect(await w.run(surveyId, clock)).toMatchObject({ toRetry: 1, stopped: 'budget', finished: false });
+    expect(w.sent.map((s) => s.address).sort()).toEqual(['p1', 'p2']);
+    // Both are now to try again; after 24 hours nobody is, and the poll is finished.
+    expect(await w.run(surveyId, () => from(24 * HOUR))).toMatchObject({ told: 0, toRetry: 2, finished: true });
+    expect(w.sent).toHaveLength(2);
   });
 
   it('a run that outlived its own run mark leaves it: by then it may be another run\'s', async () => {
@@ -321,12 +385,13 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
       expect(w.alarms).toEqual([]);
     });
 
-    it('a Pariwar with no default language: Hindi, and one alarm for the whole run', async () => {
+    it('a Pariwar with no default language: a member\'s own choice holds, the rest get Hindi, and one alarm for the whole run', async () => {
       const w = world(created);
       await w.member(['p1']);
       await w.member(['p2']);
+      await w.member(['chose-en'], { preferredLocale: 'en', preferredLocaleSetAt: new Date() });
       await w.run(await w.poll());
-      expect(w.sent.map((s) => s.title)).toEqual(['श', 'श']);
+      expect(Object.fromEntries(w.sent.map((s) => [s.address, s.title]))).toEqual({ p1: 'श', p2: 'श', 'chose-en': 'T' });
       expect(w.alarms).toHaveLength(1);
     });
   });
@@ -379,6 +444,7 @@ describe.skipIf(!DATABASE_URL)('the notice of a poll (live DB)', { timeout: 30_0
 
   it('AC 3 — the list of refusals that prove nothing was sent, exact', () => {
     expect([...PUSH_NOT_SENT_CODES].sort()).toEqual([
+      'app/invalid-credential',
       'messaging/authentication-error',
       'messaging/device-message-rate-exceeded',
       'messaging/message-rate-exceeded',

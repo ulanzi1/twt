@@ -162,6 +162,7 @@ export function world(created: CreatedDb) {
     /** How often each phone was sent to. */
     times: (address: string): number => sent.filter((s) => s.address === address).length,
     markKey: (surveyId: string, memberId: string): string => `survey.publish:${deriveSurveyAlertId(surveyId)}:${memberId}`,
+    retryKey: (surveyId: string, memberId: string): string => `survey.notice.retry:${deriveSurveyAlertId(surveyId)}:${memberId}`,
     /** The status of this member's mark, or null. */
     async mark(surveyId: string, memberId: string): Promise<string | null> {
       return (await pool.query<{ status: string }>('SELECT status FROM idempotency_keys WHERE key = $1', [w.markKey(surveyId, memberId)])).rows[0]?.status ?? null;
@@ -171,7 +172,11 @@ export function world(created: CreatedDb) {
     },
     /** What `purgeExpiredKeys` does, for one poll's keys only: ⛔ the whole table, which other suites use at the same time. */
     async cleanUp(surveyId: string): Promise<void> {
-      await pool.query('DELETE FROM idempotency_keys WHERE expires_at < now() AND (key LIKE $1 OR key LIKE $2)', [`survey.publish:${deriveSurveyAlertId(surveyId)}:%`, `survey.notice.%:${surveyId}`]);
+      await pool.query('DELETE FROM idempotency_keys WHERE expires_at < now() AND (key LIKE $1 OR key LIKE $2 OR key LIKE $3)', [
+        `survey.publish:${deriveSurveyAlertId(surveyId)}:%`,
+        `survey.notice.%:${surveyId}`,
+        `survey.notice.retry:${deriveSurveyAlertId(surveyId)}:%`,
+      ]);
     },
   };
   return w;

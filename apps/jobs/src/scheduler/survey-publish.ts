@@ -22,9 +22,11 @@
 //
 // ── ⭐ A NOTICE THAT IS NOT LOST, AND NEVER SENT TWICE (Story 7.29; `2026-12-30-741` DL1 to DL5, `2026-12-30-744`) ─────────────────
 // The job may run many times for one poll: queued at the approval, and again by `survey-notice-sweep.ts` every 15 minutes until the notice is
-// FINISHED. Three keys in `idempotency_keys` carry that, and there is no table of its own:
+// FINISHED. Four keys in `idempotency_keys` carry that, and there is no table of its own:
 //   · `survey.publish:<alert>:<member>`  this member was told, or it is not certain that they were not. ⚠ It outlives the poll (30 days past its end):
 //                                        a mark that the hourly clean-up took away while the poll was open would tell everyone again.
+//   · `survey.notice.retry:<alert>:<member>`  a run could NOT reach this member. They have no mark, and come after every member not yet tried, so that
+//                                        retries never fill a run ahead of those nobody has tried. After 24 hours they are not tried again.
 //   · `survey.notice.run:<poll>`         one run at a time. ⛔ Not what prevents a second message: it can expire under a run that hangs.
 //   · `survey.notice.done:<poll>`        finished. The check leaves the poll alone, and a job still in the queue does nothing.
 // A member is marked just before THEIR send, ⛔ not all of them at the start: a run that dies leaves out one member, not the rest.
@@ -59,6 +61,11 @@ function surveyMemberKey(alertId: string, memberId: string): string {
   return `survey.publish:${alertId}:${memberId}`;
 }
 
+/** A member a run could NOT reach: told apart from one not yet tried, who comes first. Its presence is all it says. */
+function surveyRetryKey(alertId: string, memberId: string): string {
+  return `survey.notice.retry:${alertId}:${memberId}`;
+}
+
 const surveyRunKey = (surveyId: string): string => `survey.notice.run:${surveyId}`;
 
 const MINUTE_MS = 60_000;
@@ -74,7 +81,8 @@ const MARK_KEPT_AFTER_THE_END_SECONDS = 30 * 24 * 60 * 60;
 const CHUNK = 500;
 
 /**
- * The answers of Google's push service that PROVE it did not take the message. ⛔ Every other one does not: after a timeout, a network error, an
+ * The answers that PROVE the message was not taken: Google's push service refused it, or our side could not sign in to it, so no request was made
+ * (`app/invalid-credential`; `-744`'s dated line of 2026-12-31). ⛔ Every other one proves nothing: after a timeout, a network error, an
  * `internal-error` or an unknown code the message may have arrived, and that member is not sent it again (DL2).
  */
 export const PUSH_NOT_SENT_CODES: ReadonlySet<string> = new Set([
@@ -84,10 +92,18 @@ export const PUSH_NOT_SENT_CODES: ReadonlySet<string> = new Set([
   'messaging/third-party-auth-error',
   'messaging/authentication-error',
   'messaging/mismatched-credential',
+  'app/invalid-credential',
 ]);
 
 /** What a push provider answered for ONE phone, or that it threw. */
 export type PushAnswer = Pick<SendResult, 'status' | 'detail'> | 'threw';
+
+/** This phone's registration is dead: nothing was sent to it, and nothing ever will be. */
+function isGone(answer: PushAnswer): boolean {
+  return answer !== 'threw' && answer.status === 'rejected' && isUnrecoverableTokenRejection({ ...answer, channel: 'push', provider: 'fcm', providerMessageId: null });
+}
+
+const describeAnswers = (answers: readonly PushAnswer[]): string => answers.map((a) => (a === 'threw' ? a : (a.detail ?? a.status))).join(', ');
 
 /**
  * PURE: is it certain that no phone of this member got the message, and is it worth trying again? Every answer must be a refusal that proves it, and
@@ -98,7 +114,7 @@ export function nothingWasSent(answers: readonly PushAnswer[]): boolean {
   let passing = false;
   for (const answer of answers) {
     if (answer === 'threw' || answer.status !== 'rejected') return false;
-    if (isUnrecoverableTokenRejection({ ...answer, channel: 'push', provider: 'fcm', providerMessageId: null })) continue;
+    if (isGone(answer)) continue;
     const code = /^transient:(.*)$/.exec(answer.detail ?? '')?.[1];
     if (code === undefined || !PUSH_NOT_SENT_CODES.has(code)) return false;
     passing = true;
@@ -231,7 +247,7 @@ export interface SurveyPublishResult {
   readonly memberCount?: number;
   /** Members this run sent to, or marked without being certain. */
   readonly told?: number;
-  /** Members for whom it is certain that nothing was sent: the next check tries them again. */
+  /** Members for whom it is certain that nothing was sent: the next check tries them again, for 24 hours from the opening. */
   readonly toRetry?: number;
   /** Why the run ended before the last member. `poll`: it was stopped, or ended. */
   readonly stopped?: 'budget' | 'settings' | 'poll';
@@ -265,12 +281,13 @@ export async function runSurveyPublish(
   const survey = await withPariwarScope(pool, pariwarId, (db) => surveys.getSurvey(db, ids.pariwarId(pariwarId), ids.surveyId(payload.surveyId)));
   const reason = whyNotDue(survey, clock());
   if (survey === null || reason !== null) return { notified: false, reason: reason ?? 'not-found' };
-  if ((await store.inspect(surveys.surveyNoticeDoneKey(survey.surveyId)))?.status === 'completed') return { notified: false, reason: 'finished' };
 
   const runKey = surveyRunKey(survey.surveyId);
   const startedAt = clock();
   if ((await store.claim(runKey, RUN_MARK_SECONDS)) !== 'acquired') return { notified: false, reason: 'running' };
   try {
+    // ⚠ Read UNDER the run mark: read before it, a run could walk a poll that another had finished a moment earlier.
+    if ((await store.inspect(surveys.surveyNoticeDoneKey(survey.surveyId)))?.status === 'completed') return { notified: false, reason: 'finished' };
     return await tellAudience(deps, survey, store, clock, startedAt);
   } finally {
     // ⚠ Once it has expired it may be another run's: ⛔ not ours to drop.
@@ -282,7 +299,7 @@ export async function runSurveyPublish(
   }
 }
 
-/** Walk the audience once, from the first member not yet told. ⛔ No transaction is open while a message is being sent: the pool has 2 connections. */
+/** Walk the audience once: first those not yet tried, then, during the first 24 hours, those a run could not reach. ⛔ No transaction is open while a message is being sent: the pool has 2 connections. */
 async function tellAudience(
   deps: SurveyPublishWorkerDeps,
   survey: SurveyRow,
@@ -305,33 +322,41 @@ async function tellAudience(
   let told = 0;
   let toRetry = 0;
   let firstFault: string | null = null;
+  /** Marked, though no answer proves that the message was taken. */
+  let unproven = 0;
+  let firstUnproven: string | null = null;
   let stopped: SurveyPublishResult['stopped'];
   let languageAlarmed = false;
   let registry: Registry | null = null;
   let answers: PushAnswer[] = [];
+  const retryOver = (): boolean => clock().getTime() >= survey.validFrom.getTime() + SURVEY_NOTICE_RETRY_WINDOW_MS;
 
-  walk: for (let from = 0; from < audience.length; from += CHUNK) {
-    const chunk = audience.slice(from, from + CHUNK);
-    const reachable = await scoped((db) => deviceToken.listMembersWithActiveDevice(db, pariwarId, chunk));
-    if (reachable.size === 0) continue;
-    // ⚠ By the exact keys, and whatever their state: a mark left `pending` by a run that died is a member who may have been told.
-    const { rows } = await notify.pool.query<{ key: string }>('SELECT key FROM idempotency_keys WHERE key = ANY($1::text[])', [
-      [...reachable].map((m) => surveyMemberKey(alertId, m)),
-    ]);
-    const marked = new Set(rows.map((r) => r.key));
-    const owed = chunk.filter((m) => reachable.has(m) && !marked.has(surveyMemberKey(alertId, m)));
-    if (owed.length === 0) continue;
+  /** Nothing reached this member. ⚠ If this cannot be written they only count as not yet tried. */
+  const notReached = async (memberId: string): Promise<void> => {
+    toRetry += 1;
+    await store.claim(surveyRetryKey(alertId, memberId), markSeconds).catch((err: unknown) => {
+      getLogger().warn(`[jobs] survey-publish: a member to try again could not be noted (survey ${surveyId}) — ${String(err)}`);
+    });
+  };
 
-    const languages = await scoped((db) => memberDomain.readMemberTextLanguages(db, { pariwarId, memberIds: owed }));
-    if (languages === null && !languageAlarmed) {
-      languageAlarmed = true;
-      alarm(`[jobs] survey-publish: pariwar ${pariwarId} has no passport, so no default language; members who never chose get ${DEFAULT_LOCALE} (survey ${surveyId})`);
-    }
+  /** Send to these members, one by one. `false`: the run stops here (`stopped` says why). */
+  const tell = async (owed: readonly string[]): Promise<boolean> => {
+    if (owed.length === 0) return true;
+    const languages = await scoped(async (db) => {
+      const known = await memberDomain.readMemberTextLanguages(db, { pariwarId, memberIds: owed });
+      if (known !== null) return known;
+      if (!languageAlarmed) {
+        languageAlarmed = true;
+        alarm(`[jobs] survey-publish: pariwar ${pariwarId} has no passport, so no default language; members who never chose get ${DEFAULT_LOCALE} (survey ${surveyId})`);
+      }
+      // ⚠ No default does not take away the choice a member made.
+      return memberDomain.readMemberChosenLanguages(db, { pariwarId, memberIds: owed });
+    });
 
     for (const memberId of owed) {
       if (clock().getTime() - startedAt.getTime() >= SURVEY_NOTICE_RUN_BUDGET_MS) {
         stopped = 'budget';
-        break walk;
+        return false;
       }
       if (registry === null) {
         // ⭐ Once per run and BEFORE any mark. Loaded inside the fan-out, one fault here would have marked every member told with nothing sent.
@@ -343,7 +368,7 @@ async function tellAudience(
         } catch (err) {
           stopped = 'settings';
           alarm(`[jobs] survey-publish: the channel settings of pariwar ${pariwarId} could not be loaded; nobody is marked and the next check tries again (survey ${surveyId}) — ${String(err)}`);
-          break walk;
+          return false;
         }
       }
 
@@ -359,16 +384,16 @@ async function tellAudience(
         });
         if (push === null) {
           stopped = 'poll';
-          break walk;
+          return false;
         }
         // ⚠ A phone IS registered. None here means that its registration could not be read (a key-service fault): ⛔ not "this member has no phone".
         if (push.length === 0) throw new Error('no registered phone of this member could be read');
-        send = { alert: buildSurveyAlert(survey, memberId, startedAt, languages?.get(memberId) ?? DEFAULT_LOCALE), push };
+        send = { alert: buildSurveyAlert(survey, memberId, startedAt, languages.get(memberId) ?? DEFAULT_LOCALE), push };
         if ((await store.claim(key, markSeconds)) !== 'acquired') continue; // another run took them
       } catch (err) {
         // Nothing was sent, and there is no mark.
-        toRetry += 1;
         firstFault ??= String(err);
+        await notReached(memberId);
         continue;
       }
 
@@ -381,14 +406,19 @@ async function tellAudience(
           lastEngagementAt: null,
         });
         if (nothingWasSent(answers)) {
-          toRetry += 1;
-          firstFault ??= `the push service did not take the message (${answers.map((a) => (a === 'threw' ? a : (a.detail ?? a.status))).join(', ')})`;
+          firstFault ??= `the push service did not take the message (${describeAnswers(answers)})`;
           await store.release(key).catch((err: unknown) => {
             alarm(`[jobs] survey-publish: the mark of a member who was not told could not be dropped, so they will not be tried again (survey ${surveyId}) — ${String(err)}`);
           });
+          await notReached(memberId);
           continue;
         }
         told += 1;
+        // Neither taken by one phone, nor every phone gone: an outage looks like this, and ⛔ must not be silent.
+        if (!answers.some((a) => a !== 'threw' && a.status === 'accepted') && !(answers.length > 0 && answers.every(isGone))) {
+          unproven += 1;
+          firstUnproven ??= answers.length === 0 ? 'no phone was sent to' : describeAnswers(answers);
+        }
         await store.recordResult(key, serializeFanOutResult(result)).catch((err: unknown) => {
           alarm(`[jobs] survey-publish: a member's result could not be recorded; their mark stands (survey ${surveyId}) — ${String(err)}`);
         });
@@ -398,16 +428,45 @@ async function tellAudience(
         alarm(`[jobs] survey-publish: the send to member ${memberId} failed and may have gone out; they are not sent it again (survey ${surveyId}) — ${String(err)}`);
       }
     }
+    return true;
+  };
+
+  /** Members a run could not reach before: after everyone not yet tried. */
+  const again: string[] = [];
+  for (let from = 0; from < audience.length; from += CHUNK) {
+    const chunk = audience.slice(from, from + CHUNK);
+    const reachable = await scoped((db) => deviceToken.listMembersWithActiveDevice(db, pariwarId, chunk));
+    if (reachable.size === 0) continue;
+    // ⚠ By the exact keys, and whatever their state: a mark left `pending` by a run that died is a member who may have been told.
+    const { rows } = await notify.pool.query<{ key: string }>('SELECT key FROM idempotency_keys WHERE key = ANY($1::text[])', [
+      [...reachable].flatMap((m) => [surveyMemberKey(alertId, m), surveyRetryKey(alertId, m)]),
+    ]);
+    const found = new Set(rows.map((r) => r.key));
+    const owed = chunk.filter((m) => reachable.has(m) && !found.has(surveyMemberKey(alertId, m)));
+    again.push(...owed.filter((m) => found.has(surveyRetryKey(alertId, m))));
+    if (!(await tell(owed.filter((m) => !found.has(surveyRetryKey(alertId, m)))))) break;
+  }
+  if (stopped === undefined) {
+    if (retryOver()) {
+      toRetry += again.length; // certainly not told, and given up
+    } else {
+      for (let from = 0; from < again.length; from += CHUNK) {
+        if (!(await tell(again.slice(from, from + CHUNK)))) break;
+      }
+    }
   }
 
   // ⛔ Not when the run stopped: somebody was not tried yet, or the poll is over and the check no longer finds it.
-  const finished = stopped === undefined && (toRetry === 0 || clock().getTime() >= survey.validFrom.getTime() + SURVEY_NOTICE_RETRY_WINDOW_MS);
+  const finished = stopped === undefined && (toRetry === 0 || retryOver());
+  if (unproven > 0) {
+    alarm(`[jobs] survey-publish: ${unproven} members may not have been told of survey ${surveyId}: nothing proves it either way, so they are not sent it again. The first: ${firstUnproven ?? 'unknown'}`);
+  }
   if (toRetry > 0) {
-    const then = finished ? '24 hours have passed since it opened, so they are not tried again' : 'the next check tries them again, for 24 hours from its opening';
-    alarm(`[jobs] survey-publish: ${toRetry} members were certainly not told of survey ${surveyId}; ${then}. The first: ${firstFault ?? 'unknown'}`);
+    const then = retryOver() ? '24 hours have passed since it opened, so they are not tried again' : 'the next check tries them again, for 24 hours from its opening';
+    alarm(`[jobs] survey-publish: ${toRetry} members were certainly not told of survey ${surveyId}; ${then}${firstFault === null ? '' : `. The first: ${firstFault}`}`);
   }
   if (finished) await recordFinished(store, surveyId, markSeconds);
-  getLogger().info({ component: 'survey-publish', surveyId, members: audience.length, told, toRetry, stopped: stopped ?? null, finished }, 'survey-publish run');
+  getLogger().info({ component: 'survey-publish', surveyId, members: audience.length, told, toRetry, unproven, stopped: stopped ?? null, finished }, 'survey-publish run');
   return { notified: true, memberCount: audience.length, told, toRetry, finished, ...(stopped === undefined ? {} : { stopped }) };
 }
 

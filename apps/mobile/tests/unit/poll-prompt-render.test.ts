@@ -101,6 +101,7 @@ import * as navigation from '@react-navigation/native'
 import PollScreen from '../../app/(polls)/[surveyId]'
 import { PollPrompt } from '../../components/polls/PollPrompt'
 import { pollToAsk } from '../../components/polls/copy'
+import { pollsListKey } from '../../components/polls/polls-cache'
 import { pollsAsked, restartPollPromptMemory } from '../../lib/poll-prompt-memory'
 
 const { Front } = navigation as unknown as { Front: React.Context<boolean> }
@@ -166,7 +167,7 @@ afterEach(cleanup)
 
 describe('what it says and does (AC 11, 12)', () => {
   it.each([
-    ['hi', ['एक मतसंग्रह खुला है', 'मत 1', 'मतदान की अंतिम तिथि: ', 'आप बाद में पंचायत टैब से भी मत दे सकते हैं।'], ['अभी मत दें', 'बाद में']],
+    ['hi', ['एक मतसंग्रह खुला है', 'मत 1', 'मतदान की अंतिम तिथि: ', 'आप बाद में पंचायत टैब से भी मत दे सकते हैं।'], ['अभी मतदान करें', 'बाद में']],
     ['en', ['A poll is open', 'Poll 1', 'Vote until: ', 'You can also vote later, from the Panchayat tab.'], ['Vote now', 'Later']],
   ] as const)('⭐⭐ %s: the approved words, exact; the poll\'s title and last date; two buttons', async (locale, lines, buttons) => {
     mock.locale = locale
@@ -193,7 +194,7 @@ describe('what it says and does (AC 11, 12)', () => {
   it('⭐ "vote now" closes it and opens that poll', async () => {
     render(tree([true]))
     await appears()
-    press('अभी मत दें')
+    press('अभी मतदान करें')
     expect(dialog()).toBeNull()
     expect(mock.push.mock.calls).toEqual([[`/(polls)/${ID(1)}`]])
   })
@@ -320,6 +321,47 @@ describe('one each time the app is opened (AC 14)', () => {
     view.rerender(tree([true]))
     await settled()
     expect(dialog()).toBeNull()
+  })
+
+  it('⭐ left on the screen while the app was away, and stopped or voted in meanwhile: it goes, and the next open one is asked', async () => {
+    serve([item(1), item(2)])
+    render(tree([true]))
+    await appears()
+    serve([item(1, { view: 'stopped', title: null, title_hi: null, valid_until: null }), item(2)])
+    await goes('background', 'active')
+    expect(await appears()).toHaveTextContent('मत 2')
+    serve([item(2, { view: 'voted' })])
+    await goes('background', 'active')
+    expect(dialog()).toBeNull()
+  })
+
+  it('⭐ left on the screen, and the polls cannot be read on the return: it stays while the poll is open, and goes once its last date has passed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }) // ⛔ only the date: the screen is still drawn by real turns
+    try {
+      render(tree([true]))
+      await appears()
+      mock.list.mockRejectedValue(new Error('x'))
+      await goes('background', 'active')
+      expect(dialog()).toHaveTextContent('मत 1')
+      vi.setSystemTime(Date.now() + 25 * HOUR)
+      await goes('background', 'active')
+      expect(dialog()).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('⭐ an opening is not lost when something changes on the way back (an iPhone: `background`, `inactive`, then `active`)', async () => {
+    serve([item(1), item(2)])
+    const view = render(tree([true]))
+    await appears()
+    press(LATER)
+    await goes('background', 'inactive')
+    view.rerender(tree([false])) // the listener is put on again while the app is not yet active
+    view.rerender(tree([true]))
+    await settled()
+    await goes('active')
+    expect(await appears()).toHaveTextContent('मत 2')
   })
 
   it('⭐ a poll\'s page that goes away only while the polls are being read (its way out is still on the screen): none', async () => {
@@ -456,6 +498,81 @@ describe('when it does not appear (AC 10, 15)', () => {
     answer()
     await settled()
     expect(dialog()).toBeNull()
+  })
+
+  it('⭐⭐ on an OLD request: one sent before the app went away is not the answer for this opening', async () => {
+    serve([])
+    render(tree([true]))
+    await settled()
+    let old!: (v: unknown) => void
+    mock.list.mockImplementationOnce(() => new Promise((r) => (old = r)))
+    act(() => void qc.refetchQueries({ queryKey: ['polls'] }))
+    await drawn()
+    serve([]) // the poll of the old request is gone by now
+    await act(async () => {
+      for (const s of ['background', 'active']) {
+        mock.appState = s
+        for (const h of [...mock.appStateHandlers]) h(s)
+      }
+    })
+    await drawn()
+    old({ items: [item(1)], next_offset: null, may_ask: true })
+    await settled()
+    expect(dialog()).toBeNull()
+    serve([item(1)])
+    await goes('background', 'active')
+    await appears()
+  })
+
+  it('⭐⭐ nor is the FIRST request of all, held while the app goes away and comes back', async () => {
+    let old!: (v: unknown) => void
+    mock.list.mockImplementationOnce(() => new Promise((r) => (old = r)))
+    serve([])
+    render(tree([true]))
+    await drawn()
+    await act(async () => {
+      for (const s of ['background', 'active']) {
+        mock.appState = s
+        for (const h of [...mock.appStateHandlers]) h(s)
+      }
+    })
+    await drawn()
+    old({ items: [item(1)], next_offset: null, may_ask: true })
+    await settled()
+    expect(dialog()).toBeNull()
+    serve([item(1)])
+    await goes('background', 'active')
+    await appears()
+  })
+
+  it('⭐ a page that comes in front just as the FIRST request is sent anew: the polls are read all the same (the card on Panchayat shares that read)', async () => {
+    const answer = held([item(1)])
+    const view = render(tree([false]))
+    await drawn() // the first request is on its way
+    view.rerender(tree([true]))
+    view.rerender(tree([false])) // at once: the pop-up has dropped that request and has not sent the next
+    answer()
+    await settled()
+    expect(dialog()).toBeNull()
+    expect(qc.getQueryData(pollsListKey('p-1', 'm-1'))).toBeDefined()
+    view.rerender(tree([true]))
+    await appears()
+  })
+
+  it('⭐ an answer that comes while the app is in the background: nothing appears, nothing is remembered', async () => {
+    const answer = held([item(1)])
+    render(tree([true]))
+    await drawn()
+    await act(async () => {
+      mock.appState = 'background'
+      for (const h of [...mock.appStateHandlers]) h('background')
+    })
+    answer()
+    await settled()
+    expect(dialog()).toBeNull()
+    expect(mock.store.size).toBe(0)
+    await goes('active')
+    await appears()
   })
 
   it('⭐⭐ two copies of the tabs (after a fresh sign-in): one pop-up, also when the front moves to the other', async () => {

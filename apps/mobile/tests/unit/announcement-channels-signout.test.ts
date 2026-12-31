@@ -65,6 +65,7 @@ vi.mock('tamagui', async () => {
 import { announcementChannelsKey } from '../../components/announcement-channels/useAnnouncementChannelsQuery'
 import { AnnouncementChannelsCard } from '../../components/home/AnnouncementChannelsCard'
 import { announcementCardDismissedKey } from '../../lib/announcement-channels-dismissal'
+import { pollsAskedKey } from '../../lib/poll-prompt-memory'
 import { queryClient } from '../../lib/query-client'
 import { SessionProvider, useSession } from '../../lib/session-context'
 
@@ -109,6 +110,8 @@ describe('AC8 — sign-out through the real SessionProvider, then the next accou
     fireEvent.click(screen.getByRole('button', { name: 'announcementChannels.not_now' }))
     expect(screen.queryByText('announcementChannels.card_title')).toBeNull()
     expect(mock.store.has(announcementCardDismissedKey(A))).toBe(true)
+    // Story 7.29 (DL6) — the polls a member was asked about are NOT cleared: "never again for that poll" holds after signing out and in.
+    mock.store.set(pollsAskedKey(A), '["a-poll"]')
 
     await act(() => ctx.current!.signOut())
     expect(mock.logout).toHaveBeenCalledTimes(1)
@@ -135,5 +138,6 @@ describe('AC8 — sign-out through the real SessionProvider, then the next accou
     mock.get.mockResolvedValueOnce(LINKS_A)
     await act(() => ctx.current!.signIn(full(A)))
     await waitFor(() => expect(screen.getByText('announcementChannels.body_whatsapp')).toBeInTheDocument())
+    expect(mock.store.get(pollsAskedKey(A))).toBe('["a-poll"]') // two sign-outs and two sign-ins later
   })
 })

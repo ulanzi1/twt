@@ -49,11 +49,13 @@ describe('what the phone keeps', () => {
     expect(asked('m-1', broken)).toEqual(['a'])
   })
 
-  // The sign-out itself is executed in `announcement-channels-signout.test.ts`; here, that it names no way to clear this list.
-  it('⭐ signing out does not clear it (DL6)', () => {
-    const session = readFileSync(join(process.cwd(), 'lib/session-context.tsx'), 'utf-8')
-    expect(session).not.toMatch(/^import .*poll-prompt-memory/m)
-    expect(session).not.toContain('polls.asked')
+  // ⚠ That signing out does not clear it (DL6) is EXECUTED in `announcement-channels-signout.test.ts`, through the real session provider.
+})
+
+describe('where the pop-up is mounted (AC 11)', () => {
+  it('⭐ in the layout of the tabs: without this line no other test here would notice that it is gone', () => {
+    const layout = readFileSync(join(process.cwd(), 'app/(tabs)/_layout.tsx'), 'utf-8')
+    expect(layout).toMatch(/^\s*<PollPrompt \/>$/m)
   })
 })
 

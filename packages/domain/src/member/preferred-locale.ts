@@ -125,3 +125,24 @@ export async function readMemberTextLanguages(
   }
   return out;
 }
+
+/**
+ * Story 7.29 (code review) — each listed member's OWN choice, for a Pariwar with no passport row ({@link readMemberTextLanguages} is then `null`):
+ * no default must not take away a choice that was made. A member who never chose is not in the map.
+ */
+export async function readMemberChosenLanguages(
+  db: Db,
+  input: { readonly pariwarId: PariwarId; readonly memberIds: readonly string[] },
+): Promise<ReadonlyMap<string, MemberLanguage>> {
+  if (input.memberIds.length === 0) return new Map();
+  const rows = await db
+    .select({ memberId: members.memberId, preferredLocale: members.preferredLocale })
+    .from(members)
+    .where(and(eq(members.pariwarId, input.pariwarId), sql`${members.memberId} = ANY(${`{${input.memberIds.join(',')}}`}::uuid[])`));
+  const out = new Map<string, MemberLanguage>();
+  for (const r of rows) {
+    const locale = asLanguage(r.preferredLocale);
+    if (locale !== null) out.set(r.memberId.toLowerCase(), locale);
+  }
+  return out;
+}

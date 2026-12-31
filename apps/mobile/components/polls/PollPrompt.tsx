@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, Modal, ScrollView, StyleSheet } from 'react-native'
 
 import { useIsFocused } from '@react-navigation/native'
+import { useQueryClient } from '@tanstack/react-query'
 import type { MemberSurveyListItem } from '@twt/contracts'
 import { useLocale } from '@twt/i18n/react'
 import { useRouter, useSegments } from 'expo-router'
@@ -27,6 +28,7 @@ import { useSession } from '../../lib/session-context'
 import { useMemberBannersQuery } from '../banners/useMemberBannersQuery'
 import { useAnnounceOnChange } from '../peer-request/announce'
 import { formatPollInstant, pollToAsk, selectSurveyCopy } from './copy'
+import { pollsListKey } from './polls-cache'
 import { flattenPolls, usePollsQuery } from './usePollQueries'
 
 export function PollPrompt(): React.ReactElement | null {
@@ -41,6 +43,8 @@ export function PollPrompt(): React.ReactElement | null {
   const front = focused && tab !== 'shradhanjali' && memberId !== undefined
 
   const { refetch } = usePollsQuery()
+  const queryClient = useQueryClient()
+  const pariwarId = session?.pariwarId
   const banners = useMemberBannersQuery(session?.pariwarId)
   // An error counts as "none", as it does for `BannerHost`, which then shows nothing.
   const trustsOwn = banners.isFetching || (!banners.isError && (banners.isPending || !!banners.data?.popup))
@@ -48,17 +52,29 @@ export function PollPrompt(): React.ReactElement | null {
   const clear = front && !trustsOwn
 
   const [asking, setAsking] = useState<{ readonly memberId: string; readonly poll: MemberSurveyListItem } | null>(null)
-  const isUp = useRef(false)
+  /** The poll on the screen, for what runs between renders. */
+  const up = useRef<string | null>(null)
+  /** Counts pop-ups taken down because their poll was no longer open: then the next one may be asked. */
+  const [dropped, setDropped] = useState(0)
+  /** The app is in the background, or was and has not been seen back. ⚠ A ref: the listener below is put on again and again. */
+  const left = useRef(AppState.currentState === 'background')
   /** The number of the last read. ⛔ An answer to an older one decides nothing: another page, or the Trust's pop-up, has come in between. */
   const read = useRef(0)
 
   // ⭐ Reads the polls and decides on THAT answer, ⛔ never on one that was there before: a poll may have been stopped since.
   const ask = useCallback(async () => {
-    if (memberId === undefined || isUp.current || !hasPollTurn(memberId)) return
+    if (memberId === undefined || up.current !== null || !hasPollTurn(memberId)) return
     const mine = (read.current += 1)
-    const { data, isSuccess } = await refetch({ cancelRefetch: false })
+    // ⚠ A read already on its way was sent before this moment, maybe before the app was away: it is cancelled and sent anew. `refetch` does that only
+    // when there is an answer already, so for the FIRST read (after a start of the app) it is done here. ⛔ Never cancelled without being sent again,
+    // whatever came in between: the card on Panchayat shares this read, and would stay empty.
+    const key = pollsListKey(pariwarId, memberId)
+    if (queryClient.getQueryData(key) === undefined) await queryClient.cancelQueries({ queryKey: key, exact: true })
+    const { data, isSuccess } = await refetch()
     // The turn is asked again after the wait: a poll's own page may have been left meanwhile.
     if (read.current !== mine || !isSuccess || !hasPollTurn(memberId)) return
+    // ⛔ Nothing "appears" while the app is away, and nothing is remembered: its return asks again.
+    if (AppState.currentState === 'background') return
     const polls = flattenPolls(data)
     const poll = pollToAsk(polls, data.pages.every((p) => p.may_ask), pollsAsked(memberId), new Date())
     if (poll === null) return
@@ -66,9 +82,9 @@ export function PollPrompt(): React.ReactElement | null {
     const whole = data.pages.at(-1)?.next_offset === null
     rememberPollAsked(memberId, poll.survey_id, whole ? polls.map((p) => p.survey_id) : undefined)
     takePollTurn(memberId)
-    isUp.current = true
+    up.current = poll.survey_id
     setAsking({ memberId, poll })
-  }, [memberId, refetch])
+  }, [memberId, pariwarId, queryClient, refetch])
 
   useEffect(() => {
     if (!clear) return
@@ -76,27 +92,40 @@ export function PollPrompt(): React.ReactElement | null {
     return () => {
       read.current += 1
     }
-  }, [clear, ask])
+  }, [clear, ask, dropped])
+
+  // ⭐ One left on the screen while the app was away may be of a poll since stopped, ended or voted in: it is read again, and goes if so. When the
+  // read fails, the answer it appeared on stands: it goes only if the poll's last date has passed meanwhile.
+  const recheck = useCallback(async () => {
+    const shown = up.current
+    const { data } = await refetch()
+    if (shown === null || up.current !== shown || data === undefined) return
+    const still = flattenPolls(data).filter((p) => p.survey_id === shown)
+    if (pollToAsk(still, data.pages.every((p) => p.may_ask), new Set(), new Date()) !== null) return
+    up.current = null
+    setAsking(null)
+    setDropped((n) => n + 1)
+  }, [refetch])
 
   // The app is OPENED when it returns from the background. ⛔ Not on every `active`: a call banner, the control centre or a permission question on an
   // iPhone leaves TWT on the screen (`inactive`).
   useEffect(() => {
-    let left = AppState.currentState === 'background'
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background') left = true
-      else if (next === 'active' && left) {
-        left = false
+      if (next === 'background') left.current = true
+      else if (next === 'active' && left.current) {
+        left.current = false
         newPollOpening()
-        if (clear) void ask()
+        if (up.current !== null) void recheck()
+        else if (clear) void ask()
       }
     })
     return () => sub.remove()
-  }, [clear, ask])
+  }, [clear, ask, recheck])
 
   const close = useCallback(() => {
     // Again: it may have stayed up over a new opening, and that one's turn is then this pop-up.
     if (memberId !== undefined) takePollTurn(memberId)
-    isUp.current = false
+    up.current = null
     setAsking(null)
   }, [memberId])
   // Another page came in front, or another member is signed in: it closes, and stays closed.

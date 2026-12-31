@@ -150,6 +150,7 @@ describe('nothingWasSent (pure; Story 7.29 AC 3, DL2, DL3)', () => {
   const GONE = no('unrecoverable_token:messaging/registration-token-not-registered');
   it.each<[string, PushAnswer[], boolean]>([
     ['refused for now', [RATE], true],
+    ['our side could not sign in to the push service', [no('transient:app/invalid-credential')], true],
     ['refused for now, and an old phone that is gone', [GONE, RATE], true],
     ['only phones that are gone: nothing to try again', [GONE], false],
     ['no phone was asked at all', [], false],

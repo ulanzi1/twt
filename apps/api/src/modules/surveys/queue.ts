@@ -5,7 +5,7 @@
 //
 // ⛔ THIS FILE NEVER CALLS `boss.work()`. apps/api ENQUEUES; apps/jobs FANS OUT. The reason is the
 // 10.4 crypto-boundary lesson ([[project_helpdesk_responder_surface_104]]):
-// `resolveMemberDeliveryContext` / `fanOutAlert` resolve MEMBER Tier-1 field crypto, and apps/api's
+// the job's `resolvePushTargets` / `fanOutAlert` resolve MEMBER Tier-1 field crypto, and apps/api's
 // request path carries ADMIN-identity keys. A fan-out here would need member key material in the
 // admin process.
 //

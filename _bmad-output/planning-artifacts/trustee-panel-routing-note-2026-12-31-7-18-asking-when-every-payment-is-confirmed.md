@@ -1,5 +1,7 @@
 # Trustee Panel — may we ask a family for a statement when every payment is already confirmed?
 
+> **Status: RULED — relayed by BigDev 2026-12-31, Decision `2026-12-31-758` (Trustee-ratified, DR + KB): A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `3c04c9675`; the channel, the time and whether the text sent was that file are not recorded. The question, the
 > options and the suggestion are frozen from here: a change is a follow-up note. The original status follows, unedited.
 >
@@ -10,9 +12,14 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-31, Decision `2026-12-31-758` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.**
+> Verbatim: *"by DR and KB / option A"*
+>
+> **A:** ask in the app, and our staff phone.
+> **Not covered:** any other new sentence for a family; a family whose bank gives no second statement.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

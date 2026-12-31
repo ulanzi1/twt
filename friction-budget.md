@@ -84,6 +84,8 @@ deliberately accepted.
 | person a field worker started a registration for (one screen before the first step — *"Started for you by {name}"*: Continue, or "This wasn't me") — Story 13.9 | the person: they learn who typed their details, before anything else, and can refuse it (`2026-11-27-516` Q3 A, `2026-11-27-522` D2 A, `2026-12-29-709` Q11 A, Q13 A) | forced |
 | person a field worker started a registration for ("This wasn't me" asks once, saying what is deleted and who is told) — Story 13.9 | the person's own typed-in details, and the officer's right to a true report (`2026-11-27-522` D2 A, `2026-12-29-709` Q7 A) | optional |
 | field worker (the number shown back, large, before a registration starts; Stop asks once) — Story 13.9 | the owner of a mistyped number, who would get a text they never asked for (`2026-12-26-661` QE6 A) | forced |
+| nominee/family (saying which of their two accounts a statement is from, before the file window, where both accounts are at one bank) | Each account’s statement being checked as its own, so that a member who paid into one account is not listed because only the other was read (`2026-12-31-745`, `-746`) | forced |
+| nominee/family (sending another statement - of their other account, or a fuller one - after the drive has closed, when the page and a phone call ask for it) | Nobody being listed as having no statement entry until both accounts are read for every day, and a drive being marked "Verified" only on a statement that reaches its last day (`2026-12-31-746`, `-758`) | forced |
 
 
 **Story 11b.3b disposition (SECOND review — declaration affirmed, ⛔ no new row):** the Sahyog Vivran
@@ -3667,4 +3669,11 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 1. **The pop-up:** a member who has not voted in an open poll sees it once for that poll, at most one each time the app is opened. It costs ONE press ("Later", or Android's back). ⛔ A row: nothing is asked for, nothing they hold depends on it, and it never comes back for the same poll. The two buttons weigh the same.
 2. **⛔ Not shown** right after a vote, on the Shradhanjali tab, over any other page, together with the Trust's own pop-up, or on the phone of a member whose death is reported.
 3. **Fewer messages:** a poll no longer sends anything to a member's own WhatsApp, Telegram or SMS (`-744`); the one app notification is in their own language and never comes twice.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story 7.18 disposition (two rows added, ⛔ row retired, ⛔ row amended; `2026-12-31-745`, `-746`, `-747`, `-758`; 2026-12-31, branch `story/7-18-a-late-statement-for-each-family-account`):** the family's statement page asks more of a family than before.
+1. **Which account:** where both accounts are at one bank the family now says which one a file is from, by bank and account number. With two banks the bank question stands as before (7.19).
+2. **Another statement:** asked only after the drive has closed, for the account or days that are missing, while a payment is not confirmed; and, where every payment is confirmed, only while no statement reaches the last day (`-758`). Staff phone for the same. Nothing is asked while a file waits to be read.
+3. **Optional:** from the first day a family may send both accounts' statements, one after the other.
+4. **Words:** on a closed drive *"nothing more you need to do"* gives way to *"We will check it now. If we need anything more, you will see it here."*
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

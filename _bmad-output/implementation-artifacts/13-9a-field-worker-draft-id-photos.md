@@ -18,6 +18,7 @@ they are asked; the photo switch stays off until they answer.
 v1.5 - 2026-12-31: rebased onto `main` `6c196196e` (209 commits; the three commits unchanged line for line) and validated again (one reader, reading only):
 12 findings, all applied (BigDev, "apply all"). No test run, no code written.
 v1.6 - 2026-12-31: AC16 added (BigDev, "can't we build this fix in 13.9a"): the line before DigiLocker, and where the last four Aadhaar digits are read from.
+v1.7 - 2026-12-31: that line is only shortened (BigDev: "drop this"); real Aadhaar photos also wait for row 3-16b (the QR code is checked, not hidden).
 
 ADDRESSING RULE: never cite a line number into `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` or the roster. Code is cited
 by function.
@@ -29,7 +30,7 @@ later lander renumbers):
 - `PERMISSION_CATALOG_VERSION`: this story adds NO key (86 on main)
 - roster: no new row (Rows 78 and 61 carry it); 5-15's branch takes Row 84
 - DLT: none
-- ledger letter after `2026-12-31av` (this story's)
+- ledger letter after `2026-12-31ay` (this story's)
 -->
 
 # Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
@@ -40,7 +41,8 @@ Status: ready-for-dev
 > re-take the floors. **One Panel question holds only go-live:** BigDev removed the sentence the Panel approved about who saw and who sees the photos
 > (`-709` Q6 A). Question 6 of `trustee-panel-routing-note-2026-12-30-a-fresh-face-photo-of-every-member.md` asks the Panel to agree. ⚠ That note is
 > WRITTEN, NOT SENT (BigDev, 2026-12-31): the Panel has not been asked yet. Build WITHOUT the sentence; `REGISTRATION_DRAFT_PHOTOS_ENABLED` stays off until
-> they answer.
+> they answer. **It also waits for row `3-16b`** (BigDev, 2026-12-31: the QR code on an Aadhaar card is checked, not hidden): a code once hidden can never
+> be checked. This story does not change the Aadhaar check; `3-16b` changes the same files (`aadhaar-gate.ts`, the native module).
 
 ## What this story is, in one paragraph
 
@@ -53,7 +55,7 @@ photo nobody uses is deleted when identity is sent another way, when the draft e
 One small thing beside the photos: when a worker starts a registration they type the mobile number **twice**, so that a wrong number, and with it
 someone else's ID photos on a stranger's phone, becomes rare (AC15).
 
-And one correction on the identity step: the line people read before DigiLocker leaves out that the last four Aadhaar digits are kept, and in one of the two
+And one correction on the identity step: the line people read before DigiLocker says we *"only read"* three things, which is untrue, and in one of the two
 file formats those digits are read from the wrong end (AC16).
 
 ## Read first: where earlier text differs from the code
@@ -256,8 +258,8 @@ differ (one of them left empty counts as different), *then* nothing is saved or 
 Two equal numbers that are not a valid mobile number, and two empty boxes, get `registration.mobile_invalid` and also empty both. After a failed or unanswered start the boxes keep what was typed, so the
 same press repeats under the same key. The server is not changed.
 
-**AC16 - What we say before DigiLocker is true.** *Given* the identity choice screen, *then* `kyc.consent_explainer` says what is kept: the name, date of
-birth, photo and the last four Aadhaar digits (the words are in "New lines"); no other line on that screen changes. *And* `aadhaarMaskedId` holds the last
+**AC16 - What we say before DigiLocker is true.** *Given* the identity choice screen, *then* `kyc.consent_explainer` says only that
+DigiLocker will ask for permission (the words are in "New lines"): its second sentence is dropped, and nothing about what is kept replaces it. No other line on that screen changes. *And* `aadhaarMaskedId` holds the last
 four digits of the AADHAAR number in both formats: from a reference id (UIDAI's offline file: the last four digits FIRST, then `YYYYMMDDHHMMSSmmm`) the
 FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX` when there are not four. ⛔ The full number is never kept or logged.
 ⛔ The sentence about sharing a PAN from DigiLocker is NOT shown here: nobody can share one yet (a later row, if the Panel agrees).
@@ -484,6 +486,8 @@ FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX`
   see a photo's object go; (c) the privacy policy must name the photos); **Row 61** ((c) the trustees sign the text WITH the addendum; (d); (e)
   the worker's phone too); **Row 26** (the new `twt_service` grants); **Row 53** (non-members' ID photos); **Row 64** (the worker's app gains a
   camera and the Aadhaar check).
+- [ ] Roster Row 78, one more dated line: real Aadhaar photos also wait for row `3-16b`; and what is kept from DigiLocker is said in the terms or the privacy
+  policy before real people use it, because the app no longer says it.
 - [ ] `deferred-work.md`: which of the two formats DigiLocker really sends, owner BigDev, at its first live reply (none has been seen); QD7's item; `3.16-DL11e` looked at again; pointers from `3.16-W2` (iPhone), `-W8` (large photos), `-W9` (no bucket in the
   Dokploy stack), `-W11` (words), `13.9-KD2` (the data download lists no open draft, now with photos). `3.16-W1` stays open for the member's own
   upload: P6 mends only the draft's. `epics.md` line. Ledger.
@@ -545,7 +549,7 @@ a delete, so it cannot prove erasure dooms photos: prove that on a live database
 | Worker, closed | Photos cannot be added just now. | अभी फ़ोटो नहीं जोड़ी जा सकतीं। |
 | Person, first screen | Taken by {name}: {photos} | {name} की ली हुई फ़ोटो: {photos} |
 | Person, names in that list and image labels | PAN card photo / Aadhaar photo / your photo | पैन कार्ड की फ़ोटो / आधार की फ़ोटो / आपकी फ़ोटो |
-| Person, before DigiLocker (AC16; `-732`, dated line; replaces today's) | DigiLocker will ask your permission to share your Aadhaar profile with us. We keep your name, date of birth, photo and the last four digits of your Aadhaar. | DigiLocker आपकी आधार जानकारी हमारे साथ साझा करने की अनुमति माँगेगा। हम आपका नाम, जन्म तिथि, फ़ोटो और आधार के आख़िरी चार अंक रखते हैं। |
+| Person, before DigiLocker (AC16; `-732`, dated line; replaces today's) | DigiLocker will ask your permission to share your Aadhaar profile with us. | DigiLocker आपकी आधार जानकारी हमारे साथ साझा करने की अनुमति माँगेगा। |
 | Person, choice screen (QD1) | To see what {name} photographed for you, choose to send photos. | {name} की ली हुई फ़ोटो देखने के लिए, फ़ोटो भेजने का विकल्प चुनें। |
 | Person, photo step heading | Check what the field worker photographed | फील्ड वर्कर की ली हुई फ़ोटो जाँचें |
 | Person, under the heading | Look carefully. If anything is wrong or not clear, take your own photo. | ध्यान से देखें। कुछ गलत हो या साफ़ न हो, तो अपनी नई फ़ोटो लें। |
@@ -592,7 +596,7 @@ The consent screen gets no new words: it is today's screen without one line (AC5
   an undecided one, after the typed route, after DigiLocker; adopt twice; a kind already held; each of the three identity routes dooms; the
   savepoint legs (make the doom throw: identity still moves).
 - **DigiLocker (AC16), no database:** `363220181001134543123` keeps 3632 and never 3123; `xxxxxxxx1234` and a whole 12-digit `uid` keep the last four; an empty or
-  short one gives `XXXX`. Both catalogs hold the new line, and "We only read" is gone.
+  short one gives `XXXX`. Both catalogs hold the shortened line; "We only read" and its Hindi are gone.
 - **Two connections:** adopt against "This wasn't me", against the purge, against the typed submit, against Submit; worker upload against
   Continue and against Stop.
 - **Jobs:** every statement under the exact `twt_service` privileges; remove the UPDATE grant and see it go red; storage delete failing then
@@ -682,5 +686,6 @@ one migration. No new package, queue or permission.
   person's permission. That is in the Panel note (question 3) and a later row, NOT in this story. No test run, no code.
 - v1.6, 2026-12-31: AC16, P11 and their tasks and tests added (BigDev): the line before DigiLocker names everything that is kept, and the last four Aadhaar
   digits are read from the right end of a reference id. No test run, no code.
+- v1.7, 2026-12-31: the DigiLocker line is shortened, not corrected; go-live of the photos also waits for row 3-16b (BigDev). No test run, no code.
 
 ### File List

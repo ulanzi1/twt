@@ -2416,6 +2416,16 @@ the Panel BEFORE it is used. ⛔ Re-send after any other reason. The AI-10-1 Pol
 
 ---
 
+### Story 3.16b: The QR Code on an Aadhaar Card Is Checked, Not Hidden `[PRIMITIVE]` `[SURFACE]`
+
+> **Added 2026-12-31** by BigDev ([`2026-12-30-732`](../../.decision-log.md#decision-2026-12-30-732), dated line; it amends `-532` DL4 by name). The row is `3-16b-the-aadhaar-qr-code-is-checked-not-hidden` (`backlog`). A stub: its create-story writes the full text.
+
+As the Trust, I want the app to check the signed QR code on an Aadhaar card instead of hiding it, so that a printed false card is noticed.
+
+**Scope (in brief):** the app reads the code, checks UIDAI's signature and tells staff the result (genuine, not genuine, could not be checked); a genuine code stays visible in the photo; an older code, which can hold the full Aadhaar number, stays hidden and the photo is still accepted; the last four digits, name and date of birth in the code are compared with the card and what the person typed; the full number is never kept or logged. For everyone who photographs an Aadhaar, also through a field worker.
+
+**To settle at create-story:** checked on the phone or on the server; what is kept from the code (counsel); whether the Trust must register with UIDAI (counsel; the sources found disagree); what a person is told when a code is not genuine; the staff words. Tests in both directions (a changed detection pattern), on real cards old and new. **It lands before any real person's Aadhaar is photographed** (roster Rows 61 and 78).
+
 ### Story 3.17: The Joining and Renewal Fee Can Be Made Optional — a Switch That Stays Off Until the Panel Rules `[PRIMITIVE]`
 
 > **2026-11-28 — BUILT (row `3-17`):** the heading's "a Switch That Stays Off Until the Panel Rules" is history. The Panel ruled
@@ -10155,7 +10165,7 @@ without paying), and presses Submit — only Submit makes them a member. After s
 > ⚠ **Added 2026-12-26** by Story 13.9 ([`2026-12-26-661`](../../.decision-log.md#decision-2026-12-26-661) QE1 A). The row is `13-9a-field-worker-draft-id-photos` (`backlog`). A stub — its
 > create-story writes the story, from Story 13.9's AC10 and Tasks 10–13. After Story 13.9.
 
-> **2026-12-30 — story file written** (`13-9a-field-worker-draft-id-photos.md`, v1.6, `ready-for-dev`, not built). It differs from the scope line below in two ways it found in the code: the photos get their own switch, and a used photo needs the person's consent under a new version (without the `-709` Q6 A sentence: BigDev, 2026-12-30; the note that asks the Panel is not sent yet). It also makes the worker type the mobile number twice when starting (BigDev, 2026-12-30), and corrects the line people read before DigiLocker and where the last four Aadhaar digits are read from (BigDev, 2026-12-31).
+> **2026-12-30 — story file written** (`13-9a-field-worker-draft-id-photos.md`, v1.7, `ready-for-dev`, not built). It differs from the scope line below in two ways it found in the code: the photos get their own switch, and a used photo needs the person's consent under a new version (without the `-709` Q6 A sentence: BigDev, 2026-12-30; the note that asks the Panel is not sent yet). It also makes the worker type the mobile number twice when starting (BigDev, 2026-12-30), and shortens the line people read before DigiLocker and corrects where the last four Aadhaar digits are read from (BigDev, 2026-12-31).
 
 As a field worker, I want to photograph a person's PAN card, masked Aadhaar and face into the registration I started for them, so that they only have to check the photos and agree.
 

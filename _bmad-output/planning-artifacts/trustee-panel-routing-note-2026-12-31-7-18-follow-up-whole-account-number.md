@@ -1,5 +1,7 @@
 # Trustee Panel — a follow-up: may the family see its whole account number, not only the last four digits?
 
+> **Status: RULED — relayed by BigDev 2026-12-31, Decision `2026-12-31-747` (Trustee-ratified, DR + KB): A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `16f44e2a1`; the channel, the time and whether the text sent was that file are not recorded. The question,
 > options and suggestion are frozen from here. The original status follows, unedited.
 >
@@ -11,9 +13,11 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-31, Decision `2026-12-31-747` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.**
+> Verbatim: *"by DR and KB / option A"* — our suggestion, as put.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

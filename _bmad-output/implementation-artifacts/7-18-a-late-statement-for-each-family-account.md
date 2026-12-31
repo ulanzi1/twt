@@ -4,7 +4,7 @@ baseline_commit: 4de35a6e2
 
 # Story 7.18: A late statement for each of the family's accounts `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.18 at 4de35a6e2 (= origin/main, fetched), worktree .claude/worktrees/7-18-late-statement-each-account,
@@ -604,6 +604,18 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 - `packages/i18n/locales/en/nominee-console.json` (changed)
 - `packages/i18n/locales/hi/nominee-console.json` (changed)
 
+### Rebased for the pull request (2026-12-31)
+
+The branch's 44 commits were rebuilt on main `53cbfb652` (which had gained Stories 14.8, 6.45 and the Epic 12 retrospective); its tip was then `0c0be723d`. Only record files conflicted. Each commit keeps its message and its change to every file; `main`'s decision entries and this branch's are unchanged byte for byte. The commit ids that the records above cite:
+
+| Cited | Now |
+|---|---|
+| `b26e5ed85` | `3c2afc095` |
+| `2371b6e5d` | `ca6d49893` |
+| `08160266d` | `3458c6a39` |
+| `3c04c9675` | `d0f773adf` |
+| `f67ad8c5b` | `3caf9a3da` |
+
 ### Change Log
 
 | Date | Version | Change |
@@ -620,3 +632,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 | 2026-12-31 | 2.0 | Built (bmad-dev-story), on main `951b769e8`: AC1 to AC10, Tasks 0 to 9. Status in-progress -> review. Task 10 follows the code review |
 | 2026-12-31 | 2.1 | AC1 widened by two forms of printing the days (BigDev, `2026-12-31-745`, fifth dated line). Status stays review |
 | 2026-12-31 | 2.2 | Code review (bmad-code-review): 4 decisions (3 answered, 1 open), 18 patches applied, 1 waiting for the Panel, 1 deferred, 12 dismissed. Status review -> in-progress |
+| 2026-12-31 | 2.3 | The open choice answered (A, `-745` seventh dated line) and the Panel ruled the all-confirmed case (`-758`, A); both built and read by the reviewer. Rebased onto main for the pull request. Status in-progress -> review |

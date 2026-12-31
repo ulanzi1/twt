@@ -10624,7 +10624,7 @@ So that staff can sign in and visitors can read the site.
 
 > Added 2026-12-31 by Decision `2026-12-31-753` item 6 (row 14-10; found while creating Story 14.9). Before members use the public site or the app. The full acceptance criteria are written by its own create-story.
 > The public server sees Traefik's address instead of the visitor's, so the limit of 60 requests a minute on the public lists is shared by everyone (tried on the test server). The api counts the phone app's requests per Cloudflare server in the same way (read, not tried). ⛔ Trusting the address a visitor sends about themselves re-opens the hole that `2026-08-21-145` item 2 closed. Source: deferred-work, "THE FORWARDED RATE-LIMIT KEY IS CALLER-SUPPLIED".
-> 2026-12-31: story file created (v1.0), ready-for-dev; the full acceptance criteria are there. DL1 to DL4 wait for BigDev. Tried behind Traefik with a small test program, not with Cloudflare. Found: the app's sign-in and session renewal allow only 10 a minute per address, and a refused renewal signs the member out.
+> 2026-12-31: story file created (v1.0), ready-for-dev; the full acceptance criteria are there. BigDev's answers to DL1 to DL4, all as proposed: Decision `2026-12-31-766`. Tried behind Traefik with a small test program, not with Cloudflare. Found: the app's sign-in and session renewal allow only 10 a minute per address, and a refused renewal signs the member out.
 
 As a visitor,
 I want the limits on requests to count only my own,

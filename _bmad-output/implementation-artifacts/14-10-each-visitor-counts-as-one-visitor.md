@@ -6,12 +6,13 @@ baseline_commit: 976855e96
 
 Status: ready-for-dev
 
-**Decided:** the row, and that it comes before members use the public site or the app (`2026-12-31-753` item 6). **OPEN: DL1 to DL4 below, BigDev's.** ⛔ No code before the answers. No question for the Panel.
+**Decided:** the row, and that it comes before members use the public site or the app (`2026-12-31-753` item 6); DL1 to DL4, all as proposed (`2026-12-31-766`). Nothing is open. No question for the Panel.
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 14.10. Branch story/14-10-each-visitor-counts-as-one-visitor, worktree .claude/worktrees/14-10-one-visitor, cut from origin/main 976855e96.
 No upstream: push the first time with an explicit refspec.
-NUMBERS, seen 2026-12-31: decision id next free -765 (-761 to -764 are on other branches) | migration, permission key, flag, event type, ADR: NONE. Re-take before writing one.
+v1.1 (2026-12-31) - DL1 to DL4 answered by BigDev, all as proposed (-766). Not validated.
+NUMBERS, seen 2026-12-31: decision id next free -767 (-761 to -765 are on other branches) | migration, permission key, flag, event type, ADR: NONE. Re-take before writing one.
 "Tried" = run on the test server twt-test, 2026-12-31, in throwaway containers: Fastify 5.8.5, @fastify/session 11.1.1, @fastify/rate-limit 11.0.0 in a SMALL TEST PROGRAM (not our api) behind Traefik 3.8.3 over HTTPS; Cloudflare was played by a client that sent its headers. "Tried in 14.9" = that story's F16, with our real images.
 "Read" = read in the file or the official page named. ⛔ Nothing was tried against Cloudflare or Dokploy.
 The trial's scripts are on the server in ~/t1410 (app.mjs, ask.mjs, dyn.yml, run.sh).
@@ -44,9 +45,9 @@ A request passes Cloudflare, then Traefik, then our server. A public page asks t
 | F13 | Many phones on IPv4 share one address at the mobile company (CGNAT). To us they stay one visitor, whatever we build | General knowledge |
 | F14 | The visitor's address is written to the log for 30 days. The Panel was told so and agreed (`2026-12-18-610`). Nothing new to ask | Read |
 
-## Build decisions: OPEN (BigDev; all are the author's: nothing here is a member's right or a disclosure)
+## Build decisions: ANSWERED 2026-12-31, all as proposed (`2026-12-31-766`; all are the author's: nothing here is a member's right or a disclosure)
 
-| DL | Question | Proposed, and its cost | Other options |
+| DL | Question | Decided, and its cost | Other options |
 |---|---|---|---|
 | **DL1** | How does a server know the visitor's real address? | **A: Cloudflare's address header, believed only together with the secret header of ADR-0010.** Cost: one more secret, the same text in Cloudflare and in Dokploy. If the two differ, nothing breaks, but everybody counts as one again; the log says so (AC4) | **B:** believe Cloudflare's IP list. Cost: F6, another Cloudflare customer can forge it; and the list must be kept up to date. **C:** a client certificate (Cloudflare's own first advice). Cost: files on the Dokploy machine that this repo cannot hold or test |
 | **DL2** | A request that did not come through Cloudflare? | **A: answer it, and count it by the address Traefik saw,** never by what it says about itself. Refusing such requests stays where it is: needed before go-live, Row 72 (h)(iii). Cost: until then somebody who finds the server's own address passes by Cloudflare's checks, as today | **B:** refuse it here too. Cost: a wrong secret then closes the site and the app for everybody, and the emergency way round it that ADR-0010 asks for must be built as well |
@@ -100,7 +101,7 @@ No predicate that gates a member's access to a benefit is added or changed. The 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 - Before any code**
-  - [ ] 0.1 BigDev's answers to DL1 to DL4 as one author-commit decision, committed alone. It names what it changes: `2026-08-20-143` item 9 (`trustProxy` was left alone until the deployment was known; this is that story), `2026-08-21-145` item 2 (the public site forwards the proven address, otherwise `Astro.clientAddress`), `2026-10-10-315` C3 (429).
+  - [x] 0.1 BigDev's answers to DL1 to DL4: `2026-12-31-766`, committed alone. It names what it changes: `2026-08-20-143` item 9 (`trustProxy` was left alone until the deployment was known; this is that story), `2026-08-21-145` item 2 (the public site forwards the proven address, otherwise `Astro.clientAddress`), `2026-10-10-315` C3 (429).
   - [ ] 0.2 `git fetch`; rebase if `main` has moved. Row `5-15`'s branch changes `compose.yaml`; `13-9a`'s changes `config.ts` and `scripts/deploy-settings/`.
 - [ ] **Task 1 - The tests first,** red on today's code: AC1.3, AC2.4, AC2.5, AC3.3, AC5.3.
 - [ ] **Task 2 - The rule** (AC1).
@@ -152,7 +153,7 @@ Make the secret, set it in Terraform (`TF_VAR_edge_auth_secret`) and in Dokploy;
 14.9: the settings test fails for a setting that is read and not passed; the image check starts the real `compose.yaml`; labels and headers are tried with real Traefik, not only read; a guard must be removed once to see its test fail; fresh readers found faults in every round of fixes.
 
 ### References
-`2026-12-31-753` item 6 · `2026-08-20-143` item 9 · `2026-08-21-145` item 2 · `2026-10-10-312` AL6 and `-315` C3 · `2026-12-18-608` item 1 · `2026-12-18-610` · ADR-0010 §4 · architecture §2.11, §5.8, §5.8a (60 public searches a minute per IP) · AR-33, AR-52 · Story 14.9 F16, F17 · roster Rows 29 (5), 72 (h) · deferred-work: the forwarded key, `D2-1.13`, `R13.3a-3`, the 6.30 item on 429
+`2026-12-31-766` · `2026-12-31-753` item 6 · `2026-08-20-143` item 9 · `2026-08-21-145` item 2 · `2026-10-10-312` AL6 and `-315` C3 · `2026-12-18-608` item 1 · `2026-12-18-610` · ADR-0010 §4 · architecture §2.11, §5.8, §5.8a (60 public searches a minute per IP) · AR-33, AR-52 · Story 14.9 F16, F17 · roster Rows 29 (5), 72 (h) · deferred-work: the forwarded key, `D2-1.13`, `R13.3a-3`, the 6.30 item on 429
 
 ## Dev Agent Record
 
@@ -169,3 +170,4 @@ Make the secret, set it in Terraform (`TF_VAR_edge_auth_secret`) and in Dokploy;
 ### Change Log
 
 - 2026-12-31: created (v1.0), DL1 to DL4 open.
+- 2026-12-31: DL1 to DL4 answered, all as proposed (`2026-12-31-766`) (v1.1). Not validated.

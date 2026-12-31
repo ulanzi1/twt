@@ -12,12 +12,12 @@ branch story/7-18-a-late-statement-for-each-family-account (no upstream set: pus
 v1.1 (2026-12-31) - VALIDATED (bmad-create-story validate): 11 must-fix, 8 smaller, all applied. DL1 to DL11 and W1 to W10 are ANSWERED (`2026-12-31-745`; DL1 is B).
 v1.2 (2026-12-31) - the staff sentences and the reading of a rejected payment are ANSWERED (`-745`, dated line). The Panel note: `trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`.
 v1.5 (2026-12-31) - the Panel has RULED (`2026-12-31-746`, Trustee-ratified): PQ1 A and C together, amended; PQ2 A. Task 6 waits for no answer any more.
-v1.6 (2026-12-31) - the family sees its WHOLE account number (BigDev; `-745`, third dated line). It changes one phrase of `-746`: a follow-up note is SENT (BigDev, 2026-12-31), not ruled: `trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`. Build it with the whole number.
-OPEN: only the Panel's answer to the follow-up, before a real family sees the page. It stops no task.
+v1.6 (2026-12-31) - the family sees its WHOLE account number (BigDev; `-745`, third dated line). The Panel has RULED it: A (`2026-12-31-747`; `trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`).
+OPEN: nothing. Every question is answered.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
-  decision id: this branch holds -746, so next free -747 | migration: NONE | permission key: NONE | feature flag: NONE
-  ADR: none new (0035 and 0033 get an addendum) | roster row: none new (Row 81 (g) gets a dated line at landing) | ledger letter: 2026-12-31x (all before it are taken)
+  decision id: this branch holds -747, so next free -748 | migration: NONE | permission key: NONE | feature flag: NONE
+  ADR: none new (0035 and 0033 get an addendum) | roster row: none new (Row 81 (g) gets a dated line at landing) | ledger letter: 2026-12-31y (all before it are taken)
 
 ORDER: row 7-27 (review, not landed) rewrites `prove.ts`, `read-file.ts`, `check-list.ts` and `statement-lists.handlers.ts`. ⛔ Task 1 starts only on a main that holds it.
   ⛔ Row 7-25 does not land before this story's Task 6 (`-745`).
@@ -78,7 +78,8 @@ In each case the review list says "no statement entry", and a trustee may reject
 ## Rulings this story relies on (quoted; do not re-open)
 
 - **`2026-12-31-746`** (Trustee-ratified, DR + KB): *"Q1 Ask in the app as well as our staff will phone the family. Family should have option to upload both account statement from first day itself. Q2 A"*. F1 to F6 are in force as
-  written, but for the account's label (`-745`, third dated line; the follow-up note). Our reading: "first day" is the first day of the drive; staff phone when the app asks, and do not give the reason either.
+  written, but for the account's label.
+- **`2026-12-31-747`** (Trustee-ratified, DR + KB): *"option A"*: the family sees its whole account number. Our reading: "first day" is the first day of the drive; staff phone when the app asks, and do not give the reason either.
 - **`2026-12-31-745`**: this story's own answers (below). It narrows the next line by name.
 - **`2026-12-26-660`** item 2: *"An upload says which of the family's accounts it is for, and a drive becomes "Verified" only after EACH account has a statement read from after the
   close. Cost: a family with two accounts sends two statements, even if one received nothing."* And: *"the app must ask the family "which account?", which is new family wording and
@@ -117,11 +118,11 @@ In each case the review list says "no statement entry", and a trustee may reject
 
 ### Words
 
-**For a family (RULED, `-746`: ⛔ no word is changed but the account's label, which waits for the follow-up; `{account}` is the family's label, AC5):**
+**For a family (RULED, `-746` and `-747`: ⛔ not a word is changed; `{account}` is the family's label, AC5):**
 
 | # | When | English | Hindi |
 |---|---|---|---|
-| F1 | Both accounts at one bank; the label everywhere | *"Which account is this statement from?"* · *"{bank}, account {number}"* (ruled: *"{bank}, account ending {last4}"*) | *"यह स्टेटमेंट किस खाते का है?"* · *"{bank}, खाता संख्या {number}"* (ruled: *"{bank}, खाते के अंतिम अंक {last4}"*) |
+| F1 | Both accounts at one bank; the label everywhere | *"Which account is this statement from?"* · *"{bank}, account {number}"* | *"यह स्टेटमेंट किस खाते का है?"* · *"{bank}, खाता संख्या {number}"* |
 | F2 | An account is asked for (AC8), and it has no statement yet | *"We also need a statement for this account: {account}. It should show {from} to today, even if no money came in."* | *"हमें इस खाते का स्टेटमेंट भी चाहिए: {account}। इसमें {from} से आज तक के दिन होने चाहिए, चाहे कोई पैसा न आया हो।"* |
 | F3 | An account is asked for, and days are missing | *"The statement for this account does not show all the days we need: {account}. Please share one from {from} to today."* | *"इस खाते के स्टेटमेंट में वे सभी दिन नहीं हैं जो हमें चाहिए: {account}। कृपया {from} से आज तक का स्टेटमेंट साझा कीजिए।"* |
 | F4 | Drive closed, a file was read: in place of *"Thank you. There is nothing more you need to do right now."* | *"Thank you. We will check it now. If we need anything more, you will see it here."* | *"धन्यवाद। अब हम इसकी जाँच करेंगे। अगर हमें और कुछ चाहिए होगा, तो वह आपको यहीं दिखेगा।"* |
@@ -271,7 +272,7 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
   - [x] 0.2a It is SENT (BigDev, 2026-12-31, as committed at `577754ab2`). ⛔ Its questions are frozen: a change is a follow-up note.
   - [x] 0.2b It is ruled and recorded: `2026-12-31-746`.
   - [x] 0.2c W3's new wording is answered (`-745`, fourth dated line).
-  - [ ] 0.2d The follow-up note (`trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`; SENT 2026-12-31, frozen) is ruled. It stops no task. ⛔ Before the first real family sees the page; if the Panel says B, the family's label goes back to the last four digits.
+  - [x] 0.2d The follow-up note (`trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`) is ruled: A (`2026-12-31-747`).
   - [ ] 0.3 ⛔ Row `7-27` is on `main`. `git fetch`, rebase, diff `4de35a6e2..origin/main` over "Files to change", re-read what moved. It turns `proveTable` and `readTable` into generators that work in
         turns: write AC1 in that form.
   - [ ] 0.4 Reproduce the three harms of "What is wrong today" with the real matcher on a fresh database, before fixing. If one does not reproduce, stop.
@@ -416,3 +417,4 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 | 2026-12-31 | 1.5 | The Panel has ruled (`2026-12-31-746`): the app asks and staff phone; both accounts from the first day; F1 to F6 in force. New: F24, the second file on the same page, W3 as the sign to phone, the runbook's step, the bank named throughout the upload (AC8, BigDev). W3's new wording proposed |
 | 2026-12-31 | 1.6 | The family sees its whole account number, always (BigDev; `-745`, third dated line). A follow-up note to the Panel written, not sent |
 | 2026-12-31 | 1.7 | W3 replaced: staff phone the family (`-745`, fourth dated line). The follow-up note is SENT, not ruled |
+| 2026-12-31 | 1.8 | The Panel has ruled the follow-up: A, the whole account number (`2026-12-31-747`). No question is open |

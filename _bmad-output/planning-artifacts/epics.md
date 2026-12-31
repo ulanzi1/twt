@@ -5410,7 +5410,7 @@ So that a family whose file the system cannot prove is not left with a drive tha
 
 ### Story 7.18: A Late Statement for Each of the Family's Accounts `[CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-18). Required before the first real drive (Row 81 (g)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-18-a-late-statement-for-each-family-account.md` (created and validated 2026-12-31; its build decisions are answered by `2026-12-31-745`; the family's words are ruled by the Panel, `2026-12-31-746`).
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-18). Required before the first real drive (Row 81 (g)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-18-a-late-statement-for-each-family-account.md` (created and validated 2026-12-31; its build decisions are answered by `2026-12-31-745`; the family's words are ruled by the Panel, `2026-12-31-746` and `-747`).
 
 As a member who paid into one of a family's two accounts,
 I want a drive to be marked Verified only after both accounts' statements have been checked,

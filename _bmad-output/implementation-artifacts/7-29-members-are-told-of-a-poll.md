@@ -53,7 +53,7 @@ A poll's message is queued once, after a trustee approves it. If queuing fails, 
 | DL0 | By which way is a member told personally? (`-744`) | **Only by an app notification.** ⛔ No personal WhatsApp, Telegram or SMS message. The Trust's official channels post that a poll is open: row `5-16`, ⛔ not here. Cost: no phone receives a notification until row `5-15` is built | Personal messages on every channel, as built: paid, and not wanted |
 | DL1 | How is a lost message found? | **Every 15 minutes the system looks for open polls whose message is not finished, and queues it again.** A mark says who was told, kept until 30 days after the poll ends, only for members with a phone registered. No new table. Cost: a lost message is up to 15 minutes late (30 after a crash) | B: a table of its own for each member and poll. Easier to look into; a migration |
 | DL2 | The system stops at the very moment it is sending to one member. Was it sent? Nobody knows | **That member is not sent it again.** The same for a send that timed out. "Never twice" wins. Cost: they may get no message; they still see the pop-up | B: send again. They may get it twice, against the epic |
-| DL3 | A member could not be reached. How long do we try? | **At each check during the first 24 hours after the poll opens, then no more, and only where it is certain that nothing was sent:** our side could not read the phone's registration, or the notification service answered that it did not take the message. A member with no phone registered does not keep the check going. Cost: a fault longer than a day loses the message for them | B: until the poll ends. Many useless tries |
+| DL3 | A member could not be reached. How long do we try? | **At each check during the first 24 hours after the poll opens, then no more, and only where it is certain that nothing was sent:** our side could not read the phone's registration, or could not sign in to the notification service (`-744` dated line, 2026-12-31), or that service answered that it did not take the message. A member with no phone registered does not keep the check going. Cost: a fault longer than a day loses the message for them | B: until the poll ends. Many useless tries |
 | DL4 | Someone joins while a poll is already open | **The check is not kept going for them; they see the pop-up.** One who joins before the sending is finished may still get the notification. Cost: one who does not open the app does not learn of it | B: message them too. The check never finishes while a poll is open |
 | DL5 | In which language is the message? | **The member's own choice; if they never chose, the Pariwar's language,** as for the text messages (`-404` FS5). Cost: someone who never chose, in a Pariwar set to English, reads English though the app shows them Hindi | B: Hindi and English together. Twice as long; the text is cut at 240 characters |
 | DL6 | When does the pop-up appear? | **One each time the app is opened, for the poll that ends first. Never again for that poll once it has appeared,** on that phone, also after signing out and in. Not on the Shradhanjali tab, and not while the Trust's own pop-up is up. Cost: with three open polls it takes three openings; on a second phone it appears once more | B: remember it on the server. Right on every phone; a migration and a new route |
@@ -69,7 +69,7 @@ A poll's message is queued once, after a trustee approves it. If queuing fails, 
 | W1 | Pop-up, heading | *"एक मतसंग्रह खुला है"* | *"A poll is open"* |
 | – | Pop-up, the poll's own title; then the approved *"मतदान की अंतिम तिथि"* / *"Vote until"* with the date and time | (existing) | (existing) |
 | W2 | Pop-up, line below | *"आप बाद में पंचायत टैब से भी मत दे सकते हैं।"* | *"You can also vote later, from the Panchayat tab."* |
-| W3 | Button | *"अभी मत दें"* | *"Vote now"* |
+| W3 | Button | *"अभी मतदान करें"* (was *"अभी मत दें"*; `-741` dated line, 2026-12-31) | *"Vote now"* |
 | W4 | Button | *"बाद में"* | *"Later"* |
 | W5 | The app notification | the poll's own Hindi title and text | the poll's own English title and text, as today |
 
@@ -97,11 +97,11 @@ Nobody is owed or shown anything different. The people asked are those the Panel
 1. **A message that was never queued is sent.** Given a poll that a trustee approved and that is open, with no job in the queue, when the next check runs, then a job is queued and every member of the audience who has a phone registered is told.
 2. **A job that stopped part-way is finished.** Given a job that died after some members, when it runs again, then the members not yet reached are told and those already told are not. At most the ONE member it was busy with is left out (DL2).
 3. **Never twice.** This holds when the check runs on a poll open for weeks, after the hourly clean-up of old marks; when two jobs for one poll run at the same time, also after the first one's run mark has expired; and when a send timed out, ended `error` or threw after it began.
-4. **It ends.** Once every member with a phone registered has been tried and nobody is left to retry, or 24 hours have passed since the opening and everyone was tried at least once, the poll is finished: the check leaves it alone, and a job still in the queue does nothing (DL3, DL4).
+4. **It ends.** Once every member with a phone registered has been tried and nobody is left to retry, or 24 hours have passed since the opening and everyone was tried at least once, the poll is finished: the check leaves it alone, and a job still in the queue does nothing (DL3, DL4). Members to retry come after all those not yet tried, and after the 24 hours they are not sent to again.
 5. **Only polls a member can open.** No message, from the first job or the check, for a poll that is a draft, waits, was stopped, has ended, has not opened, has no approving trustee, or is not for all members.
 6. **A long run stops itself** after 10 minutes and the next check goes on from there; it never relies on being cut off.
 7. **Language.** Each member gets the title and text in their own language (DL5). If the title or the text of that language is blank, both come from the other one: a message never mixes two languages. The cut at 240 characters never splits a character. ⛔ Still never a question or a choice in it.
-8. **A fault on our side loses nobody.** If the channel settings cannot be loaded, the run ends with one alarm, nobody is marked and the poll is not finished. A check that cannot see all Pariwars says so with one alarm and queues nothing. One poll's failure does not stop the others.
+8. **A fault on our side loses nobody.** If the channel settings cannot be loaded, the run ends with one alarm, nobody is marked and the poll is not finished. If our side cannot sign in to the notification service, those members count as not told and are tried again (DL3). Where nothing proves that the message was taken or refused, as in an outage, those members are not sent it again (DL2), and the run says so with one alarm. A check that cannot see all Pariwars says so with one alarm and queues nothing. One poll's failure does not stop the others.
 9. **Only an app notification.** For a poll nothing goes to a member's WhatsApp, Telegram or SMS, whatever they agreed to, and their mobile number is not read (`-744`).
 
 **The pop-up**
@@ -111,7 +111,7 @@ Nobody is owed or shown anything different. The people asked are those the Panel
 12. **"Vote now"** closes it and opens that poll's own page. **"Later"** and Android's back close it. ⛔ No choice and no vote inside it.
 13. **Once.** It never appears again for that poll and that member on that phone, also after the app was closed, or after signing out and in, or when the phone could not store it (then: not again while the app runs). Another member on the same phone is asked for themselves, also right after the first one signed out.
 14. **One each time the app is opened** (reading 5), for the open poll that ends first. Not directly after a vote.
-15. **It does not appear** over any page above the tabs, on the Shradhanjali tab, while the Trust's own pop-up is up or still loading, on an old answer, after the poll's end, or when the polls could not be read (nothing is said then). If another page comes in front, it closes.
+15. **It does not appear** over any page above the tabs, on the Shradhanjali tab, while the Trust's own pop-up is up or still loading, on an old answer, after the poll's end, or when the polls could not be read (nothing is said then). If another page comes in front, it closes. If its poll was stopped, ended or voted in while the app was away, it closes on the return, and the next open poll may be asked.
 16. **It can be read and used** at font size 2.0 and with a screen reader in both languages: the heading is said once, focus cannot leave it, nothing is cut off.
 
 ## Tasks / Subtasks
@@ -127,12 +127,12 @@ Nobody is owed or shown anything different. The people asked are those the Panel
   - [x] 1.4 `listMembersWithActiveDevice(db, pariwarId, memberIds)` in `device-token/registration.ts`: which of these members have an `active` registration (`principal_type = 'member'`), one query, the array bound as in `readMemberTextLanguages`. ⛔ No decryption.
 - [x] **Task 2: the job, `apps/jobs/src/scheduler/survey-publish.ts`** (AC 2 to 9)
   - [x] 2.1 Build the store with the job's clock: `createKeyedStore(pool, { clock })`. ⚠ Today it uses the real clock while tests inject one; a TTL counted from `valid_until` then goes negative and `claim` throws.
-  - [x] 2.2 **At the start, in this order:** the poll is there and `isNoticeDue`; it is not finished (`inspect('survey.notice.done:<surveyId>')` is `completed` ⇒ stop); one run at a time: claim `survey.notice.run:<surveyId>` for 15 minutes, `release` it in a `finally`. `reason` keeps `not-found`, `not-published` and `ended`, and gains `not-due`, `finished` and `running`.
+  - [x] 2.2 **At the start, in this order:** the poll is there and `isNoticeDue`; one run at a time: claim `survey.notice.run:<surveyId>` for 15 minutes, `release` it in a `finally`; then, ⚠ UNDER that mark, it is not finished (`inspect('survey.notice.done:<surveyId>')` is `completed` ⇒ stop): read before it, a run could walk a poll that another finished a moment earlier. `reason` keeps `not-found`, `not-published` and `ended`, and gains `not-due`, `finished` and `running`.
   - [x] 2.3 **Marks that outlive the poll:** the TTL of `survey.publish:<alert>:<member>` is `valid_until − now + 30 days`. ⚠ The key's shape stays.
-  - [x] 2.4 Walk the audience in chunks of 500. For each chunk read, once: who has a phone (1.4), and of those, who has a mark (`key = ANY($1)`, exact keys, any status), and the languages of the rest (`readMemberTextLanguages`; `null` ⇒ `DEFAULT_LOCALE` and one alarm per run). ⛔ No mark and no other work for a member without a phone.
+  - [x] 2.4 Walk the audience in chunks of 500. For each chunk read, once: who has a phone (1.4), and of those, who has a mark (`key = ANY($1)`, exact keys, any status), and the languages of the rest (`readMemberTextLanguages`; `null`, a Pariwar with no passport ⇒ each member's own choice by `readMemberChosenLanguages`, `DEFAULT_LOCALE` for those who never chose, and one alarm per run). ⛔ No mark and no other work for a member without a phone. **Order:** a member counted "to retry" gets the note `survey.notice.retry:<alert>:<member>` (the TTL of 2.3). Members with that note come after the whole audience was walked for those without it, and only before `valid_from + 24 h`; later they are only counted.
   - [x] 2.5 **Load the channel settings once per run,** just before the first member who has a phone: `resolveProviders({ pariwarId, category: 'alert_published' })`, or `DEFAULT_PROVIDER_REGISTRY` when the dependency is absent. If it throws: one alarm, stop, not finished (AC 8). Hand `fanOutAlert` a `resolveProviders` that returns this result, so it cannot fail there (F5b). Wrap its `push` providers so that `send` also notes each answer (`status`, `detail`, or `threw`).
   - [x] 2.6 **For each member, in this order:** (1) in one scoped transaction, `isNoticeDue` again (no ⇒ stop the run) and `notifications.resolvePushTargets`; (2) no target though a phone is registered (F5c), or this read threw ⇒ ⛔ no mark, count "to retry"; (3) claim the mark; (4) `fanOutAlert` with ONLY the push targets: `whatsapp`, `sms` and `telegram` are `null`, `costToggleEnabled: false`, `lastEngagementAt: null`; (5) 2.7. ⛔ Not `resolveMemberDeliveryContext`: it reads the mobile number (AC 9).
-  - [x] 2.7 **When a mark is given back** (`release`, count "to retry"): only if every noted answer is `rejected`, each `detail` is `unrecoverable_token:…` or `transient:` plus a code of `PUSH_NOT_SENT_CODES`, and at least one is the latter. The list, exact: `messaging/message-rate-exceeded`, `messaging/device-message-rate-exceeded`, `messaging/server-unavailable`, `messaging/third-party-auth-error`, `messaging/authentication-error`, `messaging/mismatched-credential`. ⛔ Every other code (network errors, timeouts, `internal-error`, `unknown`), `error` and a throw count as told: recorded, or left pending with an alarm. ⛔ `shouldRetryFanOut` is not asked for polls any more and is not edited: others use it (`-744` item 5).
+  - [x] 2.7 **When a mark is given back** (`release`, count "to retry"): only if every noted answer is `rejected`, each `detail` is `unrecoverable_token:…` or `transient:` plus a code of `PUSH_NOT_SENT_CODES`, and at least one is the latter. The list, exact: `messaging/message-rate-exceeded`, `messaging/device-message-rate-exceeded`, `messaging/server-unavailable`, `messaging/third-party-auth-error`, `messaging/authentication-error`, `messaging/mismatched-credential`, and since the code review `app/invalid-credential` (our side could not sign in; `-744` dated line, 2026-12-31). ⛔ Every other code (network errors, timeouts, `internal-error`, `unknown`), `error` and a throw count as told: recorded, or left pending with an alarm. When no phone `accepted` and not every phone is gone for good, the member is counted, and the run ends with one alarm. ⛔ `shouldRetryFanOut` is not asked for polls any more and is not edited: others use it (`-744` item 5).
   - [x] 2.8 **Budget:** after 10 minutes stop between two members and return. ⛔ Never hold a transaction across a send: the pool has 2 connections.
   - [x] 2.9 **Finished:** when the whole audience was walked and (nobody is "to retry" OR `now >= valid_from + 24 h`), claim and record `survey.notice.done:<surveyId>` with the TTL of 2.3. ⚠ A crash between the two leaves it `pending`: the next run finds `already_claimed` and must still record it. ⛔ Not when stopped by the budget, by 2.5, or because the poll was stopped or ended.
   - [x] 2.10 `buildSurveyAlert(survey, memberId, now, locale)`: the title and text of that language, or both of the other when either is blank (AC 7). Cut at the last whole character within 239 code points (`Intl.Segmenter`, grapheme), then "…".
@@ -147,7 +147,7 @@ Nobody is owed or shown anything different. The people asked are those the Panel
   - [x] 5.1 `lib/poll-prompt-memory.ts`: MMKV key `polls.asked.v1.<memberId>`, a JSON list of poll ids; the shape of `announcement-channels-dismissal.ts` with its injectable storage; a broken value reads as empty. When the pop-up writes it, drop ids no longer in the list just read (only if that list was complete). ⛔ Not cleared at sign-out (DL6): say so in `session-context.tsx` beside the two that are. It holds ids only, no words.
     **The same file holds, in memory (module level, by member id), what this run of the app knows:** the ids asked (for when the phone cannot store them) and whether this opening's turn is used, with `newOpening()` to give every member a new turn. ⛔ Not in a component's state: the pop-up, the poll's page and a second mounted Home must share it, and member B must not find A's turn used (AC 13, 14).
   - [x] 5.2 `pollToAsk(items, mayAsk, asked, now)` in `components/polls/copy.ts`, PURE: `to_vote`, `valid_until > now`, not asked, earliest `valid_until` first, then `survey_id`.
-  - [x] 5.3 `<PollPrompt />` in `app/(tabs)/_layout.tsx`, after `<Tabs>` inside the `YStack`. Reads `usePollsQuery()`; reads again on focus and on return from the background (the pattern of `useOfferSection.ts`). ⚠ A new turn only when `active` follows `background`, as `left` in `app/(signup)/whatsapp.tsx`, ⛔ not on every `active` (reading 5). Decide only on an answer that arrived after that moment.
+  - [x] 5.3 `<PollPrompt />` in `app/(tabs)/_layout.tsx`, after `<Tabs>` inside the `YStack`. Reads `usePollsQuery()`; reads again on focus and on return from the background (the pattern of `useOfferSection.ts`). ⚠ A new turn only when `active` follows `background`, as `left` in `app/(signup)/whatsapp.tsx`, ⛔ not on every `active` (reading 5). Decide only on an answer to a request sent after that moment: one already on its way is cancelled and sent anew, ⛔ never cancelled only (the card on Panchayat shares it). ⛔ Not while the app is in the background. A pop-up left up while the app was away is checked against a new answer (AC 15).
   - [x] 5.4 In front: `useIsFocused()` from `@react-navigation/native` (in this layout it speaks of the root Stack) and the last `useSegments()` entry is not `shradhanjali`. ⚠ The tabs stay mounted under every page, and after a fresh sign-in there are TWO mounted Homes: without the focus test it appears twice.
   - [x] 5.5 After the Trust's pop-up: read `useMemberBannersQuery(pariwarId)`; wait while it is loading or `data.popup` is set; an error counts as none. ⛔ `BannerHost.tsx` is not edited.
   - [x] 5.6 RN `Modal` as in `app/(signup)/whatsapp.tsx` (`transparent`, `onRequestClose`, safe-area padding, `ScrollView`). ⛔ Not BannerHost's overlay: Android's back does not close it. Buttons by the recipe of `[surveyId].tsx` (`height="auto" minH={48} noTextWrap`, own `<Text shrink={1}>`), ⛔ not `height={56}`.
@@ -162,6 +162,26 @@ Nobody is owed or shown anything different. The people asked are those the Panel
 - [x] **Task 7: emulator pass** (Pixel, seeded API): the pop-up in Hindi and English, font 2.0, TalkBack, Android back, cold start, sign-out and in, a second member. BigDev looks first. TalkBack does not block landing (`-568`).
 - [x] **Task 8: records.** `epics.md` 7.29; `deferred-work.md`: close "The notice … can be lost for good", "A job that dies part-way …" and 7.22-D2 for polls only; add the new items below. Sprint row and ledger.
 
+### Review Findings
+
+Code review 2026-12-31 (`bmad-code-review`, two chunks, three reviewers each, `main` 4de35a6e2..e4fd5f737; read only, ⛔ no test run). 2 decision (both answered, "1A 2A", now patches), 14 patch in all, 1 defer, 27 dismissed.
+
+- [x] [Review][Patch] **High (decided 1A, dated line on `-744`). A revoked push key marks everyone told, with nothing sent and no alarm** — count `app/invalid-credential` as not sent: add it to `PUSH_NOT_SENT_CODES` and to Task 2.7's list (AC 8) [apps/jobs/src/scheduler/survey-publish.ts:80-87]
+- [x] [Review][Patch] Medium (decided 2A, dated line on `-741`). W3 in Hindi becomes "अभी मतदान करें": the words, the story's W3 row and the tests that pin them [packages/i18n/locales/hi/polls.json]
+- [x] [Review][Patch] Medium. Members to retry are walked first at every run; once they fill the 10 minutes, those behind them are never tried and the poll never finishes; no `ORDER BY` (AC 4, AC 6, DL3) [apps/jobs/src/scheduler/survey-publish.ts:313-335,404]
+- [x] [Review][Patch] Medium. An unproven `rejected` (network error, unknown code) counts as told with no alarm: a whole outage is silent [apps/jobs/src/scheduler/survey-publish.ts:383-394]
+- [x] [Review][Patch] Medium. No test fails if `<PollPrompt />` is taken out of the tabs layout (AC 11) [apps/mobile/app/(tabs)/_layout.tsx:102]
+- [x] [Review][Patch] Low. A released member is sent to once more after 24 hours; the Tests row says "not at 25 h" and its test expects the try (DL3) [apps/jobs/src/scheduler/survey-publish.ts:404; apps/jobs/tests/survey-notice-live.test.ts:201]
+- [x] [Review][Patch] Low. "Finished" is not read again after the run mark is claimed: a run can walk a poll finished a moment before (AC 4) [apps/jobs/src/scheduler/survey-publish.ts:268-272]
+- [x] [Review][Patch] Low. A Pariwar with no passport gives EVERYONE the default, also a member who chose English, and the alarm says otherwise (AC 7) [apps/jobs/src/scheduler/survey-publish.ts:325-329]
+- [x] [Review][Patch] Low. A pop-up left up while the app was away still says "A poll is open" for a poll since stopped or ended (AC 15) [apps/mobile/components/polls/PollPrompt.tsx:57,103]
+- [x] [Review][Patch] Low. `refetch({ cancelRefetch: false })` can decide on a request sent before the app was away (Task 5.3, AC 15) [apps/mobile/components/polls/PollPrompt.tsx:59]
+- [x] [Review][Patch] Low. An answer arriving while the app is in the background records a poll as asked, unseen (AC 13) [apps/mobile/components/polls/PollPrompt.tsx:59-70]
+- [x] [Review][Patch] Low. `left` is a local of an effect that re-subscribes, so an opening can be missed on an iPhone (AC 14) [apps/mobile/components/polls/PollPrompt.tsx:83-94]
+- [x] [Review][Patch] Low. The sign-out leg cannot fail for a multi-line import, and its comment names a test that says nothing of polls (AC 13) [apps/mobile/tests/unit/poll-prompt-memory.test.ts:52-57]
+- [x] [Review][Patch] Low. Records and comments: "lost for good" is marked FIXED though its audit-lines half is not; the 10.15 large-Pariwar line has no 12-31 note; `queue.ts:9` still names `resolveMemberDeliveryContext` [_bmad-output/implementation-artifacts/deferred-work.md:18231; apps/api/src/modules/surveys/queue.ts:9]
+- [x] [Review][Defer] The Trust's show-once pop-up or banner vanishes a moment after it appears; the poll pop-up can then take its place [apps/mobile/components/banners/BannerHost.tsx] — deferred, pre-existing (Story 10.9)
+
 ## Tests
 
 | AC | Test (each new one is seen to fail without its fix) |
@@ -172,13 +192,15 @@ Nobody is owed or shown anything different. The people asked are those the Panel
 | 3 | ⭐ **After the clean-up:** the first run's clock is 25 hours in the past and one member's registration cannot be read, so the poll is NOT finished (else the finished mark hides what is tested). Run `purgeExpiredKeys`' statement for own keys, run again now: nobody twice |
 | 3 | **Two runs at once, two legs,** each with a barrier, ⛔ a timer: (a) the second finds the run mark and does nothing; (b) the run mark has expired, both walk: one send for each member. Leg (b) is what proves the member's own mark |
 | 3 | A provider that throws after it took the message; `transient:app/network-timeout`; `transient:unknown`: no second send. With two phones: one timed out and one `message-rate-exceeded`: no second send |
-| 4 | `message-rate-exceeded`, and a registration that cannot be read: tried again at 23 h, not at 25 h; then finished. Only `unrecoverable_token`: finished at once. A finished poll: a job still in the queue tells nobody, also not one who joined since. Budget reached: not finished |
+| 4 | `message-rate-exceeded`, and a registration that cannot be read: tried again at 23 h, not at 25 h; then finished. The same for `app/invalid-credential`. Only `unrecoverable_token`: finished at once. A finished poll: a job still in the queue tells nobody, also not one who joined since; also when another run finishes it just before this one takes the run mark. Budget reached: not finished. ⭐ Every send uses a whole run and is refused: the second run tries the member not yet tried, not the first one again |
+| 3, 8 | An answer that proves nothing: one alarm for the run; none when one of the member's phones took the message |
 | 5 | `approved_by_display` NULL and a `state` poll: no send (positive control beside it) |
-| 7 | Chose `en`, chose `hi`, never chose × Pariwar `hi` and `en` (⚠ seed the Pariwar's passport row, or everyone falls to the default); a blank Hindi title with a Hindi text; a cut inside a Devanagari cluster and an emoji |
+| 7 | Chose `en`, chose `hi`, never chose × Pariwar `hi` and `en` (⚠ seed the Pariwar's passport row, or those who never chose fall to the default); no passport: a member's own choice holds; a blank Hindi title with a Hindi text; a cut inside a Devanagari cluster and an emoji |
 | 9 | A member with a WhatsApp yes, Telegram and a mobile number: one push, nothing else, and the number is never decrypted |
 | 10 | Death reported, released as found alive, removed, suspended, not joined; the list has the same items either way; the body names no reason |
-| 11-15 | `poll-prompt-render.test.ts`: real `t()` in both languages, `Modal` and `AppState` mocks from `wa-signup-step-render.test.ts`. One leg per clause of AC 15; two mounted copies, one focused: one pop-up, also when focus then moves to the other; a write that throws; member B after member A in one run; `inactive` then `active`: no new turn; `background` then `active`: a new turn; a vote, then back on a tab: none |
-| 13 | `poll-prompt-memory.test.ts`: sign-out does not clear it; broken JSON |
+| 11-15 | `poll-prompt-render.test.ts`: real `t()` in both languages, `Modal` and `AppState` mocks from `wa-signup-step-render.test.ts`. One leg per clause of AC 15; two mounted copies, one focused: one pop-up, also when focus then moves to the other; a write that throws; member B after member A in one run; `inactive` then `active`: no new turn; `background` then `active`: a new turn; a vote, then back on a tab: none. Left up while the app was away: its poll stopped or voted in ⇒ it goes; the read fails ⇒ it stays until the last date. A request sent before the app was away, also the first of all; an answer that comes in the background; `background`, `inactive`, `active`: the turn is not lost. The first request sent anew while a page comes in front: the polls are read all the same |
+| 11 | `poll-prompt-memory.test.ts`: `<PollPrompt />` stands in the tabs' layout |
+| 13 | `announcement-channels-signout.test.ts`: signing out, through the real session provider, does not clear it. `poll-prompt-memory.test.ts`: broken JSON |
 
 ⚠ **Existing tests that must change, on purpose:**
 - `apps/jobs/tests/survey-publish.test.ts`. **Its dates:** `NOW` and the window are fixed in the past; with 2.1 and 2.3 their marks read as expired by the tests' own real-clock store. Take all three from the real clock. **"Nor is one that ENDS while its notice is going out"** counts how often the clock is read (`asked <= 2`); the job now reads it more often: move the clock from the send, not from a count. **Members need a registered phone,** no longer a mobile number: "a poll stopped while its notice is going out" too. **"R4: persists the SMS non-send reason"** loses its subject: replace it by the leg of AC 9. `buildSurveyAlert` takes a language.
@@ -202,6 +224,7 @@ Nobody is owed or shown anything different. The people asked are those the Panel
 ### Known limits
 - Google's own library repeats a send by itself after a broken connection (up to 4 times). "Never twice" is about what this system does.
 - The channel settings are loaded for all channels together, so a broken WhatsApp or Telegram setting of a Pariwar also holds back its poll notifications, with an alarm at each run. It is so for every message today.
+- A push key that stays broken for more than 24 hours after a poll opens still loses that poll's message, with an alarm at each run (`-744` dated line). The pop-up is not affected.
 - No migration gives the jobs login the right to read `members` or `member_device_tokens`. That is so for every member message today and belongs to roster Row 26 (the jobs login's role). The check itself needs only the two tables of 1.2.
 
 ### New item for `deferred-work.md`
@@ -212,6 +235,7 @@ Nobody is owed or shown anything different. The people asked are those the Panel
 |---|---|
 | `packages/domain/src/surveys/read.ts`, `index.ts` | three functions, one shared condition |
 | `packages/domain/src/device-token/registration.ts`, `index.ts` | who has a phone |
+| `packages/domain/src/member/preferred-locale.ts` | each member's own choice, for a Pariwar with no passport |
 | `apps/jobs/src/scheduler/survey-publish.ts` | Task 2 |
 | `apps/jobs/src/scheduler/survey-notice-sweep.ts` | NEW |
 | `apps/jobs/src/boot.ts`, `packages/queue/src/index.ts` | register, name, comments |
@@ -235,7 +259,8 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 
 ### Implementation Plan
 
-- **Three keys, no table.** A mark for each member, one for the run, one for "finished" (`survey-publish.ts`, header). A member is marked just before THEIR send, so a run that dies leaves out one member.
+- **Four keys, no table.** A mark for each member, one for a member a run could not reach, one for the run, one for "finished" (`survey-publish.ts`, header). A member is marked just before THEIR send, so a run that dies leaves out one member.
+- **The order of a run (code review):** members not yet tried first, then, during the first 24 hours, those a run could not reach. So retries never fill a run ahead of those nobody has tried (Task 2.4, 2.9, AC 4, AC 6).
 - **The pop-up decides on the answer it asked for** (`PollPrompt.tsx`, `ask`): it reads the polls when nothing is in the way, and a page or the Trust's pop-up that comes in between makes that answer count for nothing.
 
 **Built otherwise than a task says, each to the same end:**
@@ -248,24 +273,28 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 ### Debug Log References
 
 - **Mutants, on the test server.** The job: 19, all killed (`survey-notice-live`, `survey-publish`). The pop-up, its memory and the poll's page: 23, all killed. Two were not at first: a redundant check, removed, and legs that waited too short a time to test anything, repaired. ⚠ Not mutated: the domain reads, the check itself and the API field.
+- **Mutants of the code review's fixes** (2026-12-31): the job 9, on the test server, all killed; one of them needed a new test ("finished" read before the run mark). The pop-up, its layout line and the sign-out: each new test fails on the code before its fix. The second validation found one more fault by reading (a first read cancelled and not sent again leaves the card on Panchayat empty): shown by a test, then fixed.
 - **Emulator pass** (Pixel_9, the installed dev client, JS from this branch; the API and a throwaway database on the test server). Seen: right after sign-in, the poll that ends first, W1 to W4 exact; Android's back; the next poll after leaving and returning; none on Shradhanjali, then one on Panchayat; "Vote now", a vote, and none on going back; none after a cold start; a second member asked right after the first signed out, and the first not asked again; the phone holds ids only; font 2.0 in Hindi and English, nothing cut; none with the death reported and a new poll open, one after the claim was taken away.
-- **BigDev looked** at the pop-up on the emulator (2026-12-31, Hindi, font 1.0). Asked "Is the pop-up fine as it is?": *"yes"*.
+- **BigDev looked** at the pop-up on the emulator (2026-12-31, Hindi, font 1.0). Asked "Is the pop-up fine as it is?": *"yes"*. ⚠ Both looks are from BEFORE the code review: the Hindi button then said "अभी मत दें". The new, longer "अभी मतदान करें", and the pop-up closing on the return, are not seen on a phone yet.
 - **Not run:** TalkBack (`-568`, `7.29-D3`); an iPhone. **Not seen on a phone:** the message itself (F1).
 
 ### Completion Notes List
 
 - **Full `ci:local`** on the test server at `e60396888`: 44 of 45. Red: `lint` (unused names in one app test), fixed in `6b5970b81`. After it only app files changed (that test, and the pop-up's heading). At the last code commit `081e7f7a5`: lint and typecheck of every package 42 of 42, all 4,380 app tests, and the microcopy, survey-advisory, friction and i18n gates green. ⚠ The whole run was not repeated there.
 - **Rebased onto main `4de35a6e2`** (2026-12-31; Story 6.43, 43 commits; no poll code in them). The commit ids above are from before it: `e60396888` is now `32d5d377f`, `6b5970b81` is `521555945`, `081e7f7a5` is `7e78f3d4f`. Ten commits before and after, each with the same changed lines. Run on the result: build, migration 0273, lint and typecheck 42 of 42, unit tests 39 of 39 packages, this story's live-database suites (domain 132, jobs 392 with news and contribution messages, API 28), six root gates. ⛔ Not run on it: the full `ci:local`; that comes once, after the code review.
+- **After the code review** (`b5ccfa388`, on the test server): lint and typecheck 42 of 42; live-database suites domain 132, jobs 396 (with news and contribution messages), API 28; all 4,425 app tests; six root gates. The unit tests of every package ran before the last test-only and pop-up changes: 38 of 39 packages, `bank-parsers` red once under load (a `limits` answer in its 5,000-deposit test, not this story's code) and 375 of 375 when run alone. ⛔ Still owed before landing: the full `ci:local`, and a look at the new Hindi button.
 - No phone receives the message until row `5-15` is built. Until then the pop-up is what tells members.
 - The jobs login still needs the right to read `members` and `member_device_tokens` (roster Row 26). The check says so with one alarm each time if it cannot read across Pariwars.
 
 ### File List
 
+- `.decision-log.md`
 - `_bmad-output/implementation-artifacts/7-29-members-are-told-of-a-poll.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/planning-artifacts/epics.md`
 - `apps/api/src/modules/surveys/member-handlers.ts`
+- `apps/api/src/modules/surveys/queue.ts`
 - `apps/api/tests/integration/surveys/surveys.spec.ts`
 - `apps/jobs/src/boot.ts`
 - `apps/jobs/src/scheduler/survey-notice-sweep.ts` (new)
@@ -280,6 +309,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - `apps/mobile/components/polls/copy.ts`
 - `apps/mobile/lib/poll-prompt-memory.ts` (new)
 - `apps/mobile/lib/session-context.tsx`
+- `apps/mobile/tests/unit/announcement-channels-signout.test.ts`
 - `apps/mobile/tests/unit/poll-prompt-memory.test.ts` (new)
 - `apps/mobile/tests/unit/poll-prompt-render.test.ts` (new)
 - `apps/mobile/tests/unit/polls-screens-render.test.ts`
@@ -288,6 +318,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - `packages/contracts/src/surveys/dto.ts`
 - `packages/domain/src/device-token/index.ts`
 - `packages/domain/src/device-token/registration.ts`
+- `packages/domain/src/member/preferred-locale.ts`
 - `packages/domain/src/surveys/index.ts`
 - `packages/domain/src/surveys/read.ts`
 - `packages/domain/tests/integration/device-token/device-token.spec.ts`
@@ -308,3 +339,5 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-31 | 1.3 | Built (`bmad-dev-story 7.29`). Tasks 1 to 6 and 8 done; Task 7 waits for BigDev's look. Found by the emulator and fixed: the heading was cut off in Hindi. New items `7.29-D1` to `D3` |
 | 2026-12-31 | 1.4 | BigDev looked at the pop-up: *"yes"*. Task 7 done; status review |
 | 2026-12-31 | 1.5 | Rebased onto main `4de35a6e2`; checks green on the result. Records only |
+| 2026-12-31 | 1.6 | Code review (`bmad-code-review 7.29`): 2 decisions answered "1A 2A" (dated lines on `-741` and `-744`), 14 patches applied, 1 item deferred (Story 10.9). W3 in Hindi changed; members to retry come after those not yet tried |
+| 2026-12-31 | 1.7 | Validated again after the review (`bmad-create-story validate 7.29`): 9 points, all applied (BigDev: "yes"). The tasks, ACs 4, 8, 15, DL3, tests, limits and file list say what the code does since the review; the job's new tests are proven by mutants; one fault in the pop-up fixed. Status stays review |

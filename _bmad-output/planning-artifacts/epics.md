@@ -5653,6 +5653,8 @@ So that the trustees decide knowing what members think.
 > **2026-12-30: validated** (v1.2). `2026-12-30-744`: a member is told of a poll personally only by an app notification, never by a personal WhatsApp, Telegram or SMS message. The Trust's official channels post that a poll is open: Story 5.16.
 >
 > **2026-12-31: built, in review; BigDev looked at the pop-up and it is fine** (branch `story/7-29-members-are-told-of-a-poll`, not landed). Until Story 5.15 is built no phone receives the message; the pop-up works by itself.
+>
+> **2026-12-31: code review done** (v1.7), row still in review, not landed. The Hindi of *"Vote now"* is now *"अभी मतदान करें"* (`-741`, dated line).
 
 As a member,
 I want to learn that a poll is open even when the first message fails, in my own language,

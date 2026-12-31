@@ -17,6 +17,7 @@ v1.4 - 2026-12-30: BigDev removed the "who saw / who sees" sentence from the con
 they are asked; the photo switch stays off until they answer.
 v1.5 - 2026-12-31: rebased onto `main` `6c196196e` (209 commits; the three commits unchanged line for line) and validated again (one reader, reading only):
 12 findings, all applied (BigDev, "apply all"). No test run, no code written.
+v1.6 - 2026-12-31: AC16 added (BigDev, "can't we build this fix in 13.9a"): the line before DigiLocker, and where the last four Aadhaar digits are read from.
 
 ADDRESSING RULE: never cite a line number into `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` or the roster. Code is cited
 by function.
@@ -28,7 +29,7 @@ later lander renumbers):
 - `PERMISSION_CATALOG_VERSION`: this story adds NO key (86 on main)
 - roster: no new row (Rows 78 and 61 carry it); 5-15's branch takes Row 84
 - DLT: none
-- ledger letter after `2026-12-31au` (this story's)
+- ledger letter after `2026-12-31av` (this story's)
 -->
 
 # Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
@@ -51,6 +52,9 @@ photo nobody uses is deleted when identity is sent another way, when the draft e
 
 One small thing beside the photos: when a worker starts a registration they type the mobile number **twice**, so that a wrong number, and with it
 someone else's ID photos on a stranger's phone, becomes rare (AC15).
+
+And one correction on the identity step: the line people read before DigiLocker leaves out that the last four Aadhaar digits are kept, and in one of the two
+file formats those digits are read from the wrong end (AC16).
 
 ## Read first: where earlier text differs from the code
 
@@ -252,6 +256,12 @@ differ (one of them left empty counts as different), *then* nothing is saved or 
 Two equal numbers that are not a valid mobile number, and two empty boxes, get `registration.mobile_invalid` and also empty both. After a failed or unanswered start the boxes keep what was typed, so the
 same press repeats under the same key. The server is not changed.
 
+**AC16 - What we say before DigiLocker is true.** *Given* the identity choice screen, *then* `kyc.consent_explainer` says what is kept: the name, date of
+birth, photo and the last four Aadhaar digits (the words are in "New lines"); no other line on that screen changes. *And* `aadhaarMaskedId` holds the last
+four digits of the AADHAAR number in both formats: from a reference id (UIDAI's offline file: the last four digits FIRST, then `YYYYMMDDHHMMSSmmm`) the
+FIRST four; from a `uid` (masked `xxxxxxxx1234`, or whole) the LAST four; `XXXX` when there are not four. ⛔ The full number is never kept or logged.
+⛔ The sentence about sharing a PAN from DigiLocker is NOT shown here: nobody can share one yet (a later row, if the Panel agrees).
+
 ## Invariants (each has a test that fails when it is broken)
 
 - **P1.** No response to a worker's session holds a photo, a link, an object key or a byte count.
@@ -265,6 +275,7 @@ same press repeats under the same key. The server is not changed.
   object's path (it is visible in a signed link).
 - **P9.** A worker's answers do not change because the person used, retook or refused a photo after Continue.
 - **P10.** No start request leaves the phone unless both boxes hold the same valid number.
+- **P11.** The digits kept from DigiLocker are the Aadhaar number's own last four, never part of a date.
 
 ## Tasks / Subtasks
 
@@ -369,6 +380,12 @@ same press repeats under the same key. The server is not changed.
   There is no uniqueness on consent type, so a second row is correct.
 - [ ] AC8 hooks: `kyc.handlers.ts` `confirm` and `manual`, `kyc-documents` `submit`.
 
+- [ ] AC16, server: in `providers/digilocker/mapper.ts` the reference id and the `uid` go through one `maskAadhaar` that takes the last four characters of
+  either. Take the first four of a `referenceId`, the last four of a `uid`. The format is on UIDAI's page (`uidai.gov.in/en/aadhaar-paperless-offline-e-kyc`:
+  `363220181001134543123` is an Aadhaar ending 3632). The tests hide the fault: `kyc-provider.test.ts` passes a 12-digit number AS a reference id, and the
+  default in `fixtures/kyc/sign-eaadhaar.ts` is a whole number followed by a date. Correct both to the real shape, and add the `uid` shape. No stored
+  row needs repair: nothing is in production.
+
 ### Task 6 - Job (AC10)
 
 - [ ] Extend `registration-draft-purge.ts` (not a new queue): after drafts and refusals, the photo pass (cross-tenant ids select with a
@@ -416,6 +433,8 @@ same press repeats under the same key. The server is not changed.
 - [ ] `kyc.tsx`: QD1's line on the choice screen, from the draft read's `photos`, only when `manualEnabled` is true and at least one of those
   kinds is not already held. The API's draft read (`registration-draft/handlers.ts`) takes the kinds the person holds out of `photos`, in the
   same transaction, with `kyc.readHeldKindsInOpenSet`; do not import the kyc module into the domain's `registration-draft` (import cycle).
+- [ ] AC16, app: replace the text of `kyc.consent_explainer` in both languages. `kyc.tsx` uses the same key twice (the line and the button's hint), so nothing
+  else changes. It is not the photo consent: no version, no pin.
 - [ ] **The status answer alone decides what is offered** (`from_field_worker`). The draft read is only a signal: a draft that WAS there and
   becomes `none` means "read the status again"; one that could not be read is not "gone".
 - [ ] `IdentityDocumentsFlow`, the step rule, applied on mount and after every consent, adopt and Retake: something offered and the new consent
@@ -465,7 +484,7 @@ same press repeats under the same key. The server is not changed.
   see a photo's object go; (c) the privacy policy must name the photos); **Row 61** ((c) the trustees sign the text WITH the addendum; (d); (e)
   the worker's phone too); **Row 26** (the new `twt_service` grants); **Row 53** (non-members' ID photos); **Row 64** (the worker's app gains a
   camera and the Aadhaar check).
-- [ ] `deferred-work.md`: QD7's item; `3.16-DL11e` looked at again; pointers from `3.16-W2` (iPhone), `-W8` (large photos), `-W9` (no bucket in the
+- [ ] `deferred-work.md`: which of the two formats DigiLocker really sends, owner BigDev, at its first live reply (none has been seen); QD7's item; `3.16-DL11e` looked at again; pointers from `3.16-W2` (iPhone), `-W8` (large photos), `-W9` (no bucket in the
   Dokploy stack), `-W11` (words), `13.9-KD2` (the data download lists no open draft, now with photos). `3.16-W1` stays open for the member's own
   upload: P6 mends only the draft's. `epics.md` line. Ledger.
 
@@ -526,6 +545,7 @@ a delete, so it cannot prove erasure dooms photos: prove that on a live database
 | Worker, closed | Photos cannot be added just now. | अभी फ़ोटो नहीं जोड़ी जा सकतीं। |
 | Person, first screen | Taken by {name}: {photos} | {name} की ली हुई फ़ोटो: {photos} |
 | Person, names in that list and image labels | PAN card photo / Aadhaar photo / your photo | पैन कार्ड की फ़ोटो / आधार की फ़ोटो / आपकी फ़ोटो |
+| Person, before DigiLocker (AC16; `-732`, dated line; replaces today's) | DigiLocker will ask your permission to share your Aadhaar profile with us. We keep your name, date of birth, photo and the last four digits of your Aadhaar. | DigiLocker आपकी आधार जानकारी हमारे साथ साझा करने की अनुमति माँगेगा। हम आपका नाम, जन्म तिथि, फ़ोटो और आधार के आख़िरी चार अंक रखते हैं। |
 | Person, choice screen (QD1) | To see what {name} photographed for you, choose to send photos. | {name} की ली हुई फ़ोटो देखने के लिए, फ़ोटो भेजने का विकल्प चुनें। |
 | Person, photo step heading | Check what the field worker photographed | फील्ड वर्कर की ली हुई फ़ोटो जाँचें |
 | Person, under the heading | Look carefully. If anything is wrong or not clear, take your own photo. | ध्यान से देखें। कुछ गलत हो या साफ़ न हो, तो अपनी नई फ़ोटो लें। |
@@ -571,6 +591,8 @@ The consent screen gets no new words: it is today's screen without one line (AC5
   each version on upload, link and adopt; link refused before the new consent; adopt by another member, a refused draft, a stopped draft,
   an undecided one, after the typed route, after DigiLocker; adopt twice; a kind already held; each of the three identity routes dooms; the
   savepoint legs (make the doom throw: identity still moves).
+- **DigiLocker (AC16), no database:** `363220181001134543123` keeps 3632 and never 3123; `xxxxxxxx1234` and a whole 12-digit `uid` keep the last four; an empty or
+  short one gives `XXXX`. Both catalogs hold the new line, and "We only read" is gone.
 - **Two connections:** adopt against "This wasn't me", against the purge, against the typed submit, against Submit; worker upload against
   Continue and against Stop.
 - **Jobs:** every statement under the exact `twt_service` privileges; remove the UPDATE grant and see it go red; storage delete failing then
@@ -658,5 +680,7 @@ one migration. No new package, queue or permission.
   app could not tell "no draft" from "not answered yet", which could show the ordinary consent with its untrue sentence; the refusal of a doomed upload had no
   code; tests were ordered without saying where; the friction entry was missing. BigDev also: a PAN held in DigiLocker may be shared from there, with the
   person's permission. That is in the Panel note (question 3) and a later row, NOT in this story. No test run, no code.
+- v1.6, 2026-12-31: AC16, P11 and their tasks and tests added (BigDev): the line before DigiLocker names everything that is kept, and the last four Aadhaar
+  digits are read from the right end of a reference id. No test run, no code.
 
 ### File List

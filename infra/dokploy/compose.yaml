@@ -11,8 +11,8 @@
 
 # Routing (Story 14.8). Dokploy's Traefik ignores a container without `traefik.enable=true` and reaches it only over
 # `dokploy-network`. EVERY router here answers on `websecure` (HTTPS) only: a router that names no entry point also answers on
-# port 80. The priorities are written down because Traefik otherwise ranks routers by the LENGTH of their rule: api above admin
-# above the rest. ⛔ Do not also add the admin address under Dokploy's Domains: its label has no priority.
+# port 80. The priorities are written down because Traefik otherwise ranks routers by the LENGTH of their rule: api above its
+# stand-in (`twt-api-down`, on `admin`) above admin above the rest. ⛔ Do not also add the admin address under Dokploy's Domains: its label has no priority.
 # `apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site.
 
 services:
@@ -100,6 +100,11 @@ services:
       - "traefik.http.routers.twt-admin.priority=10000"
       - "traefik.http.routers.twt-admin.entrypoints=websecure"
       - "traefik.http.services.twt-admin.loadbalancer.server.port=80"
+      # While the api's container is stopped or gone, Traefik has no `twt-api`: without this the main domain answers /api/v1 with
+      # Traefik's own 404, which the phone app reads as "not found". This sends it here, where nginx answers 503.
+      - "traefik.http.routers.twt-api-down.rule=PathPrefix(`/api/v1`)"
+      - "traefik.http.routers.twt-api-down.priority=15000"
+      - "traefik.http.routers.twt-api-down.entrypoints=websecure"
 
   jobs:
     image: ${AR_BASE}/jobs:${IMAGE_TAG}

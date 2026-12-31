@@ -56,10 +56,13 @@ domain is ⛔ no address (404).
 **The routing rules** (labels in `compose.yaml`; Dokploy's Traefik reads them from Docker):
 
 - A container without `traefik.enable=true` is ignored, and Traefik reaches it only over `dokploy-network`.
-- **All four routes are HTTPS only** (`entrypoints=websecure`). A router that names no entry point also answers on port 80, in plain
+- **All five routes are HTTPS only** (`entrypoints=websecure`). A router that names no entry point also answers on port 80, in plain
   HTTP: ⛔ never leave the label out.
-- **The priorities are written down** (`twt-api` 20000, `twt-admin` 10000, the public site's two none). Without them Traefik ranks
+- **The priorities are written down** (`twt-api` 20000, `twt-api-down` 15000, `twt-admin` 10000, the public site's two none). Without them Traefik ranks
   the rules by their LENGTH: with a long host name the admin page answered for the API, with a short one the public site for `/p/…`.
+- **While the api's container is stopped or gone,** `/api/v1` on every host goes to the `admin` server, which answers 503
+  (`twt-api-down`). Without it the main domain answers 404, which the phone app reads as "not found". ⚠ Not covered: a new
+  api container that runs but does not listen yet (Traefik's 502), and a moment with the `admin` container down as well (404).
 - ⛔ **Do not also add the admin address under Dokploy's Domains:** its label has no priority.
 
 `apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site, and fails when one would not arrive.

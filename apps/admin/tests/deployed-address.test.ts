@@ -117,6 +117,7 @@ describe('every address arrives (AC1, AC2, AC4)', () => {
     expect(routers.map(({ name, service, rule, priority, entryPoints }) => ({ name, service, rule, priority, entryPoints }))).toEqual([
       { name: 'twt-api', service: 'api', rule: 'PathPrefix(`/api/v1`)', priority: 20000, entryPoints: ['websecure'] },
       { name: 'twt-admin', service: 'admin', rule: `Host(\`${ADMIN_HOST}\`)`, priority: 10000, entryPoints: ['websecure'] },
+      { name: 'twt-api-down', service: 'admin', rule: 'PathPrefix(`/api/v1`)', priority: 15000, entryPoints: ['websecure'] },
       { name: 'twt-public', service: 'public', rule: 'PathPrefix(`/p/`)', priority: 17, entryPoints: ['websecure'] },
       expect.objectContaining({ name: 'twt-public-app-links', service: 'public', entryPoints: ['websecure'] }),
     ]);
@@ -134,6 +135,16 @@ describe('every address arrives (AC1, AC2, AC4)', () => {
     expect(networks).toEqual({ 'dokploy-network': { external: true } });
   });
 
+  it('⛔ while the api is down its addresses reach the admin server, which answers 503, on every host', () => {
+    // A stopped container is one Traefik does not know: here, the api switched off.
+    const down = readDeployment(changed(compose, '- "traefik.enable=true"', '- "traefik.enable=false"'), ADMIN_HOST).routers;
+    expect(down.map((router) => router.service)).not.toContain('api');
+    const answers = [ADMIN_HOST, ...OTHER_HOSTS].flatMap((host) =>
+      API_ADDRESSES.map((address) => answeredBy(down, { entryPoint: 'websecure', host, path: address })),
+    );
+    expect([...new Set(answers)]).toEqual(['admin']);
+  });
+
   it('⛔ jobs has no address', () => {
     const jobs = readDeployment(compose, ADMIN_HOST).services.get('jobs')!;
     expect(jobs.labels.size).toBe(0);
@@ -144,7 +155,11 @@ describe('every address arrives (AC1, AC2, AC4)', () => {
 describe('the check fails when an address would not arrive (AC4)', () => {
   it("the rules before this story: an empty page, and the Pariwar's pages on the public site (F1)", () => {
     const before = changed(
-      changed(compose, /\n *- "traefik\.http\.routers\.[a-z-]+\.(priority|entrypoints)=.*"/g, ''),
+      changed(
+        changed(compose, /\n *- "traefik\.http\.routers\.[a-z-]+\.(priority|entrypoints)=.*"/g, ''),
+        /\n *- "traefik\.http\.routers\.twt-api-down\.rule=.*"/,
+        '',
+      ),
       /twt-admin\.rule=.*"/,
       'twt-admin.rule=PathPrefix(`/admin`)"',
     );
@@ -157,7 +172,7 @@ describe('the check fails when an address would not arrive (AC4)', () => {
     );
   });
 
-  it('no priority on the api: the admin page answers for it (F2)', () => {
+  it('no priority on the api: the admin server answers in its place (F2)', () => {
     expect(problems(withoutLabel(compose, 'api', 'traefik.http.routers.twt-api.priority='))).toContain(
       `https://${ADMIN_HOST}/api/v1/auth/session: admin, not api`,
     );
@@ -182,6 +197,7 @@ describe('the check fails when an address would not arrive (AC4)', () => {
   it.each([
     ['api', 'twt-api', `http://${ADMIN_HOST}/api/v1/auth/session: api, not nobody`],
     ['admin', 'twt-admin', `http://${ADMIN_HOST}/login: admin, not nobody`],
+    ['admin', 'twt-api-down', 'http://example.org/api/v1/auth/session: admin, not nobody'],
     ['public', 'twt-public', `http://example.org/p/${ID}/: public, not nobody`],
     ['public', 'twt-public-app-links', 'http://example.org/peer-request: public, not nobody'],
   ])('entrypoints taken off %s (%s): port 80 answers (F11)', (service, name, expected) => {
@@ -417,6 +433,10 @@ describe('the image builds from a clean checkout, and its server never keeps an 
 
   it('⛔ an api address is never answered with the page (the api is down: its route is gone)', () => {
     expect(location('/api/')).toMatch(/^\s*return 503;$/m);
+  });
+
+  it('⛔ nor an upload, nor a path nginx would read as another: answered before the location and its size limit', () => {
+    expect(nginx).toMatch(/^ {2}if \(\$request_uri ~ \^\/\+api\/\) \{\n {4}return 503;\n {2}\}$/m);
   });
 
   it('⛔ a missing script is never answered with the page', () => {

@@ -1,6 +1,6 @@
 # Trustee Panel — how does a family find the page for its bank statement, and what does it read when something does not work there?
 
-> **Status: SECOND VERSION, 2026-12-31; TO BE SENT AGAIN by BigDev, not sent yet.** It takes the place of the first version, which was sent the same day and not ruled (its text: commit `9a30f699a`). Two changes, both in Q1: the page's first line goes whole, where the first version only shortened it; and the line above the button now asks for statements at regular intervals (BigDev's words). ⛔ BigDev has not read the Hindi of that line yet. Earlier status lines follow, unedited.
+> **Status: SECOND VERSION, 2026-12-31; READY TO BE SENT AGAIN by BigDev, not sent yet.** It takes the place of the first version, which was sent the same day and not ruled (its text: commit `9a30f699a`). Two changes, both in Q1: the page's first line goes whole, where the first version only shortened it; and the line above the button now asks for a statement twice a week (BigDev's words; BigDev has approved the Hindi). Earlier status lines follow, unedited.
 >
 > **Status (first version): SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `9a30f699a`; the channel, the time and whether the text sent was that file are not recorded. The questions,
 > options and suggestions are frozen from here: a change is a follow-up note. The original status follows, unedited.
@@ -21,7 +21,7 @@
 
 # The questions
 
-**Q1, in one sentence:** when a family opens the app during its drive, **what should the first screen say to lead it to the page for its bank statement, and may it ask for statements at regular intervals?**
+**Q1, in one sentence:** when a family opens the app during its drive, **what should the first screen say to lead it to the page for its bank statement, and may it ask for a statement twice a week?**
 
 **Q2, in one sentence:** when the page does not open, or a statement is not taken, **what does the family read?**
 
@@ -41,16 +41,16 @@
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **One line that asks for statements at regular intervals, and a button, always the same** (our suggestion). | The family finds the page from the first day until its drive is marked "Verified", and is asked to send statements during the drive. | It is a new request, and asks for more than a drive needs: a full statement of each account after the close is enough. It does not say how often, so some will ask. It also does not say when we are waiting for one statement in particular; a family that does not open the page learns that only from our phone call. |
+| **A** | **One line that asks for a statement twice a week, and a button, always the same** (our suggestion). | The family finds the page from the first day until its drive is marked "Verified", and is asked to send statements during the drive. | It is a new request, and asks for more than a drive needs: a full statement of each account after the close is enough. In a drive of 15 days that is about four times, for each of the family's two accounts. The line also stands after the close, until the drive is marked "Verified". It does not say when we are waiting for one statement in particular; a family that does not open the page learns that only from our phone call. |
 | **B** | **The same, and one more line while we need a statement.** | The family sees on the first screen that we need something. | Two requests stand on the first screen for as long as we wait. |
 | **C** | **Other words, yours.** | | |
 
 **The words of A.** They stand on the first screen and at the top of the page's statement box, where today it says *"When you feel ready, share your bank statement and we will read it for you. There is no hurry."*
 
-> Please share your bank statement at regular intervals, so that we can match it with the contributions.
+> Please share your bank statement twice a week, so that we can match it with the contributions.
 > **[ Share your bank statement ]**
 
-> कृपया अपना बैंक स्टेटमेंट नियमित अंतराल पर साझा कीजिए, ताकि हम उसका मिलान योगदानों से कर सकें।
+> कृपया हफ़्ते में दो बार अपना बैंक स्टेटमेंट साझा कीजिए, ताकि हम उसका मिलान योगदानों से कर सकें।
 > **[ अपना बैंक स्टेटमेंट साझा कीजिए ]**
 
 **The first line of the page itself is taken out whole,** for the same reason, with nothing in its place: *"Take your time here. Look whenever you feel ready — there is no hurry, and nothing here is due."* (*"यहाँ अपना समय लीजिए। जब आपका मन हो तब देखिए — कोई जल्दी नहीं है, और यहाँ कुछ भी बकाया नहीं है।"*)
@@ -111,7 +111,7 @@
 
 # In plain English
 
-A family can send us its bank statement in the app, but there is no door to that page. We suggest one line and a button on the first screen. The line asks the family to send its statement at regular intervals, so that we can match the payments early. When something goes wrong, the family should read what to do, and never be told to wait when waiting does not help.
+A family can send us its bank statement in the app, but there is no door to that page. We suggest one line and a button on the first screen. The line asks the family to send its statement twice a week, so that we can match the payments early. When something goes wrong, the family should read what to do, and never be told to wait when waiting does not help.
 
 ---
 ---

@@ -45,6 +45,8 @@ Before Day 10 work begins, verify each item:
 
 ### §2.3 Firebase project + google-services.json (Android FCM)
 
+> 2026-12-31 (Story 5.15): the file ⛔ no longer goes into `apps/mobile/`. Keep it outside the repository and give its PATH in the env `GOOGLE_SERVICES_JSON`, for `expo prebuild` AND for the Android build after it. Where this runbook says `app.json`, read `app.config.ts` (Story 6.30).
+
 - [ ] Create a Firebase project at https://console.firebase.google.com/ — name "twt-p0-5-prototype" (throwaway; not for production)
 - [ ] Add an Android app with package name `org.teacherswelfaretrust.p0prototype` (matches `app.json` Android.package)
 - [ ] Download `google-services.json` from Firebase console

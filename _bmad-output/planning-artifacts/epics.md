@@ -3091,6 +3091,7 @@ only links that exist; the frozen channel core and the per-member Telegram mirro
 > Added 2026-12-30 by BigDev (`2026-12-30-741` item 10; row 5-15, from Story 7.29). Wanted before go-live. Backlog: no story file yet.
 > The server can send push messages since Story 5.2, but the app never asks for permission and never registers the phone, so no member receives any, from any part of the system. A tap would open nothing: the link in the message has no reader ("D8" in `deferred-work.md`).
 > **2026-12-31: story file created** (ready-for-dev; validated the same day, v1.2); its build decisions and the member words are answered, all as proposed (`2026-12-31-749`). Android only; iPhones: Story 5.17. Account it needs: a Google account with a Firebase project (free).
+> **2026-12-31: built on branch `story/5-15-the-app-receives-push-messages`, not landed.** ⛔ No real message has reached a phone yet: that needs the test project's two files from Google.
 
 As a member,
 I want the Trust's messages to reach my phone and open the right page,

@@ -134,26 +134,26 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
   - [ ] 0.2 **BigDev, at Google:** (a) create a Firebase project for TESTS with the Android package `org.teacherswelfaretrust.p0prototype` and download `google-services.json`; (b) create a service-account key that may send messages. ⛔ Neither file goes into the repository or into a chat: BigDev puts them in a folder of their choice and names the path. The production project waits for the app's real name (Row 29 (a)).
   - [x] 0.3 Rows `5-17` (iPhones) and `5-18` (reported dead) are in `epics.md` and `sprint-status.yaml`, backlog; roster Row 84 is written.
   - [x] 0.4 `git fetch`; rebase if main moved; `pnpm install`; re-read F2, F3, F8, F11 and F14 to F17 in the code.
-- [ ] **Task 1: the links** (AC 12), `packages/contracts/src/`
-  - [ ] 1.1 `alerts/alert.ts`: `alert_published` gets an OPTIONAL `opens`: `{ resource: 'polls' | 'membership', resource_id: uuid | null }`, `.strict()`. Its enum lives there, ⛔ not imported from `deep-links/` (an import cycle).
-  - [ ] 1.2 `deep-links/deep-link.ts`: `DeepLinkResource` gains `polls` and `membership`. `alert_published` with `opens` ⇒ that target; without ⇒ `announcements`, as today. `deadline_reminder` without `pool_id` ⇒ `contributions`, id `null`; ⛔ no longer `renewals`. `renewals` stays in the list: an old message may carry it.
-  - [ ] 1.3 `buildSurveyAlert` sets `opens` to the poll; `moderation-notify.ts` to `membership`, id `null`. News and the drive opening set nothing. ⛔ `render.ts` is not edited.
-  - [ ] 1.4 Correct what becomes false: the header of `deep-link.ts`, `deep-links/README.md` ("No consumer exists yet"), the comments on `renewals` in `alert.ts`, `contribution-loop-templates.ts` and `contribution-notify-triggers.ts`, and the "KNOWN LIMITATION" in the header of `moderation-notify.ts` (its link now names membership; the category stays `alert_published`).
-- [ ] **Task 2: the server without a key** (AC 13), `packages/channels/src/`
-  - [ ] 2.1 `resolvePushProviders`: no key ⇒ two providers (`fcm`, `apns`, scope `global`) that answer `rejected`, detail `transient:push_not_provisioned`. ⛔ Not `unrecoverable_token`: that would strike good addresses. `createPushProviders(null)` and `DEFAULT_PROVIDER_REGISTRY` stay: tests and other callers use them.
-  - [ ] 2.2 `contribution-providers.ts`: one error line at the start of the jobs service when `PUSH_FIREBASE_SA_SECRET_NAME` is missing or empty (compose passes an unset variable as `''`), only when `NODE_ENV` is `production`, in the shape of the MSG91 line in `buildSmsGatewayClients`. A name whose secret turns out BLANK is refused like a missing one and gets one such line too, when it is first read. A Secret Manager fault still throws.
-  - [ ] 2.3 `survey-publish.ts`: `PUSH_NOT_SENT_CODES` gains `push_not_provisioned`: it is certain that nothing was sent.
-  - [ ] 2.4 `infra/dokploy/compose.yaml`, jobs service: the variable `PUSH_FIREBASE_SA_SECRET_NAME`, a NAME only, beside the MSG91 ones and in their shape.
-  - [ ] 2.5 `docs/adr/ADR-0027-push-provider-selection.md`, one dated note, its text unchanged: (a) for the messages of the jobs service a missing key now REFUSES, no longer the stand-in that logs; (b) it rejected "Android only"; this story is Android FIRST, the iPhone half is row `5-17`, held by roster Row 84 (e). ⛔ The headers of `contribution-providers.ts` and `provider-composition.ts` say "absent ⇒ fixture push" in several places: correct them.
-- [ ] **Task 3: the build,** `apps/mobile/app.config.ts` (AC 17)
-  - [ ] 3.1 When the env `GOOGLE_SERVICES_JSON` (a file path) is set: `android.googleServicesFile` and `extra.pushAndroid: true`. Unset ⇒ neither key, so the config stays equal to the committed fixture. Every variant reads the same variable. ⚠ Set it for `expo prebuild` AND for the Android build after it (F17): without it in the second, the file is there and `pushAndroid` is not.
-  - [ ] 3.2 `scripts/check-app-config.mjs`: add the variable to `cleanEnv`, and one case with it. `.gitignore`: `google-services.json`. ⛔ Never commit it.
-  - [ ] 3.3 A notification icon: white on transparent, 96 × 96, from the app's own mark; show it to BigDev in Task 7. ⚠ The fixture then changes by that one path, on purpose.
-  - [ ] 3.4 `package.json`: `expo-constants`, `~55.0.17` (⛔ not 56, F17). ONE small file `lib/push-available.ts` reads it: `Platform.OS === 'android' && Constants.expoConfig?.extra?.pushAndroid === true`. Everything else asks that file, so a test replaces one module.
-- [ ] **Task 4: the address, new `apps/mobile/lib/push-registration.ts`** (AC 4 to 8, 16)
-  - [ ] 4.1 Delete `lib/push-notifications.ts`. ⛔ Nothing of it is reused: no Expo address, no `Device.isDevice`, no test messages. Its type cast was for another version. `task-10-execution-runbook.md` §6.5 names the file: one dated line there.
-  - [ ] 4.2 `packages/api-client`: `registerPushDevice({ platform, token })`, with the session. ⚠ This client has no timeout: wrap the call in `withTimeout(…, CALL_TIMEOUT_MS)`.
-  - [ ] 4.3 **One function `reconcile()`, one at a time** (a queue: a second call runs after the first). Everything it touches is injected, so it is tested without a phone.
+- [x] **Task 1: the links** (AC 12), `packages/contracts/src/`
+  - [x] 1.1 `alerts/alert.ts`: `alert_published` gets an OPTIONAL `opens`: `{ resource: 'polls' | 'membership', resource_id: uuid | null }`, `.strict()`. Its enum lives there, ⛔ not imported from `deep-links/` (an import cycle).
+  - [x] 1.2 `deep-links/deep-link.ts`: `DeepLinkResource` gains `polls` and `membership`. `alert_published` with `opens` ⇒ that target; without ⇒ `announcements`, as today. `deadline_reminder` without `pool_id` ⇒ `contributions`, id `null`; ⛔ no longer `renewals`. `renewals` stays in the list: an old message may carry it.
+  - [x] 1.3 `buildSurveyAlert` sets `opens` to the poll; `moderation-notify.ts` to `membership`, id `null`. News and the drive opening set nothing. ⛔ `render.ts` is not edited.
+  - [x] 1.4 Correct what becomes false: the header of `deep-link.ts`, `deep-links/README.md` ("No consumer exists yet"), the comments on `renewals` in `alert.ts`, `contribution-loop-templates.ts` and `contribution-notify-triggers.ts`, and the "KNOWN LIMITATION" in the header of `moderation-notify.ts` (its link now names membership; the category stays `alert_published`).
+- [x] **Task 2: the server without a key** (AC 13), `packages/channels/src/`
+  - [x] 2.1 `resolvePushProviders`: no key ⇒ two providers (`fcm`, `apns`, scope `global`) that answer `rejected`, detail `transient:push_not_provisioned`. ⛔ Not `unrecoverable_token`: that would strike good addresses. `createPushProviders(null)` and `DEFAULT_PROVIDER_REGISTRY` stay: tests and other callers use them.
+  - [x] 2.2 `contribution-providers.ts`: one error line at the start of the jobs service when `PUSH_FIREBASE_SA_SECRET_NAME` is missing or empty (compose passes an unset variable as `''`), only when `NODE_ENV` is `production`, in the shape of the MSG91 line in `buildSmsGatewayClients`. A name whose secret turns out BLANK is refused like a missing one and gets one such line too, when it is first read. A Secret Manager fault still throws.
+  - [x] 2.3 `survey-publish.ts`: `PUSH_NOT_SENT_CODES` gains `push_not_provisioned`: it is certain that nothing was sent.
+  - [x] 2.4 `infra/dokploy/compose.yaml`, jobs service: the variable `PUSH_FIREBASE_SA_SECRET_NAME`, a NAME only, beside the MSG91 ones and in their shape.
+  - [x] 2.5 `docs/adr/ADR-0027-push-provider-selection.md`, one dated note, its text unchanged: (a) for the messages of the jobs service a missing key now REFUSES, no longer the stand-in that logs; (b) it rejected "Android only"; this story is Android FIRST, the iPhone half is row `5-17`, held by roster Row 84 (e). ⛔ The headers of `contribution-providers.ts` and `provider-composition.ts` say "absent ⇒ fixture push" in several places: correct them.
+- [x] **Task 3: the build,** `apps/mobile/app.config.ts` (AC 17)
+  - [x] 3.1 When the env `GOOGLE_SERVICES_JSON` (a file path) is set: `android.googleServicesFile` and `extra.pushAndroid: true`. Unset ⇒ neither key, so the config stays equal to the committed fixture. Every variant reads the same variable. ⚠ Set it for `expo prebuild` AND for the Android build after it (F17): without it in the second, the file is there and `pushAndroid` is not.
+  - [x] 3.2 `scripts/check-app-config.mjs`: add the variable to `cleanEnv`, and one case with it. `.gitignore`: `google-services.json`. ⛔ Never commit it.
+  - [x] 3.3 A notification icon: white on transparent, 96 × 96, from the app's own mark; show it to BigDev in Task 7. ⚠ The fixture then changes by that one path, on purpose.
+  - [x] 3.4 `package.json`: `expo-constants`, `~55.0.17` (⛔ not 56, F17). ONE small file `lib/push-available.ts` reads it: `Platform.OS === 'android' && Constants.expoConfig?.extra?.pushAndroid === true`. Everything else asks that file, so a test replaces one module.
+- [x] **Task 4: the address, new `apps/mobile/lib/push-registration.ts`** (AC 4 to 8, 16)
+  - [x] 4.1 Delete `lib/push-notifications.ts`. ⛔ Nothing of it is reused: no Expo address, no `Device.isDevice`, no test messages. Its type cast was for another version. `task-10-execution-runbook.md` §6.5 names the file: one dated line there.
+  - [x] 4.2 `packages/api-client`: `registerPushDevice({ platform, token })`, with the session. ⚠ This client has no timeout: wrap the call in `withTimeout(…, CALL_TIMEOUT_MS)`.
+  - [x] 4.3 **One function `reconcile()`, one at a time** (a queue: a second call runs after the first). Everything it touches is injected, so it is tested without a phone.
     - `notificationsOn()`: permission `status === 'granted'` (⛔ not the field `granted`, F6) and our channel's importance is not `NONE`. Three answers: on, off, **could not be read**. The page (5.4) asks the same function.
     - `wanted` = `push-available`, a signed-in MEMBER, and on. ⛔ Never decided while the session is still loading. **Could not be read ⇒ stop and change nothing:** taken for "off" it would delete a good address.
     - ⭐ **The address is read from the phone's own module,** `requireOptionalNativeModule('ExpoPushTokenManager')` from `expo` (as in `modules/aadhaar-gate`), its `getDevicePushTokenAsync()`: a string on Android. ⛔ Not the library's function of that name (F14).
@@ -164,28 +164,28 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
     - **Wanted:** read the address. Same member, same address and less than 24 hours ⇒ done. Else write the note with `at: null` BEFORE the call, then register, then set `at`. ⭐ The order matters: an app killed in between must still know that an address may be registered. An `at` in the future counts as old.
     - After every wait, ask again who is signed in; changed ⇒ stop, the next run repairs it.
     - It says how the last run ended (running, done, failed) to whoever listens: the page needs it (5.4).
-  - [ ] 4.4 `usePushRegistration()` in `app/_layout.tsx`, beside `useRootGuard()`: runs `reconcile` when the session is loaded or changes, on `active` after a real `background`, and from `addPushTokenListener`; `askPhone()` (5.2) runs it too. ⚠ That listener also fires at every read of the address: act only when the address differs from the note, or it never ends. When the member changes to nobody: `dismissAllNotificationsAsync()`. ⛔ `session-context.tsx` is not edited: every way a session ends goes through its `session`.
-  - [ ] 4.5 The channel `default` (the name the config already gives): made before any question, named W10 in the app's language and named again when that changes. Importance `DEFAULT`: a sound, no window over what the member is doing. ⚠ Android never lets an app change that later. `lockscreenVisibility: PRIVATE` (DL8). `fcm.ts` adds `android.notification.visibility: 'private'`.
-  - [ ] 4.6 `setNotificationHandler` once, when the root layout is loaded: shown also while the app is in front, no badge.
-- [ ] **Task 5: the pop-up and the page** (AC 1 to 3, 15)
-  - [ ] 5.1 `components/notifications/PushPrompt.tsx`, in `(tabs)/_layout.tsx` beside `<PollPrompt />`. Copy its shape: RN `Modal`, `useIsFocused`, not on `shradhanjali`, wait for the Trust's own pop-up, the button recipe, a `Text` as the heading (⛔ `H2` cuts Hindi). It shows only when `!granted && status !== 'granted' && canAskAgain` (F6): with `granted` true and notifications off, Android shows no question and "Turn on" would do nothing. ⛔ Not `'undetermined'`: Android never answers that here.
-  - [ ] 5.2 `lib/push-prompt-memory.ts`: MMKV `push.asked.v1.<memberId>`, and in memory for a phone that cannot store it, as `poll-prompt-memory.ts`. Written when it APPEARS. ⛔ Not cleared at sign-out. The same file holds the note "the phone is asking", in memory only. ⛔ It imports nothing of the notification library: `PollPrompt` reads it, and its tests load it for real.
+  - [x] 4.4 `usePushRegistration()` in `app/_layout.tsx`, beside `useRootGuard()`: runs `reconcile` when the session is loaded or changes, on `active` after a real `background`, and from `addPushTokenListener`; `askPhone()` (5.2) runs it too. ⚠ That listener also fires at every read of the address: act only when the address differs from the note, or it never ends. When the member changes to nobody: `dismissAllNotificationsAsync()`. ⛔ `session-context.tsx` is not edited: every way a session ends goes through its `session`.
+  - [x] 4.5 The channel `default` (the name the config already gives): made before any question, named W10 in the app's language and named again when that changes. Importance `DEFAULT`: a sound, no window over what the member is doing. ⚠ Android never lets an app change that later. `lockscreenVisibility: PRIVATE` (DL8). `fcm.ts` adds `android.notification.visibility: 'private'`.
+  - [x] 4.6 `setNotificationHandler` once, when the root layout is loaded: shown also while the app is in front, no badge.
+- [x] **Task 5: the pop-up and the page** (AC 1 to 3, 15)
+  - [x] 5.1 `components/notifications/PushPrompt.tsx`, in `(tabs)/_layout.tsx` beside `<PollPrompt />`. Copy its shape: RN `Modal`, `useIsFocused`, not on `shradhanjali`, wait for the Trust's own pop-up, the button recipe, a `Text` as the heading (⛔ `H2` cuts Hindi). It shows only when `!granted && status !== 'granted' && canAskAgain` (F6): with `granted` true and notifications off, Android shows no question and "Turn on" would do nothing. ⛔ Not `'undetermined'`: Android never answers that here.
+  - [x] 5.2 `lib/push-prompt-memory.ts`: MMKV `push.asked.v1.<memberId>`, and in memory for a phone that cannot store it, as `poll-prompt-memory.ts`. Written when it APPEARS. ⛔ Not cleared at sign-out. The same file holds the note "the phone is asking", in memory only. ⛔ It imports nothing of the notification library: `PollPrompt` reads it, and its tests load it for real.
     - **`askPhone()`, in `push-registration.ts`, is the ONE way to ask Android,** for the pop-up and the page: it sets that note, asks, drops the note also when that throws, then runs `reconcile()`.
-  - [ ] 5.3 **Before the poll:** `PollPrompt` waits while this one is up or not yet decided; when it was shown, the poll's turn of this opening is used (`takePollTurn`). ⭐ While "the phone is asking", its listener takes a `background` for nothing, so the return is no opening (F15). ⛔ `takePollTurn` after the question is not enough: the return clears it. ⚠ Undecided must end: a permission read that fails or takes over 5 s counts as "no pop-up". ⚠ `poll-prompt-render.test.ts` renders `PollPrompt` alone: it must still ask there.
-  - [ ] 5.4 `app/(settings)/app-notifications.tsx` and an entry on Home in the shape of the WhatsApp one, in a file of its own, `components/notifications/AppNotificationsEntry.tsx`, DIRECTLY ABOVE `<LanguageSettingsEntry />`. ⛔ Not between that and the WhatsApp entry: two tests hold those together. On ⇒ W6; off ⇒ W7. Android can still ask (the test of 5.1) ⇒ W3, through `askPhone()`; else W8 (`Linking.openSettings()`). On, no run is going on and the note has no `at` ⇒ W9 as well. ⛔ Not W9 while it is still connecting. Could not be read ⇒ neither W6 nor W7, only W8. Read again on focus and on return.
-  - [ ] 5.5 W1 to W10 in `common.json`, `hi` and `en`, under `appNotifications.*`.
-- [ ] **Task 6: the tap, new `apps/mobile/lib/push-tap.ts`** (AC 9 to 11)
-  - [ ] 6.1 `pageForLink(uri, pariwarId)`, PURE, on `parseDeepLink`: `polls` with a UUID ⇒ `/(polls)/<id>`; `membership` ⇒ `/(membership)`; `tickets` with a UUID ⇒ `/(helpdesk)/<id>`; everything else, another Pariwar, `null` ⇒ Home. ⚠ `parseDeepLink` does not decode or check an id: check the UUID here (the open item on it in `deferred-work.md` belongs to this story).
-  - [ ] 6.2 `usePushTap()` in the root layout: `getLastNotificationResponse()` once at the start, then the listener. Keep the link in memory, call `clearLastNotificationResponse()` at once. Both can bring the same tap, and Android can bring an old one again after the app was closed (F16): the identifier of the last tap taken is kept in MMKV `push.tap.v1`, written when it is taken up; the same one again is nothing.
-  - [ ] 6.3 It goes when a member is signed in and the screen in front is in this list: `(tabs)`, `(polls)/index`, `(membership)/index`, `(settings)`, `(contribution)` except `pay`, `(helpdesk)/index`. ⛔ Not one poll (chosen answers), ⛔ not `(membership)/appeal` nor one ticket (written text). ⚠ `useSegments()` gives a group's index as the group alone, `['(polls)']`, and one poll as `['(polls)', '[surveyId]']`: seen in the tests' mocks, check it on the emulator. On any other member page the tap is dropped (AC 11). In `(auth)` and on `index` it waits: so the login comes first, with ⛔ no change to `link-target.ts` or `otp.tsx`.
-  - [ ] 6.4 Home: nothing to do on a tab other than showing the first tab; from a page above, `router.dismissTo('/(tabs)')`. ⛔ Not `push`: a second Home. Another page: `router.push`. A sign-out drops a waiting link.
-  - [ ] 6.5 ⚠ A departure from `architecture.md` §4.7 item 2, to be said in the header of `push-tap.ts`: for another Pariwar's link it wants an offer to change over. The app has one Pariwar for each sign-in and nothing to change over to, so Home opens.
+  - [x] 5.3 **Before the poll:** `PollPrompt` waits while this one is up or not yet decided; when it was shown, the poll's turn of this opening is used (`takePollTurn`). ⭐ While "the phone is asking", its listener takes a `background` for nothing, so the return is no opening (F15). ⛔ `takePollTurn` after the question is not enough: the return clears it. ⚠ Undecided must end: a permission read that fails or takes over 5 s counts as "no pop-up". ⚠ `poll-prompt-render.test.ts` renders `PollPrompt` alone: it must still ask there.
+  - [x] 5.4 `app/(settings)/app-notifications.tsx` and an entry on Home in the shape of the WhatsApp one, in a file of its own, `components/notifications/AppNotificationsEntry.tsx`, DIRECTLY ABOVE `<LanguageSettingsEntry />`. ⛔ Not between that and the WhatsApp entry: two tests hold those together. On ⇒ W6; off ⇒ W7. Android can still ask (the test of 5.1) ⇒ W3, through `askPhone()`; else W8 (`Linking.openSettings()`). On, no run is going on and the note has no `at` ⇒ W9 as well. ⛔ Not W9 while it is still connecting. Could not be read ⇒ neither W6 nor W7, only W8. Read again on focus and on return.
+  - [x] 5.5 W1 to W10 in `common.json`, `hi` and `en`, under `appNotifications.*`.
+- [x] **Task 6: the tap, new `apps/mobile/lib/push-tap.ts`** (AC 9 to 11)
+  - [x] 6.1 `pageForLink(uri, pariwarId)`, PURE, on `parseDeepLink`: `polls` with a UUID ⇒ `/(polls)/<id>`; `membership` ⇒ `/(membership)`; `tickets` with a UUID ⇒ `/(helpdesk)/<id>`; everything else, another Pariwar, `null` ⇒ Home. ⚠ `parseDeepLink` does not decode or check an id: check the UUID here (the open item on it in `deferred-work.md` belongs to this story).
+  - [x] 6.2 `usePushTap()` in the root layout: `getLastNotificationResponse()` once at the start, then the listener. Keep the link in memory, call `clearLastNotificationResponse()` at once. Both can bring the same tap, and Android can bring an old one again after the app was closed (F16): the identifier of the last tap taken is kept in MMKV `push.tap.v1`, written when it is taken up; the same one again is nothing.
+  - [x] 6.3 It goes when a member is signed in and the screen in front is in this list: `(tabs)`, `(polls)/index`, `(membership)/index`, `(settings)`, `(contribution)` except `pay`, `(helpdesk)/index`. ⛔ Not one poll (chosen answers), ⛔ not `(membership)/appeal` nor one ticket (written text). ⚠ `useSegments()` gives a group's index as the group alone, `['(polls)']`, and one poll as `['(polls)', '[surveyId]']`: seen in the tests' mocks, check it on the emulator. On any other member page the tap is dropped (AC 11). In `(auth)` and on `index` it waits: so the login comes first, with ⛔ no change to `link-target.ts` or `otp.tsx`.
+  - [x] 6.4 Home: nothing to do on a tab other than showing the first tab; from a page above, `router.dismissTo('/(tabs)')`. ⛔ Not `push`: a second Home. Another page: `router.push`. A sign-out drops a waiting link.
+  - [x] 6.5 ⚠ A departure from `architecture.md` §4.7 item 2, to be said in the header of `push-tap.ts`: for another Pariwar's link it wants an offer to change over. The app has one Pariwar for each sign-in and nothing to change over to, so Home opens.
 - [ ] **Task 7: emulator pass** (Pixel with Google Play, a NEW dev build with the Firebase file; ⚠ check the Mac's load first). A real message through `createFcmProvider` with the test project. Seen with own eyes: the pop-up in both languages and at font 2.0; both buttons; Android's question; a message with the app closed, behind and in front; the tap to a poll, to membership and to Home; a sign-out, then a message to the first member that does NOT arrive; a second member; notifications switched off, then opening the app; no poll pop-up right after Android's question (F15); a registration that fails without internet and works on return to the running app (F14); after a tap, the app closed by Android (`adb shell am kill`) and reopened from the recent apps: the tap does not come again (F16); the icon. **Write down what Google answers** for (a) an address whose phone has notifications switched off, and (b) a deleted address: F2, F9 and DL5 rest on it. If (b) is accepted, stop and ask: the server must then strike the address too (DL5 B). BigDev looks at the pop-up and at a message in the tray. TalkBack does not block landing (`-568`).
 - [ ] **Task 8: tests, gates, records**
-  - [ ] 8.1 The tests of the next section. ⛔ On the test server, never on the Mac.
-  - [ ] 8.2 `friction-budget.md`: a heading `**Story 5.15 disposition (…):**` and a row or the reason why none. CI reads committed history.
+  - [x] 8.1 The tests of the next section. ⛔ On the test server, never on the Mac.
+  - [x] 8.2 `friction-budget.md`: a heading `**Story 5.15 disposition (…):**` and a row or the reason why none. CI reads committed history.
   - [ ] 8.3 Lint and typecheck of everything, then the root gates (`microcopy:test`, survey-advisory with the changed poll files, i18n parity, `app-config:check`, friction). The full `ci:local` once, after the code review.
-  - [ ] 8.4 `deferred-work.md`: close D8, the `twt://` consumer item and "`parseDeepLink` accepts pairings…" (Task 6.1 checks the id), for Android; **KD-4** (notices still on the phone of a member reported dead) goes to row `5-18`; "Duplicated … `fcm.ts` and `apns.ts`": its trigger is met, one field in one file, left as it is, one dated line; the items below. `epics.md`, sprint row, ledger. `third-party-dependency-inventory.md`: what is set up now.
+  - [x] 8.4 `deferred-work.md`: close D8, the `twt://` consumer item and "`parseDeepLink` accepts pairings…" (Task 6.1 checks the id), for Android; **KD-4** (notices still on the phone of a member reported dead) goes to row `5-18`; "Duplicated … `fcm.ts` and `apns.ts`": its trigger is met, one field in one file, left as it is, one dated line; the items below. `epics.md`, sprint row, ledger. `third-party-dependency-inventory.md`: what is set up now.
 
 ## Tests
 
@@ -277,11 +277,93 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
+
 ### Debug Log References
+
+- All tests ran on the test server, in this story's own folder and database. New tests: `push-registration` (36), `push-registration-render` (16), `push-prompt-render` (31), `app-notifications-render` (14), `push-tap` (40), `push-device-client` (4), `push-without-a-key-live` (3), and legs in the existing files.
+- **Seen to fail without the fix:** 64 deliberate breakages, 55 in the app and 9 on the server. The first round left 8 of the app's alive: 7 got a new or sharper test; the eighth was a second check that did nothing, and was taken out. All are caught now.
+- Whole app suite: 4,578 passed. Contracts 2,193, channels 470, i18n 163, api-client 83, jobs without a database 1,911, API unit tests 1,829 passed. One failure on the way: the hash pin on `provider-composition.ts` in `claim-contact-ladder-whatsapp.test.ts` (not named in this story); taken again with its reason, as earlier stories did.
+- Gates on the committed branch: friction, i18n, microcopy, survey-advisory, DLT variables; before the commit: app-config, openapi determinism. All passed.
+- ⛔ Not run: the full `ci:local` (once, after the code review: Task 8.3), and anything on a phone (Task 7).
 
 ### Completion Notes List
 
+- **Tasks 1 to 6 are built. Task 7 waits:** a real message needs the test project's two files from Google (Task 0.2). A dev build with a PLACEHOLDER Firebase file is made, to look at everything that does not need Google.
+- **One departure from Task 4.3, in the direction of AC 6 and 7:** an address noted for ANOTHER member is deleted before the permission is read. As written, a permission that cannot be read would have kept the first member's address on the second member's phone. The member's own address is still never touched then (AC 5).
+- **A note nobody can read** counts as another member's: deleted first, then the member is registered.
+- **The poll and this pop-up know of each other through `push-prompt-memory.ts`:** the poll waits while this one is undecided or up. A poll still on the screen from an earlier opening keeps this one away until the next.
+- **A tap on the membership notice with that page in front** opens no second one.
+- **The staff push for claim corrections** (`claim-correction-reminders.ts`) uses the same providers: without a key it is now recorded as not accepted, no longer as accepted. No staff device is registered, so nobody gets less.
+- **`expo-constants` is named in `package.json`:** the lockfile then drops the second version of it (56.0.17), which only `expo-router` had used.
+- **The notification icon** is the three circles of the app's placeholder mark; the app has no mark of its own yet (`5.15-D4`).
+
 ### File List
+
+- `apps/jobs/src/boot.ts` (changed)
+- `apps/jobs/src/scheduler/contribution-notify-triggers.ts` (changed)
+- `apps/jobs/src/scheduler/contribution-providers.ts` (changed)
+- `apps/jobs/src/scheduler/moderation-notify.ts` (changed)
+- `apps/jobs/src/scheduler/survey-publish.ts` (changed)
+- `apps/jobs/tests/_survey-notice-world.ts` (changed)
+- `apps/jobs/tests/claim-contact-ladder-whatsapp.test.ts` (changed)
+- `apps/jobs/tests/contribution-providers.test.ts` (changed)
+- `apps/jobs/tests/moderation-notify.test.ts` (changed)
+- `apps/jobs/tests/push-without-a-key-live.test.ts` (new)
+- `apps/jobs/tests/survey-notice-live.test.ts` (changed)
+- `apps/jobs/tests/survey-publish.test.ts` (changed)
+- `apps/mobile/.gitignore` (changed)
+- `apps/mobile/app.config.ts` (changed)
+- `apps/mobile/app/(settings)/app-notifications.tsx` (new)
+- `apps/mobile/app/(tabs)/_layout.tsx` (changed)
+- `apps/mobile/app/(tabs)/index.tsx` (changed)
+- `apps/mobile/app/_layout.tsx` (changed)
+- `apps/mobile/assets/images/notification-icon.png` (new)
+- `apps/mobile/components/notifications/AppNotificationsEntry.tsx` (new)
+- `apps/mobile/components/notifications/PushPrompt.tsx` (new)
+- `apps/mobile/components/notifications/WordsButton.tsx` (new)
+- `apps/mobile/components/polls/PollPrompt.tsx` (changed)
+- `apps/mobile/lib/push-available.ts` (new)
+- `apps/mobile/lib/push-notifications.ts` (deleted)
+- `apps/mobile/lib/push-prompt-memory.ts` (new)
+- `apps/mobile/lib/push-registration.ts` (new)
+- `apps/mobile/lib/push-tap.ts` (new)
+- `apps/mobile/package.json` (changed)
+- `apps/mobile/scripts/check-app-config.mjs` (changed)
+- `apps/mobile/tests/fixtures/app-config-prototype.json` (changed)
+- `apps/mobile/tests/unit/_phone.ts` (new)
+- `apps/mobile/tests/unit/app-config.test.ts` (changed)
+- `apps/mobile/tests/unit/app-notifications-render.test.ts` (new)
+- `apps/mobile/tests/unit/offer-section-render.test.ts` (changed)
+- `apps/mobile/tests/unit/push-prompt-render.test.ts` (new)
+- `apps/mobile/tests/unit/push-registration-render.test.ts` (new)
+- `apps/mobile/tests/unit/push-registration.test.ts` (new)
+- `apps/mobile/tests/unit/push-tap.test.ts` (new)
+- `apps/mobile/tests/unit/root-guard-worker.test.ts` (changed)
+- `apps/mobile/tests/unit/top-bar-titles-render.test.ts` (changed)
+- `docs/adr/ADR-0027-push-provider-selection.md` (changed)
+- `docs/knowledge-transfer/third-party-dependency-inventory.md` (changed)
+- `docs/native-stack-validation/task-10-execution-runbook.md` (changed)
+- `friction-budget.md` (changed)
+- `infra/dokploy/compose.yaml` (changed)
+- `packages/api-client/src/index.ts` (changed)
+- `packages/api-client/tests/push-device-client.test.ts` (new)
+- `packages/channels/src/composition/provider-composition.ts` (changed)
+- `packages/channels/src/index.ts` (changed)
+- `packages/channels/src/providers/fcm.ts` (changed)
+- `packages/channels/src/providers/index.ts` (changed)
+- `packages/channels/tests/contribution-provider-resolver.test.ts` (changed)
+- `packages/channels/tests/provider-composition.test.ts` (changed)
+- `packages/channels/tests/providers.test.ts` (changed)
+- `packages/contracts/src/alerts/alert.ts` (changed)
+- `packages/contracts/src/alerts/contribution-loop-templates.ts` (changed)
+- `packages/contracts/src/deep-links/README.md` (changed)
+- `packages/contracts/src/deep-links/deep-link.ts` (changed)
+- `packages/contracts/tests/deep-links.test.ts` (changed)
+- `packages/i18n/locales/en/common.json` (changed)
+- `packages/i18n/locales/hi/common.json` (changed)
+- `pnpm-lock.yaml` (changed)
+- `_bmad-output/`: this file, `sprint-status.yaml`, `deferred-work.md`, `epics.md` (changed)
 
 ## Change Log
 
@@ -290,3 +372,4 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
 | 2026-12-31 | 1.0 | Created by `bmad-create-story 5.15`. DL1 to DL9 and W1 to W10 proposed, not answered |
 | 2026-12-31 | 1.1 | Answered, all as proposed (`-749`). Rows 5-17 and 5-18 and roster Row 84 added |
 | 2026-12-31 | 1.2 | Validated by reading: 9 must-fix and 7 smaller points, all applied (BigDev, "all"). F14 to F17 are new. No answer and no member word changed |
+| 2026-12-31 | 1.3 | Tasks 1 to 6 built and tested; Task 7 waits for the two files from Google |

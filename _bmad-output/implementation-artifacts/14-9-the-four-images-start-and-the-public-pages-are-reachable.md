@@ -379,3 +379,31 @@ Changed:
 - 2026-12-31: rebased onto `main` `6c196196e` (records only) and built; Tasks 1 to 7 done; one fresh read, 7 findings, all applied; the fixes read again, 2 findings, applied. The full gate run once. Status review.
 - 2026-12-31: BigDev's answer on 14.9-D1: `2026-12-31-757`, row `14-11` minted. No code.
 - 2026-12-31: code review (3 readers): 1 decision (`2026-12-31-759`, row `14-12`), 11 patches applied and read by 3 more readers, 2 deferred (row `14-13`), 12 dismissed.
+- 2026-12-31: rebased onto `main` `2cdcda6a5` (6.45 and 7.18) for the pull request; the old and new commit ids are below. Ledger letters `aq`, `ar`, `bl` relabelled `bp`, `bq`, `br` (commit messages keep the old ones).
+
+### Commit ids before and after the rebase
+
+Ids cited above and in the decision log are the old ones.
+
+| Before | After |
+|---|---|
+| `2a97e1175` | `0072fb1be` |
+| `d38c6897d` | `ae5824de9` |
+| `17bff5281` | `b72d7ccfb` |
+| `15519b2d6` | `4231d37f1` |
+| `db74dc2f4` | `20d209de5` |
+| `4193fc4a1` | `29b7c932b` |
+| `999cc2bf1` | `ca39aa968` |
+| `1002c8d59` | `4641e2310` |
+| `aa7340c4d` | `44b25acec` |
+| `0de379293` | `c42b27563` |
+| `3ba07db20` | `10a4bafe0` |
+| `c50105623` | `e97bbf9b3` |
+| `c3a254d41` | `c98fd31bf` |
+| `ac08b4ce5` | `2152e2840` |
+| `6a35f3aef` | `2b6f21323` |
+| `0f68ff6ad` | `2c99ad89f` |
+| `ae2dccada` | `50e4b861d` |
+| `792de32e9` | `a46891e62` |
+| `da5211586` | `be448c905` |
+

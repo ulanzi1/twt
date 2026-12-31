@@ -18363,6 +18363,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-18-a-late-statement-for-each-family-account (2026-12-31)
 
 - **One bank spelled two ways counts as two banks** [`packages/domain/src/reconciliation/family-banks-read.ts` `isSameBank` / `differentBanks`]. A claim with "SBI" and "State Bank of India" is read as two banks, so staff see two bank names and no account numbers, and cannot check which account a file is from. Pre-existing: Story 7.19's matching (case and spacing only). Low. Owner: none yet.
+
 ## Deferred from: dev-story of 14-9-the-four-images-start-and-the-public-pages-are-reachable.md (2026-12-31)
 
 - **14.9-D1 — ⛔⛔ without the DigiLocker settings, production uses the TEST stand-in for DigiLocker** (`apps/api/src/deps.ts` `buildKycProviderRegistry`; `apps/api/src/modules/kyc/providers/fixture.ts`). Like the stand-in keys of F8, and as silent: the check answers for everybody "identity checked" (`aadhaar_kyc`), with the name "Fixture Member" and one date of birth. Read, ⛔ tried. Sign-up is off in a deployment until `DEFAULT_SIGNUP_PARIWAR_ID` is set, so nobody can meet it yet; the README says not to set that first. Older than 14.9 (Story 3.3a). Proposed: in production without the settings, DigiLocker is refused and the member's own details (the manual way) stay. ⭐ Trigger: before sign-up is opened in any deployment. **Owner: row `14-11`** (`2026-12-31-757`: BigDev accepted the proposal); still open.

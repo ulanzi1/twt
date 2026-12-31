@@ -3677,3 +3677,7 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **Optional:** from the first day a family may send both accounts' statements, one after the other.
 4. **Words:** on a closed drive *"nothing more you need to do"* gives way to *"We will check it now. If we need anything more, you will see it here."*
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story 14.9 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-31-753`; 2026-12-31, branch `story/14-9-the-four-images-start-and-the-public-pages-are-reachable`):** ⛔ step, word or choice is added for a member or a visitor. The files under `apps/public/` are the image's build file and one test: how the public site is built and started, so that its pages can be reached at all.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
+

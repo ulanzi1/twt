@@ -36,17 +36,23 @@
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **One calm line and a button, always the same** (our suggestion). | The family finds the page from the first day until its drive is marked "Verified". | It says *"There is no hurry"* also while we wait for a statement. A family that does not open the page learns that only from our phone call. |
+| **A** | **One calm line and a button, always the same** (our suggestion). | The family finds the page from the first day until its drive is marked "Verified". | It does not say when we are waiting for a statement. A family that does not open the page learns that only from our phone call. |
 | **B** | **The same, and one more line while we need a statement.** | The family sees on the first screen that we need something. | A request meets a family in mourning each time it opens the app, for as long as we wait. |
 | **C** | **Other words, yours.** | | |
 
-**The words of A.** Both sentences already stand on the page itself; only the place is new.
+**The words of A.** They already stand on the page itself. One sentence is taken out, in both places: *"There is no hurry."* (*"कोई जल्दी नहीं है।"*)
 
-> When you feel ready, share your bank statement and we will read it for you. There is no hurry.
+> When you feel ready, share your bank statement and we will read it for you.
 > **[ Share your bank statement ]**
 
-> जब आप तैयार महसूस करें, अपना बैंक स्टेटमेंट साझा कीजिए और हम उसे आपके लिए पढ़ लेंगे। कोई जल्दी नहीं है।
+> जब आप तैयार महसूस करें, अपना बैंक स्टेटमेंट साझा कीजिए और हम उसे आपके लिए पढ़ लेंगे।
 > **[ अपना बैंक स्टेटमेंट साझा कीजिए ]**
+
+**The first line of the page itself** is shortened for the same reason. Today: *"Take your time here. Look whenever you feel ready — there is no hurry, and nothing here is due."* Then:
+
+> Take your time here. Look whenever you feel ready.
+
+> यहाँ अपना समय लीजिए। जब आपका मन हो तब देखिए।
 
 **The line that B adds:**
 
@@ -54,7 +60,7 @@
 
 > हमें आपसे एक स्टेटमेंट चाहिए। कौन-सा, यह देखने के लिए कृपया यह पन्ना खोलिए।
 
-**Our reading: A**, because the page itself says which statement we need, and a person phones.
+**Our reading: A**, because the page itself says which statement we need, and a person phones. *"There is no hurry"* goes because it can lead a family to put the statement off, while a drive cannot be marked "Verified" without it.
 
 ## Q2 — when something does not work
 
@@ -96,6 +102,7 @@
 # How much to trust this note
 
 - **Earlier versions of this question:** none. Your ruling `2026-12-31-746` covers that the family can send from the first day, not the words that lead it there.
+- **Changed since we last wrote to you:** in the note of 2026-12-31 on the family's other statement we told you that the page's line *"nothing here is due"* would stay above a request. We now suggest taking it out.
 - **Corrected in this note:** the first version, never sent, asked for ten texts, most of them about a code. BigDev then decided that no code is needed.
 - **Still uncertain:** the words were not shown to a family. The app has not been run with them.
 
@@ -103,7 +110,7 @@
 
 # In plain English
 
-A family can send us its bank statement in the app, but there is no door to that page. We suggest one calm button on the first screen, in words that are already on the page. When something goes wrong, the family should read what to do, and never be told to wait when waiting does not help.
+A family can send us its bank statement in the app, but there is no door to that page. We suggest one calm button on the first screen, in words that are already on the page, without telling the family that there is no hurry. When something goes wrong, the family should read what to do, and never be told to wait when waiting does not help.
 
 ---
 ---

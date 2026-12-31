@@ -803,4 +803,3 @@ describe('the photos a field worker took (Story 13.9a; AC4, AC5, AC9, AC16)', ()
     expect(signal()).toBe('false/true/true')
   })
 })
-

@@ -135,4 +135,3 @@ describe('Story 13.9a — a photo fetched to be looked at, and the end of a work
     }
   })
 })
-

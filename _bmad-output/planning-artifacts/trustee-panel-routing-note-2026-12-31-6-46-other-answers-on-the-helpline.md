@@ -1,5 +1,7 @@
 # Trustee Panel — three answers the helpline has no words for yet (three questions)
 
+> **Status: RULED — relayed by BigDev 2026-12-31, Decision `2026-12-31-767` (Trustee-ratified, DR + KB): Q1 A, Q2 A, Q3 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT to the Panel by BigDev, recorded 2026-12-31** (*"note sent"*), ⛔ ruled. Not recorded: the channel, the time, and whether the text sent equals this file as committed at `06056b903`. The questions, options and suggestions are frozen from here. Written for Story 6.46. It follows your answers of 30 December (`2026-12-30-728`).
 > **None of the three blocks the build.** Q1 and Q2 are built on our suggestion until you decide; Q3 is ⛔ built.
 > **Nothing is live.** The system is not in production.
@@ -10,9 +12,14 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-31, Decision `2026-12-31-767` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block and into `.decision-log.md` as a new decision id. Everything below is then kept unedited as the question as it was put.
+> Verbatim: *"by DR and KB / Q1 A, Q2 A, Q3 A"*
+>
+> **Q1 A:** no code; they hear the short line. **Q2 A:** the lines of the app. **Q3 A:** the two new lines.
+> **Not covered:** what is said after a collection has closed; a member found alive.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

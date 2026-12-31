@@ -240,6 +240,32 @@ Reviewed `976855e96..ab45c4514` (18 files, +788/-85) with three fresh layers (Bl
 - **"Both directions (AI-11b-6): no detection or matching pattern is changed"** was not so when written, and is less so now. The reader of statements is a matching pattern. Both directions are tested: what must be found, and what must not be.
 - **Task 5.2** stays open until the pull request's CI run has a number to write there. The review itself and the reading of every patch are done.
 
+### Rebased onto main for the pull request (2027-01-01; BigDev: *"once 5.15 lands and pull main , rebase, run ci/test if required, open pr, land when github ci is green, push records, pull main"*)
+
+Onto origin/main `e6033a968` (132 commits: 7.25, 13.9a, 6.46 and 5.15 landed). 12 commits. The old tip is kept as `backup/14-13-pre-rebase-2027-01-01`.
+
+| Old | New | Commit |
+| --- | --- | --- |
+| `336c376f3` | `abf0f4021` | records: story created |
+| `aec764104` | `4e48cb9d0` | decision `-764` |
+| `4a5512359` | `d1686909f` | records: DL1 to DL4 answered |
+| `eb0d9004c` | `46b0f5fa9` | decision `-764`, dated line |
+| `8ac1d11fd` | `57fc4f1b1` | records: validated |
+| `386ab2ebd` | `6cc5c99d5` | fix: the build |
+| `ab45c4514` | `6cc67f701` | records: built |
+| `158fe502e` | `4e4322db4` | decision `-764`, second dated line |
+| `44cf1110c` | `e5283f42d` | decision `-764`, third dated line |
+| `0598d26f3` | `9f58acdd3` | decision `-764`, fourth dated line |
+| `db1874714` | `850c74079` | fix: code review |
+| `78bf07d09` | `d7bc32646` | records: code review done |
+
+- **Conflicts:** only in the newest-first ledgers (`sprint-status.yaml`, `.decision-log.md`, `deferred-work.md`). Each was a prepend: this branch's lines first, then main's.
+- ⛔ **Caught before any push:** the first replay put the four dated lines of `-764` inside the entry `-732` (Story 13.9a), with no conflict. Their context, a "Policy meaning" line and `---`, stands at the end of both entries. The replay was done again, and `.decision-log.md` was built at each commit as: that original commit's own `-764` entry, then main's entries.
+- **Compared afterwards, commit by commit, old against new:** the same message, the same files, the same changed lines in every file; the `-764` entry byte for byte at each of its five commits; the decision log is main's text plus that one block of 31 lines; `sprint-status.yaml` parses, 413 rows.
+- **Labels:** this story's first ledger line was `2026-12-31cj`; main took `cj` first (7.25), so it is now `dp`. No number of a decision collides: `-764` is not on main.
+- **Main's new migration `0276_registration-draft-photos`** is the first one that gets the stop. It has no row statement and runs under the deployment's login (the image check).
+- **Run on twt-test on the rebased code (⛔ nothing on the Mac):** the three migration test files, 168 pass; `turbo run lint typecheck db:check`, 43 of 43; `schema:check`, `deploy-settings:test`, `ci-wiring:test`, `microcopy:check`, `friction:check`; the domain suite, 750 files, 12,096 passed, 1 skipped; `check.sh` for api, jobs, public and admin, all code 0. The gate is the pull request's CI run.
+
 ## Dev Notes
 
 ### The repair that was tried (F3), as a start

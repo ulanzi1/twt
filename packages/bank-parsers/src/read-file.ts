@@ -88,11 +88,11 @@ export async function withinTime<T>(work: Work<T>): Promise<T | { readonly ok: f
   }
 }
 
-/** An open file as rows. `no_text`: a PDF that shows no statement. `keepNear`: for the check of a list ({@link pdfRows}). */
+/** An open file as rows. `no_text`: a PDF that shows no statement. `keepNear`: for the check of a list ({@link pdfRows}). `head`: beside the rows. */
 export function* rowsOfFile(
   { opened, kind }: Pick<Extract<StatementOpening, { outcome: 'opened' }>, 'opened' | 'kind'>,
   { keepNear = false }: { readonly keepNear?: boolean } = {},
-): Work<{ readonly ok: true; readonly rows: readonly TableRow[]; readonly loose: boolean } | { readonly ok: false; readonly reason: NotProvedReason | 'no_text' }> {
+): Work<{ readonly ok: true; readonly rows: readonly TableRow[]; readonly loose: boolean; readonly head?: readonly TableRow[] } | { readonly ok: false; readonly reason: NotProvedReason | 'no_text' }> {
   if ('pages' in opened) {
     if (!(yield* hasReadableText(opened.pages))) return { ok: false, reason: 'no_text' };
     const rows = yield* pdfRows(opened.pages, { keepNear });
@@ -144,10 +144,10 @@ async function readOpened(file: StatementOpening, context: ReadingContext): Prom
   const reading = await withinTime(
     (function* (): Work<TableReading | { readonly ok: false; readonly reason: 'no_text' }> {
       const table = yield* rowsOfFile(file);
-      return table.ok ? yield* readTable(table.rows, context, { loose: table.loose }) : { ok: false, reason: table.reason as NotProvedReason };
+      return table.ok ? yield* readTable(table.rows, context, table) : { ok: false, reason: table.reason as NotProvedReason };
     })(),
   );
-  if (reading.ok) return { outcome: 'read', entries: reading.entries, rejected: reading.rejected, password };
+  if (reading.ok) return { outcome: 'read', entries: reading.entries, rejected: reading.rejected, days: reading.days, password };
   if (reading.reason === 'no_text') return { outcome: 'refused', reason: 'no_text' };
   return { outcome: 'not_proved', reason: reading.reason, password, ...('fault' in reading && reading.fault !== undefined ? { fault: reading.fault } : {}) };
 }

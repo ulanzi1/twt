@@ -130,6 +130,13 @@ export function* rowsWithoutHeadings(file: readonly PdfPage[], { keepNear = fals
     yield;
     if (p >= first && lines.some((l) => !known.has(l) && isOther(l) && l.y < (headings[p]?.y ?? Number.POSITIVE_INFINITY))) return no('ambiguous');
   }
+  // What stands above the payments: the rows below start at the headings, and the file's days may be printed there (Story 7.18). ⛔ Never put into the
+  // rows: a line's id is made from its row's number.
+  const head: TableRow[] = [];
+  for (const [p, lines] of pages.slice(0, first + 1).entries()) {
+    yield;
+    for (const l of lines) if (p < first || l.y > headings[first].y) head.push({ cells: [textOf(l.words)] });
+  }
   const twoDates = payments[0]!.dates.length === 2;
   if (payments.some((p) => (p.dates.length === 2) !== twoDates)) return no('ambiguous');
 
@@ -182,7 +189,7 @@ export function* rowsWithoutHeadings(file: readonly PdfPage[], { keepNear = fals
       }
     }
     for (const row of yield* withNear(placedRows, 1)) rows.push(row);
-    return { ok: true, rows };
+    return { ok: true, rows, head };
   }
   const texts: TextLine[][] = [];
   for (const lines of below) {
@@ -228,5 +235,5 @@ export function* rowsWithoutHeadings(file: readonly PdfPage[], { keepNear = fals
       }
     }
   }
-  return { ok: true, rows };
+  return { ok: true, rows, head };
 }

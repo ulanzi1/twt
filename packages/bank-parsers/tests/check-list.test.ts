@@ -29,7 +29,9 @@ const check = (bytes: Uint8Array, lines: readonly ListedDeposit[], more: { enter
     ...(more.passwords ? { passwords: async () => more.passwords! } : {}),
   });
 const isUnread = async (bytes: Uint8Array): Promise<void> => expect(await readStatementFile({ bytes, context: CONTEXT })).toMatchObject({ outcome: 'not_proved' });
-const FINE = { outcome: 'agrees', doubts: [], days: { from: day(2), to: day(29) }, password: null };
+const FINE = { outcome: 'agrees', doubts: [], days: { from: day(2), to: day(29), printed: false }, password: null };
+/** Two of the files print "Statement From : 01/12/2026 To : 31/12/2026" above their payments (Story 7.18). */
+const FINE_PRINTED = { ...FINE, days: { from: day(1), to: day(31), printed: true } };
 /** Numbers off their lines, and no reference column: the shape of the Axis, Canara and ICICI PDFs. */
 const ABOVE: PdfShape = { ...WRAPS_ABOVE, refColumn: false, perPage: 9 };
 const BELOW: PdfShape = { ...WRAPS_BELOW, refColumn: false, perPage: 9 };
@@ -46,8 +48,9 @@ describe('the right list agrees with a file whose numbers stand off their lines'
   ])('%s', async (_name, file) => {
     const bytes = file();
     await isUnread(bytes);
-    expect(await check(bytes, listOf(MANY), { entered: listOf(MANY).map((l) => l.number!) })).toEqual(FINE);
-    expect(await check(bytes, [...listOf(MANY)].reverse())).toEqual(FINE); // in any order
+    const fine = _name === 'the headings once, under a page head' || _name === 'headings as shapes, and gaps that show no block' ? FINE_PRINTED : FINE;
+    expect(await check(bytes, listOf(MANY), { entered: listOf(MANY).map((l) => l.number!) })).toEqual(fine);
+    expect(await check(bytes, [...listOf(MANY)].reverse())).toEqual(fine); // in any order
   });
 
   it('a text that runs over the page break, under the next page’s head', async () => {

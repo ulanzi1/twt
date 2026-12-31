@@ -8,7 +8,8 @@ export { NOT_PROVED_REASONS, READER_VERSION, type NotProvedReason, type ReadingC
 export { StatementReaderBusyError } from './open-file.js';
 export { STATEMENT_FILE_KINDS, decodeStatementText, statementFileEnding, statementFileKind, type StatementFileKind } from './kind.js';
 // For a file that proved nothing by itself (Story 7.17): does a list that a person added agree with it, and which password opens it.
-export { LIST_DOUBTS, checkListAgainstFile, type CheckListInput, type FileDays, type ListCheck, type ListDoubt, type ListedDeposit } from './check-list.js';
+export { LIST_DOUBTS, checkListAgainstFile, type CheckListInput, type ListCheck, type ListDoubt, type ListedDeposit } from './check-list.js';
+export type { FileDays } from './days.js';
 export { savedPaymentNumber } from './payment-number.js';
 export { statementPasswordFor } from './opening-password.js';
 export type { BankParseResult, RejectedRow } from './words.js';

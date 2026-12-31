@@ -8,7 +8,7 @@
 // a text that repeats the number of its line's own reference column shows it. Without that, a file with a number off its line is not read.
 
 import { rowsWithoutHeadings } from './pdf-without-headings.js';
-import { cellText, parseDate, parseMoney, type SideText, type TableRow } from './cells.js';
+import { DATE_IN_TEXT, cellText, parseDate, parseMoney, type SideText, type TableRow } from './cells.js';
 import { columnsOfRow, type Columns } from './columns.js';
 import { findPaymentNumber, holdsPaymentNumber, inReferences, numbersIn, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 import type { Work } from './turns.js';
@@ -25,8 +25,6 @@ export interface PdfPage {
   readonly words: readonly PlacedWord[];
 }
 
-/** ⭐ Every way `parseDate` writes a date: a named month may stand after `/`, `.`, `-`, a space or nothing (`01/Dec/2026`, `01Dec2026`). */
-const DATE_IN_TEXT = /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[\s/.-]*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}[\s/.,-]*\d{2,4}|\d{4}-\d{2}-\d{2})\b/i;
 const AMOUNT_IN_TEXT = /\d\.\d{2}(?!\d)/;
 /** An amount as a whole word, decimals or not: `500`, `1,500`, `2,000.50Cr`. ⛔ A long run of digits without commas is an account number. */
 const AMOUNT_WORD = /^(?:\d{1,3}(?:,\d{2,3})*|\d{1,5})(?:\.\d{1,2})?(?:cr|dr)?$/i;
@@ -200,7 +198,8 @@ const BLOCK_STEP = 3;
 const SAME_LINE = 0.75;
 /** … when no other dated line is this near. ⛔ Never "the nearer of two". */
 const OTHER_LINE = 1.5;
-export type PdfRows = { readonly ok: true; readonly rows: readonly TableRow[] } | { readonly ok: false; readonly reason: 'no_headings' | 'ambiguous' | 'balance' | 'dates' };
+/** `head`: what a PDF without headings prints above its payments, where the rows leave it out (Story 7.18). With headings it stands in the rows. */
+export type PdfRows = { readonly ok: true; readonly rows: readonly TableRow[]; readonly head?: readonly TableRow[] } | { readonly ok: false; readonly reason: 'no_headings' | 'ambiguous' | 'balance' | 'dates' };
 
 /** The same words at the same height; a page number may differ. */
 export const furnitureKey = (l: TextLine): string => `${Math.round(l.y)}|${textOf(l.words).replace(/\b\d{1,3}\b/g, '#')}`;

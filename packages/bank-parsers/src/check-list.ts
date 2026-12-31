@@ -15,7 +15,8 @@ import { schema } from '@twt/domain';
 
 import { cellText, type Side, type SideText } from './cells.js';
 import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAroundInTurns, numbersIn, numbersPrinted, savedPaymentNumber, saysChannel, saysNeft, withoutLineBreaks } from './payment-number.js';
-import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
+import type { FileDays } from './days.js';
+import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ProvedTable, type ReadingContext } from './prove.js';
 import { StatementReaderBusyError } from './open-file.js';
 import { rowsOfFile, withStatement, withinTime, type StatementOpening } from './read-file.js';
 import type { Columns } from './columns.js';
@@ -39,12 +40,6 @@ export interface ListDoubt {
   readonly date: string;
 }
 
-/** The first and last day of the file's own lines. */
-export interface FileDays {
-  readonly from: string;
-  readonly to: string;
-}
-
 export type ListCheck =
   /**
    * The file proves nothing: a person must compare. `locked`: none of the passwords opens it. `fault`: the class of an error of OURS, to be logged.
@@ -59,6 +54,7 @@ export type ListCheck =
       readonly added: readonly number[];
       readonly password: string | null;
     }
+  /** `days`: by the file's own printed period or lines, as at the upload (Story 7.18). `null`: it shows none, and a person must say. */
   | { readonly outcome: 'agrees'; readonly doubts: readonly ListDoubt[]; readonly days: FileDays | null; readonly password: string | null };
 
 export interface CheckListInput {
@@ -105,8 +101,8 @@ async function checkOpened(file: StatementOpening, { context, lines, entered }: 
     (function* () {
       const table = yield* rowsOfFile(file, { keepNear: true });
       if (!table.ok) return table;
-      const proved = yield* proveTable(table.rows, context, { loose: table.loose });
-      return proved.ok ? { ok: true as const, ...(yield* compare(proved.lines, proved.columns, context, lines, entered)) } : proved;
+      const proved = yield* proveTable(table.rows, context, table);
+      return proved.ok ? { ok: true as const, ...(yield* compare(proved, context, lines, entered)) } : proved;
     })(),
   );
   if (checked.ok) return { ...checked.answer, password };
@@ -223,7 +219,7 @@ function grouped<T extends { readonly date: string; readonly paise: number }>(it
   return groups;
 }
 
-function* compare(proved: readonly Line[], columns: Columns, context: ReadingContext, lines: readonly ListedDeposit[], entered: readonly string[]): Work<{ readonly answer: Answer }> {
+function* compare({ lines: proved, columns, days }: Extract<ProvedTable, { ok: true }>, context: ReadingContext, lines: readonly ListedDeposit[], entered: readonly string[]): Work<{ readonly answer: Answer }> {
   const deposits: Deposit[] = [];
   for (const [i, line] of proved.entries()) {
     if (i % 64 === 0) yield;
@@ -309,10 +305,8 @@ function* compare(proved: readonly Line[], columns: Columns, context: ReadingCon
   }
 
   yield;
-  const days = proved.map((l) => l.date.iso).sort();
-  yield;
   doubts.sort((a, b) => (a.line ?? lines.length) - (b.line ?? lines.length) || LIST_DOUBTS.indexOf(a.code) - LIST_DOUBTS.indexOf(b.code));
-  return { answer: { outcome: 'agrees', doubts, days: days.length === 0 ? null : { from: days[0]!, to: days[days.length - 1]! } } };
+  return { answer: { outcome: 'agrees', doubts, days } };
 }
 
 /**

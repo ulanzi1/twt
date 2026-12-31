@@ -2,6 +2,8 @@
 
 import type { bankStatement } from '@twt/domain';
 
+import type { FileDays } from './days.js';
+
 type BankStatementEntry = bankStatement.BankStatementEntry;
 type BankEntryType = bankStatement.BankEntryType;
 
@@ -105,4 +107,6 @@ export interface RejectedRow {
 export interface BankParseResult {
   readonly entries: BankStatementEntry[];
   readonly rejected: RejectedRow[];
+  /** The days the file covers (Story 7.18); `null` when it prints none and has no line. ⛔ Never compared or written by a LATER reading: the upload's count. */
+  readonly days: FileDays | null;
 }

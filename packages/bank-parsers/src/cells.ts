@@ -93,6 +93,9 @@ export interface ParsedDate {
   readonly monthFirst: string | null;
 }
 
+/** A date inside a text. ⭐ Every way `parseDate` writes a date: a named month may stand after `/`, `.`, `-`, a space or nothing (`01/Dec/2026`, `01Dec2026`). */
+export const DATE_IN_TEXT = /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[\s/.-]*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}[\s/.,-]*\d{2,4}|\d{4}-\d{2}-\d{2})\b/i;
+
 /** Longer than this it is a sentence, not a date. */
 const DATE_CHARS = 48;
 

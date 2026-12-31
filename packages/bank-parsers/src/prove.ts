@@ -10,6 +10,7 @@ import { bankStatement } from '@twt/domain';
 
 import { cellText, daysBetween, parseBalance, parseDate, parseMoney, type Cell, type Money, type ParsedDate, type TableRow } from './cells.js';
 import { columnsOfRowInTurns, findHeadingInTurns, type Columns } from './columns.js';
+import { MAX_SPAN_DAYS, coveredDays, type FileDays } from './days.js';
 import { deriveEntryType, extractSenderName, extractVpa, type BankParseResult, type RejectedRow } from './words.js';
 import { findPaymentNumber, holdsPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 import type { Work } from './turns.js';
@@ -36,8 +37,6 @@ export interface ReadingContext {
 
 export type TableReading = ({ readonly ok: true } & BankParseResult) | { readonly ok: false; readonly reason: NotProvedReason };
 
-/** The longest stretch of days one statement may cover. */
-const MAX_SPAN_DAYS = 366;
 const OPENING = /\b(?:opening|starting|beginning)\s+bal(?:ance)?\b|\bb\/f\b|brought\s+forward/i;
 const CLOSING = /\b(?:closing|ending)\s+bal(?:ance)?\b|\bc\/f\b|carried\s+forward/i;
 
@@ -240,9 +239,11 @@ function typeOf(line: Line, narration: string, number: PaymentNumber): BankEntry
 interface ProveOptions {
   /** A PDF, where the words of a footer can fall under any column. There an amount without a date counts only when it is printed with decimals. */
   readonly loose?: boolean;
+  /** What stands above the headings and is not among the rows (Story 7.18). ⛔ Asked for the file's days, and for nothing else. */
+  readonly head?: readonly TableRow[];
 }
 export type ProvedTable =
-  | { readonly ok: true; readonly lines: readonly Line[]; readonly columns: Columns; readonly rejected: RejectedRow[] }
+  | { readonly ok: true; readonly lines: readonly Line[]; readonly columns: Columns; readonly rejected: RejectedRow[]; readonly days: FileDays | null }
   | { readonly ok: false; readonly reason: NotProvedReason };
 
 const rawOf = (row: TableRow): string[] => row.cells.map(cellText);
@@ -256,7 +257,7 @@ export const isInWindow = (iso: string, { startInclusive, endInclusive }: Readin
  * Every rule of AC5 but the one about payment numbers: what the ARITHMETIC proves about a table that has a heading row. {@link readTable} asks the
  * numbers too; the check of a list (Story 7.17) has a person's list say which number is whose.
  */
-export function* proveTable(rows: readonly TableRow[], context: ReadingContext, { loose = false }: ProveOptions = {}): Work<ProvedTable> {
+export function* proveTable(rows: readonly TableRow[], context: ReadingContext, { loose = false, head = [] }: ProveOptions = {}): Work<ProvedTable> {
   const no = (reason: NotProvedReason): ProvedTable => ({ ok: false, reason });
   const heading = yield* findHeadingInTurns(rows);
   if (heading === null) return no('no_headings');
@@ -344,14 +345,15 @@ export function* proveTable(rows: readonly TableRow[], context: ReadingContext, 
   if (lines.length > 0 && !balancesFollow(lines, opening, closing)) return no('balance');
   yield;
   if (lines.length > 0 && !datesHold(lines, context.addedOn)) return no('dates');
-  return { ok: true, lines, columns, rejected };
+  const days = yield* coveredDays([...head, ...rows.slice(0, headingIndex)], lines, context.addedOn);
+  return { ok: true, lines, columns, rejected, days };
 }
 
 /** Read a table, and accept it only when every rule of AC5 holds, the payment numbers' too. A table with no payment line reads as no entries. */
 export function* readTable(rows: readonly TableRow[], context: ReadingContext, options: ProveOptions = {}): Work<TableReading> {
   const proved = yield* proveTable(rows, context, options);
   if (!proved.ok) return proved;
-  const { lines, columns, rejected } = proved;
+  const { lines, columns, rejected, days } = proved;
   const no = (reason: NotProvedReason): TableReading => ({ ok: false, reason });
 
   const entries: BankStatementEntry[] = [];
@@ -386,5 +388,5 @@ export function* readTable(rows: readonly TableRow[], context: ReadingContext, o
       parser_version: READER_VERSION,
     });
   }
-  return { ok: true, entries, rejected };
+  return { ok: true, entries, rejected, days };
 }

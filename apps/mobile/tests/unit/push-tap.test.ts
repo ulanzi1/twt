@@ -137,7 +137,29 @@ describe('a tap (AC 9 to 11)', () => {
     mock.phone.lastTap = tap('n1', POLL)
     await start(['(tabs)'], A)
     expect(mock.went).toHaveLength(1)
-    expect([...mock.phone.store]).toEqual([[PUSH_TAP_KEY, 'n1']]) // the identifier alone, ⛔ the link
+    expect([...mock.phone.store]).toEqual([[PUSH_TAP_KEY, '["n1"]']]) // the identifier alone, ⛔ the link
+  })
+
+  it('⭐⭐ F16 — the tap that STARTED the app comes back, though others were tapped since (seen on the emulator): nothing', async () => {
+    mock.phone.lastTap = tap('n1', POLL)
+    await start(['(tabs)'], A)
+    await tapped(tap('n2', `twt://p/${P}/membership`))
+    expect(mock.went).toHaveLength(2)
+    cleanup()
+    restartPushTap()
+    mock.phone.lastTap = tap('n1', POLL)
+    await start(['(tabs)'], A)
+    expect(mock.went).toHaveLength(2)
+    await tapped(tap('n3', POLL)) // the control
+    expect(mock.went).toHaveLength(3)
+  })
+
+  it('the list on the phone does not grow for ever, and a broken one is replaced', async () => {
+    mock.phone.store.set(PUSH_TAP_KEY, '{broken')
+    await start(['(tabs)'], A)
+    for (let i = 0; i < 60; i += 1) await tapped(tap(`n${i}`, POLL))
+    const kept = JSON.parse(mock.phone.store.get(PUSH_TAP_KEY)!) as string[]
+    expect([kept.length, kept.at(-1)]).toEqual([50, 'n59'])
   })
 
   it('a phone that cannot store it: still once while the app runs', async () => {

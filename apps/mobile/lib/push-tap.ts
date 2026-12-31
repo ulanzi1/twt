@@ -59,18 +59,28 @@ export function mayLeave(segments: readonly string[]): 'yes' | 'no' | 'wait' {
   }
 }
 
-let lastTaken: string | null = null
-/** Is this tap new? Then it is remembered at once. ⚠ Android can hand an old one over again when it had closed the app in the background. */
-function take(identifier: string): boolean {
-  if (identifier === lastTaken) return false
+/** How many taps the phone remembers. */
+const TAPS_KEPT = 50
+const takenInThisRun = new Set<string>()
+/** The taps taken up before, by identifier alone. Anything that is not such a list is empty. */
+function taken(): string[] {
   try {
-    if (mmkvStorage.getItem(PUSH_TAP_KEY) === identifier) return false
+    const value: unknown = JSON.parse(mmkvStorage.getItem(PUSH_TAP_KEY) ?? '[]')
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
   } catch {
-    // Unreadable: as new.
+    return []
   }
-  lastTaken = identifier
+}
+/**
+ * Is this tap new? Then it is remembered at once. ⚠ Android hands an old one over again when it had closed the app in the background, and ⛔ not always the
+ * last: the app's window keeps the tap that STARTED it, whatever was tapped since (seen on the emulator, Android 15). So several are kept.
+ */
+function take(identifier: string): boolean {
+  const before = taken()
+  if (takenInThisRun.has(identifier) || before.includes(identifier)) return false
+  takenInThisRun.add(identifier)
   try {
-    mmkvStorage.setItem(PUSH_TAP_KEY, identifier)
+    mmkvStorage.setItem(PUSH_TAP_KEY, JSON.stringify([...before, identifier].slice(-TAPS_KEPT)))
   } catch {
     // The half in memory holds while the app runs.
   }
@@ -79,7 +89,7 @@ function take(identifier: string): boolean {
 
 /** @internal tests only: a fresh start of the app. */
 export function restartPushTap(): void {
-  lastTaken = null
+  takenInThisRun.clear()
 }
 
 /** Mounted once, in the root layout. */

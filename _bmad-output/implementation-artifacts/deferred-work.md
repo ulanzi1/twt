@@ -18348,3 +18348,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **Refused claims that can never be listed stay candidates of the refused work-list.** The doubt's own claim being paid, the claimant's entry standing on no claim, a claimant displaced by an authorised person: `readRefusedClaimantCandidates` still selects them and `listRefusedIdentifyWork` reads and skips each on every request. 500 of them in one Pariwar would hide newer claimants and show "more is waiting" with nothing to do. Owner: NONE. Trigger: a Pariwar with more than a few dozen such claims, or a slow work-list.
 - **A "same person" answer changes how a claim already approved for nominees reads.** The entry drops and the other nominee takes rank 1, with no event on that claim. Story 6.45's DL9 keeps only a relative's yes. As AC2 and `-649` Q7 A have it; possible since 6.22c with any claim of the death open, and since 6.45 with none. Owner: NONE. Trigger: the first reader that pays or texts from the declaration of an approved claim.
+
+## Deferred from: code review of 7-18-a-late-statement-for-each-family-account (2026-12-31)
+
+- **One bank spelled two ways counts as two banks** [`packages/domain/src/reconciliation/family-banks-read.ts` `isSameBank` / `differentBanks`]. A claim with "SBI" and "State Bank of India" is read as two banks, so staff see two bank names and no account numbers, and cannot check which account a file is from. Pre-existing: Story 7.19's matching (case and spacing only). Low. Owner: none yet.

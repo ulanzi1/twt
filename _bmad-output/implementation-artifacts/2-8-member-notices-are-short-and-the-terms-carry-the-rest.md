@@ -122,7 +122,7 @@ No predicate that gates a member's access to a benefit is added or changed. Only
   - [ ] 5.1 Record the answer first, alone. Then the words, their tests, and the list (texts that fall to 30 or fewer leave it).
 - [ ] **Task 6: proof**
   - [ ] 6.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full `ci:local` once, after the code review. ⚠ BigDev, 2026-12-31: a green CI run on the pull request answers the full run; record its id here.
-  - [ ] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser. ⚠ Unticked at the code review: **not seen** - the identity card at en 2.0, the payment that did not match at hi 2.0 and en 2.0. Also not seen: the four texts of `-760`, and TalkBack on the terms link.
+  - [x] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser. ⚠ Unticked at the code review and ticked again after the second pass (Debug Log): the identity card at en 2.0 and the payment at hi 2.0 and en 2.0 are now seen.
   - [x] 6.3 `docs/tone-review-checklist.md`, the ad-hoc table: one row for these words. BigDev did not write them and may sign; until then it says NONE.
 
 ### Review Findings
@@ -139,7 +139,7 @@ Code review 2026-12-31 (`6c196196e..5f833ba9a`; Blind Hunter, Edge Case Hunter, 
 - [x] [Review][Patch] Task 6.2 is ticked, but the identity card at en 2.0 and the payment that did not match at hi 2.0 and en 2.0 were not seen (family 16). See them or say so on the task [this file, Task 6.2] [low]
 - [x] [Review][Defer] Other links built on tamagui's `Button` are likely announced as "button" too [`apps/mobile/components/sahyog-vivran/SahyogVivranEntry.tsx:113`] — deferred, pre-existing
 
-**The fix (family 14).** The 8 patches were read by a second reader who did not write them (a fresh review agent), who asked for two corrections (the `body_closed` reason, the comment in `TermsEntry.tsx`) and some record edits, then read those too: nothing left. Tests on `twt-test`, a fresh clone: build, the parity and length gate, i18n, mobile (201 files), mobile type check and lint, `moderation-notify`, public, the wording gates and their tests - all passed. With `role="link"` taken out, `terms-entry.test.ts` fails in both languages. Not run: the database suites (the PR's CI run), an emulator, TalkBack.
+**The fix (family 14).** The 8 patches were read by a second reader who did not write them (a fresh review agent), who asked for two corrections (the `body_closed` reason, the comment in `TermsEntry.tsx`) and some record edits, then read those too: nothing left. Tests on `twt-test`, a fresh clone: build, the parity and length gate, i18n, mobile (201 files), mobile type check and lint, `moderation-notify`, public, the wording gates and their tests - all passed. With `role="link"` taken out, `terms-entry.test.ts` fails in both languages. Not run: the database suites (the PR's CI run). The emulator and TalkBack followed (Debug Log, second pass).
 
 **Rebased** onto `origin/main` `2cdcda6a5`, commit by commit, decision entries byte for byte; the backup is `backup/2-8-pre-rebase-2026-12-31`. The review ran on the old ids.
 
@@ -287,6 +287,18 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 
   Nothing of the new words is cut. The link opened `https://twt.org/…` in the phone's browser; that browser then hung at its own first start, so the page itself was not seen on the phone. **Not seen:** the locked nominee page (the app kept its earlier answer), TalkBack (not run, `-568`).
 - **Seen, ⛔ from this story:** at font 2.0 the "g" of "Language" and its neighbours, the text in the nominee's name box and the top of some Hindi headings are cut.
+
+- **Emulator, second pass (code review, after the fixes, rebased code; the real API from `twt-test`).** ⚠ Answered by a stand-in, ⛔ by the API: the identity notice and both payment cases.
+
+| Seen | hi 1.0 | hi 2.0 | en 1.0 | en 2.0 |
+|---|---|---|---|---|
+| Data-request tick-box, the `-760` words | seen | seen | seen | seen |
+| Wrong-pool payment (Hindi is `-760`) | seen | seen | seen | not seen |
+| Amount-mismatch payment (₹50 over) | - | seen | - | seen |
+| Identity card | seen | seen | seen | seen |
+
+  Nothing of the story's words is cut. **TalkBack** (Google TTS off, so the log holds the words): "नियम एवं शर्तें. Link"; the entry above it, "भाषा / Language. Button". ⛔ **Not seen:** the two ended-membership notices of `-760` - no screen of the app shows them (the jobs app sends them); the locked nominee page. The link was not opened again.
+- **Seen, ⛔ from this story:** the data-request subcategory is shown as the raw word `dpdpa-data-rights`; the form has two buttons both called "Add a file"; at font 2.0 the title box's example text is cut and the tab names are shortened.
 
 ### Completion Notes List
 

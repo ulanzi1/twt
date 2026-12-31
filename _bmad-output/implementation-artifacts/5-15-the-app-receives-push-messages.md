@@ -281,15 +281,22 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 
 ### Debug Log References
 
-- All tests ran on the test server, in this story's own folder and database. New tests: `push-registration` (36), `push-registration-render` (16), `push-prompt-render` (31), `app-notifications-render` (14), `push-tap` (40), `push-device-client` (4), `push-without-a-key-live` (3), and legs in the existing files.
-- **Seen to fail without the fix:** 64 deliberate breakages, 55 in the app and 9 on the server. The first round left 8 of the app's alive: 7 got a new or sharper test; the eighth was a second check that did nothing, and was taken out. All are caught now.
+- All tests ran on the test server, in this story's own folder and database. New tests: `push-registration` (36), `push-registration-render` (16), `push-prompt-render` (31), `app-notifications-render` (14), `push-tap` (42), `push-device-client` (4), `push-without-a-key-live` (3), and legs in the existing files.
+- **Seen to fail without the fix:** 66 deliberate breakages, 57 in the app and 9 on the server. The first round left 8 of the app's alive: 7 got a new or sharper test; the eighth was a second check that did nothing, and was taken out. All are caught now.
 - Whole app suite: 4,578 passed. Contracts 2,193, channels 470, i18n 163, api-client 83, jobs without a database 1,911, API unit tests 1,829 passed. One failure on the way: the hash pin on `provider-composition.ts` in `claim-contact-ladder-whatsapp.test.ts` (not named in this story); taken again with its reason, as earlier stories did.
 - Gates on the committed branch: friction, i18n, microcopy, survey-advisory, DLT variables; before the commit: app-config, openapi determinism. All passed.
-- ⛔ Not run: the full `ci:local` (once, after the code review: Task 8.3), and anything on a phone (Task 7).
+- ⛔ Not run: the full `ci:local` (once, after the code review: Task 8.3), and everything of Task 7 that needs Google.
 
 ### Completion Notes List
 
-- **Tasks 1 to 6 are built. Task 7 waits:** a real message needs the test project's two files from Google (Task 0.2). A dev build with a PLACEHOLDER Firebase file is made, to look at everything that does not need Google.
+- **Tasks 1 to 6 are built. Task 7 waits:** a real message needs the test project's two files from Google (Task 0.2). 
+- **Seen on the emulator (Pixel 9, Android 15, 2026-12-31), a dev build with a PLACEHOLDER Firebase file; taps were started through `adb` as Google's library hands them over, ⛔ by a real message:**
+  - The pop-up in Hindi and English, and in Hindi at font 2.0; both buttons; it comes before an open poll. Android's question: after a yes, a no and a second no. **F15 holds:** no poll follows, from the pop-up or from the page, and it comes at the next real return.
+  - The page: on, off with "Turn on", off with the phone's settings (after a second no), only our channel blocked, and W9, since the placeholder can register nothing. Font 2.0 in Hindi. The channel has its name (W10) in Android's settings.
+  - A tap with the app closed, behind and in front: the poll, membership, Home (from another tab and from a page above; one Home). On the appeal it stays. Signed out: the login, then the page. `useSegments()` answers as Task 6.3 says.
+  - ⚠ **F16 is true, and one identifier was not enough:** the app's window keeps the tap that STARTED it. Started by one tap, tapped again while running, closed by Android and reopened from the recent apps: the FIRST poll opened again (seen twice). Fixed: the phone remembers the last 50 taps (`push.tap.v1`, identifiers only). Seen again with the fix: Home.
+  - Two things that are as they are: Back at the login closes the app's window, and a waiting tap is lost with it. Android sets the channel's lock-screen setting itself and ignores ours; the message's own `visibility` carries DL8.
+  - ⛔ **Still open, needs the two files:** a real message; what Google answers for a phone with notifications off and for a deleted address; a sign-out and a second member with real messages; F14 to the end (a registration that then works); the icon in the tray; BigDev's look.
 - **One departure from Task 4.3, in the direction of AC 6 and 7:** an address noted for ANOTHER member is deleted before the permission is read. As written, a permission that cannot be read would have kept the first member's address on the second member's phone. The member's own address is still never touched then (AC 5).
 - **A note nobody can read** counts as another member's: deleted first, then the member is registered.
 - **The poll and this pop-up know of each other through `push-prompt-memory.ts`:** the poll waits while this one is undecided or up. A poll still on the screen from an earlier opening keeps this one away until the next.
@@ -373,3 +380,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 | 2026-12-31 | 1.1 | Answered, all as proposed (`-749`). Rows 5-17 and 5-18 and roster Row 84 added |
 | 2026-12-31 | 1.2 | Validated by reading: 9 must-fix and 7 smaller points, all applied (BigDev, "all"). F14 to F17 are new. No answer and no member word changed |
 | 2026-12-31 | 1.3 | Tasks 1 to 6 built and tested; Task 7 waits for the two files from Google |
+| 2026-12-31 | 1.4 | Emulator pass without Google; one fault found and fixed: an old tap came back after a newer one (F16) |

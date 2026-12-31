@@ -5,16 +5,16 @@ baseline_commit: 976855e96
 
 Status: ready-for-dev
 
-<!-- v1.4 - 2026-12-31, DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
-on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run. The words are PROPOSED.
+<!-- v1.5 - 2026-12-31, the words APPROVED (`-769`), the Panel note SENT. DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
+on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run.
 
 Three files belong together: this story; the words, `_bmad-output/planning-artifacts/6-44-words-for-bigdev-2026-12-31.md` ("the words file"); the Panel note,
 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-44-the-word-the-refusal-lines-and-the-closed-collection.md`.
 
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
-  - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's); this story holds `-768` => next free `-769`.
+  - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's); this story holds `-768` and `-769` => next free `-770`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31df`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -107,9 +107,9 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
 | DL13 | **The contact agreement gets a version 3;** versions 1 and 2 stay. The data consent's stored text changes with the app's | A saved agreement must always show the words that were agreed to. Cost: counsel reads one more version |
 | DL14 | **The build waits for ⛔ answer of the Panel or counsel.** Unanswered at landing: those texts keep "claim", listed as exceptions, and move to a new row `6-44a` | As 2.8 did (its DL4). `-536`'s sentence gets the new word anyway: its leave is given. Cost: two words in the app until then |
 
-**The words, ⛔ approved yet:** the words file, Parts 0 (labels), 1 and 2. BigDev has read the Hindi of texts 31, 59, 62 and 77 only. ⛔ Build Task 4 before the file says APPROVED.
+**The words, APPROVED** (`2026-12-31-769`): the words file, Parts 0 (labels), 1 and 2, letter for letter. ⛔ Build Parts 3 to 5 before the Panel answers.
 
-## Questions for the Panel (one note, WRITTEN, ⛔ sent; none blocks the build)
+## Questions for the Panel (one note, SENT 2026-12-31, ⛔ ruled; none blocks the build)
 
 - **PQ1** Eight messages the Panel approved or chose also say "claim". **A**: the word in all eight. **B**: only in the app and on the phone. **C**: none. ⭐ Among them `refile.held_title` and `refile.held_body` (`-637` Q3 (b) A, *"with the English and Hindi lines as put"*) and `closed.body` (quoted in the option of `-318` Q3 A); `closed.title` and `helpline.certificate.line.closed` go with it.
 - **PQ2** The five lines about a refusal. **A**: the new word, and shorter. **B**: only the word.
@@ -142,9 +142,9 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
 - [ ] **Task 0 — Before any code** (all ACs)
   - [ ] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*). ⭐ Has 6.46 landed? Then its keys, its pool read and its found-alive read exist: use them, ⛔ a second copy. Its note is RULED (`-767`), so it may land first.
   - [x] 0.2a DL1–DL14 with their costs and the questions at the end of this story: answered 2026-12-31 (`-768`).
-  - [ ] 0.2b The words file: BigDev reads it, all of its Hindi, and approves it.
-  - [ ] 0.3 BigDev sends the Panel note; run its E4 again on the sending tip first.
-  - [ ] 0.4 (DL1–DL14 and the two questions are recorded: `-768`.) Record the approved WORDS as an author-commit in `.decision-log.md`, committed ALONE, before records and code. It names the earlier author-commits whose words change (`-249`, `-292`, `-367`, `-410`, `-425`, `-474`, `-635`, `-755`; grep each text once more).
+  - [x] 0.2b The words file: BigDev approved it 2026-12-31, both languages (`-769`).
+  - [x] 0.3 BigDev sent the Panel note, 2026-12-31. Its E4 was run again the same day.
+  - [x] 0.4 Recorded, each committed alone: DL1–DL14 and the two questions (`-768`), the words (`-769`, which names the five author-commits whose words change).
   - [ ] 0.5 Write the counsel question (the five lines, *Closed*, *Document needed*, the word, the two consents) from the APPROVED words; ⛔ from the proposal. It holds go-live, ⛔ the merge.
 - [ ] **Task 1 — The step on the server** (AC1, AC4, AC7)
   - [ ] 1.1 `packages/domain/src/claim/request-step.ts`: `REQUEST_STEPS`; the pure `requestStep({ claimState, poolState, hasConfirmedPayment, foundAlive, closedNoResponse })`, its states in a `Record<ClaimLifecycleState, …>` or a `switch` that ends in `never`; `readRequestStep(db, pariwarId, claimRow, closedNoResponse)`.
@@ -183,7 +183,7 @@ The database does ⛔ prevent two pools for one claim: `live` wins, then `closed
   - [ ] 6.1 Record each ruling first, alone. PQ1 and PQ2: words only; what the Panel keeps becomes an exception with its reason, and the texts that go with it too. PQ3 A: `collection_closed` joins the tuple between `collection_open` and `completed`, shown as step 4 of 5, with its two keys.
   - [ ] 6.2 Unanswered at landing: row `6-44a` (DL14).
 - [ ] **Task 7 — Records**
-  - [ ] 7.1 Roster, dated lines only: Row 69 (c), with DL12's departure; (a) and (b) as they stand; Row 82 (d); Row 36 (the agreement has a v3; leg (a) is met by `-768` item 15 once it lands, (b) stays open); Rows 20 and 21 (the Hindi of the reminders changed and was read by BigDev on …).
+  - [ ] 7.1 Roster, dated lines only: Row 69 (c), with DL12's departure; (a) and (b) as they stand; Row 82 (d); Row 36 (the agreement has a v3; leg (a) is met by `-768` item 15 once it lands, (b) stays open); Rows 20 and 21 (the Hindi of the reminders changed and was read by BigDev on 2026-12-31, `-769`).
   - [ ] 7.2 `deferred-work.md`: `14.1-P-2` closed by name; 6.46's item on the time after the close; the call scripts that keep "दावा" (row `6-50`).
   - [ ] 7.3 `docs/disaster-window/README.md`: its two sentences that say a family is told nothing new. One row in the ad-hoc table of `docs/tone-review-checklist.md`.
 - [ ] **Task 8 — Proof.** ⛔ On the Mac: every test runs on the server `twt-test`.
@@ -255,7 +255,7 @@ The rule and its read live in `packages/domain/src/claim/`; the phone's part is 
 
 ## Questions for BigDev
 
-1. DL1 to DL14: **approved** (`2026-12-31-768`). The words file: **open**.
+1. DL1 to DL14: **approved** (`2026-12-31-768`). The words file, Parts 0 to 2: **approved** (`2026-12-31-769`).
 2. Does BigDev's reading of the Hindi of the agreement's version 3 count as the review of roster Row 36 (a)? **Yes** (`-768` item 15).
 3. Should the call scripts about fraud say "अनुरोध" too? **Yes, in a row of their own**, `6-50` (`-768` item 16).
 
@@ -275,6 +275,7 @@ The rule and its read live in `packages/domain/src/claim/`; the phone's part is 
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-31 | 1.5 | The words approved in both languages (`2026-12-31-769`); the Panel note sent, ⛔ ruled. Of Task 0 are left: 0.1 (rebase, numbers) and 0.5 (the counsel question) |
 | 2026-12-31 | 1.4 | "Is there a confirmed payment?" is asked through the indexes of migration `0185` and stops at the first, in place of a count over the events (Tasks 1.2, 1.3). DL6 and DL12 looked at again and kept |
 | 2026-12-31 | 1.3 | The family's status read moves from `GET …/appeal` to `GET …/status`, a commit of its own (Task 2.0; `-768`, dated line). The order to regenerate `openapi/v1.yaml` is gone: the route is not in it |
 | 2026-12-31 | 1.2 | DL1–DL14 approved as proposed; the agreement's version 3 is built as reviewed; the fraud call scripts get row `6-50` (`2026-12-31-768`). The words file is ⛔ approved yet |

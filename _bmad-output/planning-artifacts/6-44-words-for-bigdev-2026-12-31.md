@@ -1,6 +1,6 @@
 # Story 6.44: the words, for BigDev to read
 
-**Written 2026-12-31 by the create-story session. Status: PROPOSED, ⛔ approved.** BigDev read the Hindi of texts 31, 59 and 77 on 2026-12-31 (*"Hindi is fine"*, with those three in view); and of text 62, whose reading counts as its review (`2026-12-31-768` item 15); the rest is ⛔ read. The Hindi was written by the session, except in Part 0. "Today" was read from the locale files at `976855e96`. Counts are English words, today → proposed.
+**Status: Parts 0 to 2 APPROVED by BigDev 2026-12-31, both languages (*"approved"*, `2026-12-31-769`). Parts 3 to 5 wait for the Panel; the note was sent the same day.** Written 2026-12-31 by the create-story session. ⛔ Reword: a changed word needs a new reading. Text 62's reading counts as its review (`2026-12-31-768` item 15). The Hindi was written by the session, except in Part 0. "Today" was read from the locale files at `976855e96`. Counts are English words, today → proposed.
 
 **The rule used.** Where a text stands alone (a text message, a page title, a first mention) it says *"request for support"* / *"सहायता का अनुरोध"*. After that, *"request"* / *"अनुरोध"*. "Claimant" becomes *"the person making this request"*. Texts over 30 words are also shortened (`2026-12-31-755` DL3). "Not said any more" names every fact or phrase a person would lose.
 

@@ -20,6 +20,7 @@ OPEN: nothing. Every question is answered.
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: next free -763 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
+  ⚠ Branch 2.8 has taken decision id -760 too (seen 2026-12-31). Whichever lands second renumbers: here -760, -761 and -762 with every mention (story, note, epics, Row 81, ledger, the words test of Task 7).
   ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31cc (all before it are taken)
 
 ORDER: 7.18 has landed (PR #457), so the wait set by `-745` is over.

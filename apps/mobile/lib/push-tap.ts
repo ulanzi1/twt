@@ -1,10 +1,11 @@
 // What a tap on one of the Trust's notices opens — Story 5.15 (AC 9 to 11; `2026-12-31-749` DL7).
 //
-// The link (`twt://p/<pariwar>/<resource>/<id>`) travels as data in the message. A poll opens that poll, a moderation notice the membership page, a
-// helpdesk reply its ticket; everything else Home, where the drive's card stands first.
+// The link (`twt://p/<pariwar>/<resource>/<id>`) travels as data in the message. A poll opens that poll, a moderation notice the membership page;
+// everything else Home, where the drive's card stands first.
 //
 // ⭐ A TAP NEVER TAKES A MEMBER OUT OF A PAGE WHERE THEY FILL SOMETHING IN OR PAY. `mayLeave` lists the pages it may leave; on every other the tap is dropped,
 // and the app only comes to the front. ⛔ A list of what it MAY leave, so a new page with a form is safe without anyone thinking of this file.
+// ⚠ NOT COVERED (AC 11): it sees the page IN FRONT only. A form page lying under it is closed by a tap that leads Home (`deferred-work.md`).
 //
 // ⚠ A DEPARTURE FROM `architecture.md` §4.7 item 2: for another Pariwar's link that asks for an offer to change over. The app holds ONE Pariwar for each
 // sign-in and has nothing to change over to, so such a link opens Home.
@@ -30,7 +31,6 @@ export function pageForLink(link: string | null, pariwarId: string): string {
   if (target === null || target.pariwarId !== pariwarId) return HOME
   const id = target.resourceId !== null && UUID.test(target.resourceId) ? target.resourceId : null
   if (target.resource === 'polls' && id !== null) return `/(polls)/${id}`
-  if (target.resource === 'tickets' && id !== null) return `/(helpdesk)/${id}`
   if (target.resource === 'membership') return '/(membership)'
   return HOME
 }
@@ -48,10 +48,10 @@ export function mayLeave(segments: readonly string[]): 'yes' | 'no' | 'wait' {
     case '(settings)':
       return 'yes'
     case '(contribution)':
-      return page === 'pay' ? 'no' : 'yes'
-    // ⛔ Not one poll (chosen answers), the appeal, one ticket or a new one (written text).
+      // ⛔ Not paying, nor Yogdaan Bahi: it has the form for a missed cycle.
+      return page === 'pay' || page === 'yogdaan' ? 'no' : 'yes'
+    // ⛔ Not one poll (chosen answers), one ticket or a new one (written text). `(membership)` has a form on each of its pages: `default`.
     case '(polls)':
-    case '(membership)':
     case '(helpdesk)':
       return index ? 'yes' : 'no'
     default:
@@ -144,7 +144,6 @@ export function usePushTap(): void {
     if (may === 'no') return
     const page = pageForLink(waiting.link, pariwarId)
     if (page !== HOME) {
-      if (page === `/${segments.filter((s) => s !== 'index').join('/')}`) return // it is in front already
       router.push(page as Href)
     } else if (segments[0] !== '(tabs)') {
       router.dismissTo(HOME) // ⛔ not `push`: a second Home

@@ -311,11 +311,23 @@ export async function buildContributionProviderResolver(
   // The GLOBAL Firebase service-account secret NAME (D1). ⚠ Compose hands an unset variable over as `''`.
   const firebaseServiceAccountSecretName = process.env['PUSH_FIREBASE_SA_SECRET_NAME']?.trim() || undefined;
   if (firebaseServiceAccountSecretName === undefined) reportPushNotProvisioned('PUSH_FIREBASE_SA_SECRET_NAME is unset or blank');
-  /** ⚠ A secret that is there but BLANK is refused like a missing one. Said when it is first read; the cache below keeps it at once. */
+  /**
+   * ⚠ For the Firebase secret alone: a name with no secret behind it, or a BLANK one, is refused like an unset name (`-772` item 2); any other
+   * fault in reading it still throws. Said when it is first read; the cache below keeps it at once.
+   */
   const resolveSecret = async (secretName: string): Promise<string> => {
-    const value = await resolveChannelSecret(secretName);
-    if (secretName === firebaseServiceAccountSecretName && value.trim() === '') reportPushNotProvisioned('the secret that PUSH_FIREBASE_SA_SECRET_NAME names is blank');
-    return value;
+    if (secretName !== firebaseServiceAccountSecretName) return resolveChannelSecret(secretName);
+    const value = await resolveSmsDltConfig(secretName); // `null`: there is no such secret
+    if (value === null) reportPushNotProvisioned('there is no secret by the name in PUSH_FIREBASE_SA_SECRET_NAME');
+    else if (value.trim() === '') reportPushNotProvisioned('the secret that PUSH_FIREBASE_SA_SECRET_NAME names is blank');
+    return value ?? '';
+  };
+  /** One line for each start, however many Pariwars and categories find the same key unusable. */
+  let saidUnusable = false;
+  const onPushKeyUnusable = (): void => {
+    if (saidUnusable) return;
+    saidUnusable = true;
+    reportPushNotProvisioned('the secret that PUSH_FIREBASE_SA_SECRET_NAME names is not a usable service-account key');
   };
 
   const resolveProviders = createContributionProviderResolver({
@@ -339,6 +351,7 @@ export async function buildContributionProviderResolver(
     // `resolveSmsDltConfig`'s doc comment (review finding, AI-8-3: aliasing this to the fail-loud
     // `resolveChannelSecret` collapsed those two states and rejected the WHOLE registry on one missing template).
     resolveConfig: resolveSmsDltConfig,
+    onPushKeyUnusable,
     ...(firebaseServiceAccountSecretName ? { firebaseServiceAccountSecretName } : {}),
   });
 

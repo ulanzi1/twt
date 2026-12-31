@@ -232,6 +232,8 @@ export function resolveAppConfig(env: Env): ExpoConfig {
           barcodeScannerEnabled: false,
         },
       ],
+      // Story 5.15 (`-772` item 3): no address at Google until the app asks for one.
+      ...(googleServicesFile === undefined ? [] : ['./plugins/with-push-auto-init-off']),
     ],
     experiments: {
       typedRoutes: true,

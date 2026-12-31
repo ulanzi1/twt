@@ -54,7 +54,7 @@ describe('fcm provider — result mapping (AC1)', () => {
       token: 'android-token',
       notification: { title: 'Claim update', body: 'Your claim is now approved' },
       data: { deepLink: PUSH_RENDERED.deepLink },
-      android: { priority: 'high', notification: { visibility: 'private' } },
+      android: { priority: 'high', notification: { visibility: 'private', channelId: 'default' } },
     });
   });
 

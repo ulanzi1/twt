@@ -7,7 +7,7 @@
 // exercises ONLY this module's own branching: the env-gated opt-in-real posture, the `resolveSmsDltConfig`
 // not-provisioned/outage classifier, and the `withGlobalSecretCache` process-lifetime SA cache.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { captureLogs } from './_captured-logs.js';
 
@@ -183,6 +183,62 @@ describe('buildContributionProviderResolver — the boot-time wiring (review fin
       firebaseServiceAccountSecretName?: string;
     };
     expect(depsPassed.firebaseServiceAccountSecretName).toBe('fb-sa-name');
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** What the composition is handed for the Firebase key, in production. */
+  async function pushDeps() {
+    process.env['PUSH_FIREBASE_SA_SECRET_NAME'] = 'fb-sa-name';
+    vi.stubEnv('NODE_ENV', 'production');
+    await buildContributionProviderResolver({ pool });
+    return createContributionProviderResolver.mock.calls[0]![0] as {
+      resolveSecret: (name: string) => Promise<string>;
+      onPushKeyUnusable: () => void;
+    };
+  }
+  const notConfigured = (logs: ReturnType<typeof captureLogs>) => logs.at('error').filter((l) => /app notifications \(Firebase\) are NOT configured/.test(String(l.msg)));
+
+  it('⭐⭐ a name with no secret behind it is no key: blank, one line, ⛔ a throw (`-772` item 2)', async () => {
+    const logs = captureLogs();
+    resolveSecretValue.mockRejectedValue(Object.assign(new Error('Secret not found'), { code: 5 }));
+    const deps = await pushDeps();
+
+    await expect(deps.resolveSecret('fb-sa-name')).resolves.toBe('');
+    await expect(deps.resolveSecret('fb-sa-name')).resolves.toBe('');
+
+    expect(notConfigured(logs)).toHaveLength(1);
+    expect(String(notConfigured(logs)[0]!.msg)).toContain('there is no secret');
+  });
+
+  it('a Secret Manager fault in reading the Firebase secret still throws; another name with no secret does too', async () => {
+    const deps = await pushDeps();
+
+    resolveSecretValue.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 14 }));
+    await expect(deps.resolveSecret('fb-sa-name')).rejects.toThrow(/unavailable/);
+    resolveSecretValue.mockRejectedValueOnce(Object.assign(new Error('Secret not found'), { code: 5 }));
+    await expect(deps.resolveSecret('a-whatsapp-token')).rejects.toThrow(/not found/);
+  });
+
+  it('a Firebase secret that is there is handed on as it is, with no line', async () => {
+    const logs = captureLogs();
+    resolveSecretValue.mockResolvedValue('{"project_id":"p"}');
+    const deps = await pushDeps();
+
+    await expect(deps.resolveSecret('fb-sa-name')).resolves.toBe('{"project_id":"p"}');
+
+    expect(notConfigured(logs)).toHaveLength(0);
+  });
+
+  it('an unusable key is said once for each start, however often it is found', async () => {
+    const logs = captureLogs();
+    const deps = await pushDeps();
+
+    deps.onPushKeyUnusable();
+    deps.onPushKeyUnusable();
+
+    expect(notConfigured(logs)).toHaveLength(1);
+    expect(String(notConfigured(logs)[0]!.msg)).toContain('not a usable service-account key');
   });
 
   it('resolves the MSG91 authkey ONCE at boot when the NAME env var is set — ⛔ a sender id (6.37 MG10: it lives on the template)', async () => {

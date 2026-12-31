@@ -360,6 +360,8 @@ export interface PushCompositionDeps {
    * read as "not provisioned" (the 5-state honesty discipline). Injected so the seam is testable without Secret Manager.
    */
   readonly resolveGlobalServiceAccount: () => Promise<string | null>;
+  /** The secret is there but no App can be made from it (`-772` item 2): said to whoever can raise the alarm. ⛔ The value is never passed on. */
+  readonly onUnusableKey?: (() => void) | undefined;
 }
 
 /** Why a push is refused when there is no Firebase key: the code inside the `detail`, `transient:push_not_provisioned`. */
@@ -382,7 +384,7 @@ export function createRefusingPushProviders(): readonly ChannelProvider[] {
 
 /**
  * Resolve the two `push` transports (fcm + apns) for a Pariwar: the REAL firebase-admin providers when the
- * global Firebase service-account secret resolves to a value, else the REFUSING ones (Story 5.15). The service-account
+ * global Firebase service-account secret resolves to a value an App can be made from, else the REFUSING ones (Story 5.15, `-772` item 2). The service-account
  * NAME is resolved LAST (once, per resolver-memoization) and never logged. A `resolveGlobalServiceAccount` OUTAGE propagates (not caught) — infra down ≠ unconfigured.
  */
 export async function resolvePushProviders(
@@ -394,7 +396,14 @@ export async function resolvePushProviders(
     // ⛔ Not `createPushProviders(null)`: the fixture accepts, and nobody would hear of anything.
     return createRefusingPushProviders();
   }
-  const messaging = deps.appCache.messagingFor(pariwarId, serviceAccountJson);
+  let messaging;
+  try {
+    // ⚠ No network here: a throw means the key itself is unusable. Left to propagate it would stop WhatsApp and SMS too.
+    messaging = deps.appCache.messagingFor(pariwarId, serviceAccountJson);
+  } catch {
+    deps.onUnusableKey?.();
+    return createRefusingPushProviders();
+  }
   return createPushProviders({ messaging });
 }
 
@@ -420,6 +429,8 @@ export interface ContributionProviderResolverDeps {
   readonly resolveConfig: (configKey: string) => Promise<string | null>;
   /** The GLOBAL Firebase service-account secret NAME (D1). Blank/undefined ⇒ push REFUSES everywhere (Story 5.15). */
   readonly firebaseServiceAccountSecretName?: string | undefined;
+  /** As `PushCompositionDeps.onUnusableKey`. */
+  readonly onPushKeyUnusable?: (() => void) | undefined;
   /** Story 5.11b (FS20) — the clock of the WhatsApp `off` TTL (tests). Defaults to `Date.now`. */
   readonly nowMs?: () => number;
 }
@@ -537,6 +548,7 @@ export function createContributionProviderResolver(
             deps.firebaseServiceAccountSecretName && deps.firebaseServiceAccountSecretName.trim() !== ''
               ? deps.resolveSecret(deps.firebaseServiceAccountSecretName)
               : Promise.resolve(null),
+          onUnusableKey: deps.onPushKeyUnusable,
         },
         pid,
       );

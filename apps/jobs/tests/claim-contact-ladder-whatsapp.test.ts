@@ -166,7 +166,9 @@ describe('AC11 — nothing else moves (each fenced file PINNED)', () => {
     // 2026-12-31 Story 5.15 (Decision `2026-12-31-749`, AC 13): `resolvePushProviders` without a Firebase key REFUSES (new
     // `createRefusingPushProviders`), ⛔ the accepting fixture. Nothing of WhatsApp changes; the claimant's WhatsApp step imports none of the push
     // half. Only this pin re-taken; the rest of the fence stands.
-    ['packages/channels/src/composition/provider-composition.ts', 'dd18794469bcdafcc59a00ab4e2823220e704d57d581dcac2baf302ca22723fc'],
+    // Its code review (`2026-12-31-772` item 2): a Firebase key no App can be made from is refused like a missing one (was `dd187944…`).
+    // Again only the push half; only this pin re-taken.
+    ['packages/channels/src/composition/provider-composition.ts', '36bf2245640544fee4010da43155e9029cc6c89ee5048debaf2d2e0126926fae'],
     // 2026-10-23 review R1 / R3 / R4, BigDev option 1: preserve prior alert retries and share the
     // PII-free outcome serializer; the claimant's separate WhatsApp ladder imports neither. Round 2 (P3, P9): the SMS rung's
     // DELIBERATE lifecycle-boundary note; the patch review (Q4): `serializeFanOutResult` takes a real record; the last fix

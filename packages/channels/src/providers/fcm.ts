@@ -30,7 +30,9 @@ function buildFcmMessage(rendered: RenderedMessage, token: string): Message {
     // Push is the primary time-critical channel — high priority so a data/notification message is not
     // deferred by Android Doze. (Cost-optimization / batching WRAPS dispatch in 5.7; not here.)
     // `private` (Story 5.15, DL8): on a locked screen the phone's own setting decides whether the text shows.
-    android: { priority: 'high', notification: { visibility: 'private' } },
+    // `channelId`: the app's channel (`PUSH_CHANNEL`). Without it a message that arrives with the app in front goes to the app library's own
+    // channel, "Miscellaneous", with a window over the page.
+    android: { priority: 'high', notification: { visibility: 'private', channelId: 'default' } },
   };
 }
 

@@ -43,7 +43,7 @@ describe('the page for a link (AC 9, 10, 12)', () => {
   it.each([
     ['a poll', POLL, `/(polls)/${ID}`],
     ['a moderation notice', `twt://p/${P}/membership`, '/(membership)'],
-    ['a helpdesk reply', `twt://p/${P}/tickets/${ID}`, `/(helpdesk)/${ID}`],
+    ['a helpdesk reply (`-749` item 7: all else is Home)', `twt://p/${P}/tickets/${ID}`, HOME],
     ['a contribution reminder', `twt://p/${P}/contributions`, HOME],
     ['a payment', `twt://p/${P}/contributions/${ID}`, HOME],
     ['news, a drive opening', `twt://p/${P}/announcements/${ID}`, HOME],
@@ -72,8 +72,8 @@ describe('what a tap may leave (AC 11)', () => {
     const of = (answer: string) => all.filter((s) => mayLeave(s) === answer).map((s) => s.join('/')).sort()
     expect(of('wait').filter((s) => s !== '' && !s.startsWith('(auth)/'))).toEqual([])
     expect(of('yes')).toEqual([
-      '(contribution)/contributors', '(contribution)/drive/[driveToken]', '(contribution)/loop-timing-debug', '(contribution)/note/[id]', '(contribution)/yogdaan',
-      '(helpdesk)', '(membership)', '(polls)',
+      '(contribution)/contributors', '(contribution)/drive/[driveToken]', '(contribution)/loop-timing-debug', '(contribution)/note/[id]',
+      '(helpdesk)', '(polls)',
       '(settings)/announcement-channels', '(settings)/app-notifications', '(settings)/invite-teachers', '(settings)/language', '(settings)/notifications', '(settings)/telegram-notifications',
       '(tabs)', '(tabs)/panchayat', '(tabs)/sahyog', '(tabs)/shradhanjali',
     ])
@@ -208,6 +208,8 @@ describe('a tap (AC 9 to 11)', () => {
     ['the signup', ['(signup)', 'tc']],
     ['one poll', ['(polls)', '[surveyId]']],
     ['the appeal', ['(membership)', 'appeal']],
+    ['the membership page, with its form', ['(membership)']],
+    ['Yogdaan Bahi, with its form', ['(contribution)', 'yogdaan']],
     ['one ticket', ['(helpdesk)', '[ticketId]']],
     ['a new ticket', ['(helpdesk)', 'new']],
     ['a page nobody thought of', ['(lottery)', 'form']],

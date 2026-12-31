@@ -209,6 +209,13 @@ describe('the channel (Task 4.5) and the notices', () => {
   })
 })
 
+it('⭐ a build that cannot receive any, after one that could: the start deletes the address (no other call)', async () => {
+  mock.phone.available = false
+  mock.phone.store.set(PUSH_NOTE_KEY, JSON.stringify({ memberId: 'A', token: 't', at: 1 }))
+  await start()
+  expect([note(), mock.phone.log]).toEqual([null, ['deleted']])
+})
+
 it('⭐ AC 17 — a build without the Firebase file: nothing of the library is touched, also at sign-out', async () => {
   mock.phone.available = false
   await start()

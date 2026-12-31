@@ -149,6 +149,20 @@ describe('createContributionProviderResolver — the four-channel assembly (AI-8
     expect(d.resolveConfig).not.toHaveBeenCalled(); // unconfigured gateway ⇒ never consulted
   });
 
+  it('⭐ a Firebase key no App can be made from: push refuses, the alarm is told, the other channels are composed (`-772` item 2)', async () => {
+    getWaConfig.mockResolvedValue(null);
+    resolveApprovedTemplate.mockResolvedValue(null);
+    getTelegramConfig.mockResolvedValue(null);
+    const onPushKeyUnusable = vi.fn();
+    const d = deps({ firebaseAppCache: { ...firebaseAppCache, messagingFor: () => { throw new Error('unusable'); } }, onPushKeyUnusable });
+
+    const registry = await createContributionProviderResolver(d)({ pariwarId: PARIWAR, category: CATEGORY });
+
+    expect(registry.push.every((p) => p.scope === 'global')).toBe(true);
+    expect(onPushKeyUnusable).toHaveBeenCalledTimes(1);
+    expect(registry.sms[0]!.id).toBe('sms-dlt');
+  });
+
   // ── §9a-i — the FIVE-STATE outage/fixture matrix ─────────────────────────────────────────────────────────
 
   describe('state 1-3 — "not configured" ⇒ the log-only FIXTURE (opt-in-real)', () => {

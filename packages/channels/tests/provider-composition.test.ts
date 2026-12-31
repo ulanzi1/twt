@@ -48,7 +48,7 @@ const {
 } = await import('../src/composition/provider-composition.js');
 const { ids } = await import('@twt/domain');
 import type { TelegramAppCache, WhatsappAppCache, WhatsappTemplateMessage } from '../src/index.js';
-import type { FirebaseAppCache, PushMessagingHandle } from '../src/providers/firebase-app.js';
+import { createFirebaseAppCache, type FirebaseAppCache, type PushMessagingHandle } from '../src/providers/firebase-app.js';
 import { isUnrecoverableTokenRejection } from '../src/providers/push-errors.js';
 
 const PARIWAR = ids.pariwarId('11111111-1111-1111-1111-111111111111');
@@ -322,6 +322,23 @@ describe('resolvePushProviders — real or refusing (AI-8-3 Task 2, the push tra
       expect(JSON.stringify(result)).not.toContain('a-phone');
     }
     expect(built).toHaveLength(0);
+  });
+
+  it.each([
+    ['is not JSON', 'not a key'],
+    ['is another file (no private key)', '{"project_info":{}}'],
+  ])('⭐⭐ a secret that %s → every push REFUSED, the alarm told, ⛔ a throw that would stop WhatsApp and SMS (`-772` item 2)', async (_what, value) => {
+    const appCache = createFirebaseAppCache();
+    const onUnusableKey = vi.fn();
+
+    const providers = await resolvePushProviders({ appCache, resolveGlobalServiceAccount: () => Promise.resolve(value), onUnusableKey }, PARIWAR);
+
+    for (const p of providers) {
+      const result = await p.send({ channel: 'push', title: 'T', body: 'B', deepLink: null }, { channel: 'push', address: 'a-phone', platform: 'android' });
+      expect(result.detail).toBe('transient:push_not_provisioned');
+    }
+    expect(onUnusableKey).toHaveBeenCalledTimes(1);
+    expect(onUnusableKey).toHaveBeenCalledWith();
   });
 
   it('a Secret-Manager OUTAGE in resolveGlobalServiceAccount PROPAGATES — never silently degrades to fixture', async () => {

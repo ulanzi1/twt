@@ -46,6 +46,8 @@ export interface PushPorts {
   channelBlocked(): Promise<boolean>
   readAddress(): Promise<string>
   deleteAddress(): Promise<unknown>
+  /** Take the notices off the screen. */
+  clearTray(): Promise<unknown>
   register(token: string): Promise<unknown>
   now(): number
   readonly storage: { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
@@ -83,8 +85,15 @@ export function createPushRegistration(ports: PushPorts) {
     return { memberId: '', token: '', at: null }
   }
   const writeNote = (note: PushNote): void => ports.storage.setItem(PUSH_NOTE_KEY, JSON.stringify(note))
-  const forget = async (): Promise<void> => {
+  const forget = async (theirs: boolean): Promise<void> => {
+    // ⭐ Another member's notices, also those that came after they signed out. Before the deletion, which needs internet and may fail; and again after
+    // it, for what arrived meanwhile.
+    const clear = async (): Promise<void> => {
+      if (theirs) await bounded(ports.clearTray).catch(() => undefined)
+    }
+    await clear()
     await bounded(ports.deleteAddress)
+    await clear()
     ports.storage.removeItem(PUSH_NOTE_KEY)
   }
 
@@ -102,25 +111,26 @@ export function createPushRegistration(ports: PushPorts) {
 
   /** One pass. A throw is a failure; the note then still says what may be registered. ⭐ After every wait it asks again who is signed in. */
   async function once(): Promise<PushRun> {
-    if (!ports.available()) return 'done'
     const member = ports.member()
     if (member === undefined) return 'done'
     const moved = (): boolean => ports.member() !== member // the change itself brings the next run
 
     const note = readNote()
     // ⛔ Before anything else, also before the permission is read: never two members' messages on one phone (AC 6, 7). If this fails, nobody is registered.
-    if (note !== null && note.memberId !== member) {
-      await forget()
+    // ⚠ A build that cannot receive keeps none either: an earlier one may have registered this phone. ⚠ Deleting works only where the Firebase file
+    // is in the build (`extra.pushAndroid` alone missing); in one without the file Google's library refuses, and the address stays.
+    if (note !== null && (note.memberId !== member || !ports.available())) {
+      await forget(note.memberId !== member)
       if (moved()) return 'done'
     }
-    if (member === null) return 'done'
+    if (member === null || !ports.available()) return 'done'
     const own = note?.memberId === member ? note : null
 
     const on = await notificationsOn()
     if (moved()) return 'done'
     if (on === null) return 'failed'
     if (!on) {
-      if (own !== null) await forget()
+      if (own !== null) await forget(false)
       return 'done'
     }
 
@@ -207,6 +217,7 @@ const registration = createPushRegistration({
     return phone.getDevicePushTokenAsync()
   },
   deleteAddress: () => Notifications.unregisterForNotificationsAsync(),
+  clearTray: () => Notifications.dismissAllNotificationsAsync(),
   register: (token) => memberAuth.registerPushDevice({ platform: 'android', token }),
   now: Date.now,
   storage: mmkvStorage,
@@ -283,9 +294,9 @@ export function usePushRegistration(): void {
 
   const before = useRef<string | null>(null)
   useEffect(() => {
-    if (isLoading || !pushAvailable()) return
+    if (isLoading) return
     // The notices on the screen are the last member's (AC 6). ⚠ Also at a start with nobody signed in: the app may have been closed before it cleared them.
-    if (memberId === null || (before.current !== null && before.current !== memberId)) {
+    if (pushAvailable() && (memberId === null || (before.current !== null && before.current !== memberId))) {
       void Notifications.dismissAllNotificationsAsync().catch(() => undefined)
     }
     before.current = memberId

@@ -4,7 +4,7 @@
 
 import { useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
-import { Button, YStack } from 'tamagui'
+import { Button, Text, YStack } from 'tamagui'
 
 import { pushAvailable } from '../../lib/push-available'
 
@@ -16,7 +16,11 @@ export function AppNotificationsEntry(): React.ReactElement | null {
     <YStack px="$6" py="$3">
       <Button
         chromeless
-        height={40}
+        // ⚠ As `WordsButton`: a fixed height cuts Hindi at a large font.
+        height="auto"
+        minH={40}
+        py="$2"
+        noTextWrap
         justify="flex-start"
         opacity={0.6}
         accessibilityRole="button"
@@ -24,7 +28,7 @@ export function AppNotificationsEntry(): React.ReactElement | null {
         onPress={() => router.push('/(settings)/app-notifications')}
         testID="app-notifications-entry"
       >
-        {t('appNotifications.title')}
+        <Text shrink={1}>{t('appNotifications.title')}</Text>
       </Button>
     </YStack>
   )

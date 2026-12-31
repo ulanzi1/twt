@@ -10,8 +10,8 @@
 //   • production with fixture identity, ⛔ no `APP_LINKS_HOST` ⇒ ⛔ no link settings;
 //   • production with fixture identity + `APP_LINKS_HOST` ⇒ ONE `autoVerify` https intent filter with an
 //     EXACT `path` per app-link path and `applinks:<host>`;
-//   • with `GOOGLE_SERVICES_JSON` (Story 5.15): the prototype config plus `android.googleServicesFile` and `extra.pushAndroid`,
-//     and nothing else; without it (every case above) ⇒ neither;
+//   • with `GOOGLE_SERVICES_JSON` (Story 5.15): the prototype config plus `android.googleServicesFile`, `extra.pushAndroid` and the
+//     auto-init plugin, and nothing else; without it (every case above) ⇒ neither;
 //   • `extra.eas.projectId`, when present, is the SAME literal in every variant.
 // The fixture identity below is a TEST value — ⛔ never a production identity (Row 29 (a)).
 
@@ -147,7 +147,8 @@ if (withFirebase.config !== null) {
   const expected = structuredClone(FIXTURE);
   expected.android.googleServicesFile = FIREBASE_FILE;
   expected.extra.pushAndroid = true;
-  check('GOOGLE_SERVICES_JSON adds the file and extra.pushAndroid, and nothing else', isDeepStrictEqual(comparable(withFirebase.config), expected),
+  expected.plugins.push('./plugins/with-push-auto-init-off');
+  check('GOOGLE_SERVICES_JSON adds the file, extra.pushAndroid and the auto-init plugin, and nothing else', isDeepStrictEqual(comparable(withFirebase.config), expected),
     JSON.stringify({ extra: withFirebase.config.extra, file: withFirebase.config.android?.googleServicesFile }));
 }
 

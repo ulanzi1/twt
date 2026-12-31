@@ -35,6 +35,8 @@ function phone() {
     /** Our server's side: member → address. */
     server: new Map<string, string>(),
     calls: { read: 0, delete: 0, register: 0 },
+    /** The notices on the screen, by whose they are. */
+    tray: [] as string[],
     /** Runs instead of, or before, one of the calls. Taken once. */
     next: {} as Partial<Record<'status' | 'blocked' | 'read' | 'delete' | 'register', () => unknown>>,
     note: (): PushNote | null => JSON.parse(store.get(PUSH_NOTE_KEY) ?? 'null') as PushNote | null,
@@ -63,6 +65,7 @@ function phone() {
       await step('delete')
       w.google = null
     },
+    clearTray: async () => void (w.tray.length = 0),
     register: async (token) => {
       w.calls.register += 1
       const member = w.member
@@ -309,6 +312,61 @@ describe('one phone, one member (AC 6, 7)', () => {
     await w.start().reconcile()
     expect([w.calls.delete, w.reached()]).toEqual([1, ['A']])
   })
+})
+
+describe('the last member\'s notices (AC 6)', () => {
+  it('⭐⭐ they signed out without internet, notices kept coming, the next one signs in: cleared also while the deletion fails', async () => {
+    const r = w.start()
+    await r.reconcile()
+    w.member = null
+    w.next.delete = fails
+    await r.reconcile()
+    w.tray.push('A')
+    w.member = 'B'
+    w.next.delete = fails
+    await r.reconcile()
+    expect([w.tray, r.lastRun()]).toEqual([[], 'failed'])
+  })
+
+  it('⭐ cleared when a later return deletes the address, with nobody signed in', async () => {
+    await w.start().reconcile()
+    w.member = null
+    w.tray.push('A')
+    await w.start().reconcile()
+    expect([w.tray, w.note()]).toEqual([[], null])
+  })
+
+  it('⭐ one that arrives while the address is being deleted is cleared too', async () => {
+    await w.start().reconcile()
+    w.member = 'B'
+    w.next.delete = () => void w.tray.push('A')
+    await w.start().reconcile()
+    expect([w.tray, w.reached()]).toEqual([[], ['B']])
+  })
+
+  it('⛔ a member\'s own notices stay: at a later opening, and when they switch notifications off', async () => {
+    await w.start().reconcile()
+    w.tray.push('A')
+    await w.start().reconcile()
+    w.status = 'denied'
+    await w.start().reconcile()
+    expect([w.tray, w.google]).toEqual([['A'], null])
+  })
+
+  it('a tray that cannot be cleared does not keep the address', async () => {
+    await w.start().reconcile()
+    w.member = null
+    w.ports = { ...w.ports, clearTray: async () => fails() }
+    await w.start().reconcile()
+    expect([w.google, w.note()]).toEqual([null, null])
+  })
+})
+
+it('⭐ a build that cannot receive any still deletes an address an earlier one registered', async () => {
+  await w.start().reconcile()
+  w.available = false
+  await w.start().reconcile()
+  expect([w.reached(), w.google, w.note(), w.calls.register]).toEqual([[], null, null, 1])
 })
 
 it('⭐ AC 17 — a build that cannot receive any: Google\'s library is asked for nothing at all', async () => {

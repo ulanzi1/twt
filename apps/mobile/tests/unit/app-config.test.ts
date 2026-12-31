@@ -77,7 +77,7 @@ describe('app.config — non-production variants keep the prototype', () => {
 describe('app.config — app notifications on Android (Story 5.15, AC 17)', () => {
   const FILE = '/keys/google-services.json'
   it.each([[{}], [{ APP_VARIANT: 'development' }], [{ APP_VARIANT: 'preview' }], [{ APP_VARIANT: 'production', ...IDENTITY }]])(
-    '⭐ env %j: with the Firebase file, exactly two keys more; without it, or blank, neither',
+    '⭐ env %j: with the Firebase file, two keys and one plugin more; without it, or blank, neither',
     (env) => {
       const without = resolveAppConfig(env)
       expect(resolveAppConfig({ ...env, [GOOGLE_SERVICES_ENV]: '  ' })).toEqual(without)
@@ -87,6 +87,7 @@ describe('app.config — app notifications on Android (Story 5.15, AC 17)', () =
         ...without,
         android: { ...without.android, googleServicesFile: FILE },
         extra: { pushAndroid: true },
+        plugins: [...without.plugins!, './plugins/with-push-auto-init-off'],
       })
     },
   )

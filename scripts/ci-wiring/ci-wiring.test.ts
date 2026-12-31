@@ -142,7 +142,7 @@ describe('ci.yml — every image is built and started (Story 14.9)', () => {
 
 describe('a unit test that reads a text file still runs on a text-only change', () => {
   it('the ruled words are compared with the decision log in the pii-scrape job', () => {
-    expect(JSON.stringify(jobs['pii-scrape'])).toContain('@twt/i18n exec vitest run tests/statement-refusal-copy.test.ts');
+    expect(JSON.stringify(jobs['pii-scrape'])).toContain('@twt/i18n exec vitest run tests/statement-refusal-copy.test.ts tests/statement-page-copy.test.ts');
   });
 });
 

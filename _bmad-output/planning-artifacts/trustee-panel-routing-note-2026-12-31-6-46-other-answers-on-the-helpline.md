@@ -3,7 +3,7 @@
 > **Status: WRITTEN 2026-12-31, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.46. It follows your answers of 30 December (`2026-12-30-728`).
 > **None of the three blocks the build.** Q1 and Q2 are built on our suggestion until you decide; Q3 is ⛔ built.
 > **Nothing is live.** The system is not in production.
-> **Before it is sent:** BigDev reads the two new Hindi lines in question 3, and the commands in E4 are run again on the tip it is sent from.
+> **Ready to send:** BigDev read the two new Hindi lines in question 3 on 2026-12-31 (*"Hindi is fine"*), and the commands in E4 were run again the same day; each gave what is written there.
 
 **§0 gate (applied before writing):** each question is the Panel's: what the Trust tells a person, and whom. How the code is made and checked, and the operator's page, are ours.
 **Stripped of every reference, the questions read:** *"does a person who may have cheated hear that the request was approved?"*, *"what does a family hear when its review succeeded, or when its collection is already open?"* and *"what does a family hear when its request was closed but nobody is being paid yet?"*

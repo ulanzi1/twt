@@ -11,7 +11,7 @@ explicit refspec), on `origin/main` = `feb2a1d69`. Read from the code and the ru
 NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: this story holds `-765` (14.13's worktree holds `-764`) => next free `-766`. `main` ends at `-760`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31cq`.
+  - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31cq`, the Hindi read `2026-12-31ct`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -139,7 +139,8 @@ If the rulings come before the build ends, they are built here. If PQ3 comes lat
 - [ ] **Task 0 — Before any code** (all ACs)
   - [ ] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*).
   - [x] 0.2 DL1–DL9 with their costs and S1–S8 put to BigDev in one message: *"approve"*, 2026-12-31.
-  - [ ] 0.2a BigDev reads the Hindi of PQ3's two lines and sends the Panel note; run its E4 again on the sending tip.
+  - [x] 0.2a BigDev read the Hindi of PQ3's two lines: *"Hindi is fine"*, 2026-12-31. The note's E4 was run again the same day.
+  - [ ] 0.2b BigDev sends the Panel note; record it as SENT only then, and freeze its questions.
   - [x] 0.3 Recorded as author-commit `2026-12-31-765`, committed ALONE, before records and code.
 - [ ] **Task 1 — Words** (AC1, AC3)
   - [ ] 1.1 The four keys in both locale files, appended, with a `$comment.` naming `-728` and `-596`.

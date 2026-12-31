@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31ak (ae to aj are on other branches) (STORY 7.18 - IN PROGRESS via bmad-dev-story: row ready-for-dev -> in-progress. Rebased first (BigDev) onto main 951b769e8, 21 commits, the same lines and messages in each, checked commit by commit; row 7-27 is on it, so Task 1 may start. The three harms reproduced on the old code with the real matcher; baseline 1,018 tests green on the test server. Not pushed.)
 # last_updated: 2026-12-31y (STORY 7.18 - the Panel has RULED the follow-up: A, the family sees its whole account number (DR + KB, relayed; `2026-12-31-747`, committed alone). Story v1.8, no question open. Row unchanged; Task 1 waits for row 7-27. Not pushed. Records only)
 # last_updated: 2026-12-31x (STORY 7.18 - v1.7: staff sentence W3 replaced (BigDev; `2026-12-31-745`, fourth dated line); the follow-up note to the Panel is SENT (BigDev; channel and time not recorded), as committed at 16f44e2a1, not ruled, frozen; it stops no task. Row unchanged; Task 1 waits for row 7-27. Not pushed. Records only)
 # last_updated: 2026-12-31v (STORY 7.18 - v1.6: the family sees its whole account number too, and the bank is named throughout the upload (BigDev; `2026-12-31-745`, third dated line). One phrase ruled in `-746` changes, so a follow-up note to the Panel is WRITTEN, not sent. Row unchanged; Task 1 waits for row 7-27. Not pushed. Records only)
@@ -23981,7 +23982,8 @@ development_status:
   # 2026-12-31 (ledger `2026-12-31v`): v1.6. The family sees its whole account number (BigDev; `-745`, third dated line). It changes one phrase of `-746`: a follow-up note is WRITTEN, not sent; it stops no task, only the first real family.
   # 2026-12-31 (ledger `2026-12-31x`): v1.7. Every staff word answered. The follow-up note (the family's whole account number) is SENT (BigDev), not ruled; it stops no task. Left before Task 1: row 7-27 on main.
   # 2026-12-31 (ledger `2026-12-31y`): v1.8. The follow-up is RULED: A, the family sees its whole account number (`2026-12-31-747`, DR + KB). No question is open. Left before Task 1: row 7-27 on main.
-  7-18-a-late-statement-for-each-family-account: ready-for-dev
+  # 2026-12-31 (ledger `2026-12-31ak`): IN PROGRESS via bmad-dev-story. Rebased onto main 951b769e8, which holds row 7-27.
+  7-18-a-late-statement-for-each-family-account: in-progress
   # 2026-12-26: minted by `2026-12-26-663`. Real files: none of six banks reads correctly today. Any bank, Excel / CSV / text / readable PDF, proved by the running
   # balance; password kept on the server until the checking is done; ready-made libraries. The Panel note on the five-bank list is written, not sent.
   # Required before the first real drive (Row 81 (h)).

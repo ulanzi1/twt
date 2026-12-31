@@ -4,7 +4,7 @@ baseline_commit: 4de35a6e2
 
 # Story 7.18: A late statement for each of the family's accounts `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.18 at 4de35a6e2 (= origin/main, fetched), worktree .claude/worktrees/7-18-late-statement-each-account,
@@ -265,7 +265,7 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
+- [x] **Task 0 - Before any code**
   - [x] 0.1 DL1 to DL11 and W1 to W10 are answered and recorded: `2026-12-31-745`, committed alone.
   - [x] 0.1a W11 to W14, the new sentences in W1, W8 and W10, and the reading of a rejected payment are answered (`-745`, dated line).
   - [x] 0.2 PQ1 and PQ2: the note is written (`trustee-panel-routing-note-2026-12-31-7-18-asking-a-family-for-its-other-statement.md`), after BigDev read the Hindi.
@@ -273,17 +273,17 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
   - [x] 0.2b It is ruled and recorded: `2026-12-31-746`.
   - [x] 0.2c W3's new wording is answered (`-745`, fourth dated line).
   - [x] 0.2d The follow-up note (`trustee-panel-routing-note-2026-12-31-7-18-follow-up-whole-account-number.md`) is ruled: A (`2026-12-31-747`).
-  - [ ] 0.3 ⛔ Row `7-27` is on `main`. `git fetch`, rebase, diff `4de35a6e2..origin/main` over "Files to change", re-read what moved. It turns `proveTable` and `readTable` into generators that work in
+  - [x] 0.3 ⛔ Row `7-27` is on `main`. `git fetch`, rebase, diff `4de35a6e2..origin/main` over "Files to change", re-read what moved. It turns `proveTable` and `readTable` into generators that work in
         turns: write AC1 in that form.
-  - [ ] 0.4 Reproduce the three harms of "What is wrong today" with the real matcher on a fresh database, before fixing. If one does not reproduce, stop.
-  - [ ] 0.5 Baseline: run the specs under "Tests that will feel this" and write the result down.
-- [ ] **Task 1 - The days of a file (AC1, AC7)**
-  - [ ] 1.1 `coveredDays(head, lines, addedOn)` in a new `packages/bank-parsers/src/days.ts`, pure. ⚠ `parseDate` takes a WHOLE cell: find the dates inside a text with `DATE_IN_TEXT` of `pdf-rows.ts` (share it, made
+  - [x] 0.4 Reproduce the three harms of "What is wrong today" with the real matcher on a fresh database, before fixing. If one does not reproduce, stop.
+  - [x] 0.5 Baseline: run the specs under "Tests that will feel this" and write the result down.
+- [x] **Task 1 - The days of a file (AC1, AC7)**
+  - [x] 1.1 `coveredDays(head, lines, addedOn)` in a new `packages/bank-parsers/src/days.ts`, pure. ⚠ `parseDate` takes a WHOLE cell: find the dates inside a text with `DATE_IN_TEXT` of `pdf-rows.ts` (share it, made
         global), not `DAY_IN_TEXT` of `prove.ts`, which misses `01/Dec/2026`; then read each with `parseDate`. `BankParseResult` gains `days`.
-  - [ ] 1.2 The head (F18, F19): `rows.slice(0, headingIndex)` for a data file and for a PDF with headings. `rowsWithoutHeadings` returns `head` as a field of its own: the lines above "Balance" on its first page of payments,
+  - [x] 1.2 The head (F18, F19): `rows.slice(0, headingIndex)` for a data file and for a PDF with headings. `rowsWithoutHeadings` returns `head` as a field of its own: the lines above "Balance" on its first page of payments,
         and the pages before. ⛔ Its `rows` do not change. Prove with the existing suite that no line id and no proof moved, and with a PDF test of each kind that the period is found.
-  - [ ] 1.3 `checkListAgainstFile` returns the same days. Its answer for a file with no line but a printed period: the period, no longer `null`.
-  - [ ] 1.4 Measure again on BigDev's samples (`statement/` in the main checkout, git-ignored): counts and yes/no only, ⛔ never a line, a name or a number. Write the table into Debug Log.
+  - [x] 1.3 `checkListAgainstFile` returns the same days. Its answer for a file with no line but a printed period: the period, no longer `null`.
+  - [x] 1.4 Measure again on BigDev's samples (`statement/` in the main checkout, git-ignored): counts and yes/no only, ⛔ never a line, a name or a number. Write the table into Debug Log.
 - [ ] **Task 2 - The account and the days on the event (AC2)**
   - [ ] 2.1 `ReconciliationStatementUploadedPayloadSchema`: the four optional fields. `FamilyBank` gains `accountRank`. `chooseStatementAccount` beside `chooseStatementBank`, which it uses.
   - [ ] 2.2 `bankOf` in `routes.ts` becomes `accountOf`, for both routes; `UploadTarget` carries the rank. Contracts: `account_rank`, the two refusals. Regenerate `openapi/v1.yaml`, compare with anchors resolved.
@@ -391,6 +391,8 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
+
 ### Debug Log References
 
 - 2026-12-31, create-story: the period measurement (F5 to F7) was made with a throwaway script over the 16 sample files in `statement/`, printing only counts, yes/no and masked words. Six opened as data; four
@@ -398,6 +400,22 @@ holds"*, which is untrue from now on; which files print no days, and to ask for 
   not compared with the lines.
 - 2026-12-31, validate: F17 and F20 were made the same way, with the package's own reader over the same files, counts only: five files proved, four of them read with their numbers. AC1's rule found exactly one period in each of
   the four data files that print one. No PDF of the samples is read at present, so the rule was not tried on a real PDF.
+- 2026-12-31, dev-story, Task 0: the branch was rebased onto main `951b769e8` (from `4de35a6e2`; frontmatter keeps the old one). All tests run on the test server `twt-test`, own folder, database and port.
+  - 0.4, on the code as it was, real routes, matcher and sweeps, a drive whose fifteen days are over: all THREE harms reproduce. Each time the member who had paid was offered as `no_statement_entry`.
+  - 0.5, baseline, all green: api reconciliation 110, domain (reconciliation, settle, races) 296, jobs live 13, bank-parsers 426, contracts 15, admin 91, mobile 67.
+- 2026-12-31, Task 1.4, the 16 samples again, on BigDev's Mac, counts and yes/no only. "Wider" is how many days the printed period adds before the first line and after the last:
+
+  | Kind | Files | Printed days believed | Wider at the start | Wider at the end |
+  |---|---|---|---|---|
+  | Data files that prove and print a period | 4 | 4 | 0, 1, 2, 15 days | 0, 2, 6, 7 days |
+  | Data file that proves and prints none | 1 | 0 | - | - |
+  | PDF read for a list, period believed | 1 | 1 | 2 days | 7 days |
+  | PDFs read for a list, a period AC1's rule does not know | 2 | 0 | - | - |
+  | Not proved by their dates | 2 | - | - | - |
+  | Locked, or no text | 6 | - | - | - |
+
+  ⚠ The two PDFs of the fourth row DO print their days: one as "Statement of … account … (D to D)", with neither "period" nor "from"; one as "for the period …" with dates in a form that no reader of ours knows.
+  AC1 names the words, so the rule was not widened: such a file counts by its first and last line, which only ever asks for more. Put to BigDev at the end of the story.
 
 ### Completion Notes List
 

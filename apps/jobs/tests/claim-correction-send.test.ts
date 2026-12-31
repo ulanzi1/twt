@@ -199,7 +199,7 @@ describe('sendClaimCorrectionSms — the provider result mapping (AC3)', () => {
       providerMessageId: 'gw-42',
       detail: null,
     });
-    expect(c.sent[0]).toContain('Claim 3F2A9C1E:');
+    expect(c.sent[0]).toContain('Request for support 3F2A9C1E:');
     expect(c.sent[0]).toContain('1800123456');
     // ⭐ 6.37 MG3 — MSG91's id and the NAMED values, in slot order (the body stays the oracle, ⛔ sent).
     expect(c.messages[0]).toMatchObject({

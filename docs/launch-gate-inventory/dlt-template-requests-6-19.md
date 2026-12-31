@@ -76,7 +76,7 @@ shorter per-segment length.
   ⚠ Before (7): choose the pre-flight key per roster Row 32 note (6.1) — a SEPARATE template-read key (a different value, its
   secret name in `SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME`) until MSG91 confirms in writing that an SMS-only key may read templates (S3).
   (7) Once the two OTP templates (15, 16) are set, prove the pre-flight from the DEPLOYED jobs process (roster Row 32 (e)): inside the
-  jobs container run `node apps/jobs/dist/src/sms-otp-preflight-cli.js`. ⚠ Only that run is the evidence — a run from a checkout
+  jobs container run `node --import tsx apps/jobs/src/sms-otp-preflight-cli.ts` (Story 14.9: the image runs from its source). ⚠ Only that run is the evidence — a run from a checkout
   (`pnpm --filter @twt/jobs sms:preflight`) leaves from another IP (IP security is on) and, off production, reads a local key, so it
   proves neither the jobs key nor its egress (roster Row 32 note (6.3)). It only READS the two templates from MSG91 — ⛔ a text is sent —
   prints ONE JSON line for both (⛔ the key, ⛔ a template id, ⛔ a text; it carries each version's sender id) and exits 0 only when both

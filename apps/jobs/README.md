@@ -76,7 +76,8 @@ Behaviour:
 The long-lived worker process for this workspace — the canonical job-queue + idempotency
 substrate every downstream consumer reuses (AR-5 / AR-58). Unlike the one-shot CLIs above,
 `boot.ts` stays up: it constructs the boss, registers workers, schedules crons, serves a
-health endpoint, and drains on SIGTERM. The Dockerfile `CMD` runs `dist/src/boot.js`.
+health endpoint, and drains on SIGTERM. The Dockerfile `CMD` runs `node --import tsx apps/jobs/src/boot.ts`
+(Story 14.9: from the source, as in development; the built files cannot run).
 
 | File          | Purpose                                                                                                                 |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------- |

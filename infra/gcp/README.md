@@ -89,6 +89,11 @@ Story 1.5 adds `cloud-kms-dev.tf` to this directory with:
 | `google_kms_crypto_key_iam_member` (Tier-1)   | `roles/cloudkms.cryptoKeyEncrypterDecrypter` | additive; bound to `var.app_service_account_email` when non-null |
 | `google_kms_crypto_key_iam_member` (Tier-2)   | `roles/cloudkms.signerVerifier`        | additive; bound to `var.app_service_account_email` when non-null |
 
+⚠ **These two rights are not enough** (Story 14.9, F22). Before its first use of a key the code asks Google what kind of key it is
+(`getCryptoKey`: it must be HSM), and neither role allows that question. The servers' account also needs `roles/cloudkms.viewer` on BOTH
+keys; without it no staff member can sign in. `cloud-kms-dev.tf` does not grant it: the operator does. The servers sign under one
+VERSION of the Tier-2 key, `ADMIN_HMAC_KEY_VERSION` (`infra/dokploy/README.md`): changing it hides everybody stored before.
+
 The Tier-1 KEK carries `rotation_period = ${var.kms_kek_rotation_period_seconds}s`
 (default 31536000 = 365 days; architecture §5.9 line 3324). The Tier-2 HMAC key
 does **not** have `rotation_period` — Cloud KMS MAC keys do not support automatic

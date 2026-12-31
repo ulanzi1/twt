@@ -28,7 +28,129 @@ Dokploy **application definitions** + the **per-Pariwar branding-swap recipe** +
 | `api`    | `@twt/api`     | Fastify API (provisioning + auth + audit surfaces)        | `/api/v1/**`, on every host      |
 | `admin`  | `@twt/admin`   | Admin SPA (all staff pages)                               | `https://<ADMIN_HOST>/**`, its own host (Story 14.8) |
 | `jobs`   | `@twt/jobs`    | pg-boss worker (audit integrity cron, mirror, idempotency)| _(no ingress — worker)_          |
-| `public` | `@twt/public`  | Public Astro shell — serves each Pariwar's branded chrome | `/p/<pariwar_id>/**` (per §2.5)   |
+| `public` | `@twt/public`  | Public Astro site — ONE Pariwar, `PUBLIC_PARIWAR_ID`       | `https://<PUBLIC_HOST>/**` and `https://www.<PUBLIC_HOST>/**`, except `/api/v1` (Story 14.9) |
+
+## Before the first deployment (Story 14.9, `2026-12-31-753`)
+
+⚠ Everything in this section was tried on a test server with a stand-in for Google. ⛔ Nothing was tried against Google Cloud,
+Cloudflare or Dokploy itself. The host needs **Docker 25 or later** (the health checks' `start_interval`).
+
+**In this order:** the Google project, the two keys and the rights; the secrets; the database, migrated (`docs/runbooks/deploy.md`
+§2 step 4); the certificate and the DNS records; the settings in Dokploy; the deployment; the first staff account.
+
+### 1. The settings (Dokploy project environment)
+
+**Required.** Without one the deployment stops and names it.
+
+| Setting | Read by | Holds |
+| --- | --- | --- |
+| `ENV` | api, jobs | `staging` or `prod`: a part of the secrets' names below |
+| `PUBLIC_HOST` | api, public | the bare MAIN domain in small letters, e.g. `example.org`. The public site's address and what staff passkeys are tied to; it replaces `WEBAUTHN_RP_ID` |
+| `ADMIN_HOST` | api, jobs, admin | the bare host name of the admin site, a name under `PUBLIC_HOST` (next chapter) |
+| `GOOGLE_CLOUD_PROJECT` | api, jobs | the Google project where the SECRETS lie |
+| `ADMIN_KEK_RESOURCE_NAME` | api, jobs | the encryption key, `projects/…/cryptoKeys/pii-tier-1-kek` |
+| `ADMIN_HMAC_RESOURCE_NAME` | api, jobs | the signing key, `projects/…/cryptoKeys/pii-tier-2-hmac`, ⛔ without `/cryptoKeyVersions/…` |
+| `ADMIN_HMAC_KEY_VERSION` | api, jobs | the version of the signing key, a number: `1` for a new key. ⛔ **Changing it hides everybody stored before:** people are found by a value signed under it |
+| `ADMIN_KMS_LOCATION` | api, jobs | `asia-south1` |
+| `SERVICE_DATABASE_URL` | api, jobs | the database address of the service login |
+| `PUBLIC_DATABASE_URL` | public | the database address of the public site's OWN login, one that can write nothing (ADR-0022 §3). ⛔ Not the shared one |
+| `PUBLIC_PARIWAR_ID` | public | the id of the Pariwar the public site shows |
+| `SESSION_SECRET` | api | at least 32 random characters |
+| `OTP_AUDIT_CORRELATION_KEY` | api | a long random text; the audit log's hashes of login codes are keyed with it |
+| `DOKPLOY_API_URL`, `DOKPLOY_API_TOKEN` | api | Dokploy's deploy API |
+| `SMS_GATEWAY_API_KEY_SECRET_NAME` | api, jobs | the NAME of the secret that holds the MSG91 key |
+
+`KMS_TEST_MODE: live` is written in the file. ⛔ With anything else the api and jobs refuse to start in production: they would store
+names, mobiles, PAN and bank details under stand-in keys, and nobody could read them once the real keys are set.
+
+**Optional.** ⚠ Leave a setting OUT when it has no value. `NAME=` with nothing after it is an empty text, which the code can take for
+a value.
+
+| Setting | Read by | Without it |
+| --- | --- | --- |
+| `CLAIM_DOCUMENT_BUCKET`, `BANK_STATEMENT_BUCKET`, `IDENTITY_DOCUMENT_BUCKET` | api, jobs | that kind of upload is refused, and each start writes one error line that names the bucket. ⛔ Nothing is kept on the container's own disk |
+| `SELF_VERIFY_SCREENSHOT_BUCKET`, `HELPDESK_ATTACHMENT_BUCKET`, `MEMORIAL_PHOTO_BUCKET` | api | the same |
+| `DEFAULT_SIGNUP_PARIWAR_ID`, `VYAWASTHA_SHULK_VPA` | api | nobody can sign up in the app |
+| `TURNSTILE_SECRET_NAME` | api | ⚠ Cloudflare's check for robots lets every request pass |
+| `DIGILOCKER_CLIENT_ID_SECRET_NAME`, `DIGILOCKER_CLIENT_SECRET_SECRET_NAME`, `DIGILOCKER_REDIRECT_URI`, `DIGILOCKER_REDIRECT_URI_ALLOWLIST` | api | ⛔⛔ the api uses a TEST stand-in for DigiLocker, in production too: it answers for everybody "identity checked, Fixture Member". ⛔ Never set `DEFAULT_SIGNUP_PARIWAR_ID` before these are set (deferred-work, 14.9) |
+| `DIGILOCKER_ISSUER_CERT_PEM`, `DIGILOCKER_ISSUER_CERT_URL`, `DIGILOCKER_ISSUER_CERT_KEY_ID` | jobs | DigiLocker's certificate is not fetched; the daily job says so in its log |
+| `SHEPHERD_FALLBACK_ACTOR_ID`, `SHEPHERD_FALLBACK_DISPLAY`, `SHEPHERD_FALLBACK_PHONE`, `SHEPHERD_FALLBACK_WHATSAPP` | jobs | a death claim has nobody when no staff member can be reached |
+
+The older optional ones (`APP_…`, `SMS_REPORT_…`, `SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME`, `INVITE_LINKS_ENABLED`,
+`CLAIM_NOMINEE_CALLS_CLEARED`) are described beside them in `compose.yaml` and below. ⚠ `APP_LINKS_BASE_URL` (`https://` + the main
+domain) stays a setting of its own, because empty it keeps the links in texts and invites off (roster Row 29). When it is set, it and
+`PUBLIC_HOST` **must name the same domain**.
+
+`pnpm deploy-settings:test` fails when a server reads a setting that is neither passed by `compose.yaml` nor listed, with its reason, in
+`scripts/deploy-settings/exceptions.ts`. The switches that wait for a roster row are in that list, and ⛔ not in `compose.yaml`.
+
+### 2. The secrets to create in Google Secret Manager
+
+In the project of `GOOGLE_CLOUD_PROJECT`, with exactly these names:
+
+| Name | Holds |
+| --- | --- |
+| `twt-<ENV>-cloud-sql-conn-string` | the database address of the app login (production does not read `DATABASE_URL`) |
+| `twt-<ENV>-argon2-pepper` | a long random text. ⛔ Never change it: no password would fit any more |
+| `twt-<ENV>-member-jwt-private-key` | an ES256 private key in PKCS8 PEM: `openssl ecparam -name prime256v1 -genkey -noout \| openssl pkcs8 -topk8 -nocrypt` |
+| the name in `SMS_GATEWAY_API_KEY_SECRET_NAME` | the MSG91 key |
+| `sms-dlt-template_id-otp_login`, `sms-dlt-template_id-otp_step_up` | MSG91's ids of the two code templates |
+
+⚠ **Dots become dashes.** The DLT sheet and the code call the last two `sms.dlt.template_id.otp_login` and `….otp_step_up`. Google allows no
+dot in a secret's name, so the servers ask for `-` in its place. The same holds for every other name with dots (`sms.dlt.…`,
+`sms.claim_correction.helpline_number.…`, `wa.template.…`): create it with dashes.
+
+### 3. The rights of the machine's service account
+
+On the Dokploy machine the servers sign in to Google as the machine itself. Its service account needs:
+
+- to read those secrets: "Secret Manager Secret Accessor";
+- on the encryption key: "Cloud KMS CryptoKey Encrypter/Decrypter" AND "Cloud KMS Viewer";
+- on the signing key: "Cloud KMS CryptoKey Signer/Verifier" AND "Cloud KMS Viewer". ⚠ Before its first use of a key the code asks Google
+  whether it is a hardware (HSM) key; without "Viewer" that question is refused, and every sign-in with it (`../gcp/README.md`);
+- to read, write and delete in each bucket.
+
+### 4. The certificate
+
+Cloudflare stands in front of both addresses and accepts only a valid certificate behind it. ⛔ Not Let's Encrypt: Cloudflare sends its
+check on port 80 on to HTTPS, so the first certificate may never come. Cloudflare's own **Origin CA** certificate is made for this:
+
+1. Cloudflare, the zone, SSL/TLS, **Origin Server**, **Create Certificate**.
+2. Hostnames: `example.org` and `*.example.org` (the main domain, `www.` and the admin site). The longest time offered.
+3. Copy the certificate and the private key. ⚠ Cloudflare shows the key once.
+4. Dokploy, Settings, **Certificates**, add: paste both.
+5. **Write down the day it ends.** Nobody warns: on that day both sites stop, and the phone app with them.
+
+It is trusted only behind Cloudflare: opened directly, the server shows a warning. That is right.
+
+### 5. The first staff account
+
+From a checkout with `pnpm install` done, on a machine that reaches the database and may use the secrets and the keys:
+
+```
+NODE_ENV=production KMS_TEST_MODE=live PROVISION_ALLOW_REMOTE=yes \
+ADMIN_EMAIL=… ADMIN_DISPLAY_NAME='…' ADMIN_ROLE=… \
+  pnpm provision:admin
+```
+
+with the api's own settings beside them, spelled as the api gets them: `DATABASE_URL_SECRET_NAME`, `ARGON2_PEPPER_SECRET_NAME`,
+`MEMBER_JWT_PRIVATE_KEY_SECRET_NAME`, `WEBAUTHN_RP_ID` (the main domain), `WEBAUTHN_EXPECTED_ORIGIN` (`https://` + `ADMIN_HOST`),
+`SESSION_SECRET`, `OTP_AUDIT_CORRELATION_KEY`, `GOOGLE_CLOUD_PROJECT` and the four `ADMIN_…` of the keys. ⛔ Without
+`NODE_ENV=production` and `KMS_TEST_MODE=live` the account is stored under stand-in keys, and that person can never sign in.
+`PROVISION_DRY_RUN=1` shows what it would do and writes nothing; without `ADMIN_ROLE` the account is a `pariwar_admin`.
+
+A production run of the migrations (`pnpm db:migrate`) needs `DATABASE_URL_SECRET_NAME` too: ⛔ the development database is no longer
+the default there.
+
+### Starting, stopping, checking
+
+- **The api and jobs take about 10 s to start.** Their health checks (`/api/v1/_meta/health` on 3000, `/health` on 8080) tell Docker when
+  they are ready. Until then, and after six failed checks, Traefik leaves the api out and `/api/v1` answers 503. `public` has none on
+  purpose: a visitor would get "no such page" (404) while it starts, instead of a 502.
+- jobs gets 40 s to finish its running work. `public` runs under Docker's own first process (`init`), because Astro's server ignores
+  the stop signal.
+- `scripts/image-check/check.sh <app>` starts one built image with this file's settings and a stand-in for Google; CI does it for all
+  four on every code change (`image` in `ci.yml`).
 
 ## The admin site's address (Story 14.8, `2026-12-30-742`)
 
@@ -39,15 +161,16 @@ domain is ⛔ no address (404).
 | Setting (Dokploy project environment) | Holds |
 | --- | --- |
 | `ADMIN_HOST` | the bare host name in small letters, e.g. `admin.example.org`. ⛔ No `https://`, no slash, no path, no port, no dot at the end |
-| `WEBAUTHN_RP_ID` | the Trust's MAIN domain, e.g. `example.org` (⛔ not the admin host): what staff passkeys are tied to |
+| `PUBLIC_HOST` | the Trust's MAIN domain, e.g. `example.org` (⛔ not the admin host): what staff passkeys are tied to. Since Story 14.9 the api gets its `WEBAUTHN_RP_ID` from it |
 
 - `ADMIN_HOST` is the ONE place the address is written. The admin router, the api's sign-in check (`WEBAUTHN_EXPECTED_ORIGIN`) and
   the links in staff emails (`ADMIN_APP_ORIGIN`, `jobs`) are all made from it.
 - **Unset or empty:** the deployment stops and names it; the api is not deployed either. **Mistyped** (a capital letter, `https://`
-  in front, a slash or a path at the end, a port, a dot at the end), or not a name UNDER `WEBAUTHN_RP_ID` (the main domain itself,
-  another domain), or its `www.`, or under a `WEBAUTHN_RP_ID` of one word (`org`): the api refuses to start and says so. ⚠ The router is made from the value all the same: with the main
+  in front, a slash or a path at the end, a port, a dot at the end), or not a name UNDER `PUBLIC_HOST` (the main domain itself,
+  another domain), or its `www.`, or under a `PUBLIC_HOST` of one word (`org`): the api refuses to start and says so. ⚠ The router is made from the value all the same: with the main
   domain or `www.` in `ADMIN_HOST`, the admin site takes the public site's addresses until it is corrected.
-- ⚠ **`WEBAUTHN_RP_ID` cannot be changed later without a cost:** every passkey stops working, and every member of staff registers
+- So a mistyped `PUBLIC_HOST` stops the api too.
+- ⚠ **`PUBLIC_HOST` cannot be changed later without a cost:** every passkey stops working, and every member of staff registers
   again. Because it is the main domain, the admin site can move to another name under it. The price: any site the Trust runs under
   that domain could ask for the passkey.
 - The DNS record is `cloudflare_record.admin` in `infra/cloudflare/zone.tf`; it makes `admin.` + the zone's name, and `ADMIN_HOST` must be exactly that.
@@ -56,19 +179,29 @@ domain is ⛔ no address (404).
 **The routing rules** (labels in `compose.yaml`; Dokploy's Traefik reads them from Docker):
 
 - A container without `traefik.enable=true` is ignored, and Traefik reaches it only over `dokploy-network`.
-- **All five routes are HTTPS only** (`entrypoints=websecure`). A router that names no entry point also answers on port 80, in plain
+- **All four routes are HTTPS only** (`entrypoints=websecure`). A router that names no entry point also answers on port 80, in plain
   HTTP: ⛔ never leave the label out.
-- **The priorities are written down** (`twt-api` 20000, `twt-api-down` 15000, `twt-admin` 10000, the public site's two none). Without them Traefik ranks
+- **The priorities are written down** (`twt-api` 20000, `twt-api-down` 15000, `twt-admin` 10000, `twt-public` 5000). Without them Traefik ranks
   the rules by their LENGTH: with a long host name the admin page answered for the API, with a short one the public site for `/p/…`.
 - **While the api's container is stopped or gone,** `/api/v1` on every host goes to the `admin` server, which answers 503
-  (`twt-api-down`). Without it the main domain answers 404, which the phone app reads as "not found". ⚠ Not covered: a new
-  api container that runs but does not listen yet (Traefik's 502), and a moment with the `admin` container down as well (404).
-- ⛔ **Do not also add the admin address under Dokploy's Domains:** its label has no priority.
+  (`twt-api-down`). The same while a new api container starts: its health check keeps Traefik away until it is ready (Story 14.9).
+  Without it the main domain answers 404, which the phone app reads as "not found". ⚠ Not covered: a moment with the `admin`
+  container down as well.
+- **One rule by host name serves the whole public site** (Story 14.9, `-753` DL4): everything on `PUBLIC_HOST` and `www.` + `PUBLIC_HOST`,
+  except `/api/v1`. A new page needs no new rule. The pages stand at both addresses. An address that is no page gets the site's own 404.
+- A host name that is not ours gets Traefik's 404 for everything but `/api/v1`, which answers on every host.
+- ⛔ **Do not also add these addresses under Dokploy's Domains:** its label has no priority.
 
-`apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site, and fails when one would not arrive.
-⚠ Row `14-9` is still open: the images of `api` and `jobs` cannot start yet, and most pages of `public` have no route.
+`apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site and every page file of the public site,
+and fails when one would not arrive.
+
+⚠ **All visitors count as one** until row `14-10`: the public site allows 60 list pages a minute for everybody together, and the api
+counts per Cloudflare server. ⛔ Do not open the public site or the app to members before that row.
 
 ## Path-scoped routing (AC-3) — straight to Dokploy, Cloudflare path-routing GATED
+
+> ⚠ 2026-12-31 (Story 14.9): this chapter describes a plan. The public site has no page under `/p/<id>/`: it shows one Pariwar,
+> `PUBLIC_PARIWAR_ID`, at the root. An address under `/p/` on the main domain gets the site's 404.
 
 Each Pariwar is served under the **`/p/<pariwar_id>/`** prefix (architecture §2.5 + AR-25)
 on the SINGLE multi-tenant deployment — NOT a separate stack per Pariwar. The active
@@ -82,24 +215,20 @@ emits the `{ pariwarId, pathScope: "/p/<id>/", branding }` descriptor the live
 DPDPA legal review (D1-1.13, ADR-0010 OPEN) — route straight to Dokploy for now and
 **do NOT assert DPDPA compliance**.
 
-## App links (Story 6.30, `2026-10-10-312` AL9) — exact paths on the `public` service
+## App links (Story 6.30, `2026-10-10-312` AL9)
 
-A second Traefik router on `public`, `twt-public-app-links`, serves the app-link surfaces at the ROOT (they cannot live under
-`/p/<id>/`: Apple and Android fetch `/.well-known/…` at the host root, and the link in a text is `https://<domain>/peer-request?c=…`):
+The app-link files and pages stand at the ROOT of the main domain: Apple and Android fetch `/.well-known/…` there, and the link in a
+text is `https://<domain>/peer-request?c=…`. Since Story 14.9 the public site's one rule serves them like every other page; the
+router with a list of exact paths (`twt-public-app-links`) is gone.
 
-| Path | What | Matcher |
-| --- | --- | --- |
-| `/.well-known/apple-app-site-association` | iOS Universal Links file (server endpoint, `application/json`) | `Path(...)` — exact |
-| `/.well-known/assetlinks.json` | Android App Links file | `Path(...)` — exact |
-| `/peer-request` | the plain fallback page (one `Path(...)` per entry of `packages/contracts/src/app-links/app-link-paths.json`) | `Path(...)` — exact |
-| `/invite` | the plain page for a member's invite link (Story 13.7) | `Path(...)` — exact |
-| `/_astro/*` | the site's hashed static CSS (public, data-free — ⛔ never a page); without it the fallback page is unstyled | `PathPrefix(...)` |
+| Path | What |
+| --- | --- |
+| `/.well-known/apple-app-site-association` | iOS Universal Links file (server endpoint, `application/json`) |
+| `/.well-known/assetlinks.json` | Android App Links file |
+| `/peer-request` | the plain fallback page (one page per entry of `packages/contracts/src/app-links/app-link-paths.json`) |
+| `/invite` | the plain page for a member's invite link (Story 13.7) |
 
-⛔ Never `PathPrefix(`/.well-known/`)` (ACME and any future well-known path would reach Astro); ⛔ never `PathPrefix(`/peer-request`)`
-(a plain string prefix — `/peer-requests` would match). Traefik's `Path()` ignores the query. A new app-link path needs a new
-`Path(...)` here — `apps/public/tests/app-link-pages-lockstep.test.ts` fails otherwise.
-
-The `public` service's environment carries ONLY the app-link variables (every value public; unset is safe — the files answer 404,
+The app-link variables of the `public` service (every value public; unset is safe — the files answer 404,
 the page says "the app" and shows ⛔ no store button). Values are owed at roster Row 29 (a) / (c):
 
 | Variable | Holds |
@@ -111,9 +240,7 @@ the page says "the app" and shows ⛔ no store button). Values are owed at roste
 
 The `jobs` service gains `APP_LINKS_BASE_URL` (the Trust's domain as an https origin — read by Story 6.27c). ⭐ Story 13.7: the `api`
 service reads the SAME value, with `INVITE_LINKS_ENABLED` (exactly `1` ⇒ on; unset ⇒ off) — the member's invite link stays off until the
-roster row `member-invite-links-live` closes. ⚠ The `public`
-service's own `DATABASE_URL` / `PUBLIC_API_ORIGIN` are still ⛔ not wired in this file (a deferred-work item, outside 6.30), and the
-as-built `/p/` rule vs the root-level Astro pages mismatch is recorded, ⛔ not re-architected. The edge rule that keeps Cloudflare's
+roster row `member-invite-links-live` closes. The edge rule that keeps Cloudflare's
 challenges off the two files is `infra/cloudflare/waf.tf` (the `waf_custom` skip). Dev wires, operator applies (ADR-0011 §5) —
 roster Row 29 (g).
 

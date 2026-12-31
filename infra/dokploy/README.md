@@ -57,9 +57,12 @@ staff account.
   - ⛔ **Always the same login for one database server.** The roles belong to the whole server: a second login that runs the migrations
     into another database there is refused (*"Only roles with the ADMIN option…"*). The same login may make a second database.
   - It owns every table, so it may also switch off the triggers that keep the audit log unchangeable (`deferred-work.md`, 14.13-D1).
-  - A later migration that would miss stored rows under this login **stops, and nothing of the run is applied**; the last line of the
-    message names the way out. ⚠ Not everything is stopped: a foreign key added to a table that already has rows is checked against
+  - A migration after `0275` that would miss stored rows under this login **stops, and nothing of the run is applied**; the last line of
+    the message names the way out. CI's image check shows most of them in the pull request already; one that only runs when rows are
+    stored is first stopped here. ⚠ Not everything is stopped: a foreign key added to a table that already has rows is checked against
     none. How to write them: `packages/domain/README.md` §3.
+  - ⚠ Terraform's environment `dev` names this login `twt_dev_app`, as local Docker's superuser is called. There it is no superuser and
+    gets no switch into `twt_service` either (tried).
   - ⚠ Tried on a test server (PostgreSQL 16) with a login of this shape, and by CI at every code change: all migrations run and the
     api starts. Once by hand: the first staff account was made and signed in with its password, up to the question for the passkey. ⛔ No
     more of the api was used under this login, and nothing was tried against Cloud SQL.

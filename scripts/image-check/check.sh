@@ -54,17 +54,21 @@ if [ "$app" != admin ]; then
   # stops a real first deployment.
   wrote="$(cd "$root" && env GOOGLE_APPLICATION_CREDENTIALS= DRIZZLE_FORCE_SECRET_MANAGER= NODE_ENV=development \
     DATABASE_URL="postgresql://twt_check_app:devpass@$address/twt_check?sslmode=disable" pnpm --silent db:migrate 2>&1)" || {
+    # Each line cut, ⛔ not the whole: Postgres's reason and the way out are its last lines.
     printf '%s\n' "$wrote" | cut -c1-1200 >&2
     fail "the migrations do not run for a login that is no superuser"
   }
   tail -1 <<<"$wrote"
 
   as_app() { compose exec -T postgres psql "postgresql://twt_check_app:devpass@127.0.0.1/twt_check" -v ON_ERROR_STOP=1 -qAt -c "$1" 2>&1; }
-  # Every request does the first; the second would let the app's login read every Pariwar.
+  # Every request does the first; the second is the jobs' role, with rights of its own that the app's login must not have.
   seen="$(as_app 'BEGIN; SET LOCAL ROLE twt_app; SELECT current_user; ROLLBACK')" || true
   [ "$seen" = twt_app ] || fail "the app's login cannot switch into twt_app: $seen"
   seen="$(as_app 'SET ROLE twt_service')" && fail "the app's login can switch into twt_service"
   [[ "$seen" == *'permission denied to set role "twt_service"'* ]] || fail "asked for twt_service, the database said: $seen"
+  # Nor its rights without the switch: SET ROLE alone would not show a membership that hands them over by inheritance.
+  seen="$(as_app "SELECT pg_has_role('twt_check_app', 'twt_service', 'USAGE')")" || true
+  [ "$seen" = f ] || fail "the app's login has the rights of twt_service without switching: $seen"
   seen="$(as_app "SELECT string_agg(rolname, ' ' ORDER BY rolname) FROM pg_roles WHERE (rolname IN ('twt_app', 'twt_service') AND NOT rolcanlogin
     OR rolname = 'twt_check_app') AND NOT rolsuper AND NOT rolbypassrls")" || true
   [ "$seen" = 'twt_app twt_check_app twt_service' ] || fail "a role may log in, is a superuser or has BYPASSRLS; in order are only: $seen"

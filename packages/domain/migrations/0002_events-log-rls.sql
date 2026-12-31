@@ -22,11 +22,15 @@
 --      whatever name (CURRENT_USER: Terraform names the login twt_<env>_app).
 --      Since Postgres 16 the login that made a role may give it away but not
 --      switch into it, and every request does SET LOCAL ROLE twt_app. ⛔ It
---      never gets twt_service: a deployment has a login of its own for that
---      (deferred D9-1.6; roster Row 26). Only the login of development and CI,
---      twt_dev_app (= POSTGRES_USER = superuser), which plays every part, gets
---      both, where it exists. The table grants let a `SET ROLE twt_app` session
---      actually read/write events_log.
+--      is never given the switch into twt_service: a deployment has a login of
+--      its own for that (deferred D9-1.6; roster Row 26). ⚠ As the maker of
+--      twt_service it keeps the right to give that role away, also to itself
+--      (a cost of DL2; deferred 14.13-D1). Only the login of local Docker and
+--      CI, twt_dev_app where it is a SUPERUSER (= POSTGRES_USER), which plays
+--      every part, gets both. ⛔ By the superuser, not by the name alone:
+--      Terraform's environment `dev` names a deployment's login twt_dev_app
+--      too, and that one is no superuser. The table grants let a
+--      `SET ROLE twt_app` session actually read/write events_log.
 --   4. ALTER TABLE events_log FORCE ROW LEVEL SECURITY — applies RLS even to the
 --      table owner (a non-superuser owner in production), so no future
 --      owner-run migration silently reads cross-tenant rows.
@@ -41,7 +45,8 @@
 -- because it had never run past development, and a database that ran the old
 -- text does not notice: drizzle compares the date of the last applied
 -- migration, not the file's hash. The schema and the memberships of a new
--- development database are the same as before.
+-- development database are the same as before. Step 3 once more the same day,
+-- from the story's code review: twt_service only to a superuser twt_dev_app.
 --
 -- The USING/WITH CHECK expression is `pariwar_id = nullif(current_setting(
 -- 'app.pariwar_id', true), '')::uuid`. The `nullif(…, '')` maps an unset session
@@ -82,6 +87,9 @@ GRANT twt_app TO CURRENT_USER;--> statement-breakpoint
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'twt_dev_app') THEN
     GRANT twt_app TO twt_dev_app;
+  END IF;
+  -- ⛔ Only a superuser of that name: the header, point 3.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'twt_dev_app' AND rolsuper) THEN
     GRANT twt_service TO twt_dev_app;
   END IF;
 END $$;--> statement-breakpoint

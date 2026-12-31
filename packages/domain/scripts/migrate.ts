@@ -1,22 +1,23 @@
 // drizzle-kit migrate wrapper.
 //
 // Resolves the connection string via Secret Manager (or local DATABASE_URL
-// fallback) before invoking the drizzle-orm/node-postgres migrator. Exists
-// because drizzle-kit's CLI cannot await async credential lookup; this
+// fallback) before drizzle's migrator is called (in ./apply-migrations.ts).
+// Exists because drizzle-kit's CLI cannot await async credential lookup; this
 // wrapper closes that gap.
 //
 // Invoked by `pnpm --filter @twt/domain db:migrate` (and the root
 // `pnpm db:migrate` shortcut). Idempotent: re-running after a successful
 // apply is a no-op (drizzle-kit consults __drizzle_migrations).
 //
-// The work itself, and the stop for a later migration that would silently
-// miss rows, is in ./apply-migrations.ts (Story 14.13).
+// The work itself, and the stop for a migration that would silently miss
+// rows, is in ./apply-migrations.ts (Story 14.13). ⛔ Keep `oldMigrations`
+// below: without it the old migrations get the stop too, and 13 of them stop.
 
 import 'dotenv/config';
 import { fileURLToPath } from 'node:url';
 
 import { resolveConnectionString } from '../src/secrets.js';
-import { applyMigrations, rowSecurityHint } from './apply-migrations.js';
+import { applyMigrations, OLD_MIGRATIONS, rowSecurityHint } from './apply-migrations.js';
 
 async function main(): Promise<void> {
   const connectionString = await resolveConnectionString();
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
   await applyMigrations({
     connectionString,
     migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url)),
+    oldMigrations: OLD_MIGRATIONS,
     // Surface in-flight pool errors during migration as fatal: the default
     // createDb handler only logs, which can leave a partially-applied migration
     // looking like a success.

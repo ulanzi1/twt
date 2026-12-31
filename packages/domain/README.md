@@ -32,7 +32,7 @@ packages/domain/
 │   └── meta/{_journal,0000_snapshot}.json
 ├── scripts/
 │   ├── migrate.ts          db:migrate command (resolves Secret Manager → apply-migrations.ts)
-│   └── apply-migrations.ts drizzle's migrator + the stop for a later migration that would miss rows (§3)
+│   └── apply-migrations.ts drizzle's migrator + the stop for a migration that would miss rows (§3)
 ├── seed/
 │   ├── dev/                synthetic seed data (no PII per architecture §5.5)
 │   └── staging/
@@ -130,10 +130,14 @@ pnpm db:check
 ### A migration that reads or changes stored rows (Story 14.13)
 
 A deployment's login is no superuser, and our tables force row security on their owner too. There, such a statement finds **no rows and
-says nothing**; in development and CI the login is a superuser, so it works and no test shows it. `pnpm db:migrate` therefore stops it, on
-every database that already has migrations: a statement that begins with `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `DO`, `SELECT`, `WITH`,
-`COPY` or `CALL` runs under `row_security = off`, which makes Postgres refuse it (42501) instead of leaving rows out. Nothing of the run
-stays. ⚠ You see it first at the staging deployment. So write, for **each** table with forced row security that it reads or changes:
+says nothing**; in development and CI the login is a superuser, so it works and no test shows it. `pnpm db:migrate` therefore stops it. In
+every migration after `0275` (the 272 up to it never get the stop), on every database, a statement that begins with `INSERT`, `UPDATE`,
+`DELETE`, `MERGE`, `DO`, `SELECT`, `WITH`, `COPY`, `CALL`, `EXPLAIN`, `EXECUTE`, `DECLARE`, `TABLE` or `VALUES` runs under
+`row_security = off`, which makes Postgres refuse it (42501) instead of leaving rows out, also when the table is empty. Nothing of the
+run stays. Mostly you see it in the pull request: CI's image check migrates an empty database under a login shaped like a
+deployment's. ⚠ Not there: a statement that Postgres reaches only when rows are stored (inside an `IF` or a loop of a `DO` block). That
+one is first refused at a deployment; loudly, and nothing of the run stays. So write, for **each** table with forced row security that
+it reads or changes:
 
 ```sql
 ALTER TABLE members NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -141,12 +145,32 @@ UPDATE members SET …;--> statement-breakpoint
 ALTER TABLE members FORCE ROW LEVEL SECURITY;
 ```
 
+- ⚠ **Do not forget the `FORCE`.** The run does not notice a table left without it; in CI the table's own policy spec does, where it has
+  one.
+- **A foreign key made inside a `DO` block is stopped too,** because the whole block is under the stop: put `NO FORCE` and `FORCE`
+  around the block, for each of its two tables that has forced row security. A plain
+  `ALTER TABLE … ADD CONSTRAINT … FOREIGN KEY` is never under the stop, also not when it shares a piece with a row statement (a
+  forgotten `--> statement-breakpoint`).
+- ⛔ **Refused before anything runs:** `COMMIT`, `ROLLBACK` (but not `ROLLBACK TO` a savepoint), `ABORT`, `END` or
+  `PREPARE TRANSACTION` as a statement of a migration. All pending migrations run in one transaction (§4); after it ended nothing more
+  would be stopped, and a later failure would leave the first half applied.
+- ⛔ **Refused too:** a statement that names the setting `standard_conforming_strings` as a bare word, and a vertical tab outside a
+  text, a comment or a quoted name. The migrations are read with that setting on: `pnpm db:migrate` refuses a database or login
+  where it is off, and sets it on again before every query of a migration after `0275`, so switching it off some other way (the name
+  in quotes, inside a `DO` block, `set_config`) changes nothing for what comes after.
+
 ⛔ **Not stopped, so nobody tells you:**
 
 - **A foreign key added to a table that already has rows** is checked against none of them and marked valid. Put `NO FORCE` on BOTH tables
-  before it and `FORCE` on both after it. (For a table made in the same migration nothing is needed.)
+  before it and `FORCE` on both after it. (For a new table that is still empty nothing is needed.) Expect the same of
+  `ALTER TABLE … VALIDATE CONSTRAINT` for a foreign key made `NOT VALID` (not tried).
 - `CREATE TABLE … AS` and `CREATE` / `REFRESH MATERIALIZED VIEW`: they read rows and are not looked at. No migration has one today; put
   `NO FORCE` and `FORCE` around them too.
+- **A row statement inside a `DO` block or a routine that catches the refusal** (`EXCEPTION WHEN others`, or
+  `WHEN insufficient_privilege`): the block ends well and nothing was changed (tried, both). Do not catch those two around a statement
+  that reads or changes rows. `WHEN duplicate_object`, which our migrations use, does not catch it.
+- **A block or routine that sets `row_security` itself** (`SET LOCAL row_security = on` inside it, or `SET row_security` in a routine's
+  definition): its own setting wins over the stop. Do not write one.
 
 ### Hand-supplemented migration pattern (triggers, RLS, etc.)
 
@@ -185,11 +209,14 @@ for the API + canonical-JSON consumer surface.
 
 ## 4. Per-migration atomicity
 
-Per architecture §1.8 line 1003-1005, each migration file is a single atomic
-transaction unless the SQL itself opens explicit savepoints. drizzle-kit wraps
-each migration in `BEGIN; … COMMIT;`. Migrations that include statements that
-**cannot** run inside a transaction (e.g., `CREATE INDEX CONCURRENTLY`) must
-be split into separate migration files with non-transactional headers.
+Per architecture §1.8 line 1003-1005, a migration is atomic. `pnpm db:migrate`
+does more than that: drizzle's migrator runs **all pending migration files in
+ONE transaction** (Story 14.13, F5; tried), so when one fails, nothing of any of
+them stays. ⛔ A migration must not end that transaction itself: `COMMIT` and
+its like are refused (§3). ⚠ A statement that **cannot** run inside a
+transaction (e.g., `CREATE INDEX CONCURRENTLY`) therefore cannot go through
+this command as it is; §5's `CONCURRENTLY` has no way through it yet, and no
+migration uses it.
 
 ---
 
@@ -392,11 +419,11 @@ than an application-layer discipline a forgotten `WHERE` clause can undo.
 | ------------- | --------------- | ------------------------------------------------------------- |
 | `twt_app`     | NOLOGIN group   | Normal request handlers. Every RLS policy binds `TO twt_app`. |
 | `twt_service` | NOLOGIN group   | Batch jobs / cross-tenant tooling (Story 1.10 + 7.x).         |
-| `twt_<env>_app` | Cloud SQL login | A deployment's application login; no superuser. It runs the migrations, which make it a member of `twt_app`, ⛔ never of `twt_service`. |
-| `twt_dev_app` | Docker / CI login | The same in development and CI, where it is a superuser and a member of both groups. |
+| `twt_<env>_app` | Cloud SQL login | A deployment's application login; no superuser. It runs the migrations, which give it the switch into `twt_app`, ⛔ not into `twt_service`. ⚠ As the maker of `twt_service` it keeps the right to give that role away (deferred 14.13-D1). In Terraform's environment `dev` this login is called `twt_dev_app` too. |
+| `twt_dev_app` | Docker / CI login | The same in local Docker and CI, where it is a superuser and a member of both groups. Only a superuser of that name gets `twt_service`. |
 
-Both group roles are `NOBYPASSRLS` (migration 0002 takes it away where it is set + a
-migration-time self-test fails the migrator if either ever regains BYPASSRLS —
+Both group roles are `NOBYPASSRLS` (migration 0002 takes it away where it is set, or
+stops where the login may not, + a migration-time self-test fails the migrator if either ever regains BYPASSRLS —
 closes Story 1.2 deferred W1). The login role's effective privileges include the
 group's, so in a deployment, where the login is no superuser, policies
 `TO twt_app` apply to it via membership, also when it has not switched its role;

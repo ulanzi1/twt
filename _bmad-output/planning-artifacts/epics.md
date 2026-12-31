@@ -10434,6 +10434,48 @@ So that a missing setting cannot give everybody a checked identity.
 
 ---
 
+### Story 14.12: The Public Site Reads with a Login That Can Only Read `[CORRECTIVE]`
+
+> Added 2026-12-31 by Decision `2026-12-31-759` (row 14-12; found by the code review of Story 14.9). Before the first deployment: the four services deploy from one compose file, which requires `PUBLIC_DATABASE_URL`. The full acceptance criteria are written by its own create-story.
+> ADR-0022 §3 asks for a database login for the public site that can only read. The code switches into `twt_app`, which can write (read, not tried). For its create-story: the role's name and rights, its row-level read rules, who makes the login, and a check that connects as that login (the image check connects as a superuser).
+
+As the Trust,
+I want the public website to hold a database login that can only read,
+So that a fault in a public page cannot change anybody's records.
+
+**Acceptance Criteria:**
+
+**Given** the public site under its own database login
+**When** any of its pages is asked for
+**Then** the page is served
+
+**Given** the same login
+**When** it tries to insert, change or delete a row
+**Then** the database refuses
+
+---
+
+### Story 14.13: The Migrations Run on a Real Database `[CORRECTIVE]`
+
+> Added 2026-12-31 by the code review of Story 14.9 (row 14-13; checklist family 16: an urgent finding gets a row the same day). Before the first deployment. The full acceptance criteria are written by its own create-story.
+> Tried on a test server, PostgreSQL 16.16, as a login that is no superuser: migration 0002 stops unless the login may bypass row security, and unless a role named `twt_dev_app` exists, which only development has. Not tried against Cloud SQL. Source: deferred-work, the 14.9 code review.
+
+As the operator,
+I want the database migrations to run under the login a deployment has,
+So that a new database can be made at all.
+
+**Acceptance Criteria:**
+
+**Given** an empty database and a login shaped like the deployment's
+**When** the migrations run
+**Then** every one is applied, and the app's login can switch into `twt_app`
+
+**Given** development and CI
+**When** the migrations run
+**Then** they work as they do today
+
+---
+
 ## Workflow Progress Tracker
 
 **Step 3 (story creation) COMPLETE.** All 16 epics shipped with full per-story AC and architectural invariants wired throughout. Resumed 2026-05-28.

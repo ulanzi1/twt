@@ -163,6 +163,30 @@ No predicate that gates a member's access to a benefit is added or changed. DL3 
 - [x] **Task 7 - Papers** (AC10).
 - [x] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac.
 
+### Review Findings
+
+Code review of 2026-12-31 (bmad-code-review 14.9; `main...HEAD` at `0f68ff6ad`, records and lockfile left out). Three readers: blind, edge cases, acceptance. No clear failure of AC1 to AC7. 1 decision (answered), 11 patches (all applied), 2 deferred, 12 dismissed.
+
+- [x] [Review][Decision] **(high) The public site's database login cannot be what the papers ask for** [`infra/dokploy/README.md:56`, `apps/public/src/lib/db.server.ts:44`] — README and `compose.yaml` ask for a login "that can write nothing" (ADR-0022 §3, ratified: `SELECT`-only). The code does `SET LOCAL ROLE twt_app`, which needs membership of `twt_app`, and `twt_app` holds write grants. A read-only login fails on the pages that switch role; a member login can write. No step says how to make either. The code and the rule predate this story; the setting and the instruction are new. The image check connects as a superuser, so CI cannot see it. **Answered:** a row of its own before the first deployment, `14-12` (`2026-12-31-759`); here the README says the login does not exist yet (next item).
+- [x] [Review][Patch] **(high) The README must say the public site's read-only login does not exist yet** [`infra/dokploy/README.md:56`, `infra/dokploy/compose.yaml:247`] — row `14-12`; the whole deployment waits for it, because the compose file requires `PUBLIC_DATABASE_URL`.
+- [x] [Review][Patch] **(medium) Nothing gives the deployment's app login the role the api switches into** [`infra/dokploy/README.md:38`] — Terraform makes `twt_<env>_app`; migration 0002 grants `twt_app` only to `twt_dev_app`; "Before the first deployment" has no grant step, so every `SET LOCAL ROLE twt_app` would be refused. Older than this story; the chapter that claims the order is new. The step needs a try under a login that is no superuser (not tried against Cloud SQL).
+- [x] [Review][Patch] **(medium) The image check's "throwaway" migration can reach a cloud database** [`scripts/image-check/check.sh:52`] — `env -u` removes `GOOGLE_APPLICATION_CREDENTIALS` and `DRIZZLE_FORCE_SECRET_MANAGER`, then `migrate.ts` loads them again from `packages/domain/.env` (`dotenv/config`) and ignores the throwaway `DATABASE_URL`. Pass both as empty text. No such `.env` on the Mac today.
+- [x] [Review][Patch] **(medium) The first-account repair has no test under a login that is no superuser** [`scripts/provision-admin.ts:235`] — checklist family 15, REAL GAP. The fault it repairs (no role, password lost) passed every test and was found by hand.
+- [x] [Review][Patch] **(low) Two README rows are wrong** [`infra/dokploy/README.md:73`, `:75`] — without `VYAWASTHA_SHULK_VPA` people can still sign up, and the fee and the renewal answer 503. Only the two DigiLocker secret names select the stand-in; with them set and `DIGILOCKER_REDIRECT_URI` unset, the real service is given a `localhost` address and nothing warns.
+- [x] [Review][Patch] **(low) Two things the operator is told of but not given** [`infra/dokploy/README.md:39`, `:99`] — the DNS records have no step (they are Terraform's, `infra/cloudflare/zone.tf`); the dotted secret names beyond the two code templates are not listed or pointed to.
+- [x] [Review][Patch] **(low) Four small faults in the image check** [`scripts/image-check/check.sh:71`, `:77`, `:91`; `public-pages.mjs:8`] — `mapfile` does not exist in the Mac's Bash 3.2, so `IMAGES=1` fails for `public` there; `/login` is asked once, with no wait; with no bucket line `grep` ends the script before its message; a checkout path with a space garbles the page list.
+- [x] [Review][Patch] **(low) A bad `ADMIN_PARIWAR_ID` still makes an account with no role** [`scripts/provision-admin.ts:146`] — empty or not a UUID fails at the grant, after the account. The password is now printed. Check it before anything is written.
+- [x] [Review][Patch] **(low) Two gaps in the settings test** [`scripts/deploy-settings/settings-read.ts:267`, `deploy-settings.test.ts`] — a read by parameter destructuring or `'X' in env` is neither found nor listed as unreadable (no such read today); a new `${NAME:-}` passes the empty-text guard.
+- [x] [Review][Patch] **(low) `.dockerignore` lets key files into the build** [`.dockerignore:8`] — no `gha-creds-*.json` (written into the checkout by the deploy workflow's sign-in step), `*.pem` or `*.key`. The runtime stages do not copy the root's `gha-creds` file; a key file under `apps/` or `packages/` would be copied.
+- [x] [Review][Patch] **(low) The record is incomplete** [this file] — no reader was recorded for `c50105623` and `c3a254d41` (this review read both: nothing broken); the File List omits `epics.md` and `.decision-log.md`.
+- [x] [Review][Defer] **The api and jobs have no `init`** [`infra/dokploy/compose.yaml:25`] — deferred: Chromium's leftover processes may pile up under Node; needs a run to show it.
+- [x] [Review][Defer] **(high) The migrations do not run for a deployment's login** [`packages/domain/migrations/0002_events-log-rls.sql:61-65`] — deferred, pre-existing (Story 1.6): found by the review of the patches; tried on the test server (PostgreSQL 16.16). Row `14-13`.
+
+**The patches were read before they landed** (checklist family 14), by three fresh readers: blind, edge cases, acceptance. Nothing above low in the product code; applied from their reads: two scanner tests that passed with their guard removed, the account test's proof that nothing was written (and its cleanup and time limit), destructured parameters handed the environment by a call, the README's list of what the first deployment still waits for, its DigiLocker rows and DNS line, one `compose.yaml` comment. Each new guard was removed once on the test server and its test failed. A fourth reader read the fixes made from those three: nothing above low in the code; applied from that read: the queue's schema in the README and the deferred list, the `$NAME` form in the settings test, two lines of this record.
+
+**Tried after the patches, on the test server:** the new account spec 5 of 5, and it fails without the script's `set_config` line ("new row violates row-level security policy"); `deploy-settings:test` 42 of 42; all four images built and passed `check.sh`; a login holding `CREATEROLE` that made a group role can grant it, another one cannot.
+
+
 ## Dev Notes
 
 ### The files
@@ -200,6 +224,7 @@ No predicate that gates a member's access to a benefit is added or changed. DL3 
 
 ### What this story does not do
 - Rows `14-10` (F16, F17) and roster Row 26: with Google's real database logins, most jobs that read members' tables are still refused. "Starts" is not "does all its work in production".
+- Added by the code review: a deployment also waits for rows `14-12` (the public site's read-only login, `-759`) and `14-13` (the migrations under a deployment's login); sign-up also waits for row `14-11`.
 - Pages per Pariwar: the public site shows ONE Pariwar, `PUBLIC_PARIWAR_ID`. `/p/<id>/` has no page.
 - `robots.txt` and a site icon: neither exists (404).
 
@@ -257,7 +282,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31. One fresh reader (a second agen
 - ⛔⛔ **Found, not changed (deferred-work 14.9-D1); BigDev answered: production refuses DigiLocker then, row `14-11` (`2026-12-31-757`):** without the DigiLocker settings the api uses the TEST stand-in for DigiLocker, in production too; it answers "identity checked, Fixture Member" for everybody. Nobody can meet it while `DEFAULT_SIGNUP_PARIWAR_ID` is unset.
 - **When row `5-15` lands** (it passes `PUSH_FIREBASE_SA_SECRET_NAME`), the settings test fails until that name is taken out of `scripts/deploy-settings/exceptions.ts` for `jobs`: intended. Whoever lands second does it.
 - The right "Service Account Token Creator" (links to stored files) is new to the papers: [read](https://docs.cloud.google.com/storage/docs/authentication/creating-signatures), ⛔ not tried.
-- `scripts/provision-admin.ts` has no test of its own; it was tried by hand, as above.
+- `scripts/provision-admin.ts` had no test of its own; it was tried by hand, as above. Since the code review it has one (`apps/api/tests/integration/provision-admin.spec.ts`).
 
 #### The fresh read (2026-12-31): 1 high, 1 medium, 5 low; all applied
 
@@ -271,12 +296,13 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31. One fresh reader (a second agen
 | 6 low | three comments named start commands that are gone | corrected |
 | 7 low | two Bash points in `check.sh` | corrected |
 
-**The fixes were read by another fresh reader** (`3ba07db20`): 1 medium, 1 low, both applied and tried. A role that needs `ADMIN_SCOPE_VALUE` stopped only after its account was made, and the password was lost: now it stops before anything is written, and a refused role still shows the password. The admin check lost its message when the page did not answer.
+**The fixes were read by another fresh reader** (`3ba07db20`): 1 medium, 1 low, both applied and tried. A role that needs `ADMIN_SCOPE_VALUE` stopped only after its account was made, and the password was lost: now it stops before anything is written, and a refused role still shows the password. The admin check lost its message when the page did not answer. The two later commits (`c50105623`, `c3a254d41`) were read by the code review's acceptance reader: nothing broken.
 
 ### File List
 
 New:
 - `.dockerignore`
+- `apps/api/tests/integration/provision-admin.spec.ts`
 - `apps/api/tests/unit/deployment-settings.test.ts`
 - `apps/jobs/tests/secret-names.test.ts`
 - `packages/domain/src/encryption/from-settings.ts`
@@ -298,8 +324,10 @@ New:
 - `scripts/image-check/public-pages.mjs`
 
 Changed:
+- `.decision-log.md`
 - `.github/workflows/ci.yml`
 - `.github/workflows/deploy-staging.yml`
+- `_bmad-output/planning-artifacts/epics.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `apps/admin/tests/_traefik-rules.ts`
 - `apps/admin/tests/deployed-address.test.ts`
@@ -350,3 +378,4 @@ Changed:
 - 2026-12-31: validated (v1.2), 13 findings applied: live keys need the signing key's version (F21, AC4.4) and one more right (F22); three more required settings (F23); `PUBLIC_DATABASE_URL`; AC8 and AC9 can be met as written; AC7 has its numbers; the public server stops at once (F24).
 - 2026-12-31: rebased onto `main` `6c196196e` (records only) and built; Tasks 1 to 7 done; one fresh read, 7 findings, all applied; the fixes read again, 2 findings, applied. The full gate run once. Status review.
 - 2026-12-31: BigDev's answer on 14.9-D1: `2026-12-31-757`, row `14-11` minted. No code.
+- 2026-12-31: code review (3 readers): 1 decision (`2026-12-31-759`, row `14-12`), 11 patches applied and read by 3 more readers, 2 deferred (row `14-13`), 12 dismissed.

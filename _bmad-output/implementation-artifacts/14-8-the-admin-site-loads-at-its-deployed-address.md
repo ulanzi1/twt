@@ -191,6 +191,21 @@ Headless Chromium on `https://admin.example.org`: `/login` and `/p/<id>/members`
 
 **All packages, on the test server (2026-12-31, commit `70381e9af`, a fresh clone, no database):** install, build, lint, typecheck (21 of 21), test (39 of 39 tasks), `microcopy:check`, `microcopy:test` (453), `friction:check`: all green. ⚠ The specs that need a database were skipped; they run in the full gate of Task 7. The changed config check is not covered by them beyond the value they set, `http://localhost:3001`, which it accepts.
 
+**Commit ids after the rebase onto `origin/main` `4de35a6e2` (2026-12-31).** Each commit carries the same changes; the ids above are the old ones. The AC7 image was built before the rebase, so without 6.43's admin changes.
+
+| Before | After |
+|---|---|
+| `9941f9a32` | `cf1517e96` |
+| `e68384e57` | `293c4c068` |
+| `f6fd44a90` | `72398925d` |
+| `6503c76e9` | `d3fb47857` |
+| `91b5206d6` | `858d1ce24` |
+| `9beae5e7c` | `2093050bb` |
+| `70381e9af` | `6dc83223d` |
+| `1a511d4d2` | `aba189b07` |
+| `5fc29762f` | `1191660b1` |
+| `62b3ee5d9` | `6f5426d01` |
+
 ### Completion Notes List
 
 - 2026-12-30: ultimate context engine analysis completed - comprehensive developer guide created. No repo code written.

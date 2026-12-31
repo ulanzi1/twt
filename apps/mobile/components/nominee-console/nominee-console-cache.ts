@@ -2,6 +2,8 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { PersistedClient } from '@tanstack/react-query-persist-client'
 
 export const nomineeConsoleKey = ['member', 'nominee-console'] as const
+/** Home's yes or no (Story 7.25): ⛔ not the key above, whose answer has the account numbers and is polled. It begins as that one does, so it is cleared with it. */
+export const statementEntryKey = (pariwarId: string | undefined, memberId: string | undefined) => [...nomineeConsoleKey, 'entry', pariwarId, memberId] as const
 
 /** The key names no member, so the answer goes at every change of account. */
 export function clearNomineeConsoleCache(client: QueryClient): void {

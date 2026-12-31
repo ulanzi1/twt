@@ -1,7 +1,6 @@
 // <BankStatementUpload> — the PURE view-decision logic (Story 9.3, Task 6; AC1/AC2/AC5).
 //
-// The mobile app has NO component-render harness (vitest = node-testable PURE logic only), so the upload
-// surface's states + the parse-outcome → view mapping live HERE as pure functions the unit tests pin, and
+// The upload surface's states + the answer → view mapping live HERE as pure functions the unit tests pin, and
 // the `<BankStatementUpload>` component is a thin projection of them (the 9.1 console-view.ts precedent).
 //
 // Server-authoritative: the client resolves NOTHING about whether a file can be read — it POSTs the bytes and maps the answer to a view. A
@@ -22,6 +21,7 @@ import { BANK_STATEMENT_REFUSALS, type BankStatementUploadResponse, type Nominee
  *   · `parse-failure`      — a real file a person must read → the dignified fallback + the two AC2 paths.
  *   · `refused`            — a photo, a scan or no statement: what to send, how to get it, and that we help.
  *   · `password`           — the file is locked: the picked file waits in memory for its password.
+ *   · `checked`            — the drive takes no statement any more (Story 7.25): thanks, and ⛔ no file button.
  *   · `save-and-resume`    — a paused/partial upload restored from the MMKV draft (UX-DR50).
  *   · `resume-failed`      — the local draft could not be restored → the helpline fallback (UX-DR50).
  */
@@ -33,6 +33,7 @@ export type BankStatementUploadStage =
   | 'parse-failure'
   | 'refused'
   | 'password'
+  | 'checked'
   | 'save-and-resume'
   | 'resume-failed'
 
@@ -86,7 +87,7 @@ export function resolveUploadOutcomeView(response: BankStatementUploadResponse):
   }
 }
 
-/** What a typed refusal asks of the family; `null` when the failure is something else ({@link uploadErrorNoticeKey}). */
+/** What a typed refusal asks of the family; `null` when the failure is something else ({@link resolveUploadFailure}). */
 export type UploadRefusal = 'not-a-statement' | 'password-needed' | 'password-wrong'
 
 export function resolveUploadRefusal(err: unknown): UploadRefusal | null {
@@ -164,26 +165,46 @@ export const STATEMENT_PICKER_TYPES: string[] = [
   'application/octet-stream',
 ]
 
-/** Map an upload-request failure to a dignified i18n copy key (Pattern-4 — never "Error/Invalid/Failed").
- *  Keys on the server's `error.code` (the api-client doc contract for this endpoint: a 413/400/503
- *  surfaces as `ApiError`) so a quarantined file, an oversized file, and a storage outage each get their
- *  own honest copy instead of one generic "try again" that would invite resubmitting a rejected file.
- *  Anything unrecognized (a network failure, a code this client build doesn't know) falls back to the
- *  generic dignified retry copy. */
-export function uploadErrorNoticeKey(err: unknown): string {
-  if (err instanceof ApiError) {
-    switch (err.code) {
-      case 'reconciliation.too_large':
-        return 'upload.error.too_large'
-      case 'reconciliation.file_quarantined':
-        return 'upload.error.quarantined'
-      case 'reconciliation.storage_unavailable':
-        return 'upload.error.unavailable'
-      default:
-        return 'upload.error.generic'
-    }
-  }
-  return 'upload.error.generic'
+/** What follows an upload that was not taken (Story 7.25, AC6). */
+export interface UploadFailureView {
+  readonly stage: 'default' | 'refused' | 'password' | 'checked'
+  /** The line to show and to say; `null`: the stage has its own words. */
+  readonly words: string | null
+  /** This file is done with: it, its bytes, its password and the saved note of it are forgotten. ⛔ Never true where waiting helps. */
+  readonly final: boolean
+  /** The helpline's button stands under the words, which ask the family to call. */
+  readonly callUs: boolean
+  /** The password that was typed, if any, is not the one: the field is empty again. ⛔ After a lost connection it is not. */
+  readonly asksPassword: boolean
+}
+
+const failure = (stage: UploadFailureView['stage'], words: string | null, over: Partial<UploadFailureView> = {}): UploadFailureView => ({ stage, words, final: true, callUs: false, asksPassword: false, ...over })
+
+/** The file is gone from the phone and was not held: choosing it again is what helps. */
+export const FILE_GONE: UploadFailureView = failure('default', 'upload.error.quarantined')
+
+const NOT_ACCEPTED: readonly string[] = ['reconciliation.file_quarantined', 'reconciliation.empty', 'reconciliation.no_file']
+/** A 4xx that a later try can cure. ⚠ 401: on a poor connection the app sends no token, and the next try works. */
+const WAIT_STATUSES: readonly number[] = [401, 408, 429]
+
+/**
+ * Every answer of the upload route that is not a success, by its code and then by its status, and everything that is no answer at all. "Try again in a little
+ * while" stands only where waiting helps. `typed`: a password went with the file, so a file that can be sent again waits on the password screen.
+ */
+export function resolveUploadFailure(err: unknown, typed: boolean): UploadFailureView {
+  const waits = (words: string): UploadFailureView => failure(typed ? 'password' : 'default', words, { final: false })
+  const password = (words: string | null): UploadFailureView => failure('password', words, { final: false, asksPassword: true })
+  if (!(err instanceof ApiError)) return waits('upload.error.generic') // no connection, or no answer in time
+  const refusal = resolveUploadRefusal(err)
+  if (refusal === 'not-a-statement') return failure('refused', null)
+  if (refusal === 'password-needed') return password(null)
+  if (refusal === 'password-wrong' || err.code === 'reconciliation.password_malformed') return password('upload.password.wrong')
+  if (err.code === 'reconciliation.no_active_pool') return failure('checked', 'upload.error.checked')
+  if (err.code === 'reconciliation.too_large' || err.status === 413) return failure('default', 'upload.error.too_large')
+  if (NOT_ACCEPTED.includes(err.code)) return failure('default', 'upload.error.quarantined')
+  if (err.code === 'reconciliation.storage_unavailable') return waits('upload.error.unavailable')
+  if (isAccountListOld(err) || WAIT_STATUSES.includes(err.status) || err.status < 400 || err.status >= 500) return waits('upload.error.generic')
+  return failure('default', 'upload.error.call_us', { callUs: true })
 }
 
 /** The stage a resolved outcome drives (`parse-success` vs `parse-failure`). */

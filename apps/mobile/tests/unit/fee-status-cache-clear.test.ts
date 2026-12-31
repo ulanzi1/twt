@@ -74,7 +74,7 @@ import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkS
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
 import { pollKey, pollsListKey } from '../../components/polls/polls-cache'
-import { nomineeConsoleKey } from '../../components/nominee-console/nominee-console-cache'
+import { nomineeConsoleKey, statementEntryKey } from '../../components/nominee-console/nominee-console-cache'
 import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 import { queryClient } from '../../lib/query-client'
 import { SessionProvider, useSession } from '../../lib/session-context'
@@ -116,6 +116,8 @@ function seedMemberA(): void {
   queryClient.setQueryData(['polls', 'list', 'p-a'], { pages: [], pageParams: [] })
   // Story 7.18 — A's family console, with the two account numbers.
   queryClient.setQueryData(nomineeConsoleKey, { isNominee: true, accounts: [{ accountNumber: '30918273645501' }] })
+  // Story 7.25 — and that A has a statement page: B's Home must not show the way to it.
+  queryClient.setQueryData(statementEntryKey('p-a', A), true)
   queryClient.setQueryData(CONTROL_KEY, { events: [] })
   // Story 13.7 review round 2 (CR2-P6 (e); AC4) — A's SMS count for today, on the phone: an account change must LEAVE it (a clear would reset the cap).
   mock.store.set(inviteSmsKey(A), SMS_COUNT)
@@ -148,7 +150,8 @@ function expectBothGone(label: string): void {
   // Story 13.9 (AC17) — so are the started registration and the act on it.
   expect(queryClient.getQueryCache().findAll({ queryKey: ['registration-draft'] }), `${label}: the started registration is gone`).toHaveLength(0)
   expect(queryClient.getMutationCache().findAll({ mutationKey: ['registration-draft'] }), `${label}: the act on it is gone`).toHaveLength(0)
-  // Story 7.18 — so is the family console.
+  // Story 7.18 — so is the family console; Story 7.25 — and the way to it on Home (the same prefix).
+  expect(has(statementEntryKey('p-a', A)), `${label}: the way to the statement page is gone`).toBe(false)
   expect(queryClient.getQueryCache().findAll({ queryKey: nomineeConsoleKey }), `${label}: the family console is gone`).toHaveLength(0)
   // Story 7.22 — A's polls are gone, the old version's too.
   expect(queryClient.getQueryCache().findAll({ queryKey: ['polls'] }), `${label}: the polls are gone`).toHaveLength(0)

@@ -1,17 +1,11 @@
-// Nominee Console view-resolver unit tests (Story 9.1, Task 5). Pins the PURE render decisions the
-// <NomineeConsole> shell projects — self-suppress, grey-takeover, active — since the mobile app has no
-// component-render harness (the pool-onboarding-gate / tone-gradient precedent).
+// Nominee Console view-resolver unit tests (Story 9.1, Task 5; Story 7.25, AC2). Pins the PURE render decisions of the family's statement page. What the read
+// itself reports (`failed`, `answered`) is in `nominee-console-page-render.test.ts`, with a real query client.
 
 import { describe, expect, it } from 'vitest'
 
 import type { NomineeConsoleResponse } from '@twt/contracts'
 
-import {
-  formatLastUpdated,
-  isConsoleSuppressed,
-  isStaffTakeoverActive,
-  resolveNomineeConsoleView,
-} from '../../components/nominee-console/console-view'
+import { formatLastUpdated, resolveNomineeConsoleView, type NomineeConsoleRead } from '../../components/nominee-console/console-view'
 
 const VALIDATED = (overrides?: Partial<Extract<NomineeConsoleResponse, { isNominee: true }>>): NomineeConsoleResponse => ({
   isNominee: true,
@@ -23,59 +17,53 @@ const VALIDATED = (overrides?: Partial<Extract<NomineeConsoleResponse, { isNomin
   driveClosed: true,
   ...overrides,
 })
+const KEPT = VALIDATED({ accounts: undefined, driveClosed: undefined }) // what the phone keeps, and what an older app left
+const NO: NomineeConsoleResponse = { isNominee: false }
+const view = (data: NomineeConsoleResponse | undefined, over: Partial<NomineeConsoleRead> = {}) => resolveNomineeConsoleView({ data, failed: false, answered: true, asking: false, ...over })
 
-describe('resolveNomineeConsoleView — self-suppress (AC1)', () => {
-  it('suppresses on undefined (first fetch / error)', () => {
-    expect(resolveNomineeConsoleView(undefined).kind).toBe('suppressed')
-    expect(isConsoleSuppressed(undefined)).toBe(true)
-  })
-
-  it('suppresses on { isNominee: false }', () => {
-    const data: NomineeConsoleResponse = { isNominee: false }
-    expect(resolveNomineeConsoleView(data).kind).toBe('suppressed')
-    expect(isConsoleSuppressed(data)).toBe(true)
+describe('resolveNomineeConsoleView — ⛔ never nothing (Story 7.25, AC2)', () => {
+  it.each([
+    ['nothing yet', undefined, { answered: false }, 'loading'],
+    ['the read failed', undefined, { failed: true }, 'not-opened'],
+    ['the server says no', NO, {}, 'nothing-here'],
+    ['the phone kept an old “no”, and the new answer is on its way', NO, { answered: false }, 'loading'],
+    ['… and the new read failed', NO, { failed: true }, 'not-opened'],
+    ['the phone kept a page without its accounts, and the new answer is on its way', KEPT, { answered: false }, 'loading'],
+    ['⛔ … and the new read failed: not a page whose file button cannot be pressed', KEPT, { failed: true }, 'not-opened'],
+    ['“Try again” after a failure', undefined, { failed: true, asking: true }, 'loading'],
+    ['“Try again” after a “no”', NO, { asking: true }, 'loading'],
+    ['a page with its accounts', VALIDATED(), {}, 'console'],
+    ['… read earlier, while it is read again', VALIDATED(), { answered: false }, 'console'],
+    ['⭐ … whose re-read failed: it stays', VALIDATED(), { failed: true }, 'console'],
+  ] as const)('%s', (_name, data, over, kind) => {
+    expect(view(data, over).kind).toBe(kind)
   })
 })
 
-describe('resolveNomineeConsoleView — console view (AC1/AC3)', () => {
-  it('Story 7.18 — a fresh answer’s accounts are known', () => {
-    expect(resolveNomineeConsoleView(VALIDATED({}))).toMatchObject({ kind: 'console', accountsKnown: true })
+describe('resolveNomineeConsoleView — the page (AC1)', () => {
+  it('carries the drive, its accounts and whether the days to pay are over', () => {
+    expect(view(VALIDATED())).toEqual({
+      kind: 'console',
+      pool: { letterCode: 'F', name: null, canonicalIdentifier: 'P-2026-07-001' },
+      daysSinceEngagement: 2,
+      poolOpenAtIso: '2026-07-01T00:00:00.000Z',
+      lastUpdatedIso: '2026-07-03T09:30:00.000Z',
+      accounts: [{ accountRank: 1, bankName: 'State Bank of India', accountNumber: '1', branch: null, ask: null }],
+      accountsKnown: true,
+      driveClosed: true,
+    })
   })
 
-  it('Stories 7.19, 7.18 — an answer an older app left on the phone names no accounts: the console shows, and nobody is asked', () => {
-    expect(resolveNomineeConsoleView(VALIDATED({ accounts: undefined, driveClosed: undefined }))).toMatchObject({ kind: 'console', accounts: [], accountsKnown: false, driveClosed: false })
-  })
-
-  it('renders the console for a validated nominee, staffTakeover=false below threshold', () => {
-    const view = resolveNomineeConsoleView(VALIDATED())
-    expect(view.kind).toBe('console')
-    if (view.kind === 'console') {
-      expect(view.staffTakeover).toBe(false)
-      expect(view.pool.letterCode).toBe('F')
-      expect(view.daysSinceEngagement).toBe(2)
-      expect(view.poolOpenAtIso).toBe('2026-07-01T00:00:00.000Z')
-    }
-    expect(isConsoleSuppressed(VALIDATED())).toBe(false)
-  })
-
-  it('flags staffTakeover when the server marks the takeover eligible (grey state)', () => {
-    const data = VALIDATED({ takeover: { eligible: true, daysSinceEngagement: 9 } })
-    const view = resolveNomineeConsoleView(data)
-    expect(view.kind).toBe('console')
-    if (view.kind === 'console') expect(view.staffTakeover).toBe(true)
-    expect(isStaffTakeoverActive(data)).toBe(true)
-  })
-
-  it('does not flag staffTakeover for a suppressed view', () => {
-    expect(isStaffTakeoverActive(undefined)).toBe(false)
-    expect(isStaffTakeoverActive({ isNominee: false })).toBe(false)
+  it('Stories 7.19, 7.18 — a fresh answer without accounts: the page shows, and nobody is asked', () => {
+    expect(view(KEPT)).toMatchObject({ kind: 'console', accounts: [], accountsKnown: false, driveClosed: false })
   })
 
   it('passes the curated pool name through when present', () => {
-    const view = resolveNomineeConsoleView(
-      VALIDATED({ pool: { letterCode: 'F', name: 'Yudhishthira', canonicalIdentifier: 'P-2026-07-001' } }),
-    )
-    if (view.kind === 'console') expect(view.pool.name).toBe('Yudhishthira')
+    expect(view(VALIDATED({ pool: { letterCode: 'F', name: 'Yudhishthira', canonicalIdentifier: 'P-2026-07-001' } }))).toMatchObject({ pool: { name: 'Yudhishthira' } })
+  })
+
+  it('⛔ says nothing of staff looking after it, whatever the server sends (DL6, `2026-12-31-761`)', () => {
+    expect(view(VALIDATED({ takeover: { eligible: true, daysSinceEngagement: 9 } }))).not.toHaveProperty('staffTakeover')
   })
 })
 

@@ -258,11 +258,13 @@ export function RootStack({ colorScheme, backgroundColor }: { colorScheme: Retur
         {/* The launch path "/" (`app/index.tsx`): it only leaves again, so it shows ⛔ bar and ⛔ animation. */}
         <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
 
-        {/* Story 7.22 follow-ups — a group that is not listed here gets the bar's title from its folder name, "(claim)". These two keep
+        {/* Story 7.22 follow-ups — a group that is not listed here gets the bar's title from its folder name, "(claim)". These three keep
             this bar; their own Stacks hide theirs. ⚠ Set here, ⛔ not by a `<Stack.Screen options>` inside the group's layout, which would
             re-send its options while the group is being popped (see `(offers)/_layout.tsx`). */}
         <Stack.Screen name="(claim)" options={{ title: t('screenBar.claim') }} />
         <Stack.Screen name="(signup)" options={{ title: t('screenBar.registration') }} />
+        {/* Story 7.25 (AC2) — the family's statement page, opened from Home. */}
+        <Stack.Screen name="(nominee)" options={{ title: t('upload.title', undefined, { namespace: 'nominee-console' }) }} />
 
         {/* Story 7.22 follow-ups — membership status and polls have ⛔ no `_layout.tsx`, so their screens sit directly in THIS stack: one
             bar, whose arrow goes back one screen (the poll to the list) on both platforms. ⛔ Do not give either group a Stack of its own:
@@ -331,14 +333,6 @@ export function RootStack({ colorScheme, backgroundColor }: { colorScheme: Retur
             card links to). */}
         <Stack.Screen
           name="(contribution)"
-          options={{
-            headerShown: false,
-          }}
-        />
-
-        {/* Story 9.1 — the Nominee Console route group (Sunita's reconciliation surface). */}
-        <Stack.Screen
-          name="(nominee)"
           options={{
             headerShown: false,
           }}

@@ -17,6 +17,7 @@ const mock = vi.hoisted(() => ({
   announce: vi.fn(),
   focus: vi.fn(),
   askAgain: vi.fn(),
+  holds: vi.fn(),
   stored: new Map<string, string>(),
   full: false,
   short: false,
@@ -64,6 +65,7 @@ vi.mock('tamagui', async () => {
 })
 
 import { BankStatementUpload } from '../../components/nominee-console/BankStatementUpload'
+import { UPLOAD_TIMEOUT_MS } from '../../lib/with-timeout'
 
 const FILE = { uri: 'file:///cache/s.pdf', name: 's.pdf', mimeType: 'application/pdf' }
 const refusal = (code: string) => new ApiError(422, `reconciliation.${code}`, 'x')
@@ -76,7 +78,7 @@ const ONE_BANK = [account(1, GRAMIN), account(2, GRAMIN)]
 const label = (a: NomineeConsoleAccount, locale: 'en' | 'hi' = 'en') => (locale === 'en' ? `${a.bankName}, account ${a.accountNumber}` : `${a.bankName}, खाता संख्या ${a.accountNumber}`)
 interface Given { readonly accounts?: readonly NomineeConsoleAccount[]; readonly accountsKnown?: boolean; readonly driveClosed?: boolean; readonly answeredAt?: string }
 const page = (locale: 'en' | 'hi', { accounts = [account(1, GRAMIN)], accountsKnown = true, driveClosed = false, answeredAt = '2026-12-31T06:00:00.000Z' }: Given) =>
-  createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', accounts, accountsKnown, driveClosed, answeredAt, onAskAgain: mock.askAgain }))
+  createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', accounts, accountsKnown, driveClosed, answeredAt, onAskAgain: mock.askAgain, onHolds: mock.holds }))
 const mount = (locale: 'en' | 'hi' = 'en', given: Given = {}) => {
   const view = render(page(locale, given))
   return { ...view, answer: (next: Given) => view.rerender(page(locale, next)) }
@@ -95,7 +97,11 @@ beforeEach(() => {
   vi.clearAllMocks()
   mock.upload.mockReset()
   mock.stored.clear()
-  mock.pick.mockResolvedValue({ canceled: false, assets: [FILE] })
+  // ⭐ As on a phone, each choice makes a new copy: the page deletes the one before.
+  mock.pick.mockReset().mockImplementation(async () => {
+    if (!mock.files.has(FILE.uri)) mock.files.set(FILE.uri, new Uint8Array([1, 2, 3]))
+    return { canceled: false, assets: [FILE] }
+  })
   mock.files.clear()
   mock.full = false
   mock.short = false
@@ -105,6 +111,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -136,7 +143,7 @@ describe.each(['en', 'hi'] as const)('the ratified words on screen (%s)', (local
     expect(screen.queryByText(w['upload.password.wrong']!)).toBeNull()
     // ⛔ A screen reader is told that we keep it, before the person types: focus goes past those words.
     const said = ['title', 'kept', 'never'].map((key) => w[`upload.password.${key}`]).join(' ')
-    expect([mock.announce.mock.calls, mock.focus.mock.calls.length]).toEqual([[[said]], 1])
+    expect([mock.announce.mock.calls, mock.focus.mock.calls.length]).toEqual([[[w['upload.in_progress_a11y']], [said]], 1])
   })
 })
 
@@ -240,7 +247,7 @@ describe('the password', () => {
     expect(mock.upload).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('statement-password')).toBeNull()
     expect(screen.getByText(words()['upload.choose_file']!)).toBeInTheDocument()
-    expect(screen.getByText(words()['upload.error.generic']!)).toBeInTheDocument()
+    expect(screen.getByText(words()['upload.error.quarantined']!)).toBeInTheDocument() // choosing it again is what helps, ⛔ waiting
   })
 
   it('gone, and no room to write it back: back to choosing, and no half of a statement stays on the phone', async () => {
@@ -253,7 +260,7 @@ describe('the password', () => {
     expect(mock.upload).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('statement-password')).toBeNull()
     expect(screen.getByText(words()['upload.choose_file']!)).toBeInTheDocument()
-    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.error.generic'])
+    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.error.quarantined'])
     expect(mock.files.size).toBe(0)
   })
 
@@ -603,5 +610,249 @@ describe('what the family is asked for (`2026-12-31-746`; F2, F3, F6)', () => {
         cleanup()
       }
     }
+  })
+})
+
+// ── Story 7.25 ──────────────────────────────────────────────────────────────────────────────────────
+
+const coded = (status: number, code: string) => new ApiError(status, `reconciliation.${code}`, 'x')
+const FALLBACK = { outcome: 'fallback', fallback: { reason: 'parse_failed', slaHours: 48 } }
+const note = () => mock.stored.get('nominee-console.resume.v1.P-1') ?? ''
+const copyIsThere = () => mock.files.has(FILE.uri)
+/** Said aloud since the file went out, without the line that says so. */
+const saidAfter = (locale: 'en' | 'hi' = 'en') => mock.announce.mock.calls.map(([text]) => text as string).filter((text) => text !== words(locale)['upload.in_progress_a11y'])
+
+describe('what the family reads after each answer (Story 7.25, AC6, AC8)', () => {
+  /** [what came back, the words, is it final, does the helpline's button stand under them] */
+  const NOT_TAKEN = [
+    ['too large', coded(413, 'too_large'), 'upload.error.too_large', true, false],
+    ['a bare 413', new ApiError(413, 'http.413', 'x'), 'upload.error.too_large', true, false],
+    ['quarantined', coded(400, 'file_quarantined'), 'upload.error.quarantined', true, false],
+    ['empty', coded(400, 'empty'), 'upload.error.quarantined', true, false],
+    ['no file', coded(400, 'no_file'), 'upload.error.quarantined', true, false],
+    ['a 4xx this app does not know', coded(400, 'some_future_code'), 'upload.error.call_us', true, true],
+    ['the store is down', coded(503, 'storage_unavailable'), 'upload.error.unavailable', false, false],
+    ['two at once', coded(503, 'append_contention'), 'upload.error.generic', false, false],
+    ['a 5xx this app does not know', coded(500, 'some_future_code'), 'upload.error.generic', false, false],
+    ['too many in a minute', new ApiError(429, 'http.429', 'x'), 'upload.error.generic', false, false],
+    ['a 408', new ApiError(408, 'http.408', 'x'), 'upload.error.generic', false, false],
+    ['a 401', new ApiError(401, 'auth.session_required', 'x'), 'upload.error.generic', false, false],
+    ['no connection', new TypeError('Network request failed'), 'upload.error.generic', false, false],
+  ] as const
+
+  describe.each(['en', 'hi'] as const)('%s', (locale) => {
+    it.each(NOT_TAKEN)('%s', async (_name, err, key, final, callUs) => {
+      mock.upload.mockRejectedValueOnce(err)
+      mount(locale)
+      await chooseFile(locale)
+      const w = words(locale)
+      const box = screen.getByTestId('statement-notice')
+      expect(box).toHaveTextContent(w[key]!)
+      expect(box.textContent!.includes(getCatalog(locale, 'common')!['call_helpline.label']!)).toBe(callUs)
+      expect(saidAfter(locale)).toEqual([w[key]]) // once
+      expect(screen.getByText(w['upload.choose_file']!)).toBeInTheDocument()
+      expect(copyIsThere()).toBe(false) // the next file is chosen anew
+      expect(note().includes('s.pdf')).toBe(!final) // ⛔ a refused file brings up no "you have a statement you started sharing"
+    })
+
+    it('text 2 — the drive was Verified meanwhile: thanks, and ⛔ no file button', async () => {
+      mock.upload.mockRejectedValueOnce(coded(404, 'no_active_pool'))
+      mount(locale, { accounts: [{ ...ONE_BANK[0]!, ask: { why: 'none', from: '2026-12-24', printsNoDays: false } }], driveClosed: true })
+      await chooseFile(locale)
+      const w = words(locale)
+      expect(screen.getByTestId('statement-checked')).toHaveTextContent(w['upload.error.checked']!)
+      expect([screen.queryByText(w['upload.choose_file']!), screen.queryByTestId('statement-ask-1')]).toEqual([null, null])
+      expect(saidAfter(locale)).toEqual([w['upload.error.checked']])
+      expect([copyIsThere(), note().includes('s.pdf')]).toEqual([false, false])
+    })
+
+    it.each([['read', parsed, 'success'], ['for a person', FALLBACK, 'fallback']] as const)('%s: said aloud once, in the words of its box', async (_name, answer, kind) => {
+      mock.upload.mockResolvedValueOnce(answer)
+      const { container } = mount(locale)
+      await chooseFile(locale)
+      expect(saidAfter(locale)).toEqual([container.querySelector('[data-spoken]')!.getAttribute('data-spoken')])
+      expect(saidAfter(locale)[0]).toContain(words(locale)[`upload.${kind}.a11y`])
+      expect([copyIsThere(), note().includes('s.pdf')]).toEqual([false, false])
+    })
+  })
+
+  it('⛔ from the password screen a file refused for good goes back to choosing: no password screen, no note, no copy, no password', async () => {
+    for (const [, err, key, final] of NOT_TAKEN.filter((row) => row[3])) {
+      mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockRejectedValueOnce(err).mockRejectedValueOnce(refusal('password_needed'))
+      mount()
+      await chooseFile()
+      await send('RAME1987')
+      expect(screen.queryByTestId('statement-password'), key).toBeNull()
+      expect(screen.getByTestId('statement-notice')).toHaveTextContent(words()[key]!)
+      expect([copyIsThere(), note().includes('s.pdf'), final]).toEqual([false, false, true])
+      await chooseFile()
+      expect(screen.getByTestId('statement-password-input')).toHaveValue('')
+      cleanup()
+      mock.stored.clear()
+    }
+  })
+
+  it('a password the server cannot use is a wrong one: the field is empty again, and the file stays', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockRejectedValueOnce(coded(400, 'password_malformed'))
+    mount()
+    await chooseFile()
+    await send('RAME1987')
+    expect(screen.getByTestId('statement-password-notice')).toHaveTextContent(words()['upload.password.wrong']!)
+    expect(screen.getByTestId('statement-password-input')).toHaveValue('')
+    expect(copyIsThere()).toBe(true)
+  })
+
+  it('the same answer twice is said twice', async () => {
+    mock.upload.mockRejectedValue(new TypeError('Network request failed'))
+    mount()
+    await chooseFile()
+    await chooseFile()
+    expect(saidAfter()).toEqual([words()['upload.error.generic'], words()['upload.error.generic']])
+  })
+
+  it('that a file is on its way is a status, said once; ⛔ no progressbar', async () => {
+    mock.upload.mockReturnValueOnce(new Promise(() => undefined))
+    mount()
+    await chooseFile()
+    expect(screen.getByTestId('statement-busy')).toHaveTextContent(words()['upload.processing']!)
+    expect(mock.announce.mock.calls).toEqual([[words()['upload.in_progress_a11y']]])
+  })
+
+  it('⭐ a locked file whose password is typed ten minutes later is sent without being chosen again, though the phone has emptied its cache', async () => {
+    vi.useFakeTimers()
+    mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockResolvedValueOnce(parsed)
+    mount()
+    await chooseFile()
+    mock.files.clear()
+    await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000))
+    await send('RAME1987')
+    expect([mock.pick.mock.calls.length, mock.upload.mock.calls.length]).toEqual([1, 2])
+    expect(screen.getByText(words()['upload.success.title']!)).toBeInTheDocument()
+  })
+})
+
+describe('what is left on the phone (Story 7.25, AC9)', () => {
+  it('the picker’s copy is kept while the password is awaited, also after a lost connection; it goes with “a different file”', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockRejectedValueOnce(new TypeError('Network request failed'))
+    mount()
+    await chooseFile()
+    expect(copyIsThere()).toBe(true)
+    await send('RAME1987')
+    expect(copyIsThere()).toBe(true)
+    await press(screen.getByTestId('statement-password-other-file'))
+    expect([copyIsThere(), note().includes('s.pdf')]).toEqual([false, false])
+  })
+
+  it('it goes when the page closes on the password screen', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('password_needed'))
+    const { unmount } = mount()
+    await chooseFile()
+    unmount()
+    expect(mock.files.size).toBe(0)
+  })
+
+  it('⛔ closing the page does not take it from a request that is still reading it: it goes when that one ends, and nothing is said on another screen', async () => {
+    let answer: (v: unknown) => void = () => undefined
+    mock.upload.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const { unmount } = mount()
+    await chooseFile()
+    unmount()
+    expect(copyIsThere()).toBe(true)
+    await act(async () => answer(parsed))
+    expect([copyIsThere(), note().includes('s.pdf')]).toEqual([false, false])
+    expect([saidAfter(), mock.askAgain.mock.calls.length]).toEqual([[], 0])
+  })
+
+  it('the page closes under the file window: what is picked then is not sent, and its copy goes', async () => {
+    let picked: (v: unknown) => void = () => undefined
+    mock.pick.mockReturnValueOnce(new Promise((resolve) => (picked = resolve)))
+    const { unmount } = mount()
+    await chooseFile()
+    unmount()
+    await act(async () => picked({ canceled: false, assets: [FILE] }))
+    expect([mock.upload.mock.calls.length, copyIsThere()]).toEqual([0, false])
+  })
+
+  it('⭐ no answer after two minutes: “try again”, the console is asked, and ⛔ the file is not deleted until that request has ended', async () => {
+    vi.useFakeTimers()
+    let lost: (e: unknown) => void = () => undefined
+    mock.upload.mockReturnValueOnce(new Promise((_, reject) => (lost = reject)))
+    mount()
+    await chooseFile()
+    await act(async () => vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS - 1))
+    expect(screen.getByTestId('statement-busy')).toBeInTheDocument()
+    await act(async () => vi.advanceTimersByTimeAsync(1))
+    expect(screen.getByTestId('statement-notice')).toHaveTextContent(words()['upload.error.generic']!)
+    expect([mock.askAgain.mock.calls.length, copyIsThere()]).toEqual([1, true])
+    await act(async () => lost(new TypeError('Network request failed')))
+    expect(copyIsThere()).toBe(false)
+    expect(saidAfter()).toEqual([words()['upload.error.generic']]) // ⛔ the late end says nothing
+  })
+
+  it('⭐ a second try with a copy written back uses another name: the first request is still reading its own', async () => {
+    vi.useFakeTimers()
+    const bytes = new Uint8Array([1, 2, 3])
+    const sent: string[] = []
+    const ends: (() => void)[] = []
+    mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockImplementation((form: { parts: [string, { uri: string }][] }) => {
+      sent.push(form.parts.at(-1)![1].uri)
+      return new Promise((resolve) => ends.push(() => resolve(parsed)))
+    })
+    mount()
+    await chooseFile()
+    mock.files.clear() // the phone is nearly full
+    await send('RAME1987')
+    await act(async () => vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS))
+    await press(screen.getByTestId('statement-password-send')) // what was typed is still there
+    expect(new Set(sent).size).toBe(2)
+    expect(sent.map((uri) => mock.files.get(uri))).toEqual([bytes, bytes])
+    await act(async () => ends[0]!())
+    expect(sent.map((uri) => mock.files.has(uri))).toEqual([false, true])
+    await act(async () => ends[1]!())
+    expect(mock.files.size).toBe(0)
+  })
+})
+
+describe('what the page must not take away (Story 7.25, AC3)', () => {
+  const held = () => mock.holds.mock.lastCall?.[0] as boolean
+  it('nothing at first; then the file window, the way, the password, and the answer until another file is wanted', async () => {
+    let picked: (v: unknown) => void = () => undefined
+    let answer: (e: unknown) => void = () => undefined
+    mock.pick.mockReturnValueOnce(new Promise((resolve) => (picked = resolve)))
+    mock.upload.mockReturnValueOnce(new Promise((_, reject) => (answer = reject)))
+    mount()
+    expect(held()).toBe(false)
+    await chooseFile()
+    expect(held()).toBe(true)
+    mock.holds.mockClear()
+    await act(async () => picked({ canceled: false, assets: [FILE] }))
+    expect(screen.getByTestId('statement-busy')).toBeInTheDocument()
+    await act(async () => answer(refusal('password_needed')))
+    expect(screen.getByTestId('statement-password')).toBeInTheDocument()
+    expect(mock.holds.mock.calls).toEqual([]) // it never let go in between
+    await press(screen.getByTestId('statement-password-other-file'))
+    expect(held()).toBe(false)
+  })
+
+  it.each([
+    ['read', parsed], ['for a person', FALLBACK], ['a photo', refusal('not_a_statement_file')], ['Verified', coded(404, 'no_active_pool')],
+    ['text 1', coded(400, 'x')], ['too large', coded(413, 'too_large')], ['try again', new TypeError('x')],
+  ] as const)('an answer on screen is held: %s', async (_name, answer) => {
+    if (answer instanceof Error) mock.upload.mockRejectedValueOnce(answer)
+    else mock.upload.mockResolvedValueOnce(answer)
+    mount()
+    await chooseFile()
+    expect(held()).toBe(true)
+  })
+
+  it('a window closed without a choice lets go; a second tap does not open a second window', async () => {
+    let picked: (v: unknown) => void = () => undefined
+    mock.pick.mockReturnValueOnce(new Promise((resolve) => (picked = resolve)))
+    mount()
+    await chooseFile()
+    await chooseFile()
+    expect(mock.pick).toHaveBeenCalledTimes(1)
+    await act(async () => picked({ canceled: true }))
+    expect(held()).toBe(false)
   })
 })

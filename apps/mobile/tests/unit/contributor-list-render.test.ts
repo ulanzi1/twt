@@ -910,15 +910,12 @@ describe('AC4 — NO token bridge and NO confirmed chrome (D2(a))', () => {
 // ─── AC1 + AC2 — the no-death-term regression fence, over BOTH render sites ──────────────────────────
 
 describe('AC1/AC2 — no death-derived term reaches ANY contributor render path', () => {
-  // ⭐ Site (2) is a staff-takeover-session-as-deceased surface: the session context IS the deceased
-  // member, so a dev "fixing" the list there is one conjunct away from deleting dead contributors from
-  // it. A contribution made while alive stays in the record with its name on it (11b.2 D9(a) /
+  // The statement page of a family (Story 9.1) was a second render site until Story 7.25 took the list off it. A contribution made while alive stays in the record with its name on it (11b.2 D9(a) /
   // 2026-08-24-159 cl.11) — "the right conjunct in the wrong read".
   const sites: ReadonlyArray<readonly [string, string]> = [
     ['the component', COMPONENT],
     ['the derivation module', DERIVE],
     ['render site 1 — the 8.3 route', ROUTE_SITE],
-    ['render site 2 — the Nominee Console', CONSOLE_SITE],
     // ⭐ ADDED at the second code review. The QUERY HOOK is the natural place to add a filter — it is
     // where the rows come from — and it was in no scanned set at all.
     ['the fetch hook', HOOK],
@@ -957,17 +954,18 @@ describe('AC1/AC2 — no death-derived term reaches ANY contributor render path'
   }
 })
 
-describe('AC2 — both render sites still mount the ONE list component', () => {
-  it('render site 1 — the 8.3 contributors route', () => {
+describe('AC2 — the one render site mounts the ONE list component', () => {
+  it('the 8.3 contributors route', () => {
     const src = stripComments(read(ROUTE_SITE))
     expect(src).toMatch(/import\s*\{\s*PoolContributorList\s*\}/)
     expect(src).toMatch(/<PoolContributorList\s*\/>/)
   })
 
-  it('render site 2 — the Nominee Console (composed, never re-implemented)', () => {
+  // Story 7.25 (DL5 A, `2026-12-31-761`): the list reads the signed-in member's own drive as a PAYER, so on the family's page it showed another family's helpers.
+  it('⛔ the family’s statement page does not mount it', () => {
     const src = stripComments(read(CONSOLE_SITE))
-    expect(src).toMatch(/import\s*\{\s*PoolContributorList\s*\}/)
-    expect(src).toMatch(/<PoolContributorList\s*\/>/)
+    expect(src).toMatch(/<BankStatementUpload/) // the page itself is what was read
+    expect(src).not.toMatch(/PoolContributorList/)
   })
 })
 

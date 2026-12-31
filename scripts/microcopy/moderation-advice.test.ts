@@ -123,7 +123,7 @@ describe('moderation-advice — planted advice frames bite in Trustee-Lite-shape
 
 describe('moderation-advice — the recorded narrowings hold (no over-reach)', () => {
   const permitted: Array<[string, string, string]> = [
-    // THE narrowing that a real finding forced: the Story 9.1 nominee-console reassurance to a
+    // THE narrowing that a real finding forced: the Story 9.1 nominee-console reassurance (shipped until 7.25) to a
     // grieving nominee is the NEGATED form, in both languages, and must stay usable. This is the
     // same discipline the fursat-pressure rule applies to जल्दी.
     [

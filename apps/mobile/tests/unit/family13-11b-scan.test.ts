@@ -1,5 +1,5 @@
 // Story 11b.8 (Task 4.2; AC4; DL3 — the AI-11a-3 "revisit mechanization at 11b.8") — checklist family 13 (a) and (b) over the
-// Epic 11b member-app surfaces, plus `components/panchayat` (the 11a.6 noticeboard, whose 13 (a)/(b) defects 11b.8 fixes).
+// Epic 11b member-app surfaces, the family's statement page and the way to it (Story 7.25, by name), plus `components/panchayat` (the 11a.6 noticeboard, whose 13 (a)/(b) defects 11b.8 fixes).
 //
 // What it checks, from SOURCE (a parsed-JSX walk — `./_a11y-walker.ts`, shared with `memorial-a11y-scan.test.ts`):
 //   13 (a) — a labelled container is `accessible={true}`, and a labelled text element is never nested in another text run
@@ -12,8 +12,8 @@
 //     from source at all — whether TalkBack / VoiceOver speaks a state is a device question (Row 74 (e)/(g)).
 //   - the memorial scan's live-region-literal rule and its memorial-tuned floors are ⛔ applied here (they would flag the 11b
 //     dirs' `"polite"` sites on day one; that rule is the memorial announcement plan's, ⛔ a family-13 rule);
-//   - ⛔ app-wide: only the flat dirs and the three route files below. Known app-wide 13 (a)/(b) sites (the `Spinner` family,
-//     `ActiveContributionCard.tsx`, `BankStatementUpload.tsx`, `SelfVerifySurface.tsx`, the `(fee)` screen) are owned elsewhere
+//   - ⛔ app-wide: only the flat dirs and the files named below. Known app-wide 13 (a)/(b) sites (the `Spinner` family,
+//     `ActiveContributionCard.tsx`, `SelfVerifySurface.tsx`, the `(fee)` screen) are owned elsewhere
 //     (Story 11b.8's register, evidence file §7) and an app-wide gate would be red on day one.
 //   - the walk is NON-recursive per dir (a new sub-dir is ⛔ scanned until it is listed here).
 
@@ -34,9 +34,10 @@ const ROUTE_FILES = [
   'app/(tabs)/sahyog.tsx',
   'app/(contribution)/drive/[driveToken].tsx',
   'app/(contribution)/contributors.tsx',
-  // The SECOND render site of `<PoolContributorList>` (deferred-work 11b-2b second pass: "AC7's accessibility scans never reach
-  // the two render sites") — by name: its dir holds the rest of the nominee console, ⛔ an 11b surface.
+  // The family's statement page (once a second render site of `<PoolContributorList>`), its upload, and the way to it on Home (Story 7.25, AC8).
   'components/nominee-console/NomineeConsole.tsx',
+  'components/nominee-console/BankStatementUpload.tsx',
+  'components/nominee-console/StatementEntry.tsx',
 ]
 
 const sources = (): Array<{ file: string; source: string }> => [

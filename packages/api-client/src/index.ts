@@ -865,10 +865,9 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     /**
      * Read the server-authoritative Nominee Console model — Sunita's `<NomineeConsole>` surface. Returns the
      * fully-resolved console (pool identity + the staff-takeover-by-day-N verdict + poolOpen/lastUpdated
-     * timestamps) ONLY for a validated nominee with an ACTIVE (`live`) pool; `{ isNominee: false }` for every
-     * other case (the console self-suppresses to null). Server-authoritative — the client resolves nothing
-     * about nominee-hood or takeover eligibility. The confirmed-contributor rows are read SEPARATELY via
-     * `memberPoolContributors` (the composed 8.3 surface), never duplicated here (auth).
+     * timestamps) ONLY for a validated nominee with an ACTIVE (`live`, or `closed` and still checked) pool; `{ isNominee: false }` for
+     * every other case. Server-authoritative — the client resolves nothing
+     * about nominee-hood or takeover eligibility (auth).
      */
     memberNomineeConsole(): Promise<NomineeConsoleResult> {
       return call(
@@ -881,7 +880,15 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     },
 
     /**
-     * Upload a bank statement for reconciliation (Story 9.3; session + `claim_handover` step-up). The
+     * Does this account have a statement page (Story 7.25)? The same address, ⛔ without `with=`: the answer has no account number and the server decrypts
+     * nothing for it. Home asks this for every member (auth).
+     */
+    memberNomineeConsoleEntry(): Promise<NomineeConsoleResult> {
+      return call(`${MEMBER_HOME_BASE}/nominee-console`, NomineeConsoleResponse, undefined, true, 'GET');
+    },
+
+    /**
+     * Upload a bank statement for reconciliation (Story 9.3; session, no code: Story 7.25). The
      * nominee's Ravi-mode session resolves the pool server-side. The caller builds the `FormData` with the
      * picked file (RN: `{ uri, name, type }` appended as `file`). A locked file's password is a form field
      * (`BANK_STATEMENT_PASSWORD_FIELD`), appended BEFORE the file — ⛔ never part of the address. `accountRank`: which of the family's

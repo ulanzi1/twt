@@ -12,7 +12,7 @@ import * as ts from 'typescript'
  * (`{...props}`) reads as not saying it. When that happens, add the tag to this set (after checking that RN really makes it
  * an accessibility element), or write `accessible` on the element itself — do not weaken the scan to "any label passes".
  */
-export const ACCESSIBLE_BY_DEFAULT = new Set(['Button', 'Input', 'TextInput', 'Text', 'Paragraph', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'Pressable', 'TouchableOpacity'])
+export const ACCESSIBLE_BY_DEFAULT = new Set(['Button', 'Input', 'TextInput', 'Text', 'Paragraph', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'Pressable', 'TouchableOpacity', 'WideButton'])
 
 /** Text elements: RN flattens one nested inside another into a single accessibility element (T11). */
 export const TEXT_TAGS = new Set(['Text', 'Paragraph', 'SizableText', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'])

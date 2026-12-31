@@ -49,3 +49,41 @@ export function dropRestored(uri: string): void {
     // already gone
   }
 }
+
+/** The picker's copy of one file, and who still reads it (Story 7.25, AC9). */
+export interface PickedCopy {
+  /** A request starts to read it. Call what comes back when that request has ENDED, ⛔ when we stopped waiting for it. */
+  readonly startReading: () => () => void
+  /** Nobody needs it any more: it is deleted now, or as soon as the last request that reads it has ended. */
+  readonly letGo: () => void
+}
+export function pickedCopy(uri: string): PickedCopy {
+  let readers = 0
+  let over = false
+  const drop = (): void => {
+    if (over && readers === 0) dropRestored(uri)
+  }
+  return {
+    startReading: () => {
+      readers += 1
+      let reading = true
+      return () => {
+        if (!reading) return
+        reading = false
+        readers -= 1
+        drop()
+      }
+    },
+    letGo: () => {
+      over = true
+      drop()
+    },
+  }
+}
+
+let copies = 0
+/** A name of its own for each copy written back: ⛔ a second try must not write over the file that the first one's request is still reading. */
+export function nextCopyName(): string {
+  copies += 1
+  return `statement-to-send-${copies}`
+}

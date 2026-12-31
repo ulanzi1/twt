@@ -20,6 +20,12 @@ describe('the family’s statement calls', () => {
     expect(urls[0]).toMatch(/\/nominee-console\?with=accounts$/);
   });
 
+  it('Story 7.25 — Home asks the same address ⛔ without the accounts', async () => {
+    const { urls, client } = fakeFetch();
+    await client.memberNomineeConsoleEntry().catch(() => undefined);
+    expect(urls[0]).toMatch(/\/nominee-console$/);
+  });
+
   it('names the account only when it is known, by its rank', async () => {
     const { urls, client } = fakeFetch();
     await client.memberUploadBankStatement(new FormData(), 2).catch(() => undefined);

@@ -4,7 +4,7 @@
 // Stack is MOUNTED with `expo-router` recording what it is told.
 //
 // ⛔ Not proven here: the bar's arrow. It is the native Stack's own; it needs the emulator pass.
-import { readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement, type ReactNode } from 'react'
@@ -116,6 +116,18 @@ describe('the root bar', () => {
     expect(mock.screens.get('(membership)/appeal')).toEqual({ title: membership })
     expect(mock.screens.get('(polls)/index')).toEqual({ title: polls })
     expect(mock.screens.get('(polls)/[surveyId]')).toEqual({ title: polls })
+  })
+
+  it.each([
+    ['hi', 'अपना बैंक स्टेटमेंट साझा कीजिए'],
+    ['en', 'Share your bank statement'],
+  ] as const)('%s: the family’s statement page (Story 7.25)', (locale, title) => {
+    mock.locale = locale
+    root()
+    expect(mock.screens.get('(nominee)')).toEqual({ title })
+    // Its own Stack hides its bar, or two would stand there.
+    expect(readFileSync(path.join(APP, '(nominee)/_layout.tsx'), 'utf8')).toMatch(/<Stack screenOptions=\{\{ headerShown: false \}\} \/>/)
+    expect(readFileSync(path.join(APP, '(nominee)/index.tsx'), 'utf8')).not.toMatch(/Stack\.Screen/)
   })
 
   it('⛔ membership status and polls have no Stack of their own: on iOS its first screen would have no arrow', () => {

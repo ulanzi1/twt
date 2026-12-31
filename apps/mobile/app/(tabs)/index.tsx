@@ -4,6 +4,7 @@ import { YStack } from 'tamagui'
 import { ActiveContributionCard } from 'components/active-contribution/ActiveContributionCard'
 import { ViewContributorsEntry } from 'components/contributor-list/ViewContributorsEntry'
 import { SahyogVivranEntry } from 'components/sahyog-vivran/SahyogVivranEntry'
+import { StatementEntry } from 'components/nominee-console/StatementEntry'
 import { ClaimProxyFlowEntry } from 'components/claim/ClaimProxyFlowEntry'
 import { MemorialEntry } from 'components/memorial-authorship/MemorialEntry'
 import { ClaimPointOfContactEntry } from 'components/claim/ClaimPointOfContactEntry'
@@ -76,6 +77,9 @@ export default function YogdaanTab() {
             self-suppresses in LOCK-STEP with the card, because an entry that outlived it would be a
             dead link. ⛔ NOT on the Shradhanjali tab, which is a sample-data prototype (D4). */}
         <SahyogVivranEntry />
+        {/* Story 7.25 (AC1, DL2; `2026-12-31-762` Q1 A) — the family's way to its bank statement page: renders NOTHING unless this account's member has a drive
+            that is open, or closed and not yet Verified. High on purpose: a family must find it. BELOW the My Pool card, which stays topmost. */}
+        <StatementEntry />
         {/* Story 6.27a (PM2 / PM11) — "The Trust has asked you about a member": renders NOTHING unless a request the
             Trust has TEXTED is open (DARK until 6.27c texts anyone). 6.30's copy promises it here (`app-links.json`
             `body.home_screen`) — a bare `/peer-request` after login lands here. ⭐ BELOW the My Pool card and its

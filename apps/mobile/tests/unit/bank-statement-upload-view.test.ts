@@ -1,6 +1,5 @@
-// <BankStatementUpload> pure view-resolver unit tests (Story 9.3, Task 6; AC1/AC2). DB-free, node-testable —
-// the mobile app has no render harness, so the surface's render decisions live in upload-view.ts and are
-// pinned here (the 9.1 console-view.test.ts precedent).
+// <BankStatementUpload> pure view-resolver unit tests (Story 9.3, Task 6; AC1/AC2). DB-free, node-testable: the surface's render decisions live
+// in upload-view.ts and are pinned here (the 9.1 console-view.test.ts precedent). What stands on screen is in `bank-statement-upload-render.test.ts`.
 
 import { describe, expect, it } from 'vitest'
 
@@ -13,12 +12,13 @@ import {
   accountToSend,
   isAccountListOld,
   fallbackReasonCopyKey,
+  resolveUploadFailure,
   resolveUploadOutcomeView,
   resolveUploadRefusal,
   stageForOutcome,
   summaryCounts,
-  uploadErrorNoticeKey,
 } from '../../components/nominee-console/upload-view'
+import { CallTimeoutError } from '../../lib/with-timeout'
 
 const summary: ParseResultSummary = {
   bank_code: 'Uttar Bihar Gramin Bank',
@@ -95,25 +95,43 @@ describe('summaryCounts', () => {
   })
 })
 
-describe('uploadErrorNoticeKey — each server error.code gets its own dignified copy (never one generic message for everything)', () => {
-  it.each([
-    ['reconciliation.too_large', 'upload.error.too_large'],
-    ['reconciliation.file_quarantined', 'upload.error.quarantined'],
-    ['reconciliation.storage_unavailable', 'upload.error.unavailable'],
-    ['reconciliation.empty', 'upload.error.generic'], // a recognized ApiError with no dedicated copy yet
-    ['some-future-code', 'upload.error.generic'], // forward-compat: an unrecognized code never crashes
-  ])('ApiError(%s) → %s', (code, key) => {
-    expect(uploadErrorNoticeKey(new ApiError(400, code, 'message'))).toBe(key)
+describe('resolveUploadFailure — "try again in a little while" only where waiting helps (Story 7.25, AC6)', () => {
+  const api = (status: number, code: string) => new ApiError(status, `reconciliation.${code}`, 'x')
+  /** [what came back, the words, where it leads with no password typed, final?, the helpline's button?] */
+  const rows: readonly (readonly [string, unknown, string | null, string, boolean, boolean])[] = [
+    ['the drive was Verified', api(404, 'no_active_pool'), 'upload.error.checked', 'checked', true, false],
+    ['no statement', api(422, 'not_a_statement_file'), null, 'refused', true, false],
+    ['too large', api(413, 'too_large'), 'upload.error.too_large', 'default', true, false],
+    ['a bare 413, from a server in front of ours', new ApiError(413, 'http.413', 'x'), 'upload.error.too_large', 'default', true, false],
+    ['quarantined', api(400, 'file_quarantined'), 'upload.error.quarantined', 'default', true, false],
+    ['empty', api(400, 'empty'), 'upload.error.quarantined', 'default', true, false],
+    ['no file', api(400, 'no_file'), 'upload.error.quarantined', 'default', true, false],
+    ['a 400 this app does not know', api(400, 'some_future_code'), 'upload.error.call_us', 'default', true, true],
+    ['a 403', new ApiError(403, 'auth.step_up_required', 'x'), 'upload.error.call_us', 'default', true, true],
+    ['a 404 that is not the drive’s', new ApiError(404, 'http.404', 'x'), 'upload.error.call_us', 'default', true, true],
+    ['locked', api(422, 'password_needed'), null, 'password', false, false],
+    ['a wrong password', api(422, 'password_wrong'), 'upload.password.wrong', 'password', false, false],
+    ['a password the server cannot use', api(400, 'password_malformed'), 'upload.password.wrong', 'password', false, false],
+    ...['account_required', 'account_not_on_claim', 'bank_required', 'bank_not_on_claim'].map((code) => [code, api(400, code), 'upload.error.generic', 'default', false, false] as const),
+    ['the store is down', api(503, 'storage_unavailable'), 'upload.error.unavailable', 'default', false, false],
+    ['two at once', api(503, 'append_contention'), 'upload.error.generic', 'default', false, false],
+    ['too many in a minute', new ApiError(429, 'http.429', 'x'), 'upload.error.generic', 'default', false, false],
+    ['a 408', new ApiError(408, 'http.408', 'x'), 'upload.error.generic', 'default', false, false],
+    ['a 401: on a poor connection the app sends no token', new ApiError(401, 'auth.session_required', 'x'), 'upload.error.generic', 'default', false, false],
+    ['a 500', new ApiError(500, 'internal', 'x'), 'upload.error.generic', 'default', false, false],
+    ['a 5xx this app does not know', api(503, 'some_future_code'), 'upload.error.generic', 'default', false, false],
+    ['no connection', new TypeError('Network request failed'), 'upload.error.generic', 'default', false, false],
+    ['no answer in time', new CallTimeoutError(), 'upload.error.generic', 'default', false, false],
+  ]
+
+  it.each(rows)('%s', (_name, err, words, stage, final, callUs) => {
+    expect(resolveUploadFailure(err, false)).toMatchObject({ words, stage, final, callUs })
+    // With a password typed only what may still succeed stays on the password screen: ⛔ a file refused for good is not left there, to be sent again in vain.
+    expect(resolveUploadFailure(err, true)).toMatchObject({ words, stage: final ? stage : 'password', final, callUs })
   })
 
-  it('a non-ApiError failure (e.g. a network error) falls back to the generic dignified copy', () => {
-    expect(uploadErrorNoticeKey(new TypeError('Network request failed'))).toBe('upload.error.generic')
-  })
-
-  it('a virus-quarantined file never gets the same copy as a transient storage outage', () => {
-    const quarantined = uploadErrorNoticeKey(new ApiError(400, 'reconciliation.file_quarantined', 'x'))
-    const unavailable = uploadErrorNoticeKey(new ApiError(503, 'reconciliation.storage_unavailable', 'x'))
-    expect(quarantined).not.toBe(unavailable)
+  it('the typed password is emptied only where it was the wrong one, ⛔ not after a lost connection', () => {
+    expect(rows.filter(([, err]) => resolveUploadFailure(err, true).asksPassword).map(([name]) => name)).toEqual(['locked', 'a wrong password', 'a password the server cannot use'])
   })
 })
 

@@ -1,55 +1,50 @@
-// Nominee Console — the PURE view-decision logic (Story 9.1, Task 1/3).
+// Nominee Console — the PURE view-decision logic (Story 9.1, Task 1/3; Story 7.25, AC2).
 //
-// The mobile app has NO component-render test harness (vitest.config.ts: node-testable PURE logic only),
-// so the console's render decisions are factored HERE as pure functions the shell renders from and the
-// unit tests pin directly (the pool-onboarding-gate / tone-gradient precedent). The `<NomineeConsole>`
-// component stays a thin projection of these — self-suppress, grey-takeover, and the composed active view.
+// The console's render decisions are factored HERE as pure functions the page renders from and the unit tests pin directly (the
+// pool-onboarding-gate / tone-gradient precedent). The `<NomineeConsole>` component stays a thin projection of these.
 //
-// Server-authoritative (the 8.2/8.3 posture): the client resolves NOTHING about nominee-hood or takeover
-// eligibility — it only maps the already-decided `NomineeConsoleResponse` to a view descriptor.
+// Server-authoritative (the 8.2/8.3 posture): the client resolves NOTHING about nominee-hood — it only maps the already-decided
+// `NomineeConsoleResponse`, and what is known about how old it is, to a view.
 
 import type { NomineeConsoleAccount, NomineeConsoleResponse } from '@twt/contracts'
 
-/**
- * The view the console renders, derived PURELY from the server response.
- *   · `suppressed` — not a validated nominee with an active pool (or no data yet) → the component renders null
- *                    (the 8.3 `ViewContributorsEntry` self-suppress discipline — no drift between the entry
- *                    affordance and its destination).
- *   · `console`    — a validated nominee with a live pool. `staffTakeover` toggles the grey "staff is
- *                    helping" state (AC3, neutral "on record", never blame) atop the composed surfaces.
- */
-export type NomineeConsoleView =
-  | { readonly kind: 'suppressed' }
-  | {
-      readonly kind: 'console'
-      /** True ⇒ render the grey staff-takeover state (the nominee has disengaged ≥ N days). */
-      readonly staffTakeover: boolean
-      readonly pool: { readonly letterCode: string; readonly name: string | null; readonly canonicalIdentifier: string }
-      readonly daysSinceEngagement: number
-      readonly poolOpenAtIso: string
-      readonly lastUpdatedIso: string
-      /** The family's accounts: with two, the upload asks which one (Story 7.18). */
-      readonly accounts: readonly NomineeConsoleAccount[]
-      /** `false`: the answer is one read back from the phone, which keeps no accounts. ⛔ Not the same as a claim that has none. */
-      readonly accountsKnown: boolean
-      /** The days to pay are over: what is said after a file is sent then differs (F4, F5). */
-      readonly driveClosed: boolean
-    }
+export interface NomineeConsoleShown {
+  readonly kind: 'console'
+  readonly pool: { readonly letterCode: string; readonly name: string | null; readonly canonicalIdentifier: string }
+  readonly daysSinceEngagement: number
+  readonly poolOpenAtIso: string
+  readonly lastUpdatedIso: string
+  /** The family's accounts: with two, the upload asks which one (Story 7.18). */
+  readonly accounts: readonly NomineeConsoleAccount[]
+  /** `false`: the answer is one read back from the phone, which keeps no accounts. ⛔ Not the same as a claim that has none. */
+  readonly accountsKnown: boolean
+  /** The days to pay are over: what is said after a file is sent then differs (F4, F5). */
+  readonly driveClosed: boolean
+}
 
 /**
- * Map the server response (or `undefined` while the first fetch is in flight / on error) to the view
- * descriptor. `undefined`/`{ isNominee:false }` both suppress — the console never shows a cold frame to a
- * non-nominee, and never an error wall (fail-soft, the 8.3 posture).
+ * What the page shows. ⛔ Never nothing: a family that came here from Home, or was sent here by phone, reads why there is no page.
+ *   · `loading`      — nothing to go by yet.
+ *   · `not-opened`   — the read failed or took too long.
+ *   · `nothing-here` — the server says that this account has no such page.
+ *   · `console`      — the page.
  */
-export function resolveNomineeConsoleView(
-  data: NomineeConsoleResponse | undefined,
-): NomineeConsoleView {
-  if (!data || !data.isNominee) {
-    return { kind: 'suppressed' }
-  }
+export type NomineeConsoleView = { readonly kind: 'loading' } | { readonly kind: 'not-opened' } | { readonly kind: 'nothing-here' } | NomineeConsoleShown
+
+/** The read, as the page sees it. */
+export interface NomineeConsoleRead {
+  readonly data: NomineeConsoleResponse | undefined
+  /** The newest answer to a read that began after the page opened was a failure. */
+  readonly failed: boolean
+  /** An answer has come, good or bad, since the page opened. */
+  readonly answered: boolean
+  /** The family pressed "Try again", and nothing has come yet. */
+  readonly asking: boolean
+}
+
+function shown(data: Extract<NomineeConsoleResponse, { isNominee: true }>): NomineeConsoleShown {
   return {
     kind: 'console',
-    staffTakeover: data.takeover.eligible,
     pool: data.pool,
     daysSinceEngagement: data.takeover.daysSinceEngagement,
     poolOpenAtIso: data.poolOpenAtIso,
@@ -61,15 +56,17 @@ export function resolveNomineeConsoleView(
   }
 }
 
-/** True when the console must self-suppress to null (not a validated nominee with an active pool). */
-export function isConsoleSuppressed(data: NomineeConsoleResponse | undefined): boolean {
-  return resolveNomineeConsoleView(data).kind === 'suppressed'
-}
-
-/** True when the grey staff-takeover state should render (the nominee has disengaged ≥ N days). */
-export function isStaffTakeoverActive(data: NomineeConsoleResponse | undefined): boolean {
-  const view = resolveNomineeConsoleView(data)
-  return view.kind === 'console' && view.staffTakeover
+/**
+ * The view, from the read. An answer with the accounts stands whatever a later read says of itself: it came in this run of the app, and the server checks every
+ * upload again. One WITHOUT them is what the phone kept: after a failure its page would have a file button that cannot be pressed and no reason, so it is not shown.
+ * An old "no" the phone kept is not shown either.
+ */
+export function resolveNomineeConsoleView({ data, failed, answered, asking }: NomineeConsoleRead): NomineeConsoleView {
+  if (data?.isNominee && data.accounts !== undefined) return shown(data)
+  if (asking) return { kind: 'loading' }
+  if (failed) return { kind: 'not-opened' }
+  if (!answered || data === undefined) return { kind: 'loading' }
+  return data.isNominee ? shown(data) : { kind: 'nothing-here' }
 }
 
 /**

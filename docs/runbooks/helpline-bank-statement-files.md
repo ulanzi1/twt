@@ -1,6 +1,6 @@
 # Runbook: helping a family send its bank statement file
 
-For the helpline, and for the finance officer and the Pariwar Admin where it says so. Stories 7.19 (DL9), 7.16 and 7.18. The family's app says *"If you have only a passbook or a printed statement, please call us. We will help you get the file."* This page is that help.
+For the helpline, and for the finance officer and the Pariwar Admin where it says so. Stories 7.19 (DL9), 7.16, 7.18 and 7.25. The family's app says *"If you have only a passbook or a printed statement, please call us. We will help you get the file."* This page is that help.
 
 ## 1. Prerequisites
 
@@ -20,8 +20,11 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
    - **Which account:** ask for the statement of the account that the page names. The family may send both accounts' statements, from the first day of the drive.
    - **The days to ask for: from seven days before the drive opened, to today.** The page and the app say the day. More days do no harm, but not more than one year in one file.
    - **Ask for a file that prints its days** (*"Statement from … to …"* near the top). Then the system knows which days it covers, even when no money came in at the end. Without it, only the days from its first to its last line count. PDFs usually print them. HDFC's text file does not, its PDF does; Indian Bank's Excel file does not either. If the page says *The file does not print its days*, ask for the bank's PDF, or an Excel file that prints them.
-3. **Any phone may be used.** A son, daughter or neighbour can download the file. It is sent from the app where the nominee is signed in.
-4. **They have the file: they send it in the app.** *Share your bank statement* → the account → *Choose a file to share*. For the other account they do the same again, below the answer. ⚠ Until row `7-25` is built, a family cannot open that page: staff add the files.
+3. **Any phone may download the file:** a son's, a daughter's or a neighbour's. **It is sent from the app where the MEMBER's account is signed in:** the account of the person who died, with their mobile number. The nominee's own account does not show the page.
+4. **They have the file: they send it in the app.** On the first screen, under the card *My Pool* if there is one: *Share your bank statement* → the account → *Choose a file to share*. For the other account they do the same again, below the answer.
+   - The button is there from the first day of the drive until the drive is Verified. If it is missing: is it the member's account? Is the phone online? Ask them to close the app and open it again.
+   - ⛔ **No code is needed** to send a statement (`2026-12-31-760`), and nobody from the Trust asks for one there. Someone who does is not from us: section 5.
+   - **They can no longer sign in** (the member's SIM is gone): they cannot send it themselves. Go to step 6, and count the case with the drive's code (section 5).
 5. **The app asks for a password.** Many banks lock the file. The bank's own e-mail or message says what the password is, often a part of the name with the date of birth or the mobile number. **The family types it in the app.**
    - ⛔ **Never ask for the password, and do not listen to it or write it down.** The app tells the family that our staff never ask for it.
 6. **They have the file but cannot use the app.** They send it to the Trust's official address, and you add it: **Bank statements** → the drive → **Add a bank statement**. **Choose the account it is from.** Where both accounts are at one bank the page shows the whole account number: if the file prints one, compare them first. Where the banks differ the page shows no number: check that the file is from the bank you choose. The system itself finds a wrong pick only when the same payment stands in both accounts' files. ⛔ Never read a whole account number out on the phone. Check the name, the drive and the account on the confirm step: you cannot take a file back yourself. If it was the wrong drive, see section 3.
@@ -47,6 +50,11 @@ For the helpline, and for the finance officer and the Pariwar Admin where it say
 | "It asks for a password." | "Your bank put it on the file. The bank's e-mail or message usually says what it is. Please type it in the app. Please do not tell it to me." |
 | "It says my password did not open the file." | "Please look at the bank's message again: capital letters and spaces count. If it still does not open, ask the branch for a file without a password." |
 | "Why do you need the other account too?" | "We also need a statement for this account: *(the bank; where both accounts are at one bank, and the last four digits)*. It should show *(the day the page names)* to today, even if no money came in." |
+| "Where do I send it?" | "Open the app with *(the member's)* number. On the first screen press *Share your bank statement*." |
+| "How often must I send one?" | "The app asks for one twice a week. That helps us, but nothing depends on it. After the last day of the drive we need one that shows all its days." |
+| "Must I? I sent none so far." | "You lose nothing by that. After the last day of the drive we need a full one." |
+| "It asks me to call you." | "Thank you for calling. What kind of file was it, and from which bank?" *(A file of another kind: step 2. Otherwise tell the engineering on-call the bank, the kind of file and the time.)* |
+| "It says there is nothing to do here." | "Is the app open with *(the member's)* number?" *(If it is, look at the drive on the page: a Verified drive takes no more statements.)* |
 | "It says someone will read it for me." | "Your file has arrived. A person will read it. You need not send it again." |
 
 ## 3. Rollback procedure
@@ -94,4 +102,5 @@ On **Bank statements**, under the drive:
 - **The bank gives only paper, or refuses:** the family has no way through today, and the drive cannot be Verified. Write down the bank and the branch and tell the Pariwar Admin. This is a known gap; the count is what BigDev needs to decide about it.
   - **Count them,** with the drive's code: a bank that gives no file for one of the two accounts, and a bank none of whose files print their days. While a payment is not confirmed, such a drive stays closed and unverified for good (Story 7.18, DL8).
 - **Many families of one bank are refused:** the engineering on-call, with the bank's name. ⛔ Do not forward a family's file.
-- **Someone asked a family for its password:** tell the Pariwar Admin the same day. The app promises families that this never happens.
+- **Someone asked a family for its password, or for a code to send a statement:** tell the Pariwar Admin the same day. The app promises families that the first never happens, and the second is never needed.
+- **A family cannot sign in to the member's account:** count it, with the drive's code, and tell the Pariwar Admin (roster Row 81 (h)).

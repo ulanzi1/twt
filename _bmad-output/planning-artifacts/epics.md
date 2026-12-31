@@ -5549,6 +5549,7 @@ So that my payment can be matched like anyone else's.
 
 > Added 2026-12-27 by Decision `2026-12-27-685` (row 7-25). Required before the first real drive (Row 81 (k)). The full acceptance criteria are written by its own create-story, which also writes a Panel note for every new sentence a family reads.
 > ⭐ 2026-12-31: story file created (`_bmad-output/implementation-artifacts/7-25-the-family-can-open-and-send-its-statement.md`, v1.0). Its build decisions are answered (`2026-12-31-761`, all A); the family's words are ruled (`2026-12-31-762`, Trustee-ratified): Home asks for a statement twice a week.
+> ⭐ 2026-12-31: **built** on `story/7-25-the-family-can-open-and-send-its-statement`; not landed.
 > ⭐ 2026-12-31 (`2026-12-31-760`, BigDev): **no code is asked for when a statement is sent.** The second criterion below is replaced by the one marked; the story's *"be asked there for the code it needs"* falls with it.
 
 As a nominee whose drive is open or being checked,
@@ -6250,6 +6251,8 @@ So that I can pay from whichever app or device I actually use — instead of bei
 **Story label legend:** `[PRIMITIVE]` · `[SURFACE]` · `[GOVERNANCE]` · `[CONSUMER]`.
 
 ### Story 9.1: Nominee Console — Sunita's Surface + "Fursat" Cadence + Staff-Takeover by Day N `[SURFACE]`
+
+> 2026-12-31 (Story 7.25; `2026-12-31-761`, BigDev): two criteria below are narrowed. **DL5:** *"reconciliation status across pools"* and *"confirmed contributors-so-far"* come off the family's page: no row builds the first, and the list read another drive. **DL6:** the page no longer says that staff are looking after it, on an open drive either; the line on the staff's review list stays.
 
 As Sunita (a bereaved nominee performing daily bank statement reconciliation),
 I want a Nominee Console that respects "fursat" cadence (grief-paced, unhurried) with staff-takeover available by day N when I disengage,

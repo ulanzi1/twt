@@ -86,6 +86,7 @@ deliberately accepted.
 | field worker (the number shown back, large, before a registration starts; Stop asks once) — Story 13.9 | the owner of a mistyped number, who would get a text they never asked for (`2026-12-26-661` QE6 A) | forced |
 | nominee/family (saying which of their two accounts a statement is from, before the file window, where both accounts are at one bank) | Each account’s statement being checked as its own, so that a member who paid into one account is not listed because only the other was read (`2026-12-31-745`, `-746`) | forced |
 | nominee/family (sending another statement - of their other account, or a fuller one - after the drive has closed, when the page and a phone call ask for it) | Nobody being listed as having no statement entry until both accounts are read for every day, and a drive being marked "Verified" only on a statement that reaches its last day (`2026-12-31-746`, `-758`) | forced |
+| nominee/family (sending a statement twice a week while the drive runs, as a line on Home and on the statement page asks) | Payments matched with members' entries during the drive, not only after it (`2026-12-31-762`, Trustee-ratified). Nothing depends on it: one full statement of each account after the close is enough | optional |
 
 
 **Story 11b.3b disposition (SECOND review — declaration affirmed, ⛔ no new row):** the Sahyog Vivran
@@ -3683,3 +3684,9 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 
 **Story 2.8 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-31-755`, `-756`, `-760`; 2026-12-31, branch `story/2-8-member-notices-are-short-and-the-terms-carry-the-rest`):** ⛔ step, screen or choice is forced on a member, a family or a visitor. What a person reads gets shorter (40 texts). One link, "Terms & Conditions", is added on the app's home page and in the public footer: optional, and nothing waits on it. The data-request tick-box keeps its place; only its help text says when to tick it. One line is taken off the public drive list.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
+**Story 7.25 disposition (one row added, ⛔ row retired, ⛔ row amended; `2026-12-31-760`, `-761`, `-762`; 2026-12-31, branch `story/7-25-the-family-can-open-and-send-its-statement`):** a family finds the page for its bank statement by itself.
+1. **Asked, optional:** a statement twice a week, by one line on Home and on the page. No reminder is built, and a family that sends none loses nothing.
+2. **A step less:** no code is asked for when a statement is sent (`-760`). Until now the page wanted the nominee's code, never asked for it, and said *"try again in a little while"*.
+3. **"Try again" only where waiting helps.** Otherwise the page says what to do: call us, choose another file, or nothing more. A page that does not open says so, with a button to try again.
+4. **Taken off:** the page's first line, a list that showed another drive's helpers, and two boxes that were not so.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.

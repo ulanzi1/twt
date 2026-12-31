@@ -1,6 +1,6 @@
 # Trustee Panel — three answers the helpline has no words for yet (three questions)
 
-> **Status: WRITTEN 2026-12-31, ⛔ NOT SENT** (BigDev sends), ⛔ ruled. Written for Story 6.46. It follows your answers of 30 December (`2026-12-30-728`).
+> **Status: SENT to the Panel by BigDev, recorded 2026-12-31** (*"note sent"*), ⛔ ruled. Not recorded: the channel, the time, and whether the text sent equals this file as committed at `06056b903`. The questions, options and suggestions are frozen from here. Written for Story 6.46. It follows your answers of 30 December (`2026-12-30-728`).
 > **None of the three blocks the build.** Q1 and Q2 are built on our suggestion until you decide; Q3 is ⛔ built.
 > **Nothing is live.** The system is not in production.
 > **Ready to send:** BigDev read the two new Hindi lines in question 3 on 2026-12-31 (*"Hindi is fine"*), and the commands in E4 were run again the same day; each gave what is written there.

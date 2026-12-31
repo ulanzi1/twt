@@ -11,7 +11,7 @@ explicit refspec), on `origin/main` = `feb2a1d69`. Read from the code and the ru
 NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: this story holds `-765` (14.13's worktree holds `-764`) => next free `-766`. `main` ends at `-760`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31cq`, the Hindi read `2026-12-31ct`.
+  - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31cq`, the Hindi read `2026-12-31ct`, the note sent `2026-12-31cv`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -111,7 +111,7 @@ Every line stands in English and Hindi. The database does ⛔ prevent two pools 
 **Staff sentences, APPROVED** (`-765`; keys `helpline.answer.*` in the module's `i18n-en.ts`): S1 heading *"Answer on a request for support"* · S2 *"Select the member and confirm the read-back to see whether there is an answer."* · S3 *"Looking for an answer…"* · S4 *"The answers could not be loaded just now."* · S5 *"There is nothing to read out here for this member. Refused requests are in the next card."* · S6 *"Request filed {date}"* · S7 *"To tell the answer, send a code to the person who made the request."* · S8 *"The request was closed. The line to read out needs the member's name, and no name is on record."*
 Reused unchanged: every `helpline.code.*` sentence, among them *"No code can be sent for this request. Read the short line."*, *"Codes cannot be sent just now. Read the short line."* and *"This request has changed."*
 
-## Questions for the Panel (one note, ⛔ sent; none blocks the build)
+## Questions for the Panel (one note, SENT 2026-12-31, ⛔ ruled; none blocks the build)
 
 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-46-other-answers-on-the-helpline.md`
 
@@ -140,7 +140,8 @@ If the rulings come before the build ends, they are built here. If PQ3 comes lat
   - [ ] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*).
   - [x] 0.2 DL1–DL9 with their costs and S1–S8 put to BigDev in one message: *"approve"*, 2026-12-31.
   - [x] 0.2a BigDev read the Hindi of PQ3's two lines: *"Hindi is fine"*, 2026-12-31. The note's E4 was run again the same day.
-  - [ ] 0.2b BigDev sends the Panel note; record it as SENT only then, and freeze its questions.
+  - [x] 0.2b The Panel note is SENT (BigDev, *"note sent"*, 2026-12-31), as committed at `06056b903`; ⛔ ruled. Its questions are frozen.
+    ⚠ Seen after it was written, ⛔ told to the Panel in the note: under Q1 it lists as a cost of A that the nominee who will be paid does not hear the answer by phone. That is as true under B; it follows from `-728` Q2 A. Weigh it when the ruling is recorded.
   - [x] 0.3 Recorded as author-commit `2026-12-31-765`, committed ALONE, before records and code.
 - [ ] **Task 1 — Words** (AC1, AC3)
   - [ ] 1.1 The four keys in both locale files, appended, with a `$comment.` naming `-728` and `-596`.

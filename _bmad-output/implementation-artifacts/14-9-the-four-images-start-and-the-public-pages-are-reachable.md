@@ -198,7 +198,7 @@ The Google projects and the machine's rights, the KMS keys for staging and produ
 14.8: labels are tried with real Traefik, not only read; a check must be shown to fail; a fresh reader found faults in every round of fixes. 14.7a: servers log through `@twt/logger`, ⛔ never `console`; the refusals of AC4 at the start use the same way out as today's (`fatal boot error` in the api, `jobs error` in jobs).
 
 ### References
-`2026-12-31-753` · `2026-12-30-742` item 4 and its dated line · `2026-10-10-312` AL9 (DL4 replaces its routing) · `2026-08-21-145` item 2 (F17) · ADR-0006 (Cloud KMS) · ADR-0011 §4 to §6 · ADR-0022 (the public server's own database address) · Story 3.16 (R7, the refusing store) · Story 6.43 and 7.19 (the worker threads) · roster Rows 26, 29, 32, 72 (h) · deferred-work: D-12, D-14, CR-D2-1.12, 14.7a-D2, W12, R25, "Dotted Secret Manager names", the 6-30 item on `public`, the 14.8 item on `OTP_AUDIT_CORRELATION_KEY`
+`2026-12-31-753` · `2026-12-30-742` item 4 and its dated line · `2026-10-10-312` AL9 and `-315` C4 (DL4 replaces their routing) · `2026-08-21-145` item 2 (F17) · ADR-0006 (Cloud KMS) · ADR-0011 §4 to §6 · ADR-0022 (the public server's own database address) · Story 3.16 (R7, the refusing store) · Story 6.43 and 7.19 (the worker threads) · roster Rows 26, 29, 32, 72 (h) · deferred-work: D-12, D-14, CR-D2-1.12, 14.7a-D2, W12, R25, "Dotted Secret Manager names", the 6-30 item on `public`, the 14.8 item on `OTP_AUDIT_CORRELATION_KEY`
 
 ## Dev Agent Record
 

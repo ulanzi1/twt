@@ -68,7 +68,7 @@ DigiLocker shows that the Aadhaar account is real, not who was holding the phone
   face. They send no photo of a card, only of their face.
 - **DigiLocker:** it already gives the last four Aadhaar digits. If their PAN is in their DigiLocker too, they can share it from there. We ask first, and
   they may say no; then they send a photo of the PAN card later, before the 15-day waiting period ends. They read: *"If your PAN is there too, you can
-  choose to share it now, or you have to upload the PAN later."* / *"अगर आपका पैन भी वहाँ है, तो आप चाहें तो उसे अभी साझा कर सकते हैं, नहीं तो आपको पैन बाद में अपलोड करना होगा।"*
+  choose to share it now, or upload it later."* / *"अगर आपका पैन भी वहाँ है, तो आप चाहें तो उसे अभी साझा कर सकते हैं, या बाद में अपलोड कर सकते हैं।"*
   They could send this one photo also where the Trust has made DigiLocker the only way; the Aadhaar card, never.
 
 **What the numbers are for:** if the PAN is that of a person you banned, they cannot join, with the words you approved in November. If it is that of
@@ -132,9 +132,17 @@ death, the only addresses staff have are the postal addresses the family gives w
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Yes, and both are kept if they differ.** For a DigiLocker user the address comes from their Aadhaar, and we ask: *"Do you still live at this address?"* / *"क्या आप अब भी इसी पते पर रहते हैं?"* If not, they add the one they live at. *"We keep both addresses."* / *"हम दोनों पते रखते हैं।"* Everyone else types where they live; a field worker helping them may type it. **Who sees it:** the District Admin for their district and the Pariwar Admin; after a death is reported, also the inspector of that visit. | One question for a DigiLocker user, one thing more to type for everyone else. | The Trust holds the home address of every member, so a leak would harm more people. Nobody checks a typed address. |
+| **A** | **Yes, and both are kept if they differ.** The first address comes from the Aadhaar, as set out below. We ask: *"Do you still live at this address?"* / *"क्या आप अब भी इसी पते पर रहते हैं?"* If not, they add the one they live at. *"We keep both addresses."* / *"हम दोनों पते रखते हैं।"* **Who sees it:** the District Admin for their district and the Pariwar Admin; after a death is reported, also the inspector of that visit. | One question for a DigiLocker user. One more photo for those who send photos. An address to type for the rest. | The Trust holds the home address of every member, so a leak would harm more people. Nobody checks the newer address. |
 | **B** | **Only the address where they live now, typed by everyone.** Nothing is taken from the Aadhaar. | DigiLocker users type it too. | If it is wrong, there is no second address to go to. |
 | **C** | **No change.** | Nothing. | Staff still depend on what the family tells them. |
+
+**Where the Aadhaar address comes from in option A**
+- **DigiLocker:** it gives the address.
+- **Photos of cards:** they also photograph the **back** of their Aadhaar card, where the address is. The app hides the first eight digits and the square code
+  there too. The address is read from the photo, the person checks it, and the photo is kept with the others: four photos, not three. A field worker
+  helping them may take it.
+- **Typing the details:** they type where they live (a field worker helping them may type it), and send no photo of a card. On the call or at the meeting they show both sides of the original card, and
+  the officer adds the address on it if it is different.
 
 **Our reading:** **A** — because an Aadhaar address is often old, and the old one may still be where the family lives.
 
@@ -175,8 +183,9 @@ digits, and cannot start unless both are the same.
   - **Who checks a DigiLocker user's PAN.** If they share it from DigiLocker, nobody has to check the number. Other companies take a PAN that way, with
     the person's permission. We have not tried it, and the Trust's own access to DigiLocker must allow it. If they send a photo of
     the card later, staff check it, as they do for those who send photos of their cards.
-  - **The address.** A lawyer must also say whether we may take it from the Aadhaar and keep it. Those who send photos of their cards must type it: they
-    photograph the front of the Aadhaar card, and the address is on the back.
+  - **The address.** A lawyer must also say whether we may take it from the Aadhaar and keep it.
+  - **The back of the card.** The app's check for the Aadhaar number was made for the front. It refuses a photo in which it finds no number or no square code,
+    so it must be tried on the backs of real cards, old and new. As on the front, it does not work on iPhones yet.
   - **How much work it is for staff.** Every member needs one look within 15 days. Nothing is measured.
   - How people who cannot or will not be photographed finish joining (question 1 A).
 - **What we do not propose:** no computer compares faces; people do. Inspectors never see the PAN card or the Aadhaar card.
@@ -245,6 +254,8 @@ is dropped from the screen about card photos (6 A); and everyone gives an addres
   only when a PAN can be shared.
 - `member_addresses` (Story 3.9) keeps every address a member adds after joining; nothing overwrites one. It does not record where an address came from. Only
   the member's own data download reads it, and gives the newest alone. The mapper for DigiLocker's reply reads no address.
+- `runAadhaarGate` hides every barcode and the first eight digits, and refuses a still with no number found or no QR. The kinds held are three (`pan_card`,
+  `aadhaar_masked`, `selfie`), and the consent line says *"three photos"*: a fourth needs a new kind and a new consent version.
 - `3.16-DL11c` in `deferred-work.md` already records that the after-death check cannot see the copies.
 - No column holds a member's PAN. `aadhaar_masked_id` holds the last four Aadhaar digits, and only DigiLocker fills it.
 - `lock-in-expiry.ts`: at the end of the waiting period a member whose identity is not confirmed goes to `pending-valid`; the claim side then needs an
@@ -255,6 +266,8 @@ is dropped from the screen about card photos (6 A); and everyone gives an addres
 ## E4 — Commands to re-verify every claim
 
 ```
+grep -c "'pan_card', 'aadhaar_masked', 'selfie'" packages/domain/src/schema/member_identity_documents.ts   # 1
+grep -c "The Trust will keep three photos" packages/i18n/locales/en/common.json                         # 1
 grep -c "Poa" apps/api/src/modules/kyc/providers/digilocker/mapper.ts                                # 0
 grep -rlE "from\(memberAddresses\)" apps/*/src packages/*/src | sort | tr '\n' ' '                    # data-export/assemble.ts and member/address.ts, both in packages/domain/src
 grep -c "Nothing changes at joining for now" .decision-log.md                                       # at least 1

@@ -3,7 +3,7 @@ baseline_commit: 951b769e8
 ---
 # Story 6.45: Staff Can Say Who a Person Is on a Refused Request Too
 
-Status: review
+Status: done
 
 <!-- v1.0 - 2026-12-31 by bmad-create-story. Worktree `.claude/worktrees/6-45-refused-request-answer`, branch `story/6-45-staff-say-who-a-person-is-on-a-refused-request`
 (its upstream is origin/main: push with an explicit refspec), on `main` = `951b769e8` since the rebase of 2026-12-31 (written on `4de35a6e2`). v1.1 - 2026-12-31: validated; Tasks 1 to 3 and the DL3 guard were tried in a throwaway copy on a live database (domain only; the api, admin and jobs suites were not run). v1.2 - 2026-12-31: a second validation, reading only. v1.3 - 2026-12-31: DL1-DL8 and S1-S5 APPROVED by BigDev (`2026-12-31-748`). v1.7 - 2026-12-31: PQ2 (b), ruled B, is built HERE (BigDev: "yes"); DL9, tried on a live database, APPROVED (`2026-12-31-751`).
@@ -173,10 +173,10 @@ It is ⛔ listed when: the claimant is cleared, found, or not a nominee; nobody 
   - [x] 4.1 `i18n-en.ts`: S1 to S5 as new keys. `NomineeFindingPanel.tsx` (`Standing`) picks them by `data.claim_state === 'denied'`. S5: the answer form gets `refusals={{ ...t.refusal, claim_committed: <S5> }}` there; ⛔ change `refusal.claim_committed` itself, which other forms and claims use.
   - [x] 4.2 `OpenPanel`: do not show `nominee-wait` when `audience === 'console'`, the claim is `denied` and `data.wait.reason` is `nominee_review_period`.
 - [x] **Task 5 — Tests** (the table below)
-- [ ] **Task 6 — Records and gates**
+- [x] **Task 6 — Records and gates**
   - [x] 6.1 Dated lines: roster Row 82 (after the `-717` line; ⛔ a new criterion), the two 6.42 items in `deferred-work.md` that name this row, `epics.md` Story 6.45, the ledger and the row.
   - [x] 6.2 Typecheck, lint and tests of `domain`, `api` and `admin`; `pnpm microcopy:test`; a browser look at a refused claim's console page and the work-list (`project_admin_browser_pass_launcher`), WebKit too.
-  - [ ] 6.3 `ci:local` once, after the code review.
+  - [x] 6.3 `ci:local` once, after the code review. ⭐ Answered by GitHub CI on the exact tip (PR run `52952830145` 53/53; `main` run `52959628086` 53/53), the gate under ADR-0047: BigDev asked why a local run was needed once CI was green. A server `ci:local` started beside it had ⛔ finished when this was written; nothing waited on it.
 
 ### Review Findings
 
@@ -317,3 +317,4 @@ Claude Opus 5.6 (`bmad-dev-story`, 2026-12-31)
 | 2026-12-31 | 1.9 | Rebased onto `main` = `951b769e8`; the ledger letter of v1.1 relabelled; Task 0 done |
 | 2026-12-31 | 2.0 | Built (`bmad-dev-story 6.45`); status `review`. Open: the code review, then `ci:local` once |
 | 2026-12-31 | 2.1 | Code review (`bmad-code-review 6.45`): six patches applied, `-754`; two deferred. Open: 6.3, then landing |
+| 2026-12-31 | 2.2 | **LANDED** on `main`: PR #456, 6c196196e..7be651e61, 19 commits, scripts/land.sh 456; PR run 52952830145 53/53; main's run 52959628086 53/53 on attempt 1. Story and row `done` |

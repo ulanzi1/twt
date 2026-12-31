@@ -4968,6 +4968,8 @@ As an honest nominee whose request was refused while staff were looking into a f
 
 **Ruled ([`-717`](../../.decision-log.md#decision-2026-12-29-717) B):** staff record their answer on a refused request too, and it counts on every request for that death. **Also in scope** (`deferred-work.md`, the review of Story 6.42): on a claim with no determination, a person whom every finding has already told apart counts as cleared.
 
+> ⭐ *Dated note, 2026-12-31:* **LANDED** (PR #456). Also built from the Panel's `-750` Q2 (b) B and the code review (`-754`): a later answer does not end a payment approved for a relative, and a claim waits when the drive opens while its contact record does not name the agreed relative.
+
 ### Story 6.46: The Helpline Can Tell a Family That Its Request Was Approved or Closed `[SURFACE]`
 
 > ⚠ **Added 2026-12-30** — row `6-46-helpline-words-for-an-approved-or-closed-request` (`backlog`) minted by author-commit [`-726`](../../.decision-log.md#decision-2026-12-30-726) item 19, found writing Story 6.41. A stub: `bmad-create-story` writes it AFTER the Panel answers Q2 of `trustee-panel-routing-note-2026-12-30-6-41-who-hears-the-answer-on-the-helpline.md`. **RULED 2026-12-30, Q2 A** ([`-728`](../../.decision-log.md#decision-2026-12-30-728)): the words and who hears them are in the decision; create-story may start. The text of Story 6.42 is ⛔ switched on before it is `done` (roster Row 82 (e)).

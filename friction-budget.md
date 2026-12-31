@@ -3698,3 +3698,6 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **"Try again" only where waiting helps.** Otherwise the page says what to do: call us, choose another file, or nothing more. A page that does not open says so, with a button to try again.
 4. **Taken off:** the page's first line, a list that showed another drive's helpers, and two boxes that were not so.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+**Story 6.46 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-30-728`, `2026-12-31-767`, `2026-12-31-765`; 2026-12-31, branch `story/6-46-helpline-words-for-an-approved-or-closed-request`):** ⛔ step is added to anything a family does today: these answers could not be heard by phone at all.
+1. **By phone**, the person who made the request reads back a code before they hear that it was approved, won on review or closed: the check of Story 6.41's row above, for one more purpose. The payer is that person, also when the news is good (`-728` item 2, the cost accepted). Any other caller hears one short line.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/mobile` and `apps/public` are ⛔ touched.

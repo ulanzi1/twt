@@ -1,3 +1,5 @@
+# last_updated: 2026-12-31df (cz to de are on other branches) (STORY 6.46 - BUILT via bmad-dev-story, in-progress -> review, story v1.4. A card on the helpline page: any caller hears that there is an answer; the person who made the request hears it after a code: approved, collection open, a won review, or why it was closed. No migration, key, flag or template. Seen in Chromium and WebKit, en and hi. Full live runs: domain 2 failed, API 3 failed, each green alone (one was this story's own test, fixed; one time limit; three from the shared limit on login codes). Left open: 6.46-D1 to D6. Not pushed.)
+# last_updated: 2026-12-31cy (cw is on another branch) (STORY 6.46 - dev-story STARTED, ready-for-dev -> in-progress, rebased onto origin/main 976855e96 (records only; one ledger conflict, both sides kept). Tests run on twt-test, own folder and database. Not pushed.)
 # last_updated: 2026-12-31cx (STORY 6.46 - RULED: Q1 A, Q2 A, Q3 A, by DR and KB, Decision 2026-12-31-767 (Trustee-ratified, committed alone); the note's ruling block filled. Story v1.3: the two new lines for a closed request are built in this story, each read only while it is true. No question is open; row stays ready-for-dev. No code, nothing run. Not pushed. Records only.)
 # last_updated: 2026-12-31cv (cu is on another branch) (STORY 6.46 - the Panel note is SENT by BigDev ('note sent'), three questions, not ruled; frozen as committed at 06056b903 (whether the text sent was that file is not recorded). Row stays ready-for-dev; the build does not wait. Not pushed. Records only.)
 # last_updated: 2026-12-31ct (STORY 6.46 - BigDev read the two new Hindi lines of the Panel note's question 3: 'Hindi is fine'. The note is ready, NOT sent. Row stays ready-for-dev. Not pushed. Records only.)
@@ -23969,7 +23971,8 @@ development_status:
   # 2026-12-31 (ledger `2026-12-31ct`): BigDev read the note's two new Hindi lines ("Hindi is fine").
   # 2026-12-31 (ledger `2026-12-31cv`): the Panel note is SENT (BigDev), not ruled.
   # 2026-12-31 (ledger `2026-12-31cx`): RULED, Q1 A, Q2 A, Q3 A (`2026-12-31-767`, DR + KB); story v1.3. ⛔ Question open.
-  6-46-helpline-words-for-an-approved-or-closed-request: ready-for-dev
+  # 2026-12-31 (ledger `2026-12-31df`, `bmad-dev-story 6.46`): BUILT, ready-for-dev -> in-progress -> review. Next: `bmad-code-review 6.46`, then the PR.
+  6-46-helpline-words-for-an-approved-or-closed-request: review
   # 6-47 — NEW 2026-12-30 (author-commit `2026-12-30-734` item 5; BigDev: "email separate"): staff are emailed when a family asks for a review, or adds words or a paper to it. Takes over `6.16a-D1`.
   # ⛔ To whoever refused the claim, about something the family sent. Its own table and job (Story 6.25's pattern). Best after 6-43. Its date is BigDev's.
   6-47-staff-are-emailed-when-a-family-asks-for-a-review-or-adds-to-it: backlog

@@ -3,7 +3,7 @@ baseline_commit: feb2a1d69
 ---
 # Story 6.46: The Helpline Can Tell a Family That Its Request Was Approved or Closed
 
-Status: ready-for-dev
+Status: review
 
 <!-- v1.3 - 2026-12-31: the Panel RULED Q1 A, Q2 A, Q3 A (`-767`). v1.2: DL1-DL9 and S1-S8 APPROVED (`-765`). v1.1 validated, v1.0 by bmad-create-story, the same day. Worktree `.claude/worktrees/6-46-helpline-answers`, branch `story/6-46-helpline-words-for-an-approved-or-closed-request` (no upstream set: push with an
 explicit refspec), on `origin/main` = `feb2a1d69`. Read from the code and the rulings; NOTHING was run. No question is open.
@@ -139,40 +139,40 @@ The note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Before any code** (all ACs)
-  - [ ] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*).
+- [x] **Task 0 — Before any code** (all ACs)
+  - [x] 0.1 `git fetch origin`; rebase; re-read the NUMBERS; `ListAgents` and the other worktrees (Dev Notes, *Shared files*).
   - [x] 0.2 DL1–DL9 with their costs and S1–S8 put to BigDev in one message: *"approve"*, 2026-12-31.
   - [x] 0.2a BigDev read the Hindi of PQ3's two lines: *"Hindi is fine"*, 2026-12-31. The note's E4 was run again the same day.
   - [x] 0.2b The Panel note is SENT (BigDev, *"note sent"*, 2026-12-31), as committed at `06056b903`; RULED the same day (`-767`).
     ⚠ Seen after it was written, ⛔ told to the Panel in the note (recorded in `-767`): under Q1 it lists as a cost of A that the nominee who will be paid does not hear the answer by phone. That is as true under B; it follows from `-728` Q2 A.
   - [x] 0.3 Recorded as author-commit `2026-12-31-765`, committed ALONE, before records and code.
-- [ ] **Task 1 — Words** (AC1, AC3)
-  - [ ] 1.1 The SIX keys in both locale files, appended, with a `$comment.` naming `-728`, `-596` and `-767`.
-  - [ ] 1.2 A test beside `packages/i18n/tests/helpline-refusal-copy.test.ts` that reads the words out of the three decision entries, ⛔ typed a second time. ⚠ All three write a pair as *"English"* / *"हिन्दी"* on one line, ⛔ as the quote blocks of `-698`: another extraction.
-- [ ] **Task 2 — What there is to tell** (AC4, AC5)
-  - [ ] 2.1 `packages/domain/src/claim/helpline-answer.ts`: the tuple of answers; the pure function over (found alive, claim state, appeal status, still under review, pool state, paid on another, the holder goes ahead, a new request can be filed), found alive asked FIRST; `listHelplineAnswers(db, pariwarId, memberId)` (newest first; the query keeps `state_trustee_approved`, `approved`, `closed`, and any other state but `denied` and the three appeal stages whose appeal is `reversed`, at most 50 through `clampLimit`; ⚠ the answers are worked out, `none` is dropped, and only THEN the first 10 are returned, so a request with nothing to tell ⛔ pushes out one that has an answer); `readHelplineAnswer(db, pariwarId, claimCaseId)`. Reads only, ⛔ lock.
-  - [ ] 2.2 Use the existing readers: `getAppealJourney`, `isWonAppealStillUnderReview`, `readClosedMemberAliveBulk`, `readPaymentCommittedClaim`. The pool is read by `claim_case_id` from the schema table, with the order given under the table.
-  - [ ] 2.2a The holder: a small read beside `readClosedHolderRefusedBulk` in `one-payment-per-death.ts` (the same `held_by_claim_case_id` join over `claim.closed`, the same `OP10_EXCLUDED_CLOSE_TRIGGERS`), true when the holder is neither `denied` nor `closed`. Can file again: `readClosedHolderRefusedBulk` names the claim, AND ⛔ (`mustPassClaimDoor` and `resolveClaimIntakeDoor` says `refused`), as `prefile-outlook.ts` asks it. ⚠ A re-file that needs a recorded confirmation (`assertRefileAllowed`, `no_response`) does ⛔ take the line away: the helpline records it on this page.
-  - [ ] 2.3 Found alive: import `NO_LATER_ALIVE_FINDING` from `../pool/public-read.js`, ⛔ typed again; it names the bare `"claims"`, so select from `claims` UNALIASED. (That import reaches ⛔ `claim/index.ts`: ⛔ cycle.) If either found-alive read fails, the request fails: ⛔ the label handlers' "degrade to empty", which would read *"support is being given"* for a member who is alive.
-- [ ] **Task 3 — API** (AC1 to AC4, AC6, AC7, AC9)
-  - [ ] 3.1 `answerPurpose` in `helpline-caller-code.ts`, spread from `refusalReasonPurpose` as `appealWordsPurpose` is; widen the `context` union.
-  - [ ] 3.2 Three routes in `claims.helpline.routes.ts`, chain `[adminSession, scope, canFileClaim]`, the two POSTs with the existing `sendThrottle` / `verifyThrottle`:
+- [x] **Task 1 — Words** (AC1, AC3)
+  - [x] 1.1 The SIX keys in both locale files, appended, with a `$comment.` naming `-728`, `-596` and `-767`.
+  - [x] 1.2 A test beside `packages/i18n/tests/helpline-refusal-copy.test.ts` that reads the words out of the three decision entries, ⛔ typed a second time. ⚠ All three write a pair as *"English"* / *"हिन्दी"* on one line, ⛔ as the quote blocks of `-698`: another extraction.
+- [x] **Task 2 — What there is to tell** (AC4, AC5)
+  - [x] 2.1 `packages/domain/src/claim/helpline-answer.ts`: the tuple of answers; the pure function over (found alive, claim state, appeal status, still under review, pool state, paid on another, the holder goes ahead, a new request can be filed), found alive asked FIRST; `listHelplineAnswers(db, pariwarId, memberId)` (newest first; the query keeps `state_trustee_approved`, `approved`, `closed`, and any other state but `denied` and the three appeal stages whose appeal is `reversed`, at most 50 through `clampLimit`; ⚠ the answers are worked out, `none` is dropped, and only THEN the first 10 are returned, so a request with nothing to tell ⛔ pushes out one that has an answer); `readHelplineAnswer(db, pariwarId, claimCaseId)`. Reads only, ⛔ lock.
+  - [x] 2.2 Use the existing readers: `getAppealJourney`, `isWonAppealStillUnderReview`, `readClosedMemberAliveBulk`, `readPaymentCommittedClaim`. The pool is read by `claim_case_id` from the schema table, with the order given under the table.
+  - [x] 2.2a The holder: a small read beside `readClosedHolderRefusedBulk` in `one-payment-per-death.ts` (the same `held_by_claim_case_id` join over `claim.closed`, the same `OP10_EXCLUDED_CLOSE_TRIGGERS`), true when the holder is neither `denied` nor `closed`. Can file again: `readClosedHolderRefusedBulk` names the claim, AND ⛔ (`mustPassClaimDoor` and `resolveClaimIntakeDoor` says `refused`), as `prefile-outlook.ts` asks it. ⚠ A re-file that needs a recorded confirmation (`assertRefileAllowed`, `no_response`) does ⛔ take the line away: the helpline records it on this page.
+  - [x] 2.3 Found alive: import `NO_LATER_ALIVE_FINDING` from `../pool/public-read.js`, ⛔ typed again; it names the bare `"claims"`, so select from `claims` UNALIASED. (That import reaches ⛔ `claim/index.ts`: ⛔ cycle.) If either found-alive read fails, the request fails: ⛔ the label handlers' "degrade to empty", which would read *"support is being given"* for a member who is alive.
+- [x] **Task 3 — API** (AC1 to AC4, AC6, AC7, AC9)
+  - [x] 3.1 `answerPurpose` in `helpline-caller-code.ts`, spread from `refusalReasonPurpose` as `appealWordsPurpose` is; widen the `context` union.
+  - [x] 3.2 Three routes in `claims.helpline.routes.ts`, chain `[adminSession, scope, canFileClaim]`, the two POSTs with the existing `sendThrottle` / `verifyThrottle`:
     - `GET …/admin/members/:memberId/request-answers` → `{ member_id, requests: [{ claim_case_id, created_at, needs_code }] }`
     - `POST …/admin/claims/:claimCaseId/request-answer/code` `{ locale }` → `HelplineCodeSendResponse`
     - `POST …/admin/claims/:claimCaseId/request-answer/verify` `{ code }` → `{ verified: false }` or `{ verified: true, answer }`
-  - [ ] 3.3 Handlers with `helplineCodeCalls(deps)`. The GET asks `memberDomain.memberExists` first ⇒ 404 `member.not_found`, as `outlookOf` does (⛔ the sibling list, which answers an empty 200); the POSTs `getClaimCase` ⇒ 404 `claim.not_found`. The answer is read BEFORE the code is spent, as `verifyRefusalReasonCode` does. `none` and `being_reviewed_again` ⇒ 409 `nothing_to_tell` on both POSTs.
-  - [ ] 3.4 Contracts in `packages/contracts/src/claims/helpline-answer.ts`, `.strict()`, `HelplineCodeSendResponse` imported. A lockstep test pins the wire answers to the domain's tuple less `being_reviewed_again`.
-  - [ ] 3.5 `helpline_claim.answers_read` in `audit-sink.ts`: locator `member:<id>` in lower case, context a count, ⛔ the answers. Call `emitAuthAudit` directly: the `audit` of `helplineCodeCalls` carries ⛔ count.
-- [ ] **Task 4 — The helpline page** (AC1, AC3, AC4, AC5, AC8)
-  - [ ] 4.1 `HelplineAnswer.tsx`, mounted before `<HelplineAppeal>` with a `key` on the member. It uses `<CallerCode purpose="refusal">` (its sentences point to "the short line", which is what stands here) and `<ReadAloud>`. The line comes from a `Record<answer, key>`, so a new answer fails to compile.
-  - [ ] 4.2 Copy `HelplineAppeal`'s handling of: a failed refresh, the "has changed" line that is always in the page, and a list that answers for another member. A told line shows only while its row is in the list with `needs_code: true`.
-  - [ ] 4.3 `selected.name?.trim() || null` is passed in, as `<HelplinePrefileCheck>` gets it; DL7 when it is null.
-  - [ ] 4.4 Client and hook beside `useRefusalReasonCode`, with `networkMode` and `gcTime` as there.
-- [ ] **Task 5 — Records**
-  - [ ] 5.1 Roster, dated lines only: Row 82 (e) is MET when this lands (both rows then have); Row 60: without templates 31 and 32 no answer can be told either; Row 69: two of the five lines are now read on the phone.
-  - [ ] 5.2 `deferred-work.md`: after the collection closes (DL5; owner row `6-44`); a request closed because the member was found alive, whose family is texted *"Please call the helpline"* (`2026-11-21-477` Q8) and for whom the operator has no approved words; a request that stays `approved` although the member was found alive (F11): ⛔ line until row `6-22g` settles what happens to it; an approval taken back after the family was texted.
-  - [ ] 5.3 `epics.md`: a line at 6.44 that `status_line.approved` and `status_line.collection_open` exist and are to be reused.
-- [ ] **Task 6 — Proof** (all ACs): the list below. ⛔ On the Mac: every test runs on the server `twt-test`.
+  - [x] 3.3 Handlers with `helplineCodeCalls(deps)`. The GET asks `memberDomain.memberExists` first ⇒ 404 `member.not_found`, as `outlookOf` does (⛔ the sibling list, which answers an empty 200); the POSTs `getClaimCase` ⇒ 404 `claim.not_found`. The answer is read BEFORE the code is spent, as `verifyRefusalReasonCode` does. `none` and `being_reviewed_again` ⇒ 409 `nothing_to_tell` on both POSTs.
+  - [x] 3.4 Contracts in `packages/contracts/src/claims/helpline-answer.ts`, `.strict()`, `HelplineCodeSendResponse` imported. A lockstep test pins the wire answers to the domain's tuple less `being_reviewed_again`.
+  - [x] 3.5 `helpline_claim.answers_read` in `audit-sink.ts`: locator `member:<id>` in lower case, context a count, ⛔ the answers. Call `emitAuthAudit` directly: the `audit` of `helplineCodeCalls` carries ⛔ count.
+- [x] **Task 4 — The helpline page** (AC1, AC3, AC4, AC5, AC8)
+  - [x] 4.1 `HelplineAnswer.tsx`, mounted before `<HelplineAppeal>` with a `key` on the member. It uses `<CallerCode purpose="refusal">` (its sentences point to "the short line", which is what stands here) and `<ReadAloud>`. The line comes from a `Record<answer, key>`, so a new answer fails to compile.
+  - [x] 4.2 Copy `HelplineAppeal`'s handling of: a failed refresh, the "has changed" line that is always in the page, and a list that answers for another member. A told line shows only while its row is in the list with `needs_code: true`.
+  - [x] 4.3 `selected.name?.trim() || null` is passed in, as `<HelplinePrefileCheck>` gets it; DL7 when it is null.
+  - [x] 4.4 Client and hook beside `useRefusalReasonCode`, with `networkMode` and `gcTime` as there.
+- [x] **Task 5 — Records**
+  - [x] 5.1 Roster, dated lines only: Row 82 (e) is MET when this lands (both rows then have); Row 60: without templates 31 and 32 no answer can be told either; Row 69: two of the five lines are now read on the phone.
+  - [x] 5.2 `deferred-work.md`: after the collection closes (DL5; owner row `6-44`); a request closed because the member was found alive, whose family is texted *"Please call the helpline"* (`2026-11-21-477` Q8) and for whom the operator has no approved words; a request that stays `approved` although the member was found alive (F11): ⛔ line until row `6-22g` settles what happens to it; an approval taken back after the family was texted.
+  - [x] 5.3 `epics.md`: a line at 6.44 that `status_line.approved` and `status_line.collection_open` exist and are to be reused.
+- [x] **Task 6 — Proof** (all ACs): the list below. ⛔ On the Mac: every test runs on the server `twt-test`.
 
 ## Tests
 
@@ -243,13 +243,51 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and text
 
 ### Agent Model Used
 
+claude-opus-5-6 (`bmad-dev-story 6.46`, 2026-12-31)
+
 ### Debug Log References
+
+- All on the test server `twt-test`, own folder, own databases (`work-6-46`); ⛔ on the Mac.
+- **Turned off, each seen red:** 38 of 39 guards, among them every one the story names (the separate key, the pool check, paid on another, the holder's state, the third request, the door, found alive on an `approved` and on a `closed` claim apart, still under review, the second read of the answer). ⚠ **One survived:** the `key` on the member at the mount. It is a second guard: a change of member also takes the confirmed read-back away, which empties the card (that one is red).
+- **Full runs, 2026-12-31:** lint and typecheck 21/21 each. Unit: admin 4240, contracts 2186, mobile 4475, i18n 185, and jobs, public, channels, api-client all green. Live database: domain 11,892 passed, 2 failed; API 5,383 passed, 3 failed. ⛔ One clean run of either exists; each of the five passes when its file runs alone:
+  - *domain, this story's own test* ("it writes nothing"): it counted whole tables while other files committed to them. FIXED: it counts one death's rows.
+  - *domain* `import-workplaces.spec.ts`: a 30-second limit, under load.
+  - *API* `sms-step-up-delivery.spec.ts` (two) and `statement-lists-days-and-requests.spec.ts` (one): the shared limit of 1,000 login codes in 15 minutes was used up (1,003 in that window), which is `6.41-D3`. The new spec adds nothing to that count once it is done (measured: 1017 before and after).
+- Gates green: microcopy (check and test), i18n parity and length, OpenAPI determinism, PII, domain invariants, access wrapper, claim and pool state, friction, and the others of the root list that read this code.
+- The API spec's own mistakes on the way, ⛔ the code's: a missing column in one fixture, a wrong table name, and a finding that (rightly) took an approval back in the middle of a leg.
 
 ### Completion Notes List
 
+- 2026-12-31 (dev-story): BUILT, all tasks. ⛔ Migration, key, flag, template, new library.
+- **What it does:** a card above the refused-claims card. Any caller hears the short line; after the claimant's code the page shows the one line that is true at that moment, in English and Hindi. The answer is worked out in one place (`helplineAnswerOf`), asked again at the send and at the check.
+- ⚠ **One case beyond the story's table, for the reviewer:** *"You can now file a request again"* is also held back while a new request would wait for a District Admin because the member was once found alive on an EARLIER request (`readFoundAliveHold`, Story 6.22f). The table names only the claim door; `-767`'s reading says a new request must ⛔ be refused when it is filed, and that hold refuses it. The hold after a closure for no response does ⛔ take the line away, as Task 2.2a says. That family hears nothing here, as before (`6.46-D5`).
+- **Seen working:** the page on the real API with a seeded database, in Chromium and WebKit: the short line, the code, then approved, the three closed lines, and the staff sentence for a missing name; every line in both languages, with the focus on it. ⛔ Seen: a real phone text (templates 31 and 32 are ⛔ registered), a screen reader.
+- **Test clean-up:** the new API spec clears only its own Pariwars' code counters. Two older files clear everyone's, which can break a "five sends, then 429" leg running beside them (`6.46-D6`); ⛔ changed here.
+- **Row `6-44`** (story being written in its own worktree) finds `status_line.approved` and `status_line.collection_open` here: the later lander keeps one copy.
+- **Records:** roster Rows 60, 69, 82 (dated lines, ⛔ leg moves until it lands), `deferred-work.md` `6.46-D1` to `D6`, `epics.md` at 6.44 and 6.46, `friction-budget.md` (declaration affirmed).
 - 2026-12-31 (create-story): Ultimate context engine analysis completed - comprehensive developer guide created. Written from the code and the rulings; nothing was run.
 
 ### File List
+
+New
+- `packages/domain/src/claim/helpline-answer.ts`
+- `packages/contracts/src/claims/helpline-answer.ts`
+- `apps/api/src/modules/claims/claims.helpline-answer.handlers.ts`
+- `apps/admin/src/modules/helpline-claims/HelplineAnswer.tsx`
+- `packages/domain/tests/claim/helpline-answer.test.ts`
+- `packages/domain/tests/integration/claim/helpline-answer.spec.ts`
+- `packages/i18n/tests/helpline-answer-copy.test.ts`
+- `apps/api/tests/unit/helpline-answer.test.ts`
+- `apps/api/tests/integration/claims/helpline-answer.spec.ts`
+- `apps/admin/tests/helpline-answer.test.tsx`
+
+Changed
+- `packages/domain/src/claim/index.ts`, `packages/domain/src/claim/one-payment-per-death.ts` (`isClosedHolderGoingAhead`)
+- `packages/contracts/src/claims/index.ts`
+- `packages/i18n/locales/en/claim.json`, `packages/i18n/locales/hi/claim.json`
+- `apps/api/src/modules/claims/helpline-caller-code.ts` (`answerPurpose`), `apps/api/src/modules/claims/claims.helpline.routes.ts`, `apps/api/src/audit/audit-sink.ts`
+- `apps/admin/src/api/client.ts`, `apps/admin/src/api/hooks.ts`, `apps/admin/src/modules/helpline-claims/HelplineClaimPage.tsx`, `apps/admin/src/modules/helpline-claims/i18n-en.ts`
+- `docs/launch-gate-inventory/inventory-roster.md`, `friction-budget.md`, `_bmad-output/planning-artifacts/epics.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`, this file
 
 ## Change Log
 
@@ -259,3 +297,4 @@ Rules and reads live in `packages/domain/src/claim/`; decrypting, codes and text
 | 2026-12-31 | 1.1 | Validated (reading only). A member found alive gets ⛔ line in any state (F11, the table's first row, AC5, Tasks 2.1 to 2.3, tests). Also: a told line leaves with its row; 404 for another Pariwar's member; the limit of 10 counts answers only; two pools for one claim; DL5's cost for the closed line; the audit call; the 6.43 routes' file; key names. The Panel note completed. Next free decision `-765` |
 | 2026-12-31 | 1.2 | DL1–DL9 and S1–S8 approved by BigDev (`2026-12-31-765`). DL5's reason corrected, ⛔ the decision: a pool is `settled` once every payment is checked (F5). The overlap with row `6-44` named. Next free decision `-766` |
 | 2026-12-31 | 1.3 | The Panel ruled Q1 A, Q2 A, Q3 A (`2026-12-31-767`). PQ3's two lines are built here: two keys, two answers, three rows of the table, AC5, Tasks 1.1, 1.2, 2.1, 2.2a, tests. No question is open. Next free decision `-768` |
+| 2026-12-31 | 1.4 | BUILT (`bmad-dev-story 6.46`): `ready-for-dev` → `in-progress` → `review`. One case beyond the table: the found-alive hold on a new request (Completion Notes; `6.46-D5`). ⛔ Pushed |

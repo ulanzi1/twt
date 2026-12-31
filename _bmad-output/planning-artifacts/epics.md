@@ -5005,6 +5005,8 @@ As a family that asked for support, I want to see in the app which step my reque
 
 > **2026-12-31 (`2026-12-31-755` item 3, Story 2.8):** when this story changes the word, it also shortens those texts under the rule for short notices (about 25 English words), and takes them off the list of long texts.
 
+> **2026-12-31 (Story 6.46):** two of the five lines exist already, in both languages, because the helpline reads them: `status_line.approved` and `status_line.collection_open` in `claim.json`. This story REUSES them and adds the other three beside them: one text, one key. What there is to tell is worked out in `packages/domain/src/claim/helpline-answer.ts`; what is said after a collection has closed is this story's to settle, and the helpline follows it.
+
 ### Story 6.45: Staff Can Say Who a Person Is on a Refused Request Too `[OPS]`
 
 > ⚠ **Added 2026-12-31** — row `6-45-staff-say-who-a-person-is-on-a-refused-request`, minted 2026-12-29 from the Panel's ruling [`-717`](../../.decision-log.md#decision-2026-12-29-717) B, found reviewing Story 6.42; it had no section here. Its date is BigDev's.
@@ -5030,6 +5032,8 @@ As a family that asked for support by phone, I want the helpline to tell me that
 **Ruled ([`-728`](../../.decision-log.md#decision-2026-12-30-728) Q2 A):** only the person who made the request, after a code; the words for an approved and for a closed request. **To settle at create-story:** the code of Story 6.41 is reused; what a person found to have taken part, or not yet cleared, hears about such an answer (⛔ put to the Panel).
 
 > ⭐ **2026-12-31 — story file written** (`bmad-create-story 6.46`, ledger `2026-12-31cl`): `_bmad-output/implementation-artifacts/6-46-helpline-words-for-an-approved-or-closed-request.md` (v1.0, `ready-for-dev`); its ACs are the full set. Found while writing it: the approved line stops being true once the collection is open; not every closed request is being paid on another one; a won review is texted too and has no words on the phone. Three questions for the Panel in one note, `trustee-panel-routing-note-2026-12-31-6-46-other-answers-on-the-helpline.md` (RULED 2026-12-31, Q1 A, Q2 A, Q3 A, [`-767`](../../.decision-log.md#decision-2026-12-31-767)); all three are built in this story (v1.3). **Validated the same day (v1.1, ledger `2026-12-31cn`):** once the member was found alive, ⛔ line is read in any state, also on a request that stays `approved`.
+
+> ⭐ **2026-12-31 — BUILT, row in `review`, ⛔ landed** (`bmad-dev-story 6.46`, ledger `2026-12-31df`).
 
 ### Story 6.47: Staff Are Emailed When a Family Asks for a Review, or Adds to It `[OPS]`
 

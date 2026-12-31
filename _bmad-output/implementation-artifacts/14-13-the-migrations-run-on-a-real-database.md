@@ -4,7 +4,7 @@ baseline_commit: 4898bfcb3
 
 # Story 14.13: The Migrations Run on a Real Database `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: review
 
 **Decided:** the row, and that it comes before the first deployment (code review of 14.9); DL1 to DL4, all as proposed (BigDev, `2026-12-31-764`); DL4 is built in its narrower form (the dated line on `-764`, from the validation). Nothing is open. No question for the Trustee Panel.
 
@@ -86,36 +86,36 @@ so that a new database can be made at all.
 
 ## Tasks
 
-- [ ] **Task 0: before code**
+- [x] **Task 0: before code**
   - [x] 0.1 DL1 to DL4 answered, all A (`2026-12-31-764`, committed alone).
-  - [ ] 0.2 Fetch, rebase, `pnpm install`. Look again at `0002`, `migrate.ts` and `scripts/image-check/`: row `14-12` will change `check.env` too, and Story 5.15's branch changes `infra/dokploy/compose.yaml`, which the check is laid over. Seen 2026-12-31: `main` had moved (Story 2.8), in none of this story's files; the ledger letter of this story's creation is also held by Story 7.25's branch (the later lander takes another).
-- [ ] **Task 1: `packages/domain/migrations/0002_events-log-rls.sql`** (AC1 to AC5; DL1, DL2)
-  - [ ] 1.1 Step (2): run each `ALTER ROLE … NOBYPASSRLS` only when `pg_roles.rolbypassrls` is true, in one `DO` block. ⛔ Do not drop it: where somebody set the attribute, it must still be taken away, or the run must stop.
-  - [ ] 1.2 Step (3): `GRANT twt_app TO CURRENT_USER;` then a `DO` block: if `twt_dev_app` exists, grant it `twt_app` and `twt_service`, as today. ⛔ Never `twt_service` to a deployment's login.
-  - [ ] 1.3 Keep the `--> statement-breakpoint` marks and step (5). ⛔ No change to the `CREATE POLICY` lines, `meta/_journal.json` or the snapshots. Rewrite the header's points 2 and 3, and say there that this file was edited, when and why that was safe (F4).
-  - [ ] 1.4 `pnpm turbo run db:check` and `pnpm schema:check` stay green.
-  - [ ] 1.5 AC3, once on the server, written down: in a cluster where a superuser gave `twt_app` the attribute `BYPASSRLS` beforehand, a deployment's login stops at step (2) of `0002`.
-- [ ] **Task 2: `packages/domain/scripts/migrate.ts`** (AC6 to AC8; DL4)
-  - [ ] 2.1 When `drizzle.__drizzle_migrations` exists and has a row: read the migrations with drizzle's own `readMigrationFiles`, put `SET LOCAL row_security = off` before and `SET LOCAL row_security = on` after each statement that begins, after its comments, with `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `DO`, `SELECT`, `WITH`, `COPY` or `CALL`, and hand the list to drizzle's own `db.dialect.migrate(…, db.session, config)`: one transaction, the same table, the same hashes (Dev Notes). Otherwise call `migrate()` as today: on an empty database the wrap would stop the 13 old migrations of F14. ⛔ Not `row_security = off` for the whole run or the connection (F14). When a statement still begins with `--` or `/*` after its comments were taken off, stop with an error of our own: it would otherwise run without the wrap and say nothing. A comment says why.
-  - [ ] 2.2 To test it, the work must be callable with a folder and an address, and importing the file must not start a run. Keep `pnpm db:migrate`, its log lines and exit codes.
-  - [ ] 2.3 When the error is 42501 and speaks of row-level security, add one line that names the way out (AC7).
-  - [ ] 2.4 A live spec in `packages/domain/tests/integration/`: a database and logins of its own with random names, dropped afterwards; a temporary folder with small migrations of its own. Cases: AC6 with an `UPDATE` and with a check that reads rows (after the stop: the row is as before, an earlier statement of the same migration left nothing, no new line in `drizzle.__drizzle_migrations`), AC7, AC8's new table with a foreign key to a forced table, the empty database, a superuser. Run once with the wrap taken out (the `UPDATE` then answers nothing and the case must fail) and once with the whole run under `row_security = off` (the new table must then stop); write both down, and call a case proven only if it was run that way. ⛔ Not the real folder: in CI's cluster `twt_app` was made by the superuser, so a second login is refused there (F7). The real folder is Task 3's.
-- [ ] **Task 3: the image check** (AC1, AC2, AC9; DL3)
-  - [ ] 3.1 `compose.check.yaml`: the cluster's superuser gets another name, so that no `twt_dev_app` exists; a small mounted start script makes the owner role, the deployment login and the database, as in the trial's `shape.sql`. The health check follows.
-  - [ ] 3.2 `check.sh`: migrate as the deployment login. Then ask the database: may it switch into `twt_app`, not into `twt_service`; is it no superuser. ⚠ `| tail -1` hides why a migration failed: show the error.
-  - [ ] 3.3 `STAND_IN_DATABASE_URL` (the app's address, from the stand-in for Google) becomes the deployment login. `SERVICE_DATABASE_URL` and `PUBLIC_DATABASE_URL` stay the superuser's, with a comment: their logins are Row 26's and row `14-12`'s.
-  - [ ] 3.4 Run `check.sh` for all four images on the server. ⚠ If the api does not start or answers the sign-in with 500, find out whether that is this story's (a missing right of the app's login) or Row 26's. ⛔ Do not go back to the superuser without BigDev: that is a finding about the first deployment.
-  - [ ] 3.4a Once, by hand: a sign-in with the RIGHT password under the deployment login. `check.sh` takes everything down when it ends, the api image holds no `scripts/` folder and no pnpm, and the stand-in for Google loads only inside the image. So: start the database, the migration and the api as `check.sh` does, without its stop; copy `scripts/provision-admin.ts` to `/app/scripts/` in the api container and run it there (`node --import tsx`, with `PROVISION_ALLOW_REMOTE=yes`, `ADMIN_EMAIL`, `ADMIN_DISPLAY_NAME`, `ADMIN_PASSWORD`; the container's own settings are the api's, the stand-in among them); then sign in as `ask-api.mjs` does, with that account. The answer wanted is 200 with `"status":"mfa_required"`. Write down what was seen. ⚠ Whether the script's imports resolve in the image was not tried. If it cannot be done, or the sign-in is answered otherwise: tell BigDev. ⛔ Do not write that the api works under that login (F16).
-  - [ ] 3.5 Put the old `0002` back once, see the check fail, write down the message.
-- [ ] **Task 4: the papers** (AC10)
-  - [ ] 4.1 `infra/dokploy/README.md`: take the migrations out of "four things"; the queue's schema: who can make it, tried (F10); "The database logins": the app's login gets `twt_app` from the migrations when it runs them itself, the `GRANT` is needed only for another login; always the same login for one server (F7); the service login: the app's login cannot make one with `BYPASSRLS` (F11); and the sentence "the api was not run under such a login" becomes what Tasks 3.4 and 3.4a saw.
-  - [ ] 4.2 `packages/domain/README.md` §12 (it says production's login is `twt_dev_app`, a member of both groups), the comment in `src/policies/_roles.ts`, and in the README's part on migrations: how to write one that changes data (AC7), which statements are stopped (AC6), a foreign key added to a table that already has rows: `NO FORCE` on BOTH tables before it and `FORCE` after it, because nothing stops that one (F15); and the forms that read rows and are not wrapped (`CREATE TABLE … AS`, a materialized view; no migration has one today).
-  - [ ] 4.3 `deferred-work.md`: close "The migrations do not run for a deployment's login" and W11-CR1.6 when this lands; a dated line under "The queue's schema". ⛔ D9-1.6 stays open.
-  - [ ] 4.4 Roster Row 26: a dated line with F10 and F11, and the one question to ask a real instance first: `SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname IN ('postgres', 'cloudsqlsuperuser')`. ⛔ No leg moves.
-  - [ ] 4.5 ⛔ Not `docs/runbooks/deploy.md` or `job-queue-operations.md`: two trustees signed them, and a material change needs their signature again. If a sentence there becomes wrong, tell BigDev.
+  - [x] 0.2 Fetch, rebase, `pnpm install`. Look again at `0002`, `migrate.ts` and `scripts/image-check/`: row `14-12` will change `check.env` too, and Story 5.15's branch changes `infra/dokploy/compose.yaml`, which the check is laid over. Seen 2026-12-31: `main` had moved (Story 2.8), in none of this story's files; the ledger letter of this story's creation is also held by Story 7.25's branch (the later lander takes another).
+- [x] **Task 1: `packages/domain/migrations/0002_events-log-rls.sql`** (AC1 to AC5; DL1, DL2)
+  - [x] 1.1 Step (2): run each `ALTER ROLE … NOBYPASSRLS` only when `pg_roles.rolbypassrls` is true, in one `DO` block. ⛔ Do not drop it: where somebody set the attribute, it must still be taken away, or the run must stop.
+  - [x] 1.2 Step (3): `GRANT twt_app TO CURRENT_USER;` then a `DO` block: if `twt_dev_app` exists, grant it `twt_app` and `twt_service`, as today. ⛔ Never `twt_service` to a deployment's login.
+  - [x] 1.3 Keep the `--> statement-breakpoint` marks and step (5). ⛔ No change to the `CREATE POLICY` lines, `meta/_journal.json` or the snapshots. Rewrite the header's points 2 and 3, and say there that this file was edited, when and why that was safe (F4).
+  - [x] 1.4 `pnpm turbo run db:check` and `pnpm schema:check` stay green.
+  - [x] 1.5 AC3, once on the server, written down: in a cluster where a superuser gave `twt_app` the attribute `BYPASSRLS` beforehand, a deployment's login stops at step (2) of `0002`.
+- [x] **Task 2: `packages/domain/scripts/migrate.ts`** (AC6 to AC8; DL4)
+  - [x] 2.1 When `drizzle.__drizzle_migrations` exists and has a row: read the migrations with drizzle's own `readMigrationFiles`, put `SET LOCAL row_security = off` before and `SET LOCAL row_security = on` after each statement that begins, after its comments, with `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `DO`, `SELECT`, `WITH`, `COPY` or `CALL`, and hand the list to drizzle's own `db.dialect.migrate(…, db.session, config)`: one transaction, the same table, the same hashes (Dev Notes). Otherwise call `migrate()` as today: on an empty database the wrap would stop the 13 old migrations of F14. ⛔ Not `row_security = off` for the whole run or the connection (F14). When a statement still begins with `--` or `/*` after its comments were taken off, stop with an error of our own: it would otherwise run without the wrap and say nothing. A comment says why.
+  - [x] 2.2 To test it, the work must be callable with a folder and an address, and importing the file must not start a run. Keep `pnpm db:migrate`, its log lines and exit codes.
+  - [x] 2.3 When the error is 42501 and speaks of row-level security, add one line that names the way out (AC7).
+  - [x] 2.4 A live spec in `packages/domain/tests/integration/`: a database and logins of its own with random names, dropped afterwards; a temporary folder with small migrations of its own. Cases: AC6 with an `UPDATE` and with a check that reads rows (after the stop: the row is as before, an earlier statement of the same migration left nothing, no new line in `drizzle.__drizzle_migrations`), AC7, AC8's new table with a foreign key to a forced table, the empty database, a superuser. Run once with the wrap taken out (the `UPDATE` then answers nothing and the case must fail) and once with the whole run under `row_security = off` (the new table must then stop); write both down, and call a case proven only if it was run that way. ⛔ Not the real folder: in CI's cluster `twt_app` was made by the superuser, so a second login is refused there (F7). The real folder is Task 3's.
+- [x] **Task 3: the image check** (AC1, AC2, AC9; DL3)
+  - [x] 3.1 `compose.check.yaml`: the cluster's superuser gets another name, so that no `twt_dev_app` exists; a small mounted start script makes the owner role, the deployment login and the database, as in the trial's `shape.sql`. The health check follows.
+  - [x] 3.2 `check.sh`: migrate as the deployment login. Then ask the database: may it switch into `twt_app`, not into `twt_service`; is it no superuser. ⚠ `| tail -1` hides why a migration failed: show the error.
+  - [x] 3.3 `STAND_IN_DATABASE_URL` (the app's address, from the stand-in for Google) becomes the deployment login. `SERVICE_DATABASE_URL` and `PUBLIC_DATABASE_URL` stay the superuser's, with a comment: their logins are Row 26's and row `14-12`'s.
+  - [x] 3.4 Run `check.sh` for all four images on the server. ⚠ If the api does not start or answers the sign-in with 500, find out whether that is this story's (a missing right of the app's login) or Row 26's. ⛔ Do not go back to the superuser without BigDev: that is a finding about the first deployment.
+  - [x] 3.4a Once, by hand: a sign-in with the RIGHT password under the deployment login. `check.sh` takes everything down when it ends, the api image holds no `scripts/` folder and no pnpm, and the stand-in for Google loads only inside the image. So: start the database, the migration and the api as `check.sh` does, without its stop; copy `scripts/provision-admin.ts` to `/app/scripts/` in the api container and run it there (`node --import tsx`, with `PROVISION_ALLOW_REMOTE=yes`, `ADMIN_EMAIL`, `ADMIN_DISPLAY_NAME`, `ADMIN_PASSWORD`; the container's own settings are the api's, the stand-in among them); then sign in as `ask-api.mjs` does, with that account. The answer wanted is 200 with `"status":"mfa_required"`. Write down what was seen. ⚠ Whether the script's imports resolve in the image was not tried. If it cannot be done, or the sign-in is answered otherwise: tell BigDev. ⛔ Do not write that the api works under that login (F16).
+  - [x] 3.5 Put the old `0002` back once, see the check fail, write down the message.
+- [x] **Task 4: the papers** (AC10)
+  - [x] 4.1 `infra/dokploy/README.md`: take the migrations out of "four things"; the queue's schema: who can make it, tried (F10); "The database logins": the app's login gets `twt_app` from the migrations when it runs them itself, the `GRANT` is needed only for another login; always the same login for one server (F7); the service login: the app's login cannot make one with `BYPASSRLS` (F11); and the sentence "the api was not run under such a login" becomes what Tasks 3.4 and 3.4a saw.
+  - [x] 4.2 `packages/domain/README.md` §12 (it says production's login is `twt_dev_app`, a member of both groups), the comment in `src/policies/_roles.ts`, and in the README's part on migrations: how to write one that changes data (AC7), which statements are stopped (AC6), a foreign key added to a table that already has rows: `NO FORCE` on BOTH tables before it and `FORCE` after it, because nothing stops that one (F15); and the forms that read rows and are not wrapped (`CREATE TABLE … AS`, a materialized view; no migration has one today).
+  - [x] 4.3 `deferred-work.md`: close "The migrations do not run for a deployment's login" and W11-CR1.6 when this lands; a dated line under "The queue's schema". ⛔ D9-1.6 stays open.
+  - [x] 4.4 Roster Row 26: a dated line with F10 and F11, and the one question to ask a real instance first: `SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname IN ('postgres', 'cloudsqlsuperuser')`. ⛔ No leg moves.
+  - [x] 4.5 ⛔ Not `docs/runbooks/deploy.md` or `job-queue-operations.md`: two trustees signed them, and a material change needs their signature again. If a sentence there becomes wrong, tell BigDev.
   - [x] 4.6 F12 is in `deferred-work.md` as 14.13-D1 (DL2 A), with a dated line: the way out also means handing over the tables' ownership.
 - [ ] **Task 5: finish**
-  - [ ] 5.1 On the server ⛔ never on the Mac: the new spec, the domain, events and api suites, the RLS specs, `pnpm lint`, `typecheck`; AC4 and AC5 by comparing `pg_dump --schema-only` and `pg_auth_members` before and after.
+  - [x] 5.1 On the server ⛔ never on the Mac: the new spec, the domain, events and api suites, the RLS specs, `pnpm lint`, `typecheck`; AC4 and AC5 by comparing `pg_dump --schema-only` and `pg_auth_members` before and after.
   - [ ] 5.2 `bmad-code-review 14.13`; every patch is read by somebody other than its author. The gate is the pull request's CI run, its four image jobs among them: write its number here. ⛔ No `ci:local` on top of it (BigDev, 2026-12-31).
 
 ## Dev Notes
@@ -198,14 +198,57 @@ The two policies on `events_log`, `FORCE ROW LEVEL SECURITY`, every grant, the f
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 14.13`, 2026-12-31.
+
 ### Debug Log References
+
+Everything ran on the test server twt-test (⛔ nothing on the Mac): work folder `~/work-14-13`, containers `twt-14-13-*` (postgres:16.16-alpine), logs `~/14-13-*`, scripts in `~/t1413b`.
+
+**Rebase (0.2):** onto origin/main `976855e96` (18 commits), 5 commits, only the ledgers conflicted; each commit's changed lines and the `-764` entry are the same as before (compared). Old to new: `2c4e829a3` → `336c376f3`, `1712b2d35` → `aec764104`, `8c1fa1600` → `4a5512359`, `67f9630a8` → `eb0d9004c`, `355ab7a7f` → `8ac1d11fd`. The old tip is kept as `backup/14-13-pre-rebase-2026-12-31`. Nothing on `main` touched this story's files; Story 5.15's branch adds 4 lines to `infra/dokploy/compose.yaml`, which this story does not change.
+
+| What | Seen |
+|---|---|
+| AC1, AC2 | All 272 migrations under the deployment's login in one run, nothing by hand. It holds `twt_app` with the switch, and `twt_service` only to give away. Schema the same as development's, owner names aside |
+| AC3, Task 1.5 | `twt_app` given `BYPASSRLS` beforehand: the run stops at `ALTER ROLE twt_app NOBYPASSRLS` (42501, *"Only roles with the BYPASSRLS attribute may change the BYPASSRLS attribute"*), exit code 1, no table left. The checks of `0007`, `0009`, `0011`, `0013`, each run by itself with the attribute set, still raise |
+| AC4 | `pg_dump --schema-only` of a new development database, old file against new: the same, 32,356 lines; `pg_auth_members`: the same two rows |
+| AC5 | The database made by the old file, run again with the new one: still 272 entries, dump and memberships unchanged |
+| AC6, by the real command | A later `UPDATE members …` added to a copy of the package: exit code 1, *"query would be affected by row-level security policy for table "members""*, then the line with the way out; the new table of the same migration is not there, still 272 entries. As `twt_dev_app` the same migration runs |
+| Task 2.4, broken on purpose | (a) the wrap taken out: all 11 "stops the run" cases fail, no other; (b) the whole run under `row_security = off`: only the new table with a foreign key fails; (c) the wrap on an empty database too: the first run stops; (d) only the first statement of a piece looked at: only the case with the forgotten mark fails |
+| Task 3.4 | `check.sh` for api, jobs, public and admin, built from this tree: all four end with code 0; the api answers a wrong password with 401 under the deployment's login |
+| Task 3.4a | The script's imports resolve in the image. The first staff account was made in the api container under the deployment's login, and the sign-in with the right password was answered **200 `{"status":"mfa_required","methods":["webauthn","recovery_code"]}`**. So the api reads its account tables under that login. ⛔ Nothing behind the passkey was tried |
+| Task 3.5 | With the old `0002`: *"permission denied to alter role"*, 42501, then `✗ jobs: the migrations do not run for a login that is no superuser`, code 1 |
+
+**Task 5.1, whole suites, each on a database of its own:** domain 746 files, 11,881 passed, 1 skipped (the RLS specs and the new spec among them); api 380 files, 5,355 passed, 2 skipped; events 60 passed; `turbo run lint typecheck db:check` 43 of 43; `schema:check`, `deploy-settings:test` (42), `ci-wiring:test` (29), `microcopy:check`, `friction:check` green. AC4 and AC5: the table above.
 
 ### Completion Notes List
 
+- **`0002`** (DL1, DL2): steps 2 and 3 as tried in the story; the header says that and why the file was edited.
+- **The guard** (DL4) is in a file of its own, `scripts/apply-migrations.ts`; `migrate.ts` stays the command. With one file, a check "am I started or imported?" that is wrong once would make `pnpm db:migrate` do nothing and end with code 0.
+- **Wider than the trial's code in one point:** drizzle cuts a file only at the `--> statement-breakpoint` marks. Where a mark is forgotten, a piece holds several statements, and an `UPDATE` behind a `CREATE TABLE` would have run without the stop. Every statement of a piece is looked at (AC6 speaks of statements). A comment the reader cannot follow stops the run with our own error (Task 2.1).
+- **The image check:** the cluster's superuser is `cluster_admin`; `twt_check_app` migrates and is the api's login. `SERVICE_DATABASE_URL` and `PUBLIC_DATABASE_URL` stay the superuser's (Row 26, row `14-12`).
+- **Seen on the way:** the api's login made the queue's schema `pgboss` itself (F10).
+- **Runbooks (4.5):** `deploy.md` and `job-queue-operations.md` read; no sentence becomes wrong; not touched.
+- ⛔ **Not shown:** anything against Cloud SQL; the api under that login beyond its start and the sign-in; jobs under any login but the superuser.
+- **Open: Task 5.2**, the code review and the pull request's CI run.
+
 ### File List
+
+- `packages/domain/migrations/0002_events-log-rls.sql` (changed)
+- `packages/domain/scripts/apply-migrations.ts` (new)
+- `packages/domain/scripts/migrate.ts` (changed)
+- `packages/domain/tests/integration/migrations/later-migrations.spec.ts` (new)
+- `packages/domain/tests/migrations/apply-migrations.test.ts` (new)
+- `packages/domain/src/policies/_roles.ts` (comment)
+- `packages/domain/README.md` (changed)
+- `scripts/image-check/check.sh`, `scripts/image-check/check.env`, `scripts/image-check/compose.check.yaml` (changed)
+- `scripts/image-check/inside/deployment-login.sql` (new)
+- `infra/dokploy/README.md` (changed)
+- `docs/launch-gate-inventory/inventory-roster.md` (Row 26, a dated line)
+- `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`, this file (records)
 
 ## Change Log
 
 - 2026-12-31: created (v1.0). DL1 to DL4 proposed, not answered. Not validated.
 - 2026-12-31: v1.1. DL1 to DL4 answered, all as proposed (`2026-12-31-764`).
 - 2026-12-31: v1.2, validated; 12 findings, all applied (BigDev: "all"). DL4 is built around the statements that read or change rows, not around the whole run (F14; dated line on `-764`). F8, F9 and F11 longer; F14 to F16 new; a cost added to each of DL1 to DL3; AC3, AC6, AC8, AC9, AC10; Tasks 0.2, 1.5 (new), 2.1, 2.4, 3.4a (new), 4.1, 4.2, 4.6, 5.2; traps 7 to 9; the guard in the Dev Notes. A second reader of these changes found 8 points, all applied; two of them were then tried (the narrower guard over all 272; F15). Still `ready-for-dev`.
+- 2026-12-31: BUILT (`bmad-dev-story 14.13`), rebased onto `976855e96`. Tasks 0 to 4 and 5.1 done; 5.2 (code review, pull request) open.

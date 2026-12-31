@@ -896,6 +896,8 @@ describe('"no longer here" is shown AND said, however the flow learns it (code r
 describe('the person’s own send that is still out (second review)', () => {
   /** A retake of the PAN card sent and not answered; the person goes back to the worker's photos without it. */
   async function leftBehind(upload?: (kind: IdentityDocumentKind) => Promise<{ document_id: string; kind: IdentityDocumentKind }>) {
+    // The send here is OUT, not given up on: the file's 60 ms limit ends it before a slow machine has pressed the next button (red on CI, 2026-12-31).
+    mock.limits = { call: 10_000, upload: 120_000 }
     const api = server({ taken: ['pan_card', 'selfie'], agreedWorker: true })
     let land!: () => void
     api.kycDocumentUpload.mockImplementationOnce((_f, kind) => (upload !== undefined ? upload(kind) : new Promise((r) => { land = () => { api.s.held.push(kind); r({ document_id: 'x', kind }) } })))

@@ -7362,6 +7362,39 @@ So that a fault nobody sees does not keep news from members.
 **When** the system next checks
 **Then** those not yet told are told, and no member is told twice
 
+### Story 10.33: A Helpdesk Subcategory Shows Its Name, Not Its Code `[CORRECTIVE]`
+
+> Added 2026-12-31 by BigDev (row `10-33-a-helpdesk-subcategory-shows-its-name-not-its-code`, `backlog`; no story file yet). Seen on the emulator during Story 2.8's second pass; not caused by it.
+> On the new-request form (`apps/mobile/app/(helpdesk)/new.tsx`) each subcategory button prints its stored code, so a member who picks "Something else" reads `dpdpa-data-rights`, in Hindi too. It is the choice that shows the staff-mediation tick-box.
+
+As a member,
+I want each choice on the helpdesk form in plain words in my language,
+So that I know what I am choosing.
+
+**To settle at create-story:** the English and Hindi words for the data-request choice; what a subcategory that a Pariwar adds in its routing policy shows; whether the admin screens that print the code need the same.
+
+### Story 10.34: The Two Attachment Buttons Say What Each Does `[CORRECTIVE]`
+
+> Added 2026-12-31 by BigDev (row `10-34-the-two-attachment-buttons-say-what-each-does`, `backlog`; no story file yet). Seen on the emulator during Story 2.8's second pass; not caused by it.
+> The same form has two buttons with one text key, `new.attach_button` ("Add a file" / "फ़ाइल जोड़ें"). The first opens the photo gallery, the second the file picker (PDF, JPG, PNG). A screen reader reads the same words twice. Since Story 10.2. `apps/mobile/tests/unit/helpdesk-screens-render.test.ts` looks for that key.
+
+As a member,
+I want to know which button opens my photos and which opens my files,
+So that I tap the right one the first time.
+
+**To settle at create-story:** the words. Put to BigDev on 2026-12-31 and not yet approved: the gallery button "Add a photo" / "फ़ोटो जोड़ें", the other unchanged.
+
+### Story 10.35: The Helpdesk Form's Example Text Is Readable at Large Font `[CORRECTIVE]`
+
+> Added 2026-12-31 by BigDev (row `10-35-the-helpdesk-form-example-text-is-readable-at-large-font`, `backlog`; no story file yet). Seen on the emulator during Story 2.8's second pass; not caused by it.
+> At font scale 2.0 on `Pixel_9`, the example text in the short-title box is cut at top and bottom, in Hindi and English; in the longer box the last line of the English example is cut. The longer box has a fixed height of 120.
+
+As a member who uses large text,
+I want to read the whole example in each box,
+So that the form is as clear to me as to anyone else.
+
+**To settle at create-story:** whether the boxes grow, or the example moves to a line of text above each box; whether other forms' boxes have the same fault.
+
 ---
 
 ## Epic 11a: Public Trust Identity Shell (parallel to Epic 3)

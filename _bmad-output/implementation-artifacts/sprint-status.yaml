@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31co (ci to cn are on other branches; 10-32 is on Story 10.31's branch) (THREE ROWS ADDED, backlog, BigDev: "give all three a row" - 10-33 the helpdesk subcategory shows its code, 10-34 two buttons both called "Add a file", 10-35 the form's example text is cut at font 2.0. All three seen on the emulator in Story 2.8's second pass; none is from 2.8. Records only.)
 # last_updated: 2026-12-31ci (STORY 2.8 - DONE. PR #459 LANDED on main by fast-forward, 4898bfcb3..feb2a1d69, 16 commits; the PR's run 52986682293 and main's run 52989700525 57/57 on attempt 1; story and row done; AI-12-1 done. The 6 texts counsel has a say on were not answered: row 2-8a minted, backlog (`-755` DL4). Not deployed. The terms are not yet published; row 2-9, the privacy policy page, is backlog)
 # last_updated: 2026-12-31ch (bw to cf are on other branches) (STORY 2.8 - rebased onto origin/main 4898bfcb3 (14.9 landed) for the pull request; the 2.8 BUILT line relabelled bj -> cg; friction declaration added. Row stays review: done only after landing. Records only.)
 # last_updated: 2026-12-31bv (bp to bu are on other branches) (STORY 2.8 - CODE REVIEW done: 3 decisions answered (`2026-12-31-760`, four texts), 8 patches applied and read by a second reader, 1 deferred; rebased onto origin/main 2cdcda6a5; targeted tests on twt-test passed. Row stays review: done only after landing. Open: the PR and its CI run, counsel's answer on 6 texts (unanswered at landing becomes row 2-8a). Not pushed to origin.)
@@ -24234,6 +24235,12 @@ development_status:
   # 2026-12-30: minted by `2026-12-30-741` item 9 (from 7-29). A news message can be lost, and a scheduled post whose job is lost is never published. After 7-29.
   # 2026-12-30: also to decide when it is created: does news still go personally on WhatsApp and Telegram (`2026-12-30-744` item 4)?
   10-31-a-news-post-is-never-lost: backlog
+  # 2026-12-31 (ledger `2026-12-31co`): NEW, BigDev ("give all three a row"), seen on the emulator in Story 2.8's second pass: the data-request choice shows as the raw word `dpdpa-data-rights`.
+  10-33-a-helpdesk-subcategory-shows-its-name-not-its-code: backlog
+  # 2026-12-31 (ledger `2026-12-31co`): NEW, BigDev ("give all three a row"), seen on the emulator in Story 2.8's second pass: two buttons are both called "Add a file"; one opens the photo gallery, one the file picker.
+  10-34-the-two-attachment-buttons-say-what-each-does: backlog
+  # 2026-12-31 (ledger `2026-12-31co`): NEW, BigDev ("give all three a row"), seen on the emulator in Story 2.8's second pass: at font 2.0 the example text in the form's boxes is cut off.
+  10-35-the-helpdesk-form-example-text-is-readable-at-large-font: backlog
   epic-10-retrospective: done
 
   # ==========================================================================

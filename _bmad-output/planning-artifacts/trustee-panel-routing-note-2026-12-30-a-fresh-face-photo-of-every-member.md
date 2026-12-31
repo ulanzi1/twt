@@ -64,7 +64,7 @@ DigiLocker shows that the Aadhaar account is real, not who was holding the phone
 
 **How it would work**
 - **Photos of cards:** the number is read from the photo, the person checks it, and it is kept **with** the photo.
-- **Typing the details:** they type the PAN number and the four Aadhaar digits (or the scan in question 7 gives those, if it proves possible). On the call or at the meeting they show the
+- **Typing the details:** they type the PAN number and the four Aadhaar digits. On the call or at the meeting they show the
   original cards and the officer compares the numbers and the face. They send a photo of their face.
 - **DigiLocker:** it already gives the last four Aadhaar digits. If their PAN is in their DigiLocker too, they can share it from there. We ask first, and
   they may say no; then they send a photo of the PAN card later, before the 15-day waiting period ends. They read: *"If your PAN is there too, you can
@@ -132,9 +132,8 @@ address when they join; after a death, the only addresses staff have are those t
 
 **How it would work**
 - **DigiLocker:** the details come with the Aadhaar.
-- **Everyone else, also with a field worker's help:** they type the details and photograph the **back** of their Aadhaar card, where the address is. Staff compare.
-- **We hope to replace that with one scan** of the square code on the card, which would fill in the details and show that the card is genuine; then no photo of
-  the back is needed. ⚠ We do not know yet whether our own app can and may do this. You can answer this question either way.
+- **Everyone else, also with a field worker's help:** they type the details and photograph the **back** of their Aadhaar card, where the address is. The app hides
+  the first eight digits there too. Staff compare.
 - **The address:** we ask *"Do you still live at this address?"* / *"क्या आप अब भी इसी पते पर रहते हैं?"* If not, they add the one they live at. *"We keep both
   addresses."* / *"हम दोनों पते रखते हैं।"*
 - **Someone with no Aadhaar card, or who does not want to show it,** shows staff another government photo ID in a meeting or on a video call, as you allowed on
@@ -143,7 +142,7 @@ address when they join; after a death, the only addresses staff have are those t
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Yes, all three, as above.** | A few details and one photo more, or one scan if that proves possible. One question about the address. | The Trust holds more about every member, so a leak would harm more people. Staff must meet everyone who has no Aadhaar card or does not show it. Nobody checks a newer address. |
+| **A** | **Yes, all three, as above.** | For DigiLocker users, one question about the address. For everyone else, a few details to type and one photo more. | The Trust holds more about every member, so a leak would harm more people. Staff must meet everyone who has no Aadhaar card or does not show it. Nobody checks a newer address. |
 | **B** | **The same, but nobody can join without DigiLocker or an Aadhaar card.** | No other way in. | It shuts out people who have no Aadhaar card, and the law may not allow it. |
 | **C** | **Only the address where they live now, typed by everyone.** | One thing more to type. No photo of the back. | Two members with the same name stay hard to tell apart. A typed address may be wrong. |
 | **D** | **No change.** | Nothing. | Staff still depend on what the family tells them. |
@@ -171,12 +170,6 @@ digits, and cannot start unless both are the same.
 
 ---
 
-**The square code on the Aadhaar card, used in question 7.** Anyone can print a false card, but the square code on today's cards is signed by the Aadhaar authority. The app will
-leave the code visible in the photo, so that staff can check it with the authority's own scanner; until now it was to be hidden. Older printed codes can hold
-the whole Aadhaar number, so those stay hidden, and staff see that the code cannot be checked. A real code can be copied onto a false card, so staff still compare the face.
-
----
-
 # How much to trust this note
 
 - **Earlier versions of this question:** none was sent.
@@ -194,11 +187,8 @@ the whole Aadhaar number, so those stay hidden, and staff see that the code cann
     the person's permission. We have not tried it, and the Trust's own access to DigiLocker must allow it. If they send a photo of
     the card later, staff check it, as they do for those who send photos of their cards.
   - **The address.** A lawyer must also say whether we may take it from the Aadhaar and keep it.
-  - **The square code.** A lawyer must say whether the Trust has to register with the Aadhaar authority before it checks the code, and what it may keep from it.
   - **Asking for an Aadhaar card.** A lawyer must say whether the Trust may require one, and whether it may keep the gender and the parent's or spouse's name.
-  - **The scan.** Nothing is built or tried. The Aadhaar authority names its own two apps for scanning, and does not say whether ours may; we will ask it. Other
-    people's programs say they can read the code. If ours cannot, people type and photograph the back. The code is dense, so a cheap or old phone may not read it. The Aadhaar authority lists name, gender, date of
-    birth, address and photo in the code; we have not confirmed that a parent's or spouse's name is always there. Where it is missing, the person types it.
+  - **A parent's or spouse's name.** We have not confirmed that DigiLocker always gives it. Where it is missing, the person types it.
   - **The back of the card.** The app's check for the Aadhaar number was made for the front. It refuses a photo in which it finds no number or no square code,
     so it must be tried on the backs of real cards, old and new. As on the front, it does not work on iPhones yet.
   - **How much work it is for staff.** Every member needs one look within 15 days. Nothing is measured.
@@ -216,7 +206,7 @@ the person who died is our member and not someone with the same name. A fresh fa
 three. We suggest: everyone gives a face photo (1 A); DigiLocker counts only once the face matches (2 A); everyone gives the two numbers, and a missing PAN
 delays being confirmed but shuts nobody out (3 A); the inspector may use the face photo at the visit (4 A); two short lines tell people (5 A); one line
 is dropped from the screen about card photos (6 A); and everyone
-gives an address, their gender and a parent's or spouse's name, typed, or by one scan if that proves possible (7 A). If this section and the evidence below disagree, the evidence is the record.
+gives an address, their gender and a parent's or spouse's name, from DigiLocker or typed (7 A). If this section and the evidence below disagree, the evidence is the record.
 
 ---
 ---
@@ -273,7 +263,7 @@ gives an address, their gender and a parent's or spouse's name, typed, or by one
 - `member_addresses` (Story 3.9) keeps every address a member adds after joining; nothing overwrites one. It does not record where an address came from. Only
   the member's own data download reads it, and gives the newest alone. The mapper for DigiLocker's reply reads no address.
 - No table holds a member's gender or a parent's or spouse's name.
-- Today `runAadhaarGate` hides every barcode (row `3-16b` changes that) and the first eight digits, and refuses a still with no number found or no QR. The kinds held are three (`pan_card`,
+- `runAadhaarGate` hides every barcode and the first eight digits, and refuses a still with no number found or no QR. The kinds held are three (`pan_card`,
   `aadhaar_masked`, `selfie`), and the consent line says *"three photos"*: a fourth needs a new kind and a new consent version.
 - `3.16-DL11c` in `deferred-work.md` already records that the after-death check cannot see the copies.
 - No column holds a member's PAN. `aadhaar_masked_id` holds the last four Aadhaar digits, and only DigiLocker fills it.

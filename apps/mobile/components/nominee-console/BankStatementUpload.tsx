@@ -103,12 +103,12 @@ export function BankStatementUpload({
   const [sentTo, setSentTo] = useState<string | null>(null)
   /**
    * What is asked of the family is hidden from the moment a file is sent until the console has answered AFTER it: ⛔ a request that the file just sent may meet.
-   * `true`: a file is on its way; a string: the answer on screen then, and any other one is newer.
+   * On its way: `busy` hides it. Then this: the answer that was on screen when the file was in, and any other one is newer.
    */
-  const [askStale, setAskStale] = useState<true | string | null>(null)
+  const [askStale, setAskStale] = useState<string | null>(null)
   const latestAnswer = useRef(answeredAt) // an upload that is on its way sees the props of when it began
   latestAnswer.current = answeredAt
-  const asks = askStale === true || askStale === answeredAt ? [] : askLines(accounts, labelOf, own)
+  const asks = askStale === answeredAt ? [] : askLines(accounts, labelOf, own)
   const [stage, setStage] = useState<BankStatementUploadStage>(
     rawDraft === 'corrupt' ? 'resume-failed' : draft ? 'save-and-resume' : 'default',
   )
@@ -170,7 +170,6 @@ export function BankStatementUpload({
     setNotice(null)
     setAccountRefused(false)
     setSentTo(account === undefined ? null : labelOf(account))
-    setAskStale(true)
     setStage('upload-in-progress')
     persistDraft('upload-in-progress', file)
     // ⭐ Before the first request, ⛔ after its answer: the phone may delete its copy while that one is on its way.
@@ -182,7 +181,6 @@ export function BankStatementUpload({
       setNotice(t('upload.error.generic', undefined, NS))
       announce(t('upload.error.generic', undefined, NS))
       setStage('default')
-      setAskStale(null) // nothing was sent
       return
     }
     try {
@@ -209,7 +207,6 @@ export function BankStatementUpload({
         forgetLockedFile()
         clearNomineeConsoleUploadDraft(poolCanonicalIdentifier) // that file is no use: nothing to come back to
         setStage('refused')
-        setAskStale(null) // nothing was kept of it
         return
       }
       if (refusal === 'password-needed' || refusal === 'password-wrong') {
@@ -473,7 +470,6 @@ export function BankStatementUpload({
               setNotice(null)
               setPicked(null)
               setStage('default')
-              setAskStale(null) // nothing was sent
             }}
           />
         </YStack>

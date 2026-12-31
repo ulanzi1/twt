@@ -48,6 +48,12 @@ describe('the period that the bank prints above the headings', () => {
     expect(await daysOf(withHead([['From 01/12/2026 To 16/12/2026']], [...PAYMENTS, interest]))).toEqual(PRINTED);
   });
 
+  it('⛔ nor one below the headings that stands in a row of its own, though the lines bear it out', async () => {
+    const own = ['Statement period: 01/12/2026 to 16/12/2026'];
+    expect(await daysOf(csvFile([...csvRows(), own]))).toEqual(BY_LINES);
+    expect(await daysOf(withHead([own]))).toEqual(PRINTED);
+  });
+
   it.each<[string, readonly (readonly string[])[]]>([
     ['two different ones', [['From 01/12/2026 To 16/12/2026'], ['Statement period: 01/11/2026 to 16/12/2026']]],
     ['the first day after the second', [['From 16/12/2026 To 01/12/2026']]],

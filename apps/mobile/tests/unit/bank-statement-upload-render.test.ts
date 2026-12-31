@@ -500,6 +500,20 @@ describe('what the family is asked for (`2026-12-31-746`; F2, F3, F6)', () => {
     expect([said(2), mock.askAgain.mock.calls.length]).toEqual([null, 1])
   })
 
+  it('⛔ a photo right after a file does not bring back what was asked for before that file', async () => {
+    const accounts = asked({ why: 'none', from, printsNoDays: false })
+    mock.upload.mockResolvedValueOnce(parsed)
+    const { answer } = mount('en', { accounts, driveClosed: true, answeredAt: 'T1' })
+    await press(screen.getByTestId('statement-account-2'))
+    await chooseFile()
+    mock.upload.mockRejectedValueOnce(refusal('not_a_statement_file'))
+    await press(screen.getByTestId('statement-account-1'))
+    await chooseFile()
+    expect([said(2), mock.upload.mock.calls.length]).toEqual([null, 2])
+    answer({ accounts, driveClosed: true, answeredAt: 'T2' })
+    expect(said(2)).not.toBeNull()
+  })
+
   it.each(['en', 'hi'] as const)('F4 and F5 — on a CLOSED drive nobody is told that nothing more is needed; on an open one the words stay (%s)', async (locale) => {
     const w = words(locale)
     const answers = [[parsed, 'upload.success.body'], [{ outcome: 'fallback', fallback: { reason: 'parse_failed', slaHours: 48 } }, 'upload.fallback.body']] as const

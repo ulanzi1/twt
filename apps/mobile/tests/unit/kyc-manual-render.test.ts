@@ -27,11 +27,12 @@ vi.mock('../../lib/mmkv', () => ({ mmkvStorage: { getItem: () => null, setItem: 
 vi.mock('../../components/registration-draft/useRegistrationDraft', () => ({
   useStepDraft: () => ({ ready: true, draft: null, formKey: 'first' }),
   useDraftGone: () => async () => undefined,
+  useDraftPhotosSignal: () => ({ kinds: [], workerName: null, possible: false, gone: false }),
 }))
 vi.mock('../../lib/member-api', () => ({
   memberAuth: { kycStatus: mock.kycStatus, kycManualSubmit: mock.kycManualSubmit },
 }))
-vi.mock('expo-router', () => ({ useRouter: () => mock.router }))
+vi.mock('expo-router', () => ({ useRouter: () => mock.router, useFocusEffect: () => undefined }))
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }))
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: mock.announce },

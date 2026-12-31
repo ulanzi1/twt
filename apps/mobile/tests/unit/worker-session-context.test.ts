@@ -21,6 +21,7 @@ const mock = vi.hoisted(() => ({
   secure: new Map<string, string>(),
   mmkv: new Map<string, string>(),
   logout: vi.fn(),
+  emptied: vi.fn(),
   // The app-foreground seam (code review round 2): the handlers the provider registered, so a test can bring the app back to the front.
   foreground: new Set<() => void>(),
   // Can the storage LIST its keys? (A leg turns it off, so the sweep must name the worker it purges — the ref, ⛔ a stale closure.)
@@ -55,6 +56,8 @@ vi.mock('../../lib/mmkv', () => ({
   },
 }))
 vi.mock('../../lib/field-worker-api', () => ({ fieldWorkerApi: { logout: mock.logout } }))
+// Story 13.9a — loaded only when a session ends; the real one brings the phone's file system.
+vi.mock('../../components/identity-documents/capture-files', () => ({ emptyIdentityDocumentCaches: mock.emptied }))
 vi.mock('../../lib/app-foreground', () => ({
   onAppForeground: (fn: () => void) => {
     mock.foreground.add(fn)
@@ -120,6 +123,7 @@ beforeEach(() => {
   mock.gate = null
   mock.logout.mockReset()
   mock.logout.mockResolvedValue(undefined)
+  mock.emptied.mockReset()
   queryClient.clear()
 })
 afterEach(() => {
@@ -549,6 +553,36 @@ describe('Story 13.3c — the visits copy and the visit mutations', () => {
       expect(mock.mmkv.has(VISITS_KEY('w-1')), exit).toBe(false)
       expect(queryClient.getMutationCache().getAll().map((m) => m.options.mutationKey), exit).toEqual([['offers']])
     }
+  })
+
+  it.each(['sign-out', 'refused', 'lost', 'a lost session with no worker id', 'a different worker'])(
+    'Story 13.9a (AC12) — %s: the photos’ two folders are emptied; ⛔ before the session ends, ⛔ by the same worker signing in again',
+    async (exit) => {
+      await mount()
+      const same = { ...stored({ accessTokenExpiresAt: FAR }), sessionType: 'field_worker_session' } as never
+      await act(async () => ctx.signInWorker(same))
+      await act(() => new Promise((r) => setTimeout(r, 0)))
+      expect(mock.emptied).not.toHaveBeenCalled()
+      if (exit === 'sign-out') await act(async () => ctx.signOutWorker())
+      if (exit === 'refused') await act(async () => ws.raiseWorkerNotActive())
+      if (exit === 'lost') await act(async () => ws.raiseWorkerSessionLost())
+      if (exit === 'a lost session with no worker id') {
+        mock.secure.clear()
+        await act(async () => ws.raiseWorkerSessionLost())
+      }
+      if (exit === 'a different worker') await act(async () => ctx.signInWorker({ ...(same as object), fieldWorkerId: 'w-2' } as never))
+      await waitFor(() => expect(mock.emptied).toHaveBeenCalledTimes(1))
+    },
+  )
+
+  it('Story 13.9a — a phone whose file system cannot be loaded still signs the worker out', async () => {
+    mock.emptied.mockImplementation(() => {
+      throw new Error('no file system')
+    })
+    await mount()
+    await act(async () => ctx.signOutWorker())
+    await waitFor(() => expect(mock.emptied).toHaveBeenCalled())
+    expect(ctx.workerSession).toBeNull()
   })
 
   it('a lost session with NO worker id clears EVERY visits copy (the null branch) — and, unchanged, NOT the home copy', async () => {

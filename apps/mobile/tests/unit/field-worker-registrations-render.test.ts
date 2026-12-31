@@ -3,7 +3,7 @@
 // `<LocaleProvider>` with the REAL `t()`, REAL TanStack queries and mutations and the REAL shared forms (tamagui / react-native mocked, the worker API
 // and session mocked):
 //   · the list: name, dates, which parts are filled and which are needed, the text's line only while undecided; accepted, stopped; the errors;
-//   · the start: the number and name rules, the number shown back before anything is sent, one line for a number that cannot be used, one key per
+//   · the start: the number typed twice, the first box hidden (Story 13.9a, AC15), the name rules, one line for a number that cannot be used, one key per
 //     payload (kept after an unknown answer, new after a refusal);
 //   · one registration: its parts, "already started", the person has it now, Stop asks once;
 //   · each part saves through the WORKER's session, never the member's; a saved part opens empty and says so;
@@ -76,7 +76,7 @@ vi.mock('@shopify/flash-list', async () => {
   }
 })
 vi.mock('tamagui', async () => {
-  const { createElement } = await import('react')
+  const { createElement, forwardRef } = await import('react')
   type P = {
     children?: ReactNode
     testID?: string
@@ -94,8 +94,12 @@ vi.mock('tamagui', async () => {
     YStack: container, XStack: container, View: container, Paragraph: container, Text: container, H1: container, H2: container,
     Spinner: (p: P) => createElement('div', { 'data-testid': p.testID ?? 'spinner' }),
     Button: (p: P) => createElement('button', { ...attrs(p), role: undefined, onClick: p.onPress, disabled: p.disabled }, p.children),
-    Input: (p: P) =>
-      createElement('input', { 'data-testid': p.testID, 'aria-label': p.accessibilityLabel, value: p.value, disabled: p.disabled, onBlur: p.onBlur, onChange: (e: { target: { value: string } }) => p.onChangeText?.(e.target.value) }),
+    Input: forwardRef<HTMLInputElement, P & { secureTextEntry?: boolean; keyboardType?: string; autoComplete?: string; importantForAutofill?: string }>((p, ref) =>
+      createElement('input', {
+        ref, type: p.secureTextEntry ? 'password' : 'text', 'data-keyboard': p.keyboardType, 'data-autofill': `${p.autoComplete}/${p.importantForAutofill}`,
+        'data-testid': p.testID, 'aria-label': p.accessibilityLabel, value: p.value, disabled: p.disabled, onBlur: p.onBlur, onChange: (e: { target: { value: string } }) => p.onChangeText?.(e.target.value),
+      }),
+    ),
   }
 })
 
@@ -111,7 +115,7 @@ const fw = (key: string, params?: Record<string, string>, locale: 'hi' | 'en' = 
 const common = (key: string) => t(key, undefined, { locale: 'en' })
 const settle = settleWith(() => client)
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const NONE = { details: false, workplace: false, designation: false, nominees: false }
+const NONE = { details: false, workplace: false, designation: false, nominees: false, pan_card: false, aadhaar_masked: false, selfie: false }
 const line = (n: number, over: Partial<RegistrationDraftLine> = {}): RegistrationDraftLine => ({
   draftId: id(n),
   state: 'undecided',
@@ -137,7 +141,7 @@ const said = (text: string) => mock.announce.mock.calls.filter(([x]) => x === te
 beforeEach(() => {
   for (const f of Object.values(mock)) if (typeof f === 'function') (f as ReturnType<typeof vi.fn>).mockReset()
   mock.params = {}
-  mock.registrations.mockResolvedValue({ items: [line(1)], nextCursor: null })
+  mock.registrations.mockResolvedValue({ items: [line(1)], nextCursor: null, photosOpen: false })
   mock.registrationDistricts.mockResolvedValue({ items: [{ district: 'Patna' }], nextCursor: null, hasMore: false, hasList: true })
 })
 afterEach(() => {
@@ -156,6 +160,7 @@ describe('the list (AC4)', () => {
         line(5, { state: 'stopped', personName: null, text: null }),
       ],
       nextCursor: null,
+      photosOpen: false,
     })
     show(ListScreen, locale)
     await settle()
@@ -176,7 +181,7 @@ describe('the list (AC4)', () => {
   })
 
   it('empty, offline, switched off: each says so and is spoken; offline shows no saved names', async () => {
-    mock.registrations.mockResolvedValueOnce({ items: [], nextCursor: null })
+    mock.registrations.mockResolvedValueOnce({ items: [], nextCursor: null, photosOpen: false })
     show(ListScreen)
     await settle()
     expect(said(fw('registrations.empty'))).toBe(1)
@@ -195,7 +200,7 @@ describe('the list (AC4)', () => {
   })
 
   it('"Show more" asks for the next page once; a failure keeps the rows', async () => {
-    mock.registrations.mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c1' })
+    mock.registrations.mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c1', photosOpen: false })
     show(ListScreen)
     await settle()
     mock.registrations.mockRejectedValueOnce(new TypeError('Network request failed'))
@@ -204,7 +209,7 @@ describe('the list (AC4)', () => {
     expect(mock.registrations).toHaveBeenLastCalledWith('c1')
     expect(screen.getByTestId('field-worker-registration-0')).toBeInTheDocument()
     expect(screen.getByTestId('field-worker-registrations-more-error')).toBeInTheDocument()
-    mock.registrations.mockResolvedValueOnce({ items: [line(2)], nextCursor: null })
+    mock.registrations.mockResolvedValueOnce({ items: [line(2)], nextCursor: null, photosOpen: false })
     press('field-worker-registrations-more')
     await settle()
     expect(screen.getByTestId('field-worker-registration-1')).toHaveTextContent('Person B')
@@ -212,49 +217,83 @@ describe('the list (AC4)', () => {
   })
 })
 
-describe('starting one (AC1, AC2)', () => {
-  async function toConfirm(mobile = '98123 45678', name = 'Sunita Devi'): Promise<void> {
-    show(StartScreen)
-    type('field-worker-registration-mobile', mobile)
+describe('starting one (AC1, AC2; Story 13.9a AC15, P10)', () => {
+  const HIDDEN = 'field-worker-registration-mobile'
+  const SHOWN = 'field-worker-registration-mobile-confirm'
+  const GO = 'field-worker-registration-start-cta'
+  const boxes = () => [screen.getByTestId(HIDDEN), screen.getByTestId(SHOWN), screen.getByTestId('field-worker-registration-name')].map((x) => (x as HTMLInputElement).value)
+  function fill(first = '98123 45678', second = first, name = 'Sunita Devi'): void {
+    type(HIDDEN, first)
+    type(SHOWN, second)
     type('field-worker-registration-name', name)
-    press('field-worker-registration-next')
+  }
+  async function pressed(first?: string, second?: string, name?: string): Promise<void> {
+    show(StartScreen)
+    fill(first, second, name)
+    press(GO)
     await settle()
   }
 
-  it.each([
-    ['12345', 'Sunita Devi', 'registration.mobile_invalid'],
-    ['9812345678', '  ', 'registration.name_required'],
-    ['9812345678', 'सुनीता देवी', 'registration.name_english'], // TR18: a name the identity step would refuse
-  ])('%s / %s is refused on the phone, each time it is pressed', async (mobile, name, key) => {
-    await toConfirm(mobile, name)
-    press('field-worker-registration-next')
+  it.each(['hi', 'en'] as const)('[%s] two number boxes: the first shows dots and nothing offers to save it, the second shows the digits', (locale) => {
+    show(StartScreen, locale)
+    expect(screen.getByTestId(HIDDEN)).toHaveAttribute('type', 'password')
+    expect(screen.getByTestId(HIDDEN)).toHaveAttribute('data-keyboard', 'number-pad') // Android does not hide a `phone-pad` one
+    expect(screen.getByTestId(HIDDEN)).toHaveAttribute('data-autofill', 'off/no')
+    expect(screen.getByTestId(HIDDEN)).toHaveAttribute('aria-label', fw('registration.mobile_label', undefined, locale))
+    expect(screen.getByTestId(SHOWN)).toHaveAttribute('type', 'text')
+    expect(screen.getByTestId(SHOWN)).toHaveAttribute('aria-label', fw('registration.mobile_confirm_label', undefined, locale))
+  })
+
+  it.each([['98123 45678', '98123 45678'], ['+91 98123 45678', '9812345678'], ['9812345678', '०९८१२३४५६७८'.slice(1)]])('%s and %s are the same: it starts at once, with nothing to confirm, one press one start', async (first, second) => {
+    mock.startRegistration.mockResolvedValue(answer)
+    show(StartScreen)
+    fill(first, second)
+    press(GO)
+    press(GO)
     await settle()
+    expect(mock.startRegistration.mock.calls).toEqual([[{ mobile: '+919812345678', personName: 'Sunita Devi' }, expect.any(String)]])
+    expect(mock.replace).toHaveBeenCalledTimes(1)
+    expect(mock.replace).toHaveBeenCalledWith({ pathname: '/(field-worker)/field-worker/registrations/draft', params: { draftId: id(1) } })
+    expect(said(fw('registration.starting'))).toBe(1)
+  })
+
+  it.each([
+    ['another number', '9812345678', '9812345679', 'registration.mobile_mismatch'],
+    ['the second left empty', '9812345678', '', 'registration.mobile_mismatch'],
+    ['the first left empty', '', '9812345678', 'registration.mobile_mismatch'],
+    ['a number and half of it', '9812345678', '98123', 'registration.mobile_mismatch'],
+    ['two different halves', '98123', '98124', 'registration.mobile_mismatch'],
+    ['the same half twice', '98123', '98 123', 'registration.mobile_invalid'],
+    ['a number no phone in India has, twice', '1234567890', '1234567890', 'registration.mobile_invalid'],
+    ['both left empty', '', ' ', 'registration.mobile_invalid'],
+  ])('%s: nothing is sent, BOTH boxes are emptied, the first has the focus, the name stays; said every time', async (_what, first, second, key) => {
+    await pressed(first, second)
+    expect(boxes()).toEqual(['', '', 'Sunita Devi'])
+    expect(document.activeElement).toBe(screen.getByTestId(HIDDEN))
     expect(screen.getByTestId('field-worker-registration-error')).toHaveTextContent(fw(key))
+    // Above the boxes: the keyboard is open and covers what is under them (the emulator pass).
+    expect(screen.getByTestId('field-worker-registration-error').compareDocumentPosition(screen.getByTestId(HIDDEN)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fill(first, second)
+    expect(screen.queryByTestId('field-worker-registration-error')).toBeNull()
+    press(GO)
+    await settle()
     expect(said(fw(key))).toBe(2)
     expect(mock.startRegistration).not.toHaveBeenCalled()
   })
 
-  it('shows the number back before anything is sent; one press starts it and opens it in place of this screen', async () => {
-    mock.startRegistration.mockResolvedValue(answer)
-    await toConfirm()
-    expect(screen.getByTestId('field-worker-registration-number')).toHaveTextContent('98123 45678')
-    expect(screen.getByTestId('field-worker-registration-number')).toHaveAttribute('aria-label', '9 8 1 2 3 4 5 6 7 8')
+  it.each([
+    ['  ', 'registration.name_required'],
+    ['सुनीता देवी', 'registration.name_english'], // TR18: a name the identity step would refuse
+  ])('a mistake in the name (%s) keeps the numbers, also when they are not the same', async (name, key) => {
+    await pressed('9812345678', '9812345679', name)
+    expect(screen.getByTestId('field-worker-registration-error')).toHaveTextContent(fw(key))
+    expect(boxes()).toEqual(['9812345678', '9812345679', name])
     expect(mock.startRegistration).not.toHaveBeenCalled()
-    press('field-worker-registration-confirm-yes')
-    press('field-worker-registration-confirm-yes')
-    await settle()
-    expect(mock.startRegistration.mock.calls).toEqual([[{ mobile: '+919812345678', personName: 'Sunita Devi' }, expect.any(String)]])
-    expect(mock.replace).toHaveBeenCalledWith({ pathname: '/(field-worker)/field-worker/registrations/draft', params: { draftId: id(1) } })
   })
 
-  it('one the worker already started opens with that said; the typed number can be changed', async () => {
+  it('one the worker already started opens with that said', async () => {
     mock.startRegistration.mockResolvedValue({ ...answer, existing: true })
-    await toConfirm()
-    press('field-worker-registration-confirm-no')
-    expect(screen.getByTestId('field-worker-registration-mobile')).toHaveValue('98123 45678')
-    press('field-worker-registration-next')
-    press('field-worker-registration-confirm-yes')
-    await settle()
+    await pressed()
     expect(mock.replace.mock.calls[0]![0].params).toEqual({ draftId: id(1), existing: '1' })
   })
 
@@ -264,14 +303,13 @@ describe('starting one (AC1, AC2)', () => {
     [429, 'rate_limit.exceeded', 'registration.error_attempts'],
     [503, 'registration_draft.text_unavailable', 'registration.error_text'],
     [409, 'registration_draft.pariwar_not_open', 'registration.error_pariwar'],
-  ])('%s %s has its own words, never the server’s, and the next press takes a new key', async (status, code, key) => {
+  ])('%s %s has its own words, never the server’s; the boxes stay and the next press takes a new key', async (status, code, key) => {
     mock.startRegistration.mockRejectedValue(apiError(status, code))
-    await toConfirm()
-    press('field-worker-registration-confirm-yes')
-    await settle()
+    await pressed()
     expect(screen.getByTestId('field-worker-registration-error')).toHaveTextContent(fw(key))
     expect(document.body.textContent).not.toContain('server words')
-    press('field-worker-registration-confirm-yes')
+    expect(boxes()).toEqual(['98123 45678', '98123 45678', 'Sunita Devi'])
+    press(GO)
     await settle()
     const keys = mock.startRegistration.mock.calls.map((c) => c[1])
     expect(new Set(keys).size).toBe(2)
@@ -282,16 +320,72 @@ describe('starting one (AC1, AC2)', () => {
     ['a timeout', () => new CallTimeoutError(), 'registration.error_unknown'],
     ['a lost connection', () => new TypeError('Network request failed'), 'registration.error_unknown'],
     ['a busy service', () => apiError(503, 'something.else'), 'registration.error_busy'],
-  ])('after %s the SAME press goes out under the SAME key', async (_name, error, key) => {
+  ])('after %s the boxes keep what was typed and the SAME press goes out under the SAME key', async (_name, error, key) => {
     mock.startRegistration.mockRejectedValueOnce(error()).mockResolvedValueOnce(answer)
-    await toConfirm()
-    press('field-worker-registration-confirm-yes')
-    await settle()
+    await pressed()
     expect(screen.getByTestId('field-worker-registration-error')).toHaveTextContent(fw(key))
-    press('field-worker-registration-confirm-yes')
+    press(GO)
     await settle()
     expect(mock.startRegistration.mock.calls[1]).toEqual(mock.startRegistration.mock.calls[0])
     expect(mock.replace).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the photos on the list and on the registration (Story 13.9a, AC4, AC13)', () => {
+  const photo = (k: string, added: boolean, locale: 'hi' | 'en' = 'en') => fw(`registration_photo.${added ? 'added' : 'not_added'}`, { photo: fw(`registration_photo.name_${k}`, undefined, locale) }, locale)
+  const page = (l: RegistrationDraftLine, photosOpen = true) => mock.registrations.mockResolvedValue({ items: [l], nextCursor: null, photosOpen })
+
+  it('a row names the photos that are there, never one that is not; nothing once the person has it', async () => {
+    page(line(1, { sections: { ...NONE, selfie: true } }))
+    show(ListScreen)
+    await settle()
+    expect(screen.getByTestId('field-worker-registration-0')).toHaveTextContent(photo('selfie', true))
+    expect(document.body.textContent).not.toContain(fw('registration_photo.name_pan_card'))
+    cleanup()
+    page(line(1, { state: 'accepted', text: null, sections: { ...NONE, selfie: true } }))
+    show(ListScreen)
+    await settle()
+    expect(document.body.textContent).not.toContain(fw('registration_photo.name_selfie'))
+  })
+
+  it.each(['hi', 'en'] as const)('[%s] the registration: three optional photos, added or not added, never "needed"; each opens its own screen', async (locale) => {
+    mock.params = { draftId: id(1) }
+    page(line(1, { sections: { ...NONE, pan_card: true } }))
+    show(DraftScreen, locale)
+    await settle()
+    const group = screen.getByTestId('field-worker-registration-photos')
+    expect(group).toHaveTextContent(fw('registration_photo.heading', undefined, locale))
+    expect(group).toHaveTextContent(fw('registration_photo.note', undefined, locale))
+    for (const k of ['pan_card', 'aadhaar_masked', 'selfie']) expect(group).toHaveTextContent(photo(k, k === 'pan_card', locale))
+    press('field-worker-registration-open-aadhaar_masked')
+    expect(mock.push).toHaveBeenCalledWith({ pathname: '/(field-worker)/field-worker/registrations/photo', params: { draftId: id(1), kind: 'aadhaar_masked' } })
+  })
+
+  it('no photo part where photos are closed, nor once the person has it', async () => {
+    mock.params = { draftId: id(1) }
+    for (const [l, open] of [[line(1), false], [line(1, { state: 'accepted', text: null }), true]] as const) {
+      page(l, open)
+      show(DraftScreen)
+      await settle()
+      expect(screen.queryByTestId('field-worker-registration-photos')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it.each([
+    ['registration_draft.already_accepted', 'registration.error_accepted'],
+    ['registration_draft.not_found', 'registration.error_gone'],
+    ['registration_draft.not_available', 'registrations.unavailable'],
+    ['registration_draft.photos_closed', 'registration_photo.closed'],
+  ])('the camera closed by itself (%s): the registration says why, once', async (ended, key) => {
+    mock.params = { draftId: id(1), ended }
+    if (ended === 'registration_draft.already_accepted') page(line(1, { state: 'accepted', text: null }))
+    else if (ended === 'registration_draft.not_found') mock.registrations.mockResolvedValue({ items: [], nextCursor: null, photosOpen: true })
+    else page(line(1), false)
+    show(DraftScreen)
+    await settle()
+    expect(document.body.textContent!.split(fw(key)).length - 1).toBe(1)
+    expect(said(fw(key))).toBe(1)
   })
 })
 
@@ -309,13 +403,13 @@ describe('one registration (AC3, AC4; QE5, QE6)', () => {
 
   it('looks on later pages for one started long ago, and says when it is not there', async () => {
     mock.params = { draftId: id(7) }
-    mock.registrations.mockReset().mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c1' }).mockResolvedValueOnce({ items: [line(7)], nextCursor: null })
+    mock.registrations.mockReset().mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c1', photosOpen: false }).mockResolvedValueOnce({ items: [line(7)], nextCursor: null, photosOpen: false })
     show(DraftScreen)
     await settle()
     await settle()
     expect(document.body).toHaveTextContent('Person G')
     cleanup()
-    mock.registrations.mockReset().mockResolvedValue({ items: [line(1)], nextCursor: null })
+    mock.registrations.mockReset().mockResolvedValue({ items: [line(1)], nextCursor: null, photosOpen: false })
     show(DraftScreen)
     await settle()
     expect(screen.getByTestId('field-worker-registration-gone')).toBeInTheDocument()
@@ -324,7 +418,7 @@ describe('one registration (AC3, AC4; QE5, QE6)', () => {
 
   it('once the person has it, nothing opens and nothing stops', async () => {
     mock.params = { draftId: id(1) }
-    mock.registrations.mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null })
+    mock.registrations.mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null, photosOpen: false })
     show(DraftScreen)
     await settle()
     expect(screen.getByTestId('field-worker-registration-accepted')).toBeInTheDocument()
@@ -353,7 +447,7 @@ describe('one registration (AC3, AC4; QE5, QE6)', () => {
 describe('one part (AC3; I5)', () => {
   async function open(section: string, over: Partial<RegistrationDraftLine> = {}) {
     mock.params = { draftId: id(1), section }
-    mock.registrations.mockResolvedValue({ items: [line(1, over)], nextCursor: null })
+    mock.registrations.mockResolvedValue({ items: [line(1, over)], nextCursor: null, photosOpen: false })
     mock.saveRegistrationSection.mockResolvedValue(answer)
     const view = show(SectionScreen)
     await settle()
@@ -376,7 +470,7 @@ describe('one part (AC3; I5)', () => {
   it.each([['details', 'registration.replace_note_details'], ['workplace', 'registration.replace_note'], ['designation', 'registration.replace_note'], ['nominees', 'registration.replace_note']])(
     'a saved %s opens empty and says it cannot be shown again',
     async (section, key) => {
-      await open(section, { sections: { details: true, workplace: true, designation: true, nominees: true } })
+      await open(section, { sections: { ...NONE, details: true, workplace: true, designation: true, nominees: true } })
       expect(screen.getByTestId('field-worker-registration-replace-note')).toHaveTextContent(fw(key))
       // The one thing shown is the name, in the part that can correct it.
       expect([...document.querySelectorAll('input')].map((i) => i.value).filter(Boolean)).toEqual(section === 'details' ? ['Person A'] : [])
@@ -420,7 +514,7 @@ describe('one part (AC3; I5)', () => {
   it('a save the person’s Continue beat keeps what was typed on screen and says why', async () => {
     await open('details')
     mock.saveRegistrationSection.mockRejectedValue(apiError(409, 'registration_draft.already_accepted'))
-    mock.registrations.mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null })
+    mock.registrations.mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null, photosOpen: false })
     type('field-worker-registration-dob', '05-04-1980')
     press('field-worker-registration-save')
     await settle()
@@ -520,7 +614,7 @@ describe('presses and answers that cross', () => {
   })
 
   it('"Show more" is off while the list is being read again', async () => {
-    mock.registrations.mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c1' }).mockReturnValue(late().promise)
+    mock.registrations.mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c1', photosOpen: false }).mockReturnValue(late().promise)
     show(ListScreen)
     await settle()
     expect(screen.getByTestId('field-worker-registrations-more')).toBeEnabled()
@@ -547,13 +641,13 @@ describe('presses and answers that cross', () => {
     ['accepted', 'registration.error_accepted'],
     ['stopped', 'registration.error_gone'],
   ] as const)('a part of a registration that is %s says so aloud', async (state, key) => {
-    mock.registrations.mockResolvedValue({ items: [line(1, { state, text: null, ...(state === 'stopped' ? { personName: null } : {}) })], nextCursor: null })
+    mock.registrations.mockResolvedValue({ items: [line(1, { state, text: null, ...(state === 'stopped' ? { personName: null } : {}) })], nextCursor: null, photosOpen: false })
     await open('details')
     expect(said(fw(key))).toBe(1)
   })
 
   it('the registration itself says aloud that the person has it, and is not headed "Start"', async () => {
-    mock.registrations.mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null })
+    mock.registrations.mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null, photosOpen: false })
     mock.params = { draftId: id(1) }
     show(DraftScreen)
     await settle()
@@ -561,7 +655,7 @@ describe('presses and answers that cross', () => {
     cleanup()
     // Stop's own answer says it; the line that then appears does not say it again.
     mock.announce.mockClear()
-    mock.registrations.mockReset().mockResolvedValueOnce({ items: [line(1)], nextCursor: null }).mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null })
+    mock.registrations.mockReset().mockResolvedValueOnce({ items: [line(1)], nextCursor: null, photosOpen: false }).mockResolvedValue({ items: [line(1, { state: 'accepted', text: null })], nextCursor: null, photosOpen: false })
     mock.stopRegistration.mockRejectedValue(apiError(409, 'registration_draft.already_accepted'))
     show(DraftScreen)
     await settle()
@@ -571,7 +665,7 @@ describe('presses and answers that cross', () => {
     expect(screen.getByTestId('field-worker-registration-accepted')).toBeInTheDocument()
     expect(said(fw('registration.error_accepted'))).toBe(1)
     cleanup()
-    mock.registrations.mockResolvedValue({ items: [], nextCursor: null })
+    mock.registrations.mockResolvedValue({ items: [], nextCursor: null, photosOpen: false })
     show(DraftScreen)
     await settle()
     expect(document.body).not.toHaveTextContent(fw('registration.start_title'))

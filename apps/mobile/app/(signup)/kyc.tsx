@@ -20,18 +20,18 @@
 // screen + SDK; E2E reachability completes in 3.6. The Aadhaar-photo CAPTURE control is
 // deferred (needs an image picker dep) — the manual API/encryption already accept a photo.
 
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { ScrollView } from 'react-native'
 
 import { ApiError } from '@twt/api-client'
 import { useT } from '@twt/i18n/react'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { BigButton } from '../../components/identity-documents/BigButton'
 import { FilledInBy } from '../../components/registration-draft/DraftNotices'
-import { useStepDraft } from '../../components/registration-draft/useRegistrationDraft'
+import { useDraftPhotosSignal, useStepDraft } from '../../components/registration-draft/useRegistrationDraft'
 import { announce } from '../../lib/announce'
 import { manualNameMessageKey, manualSubmitErrorKey } from '../../lib/kyc-manual-name'
 import { toDisplayDate } from '../../lib/peer-request'
@@ -97,6 +97,15 @@ export default function KycScreen() {
   // empties with it ("This wasn't me"). DigiLocker ignores both.
   const [typed, setTyped] = useState<{ name?: string; dob?: string }>({})
   const { draft } = useStepDraft()
+  // Story 13.9a — whether a field worker's photos may be waiting; and whether this screen is in front: "This wasn't me" opens OVER it.
+  const workerPhotos = useDraftPhotosSignal()
+  const [inFront, setInFront] = useState(true)
+  useFocusEffect(
+    useCallback(() => {
+      setInFront(true)
+      return () => setInFront(false)
+    }, []),
+  )
   const drafted =
     draft !== null && draft.contents.personName !== null
       ? {
@@ -317,6 +326,9 @@ export default function KycScreen() {
       >
         <IdentityDocumentsFlow
           initialDetails={drafted}
+          mayHaveDraftPhotos={workerPhotos.possible}
+          draftGone={workerPhotos.gone}
+          inFront={inFront}
           onUseTypedRoute={() => {
             setError(null)
             setStep('manual')
@@ -400,6 +412,10 @@ export default function KycScreen() {
       <H2 accessibilityRole="header">{t('kyc.title')}</H2>
       <Paragraph color="$colorPress">{t('kyc.choose_method')}</Paragraph>
       <Paragraph color="$colorPress">{t('kyc.consent_explainer')}</Paragraph>
+      {/* Story 13.9a (QD1 A) — else a person who picks another way never learns that the photos were there. ⛔ Where photos are closed: they cannot be seen. */}
+      {manualEnabled && workerPhotos.kinds.length > 0 && workerPhotos.workerName !== null ? (
+        <Paragraph testID="kyc-draft-photos">{t('kyc.draft_photos', { name: workerPhotos.workerName })}</Paragraph>
+      ) : null}
       {errorBanner}
       {noticeBanner}
       <Button

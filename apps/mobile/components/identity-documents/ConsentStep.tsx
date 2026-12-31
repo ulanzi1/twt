@@ -25,6 +25,18 @@ export const CONSENT_LINE_KEYS = [
   'kyc_documents.consent_alternative',
 ] as const
 
+/**
+ * Story 13.9a (AC5) — before the photos a FIELD WORKER took: the same lines without "Only the District Admin … and the Pariwar Admin see them", which would be
+ * untrue there. Its own consent version (`IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER`); both lists are pinned to theirs.
+ */
+export const CONSENT_LINE_KEYS_FIELD_WORKER = [
+  'kyc_documents.consent_kept',
+  'kyc_documents.consent_why',
+  'kyc_documents.consent_how_long',
+  'kyc_documents.consent_aadhaar',
+  'kyc_documents.consent_alternative',
+] as const
+
 export interface ConsentStepProps {
   /** Record the tick (`POST …/documents/consent`). */
   readonly onConsent: () => Promise<void>
@@ -33,9 +45,11 @@ export interface ConsentStepProps {
    * photos cannot type their details instead, so without it the alternative line and its button are not shown.
    */
   readonly onUseTypedRoute?: () => void
+  /** Story 13.9a — the consent before a field worker's photos. */
+  readonly forFieldWorkerPhotos?: boolean
 }
 
-export function ConsentStep({ onConsent, onUseTypedRoute }: ConsentStepProps) {
+export function ConsentStep({ onConsent, onUseTypedRoute, forFieldWorkerPhotos = false }: ConsentStepProps) {
   const t = useT()
   const [ticked, setTicked] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -72,7 +86,7 @@ export function ConsentStep({ onConsent, onUseTypedRoute }: ConsentStepProps) {
         <H2 accessibilityRole="header" fontSize="$7">
           {title}
         </H2>
-        {CONSENT_LINE_KEYS.map((k) => (shown(k) ? <Paragraph key={k}>{t(k)}</Paragraph> : null))}
+        {(forFieldWorkerPhotos ? CONSENT_LINE_KEYS_FIELD_WORKER : CONSENT_LINE_KEYS).map((k) => (shown(k) ? <Paragraph key={k}>{t(k)}</Paragraph> : null))}
         <Pressable
           testID="identity-documents-consent-tick"
           accessibilityRole="checkbox"

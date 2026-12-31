@@ -50,6 +50,8 @@ function flowFiles(): string[] {
     join(ROOT, 'app/(signup)/kyc.tsx'),
     // Story 3.16a (DL11; AC 15) — the re-send host.
     join(ROOT, 'app/(identity)/send-photos.tsx'),
+    // Story 13.9a — the field worker's camera.
+    join(ROOT, 'app/(field-worker)/field-worker/registrations/photo.tsx'),
   ]
   const seen = new Set<string>()
   const queue = [...seeds]
@@ -77,6 +79,8 @@ describe('Story 3.16 — the photos flow never imports the gallery, the media st
     expect(files).toContain('components/identity-documents/CaptureStep.tsx')
     expect(files).toContain('components/identity-documents/capture-files.ts')
     expect(files).toContain('lib/announce.ts')
+    expect(files).toContain('app/(field-worker)/field-worker/registrations/photo.tsx')
+    expect(files).toContain('lib/worker-registration.ts')
     expect(files).toContain('modules/aadhaar-gate/src/AadhaarGateModule.ts')
   })
 

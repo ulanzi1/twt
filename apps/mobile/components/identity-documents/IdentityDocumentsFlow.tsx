@@ -8,21 +8,43 @@
 // re-send label; Submit calls `…/kyc/documents/resend`. ⛔ The typed-in route anywhere (no link, no consent alternative line).
 // Success, a "leave" refusal (the member is not, or no longer, offered the re-send) at ANY step, and a Submit timeout each LEAVE
 // (`onLeave` — the host dismisses to Home, whose card re-reads and says where things stand); ⛔ `onSubmitted` for a refusal.
+//
+// Story 13.9a (Task 8; AC5, AC6, AC9) — the photos a FIELD WORKER took. ⭐ THE STEP RULE, applied on mount and after every consent, use and re-take, from the
+// server's answer ALONE (`from_field_worker`): something offered and its own consent missing ⇒ that consent; offered and agreed ⇒ the photos; else the rule
+// above. The host's draft read is only a SIGNAL: `mayHaveDraftPhotos` turns a status that cannot be read into "Try again" (⛔ the ordinary consent, whose
+// sentence about who sees the photos would be untrue); `draftGone` takes the photos off the screen at once, and the flow goes on only when this screen is the
+// one in front (`inFront`): "This wasn't me" is a screen OVER it, and the camera must not open under its "Done". A re-send looks at none of this.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BackHandler } from 'react-native'
 import { ApiError } from '@twt/api-client'
 import type { IdentityDocumentKind } from '@twt/contracts'
-import { useLocale } from '@twt/i18n/react'
-import { Spinner, YStack } from 'tamagui'
+import { useLocale, useT } from '@twt/i18n/react'
+import { Paragraph, Spinner, YStack } from 'tamagui'
 
+import { announce } from '../../lib/announce'
 import { memberAuth } from '../../lib/member-api'
 import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from '../../lib/with-timeout'
+import { isAadhaarGateAvailable } from './aadhaar-gate-ports'
+import { BigButton } from './BigButton'
 import { CaptureStep } from './CaptureStep'
 import { ConsentStep } from './ConsentStep'
 import { DetailsStep, ReviewStep } from './DetailsAndReview'
+import { FieldWorkerPhotos } from './FieldWorkerPhotos'
 
-export type DocumentsStep = 'loading' | 'consent' | IdentityDocumentKind | 'details' | 'review'
+export type DocumentsStep =
+  | 'loading'
+  | 'consent'
+  | IdentityDocumentKind
+  | 'details'
+  | 'review'
+  // Story 13.9a — the consent before a field worker's photos, the photos, a status that could not be read, and "they are no longer here".
+  | 'worker_consent'
+  | 'worker_photos'
+  | 'status_failed'
+  | 'gone'
+
+type PhotosStatus = Awaited<ReturnType<typeof memberAuth.kycDocumentsStatus>>
 
 /** The photos, in order, with their guidance line and camera (DL3). */
 export const CAPTURES: readonly { kind: IdentityDocumentKind; guidanceKey: string; facing: 'back' | 'front'; gated: boolean }[] = [
@@ -65,17 +87,31 @@ export interface IdentityDocumentsFlowProps {
    * typed nothing in either field.
    */
   readonly initialDetails?: { readonly name: string; readonly dob: string; readonly note: ReactNode } | undefined
+  /** Story 13.9a — a field worker's photos may be waiting: the draft read listed some, failed, or has not answered yet. Followed while the flow is open. */
+  readonly mayHaveDraftPhotos?: boolean
+  /** Story 13.9a — the draft was there and is not any more. ⛔ "It could not be read". */
+  readonly draftGone?: boolean
+  /** Story 13.9a — the host's screen is the one in front. */
+  readonly inFront?: boolean
   /** Test seam — the API (default: the member client). */
   readonly api?: Pick<
     typeof memberAuth,
-    'kycDocumentsStatus' | 'kycDocumentsConsent' | 'kycDocumentUpload' | 'kycDocumentsSubmit' | 'kycDocumentsResend'
+    'kycDocumentsStatus' | 'kycDocumentsConsent' | 'kycDocumentUpload' | 'kycDocumentsSubmit' | 'kycDocumentsResend' | 'kycFieldWorkerPhotoLink' | 'kycUseFieldWorkerPhotos'
   >
   /** Test seam — the waits (ms) between the status read's retries (default 400, 1200, 3000). */
   readonly statusRetryDelaysMs?: readonly number[]
 }
 
+/** "… : sent" — the review's own approved lines, spoken when a photo has become the person's. */
+const SENT: Record<IdentityDocumentKind, string> = {
+  pan_card: 'kyc_documents.review_pan_sent',
+  aadhaar_masked: 'kyc_documents.review_aadhaar_sent',
+  selfie: 'kyc_documents.review_selfie_sent',
+}
+
 /** The server says this person is no longer `pending-kyc`: they are already past every step of this flow. */
 const isNotPending = (e: unknown): boolean => e instanceof ApiError && e.code === 'kyc.not_pending'
+const hasCode = (e: unknown, code: string): boolean => e instanceof ApiError && e.code === code
 const isConsentRequired = (e: unknown): boolean => e instanceof ApiError && e.code === 'kyc_documents.consent_required'
 
 /** Read the status, retrying a failure (a dropped connection must not look like "nothing held"): the delays, then the last error. */
@@ -98,6 +134,9 @@ export function IdentityDocumentsFlow({
   onSubmitted: onSubmittedProp,
   onLeave: onLeaveProp,
   initialDetails,
+  mayHaveDraftPhotos = false,
+  draftGone = false,
+  inFront = true,
   api = memberAuth,
   statusRetryDelaysMs = [400, 1200, 3000],
 }: IdentityDocumentsFlowProps) {
@@ -109,7 +148,17 @@ export function IdentityDocumentsFlow({
   const leave = (): void => (resend ? onLeave() : onSubmitted())
   const { locale } = useLocale()
   const [step, setStep] = useState<DocumentsStep>('loading')
+  const t = useT()
   const [held, setHeld] = useState<IdentityDocumentKind[]>([])
+  // Story 13.9a — what is offered, by the server's last answer; taking one of them again; the step that also says "no longer here".
+  const [offer, setOffer] = useState<readonly IdentityDocumentKind[]>([])
+  const [retaking, setRetaking] = useState(false)
+  const [goneAt, setGoneAt] = useState<DocumentsStep | null>(null)
+  // For an answer that arrives after a render it was not made in (a slow upload, a status read).
+  const now = useRef({ step, held, offer, retaking, mayHaveDraftPhotos })
+  now.current = { step, held, offer, retaking, mayHaveDraftPhotos }
+  const alive = useRef(true)
+  const reads = useRef(0)
   // What the person has typed, FIELD BY FIELD: an untouched one shows what a field worker typed, if anything, and empties with it.
   const [typed, setTyped] = useState<{ name?: string; dob?: string }>({})
   const offered = resend ? undefined : initialDetails
@@ -130,29 +179,127 @@ export function IdentityDocumentsFlow({
     if (emptiedOnReview && !submitting.current) setStep('details')
   }, [emptiedOnReview])
 
+  /** The step rule (the header). `lost`: photos were on offer a moment ago; if none is now, and they are not the person's, the next step says so. */
+  function open(s: PhotosStatus, lost = false): void {
+    const offered = resend ? null : s.from_field_worker
+    const next: DocumentsStep =
+      offered !== null ? (offered.consent_current ? 'worker_photos' : 'worker_consent') : s.consent_current ? nextStep(s.held, mode) : 'consent'
+    const before = now.current.offer
+    setHeld([...s.held])
+    setOffer(offered?.kinds ?? [])
+    setRetaking(false)
+    setGoneAt(lost && offered === null && !(before.length > 0 && before.every((k) => s.held.includes(k))) ? next : null)
+    setStep(next)
+  }
+
+  /** Read the status again and go by it. `otherwise`: what to do when it cannot be read (by default: the header's rule). The last call wins. */
+  async function reopen(o: { readonly lost?: boolean; readonly otherwise?: () => void } = {}): Promise<void> {
+    reads.current += 1
+    const mine = reads.current
+    setStep('loading')
+    try {
+      // A failed read is retried before it is believed: starting over at the consent on a dropped connection re-asks the tick and
+      // re-photographs what the server already holds (code review R10). Only after the retries does it fall back.
+      const s = await readStatus(() => api.kycDocumentsStatus(), statusRetryDelaysMs)
+      if (alive.current && mine === reads.current) open(s, o.lost)
+    } catch (e) {
+      if (!alive.current || mine !== reads.current) return
+      // Code review R37: a lost Submit answer, then re-opening the flow — the status read is refused `kyc.not_pending` (the member
+      // is past this step): that is SUCCESS, ⛔ a consent to tick again and photographs the server already holds.
+      if (leaves(e)) leave()
+      else if (o.otherwise !== undefined) o.otherwise()
+      else setStep(!resend && now.current.mayHaveDraftPhotos ? 'status_failed' : 'consent')
+    }
+  }
+
   useEffect(() => {
-    let alive = true
-    // A failed read is retried before it is believed: starting over at the consent on a dropped connection re-asks the tick and
-    // re-photographs what the server already holds (code review R10). Only after the retries does it fall back to the consent.
-    readStatus(() => api.kycDocumentsStatus(), statusRetryDelaysMs).then(
-      (s) => {
-        if (!alive) return
-        setHeld([...s.held])
-        setStep(s.consent_current ? nextStep(s.held, mode) : 'consent')
-      },
-      (e) => {
-        if (!alive) return
-        // Code review R37: a lost Submit answer, then re-opening the flow — the status read is refused `kyc.not_pending` (the member
-        // is past this step): that is SUCCESS, ⛔ a consent to tick again and photographs the server already holds.
-        if (leaves(e)) leave()
-        else setStep('consent')
-      },
-    )
+    alive.current = true
+    void reopen()
     return () => {
-      alive = false
+      alive.current = false
     }
     // deps: once on mount
   }, [])
+
+  // "Try again" was for photos that may be there. The draft read has now said there are none: today's flow.
+  useEffect(() => {
+    if (step === 'status_failed' && !mayHaveDraftPhotos) setStep('consent')
+  }, [step, mayHaveDraftPhotos])
+
+  // The draft is gone while its photos, or their consent, are on screen: off it AT ONCE (leaving them deletes their files), whatever is in front.
+  const onWorkerPhotos = step === 'worker_consent' || step === 'worker_photos' || retaking
+  const goneTold = useRef(false)
+  useEffect(() => {
+    if (!draftGone) goneTold.current = false
+    // Once for each time it goes: the server's answer after that is what counts.
+    if (resend || !draftGone || !onWorkerPhotos || goneTold.current) return
+    goneTold.current = true
+    setRetaking(false)
+    setStep('gone')
+  }, [draftGone, onWorkerPhotos])
+  useEffect(() => {
+    if (step !== 'gone' || !inFront) return
+    announce(t('kyc_documents.worker_photos_gone'))
+    void reopen({ lost: true })
+    // deps: the step and the screen in front — ⛔ `t`
+  }, [step, inFront])
+
+  /** Back to the photos without a new one — the button, and the phone's Back, from every view of the camera step. */
+  function leaveRetake(): void {
+    setRetaking(false)
+    setStep('worker_photos')
+  }
+  useEffect(() => {
+    if (!retaking) return
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      leaveRetake()
+      return true
+    })
+    return () => sub.remove()
+  }, [retaking])
+
+  /** The person's own photo is with the Trust, by what this phone knows. */
+  function keptOwn(kind: IdentityDocumentKind): void {
+    const { step: at, held: h, offer: o } = now.current
+    const nowHeld = h.includes(kind) ? h : [...h, kind]
+    const left = o.filter((k) => k !== kind)
+    setHeld(nowHeld)
+    setOffer(left)
+    // An upload that ends after the person went back AND on: what they are doing now is not interrupted.
+    if (at !== 'worker_photos' && at !== 'loading' && at !== kind) return
+    setRetaking(false)
+    setStep(left.length > 0 ? 'worker_photos' : nextStep(nowHeld, mode))
+  }
+
+  /** "Use". False: the server's own status says they were not saved. ⚠ A time limit is an UNKNOWN outcome, so the status is what is believed. */
+  async function makeTheirs(kinds: readonly IdentityDocumentKind[]): Promise<boolean> {
+    let s: PhotosStatus
+    try {
+      s = await withTimeout(api.kycUseFieldWorkerPhotos(kinds), CALL_TIMEOUT_MS)
+    } catch (e) {
+      if (!alive.current) return true
+      if (leaves(e)) {
+        leave()
+        return true
+      }
+      try {
+        s = await readStatus(() => api.kycDocumentsStatus(), statusRetryDelaysMs)
+      } catch (e2) {
+        if (alive.current) {
+          if (leaves(e2)) leave()
+          else setStep('status_failed')
+        }
+        return true
+      }
+      const still = s.from_field_worker
+      if (still !== null && still.consent_current && kinds.every((k) => still.kinds.includes(k))) return false
+    }
+    if (!alive.current) return true
+    const used = kinds.filter((k) => s.held.includes(k))
+    if (used.length > 0) announce(used.map((k) => t(SENT[k])).join('. '))
+    open(s, true)
+    return true
+  }
 
   // The system back button on the review goes back to the details the person typed (kept in state) — the review has no visible
   // "change" control, and a new control would be a new member-facing word (code review R10; BigDev's to approve).
@@ -173,8 +320,72 @@ export function IdentityDocumentsFlow({
       </YStack>
     )
   }
-  if (step === 'consent') {
+  if (step === 'status_failed') {
     return (
+      <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background" testID="identity-documents-status-failed">
+        <StatusFailedLine text={t('started_for_you.read_failed')} />
+        <BigButton solid label={t('started_for_you.retry')} onPress={() => void reopen()} testID="identity-documents-status-retry" />
+        {onUseTypedRoute !== undefined ? <BigButton label={t('kyc_documents.consent_alternative_link')} onPress={onUseTypedRoute} /> : null}
+      </YStack>
+    )
+  }
+  if (step === 'gone') {
+    return (
+      <YStack flex={1} justify="center" px="$6" bg="$background">
+        <Paragraph testID="identity-documents-gone">{t('kyc_documents.worker_photos_gone')}</Paragraph>
+      </YStack>
+    )
+  }
+  if (step === 'worker_consent') {
+    return (
+      <ConsentStep
+        key="worker"
+        forFieldWorkerPhotos
+        {...(onUseTypedRoute !== undefined ? { onUseTypedRoute } : {})}
+        onConsent={async () => {
+          try {
+            await api.kycDocumentsConsent(locale === 'en' ? 'en' : 'hi', 'field_worker_photos')
+          } catch (e) {
+            if (leaves(e)) return leave()
+            // Nothing was recorded: they went while the person was reading.
+            if (hasCode(e, 'kyc_documents.no_field_worker_photos')) return void reopen({ lost: true })
+            throw e
+          }
+          void reopen()
+        }}
+      />
+    )
+  }
+  if (step === 'worker_photos') {
+    return (
+      <FieldWorkerPhotos
+        kinds={offer}
+        link={(kind) => api.kycFieldWorkerPhotoLink(kind)}
+        onUse={makeTheirs}
+        onRetake={(kind) => {
+          setRetaking(true)
+          setStep(kind)
+        }}
+        onStale={() => void reopen({ lost: true })}
+        canRetakeAadhaar={isAadhaarGateAvailable()}
+        {...(onUseTypedRoute !== undefined ? { onUseTypedRoute } : {})}
+      />
+    )
+  }
+  // The first step after the photos went says so, above its own words.
+  const withGone = (view: ReactNode) =>
+    goneAt === step ? (
+      <YStack flex={1} bg="$background">
+        <Paragraph px="$6" pt="$4" testID="identity-documents-gone">
+          {t('kyc_documents.worker_photos_gone')}
+        </Paragraph>
+        <YStack flex={1}>{view}</YStack>
+      </YStack>
+    ) : (
+      view
+    )
+  if (step === 'consent') {
+    return withGone(
       <ConsentStep
         {...(onUseTypedRoute !== undefined && !resend ? { onUseTypedRoute } : {})}
         onConsent={async () => {
@@ -187,35 +398,46 @@ export function IdentityDocumentsFlow({
             }
             throw e
           }
-          setStep(nextStep(held, mode))
+          const onward = (): void => setStep(nextStep(held, mode))
+          // Photos may be waiting that the last status did not show: asked again before the camera opens (Story 13.9a).
+          if (!resend && now.current.mayHaveDraftPhotos) void reopen({ otherwise: onward })
+          else onward()
         }}
-      />
+      />,
     )
   }
   const capture = CAPTURES.find((c) => c.kind === step)
   if (capture !== undefined) {
-    return (
+    return withGone(
       <CaptureStep
-        key={capture.kind}
+        key={retaking ? `again-${capture.kind}` : capture.kind}
         kind={capture.kind}
         guidanceKey={capture.guidanceKey}
         facing={capture.facing}
         gated={capture.gated}
         upload={(form, kind, key) => api.kycDocumentUpload(form, kind, key)}
         {...(onUseTypedRoute !== undefined && !resend ? { onUseTypedRoute } : {})}
-        onConsentRequired={() => setStep('consent')}
+        onConsentRequired={() => (retaking ? void reopen() : setStep('consent'))}
+        {...(retaking ? { goBack: { label: t('kyc_documents.worker_photos_retake_leave'), onPress: leaveRetake } } : {})}
         onNotPending={leave}
         {...(resend ? { leaveOn: { codes: RESEND_LEAVE_CODES, leave: onLeave } } : {})}
         onUploaded={(kind) => {
+          if (retaking) {
+            if (!alive.current) return
+            announce(t(SENT[kind]))
+            // The person went back to the photos before this finished: the list drops the kind where it stands.
+            if (!now.current.retaking) return keptOwn(kind)
+            return void reopen({ otherwise: () => keptOwn(kind) })
+          }
           const nowHeld = held.includes(kind) ? held : [...held, kind]
           setHeld(nowHeld)
           setStep(nextStep(nowHeld, mode))
         }}
-      />
+      />,
     )
   }
   if (step === 'details' && !resend) {
-    return <DetailsStep name={details.name} dob={details.dob} onChange={setDetails} onContinue={() => setStep('review')} note={typed.name === undefined || typed.dob === undefined ? offered?.note : undefined} />
+    return withGone(<DetailsStep name={details.name} dob={details.dob} onChange={setDetails} onContinue={() => setStep('review')} note={typed.name === undefined || typed.dob === undefined ? offered?.note : undefined} />)
   }
   if (resend) {
     return (
@@ -292,4 +514,13 @@ export function IdentityDocumentsFlow({
       }}
     />
   )
+}
+
+/** Shown and spoken once: the person is told why there is nothing here but "Try again". */
+function StatusFailedLine({ text }: { readonly text: string }) {
+  useEffect(() => {
+    announce(text)
+    // deps: once on arrival
+  }, [])
+  return <Paragraph accessibilityRole="alert">{text}</Paragraph>
 }

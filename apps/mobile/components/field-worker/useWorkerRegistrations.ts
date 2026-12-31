@@ -27,7 +27,9 @@ export function useWorkerRegistrations() {
     enabled: fieldWorkerId !== null,
   })
   const lines: readonly RegistrationDraftLine[] | null = query.data?.pages.flatMap((p) => p.items) ?? null
-  return { query, lines, fieldWorkerId }
+  // From the page answered last (Story 13.9a, AC13): the pages are read one after another, and the switch or the Pariwar may have changed between them.
+  const photosOpen = query.data?.pages.at(-1)?.photosOpen ?? false
+  return { query, lines, photosOpen, fieldWorkerId }
 }
 
 /**
@@ -43,8 +45,10 @@ export function useWorkerRegistration(draftId: string | null): {
   /** The last read failed and none is running: `line`, if any, is an older answer. */
   readonly readFailed: boolean
   readonly retry: () => void
+  /** Photos can be added just now. */
+  readonly photosOpen: boolean
 } {
-  const { query, lines } = useWorkerRegistrations()
+  const { query, lines, photosOpen } = useWorkerRegistrations()
   const line = lines?.find((l) => l.draftId === draftId) ?? null
   const looking = line === null && lines !== null && query.hasNextPage && !query.isFetching && !query.isError
   const { fetchNextPage } = query
@@ -58,6 +62,7 @@ export function useWorkerRegistration(draftId: string | null): {
     reading: query.isFetching,
     readFailed: query.isError && !query.isFetching,
     retry: () => void query.refetch(),
+    photosOpen,
   }
 }
 

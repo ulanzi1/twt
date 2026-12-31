@@ -67,7 +67,7 @@ interface WorkerSessionContextValue {
 const WorkerSessionContext = createContext<WorkerSessionContextValue | null>(null)
 
 /**
- * Drop everything this phone holds for `fieldWorkerId` (the home's snapshot, 13.3b's people copy, 13.3c's visits copy, the queries — and,
+ * Drop everything this phone holds for `fieldWorkerId` (the photos' two folders, the home's snapshot, 13.3b's people copy, 13.3c's visits copy, the queries — and,
  * 13.3c I9, every `['field-worker', …]` MUTATION: `removeQueries` does not reach mutations, so a visit write must not outlive the worker).
  */
 function forgetWorker(fieldWorkerId: string | null): void {
@@ -86,6 +86,9 @@ function forgetWorker(fieldWorkerId: string | null): void {
   // 13.3c (I9) — the `clearOffersCache` walk: the mutations whose key starts `'field-worker'`.
   const mutations = queryClient.getMutationCache()
   for (const m of mutations.getAll()) if (m.options.mutationKey?.[0] === 'field-worker') mutations.remove(m)
+  // Story 13.9a (AC12) — a photo of someone's card that a screen could not delete itself. Loaded when needed, as the start-up sweep is
+  // (`app/_layout.tsx`): it brings the file system, which nothing else here needs.
+  void import('../components/identity-documents/capture-files').then((m) => m.emptyIdentityDocumentCaches()).catch(() => undefined)
 }
 
 /**

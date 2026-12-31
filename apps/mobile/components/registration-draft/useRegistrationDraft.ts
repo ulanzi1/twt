@@ -3,6 +3,7 @@
 //   · `useRegistrationDraftQuery` — the ONE read, its own key (⛔ a second reader of the next-step query), bounded at 5 s, never on disk;
 //   · `useStepDraft` — what a step of joining opens on: ONLY an answer fetched after the step mounted, held once (a later one never replaces a
 //     form on screen), and nothing on any failure: the step then opens empty, as it always did;
+//   · `useDraftPhotosSignal` — whether a field worker's photos may be waiting, and whether the draft has just gone (Story 13.9a);
 //   · `useOpenDraftOr` — "Continue joining": the first screen while there is something to decide, else where it was going;
 //   · `useDraftActs` — Continue, "This wasn't me", "Join by myself". After each one that ends the draft, `{ status: 'none' }` is WRITTEN (a read in
 //     flight is cancelled first, or it would put the old answer back): the signup layout stays mounted across steps, so removing it is not enough.
@@ -11,7 +12,7 @@ import { ApiError } from '@twt/api-client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { MemberRegistrationDraft } from '@twt/contracts'
+import type { IdentityDocumentKind, MemberRegistrationDraft } from '@twt/contracts'
 import { useRouter, type Href } from 'expo-router'
 
 import { memberAuth } from '../../lib/member-api'
@@ -61,6 +62,30 @@ export function useStepDraft(): { readonly ready: boolean; readonly draft: Accep
   const filled = held.current?.draft ?? null
   const deleted = filled !== null && query.data?.status === 'none'
   return { ready: held.current !== null, draft: deleted ? null : filled, formKey: deleted ? 'emptied' : 'first' }
+}
+
+/** What the draft read says about the photos a field worker took (Story 13.9a, AC5, AC9). ⚠ A SIGNAL: the photos' own status decides what is offered. */
+export interface DraftPhotosSignal {
+  /** Listed by the draft read as it is NOW, not as the step opened. */
+  readonly kinds: readonly IdentityDocumentKind[]
+  readonly workerName: string | null
+  /** There may be some: listed, or the read failed, or it has not answered yet. ⛔ "No draft" for either of the last two. */
+  readonly possible: boolean
+  /** A draft that was there is not any more ("This wasn't me", here or over this screen). ⛔ One that could not be read. */
+  readonly gone: boolean
+}
+
+/** Beside `useStepDraft`, which gives `null` for a failed read, one still running and "no draft" alike, and stays as it is for the other steps. */
+export function useDraftPhotosSignal(): DraftPhotosSignal {
+  const { session } = useSession()
+  const query = useRegistrationDraftQuery()
+  const data: MemberRegistrationDraft | undefined = query.data
+  const wasThere = useRef(false)
+  if (data !== undefined && data.status !== 'none') wasThere.current = true
+  const accepted = data?.status === 'accepted' ? data : null
+  const kinds = accepted?.contents.photos ?? []
+  const answered = !session?.memberId || (query.isFetchedAfterMount && !query.isError)
+  return { kinds, workerName: accepted?.workerName ?? null, possible: kinds.length > 0 || !answered, gone: wasThere.current && data?.status === 'none' }
 }
 
 /** Where joining goes now: the step the server names, or Home when it names none, fails or takes too long. */

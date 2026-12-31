@@ -54,6 +54,9 @@ vi.mock('../../components/identity-documents/capture-files', () => ({
     return moved
   },
   newFlowFileUri: () => 'file:///cache/identity-documents/out-blanked.jpg',
+  // Story 13.9a — a field worker's photos are never on offer in this file (`field-worker-photos-render.test.ts` is theirs): a fetch here is a fault.
+  newFetchedFileUri: () => { throw new Error('no photo is fetched here') },
+  fetchIntoFlow: () => Promise.reject(new Error('no photo is fetched here')),
   deleteCapture: (uri: string | null | undefined) => {
     if (uri) mock.deleted.push(uri)
   },
@@ -209,7 +212,7 @@ beforeEach(() => {
   mock.cameraProps = []
   mock.deleted = []
   mock.moved = []
-  mock.status.mockResolvedValue({ held: [], consent_current: false })
+  mock.status.mockResolvedValue({ held: [], consent_current: false, from_field_worker: null })
   mock.consent.mockResolvedValue({ consent_current: true })
   mock.upload.mockResolvedValue({ document_id: '00000000-0000-4000-8000-000000000001', kind: 'pan_card' })
   mock.takePicture.mockResolvedValue({ uri: 'file:///cache/Camera/shot.jpg', width: 3000, height: 4000 })
@@ -263,7 +266,7 @@ describe('Story 3.16 — the consent screen (AC 2)', () => {
   })
 
   it('⭐ RESUME — a current consent and a held PAN skip straight to the Aadhaar step', async () => {
-    mock.status.mockResolvedValue({ held: ['pan_card'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card'], consent_current: true, from_field_worker: null })
     renderFlow()
     await settle()
     expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.camera_aadhaar']!)
@@ -450,7 +453,7 @@ describe('Story 3.16 — accessibility (AC 16)', () => {
   })
 
   it('the review announces its busy state when Submit is pressed', async () => {
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     let release: () => void = () => undefined
     mock.submit.mockImplementation(() => new Promise<void>((r) => { release = r }))
     renderFlow()
@@ -582,7 +585,7 @@ describe('Story 3.16 — what the capture step does with each kind of upload fai
 
 describe('Story 3.16 — the documents flow’s own failures (R10)', () => {
   const toReview = async (callbacks: { onSubmitted?: () => void } = {}) => {
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     renderFlow('en', callbacks)
     await settle()
     fireEvent.change(screen.getByLabelText(en['kyc.manual_name']!), { target: { value: 'Asha Devi' } })
@@ -592,7 +595,7 @@ describe('Story 3.16 — the documents flow’s own failures (R10)', () => {
   }
 
   it('⭐ a status read that FAILS is retried before it is believed — ⛔ starting over at the consent on a dropped connection (and re-photographing what the server holds)', async () => {
-    mock.status.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ held: ['pan_card'], consent_current: true })
+    mock.status.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ held: ['pan_card'], consent_current: true, from_field_worker: null })
     renderFlow()
     await settle()
     await settle()
@@ -656,7 +659,7 @@ describe('Story 3.16 — the documents flow’s own failures (R10)', () => {
 
   // Story 13.9, code review — what a field worker typed goes with the draft; only what the person typed stays.
   it('the filled-in text goes while the review is open: the person’s edit stays, the emptied field is asked for again', async () => {
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     const flow = (initialDetails?: { name: string; dob: string; note: ReactNode }) =>
       createElement(LocaleProvider, { initialLocale: 'en' } as never, createElement(IdentityDocumentsFlow, { onUseTypedRoute: vi.fn(), onSubmitted: vi.fn(), api: api() as never, statusRetryDelaysMs: [0, 0], initialDetails }))
     const view = render(flow({ name: 'Sunita Devi', dob: '05-04-1980', note: null }))
@@ -673,7 +676,7 @@ describe('Story 3.16 — the documents flow’s own failures (R10)', () => {
   })
 
   it('a stale details problem is cleared when the person edits the field it was about', async () => {
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     renderFlow()
     await settle()
     fireEvent.click(screen.getByTestId('identity-documents-details-continue')) // nothing typed
@@ -720,7 +723,7 @@ describe('Story 3.16 — the typed-in route is one tap away from the dead ends (
   })
 
   it('the flow wires its own `onUseTypedRoute` into the capture steps', async () => {
-    mock.status.mockResolvedValue({ held: [], consent_current: true })
+    mock.status.mockResolvedValue({ held: [], consent_current: true, from_field_worker: null })
     mock.permission = { granted: false, canAskAgain: false }
     const out = vi.fn()
     renderFlow('en', { onUseTypedRoute: out })
@@ -757,7 +760,7 @@ describe('Story 3.16 — announcements and labels (R9, family 13)', () => {
   })
 
   it('⭐ a failed Submit is SPOKEN once (it had the alert role and no announcement) and keeps its alert role', async () => {
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     mock.submit.mockRejectedValue(new Error('offline'))
     renderFlow()
     await settle()
@@ -811,12 +814,12 @@ describe('Story 3.16 — announcements and labels (R9, family 13)', () => {
     await settle()
     expect(check('preview with a failure')).toBeGreaterThanOrEqual(3) // use, retake and the typed-in link
     cleanup()
-    mock.status.mockResolvedValue({ held: [], consent_current: false })
+    mock.status.mockResolvedValue({ held: [], consent_current: false, from_field_worker: null })
     renderFlow()
     await settle()
     expect(check('consent')).toBeGreaterThanOrEqual(2)
     cleanup()
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     mock.submit.mockRejectedValue(new Error('network'))
     renderFlow('en', { onUseTypedRoute: vi.fn() })
     await settle()
@@ -849,7 +852,7 @@ describe('Story 3.16 — the same legs in HINDI, and the date field’s limit (R
   })
 
   it('⭐ the date field stops at 40 characters — the server’s limit (⛔ a 400 the person cannot read)', async () => {
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     renderFlow()
     await settle()
     expect(screen.getByLabelText(en['kyc.manual_dob']!)).toHaveAttribute('maxlength', '40')
@@ -903,7 +906,7 @@ describe('Story 3.16 — patch review of the client fixes', () => {
   })
 
   it('⭐ F3 — the review rows say which field they are (the approved field names), ⛔ a bare name and date', async () => {
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     renderFlow()
     await settle()
     fireEvent.change(screen.getByLabelText(en['kyc.manual_name']!), { target: { value: 'Asha Devi' } })
@@ -915,7 +918,7 @@ describe('Story 3.16 — patch review of the client fixes', () => {
   })
 
   it('⭐ F5 — Back is swallowed while a Submit is in flight (⛔ a second Submit with a corrected name that the first would beat); it works once the answer is in', async () => {
-    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true })
+    mock.status.mockResolvedValue({ held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null })
     let answer: (e?: unknown) => void = () => undefined
     mock.submit.mockImplementation(() => new Promise<void>((resolve, reject) => { answer = (e) => (e === undefined ? resolve() : reject(e)) }))
     renderFlow()
@@ -955,7 +958,7 @@ describe('Story 3.16 — patch review of the client fixes', () => {
 // ── Round 2 (code review R32, R36, R37, R38, R44, R52) ─────────────────────────────────────────────────────────────────────
 
 describe('Story 3.16 — round 2 of the review: the capture and review steps', () => {
-  const HELD_ALL = { held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true }
+  const HELD_ALL = { held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null }
   const cat = { en, hi } as const
   /** The flow, held photos and a consent in place, typed details in, standing on the REVIEW step. */
   async function toReview(locale: 'en' | 'hi' = 'en', props: { onUseTypedRoute?: () => void; onSubmitted?: () => void } = {}) {
@@ -1149,7 +1152,7 @@ function renderResend(locale: 'en' | 'hi' = 'en', props: { onUseTypedRoute?: () 
   )
   return { ...utils, onLeave }
 }
-const ALL_HELD = { held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true }
+const ALL_HELD = { held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true, from_field_worker: null }
 
 describe('Story 3.16a — the photos flow in `mode="resend"` (DL11)', () => {
   it('⭐ nextStep: the review follows the last capture in a re-send, the details in signup (⛔ details step anywhere in a re-send)', () => {
@@ -1186,7 +1189,7 @@ describe('Story 3.16a — the photos flow in `mode="resend"` (DL11)', () => {
 
   it('⭐ Submit calls the RESEND route (⛔ the signup submit) and LEAVES on success', async () => {
     mock.status.mockResolvedValue(ALL_HELD)
-    mock.resend.mockResolvedValue({ held: [], consent_current: true })
+    mock.resend.mockResolvedValue({ held: [], consent_current: true, from_field_worker: null })
     const { onLeave } = renderResend()
     await settle()
     fireEvent.click(screen.getByTestId('identity-documents-submit'))
@@ -1278,7 +1281,7 @@ describe('Story 3.16a — the photos flow in `mode="resend"` (DL11)', () => {
   })
 
   it('⭐ an upload refused with a "leave" code LEAVES; a photo-level refusal stays in the flow WITHOUT the typed-in link', async () => {
-    mock.status.mockResolvedValue({ held: [], consent_current: true })
+    mock.status.mockResolvedValue({ held: [], consent_current: true, from_field_worker: null })
     mock.upload.mockRejectedValueOnce(new ApiError(409, 'kyc_documents.not_available', 'x'))
     const { onLeave } = renderResend()
     await settle()
@@ -1302,7 +1305,7 @@ describe('Story 3.16a — the photos flow in `mode="resend"` (DL11)', () => {
   })
 
   it('⭐ the camera-denied screen in a re-send shows NO typed-in link', async () => {
-    mock.status.mockResolvedValue({ held: [], consent_current: true })
+    mock.status.mockResolvedValue({ held: [], consent_current: true, from_field_worker: null })
     mock.permission = { granted: false, canAskAgain: false, status: 'denied' }
     renderResend()
     await settle()
@@ -1315,7 +1318,7 @@ describe('Story 3.16a — the photos flow in `mode="resend"` (DL11)', () => {
   // never passes `onUseTypedRoute`, so the legs above never reached `&& !resend`. A host that DOES pass it still gets no typed-in route.
   it('⭐ code review P8 — a host that PASSES `onUseTypedRoute` to a re-send still gets ⛔ the typed-in alternative on the consent screen', async () => {
     const out = vi.fn()
-    mock.status.mockResolvedValue({ held: [], consent_current: false })
+    mock.status.mockResolvedValue({ held: [], consent_current: false, from_field_worker: null })
     renderResend('en', { onUseTypedRoute: out })
     await settle()
     expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.consent_title']!) // the consent IS showing
@@ -1325,7 +1328,7 @@ describe('Story 3.16a — the photos flow in `mode="resend"` (DL11)', () => {
 
   it('⭐ code review P8 — a host that PASSES `onUseTypedRoute` to a re-send still gets ⛔ the typed-in link on the camera-denied screen', async () => {
     const out = vi.fn()
-    mock.status.mockResolvedValue({ held: [], consent_current: true })
+    mock.status.mockResolvedValue({ held: [], consent_current: true, from_field_worker: null })
     mock.permission = { granted: false, canAskAgain: false, status: 'denied' }
     renderResend('en', { onUseTypedRoute: out })
     await settle()

@@ -1,6 +1,6 @@
 // The first screen of a registration a field worker started — Story 13.9 (Task 8; AC6, AC7, AC8; Trustee-ratified `-709` Q11 A, Q13 A).
 //
-// Who started it and when, the name they typed, which parts they filled in (⛔ what those hold: nothing more is sent to the phone before Continue), that
+// Who started it and when, the name they typed, which parts they filled in and which photos they took (⛔ what those hold: nothing more is sent to the phone before Continue), that
 // nothing of it is final, what Continue does — and two choices of EQUAL weight. One the worker stopped has its own words and its own pair. Every choice
 // is the server's act and ends the question, so the screen does not come back.
 // It never strands anyone: nothing left to decide ⇒ on to the next step at once; the read failed ⇒ "Try again" and "Continue joining".
@@ -18,7 +18,7 @@ import { ERROR_COLOR } from '../../components/identity-documents/colors'
 import { AnnouncedText } from '../../components/peer-request/announce'
 import { RefuseRegistration } from '../../components/registration-draft/RefuseRegistration'
 import { isToDecide, nextJoiningHref, useDraftActs, useRegistrationDraftQuery, type StoppedDraft, type UndecidedDraft } from '../../components/registration-draft/useRegistrationDraft'
-import { filledSectionKeys } from '../../components/registration-draft/words'
+import { filledSectionKeys, takenPhotoKeys } from '../../components/registration-draft/words'
 import { announce } from '../../lib/announce'
 import { istDay } from '../../lib/worker-registration'
 
@@ -112,12 +112,14 @@ export default function StartedForYouScreen() {
     )
   }
   const sections = filledSectionKeys(draft).map((k) => t(k))
+  const photos = takenPhotoKeys(draft).map((k) => t(k))
   return frame(
     <>
       <H2 accessibilityRole="header" lineHeight="$10">{title}</H2>
       <Paragraph>{t('started_for_you.started_on', { date: istDay(draft.startedAt) })}</Paragraph>
       <Paragraph testID="registration-draft-name">{t('started_for_you.name_filled', { personName: draft.personName })}</Paragraph>
       {sections.length > 0 ? <Paragraph testID="registration-draft-sections">{t('started_for_you.sections_filled', { name, sections: sections.join(', ') })}</Paragraph> : null}
+      {photos.length > 0 ? <Paragraph testID="registration-draft-photos">{t('started_for_you.photos_taken', { name, photos: photos.join(', ') })}</Paragraph> : null}
       <Paragraph>{t('started_for_you.not_final', { name })}</Paragraph>
       {/* `-709` Q11 A, word for word; not true when another worker's code is already recorded — then nobody is. */}
       {draft.otherCodeRecorded ? null : <Paragraph testID="registration-draft-effect">{t('started_for_you.continue_effect', { name })}</Paragraph>}

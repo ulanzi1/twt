@@ -37,6 +37,12 @@ const fs = vi.hoisted(() => {
       if (!files.has(this.uri)) throw new Error('missing')
       files.delete(this.uri)
     }
+    static async downloadFileAsync(url: string, to: { uri: string }): Promise<{ uri: string }> {
+      if (files.has(to.uri)) throw new Error('exists') // the installed version's rule without `idempotent`
+      files.add(to.uri)
+      if (url.includes('drops')) throw new Error('the line dropped') // … and a dropped line leaves a part of the file
+      return to
+    }
     move(to: { uri: string }): void {
       if (!files.has(this.uri)) throw new Error('missing')
       files.delete(this.uri)
@@ -51,7 +57,10 @@ vi.mock('expo-file-system', () => ({ Directory: fs.Directory, File: fs.File, Pat
 
 import {
   deleteCapture,
+  emptyIdentityDocumentCaches,
+  fetchIntoFlow,
   moveCaptureIntoFlow,
+  newFetchedFileUri,
   newFlowFileUri,
   resetIdentityDocumentCacheSweepForTests,
   sweepIdentityDocumentCaches,
@@ -103,3 +112,27 @@ describe('Story 3.16 — the identity-photo cache files (I2)', () => {
     expect(() => sweepIdentityDocumentCaches()).not.toThrow()
   })
 })
+
+describe('Story 13.9a — a photo fetched to be looked at, and the end of a worker’s session (AC12)', () => {
+  it('each try has a new path in the flow’s own folder; what a dropped fetch leaves is deleted by its path', async () => {
+    const [a, b] = [newFetchedFileUri(), newFetchedFileUri()]
+    expect(a).not.toBe(b)
+    for (const uri of [a, b]) expect(uri.startsWith(`${fs.CACHE}/identity-documents/`)).toBe(true)
+    await fetchIntoFlow('https://store.test/ok', a)
+    await expect(fetchIntoFlow('https://store.test/drops', b)).rejects.toThrow()
+    expect([fs.files.has(a), fs.files.has(b)]).toEqual([true, true])
+    for (const uri of [a, b]) deleteCapture(uri)
+    expect([fs.files.has(a), fs.files.has(b)]).toEqual([false, false])
+  })
+
+  it('empties BOTH folders every time it is asked, also after the start-up sweep has run', () => {
+    sweepIdentityDocumentCaches()
+    for (let n = 0; n < 2; n += 1) {
+      fs.files.add(`${CAMERA}/left.jpg`)
+      fs.files.add(`${fs.CACHE}/identity-documents/left.jpg`)
+      expect(emptyIdentityDocumentCaches()).toBe(2)
+      expect([...fs.files].filter((f) => f.includes('left'))).toEqual([])
+    }
+  })
+})
+

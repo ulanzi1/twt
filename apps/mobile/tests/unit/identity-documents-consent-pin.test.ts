@@ -7,30 +7,33 @@
 // compare the catalog with itself (a tautology) — so the words could change with no red test and no re-consent. This pins the PAIR:
 // a hash of the six consent lines in both languages beside the version. Re-wording them fails here until the pin AND the version
 // are changed together, on purpose, in the same commit.
+// Story 13.9a — a SECOND list and its own version: the consent before the photos a field worker took, without the line about who sees them.
 
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION } from '@twt/contracts'
+import { IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION, IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER } from '@twt/contracts'
 import { getCatalog } from '@twt/i18n'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(__dirname, '../..')
 
-/** The consent screen's lines, read from the component's own list (⛔ importing it: it loads the whole UI toolkit). */
-const CONSENT_LINE_KEYS: string[] = (() => {
+/** The consent screen's lines, read from the component's own lists (⛔ importing it: it loads the whole UI toolkit). */
+function lineKeys(name: string): string[] {
   const source = readFileSync(join(ROOT, 'components/identity-documents/ConsentStep.tsx'), 'utf8')
-  const list = /CONSENT_LINE_KEYS = \[([\s\S]*?)\] as const/.exec(source)
-  if (list === null) throw new Error('CONSENT_LINE_KEYS not found in ConsentStep.tsx')
+  const list = new RegExp(`const ${name} = \\[([\\s\\S]*?)\\] as const`).exec(source)
+  if (list === null) throw new Error(`${name} not found in ConsentStep.tsx`)
   return [...list[1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!)
-})()
+}
+const CONSENT_LINE_KEYS = lineKeys('CONSENT_LINE_KEYS')
+const CONSENT_LINE_KEYS_FIELD_WORKER = lineKeys('CONSENT_LINE_KEYS_FIELD_WORKER')
 
-function consentHash(reword: (locale: string, key: string, line: string) => string = (_l, _k, line) => line): string {
+function consentHash(reword: (locale: string, key: string, line: string) => string = (_l, _k, line) => line, lines: readonly string[] = CONSENT_LINE_KEYS): string {
   const parts: string[] = []
   for (const locale of ['en', 'hi'] as const) {
     const catalog = getCatalog(locale, 'common')!
-    for (const key of [...CONSENT_LINE_KEYS, 'kyc_documents.consent_title', 'kyc_documents.consent_tick']) {
+    for (const key of [...lines, 'kyc_documents.consent_title', 'kyc_documents.consent_tick']) {
       const line = catalog[key]
       if (typeof line !== 'string' || line.trim() === '') throw new Error(`${locale} ${key} is missing`)
       parts.push(`${locale}|${key}|${reword(locale, key, line)}`)
@@ -60,6 +63,20 @@ describe('the consent words are pinned to the consent version (R23)', () => {
     ])
   })
 
+  it('⭐ Story 13.9a — the consent before a field worker’s photos: the same lines without the one about who sees them, its own version, its own pin', () => {
+    expect(CONSENT_LINE_KEYS_FIELD_WORKER).toEqual(CONSENT_LINE_KEYS.filter((k) => k !== 'kyc_documents.consent_who'))
+    const hash = consentHash(undefined, CONSENT_LINE_KEYS_FIELD_WORKER)
+    expect({ version: IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER, hash }).toEqual({
+      version: 'identity-document-storage-field-worker-2026-12-30',
+      hash: '33105fd96a5d2f9c7ce2ec9883769f30b9fe834ec2d33cea611fa2c05838480d',
+    })
+    for (const locale of ['en', 'hi']) {
+      for (const key of [...CONSENT_LINE_KEYS_FIELD_WORKER, 'kyc_documents.consent_title', 'kyc_documents.consent_tick']) {
+        expect(consentHash((l, k, line) => (l === locale && k === key ? `${line}.` : line), CONSENT_LINE_KEYS_FIELD_WORKER), `${locale} ${key}`).not.toBe(hash)
+      }
+    }
+  })
+
   it('⭐ the pin is not vacuous (code review R44): ONE changed character of ONE line, in either language, changes the hash', () => {
     const real = consentHash()
     expect(real).toMatch(/^[0-9a-f]{64}$/)
@@ -79,9 +96,15 @@ describe('the consent words are pinned to the consent version (R23)', () => {
     const OTHER = new Set(['kyc_documents.consent_title', 'kyc_documents.consent_tick', 'kyc_documents.consent_continue', 'kyc_documents.consent_alternative_link', 'kyc_documents.upload_failed'])
     expect(literal.size).toBeGreaterThan(0)
     for (const key of literal) expect(CONSENT_LINE_KEYS.includes(key) || OTHER.has(key), `${key} is shown on the consent screen and is not pinned`).toBe(true)
-    // the ONE dynamic key is `CONSENT_LINE_KEYS.map((k) => … t(k) …)` — a computed key anywhere else is a sentence the pin cannot see
+    // the ONE dynamic key is `(… the chosen pinned list …).map((k) => … t(k) …)` — a computed key anywhere else is a sentence the pin cannot see
     expect(dynamic.length, 'a computed `t(…)` key outside the pinned list').toBe(1)
-    expect(code).toMatch(/CONSENT_LINE_KEYS\.map\(\(k\) =>[\s\S]{0,80}t\(k\)/)
+    const CHOSEN = /\(forFieldWorkerPhotos \? CONSENT_LINE_KEYS_FIELD_WORKER : CONSENT_LINE_KEYS\)\.map\(\(k\) =>[\s\S]{0,80}t\(k\)/
+    expect(code).toMatch(CHOSEN)
+    // CONTROL — another list in either place, or a third one, is not the chosen pinned list.
+    for (const [from, to] of [['? CONSENT_LINE_KEYS_FIELD_WORKER :', '? OTHER_LINES :'], [': CONSENT_LINE_KEYS).map', ': [...CONSENT_LINE_KEYS, x]).map'], ['(forFieldWorkerPhotos ?', '(!forFieldWorkerPhotos ?']] as const) {
+      expect(code).toContain(from)
+      expect(code.replace(from, to), to).not.toMatch(CHOSEN)
+    }
   })
 
 })

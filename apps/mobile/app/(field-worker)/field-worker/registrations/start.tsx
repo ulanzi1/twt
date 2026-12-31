@@ -1,7 +1,9 @@
-// Start a registration for someone — Story 13.9 (Task 7; AC1, AC2; QE6).
+// Start a registration for someone — Story 13.9 (Task 7; AC1, AC2) and Story 13.9a (AC15; `2026-12-30-732` QD9).
 //
-// Two steps in one screen: the number and the name (the SAME name rule the person's identity step uses — a name it would refuse must not get this
-// far, TR18); then the number shown back, large, before anything is saved or sent. "Yes, start" is one press, one Idempotency-Key.
+// One form: the mobile number TWICE and the name (the SAME name rule the person's identity step uses — a name it would refuse must not get this far, TR18).
+// The first number box shows dots, never the digits, so that the second is typed from the person and not copied from the screen. Two boxes that do not hold the
+// same number are BOTH emptied and nothing is sent (P10). ⛔ An "Is this number right?" screen: this replaces it.
+// One press, one Idempotency-Key. After a start that failed or was not answered the boxes keep what was typed, so the same press repeats under the same key.
 // A number that cannot be used gets ONE line whatever the reason (I13) — ⛔ a hint. ⛔ Anything typed here is kept on the phone.
 
 import { useEffect, useRef, useState } from 'react'
@@ -15,19 +17,19 @@ import { useRegistrationWrite } from '../../../../components/field-worker/useWor
 import { announce } from '../../../../lib/announce'
 import { fieldWorkerApi } from '../../../../lib/field-worker-api'
 import { useFieldWorkerT } from '../../../../lib/field-worker-i18n'
-import { normalizeMobileOnPhone } from '../../../../lib/phone-normalize'
 import { FIELD_TOUCH_TARGET } from '../../../../lib/touch-targets'
-import { mobileForReading, registrationFailure } from '../../../../lib/worker-registration'
+import { numberTypedTwice, registrationFailure } from '../../../../lib/worker-registration'
 
 export default function StartRegistrationScreen() {
   const t = useFieldWorkerT()
   const router = useRouter()
   const { write, busy } = useRegistrationWrite()
-  const [mobileText, setMobileText] = useState('')
+  const [hidden, setHidden] = useState('')
+  const [shown, setShown] = useState('')
   const [name, setName] = useState('')
-  const [confirming, setConfirming] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [errors, setErrors] = useState(0)
+  const firstBox = useRef<{ focus: () => void } | null>(null)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -45,24 +47,22 @@ export default function StartRegistrationScreen() {
     if (errors > 0 && error !== null) announce(t(error))
   }, [errors])
   useEffect(() => {
-    if (confirming !== null) announce(`${t('registration.confirm_title')} ${mobileForReading(confirming).spoken}`)
-  }, [confirming])
-  useEffect(() => {
     if (busy) announce(t('registration.starting'))
   }, [busy])
 
-  function next(): void {
-    const mobile = normalizeMobileOnPhone(mobileText)
-    if (mobile === null) return fail('registration.mobile_invalid')
+  async function start(): Promise<void> {
+    // The name first: a mistake in it must never empty the numbers.
     if (name.trim() === '') return fail('registration.name_required')
     if (!isEnglishScriptName(name)) return fail('registration.name_english')
+    const typed = numberTypedTwice(hidden, shown)
+    if ('error' in typed) {
+      setHidden('')
+      setShown('')
+      firstBox.current?.focus()
+      return fail(typed.error)
+    }
     setError(null)
-    setConfirming(mobile)
-  }
-
-  async function start(mobile: string): Promise<void> {
-    setError(null)
-    const body = { mobile, personName: name.trim() }
+    const body = { mobile: typed.mobile, personName: name.trim() }
     try {
       const draft = await write('start', body, (key) => fieldWorkerApi.startRegistration(body, key))
       if (draft === undefined || !mounted.current) return
@@ -74,51 +74,55 @@ export default function StartRegistrationScreen() {
     }
   }
 
+  // About the numbers: ABOVE the boxes. They are empty again and the first has the focus, so the keyboard is open and covers the lower half of the screen.
+  const aboutNumbers = error === 'registration.mobile_mismatch' || error === 'registration.mobile_invalid'
   const errorLine = error !== null ? <Paragraph testID="field-worker-registration-error">{t(error)}</Paragraph> : null
-
-  if (confirming !== null) {
-    const number = mobileForReading(confirming)
-    return (
-      <RegistrationFrame title={t('registration.confirm_title')} backTo="/(field-worker)/field-worker/registrations" testID="field-worker-registration-confirm">
-        <Text accessible accessibilityLabel={number.spoken} fontFamily="$body" fontSize={36} lineHeight={48} letterSpacing={2} testID="field-worker-registration-number">
-          {number.shown}
-        </Text>
-        <Paragraph>{t('registration.confirm_body', { name: name.trim() })}</Paragraph>
-        {errorLine}
-        {busy ? <Text color="$colorPress">{t('registration.starting')}</Text> : null}
-        <FieldButton accent label={t('registration.confirm_yes')} disabled={busy} onPress={() => void start(confirming)} testID="field-worker-registration-confirm-yes" />
-        <FieldButton
-          label={t('registration.confirm_no')}
-          disabled={busy}
-          onPress={() => {
-            setError(null)
-            setConfirming(null)
-          }}
-          testID="field-worker-registration-confirm-no"
-        />
-      </RegistrationFrame>
-    )
-  }
 
   return (
     <RegistrationFrame title={t('registration.start_title')} backTo="/(field-worker)/field-worker/registrations" testID="field-worker-registration-start">
       <Paragraph>{t('registration.start_intro')}</Paragraph>
+      {aboutNumbers ? errorLine : null}
       <YStack gap="$2">
         <Text>{t('registration.mobile_label')}</Text>
         <Input
-          value={mobileText}
+          ref={firstBox as never}
+          value={hidden}
           onChangeText={(v) => {
             setError(null)
-            setMobileText(v)
+            setHidden(v)
           }}
-          keyboardType="phone-pad"
+          secureTextEntry
+          // ⚠ ⛔ `phone-pad`: Android hides the digits of a NUMBER password, not of a phone one.
+          keyboardType="number-pad"
+          // Or a password manager offers to save someone else's number.
+          autoComplete="off"
+          importantForAutofill="no"
           maxLength={20}
           minH={FIELD_TOUCH_TARGET}
+          disabled={busy}
           accessibilityLabel={t('registration.mobile_label')}
           accessibilityHint={t('registration.mobile_hint')}
           testID="field-worker-registration-mobile"
         />
         <Text color="$colorPress">{t('registration.mobile_hint')}</Text>
+      </YStack>
+      <YStack gap="$2">
+        <Text>{t('registration.mobile_confirm_label')}</Text>
+        <Input
+          value={shown}
+          onChangeText={(v) => {
+            setError(null)
+            setShown(v)
+          }}
+          keyboardType="phone-pad"
+          autoComplete="off"
+          importantForAutofill="no"
+          maxLength={20}
+          minH={FIELD_TOUCH_TARGET}
+          disabled={busy}
+          accessibilityLabel={t('registration.mobile_confirm_label')}
+          testID="field-worker-registration-mobile-confirm"
+        />
       </YStack>
       <YStack gap="$2">
         <Text>{t('registration.name_label')}</Text>
@@ -132,12 +136,14 @@ export default function StartRegistrationScreen() {
           autoCapitalize="words"
           maxLength={200}
           minH={FIELD_TOUCH_TARGET}
+          disabled={busy}
           accessibilityLabel={t('registration.name_label')}
           testID="field-worker-registration-name"
         />
       </YStack>
-      {errorLine}
-      <FieldButton accent label={t('registration.next')} onPress={next} testID="field-worker-registration-next" />
+      {aboutNumbers ? null : errorLine}
+      {busy ? <Text color="$colorPress">{t('registration.starting')}</Text> : null}
+      <FieldButton accent label={t('registrations.start')} disabled={busy} onPress={() => void start()} testID="field-worker-registration-start-cta" />
     </RegistrationFrame>
   )
 }

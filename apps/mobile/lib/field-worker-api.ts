@@ -13,7 +13,7 @@
 //         not be REACHED is;
 //       · no stored session at all ⇒ `raiseWorkerSessionLost()`;
 //   · everything else (offline, a timeout, a schema mismatch) passes through unchanged — the caller decides (AC10).
-// Every call is bounded by `withTimeout(…, CALL_TIMEOUT_MS)` (the transport has none); so is the forced refresh.
+// Every call is bounded by `withTimeout(…, CALL_TIMEOUT_MS)` (the transport has none), a photo by `UPLOAD_TIMEOUT_MS`; so is the forced refresh.
 
 import {
   ApiError,
@@ -30,9 +30,9 @@ import {
   type RegistrationSectionBodies,
   type WorkplaceSearchParams,
 } from '@twt/api-client'
-import type { RegistrationDraftStartBody, RegistrationDraftWriteResponse, RegistrationDraftsPage, WorkplaceDistrictsResponse, WorkplaceSearchResponse } from '@twt/contracts'
+import type { IdentityDocumentKind, RegistrationDraftStartBody, RegistrationDraftWriteResponse, RegistrationDraftsPage, WorkplaceDistrictsResponse, WorkplaceSearchResponse } from '@twt/contracts'
 
-import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from './with-timeout'
+import { CALL_TIMEOUT_MS, CallTimeoutError, UPLOAD_TIMEOUT_MS, withTimeout } from './with-timeout'
 import {
   currentWorkerSessionEpoch,
   getWorkerAccessToken,
@@ -51,13 +51,13 @@ export function isWorkerNotActive(e: unknown): boolean {
   return e instanceof ApiError && e.status === 403 && e.code === NOT_ACTIVE
 }
 
-/** Run a guarded worker call with the 403 / 401 rules above. */
-export async function workerCall<T>(fn: (c: FieldWorkerClient) => Promise<T>): Promise<T> {
+/** Run a guarded worker call with the 403 / 401 rules above. `limitMs`: how long one try may take. */
+export async function workerCall<T>(fn: (c: FieldWorkerClient) => Promise<T>, limitMs: number = CALL_TIMEOUT_MS): Promise<T> {
   // Story 13.3b (R13.3a-5, AC13) — the session this call is made FOR: a refusal answered after it ended (another query's refusal already
   // cleared it, or a different worker signed in) raises nothing (`worker-session.ts`).
   const epoch = currentWorkerSessionEpoch()
   try {
-    return await withTimeout(fn(client), CALL_TIMEOUT_MS)
+    return await withTimeout(fn(client), limitMs)
   } catch (e) {
     if (isWorkerNotActive(e)) {
       await raiseWorkerNotActive(epoch)
@@ -81,7 +81,7 @@ export async function workerCall<T>(fn: (c: FieldWorkerClient) => Promise<T>): P
       throw e
     }
     try {
-      return await withTimeout(fn(client), CALL_TIMEOUT_MS)
+      return await withTimeout(fn(client), limitMs)
     } catch (e2) {
       if (isWorkerNotActive(e2)) await raiseWorkerNotActive(epoch)
       else if (e2 instanceof ApiError && e2.status === 401) await raiseWorkerSessionLost(epoch)
@@ -124,6 +124,9 @@ export const fieldWorkerApi = {
     body: RegistrationSectionBodies[S],
     key: string,
   ): Promise<RegistrationDraftWriteResponse> => workerCall((c) => c.saveRegistrationSection(draftId, section, body, key)),
+  /** Story 13.9a — one photo: up to 10 MB on a slow line, so two minutes and not fifteen seconds. ⛔ A mutation: `CaptureStep` keeps its one key. */
+  uploadRegistrationPhoto: (draftId: string, kind: IdentityDocumentKind, form: FormData, key: string): Promise<RegistrationDraftWriteResponse> =>
+    workerCall((c) => c.uploadRegistrationPhoto(draftId, kind, form, key), UPLOAD_TIMEOUT_MS),
   stopRegistration: (draftId: string, key: string): Promise<unknown> => workerCall((c) => c.stopRegistration(draftId, key)),
   /** The Pariwar's listed workplaces, on the WORKER's session (the picker's reads). */
   registrationDistricts: (): Promise<WorkplaceDistrictsResponse> => workerCall((c) => c.registrationWorkplaceDistricts()),

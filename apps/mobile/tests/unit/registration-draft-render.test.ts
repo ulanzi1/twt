@@ -27,7 +27,7 @@ const mock = vi.hoisted(() => {
     'lifeEventsDesignation', 'lifeEventsUpdateDesignation', 'lifeEventsUpdatePosting', 'nomineesDeclare', 'workplaceDistricts', 'workplaceSearch', 'verifyOtp', 'signupCreate',
     'vyawasthaShulkStatus', 'vyawasthaShulkSubmit', 'vyawasthaShulkIntent', 'medicalImaList', 'memberTerms',
   ]) api[k] = vi.fn()
-  return { api, announce: vi.fn(), replace: vi.fn(), push: vi.fn(), back: vi.fn(), dismissAll: vi.fn(), signIn: vi.fn(), params: {} as Record<string, string>, segments: ['(signup)', 'tc'] }
+  return { api, announce: vi.fn(), replace: vi.fn(), push: vi.fn(), back: vi.fn(), dismissAll: vi.fn(), signIn: vi.fn(), params: {} as Record<string, string>, segments: ['(signup)', 'tc'], blur: () => undefined as void, focus: () => undefined as void }
 })
 const api = mock.api as Record<string, ReturnType<typeof vi.fn>> & Record<'registrationDraft' | 'acceptRegistrationDraft' | 'refuseRegistrationDraft' | 'dismissRegistrationDraft' | 'memberJoiningNextStep', ReturnType<typeof vi.fn>>
 
@@ -43,7 +43,10 @@ vi.mock('../../components/life-events/NomineeMarkControl', () => ({ NomineeMarkC
 vi.mock('../../components/known-people/known-people-cache', () => ({ invalidateKnownPeoplePrompts: vi.fn() }))
 vi.mock('../../components/identity-documents/IdentityDocumentsFlow', async () => {
   const { createElement } = await import('react')
-  return { IdentityDocumentsFlow: (p: { initialDetails?: { name: string; dob: string; note: ReactNode } }) => createElement('div', { 'data-testid': 'documents', 'data-details': JSON.stringify([p.initialDetails?.name, p.initialDetails?.dob]) }) }
+  return {
+    IdentityDocumentsFlow: (p: { initialDetails?: { name: string; dob: string; note: ReactNode }; mayHaveDraftPhotos?: boolean; draftGone?: boolean; inFront?: boolean }) =>
+      createElement('div', { 'data-testid': 'documents', 'data-details': JSON.stringify([p.initialDetails?.name, p.initialDetails?.dob]), 'data-photos': `${p.mayHaveDraftPhotos}/${p.draftGone}/${p.inFront}` }),
+  }
 })
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }))
 vi.mock('expo-router', async () => {
@@ -53,7 +56,13 @@ vi.mock('expo-router', async () => {
     useRouter: () => router,
     useLocalSearchParams: () => mock.params,
     useSegments: () => mock.segments,
-    useFocusEffect: (fn: () => void) => useEffect(fn, [fn]),
+    useFocusEffect: (fn: () => void | (() => void)) =>
+      useEffect(() => {
+        const leave = fn()
+        mock.blur = () => void (typeof leave === 'function' && leave())
+        mock.focus = () => void fn()
+        return leave
+      }, [fn]),
     Stack: () => null,
   }
 })
@@ -103,13 +112,13 @@ const { default: Otp } = await import('../../app/(auth)/otp')
 const w = (key: string, params?: Record<string, string>, locale: 'hi' | 'en' = 'en') => t(`started_for_you.${key}`, params, { locale })
 const NAME = 'Asha Verma'
 const DATES = { startedAt: '2026-12-01T20:00:00.000Z', expiresAt: '2026-12-31T20:00:00.000Z' }
-const NONE = { details: false, workplace: false, designation: false, nominees: false }
+const NONE = { details: false, workplace: false, designation: false, nominees: false, pan_card: false, aadhaar_masked: false, selfie: false }
 type D<S extends MemberRegistrationDraft['status']> = Extract<MemberRegistrationDraft, { status: S }>
 const undecided = (o: Partial<D<'undecided'>> = {}): D<'undecided'> => ({ status: 'undecided', workerName: NAME, personName: 'Sunita Devi', ...DATES, sections: NONE, otherCodeRecorded: false, told: 'district_admin', ...o })
 const stopped = (o: Partial<D<'stopped'>> = {}): D<'stopped'> => ({ status: 'stopped', workerName: NAME, ...DATES, told: 'district_admin', ...o })
 const accepted = (contents: Partial<D<'accepted'>['contents']> = {}, o: Partial<D<'accepted'>> = {}): D<'accepted'> => ({
   status: 'accepted', workerName: NAME, expiresAt: DATES.expiresAt, workerCodeRecorded: true, told: 'district_admin',
-  contents: { personName: null, dateOfBirth: null, workplace: null, designation: null, nominees: null, ...contents }, ...o,
+  contents: { personName: null, dateOfBirth: null, workplace: null, designation: null, nominees: null, photos: [], ...contents }, ...o,
 })
 const GONE = { status: 'none' } as const
 const settle = settleWith(() => client)
@@ -710,3 +719,88 @@ describe('a step that reads nothing itself still asks', () => {
     expect(screen.getByTestId('registration-draft-line')).toBeInTheDocument()
   })
 })
+
+describe('the photos a field worker took (Story 13.9a; AC4, AC5, AC9, AC16)', () => {
+  const photoName = (k: string, locale: 'hi' | 'en' = 'en') => w(`photo_${k}`, undefined, locale)
+  const KYC = (key: string, params?: Record<string, string>, locale: 'hi' | 'en' = 'en') => t(key, params, { locale })
+  const signal = () => screen.getByTestId('documents').getAttribute('data-photos')
+  async function openPhotos(): Promise<void> {
+    fireEvent.click(screen.getByRole('button', { name: KYC('kyc.documents_cta') }))
+    await settle()
+  }
+
+  it.each([
+    ['hi', ['selfie']],
+    ['en', ['pan_card', 'aadhaar_masked', 'selfie']],
+  ] as const)('[%s] the first screen names %s in a sentence of their own; with none there is no sentence', async (locale, kinds) => {
+    api.registrationDraft.mockResolvedValue(undecided({ sections: { ...NONE, workplace: true, ...Object.fromEntries(kinds.map((k) => [k, true])) } }))
+    show(createElement(FirstScreen), locale)
+    await settle()
+    expect(screen.getByTestId('registration-draft-photos')).toHaveTextContent(w('photos_taken', { name: NAME, photos: kinds.map((k) => photoName(k, locale)).join(', ') }, locale))
+    expect(screen.getByTestId('registration-draft-sections')).toHaveTextContent(w('sections_filled', { name: NAME, sections: w('section_workplace', undefined, locale) }, locale))
+    cleanup()
+    api.registrationDraft.mockResolvedValue(undecided({ sections: { ...NONE, workplace: true } }))
+    show(createElement(FirstScreen), locale)
+    await settle()
+    expect(screen.queryByTestId('registration-draft-photos')).toBeNull()
+  })
+
+  it.each(['hi', 'en'] as const)('[%s] the choice says they are there, and what DigiLocker does is all it says of DigiLocker', async (locale) => {
+    api.registrationDraft.mockResolvedValue(accepted({ photos: ['pan_card'] }))
+    show(createElement(Kyc), locale)
+    await settle()
+    expect(screen.getByTestId('kyc-draft-photos')).toHaveTextContent(KYC('kyc.draft_photos', { name: NAME }, locale))
+    const line = KYC('kyc.consent_explainer', undefined, locale)
+    expect(document.body).toHaveTextContent(line)
+    expect(line).not.toMatch(/only read|केवल/)
+  })
+
+  it('no such line with none left, with no draft, or where photos are closed', async () => {
+    for (const [draft, open] of [[accepted(), true], [GONE, true], [accepted({ photos: ['pan_card'] }), false]] as const) {
+      api.registrationDraft.mockResolvedValue(draft)
+      api.kycStatus!.mockResolvedValue({ manualFallbackEnabled: open })
+      show(createElement(Kyc))
+      await settle()
+      expect(screen.queryByTestId('kyc-draft-photos')).toBeNull()
+      cleanup()
+      client.clear()
+    }
+  })
+
+  it('the photo step is told what the draft read knows: listed, none, failed, not answered yet', async () => {
+    for (const [answer, expected] of [
+      [() => Promise.resolve(accepted({ photos: ['selfie'] })), 'true/false/true'],
+      [() => Promise.resolve(accepted()), 'false/false/true'],
+      [() => Promise.resolve(GONE), 'false/false/true'],
+      [() => Promise.reject(new ApiError(500, 'x', 'x')), 'true/false/true'],
+      [() => new Promise<never>(() => undefined), 'true/false/true'],
+    ] as const) {
+      api.registrationDraft.mockImplementation(answer)
+      show(createElement(Kyc))
+      await settle()
+      await openPhotos()
+      expect(signal()).toBe(expected)
+      cleanup()
+      client.clear()
+    }
+  })
+
+  it('gone means it was there and is not: here, and under "This wasn’t me", whose screen is the one in front; one that cannot be read is not gone', async () => {
+    api.registrationDraft.mockResolvedValue(accepted({ photos: ['selfie'] }))
+    show(createElement(Kyc))
+    await settle()
+    await openPhotos()
+    act(() => mock.blur())
+    expect(signal()).toBe('true/false/false')
+    api.registrationDraft.mockRejectedValue(new ApiError(500, 'x', 'x'))
+    await act(async () => void (await client.refetchQueries()))
+    await settle()
+    expect(signal()).toBe('true/false/false')
+    act(() => client.setQueryData(memberRegistrationDraftKey('p-1', 'm-1'), GONE))
+    await settle()
+    expect(signal()).toBe('false/true/false')
+    act(() => mock.focus())
+    expect(signal()).toBe('false/true/true')
+  })
+})
+

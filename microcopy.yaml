@@ -462,6 +462,7 @@ scope:
     - apps/mobile/app/(field-worker)/field-worker/registrations/start.tsx
     - apps/mobile/app/(field-worker)/field-worker/registrations/draft.tsx
     - apps/mobile/app/(field-worker)/field-worker/registrations/section.tsx
+    - apps/mobile/app/(field-worker)/field-worker/registrations/photo.tsx
     - apps/mobile/components/field-worker/RegistrationFrame.tsx
     - apps/mobile/components/field-worker/useWorkerRegistrations.ts
     - apps/mobile/lib/worker-registration.ts

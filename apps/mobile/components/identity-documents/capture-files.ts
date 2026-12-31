@@ -30,6 +30,19 @@ export function newFlowFileUri(): string {
   return new File(flowDir(), `${Date.now()}-${Math.random().toString(36).slice(2)}-blanked.jpg`).uri
 }
 
+/** Story 13.9a — a new file URI in the flow's folder for a photo fetched to be looked at. A NEW path for every try: a second download to one path throws. */
+export function newFetchedFileUri(): string {
+  return new File(flowDir(), `${Date.now()}-${Math.random().toString(36).slice(2)}-fetched.jpg`).uri
+}
+
+/**
+ * Story 13.9a — fetch a photo into `uri`. ⚠ It cannot be stopped, and a connection dropped half-way leaves a part of the file: whoever asked deletes `uri`
+ * when this fails, when they stop waiting for it, and when it finishes after they have gone.
+ */
+export async function fetchIntoFlow(url: string, uri: string): Promise<void> {
+  await File.downloadFileAsync(url, new File(uri))
+}
+
 /** Delete one capture (best effort — a missing file is fine). */
 export function deleteCapture(uri: string | null | undefined): void {
   if (uri === null || uri === undefined) return
@@ -57,6 +70,22 @@ function emptyFolder(name: string): number {
   return removed
 }
 
+/**
+ * Empty BOTH folders now, whatever ran before — the end of a field worker's session (Story 13.9a, AC12): the next person to hold the phone may be anyone.
+ * Never throws. Returns how many entries were removed.
+ */
+export function emptyIdentityDocumentCaches(): number {
+  let removed = 0
+  for (const name of [IDENTITY_DOCUMENTS_CACHE_DIR, CAMERA_CACHE_DIR]) {
+    try {
+      removed += emptyFolder(name)
+    } catch {
+      // ⛔ stopping a sign-out, or the app opening, on a cache folder.
+    }
+  }
+  return removed
+}
+
 let swept = false
 
 /**
@@ -66,15 +95,7 @@ let swept = false
 export function sweepIdentityDocumentCaches(): number {
   if (swept) return 0
   swept = true
-  let removed = 0
-  for (const name of [IDENTITY_DOCUMENTS_CACHE_DIR, CAMERA_CACHE_DIR]) {
-    try {
-      removed += emptyFolder(name)
-    } catch {
-      // ⛔ blocking the app on a cache sweep.
-    }
-  }
-  return removed
+  return emptyIdentityDocumentCaches()
 }
 
 /** Tests only — let the next `sweepIdentityDocumentCaches()` run again. */

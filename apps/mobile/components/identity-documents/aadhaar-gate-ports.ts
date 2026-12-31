@@ -11,6 +11,9 @@ export interface GateImage {
   readonly uri: string
 }
 
+/** Can this phone check an Aadhaar photo at all? Asked BEFORE the camera opens (Story 13.9a, AC1, AC6): without it every shot would be refused. */
+export const isAadhaarGateAvailable = (): boolean => AadhaarGateModule !== null
+
 function native(): AadhaarGateNative {
   if (AadhaarGateModule === null) throw new Error('the Aadhaar gate is not available on this phone')
   return AadhaarGateModule

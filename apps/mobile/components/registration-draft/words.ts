@@ -1,7 +1,7 @@
 // What a person is told about a registration someone started for them — the sentences that change with the case, as pure key lists (Story 13.9; AC6,
 // AC8). Each sentence must be true for THIS draft: who is told, what they can see, what goes and what stays.
 
-import type { MemberRegistrationDraft } from '@twt/contracts'
+import { IDENTITY_DOCUMENT_KINDS, type MemberRegistrationDraft } from '@twt/contracts'
 
 import { istDay } from '../../lib/worker-registration'
 import type { LiveDraft, UndecidedDraft } from './useRegistrationDraft'
@@ -15,6 +15,9 @@ const SECTIONS = ['details', 'workplace', 'designation', 'nominees'] as const
 
 /** The parts a worker filled in, beside the name (which the screen shows by itself). */
 export const filledSectionKeys = (draft: UndecidedDraft): string[] => SECTIONS.filter((s) => draft.sections[s]).map((s) => `started_for_you.section_${s}`)
+
+/** The photos the worker took (Story 13.9a): a sentence of their own, for a photo is not "filled in". */
+export const takenPhotoKeys = (draft: UndecidedDraft): string[] => IDENTITY_DOCUMENT_KINDS.filter((k) => draft.sections[k]).map((k) => `started_for_you.photo_${k}`)
 
 /**
  * "This wasn't me", asked once (AC8). A stopped draft's contents are gone already: ⛔ the deletion sentence, and its reader sees the number alone.

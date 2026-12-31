@@ -1,20 +1,21 @@
 // One registration a worker started — Story 13.9 (Task 7; AC1, AC3, AC4; QE5, QE6).
 //
-// The four parts, each filled in or still needed, in any order; a part opens on its own screen. And Stop, which asks once. Once the person has
+// The four parts, each filled in or still needed, in any order; a part opens on its own screen. Under them, while photos can be added, the three optional ones
+// (Story 13.9a): added or not added, ⛔ "needed", ⛔ the photo itself. And Stop, which asks once. Once the person has
 // pressed Continue, nothing here can be opened or stopped: it says so. ⛔ What a part holds, ever (I5).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useT } from '@twt/i18n/react'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
-import { Paragraph, Spinner, Text, YStack } from 'tamagui'
+import { H2, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { FieldButton, RegistrationFrame } from '../../../../components/field-worker/RegistrationFrame'
 import { useRegistrationWrite, useWorkerRegistration } from '../../../../components/field-worker/useWorkerRegistrations'
 import { announce } from '../../../../lib/announce'
 import { fieldWorkerApi } from '../../../../lib/field-worker-api'
 import { useFieldWorkerT } from '../../../../lib/field-worker-i18n'
-import { istDay, parseDraftParams, REGISTRATION_SECTIONS, registrationFailure, textLineKey } from '../../../../lib/worker-registration'
+import { istDay, parseDraftParams, parsePhotoEnd, photoEndKey, photoLine, REGISTRATION_PHOTOS, REGISTRATION_SECTIONS, registrationFailure, textLineKey } from '../../../../lib/worker-registration'
 
 const LIST = '/(field-worker)/field-worker/registrations'
 
@@ -22,8 +23,11 @@ export default function RegistrationScreen() {
   const t = useFieldWorkerT()
   const tCommon = useT()
   const router = useRouter()
-  const params = parseDraftParams(useLocalSearchParams())
-  const { line, gone, failed, retry } = useWorkerRegistration(params?.draftId ?? null)
+  const raw = useLocalSearchParams()
+  const params = parseDraftParams(raw)
+  // The camera screen closed by itself: why, said here (Story 13.9a, AC4).
+  const ended = parsePhotoEnd(raw)
+  const { line, gone, failed, reading, retry, photosOpen } = useWorkerRegistration(params?.draftId ?? null)
   const { write, busy } = useRegistrationWrite()
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -46,7 +50,7 @@ export default function RegistrationScreen() {
   const loading = line === null && !gone && !failed
   // Spoken only while this screen is in front (a part opened over it says its own), and ⛔ again when Stop's answer has just said the same words.
   const accepted = line?.state === 'accepted'
-  const saidByStop = error === 'registration.error_accepted'
+  const saidByStop = error === 'registration.error_accepted' || ended === 'registration_draft.already_accepted'
   useFocusEffect(
     useCallback(() => {
       if (accepted && !saidByStop) announce(t('registration.error_accepted'))
@@ -54,9 +58,13 @@ export default function RegistrationScreen() {
     }, [accepted, saidByStop]),
   )
   useEffect(() => {
+    if (ended !== null) announce(t(photoEndKey(ended)))
+    // deps: once per reason — ⛔ `t`
+  }, [ended])
+  useEffect(() => {
     if (loading) announce(tCommon('loading'))
     else if (failed) announce(t('error_generic'))
-    else if (gone && !left.current) announce(t('registration.error_gone'))
+    else if (gone && !left.current && ended !== 'registration_draft.not_found') announce(t('registration.error_gone'))
   }, [loading, failed, gone])
 
   async function stop(draftId: string): Promise<void> {
@@ -80,6 +88,11 @@ export default function RegistrationScreen() {
   const name = line?.personName ?? null
   const textKey = line !== null ? textLineKey(line) : null
   const open = line !== null && line.state === 'undecided'
+  // Shown until the list, read again, says it itself or says otherwise.
+  const endedLine =
+    ended === null || (ended === 'registration_draft.already_accepted' && accepted) || (ended === 'registration_draft.not_found' && gone) || (ended === 'registration_draft.photos_closed' && photosOpen && !reading)
+      ? null
+      : t(photoEndKey(ended))
 
   return (
     <RegistrationFrame title={name ?? t('registrations.title')} backTo={LIST} testID="field-worker-registration">
@@ -98,6 +111,7 @@ export default function RegistrationScreen() {
         </Text>
       ) : null}
       {line !== null && line.state === 'accepted' ? <Paragraph testID="field-worker-registration-accepted">{t('registration.error_accepted')}</Paragraph> : null}
+      {endedLine !== null ? <Paragraph testID="field-worker-registration-photo-ended">{endedLine}</Paragraph> : null}
       {textKey !== null ? <Paragraph testID="field-worker-registration-text">{t(textKey)}</Paragraph> : null}
 
       {open ? (
@@ -117,6 +131,23 @@ export default function RegistrationScreen() {
               />
             ))}
           </YStack>
+          {photosOpen ? (
+            <YStack gap="$3" testID="field-worker-registration-photos">
+              <H2 accessibilityRole="header" fontSize="$6" lineHeight="$8">
+                {t('registration_photo.heading')}
+              </H2>
+              <Paragraph>{t('registration_photo.note')}</Paragraph>
+              {REGISTRATION_PHOTOS.map((k) => (
+                <FieldButton
+                  key={k}
+                  label={photoLine(t, line, k)}
+                  disabled={busy}
+                  onPress={() => router.push({ pathname: '/(field-worker)/field-worker/registrations/photo', params: { draftId: line.draftId, kind: k } })}
+                  testID={`field-worker-registration-open-${k}`}
+                />
+              ))}
+            </YStack>
+          ) : null}
         </>
       ) : null}
       {error !== null ? <Paragraph testID="field-worker-registration-error">{t(error)}</Paragraph> : null}

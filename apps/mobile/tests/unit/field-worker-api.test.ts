@@ -21,6 +21,7 @@ const m = vi.hoisted(() => ({
   changeVisit: vi.fn(),
   completeVisit: vi.fn(),
   cancelVisit: vi.fn(),
+  uploadPhoto: vi.fn(),
 }))
 
 vi.mock('@twt/api-client', async () => {
@@ -44,6 +45,7 @@ vi.mock('@twt/api-client', async () => {
       changeVisit: m.changeVisit,
       completeVisit: m.completeVisit,
       cancelVisit: m.cancelVisit,
+      uploadRegistrationPhoto: m.uploadPhoto,
     }),
   }
 })
@@ -241,5 +243,26 @@ describe('field-worker-api — the visit plan (Story 13.3c, Task 4.1; AC9)', () 
     m.cancelVisit.mockRejectedValueOnce(err(403, 'field_worker.not_active'))
     await expect(fieldWorkerApi.cancelVisit('v-1', 'k')).rejects.toMatchObject({ code: 'field_worker.not_active' })
     expect(m.notActive).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a photo of someone’s registration (Story 13.9a, AC12)', () => {
+  it('has two minutes, ⛔ the fifteen seconds of every other call — also after a refresh; then a CallTimeoutError', async () => {
+    vi.useFakeTimers()
+    try {
+      const form = new FormData()
+      m.uploadPhoto.mockReset().mockRejectedValueOnce(err(401, 'auth.session_required')).mockImplementation(() => new Promise(() => undefined))
+      m.resolve.mockResolvedValue({ kind: 'token', token: 'fresh' })
+      const result = fieldWorkerApi.uploadRegistrationPhoto('d-1', 'selfie', form, 'key-1').catch((e: unknown) => e)
+      let ended = false
+      void result.then(() => { ended = true })
+      await vi.advanceTimersByTimeAsync(119_000)
+      expect(ended).toBe(false)
+      expect(m.uploadPhoto.mock.calls).toEqual([['d-1', 'selfie', form, 'key-1'], ['d-1', 'selfie', form, 'key-1']])
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(await result).toBeInstanceOf(CallTimeoutError)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

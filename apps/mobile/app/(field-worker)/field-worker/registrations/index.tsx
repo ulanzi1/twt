@@ -1,7 +1,7 @@
 // "Registrations you started" — Story 13.9 (Task 7; AC4, AC15; QE16).
 //
 // Each registration a worker started for someone: the name, the day it was started and the day it is deleted, which parts are filled in and which
-// are still needed, and what became of the one text while the person has not decided. ⛔ Anything a part holds (I5). One the person is finishing says
+// are still needed, the photos that are there (⛔ the ones that are not: they are optional), and what became of the one text while the person has not decided. ⛔ Anything a part holds (I5). One the person is finishing says
 // only that; a stopped one shows its dates alone — its name is deleted. ⛔ An offline copy: the phone keeps nothing about these people.
 // Each row is ONE labelled unit (the people page's rule) with its own button under it.
 
@@ -19,7 +19,7 @@ import { useWorkerRegistrations } from '../../../../components/field-worker/useW
 import { announce } from '../../../../lib/announce'
 import { useFieldWorkerT } from '../../../../lib/field-worker-i18n'
 import { isOfflineFailure } from '../../../../lib/field-worker-snapshot'
-import { istDay, REGISTRATION_SECTIONS, textLineKey } from '../../../../lib/worker-registration'
+import { istDay, photoLine, REGISTRATION_PHOTOS, REGISTRATION_SECTIONS, textLineKey } from '../../../../lib/worker-registration'
 
 type T = ReturnType<typeof useFieldWorkerT>
 
@@ -32,11 +32,15 @@ export function registrationWords(line: RegistrationDraftLine, t: T): { readonly
   return {
     name: line.personName,
     dates: [started, t('registrations.deleted_on', { date: until })],
-    sections: REGISTRATION_SECTIONS.map((s) => ({
-      id: s,
-      done: line.sections[s],
-      text: t(line.sections[s] ? 'registration.filled' : 'registration.missing', { section: t(`registration.${s}`) }),
-    })),
+    sections: [
+      ...REGISTRATION_SECTIONS.map((s) => ({
+        id: s as string,
+        done: line.sections[s],
+        text: t(line.sections[s] ? 'registration.filled' : 'registration.missing', { section: t(`registration.${s}`) }),
+      })),
+      // While undecided only (Story 13.9a, AC4): after Continue nothing about photos is said.
+      ...(line.state === 'undecided' ? REGISTRATION_PHOTOS.filter((k) => line.sections[k]) : []).map((k) => ({ id: k as string, done: true, text: photoLine(t, line, k) })),
+    ],
     status: line.state === 'accepted' ? t('registrations.accepted') : textKey === null ? null : t(textKey),
   }
 }

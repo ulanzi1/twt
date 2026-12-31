@@ -5,10 +5,11 @@
 
 import { ApiError } from '@twt/api-client'
 import type { TranslateParams } from '@twt/i18n'
-import type { RegistrationDraftLine } from '@twt/contracts'
+import { IDENTITY_DOCUMENT_KINDS, type IdentityDocumentKind, type RegistrationDraftLine } from '@twt/contracts'
 
 import { designationErrorKey } from './designation'
 import { toDisplayDate, todayInIst } from './peer-request'
+import { foldDigits, normalizeMobileOnPhone } from './phone-normalize'
 import { CallTimeoutError } from './with-timeout'
 import { refusalCopyKey } from './workplace'
 
@@ -33,16 +34,39 @@ export function parseSectionParams(raw: Raw): { readonly draftId: string; readon
   return draft !== null && section !== undefined ? { draftId: draft.draftId, section } : null
 }
 
+/** Story 13.9a — the three photos, optional, in the order they are listed. ⛔ Sections: those drive the four forms and their save routes. */
+export const REGISTRATION_PHOTOS: readonly IdentityDocumentKind[] = IDENTITY_DOCUMENT_KINDS
+
+export function parsePhotoParams(raw: Raw): { readonly draftId: string; readonly kind: IdentityDocumentKind } | null {
+  const draft = parseDraftParams(raw)
+  const kind = REGISTRATION_PHOTOS.find((k) => k === one(raw.kind))
+  return draft !== null && kind !== undefined ? { draftId: draft.draftId, kind } : null
+}
+
+/** "PAN card photo: added" — the line of one photo, in the list and on the registration. */
+export const photoLine = (t: T, line: Pick<RegistrationDraftLine, 'sections'>, kind: IdentityDocumentKind): string =>
+  t(line.sections[kind] ? 'registration_photo.added' : 'registration_photo.not_added', { photo: t(`registration_photo.name_${kind}`) })
+
+/** Why the camera screen closed by itself: the refusals after which no photo can be added. The registration's own screen says it. */
+export const PHOTO_ENDS = ['registration_draft.already_accepted', 'registration_draft.not_found', 'registration_draft.not_available', 'registration_draft.photos_closed'] as const
+export type PhotoEnd = (typeof PHOTO_ENDS)[number]
+export const parsePhotoEnd = (raw: Raw): PhotoEnd | null => PHOTO_ENDS.find((c) => c === one(raw.ended)) ?? null
+
 /** A server instant → its IST day as `DD-MM-YYYY`. */
 export const istDay = (instant: string): string => toDisplayDate(todayInIst(new Date(instant)))
 
 /** The date-of-birth floor the server accepts (`DraftDateOfBirth`). */
 export const DATE_OF_BIRTH_FLOOR = '1900-01-01'
 
-/** `+919812345678` → `98123 45678`, large and easy to read aloud; a screen reader gets it digit by digit. */
-export function mobileForReading(e164: string): { readonly shown: string; readonly spoken: string } {
-  const ten = e164.replace(/^\+91/, '')
-  return { shown: `${ten.slice(0, 5)} ${ten.slice(5)}`, spoken: ten.split('').join(' ') }
+/**
+ * Story 13.9a (AC15, P10) — the number typed twice. `mobile` when both boxes hold the same valid number, after the usual clean-up (spaces and +91 do not
+ * matter); else the line to show. One box empty is "not the same"; both empty is not a number.
+ */
+export function numberTypedTwice(first: string, second: string): { readonly mobile: string } | { readonly error: 'registration.mobile_mismatch' | 'registration.mobile_invalid' } {
+  const [a, b] = [normalizeMobileOnPhone(first), normalizeMobileOnPhone(second)]
+  if (a !== null && a === b) return { mobile: a }
+  const digits = (x: string): string => foldDigits(x).replace(/\D/g, '')
+  return { error: a === null && b === null && digits(first) === digits(second) ? 'registration.mobile_invalid' : 'registration.mobile_mismatch' }
 }
 
 /** The text's line, or `null` when there is nothing to say (it went). */
@@ -71,6 +95,7 @@ const BY_CODE: Readonly<Record<string, RegistrationFailure>> = {
   'registration_draft.not_found': failure('registration.error_gone', { over: true }),
   'registration_draft.changed_meanwhile': failure('registration.error_changed'),
   'registration_draft.not_available': failure('registrations.unavailable'),
+  'registration_draft.photos_closed': failure('registration_photo.closed'),
   'registration_draft.mobile_invalid': failure('registration.mobile_invalid'),
   'registration_draft.date_of_birth_invalid': failure('registration.dob_invalid'),
 }
@@ -85,6 +110,18 @@ export function registrationFailure(err: unknown): RegistrationFailure {
     return failure('registration.error_busy', { keepKey: true })
   }
   return failure('error_generic')
+}
+
+/** The line of one of the refusals that close the camera screen. */
+export const photoEndKey = (end: PhotoEnd): string => BY_CODE[end]!.key!
+
+/**
+ * Story 13.9a — a photo that did not go through. As a section's failure, but a limit reached is "busy": the upload's limit is a minute, and "wait an hour" is
+ * the line of starting registrations.
+ */
+export function photoFailureKey(err: unknown): string | null {
+  const { key } = registrationFailure(err)
+  return key === 'registration.error_attempts' ? 'registration.error_busy' : key
 }
 
 /** The workplace step's failure: the draft's own refusals, then the picker's (the list moved, the date, the typed name). */

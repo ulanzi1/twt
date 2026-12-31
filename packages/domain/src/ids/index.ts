@@ -1053,6 +1053,11 @@ export type RegistrationDraftId = Brand<'RegistrationDraftId'>;
 /** Smart constructor: validates UUID shape, returns a branded, lower-cased `RegistrationDraftId`. */
 export const registrationDraftId = uuidBrand('RegistrationDraftId');
 
+/** One photo a field worker took for a draft (`registration_draft_photos.photo_id`; Story 13.9a). It names the object, so it is minted first. */
+export type RegistrationDraftPhotoId = Brand<'RegistrationDraftPhotoId'>;
+/** Smart constructor: validates UUID shape, returns a branded, lower-cased `RegistrationDraftPhotoId`. */
+export const registrationDraftPhotoId = uuidBrand('RegistrationDraftPhotoId');
+
 // ── Story 7.21 (migration 0269, Decision `2026-12-27-673`) ──
 /** One change to the contribution amount that a trustee ENTERED (`pool_fixed_amount_proposals.proposal_id`). */
 export type FixedAmountProposalId = Brand<'FixedAmountProposalId'>;

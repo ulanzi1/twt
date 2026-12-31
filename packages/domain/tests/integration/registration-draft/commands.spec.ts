@@ -46,7 +46,7 @@ describe.skipIf(!hasDatabase)('registration drafts (per-test ROLLBACK)', { timeo
       const { plan, draft } = await start(c(), P, worker);
       expect(plan).toBe('create');
       expect(draft.expiresAt.getTime() - draft.startedAt.getTime()).toBe(30 * 86_400_000);
-      expect(draft.sections).toEqual({ details: false, workplace: false, designation: false, nominees: false });
+      expect(draft.sections).toEqual({ details: false, workplace: false, designation: false, nominees: false, pan_card: false, aadhaar_masked: false, selfie: false });
       const sends = await c().query('SELECT outcome, field_worker_id FROM registration_draft_sms_sends WHERE draft_id = $1', [draft.draftId]);
       expect(sends.rows).toEqual([{ outcome: 'due', field_worker_id: worker }]);
     });

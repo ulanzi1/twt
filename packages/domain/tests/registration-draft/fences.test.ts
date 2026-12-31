@@ -1,5 +1,6 @@
 // Story 13.9 — source fences over the parsed code, DB-free. Each says what it would miss.
 //   I18 / I10  one function deletes a draft (`registration-draft/remove.ts`), across the domain, the API and the jobs
+//   13.9a      one file writes the photos' table (`registration-draft/photos.ts`)
 //   I1         no health word in a draft's schema, contract, domain, worker API or worker screen
 //   KD12       a draft's ciphertext is only opened by `openDraftValue`, sealed by `sealDraftValue`
 //   TR8        the draft's worker lock is never `lockFieldWorkerRow`
@@ -12,7 +13,7 @@ import { getTableColumns } from 'drizzle-orm';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { registrationDraftRefusals, registrationDrafts, registrationDraftSmsSends } from '../../src/schema/index.js';
+import { registrationDraftPhotos, registrationDraftRefusals, registrationDrafts, registrationDraftSmsSends } from '../../src/schema/index.js';
 import { codeOnly } from '../_code-only.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -43,6 +44,33 @@ describe('Story 13.9 — fences', () => {
     expect(deletesDrafts('db.delete(registrationDraftRefusals)')).toBe(false);
   });
 
+  /** Any write of the photos' table: raw SQL in any case, or drizzle's three. ⛔ Seen: a table name built from parts, the table under another name. */
+  function writesPhotos(code: string): boolean {
+    return (
+      /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?|MERGE\s+INTO)\s+(?:ONLY\s+)?(?:"?\w+"?\.)?"?registration_draft_photos\b/i.test(code) ||
+      /\.(?:insert|update|delete)\(\s*(?:[\w$]+\.)*registrationDraftPhotos\s*\)/.test(code)
+    );
+  }
+
+  it('only `registration-draft/photos.ts` writes a draft’s photo (Story 13.9a)', () => {
+    expect(EVERYWHERE.flatMap(sources).filter((f) => writesPhotos(codeOnly(readFileSync(f, 'utf8')))).map(rel)).toEqual(['packages/domain/src/registration-draft/photos.ts']);
+  });
+
+  it('CONTROL — the scan catches a planted write in each spelling and lets a read through', () => {
+    for (const plant of [
+      'await c.query(`update registration_draft_photos SET doomed_at = now()`)',
+      "await c.query('DELETE FROM public.\"registration_draft_photos\" WHERE x')",
+      'INSERT INTO registration_draft_photos (photo_id) VALUES ($1)',
+      'await db.update(schema.registrationDraftPhotos).set({})',
+      'db.delete(registrationDraftPhotos)',
+    ]) {
+      expect(writesPhotos(plant), plant).toBe(true);
+    }
+    for (const read of ['SELECT p.kind FROM registration_draft_photos p FOR UPDATE', 'db.select().from(registrationDraftPhotos)', 'UPDATE registration_drafts SET updated_at = now()']) {
+      expect(writesPhotos(read), read).toBe(false);
+    }
+  });
+
   const HEALTH = /\b(?:health|medical|disease|illness|diagnos\w*|disclosure|bimari|swasthya)\b|बीमारी|स्वास्थ्य/i;
   // Identifiers run words together: `medicalForm`, `has_health`.
   const words = (code: string): string => code.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ');
@@ -53,6 +81,7 @@ describe('Story 13.9 — fences', () => {
       'packages/domain/src/schema/registration_drafts.ts',
       'packages/contracts/src/registration-drafts',
       'apps/api/src/modules/field-worker-self/registrations.ts',
+      'apps/api/src/modules/field-worker-self/registration-photos.ts',
       'apps/mobile/app/(field-worker)/field-worker/registrations',
       'apps/mobile/components/field-worker',
       'apps/mobile/lib/worker-registration.ts',
@@ -62,7 +91,7 @@ describe('Story 13.9 — fences', () => {
     const files = roots.flatMap(sources);
     expect(files.filter((f) => HEALTH.test(words(codeOnly(readFileSync(f, 'utf8'))))).map(rel)).toEqual([]);
     expect(HEALTH.test(words('const medicalForm = 1'))).toBe(true);
-    const columns = [registrationDrafts, registrationDraftRefusals, registrationDraftSmsSends].flatMap((t) => Object.keys(getTableColumns(t)));
+    const columns = [registrationDrafts, registrationDraftRefusals, registrationDraftSmsSends, registrationDraftPhotos].flatMap((t) => Object.keys(getTableColumns(t)));
     expect(columns.filter((c) => HEALTH.test(words(c)))).toEqual([]);
   });
 

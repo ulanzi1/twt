@@ -12,7 +12,7 @@ import * as drafts from '../../../src/registration-draft/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { expectSqlRejected } from '../field-worker/_fixtures.js';
 import { enterAppScope, PARIWAR_A as A, PARIWAR_B as B, seedRoleGrant } from '../_helpers.js';
-import { activeWorker, ageDraft, draftRow, signedInPerson, start, stop, textIs } from './_fixtures.js';
+import { activeWorker, ageDraft, agePhoto, crypto, draftRow, pendingPhoto, photo, photoState, signedInPerson, start, stop, textIs } from './_fixtures.js';
 
 async function becomeJobsLogin(client: pg.PoolClient): Promise<void> {
   const login = `jobs_like_${randomUUID().slice(0, 8)}`;
@@ -111,6 +111,56 @@ describe.skipIf(!hasDatabase)('registration drafts — the jobs login (per-test 
     expect(await drafts.purgeExpiredRefusals(c())).toBeGreaterThanOrEqual(1);
   });
 
+  it('the photos: an expired draft’s are doomed by the remover; the due ones are read, oldest first, and their rows go (Story 13.9a, AC10)', async () => {
+    const [a, b] = await twoPariwars(c());
+    await enterAppScope(c(), A);
+    const own = { pariwarId: A, fieldWorkerId: a!.worker, draftId: a!.draft.draftId };
+    const held = await photo(c(), own, 'pan_card');
+    const replaced = await photo(c(), own, 'selfie');
+    await photo(c(), own, 'selfie');
+    const late = await pendingPhoto(c(), own, 'aadhaar_masked'); // over an hour old
+    const fresh = await pendingPhoto(c(), own, 'aadhaar_masked'); // its upload may still be running
+    await enterAppScope(c(), B);
+    const other = await photo(c(), { pariwarId: B, fieldWorkerId: b!.worker, draftId: b!.draft.draftId }, 'pan_card');
+    await agePhoto(c(), late.photoId, 61);
+    await agePhoto(c(), replaced.photoId, 24 * 60 + 1);
+    for (const d of [a!, b!]) await ageDraft(c(), d.draft.draftId, 721);
+    await becomeJobsLogin(c());
+
+    const mine = new Set<string>([held, replaced, late, fresh, other].map((p) => p.photoId));
+    const due = async (tried: readonly (typeof late.photoId)[] = []) => (await drafts.draftPhotosToDelete(c(), { limit: 5000, tried })).filter((p) => mine.has(p.photoId));
+    expect((await due()).map((p) => [p.photoId, p.pariwarId, p.neverStored, p.stuck])).toEqual([
+      [replaced.photoId, A, false, true],
+      [late.photoId, A, true, false],
+    ]);
+    // ⭐ The purge runs the ONE remover on this login: without `UPDATE (doomed_at)` this is 42501, in production only (TR6).
+    for (const d of [a!, b!]) expect(await drafts.removeRegistrationDrafts(bindScopedDb(c()), d.pariwarId, [d.draft.draftId])).toEqual([d.draft.draftId]);
+    expect(await photoState(c(), fresh.photoId)).toBe('pending, doomed');
+    const now = await due();
+    expect(new Set(now.map((p) => p.photoId))).toEqual(new Set([replaced, late, held, other].map((p) => p.photoId))); // ⛔ the fresh one, doomed or not
+    expect((await due([replaced.photoId])).map((p) => p.photoId)).not.toContain(replaced.photoId);
+
+    expect(await drafts.openDraftValue(now.find((p) => p.photoId === other.photoId)!.storageObjectKeyCiphertext, { pariwarId: B, draftId: b!.draft.draftId }, crypto)).toContain(other.photoId);
+    // One never stored is doomed first (here it is already); one that was stored is not touched by that.
+    expect(await drafts.doomNeverStoredPhoto(c(), { pariwarId: A, photoId: late.photoId })).toBe(true);
+    expect(await drafts.doomNeverStoredPhoto(c(), { pariwarId: A, photoId: held.photoId })).toBe(false);
+    for (const p of now) expect(await drafts.deleteDoomedPhotoRow(c(), p)).toBe(true);
+    expect(await drafts.deleteDoomedPhotoRow(c(), now[0]!)).toBe(false);
+    expect(await due()).toEqual([]);
+  });
+
+  it('a photo that is not doomed is never deleted by the job’s delete; one never stored is, once doomed', async () => {
+    const [a] = await twoPariwars(c());
+    await enterAppScope(c(), A);
+    const own = { pariwarId: A, fieldWorkerId: a!.worker, draftId: a!.draft.draftId };
+    const held = await photo(c(), own, 'pan_card');
+    const pending = await pendingPhoto(c(), own, 'selfie');
+    await becomeJobsLogin(c());
+    for (const p of [held, pending]) expect(await drafts.deleteDoomedPhotoRow(c(), { pariwarId: A, photoId: p.photoId })).toBe(false);
+    expect(await drafts.doomNeverStoredPhoto(c(), { pariwarId: A, photoId: pending.photoId })).toBe(true);
+    expect(await drafts.deleteDoomedPhotoRow(c(), { pariwarId: A, photoId: pending.photoId })).toBe(true);
+  });
+
   it('holds nothing more: no insert, no other column, no number or state of a worker', async () => {
     const [one] = await twoPariwars(c());
     await becomeJobsLogin(c());
@@ -121,6 +171,8 @@ describe.skipIf(!hasDatabase)('registration drafts — the jobs login (per-test 
       ['UPDATE registration_draft_sms_sends SET draft_id = gen_random_uuid() WHERE draft_id = $1', id],
       ['DELETE FROM registration_draft_sms_sends WHERE draft_id = $1', id],
       ['UPDATE registration_draft_refusals SET delete_after = now() WHERE draft_id = $1', id],
+      ['UPDATE registration_draft_photos SET stored_at = now() WHERE draft_id = $1', id],
+      ["UPDATE registration_draft_photos SET storage_object_key_ciphertext = 'x' WHERE draft_id = $1", id],
       ['SELECT mobile_ciphertext FROM field_workers WHERE field_worker_id = $1', [one!.worker]],
       ['SELECT current_state FROM field_workers WHERE field_worker_id = $1', [one!.worker]],
       ['SELECT 1 FROM member_attribution_disowned WHERE pariwar_id = $1', [A]],

@@ -14,8 +14,11 @@ import {
   type PariwarId,
   registrationDraftId as toDraftId,
   type RegistrationDraftId,
+  registrationDraftPhotoId as toPhotoId,
+  type RegistrationDraftPhotoId,
 } from '../../../src/ids/index.js';
 import * as drafts from '../../../src/registration-draft/index.js';
+import type { IdentityDocumentKind } from '../../../src/schema/member_identity_documents.js';
 import { guardedUpdate, seedFieldWorker } from '../field-worker/_fixtures.js';
 
 export const crypto: drafts.RegistrationDraftCryptoDeps = {
@@ -171,4 +174,52 @@ export async function textIs(client: pg.PoolClient, draftId: string, outcome: st
 export async function draftRow(client: pg.PoolClient, draftId: string): Promise<Record<string, unknown> | null> {
   const { rows } = await client.query<Record<string, unknown>>('SELECT * FROM registration_drafts WHERE draft_id = $1', [draftId]);
   return rows[0] ?? null;
+}
+
+/** The object's key as the API makes it, sealed for its draft. */
+export async function pendingPhoto(
+  client: pg.PoolClient,
+  s: { pariwarId: PariwarId; draftId: RegistrationDraftId },
+  kind: IdentityDocumentKind = 'pan_card',
+): Promise<{ photoId: RegistrationDraftPhotoId; kind: IdentityDocumentKind }> {
+  const photoId = toPhotoId(randomUUID());
+  const storageObjectKeyCiphertext = await drafts.sealDraftValue(`pariwar/${s.pariwarId}/registration-drafts/${photoId}`, s, crypto);
+  await drafts.insertPendingDraftPhoto(client, { pariwarId: s.pariwarId, draftId: s.draftId, photoId, kind, storageObjectKeyCiphertext, byteSize: 1234 });
+  return { photoId, kind };
+}
+
+/** An upload exactly as the API makes it: check, the pending row, (the object), check, hold. */
+export async function photo(
+  client: pg.PoolClient,
+  s: { pariwarId: PariwarId; fieldWorkerId: FieldWorkerId; draftId: RegistrationDraftId },
+  kind: IdentityDocumentKind = 'pan_card',
+): Promise<{ photoId: RegistrationDraftPhotoId; draft: drafts.RegistrationDraftRef }> {
+  await drafts.checkDraftSave(client, s);
+  const pending = await pendingPhoto(client, s, kind);
+  await drafts.checkDraftSave(client, s);
+  return { photoId: pending.photoId, draft: await drafts.applyDraftPhoto(client, s, pending) };
+}
+
+export type PhotoState = 'pending' | 'held' | 'doomed' | 'pending, doomed' | 'gone';
+export async function photoState(client: Pick<pg.PoolClient, 'query'>, photoId: string): Promise<PhotoState> {
+  const { rows } = await client.query<{ stored: boolean; doomed: boolean }>(
+    'SELECT stored_at IS NOT NULL AS stored, doomed_at IS NOT NULL AS doomed FROM registration_draft_photos WHERE photo_id = $1',
+    [photoId],
+  );
+  const r = rows[0];
+  if (r === undefined) return 'gone';
+  return r.stored ? (r.doomed ? 'doomed' : 'held') : r.doomed ? 'pending, doomed' : 'pending';
+}
+
+/** Move a photo's dates back in time, past its guard. */
+export async function agePhoto(client: pg.PoolClient, photoId: string, minutes: number): Promise<void> {
+  await asOwner(client, async () => {
+    await client.query("SET LOCAL session_replication_role = 'replica'");
+    await client.query(
+      `UPDATE registration_draft_photos SET captured_at = captured_at - $2 * interval '1 minute', stored_at = stored_at - $2 * interval '1 minute',
+              doomed_at = doomed_at - $2 * interval '1 minute' WHERE photo_id = $1`,
+      [photoId, minutes],
+    );
+    await client.query("SET LOCAL session_replication_role = 'origin'");
+  });
 }

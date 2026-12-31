@@ -12,16 +12,18 @@ import { fieldWorkerId as asFieldWorkerId, type FieldWorkerId, type FieldWorkerN
 import { designationGivenSql, nomineesGivenSql, workplaceGivenSql } from '../member-attribution/read.js';
 import { getCurrentMemberState } from '../member/read.js';
 import { clampLimit } from '../pagination.js';
+import type { IdentityDocumentKind } from '../schema/member_identity_documents.js';
 import {
   draftRefusalRecipients,
   type DraftPersonScope,
   type DraftRefusalTold,
   isSigningUp,
   type RegistrationDraftSectionFlags,
-  SECTION_FLAG_COLUMNS,
+  sectionFlagColumns,
   sectionFlagsOf,
   type SectionFlagsRaw,
 } from './commands.js';
+import { heldDraftPhotoKindsSql } from './photos.js';
 import {
   type RegistrationDraftTextState,
   registrationDraftTextState,
@@ -92,7 +94,7 @@ export async function pageOwnDrafts(
       }
   >(
     `SELECT d.draft_id, d.person_name_ciphertext, d.started_at, d.started_at::text AS started_at_exact, d.expires_at,
-            d.accepted_at IS NOT NULL AS accepted, d.stopped_at IS NOT NULL AS stopped, ${SECTION_FLAG_COLUMNS},
+            d.accepted_at IS NOT NULL AS accepted, d.stopped_at IS NOT NULL AS stopped, ${sectionFlagColumns('d')},
             ${TEXT_FACTS_COLUMNS}, clock_timestamp() AS now
        FROM registration_drafts d
        LEFT JOIN registration_draft_sms_sends s ON s.draft_id = d.draft_id AND s.pariwar_id = d.pariwar_id
@@ -148,6 +150,8 @@ export type PersonsDraft =
       readonly workplaceCiphertext: string | null;
       readonly designationCiphertext: string | null;
       readonly nomineesCiphertext: string | null;
+      /** The photos the worker took that are still here; none once identity is sent. ⚠ The ones the person holds themselves are NOT taken out here. */
+      readonly photos: readonly IdentityDocumentKind[];
     });
 
 /** The person's one draft, by their OWN stored number. `none`: no draft, an expired one, or they are past signing up. ⛔ A lock. */
@@ -170,10 +174,12 @@ export async function readPersonsDraft(client: pg.PoolClient, s: DraftPersonScop
       workplace_ciphertext: string | null;
       designation_ciphertext: string | null;
       nominees_ciphertext: string | null;
+      photos: IdentityDocumentKind[];
     }
   >(
     `SELECT d.draft_id, d.field_worker_id, w.name_ciphertext AS worker_name_ciphertext, w.district, d.started_at, d.expires_at,
-            d.accepted_at IS NOT NULL AS accepted, d.stopped_at IS NOT NULL AS stopped, ${SECTION_FLAG_COLUMNS},
+            d.accepted_at IS NOT NULL AS accepted, d.stopped_at IS NOT NULL AS stopped, ${sectionFlagColumns('d')},
+            CASE WHEN d.accepted_at IS NOT NULL AND NOT $3::boolean THEN ${heldDraftPhotoKindsSql('d')} ELSE '{}' END AS photos,
             CASE WHEN d.accepted_at IS NULL OR NOT $3::boolean THEN d.person_name_ciphertext END AS person_name_ciphertext,
             CASE WHEN d.accepted_at IS NOT NULL AND NOT $3::boolean THEN d.details_ciphertext END AS details_ciphertext,
             CASE WHEN d.accepted_at IS NOT NULL AND NOT ${workplaceGivenSql('i', '$1')} THEN d.workplace_ciphertext END AS workplace_ciphertext,
@@ -207,6 +213,7 @@ export async function readPersonsDraft(client: pg.PoolClient, s: DraftPersonScop
     workplaceCiphertext: r.workplace_ciphertext,
     designationCiphertext: r.designation_ciphertext,
     nomineesCiphertext: r.nominees_ciphertext,
+    photos: r.photos,
   };
 }
 

@@ -6,6 +6,8 @@
 //   (d) Stop between the sweep's claim and its re-read: the text is skipped, or, re-opened before the re-read, sent once. A re-open and the
 //       re-read at the same moment wait for each other, whichever holds the draft first: never a live draft whose text was skipped.
 //   (e) two starts by one worker on two numbers, one below the daily cap: only one gets in (the worker row is what they share).
+//   (g)–(j) Story 13.9a, the photos: the person using them against "This wasn't me", the hourly purge and Submit; the worker's upload against
+//       Continue and against Stop. Whoever removes a draft deletes its row first and dooms its photos second: the other order is a deadlock.
 //   (f) two sweeps claim at once: the second takes another row, without waiting for the first (at most one text, AC5).
 // Own pool, a fresh Pariwar, cleanup by that Pariwar.
 
@@ -14,13 +16,14 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import { bindScopedDb } from '../../../src/db.js';
+import { type MemberId, pariwarId as toPariwarId, type RegistrationDraftPhotoId } from '../../../src/ids/index.js';
 import * as drafts from '../../../src/registration-draft/index.js';
 import { DATABASE_URL, hasDatabase } from '../../../src/test-utils/integration-setup.js';
 import { backendPid, waitUntilWaitingForLock } from '../_lock-wait.js';
 import { caught } from '../field-worker/_fixtures.js';
 import { enterAppScope } from '../_helpers.js';
-import { activeWorker, newNumber, save, signedInPerson, start, stop } from './_fixtures.js';
+import { activeWorker, newNumber, pendingPhoto, photo, photoState, save, signedInPerson, start, stop, textIs } from './_fixtures.js';
 
 const P = toPariwarId(randomUUID());
 
@@ -35,7 +38,7 @@ describe.skipIf(!hasDatabase)('registration drafts — two connections (own-comm
     try {
       await admin.query('BEGIN');
       await admin.query("SET LOCAL session_replication_role = 'replica'");
-      for (const t of ['field_worker_notices', 'registration_draft_refusals', 'registration_draft_sms_sends', 'registration_drafts', 'member_identities', 'events_log', 'members', 'role_grants', 'field_workers']) {
+      for (const t of ['registration_draft_photos', 'field_worker_notices', 'registration_draft_refusals', 'registration_draft_sms_sends', 'registration_drafts', 'member_identities', 'events_log', 'members', 'role_grants', 'field_workers']) {
         await admin.query(`DELETE FROM ${t} WHERE pariwar_id = $1`, [P]);
       }
       await admin.query('COMMIT');
@@ -235,6 +238,110 @@ describe.skipIf(!hasDatabase)('registration drafts — two connections (own-comm
     const results = await Promise.all([1, 2].map(() => committed((c) => start(c, P, worker)).then((r) => r.plan, (e: unknown) => (e as Error).name)));
     expect(results.sort()).toEqual(['RegistrationDraftLimitReachedError', 'create']);
   });
+
+  /** A draft with one held photo; `accepted`: the person has pressed Continue. */
+  const withPhoto = (accepted: boolean) =>
+    committed(async (c) => {
+      const worker = await activeWorker(c, P);
+      const { draft, number } = await start(c, P, worker);
+      const own = { pariwarId: P, fieldWorkerId: worker, draftId: draft.draftId };
+      const { photoId } = await photo(c, own, 'pan_card');
+      const memberId = await signedInPerson(c, P, number);
+      if (accepted) await drafts.acceptRegistrationDraft(c, { pariwarId: P, memberId });
+      return { own, photoId, memberId };
+    });
+  /** The person uses a photo, as the API does: the joining lock, the draft, the photo, then its row goes. Returns whether it was still there. */
+  async function use(c: pg.PoolClient, memberId: MemberId, photoId: RegistrationDraftPhotoId): Promise<boolean> {
+    await drafts.lockMemberJoining(c, memberId);
+    const held = await drafts.lockOfferedDraftPhotos(c, { pariwarId: P, memberId }, [photoId]);
+    if (!held.has(photoId)) return false;
+    await drafts.deleteUsedDraftPhoto(c, { pariwarId: P, photoId });
+    return true;
+  }
+  const removers = {
+    'This wasn’t me': (c: pg.PoolClient, m: MemberId) => drafts.refuseRegistrationDraft(c, { pariwarId: P, memberId: m }, () => Promise.resolve(null)),
+    'the purge': (c: pg.PoolClient, _m: MemberId, d: { draftId: Parameters<typeof drafts.removeRegistrationDrafts>[2][number] }) =>
+      drafts.removeRegistrationDrafts(bindScopedDb(c), P, [d.draftId]),
+    Submit: async (c: pg.PoolClient, m: MemberId) => {
+      await drafts.lockMemberJoining(c, m);
+      return drafts.removeDraftsOfMember(bindScopedDb(c), { pariwarId: P, memberId: m });
+    },
+    'identity sent another way': async (c: pg.PoolClient, m: MemberId) => {
+      await drafts.lockMemberJoining(c, m);
+      return drafts.doomDraftPhotosOfMember(c, { pariwarId: P, memberId: m });
+    },
+  } as const;
+
+  it.each(Object.keys(removers) as (keyof typeof removers)[])('(g) the person holds the draft and uses its photo while %s waits: no deadlock, the photo is theirs', async (who) => {
+    const { own, photoId, memberId } = await withPhoto(true);
+    const person = await open();
+    await drafts.lockMemberJoining(person, memberId);
+    await person.query('SELECT 1 FROM registration_drafts WHERE draft_id = $1 FOR UPDATE', [own.draftId]);
+    const other = await open();
+    const removing = caughtOrDone(() => removers[who](other, memberId, own));
+    await waitUntilWaitingForLock(pool, await pidOf(other), who === 'the purge' ? 'transactionid' : 'advisory');
+    expect(await use(person, memberId, photoId)).toBe(true);
+    await done(person);
+    expect(await removing).toBe('done');
+    await done(other);
+    expect(await photoState(pool, photoId)).toBe('gone');
+  });
+
+  it.each(Object.keys(removers) as (keyof typeof removers)[])('(h) %s comes first: the person finds nothing to use, and the photo is doomed', async (who) => {
+    const { own, photoId, memberId } = await withPhoto(true);
+    const other = await open();
+    await removers[who](other, memberId, own);
+    const person = await open();
+    const using = use(person, memberId, photoId);
+    try {
+      await waitUntilWaitingForLock(pool, await pidOf(person), who === 'the purge' ? 'transactionid' : 'advisory');
+    } finally {
+      await done(other);
+    }
+    expect(await using).toBe(false);
+    await done(person);
+    expect(await photoState(pool, photoId)).toBe('doomed');
+  });
+
+  it('(i) Continue lands while a photo is being saved: the save is refused and the photo never held', async () => {
+    const { own, photoId, memberId } = await withPhoto(false);
+    const pending = await committed((c) => pendingPhoto(c, own, 'selfie'));
+    const person = await open();
+    await drafts.acceptRegistrationDraft(person, { pariwarId: P, memberId });
+    const saver = await open();
+    const saving = caught(async () => {
+      await drafts.checkDraftSave(saver, own);
+      await drafts.applyDraftPhoto(saver, own, pending);
+    });
+    await waitUntilWaitingForLock(pool, await pidOf(saver), 'transactionid');
+    await done(person);
+    expect(await saving).toBeInstanceOf(drafts.RegistrationDraftAlreadyAcceptedError);
+    await done(saver, 'ROLLBACK');
+    expect([await photoState(pool, photoId), await photoState(pool, pending.photoId)]).toEqual(['held', 'pending']);
+  });
+
+  it('(j) a photo is saved while a Stop waits: it was held, and the Stop dooms it', async () => {
+    const { own, photoId } = await withPhoto(false);
+    await committed((c) => textIs(c, own.draftId, 'accepted'));
+    const saver = await open();
+    const saved = await photo(saver, own, 'selfie');
+    const stopper = await open();
+    const stopping = stop(stopper, own);
+    await waitUntilWaitingForLock(pool, await pidOf(stopper), 'transactionid');
+    await done(saver);
+    expect(await stopping).toBe('keep_bare');
+    await done(stopper);
+    expect([await photoState(pool, photoId), await photoState(pool, saved.photoId)]).toEqual(['doomed', 'doomed']);
+  });
+
+  async function caughtOrDone(fn: () => Promise<unknown>): Promise<unknown> {
+    try {
+      await fn();
+      return 'done';
+    } catch (e) {
+      return e;
+    }
+  }
 
   /** The backend of a client that may be busy: read before use would race, so it is remembered at open. */
   const pids = new WeakMap<pg.PoolClient, number>();

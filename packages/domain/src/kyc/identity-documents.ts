@@ -40,6 +40,16 @@ import {
 export const IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION = 'identity-document-storage-2026-11-29';
 
 /**
+ * Story 13.9a — the version a person ticks before they see the photos a FIELD WORKER took: the same text without the line about who sees them, which would be
+ * untrue there. Sending a photo accepts EITHER version (`hasOpenIdentityDocumentStorageConsentOfEitherVersion`); seeing or using a worker's photo needs THIS
+ * one, whatever the person agreed to before. Mirrored by the contracts constant of the same name.
+ */
+export const IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER = 'identity-document-storage-field-worker-2026-12-30';
+export type IdentityDocumentStorageConsentVersion =
+  | typeof IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION
+  | typeof IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER;
+
+/**
  * Is there an OPEN `identity_document_storage` consent of `version` for this person (granted, not revoked, as of now)?
  * ⚠ "As of now" is `clock_timestamp()`, ⛔ `now()` (code review R31): `now()` is the transaction START, so a request that began
  * BEFORE the winner's transaction but queued on the intake lock behind it saw the winner's `granted_at` in its future, missed the
@@ -49,7 +59,7 @@ export async function hasOpenIdentityDocumentStorageConsent(
   db: Db,
   pariwarId: PariwarId,
   memberId: MemberId,
-  version: string = IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION,
+  version: IdentityDocumentStorageConsentVersion,
 ): Promise<boolean> {
   const rows = await db
     .select({ one: sql`1` })
@@ -68,8 +78,16 @@ export async function hasOpenIdentityDocumentStorageConsent(
   return rows.length > 0;
 }
 
+/** May the person send photos (upload, take one again)? A consent of either version says so (Story 13.9a, AC5). */
+export async function hasOpenIdentityDocumentStorageConsentOfEitherVersion(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<boolean> {
+  return (
+    (await hasOpenIdentityDocumentStorageConsent(db, pariwarId, memberId, IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION)) ||
+    (await hasOpenIdentityDocumentStorageConsent(db, pariwarId, memberId, IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION_FIELD_WORKER))
+  );
+}
+
 /**
- * Record the person's tick THROUGH `recordConsent` (the registry's one writer — AC 2) — idempotent: an open consent of the CURRENT
+ * Record the person's tick THROUGH `recordConsent` (the registry's one writer — AC 2) — idempotent: an open consent of the SAME
  * version is reused, ⛔ a second row. `auditId` is the grant-transition line the caller wrote FIRST (the house audit-or-throw
  * chain, ADR-0030): `consent/write.ts` calls a NULL `audit_id` "a compliance gap the FK alone cannot force", so it is REQUIRED
  * here, never optional. The caller holds the intake lock, which is what makes the check-then-write safe against a second tick.
@@ -81,15 +99,16 @@ export async function recordIdentityDocumentStorageConsent(
     readonly memberId: MemberId;
     readonly locale: 'hi' | 'en';
     readonly auditId: string;
+    readonly version: IdentityDocumentStorageConsentVersion;
   },
 ): Promise<{ readonly reused: boolean }> {
-  if (await hasOpenIdentityDocumentStorageConsent(db, input.pariwarId, input.memberId)) return { reused: true };
+  if (await hasOpenIdentityDocumentStorageConsent(db, input.pariwarId, input.memberId, input.version)) return { reused: true };
   await recordConsent(db, {
     pariwarId: input.pariwarId,
     subjectId: input.memberId,
     consentType: 'identity_document_storage',
     grantedViaActor: 'member_self',
-    consentPayload: { copyVersion: IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION, locale: input.locale },
+    consentPayload: { copyVersion: input.version, locale: input.locale },
     auditId: input.auditId,
   });
   return { reused: false };

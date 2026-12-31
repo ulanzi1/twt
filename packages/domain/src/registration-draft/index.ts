@@ -4,6 +4,7 @@ export * from './commands.js';
 export * from './crypto.js';
 export * from './erase.js';
 export * from './errors.js';
+export * from './photos.js';
 export * from './read.js';
 export * from './remove.js';
 export * from './sms.js';

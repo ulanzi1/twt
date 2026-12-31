@@ -1905,6 +1905,13 @@
       "when": 1798287480000,
       "tag": "0275_statement-list-days-printed",
       "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1798287540000,
+      "tag": "0276_registration-draft-photos",
+      "breakpoints": true
     }
   ]
 }

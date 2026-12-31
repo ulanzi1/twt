@@ -1,4 +1,4 @@
-// Migration 0265 — Story 13.9's four tables: isolation by Pariwar, FORCE, exact grants, exact CHECK vocabularies. Live DB; per-test ROLLBACK.
+// Migrations 0265 and 0276 — Story 13.9's four tables and Story 13.9a's photos: isolation by Pariwar, FORCE, exact grants, exact CHECK vocabularies. Live DB; per-test ROLLBACK.
 // What the jobs login can and cannot do is run, statement by statement, in `registration-draft/jobs.spec.ts`.
 
 import { randomUUID } from 'node:crypto';
@@ -13,10 +13,10 @@ import {
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { expectSqlRejected } from '../field-worker/_fixtures.js';
 import { enterAppRoleNoScope, enterAppScope, PARIWAR_A, PARIWAR_B, seedRoleGrant } from '../_helpers.js';
-import { activeWorker, newNumber, recordCode, signedInPerson, start } from '../registration-draft/_fixtures.js';
+import { activeWorker, newNumber, photo, recordCode, signedInPerson, start } from '../registration-draft/_fixtures.js';
 import * as drafts from '../../../src/registration-draft/index.js';
 
-const TABLES = ['member_attribution_disowned', 'registration_draft_refusals', 'registration_draft_sms_sends', 'registration_drafts'] as const;
+const TABLES = ['member_attribution_disowned', 'registration_draft_photos', 'registration_draft_refusals', 'registration_draft_sms_sends', 'registration_drafts'] as const;
 
 describe.skipIf(!hasDatabase)('0265 — registration drafts', { timeout: 20_000 }, () => {
   setupLiveDb();
@@ -34,7 +34,8 @@ describe.skipIf(!hasDatabase)('0265 — registration drafts', { timeout: 20_000 
     await drafts.acceptRegistrationDraft(c(), { pariwarId, memberId });
     await recordCode(c(), pariwarId, memberId, '424242');
     expect(await drafts.refuseRegistrationDraft(c(), { pariwarId, memberId }, () => Promise.resolve('424242'))).toMatchObject({ disowned: true });
-    await start(c(), pariwarId, worker);
+    const { draft } = await start(c(), pariwarId, worker);
+    await photo(c(), { pariwarId, fieldWorkerId: worker, draftId: draft.draftId });
   }
 
   it('each Pariwar sees its own rows only; with no scope, none; FORCE holds the owner too', async () => {
@@ -50,6 +51,9 @@ describe.skipIf(!hasDatabase)('0265 — registration drafts', { timeout: 20_000 
     await enterAppScope(c(), PARIWAR_A);
     expect((await c().query('DELETE FROM registration_drafts WHERE pariwar_id = $1', [PARIWAR_B])).rowCount).toBe(0);
     expect((await c().query('DELETE FROM registration_draft_refusals WHERE pariwar_id = $1', [PARIWAR_B])).rowCount).toBe(0);
+    expect((await c().query('DELETE FROM registration_draft_photos WHERE pariwar_id = $1', [PARIWAR_B])).rowCount).toBe(0);
+    expect((await c().query('UPDATE registration_draft_photos SET doomed_at = now() WHERE pariwar_id = $1', [PARIWAR_B])).rowCount).toBe(0);
+    await expectSqlRejected(c(), `INSERT INTO registration_draft_photos (photo_id, pariwar_id, draft_id, kind, storage_object_key_ciphertext, byte_size) VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'selfie', 'x', 1)`, [PARIWAR_B], '42501');
     await expectSqlRejected(c(), `INSERT INTO registration_draft_sms_sends (pariwar_id, draft_id, field_worker_id, started_audit_id) SELECT $1, gen_random_uuid(), field_worker_id, started_audit_id FROM registration_draft_sms_sends LIMIT 1`, [PARIWAR_B], '42501');
     await enterAppRoleNoScope(c());
     await c().query("SELECT set_config('app.pariwar_id', '', true)");
@@ -68,6 +72,8 @@ describe.skipIf(!hasDatabase)('0265 — registration drafts', { timeout: 20_000 
     expect(table.rows.map((x) => [x.t, x.r, x.may])).toEqual([
       ['member_attribution_disowned', 'twt_app', 'SELECT'],
       ['member_attribution_disowned', 'twt_service', null],
+      ['registration_draft_photos', 'twt_app', 'DELETE SELECT'],
+      ['registration_draft_photos', 'twt_service', 'DELETE SELECT'],
       ['registration_draft_refusals', 'twt_app', 'DELETE INSERT SELECT'],
       ['registration_draft_refusals', 'twt_service', 'DELETE SELECT'],
       ['registration_draft_sms_sends', 'twt_app', 'SELECT'],
@@ -84,6 +90,9 @@ describe.skipIf(!hasDatabase)('0265 — registration drafts', { timeout: 20_000 
     );
     expect(columns.rows.map((x) => [x.t, x.r, x.p, x.cs])).toEqual([
       ['member_attribution_disowned', 'twt_app', 'INSERT', 'attribution_id pariwar_id'],
+      ['registration_draft_photos', 'twt_app', 'INSERT', 'byte_size draft_id kind pariwar_id photo_id storage_object_key_ciphertext'],
+      ['registration_draft_photos', 'twt_app', 'UPDATE', 'doomed_at stored_at'],
+      ['registration_draft_photos', 'twt_service', 'UPDATE', 'doomed_at'],
       ['registration_draft_sms_sends', 'twt_app', 'INSERT', 'draft_id field_worker_id pariwar_id started_audit_id'],
       ['registration_draft_sms_sends', 'twt_service', 'UPDATE', 'attempt_count claim_token detail locale outcome provider_message_id updated_at'],
       ['registration_drafts', 'twt_app', 'UPDATE', 'accepted_at accepted_member_id designation_ciphertext details_ciphertext nominees_ciphertext person_name_ciphertext stopped_at updated_at workplace_ciphertext'],
@@ -157,6 +166,10 @@ describe.skipIf(!hasDatabase)('0265 — registration drafts', { timeout: 20_000 
       [[...TABLES]],
     );
     expect(indexes.rows.map((i) => [i.n, i.d])).toEqual([
+      ['registration_draft_photos_doomed_idx', expect.stringMatching(/^\(doomed_at, photo_id\) WHERE \(\(stored_at IS NOT NULL\) AND \(doomed_at IS NOT NULL\)\)$/)],
+      ['registration_draft_photos_draft_idx', '(pariwar_id, draft_id)'],
+      ['registration_draft_photos_never_stored_idx', expect.stringMatching(/^\(captured_at, photo_id\) WHERE \(stored_at IS NULL\)$/)],
+      ['registration_draft_photos_one_held_uq', expect.stringMatching(/^UNIQUE \(draft_id, kind\) WHERE \(\(stored_at IS NOT NULL\) AND \(doomed_at IS NULL\)\)$/)],
       ['registration_draft_refusals_delete_after_idx', '(delete_after)'],
       ['registration_draft_refusals_mobile_idx', '(pariwar_id, mobile_blind_index)'],
       ['registration_draft_sms_sends_draft_uq', 'UNIQUE (draft_id)'],

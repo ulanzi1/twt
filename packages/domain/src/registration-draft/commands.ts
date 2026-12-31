@@ -2,7 +2,7 @@
 // commits nothing. The API seals the contents, computes the hashes and takes the number lock before it calls in (TR13).
 //
 // LOCK ORDER, one for all (TR8): the number lock (a start only, the API's) → the member's `member_joining` lock (the person's acts and Submit)
-// → the WORKER row (the worker's acts only) → the draft row. The text's outbox is only READ while the draft is held, never locked: the sweep
+// → the WORKER row (the worker's acts only) → the draft row → its photos (`photos.ts`). The text's outbox is only READ while the draft is held, never locked: the sweep
 // takes its outbox row first, then the draft.
 // ⚠ The worker row is locked `FOR NO KEY UPDATE`, ⛔ through `lockFieldWorkerRow` (`FOR UPDATE`): a refusal holds the draft and then inserts rows
 // whose foreign keys take `KEY SHARE` on the worker row. That waits behind `FOR UPDATE` and would deadlock with a save waiting for the draft.
@@ -15,10 +15,11 @@ import type pg from 'pg';
 import { assertPariwarScopeSet, bindScopedDb } from '../db.js';
 import { districtAdminsOf, pariwarAdminsOf, writeFieldWorkerNotices } from '../field-worker/notices.js';
 import { mayStartRegistrations } from '../field-worker/state.js';
-import type { FieldWorkerId, MemberId, PariwarId, RegistrationDraftId } from '../ids/index.js';
+import type { FieldWorkerId, MemberId, PariwarId, RegistrationDraftId, RegistrationDraftPhotoId } from '../ids/index.js';
 import { NOT_JOINED_STATES } from '../member/joining-next-step.js';
 import { getCurrentMemberState } from '../member/read.js';
 import type { FieldWorkerState } from '../schema/field_workers.js';
+import type { IdentityDocumentKind } from '../schema/member_identity_documents.js';
 import { REGISTRATION_DRAFT_LIFETIME_HOURS } from '../schema/registration_drafts.js';
 import {
   RegistrationDraftAlreadyAcceptedError,
@@ -29,6 +30,7 @@ import {
   RegistrationDraftNumberUnavailableError,
   RegistrationDraftWorkerNotActiveError,
 } from './errors.js';
+import { doomPhotosOfDrafts, draftPhotoFlagColumns, type DraftPhotoFlagsRaw, holdDraftPhoto } from './photos.js';
 import { removeRegistrationDrafts } from './remove.js';
 import { enqueueRegistrationDraftSms } from './sms.js';
 import { readDraftTextFacts, textCertainlyNotSent } from './text-state.js';
@@ -38,10 +40,11 @@ export const REGISTRATION_DRAFTS_PER_DAY = 15;
 /** QE7 A — undecided drafts a worker may have open at once; a stopped one is not counted. */
 export const REGISTRATION_DRAFTS_OPEN_AT_ONCE = 40;
 
-/** What the worker fills in (Part 1). ⛔ A health section (I1). */
+/** What the worker fills in: the sections kept in the draft's own row. The photos are not sections (Story 13.9a). ⛔ A health section (I1). */
 export const REGISTRATION_DRAFT_SECTIONS = ['details', 'workplace', 'designation', 'nominees'] as const;
 export type RegistrationDraftSection = (typeof REGISTRATION_DRAFT_SECTIONS)[number];
-export type RegistrationDraftSectionFlags = Readonly<Record<RegistrationDraftSection, boolean>>;
+/** Which sections are filled and, while the draft is undecided, which photos are there. */
+export type RegistrationDraftSectionFlags = Readonly<Record<RegistrationDraftSection | IdentityDocumentKind, boolean>>;
 
 /** All a worker's WRITE may answer: no name, no content (I5, I15). */
 export interface RegistrationDraftRef {
@@ -51,11 +54,13 @@ export interface RegistrationDraftRef {
   readonly sections: RegistrationDraftSectionFlags;
 }
 
-/** The section flags of a row, in SQL: whether a section is filled, ⛔ what it holds. */
-export const SECTION_FLAG_COLUMNS = REGISTRATION_DRAFT_SECTIONS.map((s) => `${s}_ciphertext IS NOT NULL AS has_${s}`).join(', ');
-const REF_COLUMNS = `draft_id, started_at, expires_at, ${SECTION_FLAG_COLUMNS}`;
+/** The flags of a draft row known as `draft` in the statement, in SQL: whether a section is filled or a photo is there, ⛔ what it holds. */
+export const sectionFlagColumns = (draft: string): string =>
+  [...REGISTRATION_DRAFT_SECTIONS.map((s) => `${draft}.${s}_ciphertext IS NOT NULL AS has_${s}`), draftPhotoFlagColumns(draft)].join(', ');
+/** For the statements below, which all name the table without an alias. */
+const REF_COLUMNS = `registration_drafts.draft_id, registration_drafts.started_at, registration_drafts.expires_at, ${sectionFlagColumns('registration_drafts')}`;
 
-export type SectionFlagsRaw = Readonly<Record<`has_${RegistrationDraftSection}`, boolean>>;
+export type SectionFlagsRaw = Readonly<Record<`has_${RegistrationDraftSection}`, boolean>> & DraftPhotoFlagsRaw;
 interface RefRaw extends SectionFlagsRaw {
   draft_id: RegistrationDraftId;
   started_at: Date;
@@ -63,7 +68,15 @@ interface RefRaw extends SectionFlagsRaw {
 }
 
 export function sectionFlagsOf(r: SectionFlagsRaw): RegistrationDraftSectionFlags {
-  return { details: r.has_details, workplace: r.has_workplace, designation: r.has_designation, nominees: r.has_nominees };
+  return {
+    details: r.has_details,
+    workplace: r.has_workplace,
+    designation: r.has_designation,
+    nominees: r.has_nominees,
+    pan_card: r.has_pan_card,
+    aadhaar_masked: r.has_aadhaar_masked,
+    selfie: r.has_selfie,
+  };
 }
 
 function refOf(r: RefRaw): RegistrationDraftRef {
@@ -293,6 +306,27 @@ export async function applyDraftSave(client: pg.PoolClient, i: OwnDraftInput, va
   );
 }
 
+/**
+ * AC3 (Story 13.9a) — the photo's object is stored: hold it. `checkDraftSave` comes first, on this same transaction.
+ * @throws RegistrationDraftChangedMeanwhileError — the draft was stopped and re-opened during the upload.
+ */
+export async function applyDraftPhoto(
+  client: pg.PoolClient,
+  i: OwnDraftInput,
+  photo: { readonly photoId: RegistrationDraftPhotoId; readonly kind: IdentityDocumentKind },
+): Promise<RegistrationDraftRef> {
+  await holdDraftPhoto(client, { pariwarId: i.pariwarId, draftId: i.draftId, ...photo });
+  return refOf(
+    onlyRow<RefRaw>(
+      await client.query(
+        `UPDATE registration_drafts SET updated_at = clock_timestamp() WHERE pariwar_id = $1 AND draft_id = $2 RETURNING ${REF_COLUMNS}`,
+        [i.pariwarId, i.draftId],
+      ),
+      'the draft of the saved photo',
+    ),
+  );
+}
+
 export interface DraftStopPlan {
   readonly draft: RegistrationDraftRef;
   /** `none`: already stopped. `delete`: the text certainly never went. `keep_bare`: it went, or may have (QE6 A). */
@@ -320,6 +354,8 @@ export async function applyDraftStop(client: pg.PoolClient, i: OwnDraftInput, ac
       WHERE pariwar_id = $1 AND draft_id = $2`,
     [i.pariwarId, i.draftId],
   );
+  // The bare row stays, so the remover is not here to do it (Story 13.9a, AC9).
+  await doomPhotosOfDrafts(bindScopedDb(client), i.pariwarId, [i.draftId]);
 }
 
 // ── The person ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -331,6 +367,11 @@ export interface DraftPersonScope {
 
 export function isSigningUp(state: string): boolean {
   return (NOT_JOINED_STATES as readonly string[]).includes(state);
+}
+
+/** One joining act of a person at a time: Continue, "This wasn't me", Submit, using a photo, identity sent. ⛔ Take the intake lock after it. */
+export async function lockMemberJoining(client: pg.PoolClient, memberId: MemberId): Promise<void> {
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext('member_joining:' || $1::text))`, [memberId]);
 }
 
 interface PersonDraftRaw {
@@ -346,7 +387,7 @@ interface PersonDraftRaw {
  */
 async function lockPersonsDraft(client: pg.PoolClient, s: DraftPersonScope): Promise<PersonDraftRaw | null> {
   await assertScope(client, s.pariwarId);
-  await client.query(`SELECT pg_advisory_xact_lock(hashtext('member_joining:' || $1::text))`, [s.memberId]);
+  await lockMemberJoining(client, s.memberId);
   if (!isSigningUp(await getCurrentMemberState(bindScopedDb(client), s.memberId))) return null;
   const r = await client.query<PersonDraftRaw>(
     `SELECT d.draft_id, d.field_worker_id, d.accepted_at IS NOT NULL AS accepted, d.stopped_at IS NOT NULL AS stopped

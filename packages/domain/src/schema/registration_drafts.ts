@@ -1,4 +1,4 @@
-// `registration_drafts` and `registration_draft_refusals` — Story 13.9 (Task 1; decisions `2026-11-27-516`, `2026-12-26-661` QE4 A,
+// `registration_drafts`, `registration_draft_refusals` and `registration_draft_photos` — Story 13.9 (Task 1; decisions `2026-11-27-516`, `2026-12-26-661` QE4 A,
 // `2026-12-29-709`, `2026-12-29-710`). Migration 0265 (hand-authored: GRANTs, per-command policies, FORCE RLS, the guard trigger).
 //
 // ⚠ PERSONAL DATA OF SOMEONE WHO IS NOT A MEMBER. A draft holds what a field worker typed for a person: never a health answer (I1), never a
@@ -7,14 +7,17 @@
 // gone in every read and lock, before the hourly job has run (I17).
 //
 // A refusal's record (I19) keeps the typed name and the number until the draft's own `expires_at`, for the officer who was told.
+//
+// The photos (Story 13.9a, migration 0276) are one row and one object each; `registration-draft/photos.ts` is their only writer.
 
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { piiColumn } from '../encryption/column.js';
 import { REGISTRATION_DRAFT_FIELD_CLASS } from '../encryption/field-classes.js';
-import type { FieldWorkerId, MemberId, PariwarId, RegistrationDraftId } from '../ids/index.js';
+import type { FieldWorkerId, MemberId, PariwarId, RegistrationDraftId, RegistrationDraftPhotoId } from '../ids/index.js';
 import { fieldWorkers } from './field_workers.js';
+import type { IdentityDocumentKind } from './member_identity_documents.js';
 import { members } from './members.js';
 
 /** `-516` Q2 A — how long a draft lives, from its start. ⚠ LOCKSTEP with 0265's `registration_drafts_expires_check`. */
@@ -94,3 +97,41 @@ export const registrationDraftRefusals = pgTable(
 );
 
 export type RegistrationDraftRefusalRow = typeof registrationDraftRefusals.$inferSelect;
+
+/**
+ * One photo the worker took of the person's PAN card, masked Aadhaar or face (Story 13.9a). PENDING until `storedAt`, HELD until `doomedAt`; then
+ * the object goes, and the row after it. ⛔ FK to the draft: doomed photos outlive it. ⚠ Its object may become the person's own identity photo:
+ * the row is deleted in that same transaction (P4), so ⛔ never delete an object by its path.
+ */
+export const registrationDraftPhotos = pgTable(
+  'registration_draft_photos',
+  {
+    /** Minted by the API BEFORE the write: the object's name is made of it (P8). */
+    photoId: uuid('photo_id').primaryKey().$type<RegistrationDraftPhotoId>(),
+    pariwarId: uuid('pariwar_id').notNull().$type<PariwarId>(),
+    draftId: uuid('draft_id').notNull().$type<RegistrationDraftId>(),
+    /** ⚠ LOCKSTEP with 0276's `registration_draft_photos_kind_check`. */
+    kind: text('kind').notNull().$type<IdentityDocumentKind>(),
+    storageObjectKeyCiphertext: piiColumn(1, REGISTRATION_DRAFT_FIELD_CLASS)('storage_object_key_ciphertext').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    capturedAt: timestamp('captured_at', { withTimezone: true, mode: 'date' }).notNull().default(sql`clock_timestamp()`),
+    storedAt: timestamp('stored_at', { withTimezone: true, mode: 'date' }),
+    doomedAt: timestamp('doomed_at', { withTimezone: true, mode: 'date' }),
+  },
+  (t) => [
+    uniqueIndex('registration_draft_photos_one_held_uq')
+      .on(t.draftId, t.kind)
+      .where(sql`stored_at IS NOT NULL AND doomed_at IS NULL`),
+    index('registration_draft_photos_draft_idx').on(t.pariwarId, t.draftId),
+    index('registration_draft_photos_doomed_idx')
+      .on(t.doomedAt, t.photoId)
+      .where(sql`stored_at IS NOT NULL AND doomed_at IS NOT NULL`),
+    index('registration_draft_photos_never_stored_idx')
+      .on(t.capturedAt, t.photoId)
+      .where(sql`stored_at IS NULL`),
+    check('registration_draft_photos_kind_check', sql`${t.kind} IN ('pan_card', 'aadhaar_masked', 'selfie')`),
+    check('registration_draft_photos_byte_size_check', sql`${t.byteSize} > 0`),
+  ],
+);
+
+export type RegistrationDraftPhotoRow = typeof registrationDraftPhotos.$inferSelect;

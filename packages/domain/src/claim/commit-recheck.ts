@@ -7,6 +7,8 @@
 // has ⛔ payment-committed claim. The function takes ⛔ lock: `commitCycleFreeze` calls it UNDER its per-claim locks (the
 // authority); the cycle-freeze pending preview calls it WITHOUT locks (a preview — the commit decides).
 //
+// The contact record must also name the relative agreed to now, and no other (Story 6.45, `2026-12-31-754`).
+//
 // ⚠ The payment re-check reads `current_state` from THIS transaction, so a claim committed earlier in the same run already reads
 // `approved` (G19). A disaster-window commit re-runs this function immediately before EACH commit and over the remainder
 // before recording a hold — Phase 1 emits nothing, so its own pass is not enough (TR2, TR17).
@@ -21,6 +23,7 @@ import {
   type ClaimStateTrusteeDecisionRow,
   claimStateTrusteeDecisions,
 } from '../schema/claim_state_trustee_decisions.js';
+import { readClaimContact } from './claim-contact-check.js';
 import { readFraudFlagOpen } from './fraud-flag-approval.js';
 import { hasNomineeChangeSinceApproval, readNomineeFindingWait } from './nominee-finding-approval.js';
 import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
@@ -73,8 +76,9 @@ export const COMMIT_RECHECK_SKIPS = [
   'membership_check_failed',
   // ⭐ Story 6.22f DL1 — a claim flagged after its final vote (or re-opened then) waits here for the flag to end.
   'fraud_flag_open',
-  // ⭐ Story 6.22c DL5, DL14 — a doubt about a nominee raised after the final vote waits here for its decision; the second is a BACKSTOP
-  // (every act that changes who is paid takes the claim back from the final vote in its own transaction).
+  // ⭐ Story 6.22c DL5, DL14 — a doubt about a nominee raised after the final vote waits here for its decision. The second: there is ⛔ one to pay, a
+  // newer act changed who is paid, or the contact record names another relative than the one agreed to (Story 6.45, `2026-12-31-754`; an ordinary
+  // answer can leave it so, and the helpline's record is the way out).
   'nominee_investigation_open',
   'nominee_declaration_changed',
   // ⭐ Story 6.22c (`-649` Q4 (c) A) — a second relative came forward after the vote on a succession payment: kept until they give way.
@@ -136,11 +140,20 @@ export async function recheckCommitCandidate(
   // answer NEWER than the latest live approval. ⛔ "The name check is current" (G12, TR4): it would hold every `-251` approval for ever.
   const wait = await readNomineeFindingWait(db, pariwarId, claimCaseId, claim.deceasedMemberId);
   if (wait?.reason === 'nominee_investigation_open' || wait?.reason === 'relatives_disagree') return wait.reason;
+  const declaration = await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId);
   if (
     wait !== null ||
-    payeeOfDeclaration((await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId)).status) === 'nobody' ||
+    payeeOfDeclaration(declaration.status) === 'nobody' ||
     (await hasNomineeChangeSinceApproval(db, pariwarId, claimCaseId, claim.deceasedMemberId))
   ) {
+    return 'nominee_declaration_changed';
+  }
+  // ⭐ Story 6.45 code review (`2026-12-31-754`) — the relative the contact record names IS the relative agreed to now, or the claim waits. The record is
+  // asked for at the approval votes only; after the final vote a yes can end and another be given, and no record can be written after approval, where
+  // Story 6.45's DL9 reads it to say who is paid. A record still naming a relative on a claim now paying a nominee is
+  // held too: it would bring a lapsed yes back. A BACKSTOP — ⛔ path through the writers to it is known. ⛔ A claim with no contact record is not held here.
+  const { contact } = await readClaimContact(db, pariwarId, claimCaseId);
+  if (contact !== null && (contact.claimantSuccessionClaimId ?? null) !== declaration.successionClaimId) {
     return 'nominee_declaration_changed';
   }
   // 6.28 OP3 (`2026-10-11-319`) — one payment per death, re-checked at the payout milestone (defence in depth — OP2's gate is

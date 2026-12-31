@@ -12,7 +12,7 @@ import { readClaimantOnFile } from './claimant-recipient.js';
 import { latestPostingDistrictSql } from './fraud-flag-approval.js';
 import { getEffectiveNomineeDeclaration, getEffectiveNomineeDeclarationBulk } from './nominee-effective.js';
 import { type NomineeInvestigation, type NomineeStepFact, foldNomineeInvestigations, readNomineeInvestigationsOfDeath } from './nominee-finding-approval.js';
-import { NOMINEE_ACT_CLOSED_STATES, nomineePersonAnswerStateRefusal } from './nominee-lock.js';
+import { NOMINEE_ACT_CLOSED_STATES, nomineeActStateRefusal } from './nominee-lock.js';
 import { nomineeVersionRootSql } from './nominee-person.js';
 
 /** A step's stored words and names, beside the ref-only fact. */
@@ -116,8 +116,8 @@ export interface RefusedClaimantCandidate {
 
 /**
  * ⭐ Story 6.45 (Task 3.1; DL7) — the refused claims whose claimant MAY be waiting for a "same person?" answer, oldest first. ONE statement, and it
- * only NARROWS: `readClaimantOnFile` decides. A claim leaves it when it is answered, when the finding is set aside, or when the claimant is the
- * person found — else the cap would fill up with claims that have nothing left to answer.
+ * only NARROWS: `readClaimantOnFile` decides. A claim leaves it when it is answered, when the finding is set aside, or when ANY finding that stands
+ * names the claimant. Some claims that can never be listed still stay (recorded in `deferred-work.md`).
  */
 export async function readRefusedClaimantCandidates(db: Db, pariwarId: PariwarId, limit: number): Promise<readonly RefusedClaimantCandidate[]> {
   const result = await db.execute<{ claim_case_id: string; deceased_member_id: string; root_id: string; district: string | null }>(sql`
@@ -145,6 +145,24 @@ export async function readRefusedClaimantCandidates(db: Db, pariwarId: PariwarId
                          AND rc_s.investigation_id = rc_f.investigation_id
                          AND ((rc_s.step IN ('found_took_part', 'version_same_person', 'version_different_person') AND rc_s.nominee_root_version_id = rc_c.root_id)
                               OR (rc_s.step = 'review_set_aside' AND rc_s.nominee_root_version_id = rc_f.nominee_root_version_id))))
+       -- The claimant is the person found, under ANY finding that stands: never listed. A review that sets aside the person a finding names ends
+       -- the whole finding; one for a person added by a "same person" answer releases that person only.
+       AND NOT EXISTS (
+             SELECT 1
+               FROM claim_nominee_investigation_steps rc_g
+               JOIN claim_nominee_investigation_steps rc_h
+                 ON rc_h.pariwar_id = rc_g.pariwar_id AND rc_h.investigation_id = rc_g.investigation_id AND rc_h.step = 'found_took_part'
+              WHERE rc_g.pariwar_id = ${pariwarId}
+                AND rc_g.deceased_member_id = rc_c.deceased_member_id
+                AND rc_g.step IN ('found_took_part', 'version_same_person')
+                AND rc_g.nominee_root_version_id = rc_c.root_id
+                AND NOT EXISTS (
+                      SELECT 1
+                        FROM claim_nominee_investigation_steps rc_x
+                       WHERE rc_x.pariwar_id = rc_g.pariwar_id
+                         AND rc_x.investigation_id = rc_g.investigation_id
+                         AND rc_x.step = 'review_set_aside'
+                         AND rc_x.nominee_root_version_id IN (rc_c.root_id, rc_h.nominee_root_version_id)))
      ORDER BY rc_c.created_at, rc_c.claim_case_id
      LIMIT ${limit}
   `);
@@ -187,7 +205,7 @@ async function listRefusedIdentifyWork(db: Db, pariwarId: PariwarId, cap: number
       const investigation = investigations.find((i) => i.findingId === findingId);
       const own = all.find((c) => c.claimCaseId === investigation?.claimCaseId);
       // ⛔ Send anybody to an answer the writer would refuse (DL3: the doubt's own claim is being paid).
-      if (investigation === undefined || own === undefined || nomineePersonAnswerStateRefusal(own, on, all) !== null) continue;
+      if (investigation === undefined || own === undefined || nomineeActStateRefusal(own, all) === 'claim_committed') continue;
       listed.add(person);
       items.push({
         kind: 'identify', claimCaseId: on.claimCaseId, deceasedMemberId, claimState: on.currentState, district, investigationId: investigation.investigationId,

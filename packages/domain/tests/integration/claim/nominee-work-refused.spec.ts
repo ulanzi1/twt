@@ -27,6 +27,7 @@ import {
   declarationOf,
   determinedClaim,
   earlierEntriesStand,
+  found,
   foundAndOver,
   raise,
   reasonOf,
@@ -229,11 +230,11 @@ describe.skipIf(!hasDatabase)('Story 6.45 — a refused claim on the work-list (
     const mine = new Set([a.mid, b.mid, open.mid]);
     // One transaction has ONE `now()`: put the open doubt BETWEEN the two findings (a raw re-dating, as the table owner, guard off).
     await open.client.query('RESET ROLE');
-    await open.client.query('ALTER TABLE claim_nominee_investigation_steps DISABLE TRIGGER USER');
+    await open.client.query(`SET LOCAL session_replication_role = 'replica'`); // ⛔ `ALTER TABLE`: it would lock the table for the other files
     for (const [mid, hours] of [[a.mid, 2], [open.mid, 1]] as const) {
       await open.client.query('UPDATE claim_nominee_investigation_steps SET acted_at = acted_at - make_interval(hours => $2) WHERE deceased_member_id = $1', [mid, hours]);
     }
-    await open.client.query('ALTER TABLE claim_nominee_investigation_steps ENABLE TRIGGER USER');
+    await open.client.query(`SET LOCAL session_replication_role = 'origin'`);
     await enterAppScope(open.client, PID);
     const listed = async (caps: Parameters<typeof listNomineeWork>[2]) => {
       const r = await listNomineeWork(getTx().tx, PID, caps);
@@ -246,6 +247,104 @@ describe.skipIf(!hasDatabase)('Story 6.45 — a refused claim on the work-list (
     // An answered claim leaves the statement, so it takes ⛔ place in the cap.
     await answer(a, a.inv, a.one, 'different_person');
     expect(await listed({ deaths: 1, refused: 1 })).toEqual({ kinds: ['decide', 'identify'], truncated: false });
+  });
+
+  it('⛔ a candidate where ANY finding that stands names the claimant, though another has ⛔ settled them; one again when that finding is set aside', async () => {
+    const c = await determinedClaim();
+    const mine = (await versionsOf(c.mid)).get('1:1')!;
+    const other = await determinedClaim(2, { mid: c.mid, determine: false });
+    await claimantIs(other, mine);
+    const one = await raise(c, 1);
+    await found(c, one.investigationId);
+    await seedNomineeDeclaration(getTx().tx, PID, c.mid, { nominees: [{}, {}], declaredAt: LATER });
+    const later = await determinedClaim(2, { mid: c.mid });
+    const v = await versionsOf(c.mid);
+    await answer(later, one.investigationId, v.get('1:2')!, 'different_person');
+    await answer(later, one.investigationId, v.get('2:2')!, 'different_person');
+    const two = await raise(later, 1);
+    await found(later, two.investigationId); // of `1:1` this one says nothing
+    await refuse(other);
+    expect(await onFile(other.cid, c.mid)).toBe('claimant_not_authorised');
+    expect(await candidates(c.mid)).toEqual([]);
+    const trustee = await seedTrustee(c.client);
+    await told(later, one.investigationId, mine);
+    await asked(later, one.investigationId, mine);
+    await review(later, one.investigationId, mine, 'set_aside', trustee);
+    expect(await onFile(other.cid, c.mid)).toBe('wait');
+    expect(await candidates(c.mid)).toEqual([other.cid]);
+  });
+
+  it('⛔ a candidate where a "same person" answer names the claimant; one again when a review releases THEM', async () => {
+    const c = await determinedClaim();
+    const other = await determinedClaim(2, { mid: c.mid, determine: false });
+    const one = await raise(c, 1);
+    await found(c, one.investigationId);
+    await seedNomineeDeclaration(getTx().tx, PID, c.mid, { nominees: [{}, {}], declaredAt: LATER });
+    const later = await determinedClaim(2, { mid: c.mid });
+    const v = await versionsOf(c.mid);
+    const mine = v.get('1:2')!;
+    await claimantIs(other, mine);
+    await answer(later, one.investigationId, mine, 'same_person');
+    await answer(later, one.investigationId, v.get('2:2')!, 'different_person');
+    const two = await raise(c, 2); // about `2:1`: of `1:2` this finding says nothing
+    await found(c, two.investigationId);
+    await refuse(other);
+    expect(await onFile(other.cid, c.mid)).toBe('claimant_not_authorised');
+    expect(await candidates(c.mid)).toEqual([]);
+    const trustee = await seedTrustee(c.client);
+    const setAside = async (who: string) => {
+      await told(later, one.investigationId, who);
+      await asked(later, one.investigationId, who);
+      await review(later, one.investigationId, who, 'set_aside', trustee);
+      expect(await onFile(other.cid, c.mid)).toBe('wait');
+      expect(await candidates(c.mid)).toEqual([other.cid]);
+    };
+    // The person the finding NAMES set aside: the whole finding ends, so they are released too.
+    await c.client.query('SAVEPOINT named');
+    await setAside(v.get('1:1')!);
+    await c.client.query('ROLLBACK TO SAVEPOINT named');
+    await setAside(mine);
+  });
+
+  it('⭐ AC6 — `since` is the NEWEST finding of the death, also where the item belongs to an older one', async () => {
+    const c = await determinedClaim();
+    const honest = (await versionsOf(c.mid)).get('2:1')!;
+    const own = await determinedClaim(2, { mid: c.mid, determine: false });
+    await claimantIs(own, honest);
+    const one = await foundAndOver(c, 1); // `2:1` stood beside: settled by this one
+    await seedNomineeDeclaration(getTx().tx, PID, c.mid, { nominees: [{}, {}], declaredAt: LATER });
+    const later = await determinedClaim(2, { mid: c.mid });
+    const v = await versionsOf(c.mid);
+    await answer(later, one.investigationId, v.get('1:2')!, 'different_person');
+    await answer(later, one.investigationId, v.get('2:2')!, 'different_person');
+    const two = await raise(later, 1);
+    await found(later, two.investigationId); // `2:2` stood beside: of `2:1` this one says nothing
+    await earlierEntriesStand(c);
+    await refuse(c);
+    await refuse(own);
+    await refuse(later);
+    // One transaction has ONE `now()`: make the item's own finding the OLDER one (a raw re-dating, as the table owner, guard off).
+    await c.client.query('RESET ROLE');
+    await c.client.query(`SET LOCAL session_replication_role = 'replica'`);
+    await c.client.query(`UPDATE claim_nominee_investigation_steps SET acted_at = acted_at - interval '2 hours' WHERE investigation_id = $1 AND step = 'found_took_part'`, [two.investigationId]);
+    await c.client.query(`SET LOCAL session_replication_role = 'origin'`);
+    const { rows } = await c.client.query<{ at: Date }>(`SELECT acted_at AS at FROM claim_nominee_investigation_steps WHERE investigation_id = $1 AND step = 'found_took_part'`, [one.investigationId]);
+    await enterAppScope(c.client, PID);
+    const items = (await work(c.mid)).filter((i) => i.kind === 'identify');
+    expect(items).toMatchObject([{ claimCaseId: c.cid, investigationId: two.investigationId, rootVersionId: honest, since: rows[0]!.at }]);
+  });
+
+  it('⭐ two refused claims where the entry stands ⇒ listed on the CLAIMANT’S OWN, also where it is ⛔ the first', async () => {
+    const c = await unconfirmedClaim();
+    const second = await determinedClaim(2, { mid: c.mid, determine: false });
+    await earlierEntriesStand(second);
+    await refuse(c);
+    await refuse(second);
+    // The claimant's claim is the LAST of the two in the list's own order, so `the first` cannot pass for `their own`.
+    const { rows } = await c.client.query<{ cid: ClaimId }>('SELECT claim_case_id AS cid FROM claims WHERE deceased_member_id = $1 ORDER BY created_at DESC, claim_case_id', [c.mid]);
+    const last = rows.at(-1)!.cid;
+    await claimantIs({ client: c.client, cid: last }, c.one);
+    expect(brief(await work(c.mid))).toEqual([['identify', last, c.one]]);
   });
 
   it('a corrected claimant’s entry is the same person: listed, and answered', async () => {

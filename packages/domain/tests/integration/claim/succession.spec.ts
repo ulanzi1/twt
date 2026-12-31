@@ -40,6 +40,7 @@ import {
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { driveClaimTo, enterAppScope, seedClaimContact, seedNomineeDeclaration, seedNomineeDetermination, seedNomineeNameCheck, seedRoleGrant, seedContributionAmount } from '../_helpers.js';
+import { emitClaim } from './_one-payment-fixtures.js';
 import {
   FINDER,
   HELPLINE,
@@ -569,6 +570,12 @@ describe.skipIf(!hasDatabase)('Story 6.22c — payment on proof of succession (l
       const id = await agreed(b);
       return { a, b, id, inv: f.investigationId, entry: unanswered.versionId as string };
     }
+    /** The final vote on B: a second claim of the death shows a warning, so the vote gives a reason and a note. */
+    const finalVote = (ctx: Ctx) =>
+      voteOnFrozenClaim(ctx.client, {
+        claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'approved', reasonCode: null, rationaleCiphertext: 'enc:v1:seen', warningReasonCode: 'warnings_reviewed',
+        actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee',
+      });
     const approvalText = async (ctx: Ctx) => {
       const [approval] = await eventsOf(ctx.client, ctx.cid, 'claim.state_trustee_approved');
       return beginAnswerNotice(ctx.client, { pariwarId: ctx.pid, claimCaseId: ctx.cid, answerEventVersion: approval!.version, jobId: 'job-1', now: new Date() });
@@ -586,19 +593,17 @@ describe.skipIf(!hasDatabase)('Story 6.22c — payment on proof of succession (l
     };
 
     it.each([
-      ['same_person', false], ['different_person', false], ['same_person', true], ['different_person', true],
-    ] as const)('⭐ B approved for an authorised person, "%s" said on the refused A (a third claim open: %s) ⇒ B stays exactly as approved, and its text goes', async (said, third) => {
+      ['same_person', false, 'approved'], ['different_person', false, 'approved'], ['same_person', true, 'approved'], ['different_person', true, 'approved'],
+      ['same_person', false, 'settled'], ['different_person', false, 'settled'],
+    ] as const)('⭐ B approved for an authorised person, "%s" said on the refused A (a third claim open: %s; B is %s) ⇒ B stays exactly as it was, and its text goes', async (said, third, paid) => {
       const { a, b, id, inv, entry } = await twoClaims();
-      // A second claim of the death shows a warning: the vote gives a reason and a note.
-      await voteOnFrozenClaim(b.client, {
-        claimCaseId: b.cid, pariwarId: b.pid, outcome: 'approved', reasonCode: null, rationaleCiphertext: 'enc:v1:seen', warningReasonCode: 'warnings_reviewed',
-        actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee',
-      });
+      await finalVote(b);
       expect(await commit(b)).toEqual([b.cid]);
+      if (paid === 'settled') await emitClaim(b.client, b.pid, b.cid, b.mid, 'approved', 'settled', 'claim.settled', { deceased_member_id: b.mid });
       await refuse(a);
       if (third) await claimOf(a);
       const before = await seen(b);
-      expect(before).toMatchObject({ status: 'succession', successionClaimId: id, successor: id, state: 'approved', onFile: { kind: 'claimant' } });
+      expect(before).toMatchObject({ status: 'succession', successionClaimId: id, successor: id, state: paid, onFile: { kind: 'claimant' } });
       const token = (await declaration(b)).token;
       expect((await answer(a, inv, entry, said)).movedBackClaimIds).toEqual([]);
       expect((await declaration(b)).token).not.toBe(token); // F13: the token DOES move — it is the yes that no longer hangs on it
@@ -613,6 +618,45 @@ describe.skipIf(!hasDatabase)('Story 6.22c — payment on proof of succession (l
       await answer(a, inv, entry, 'different_person');
       expect(await seen(b)).toMatchObject({ status: 'empty', successionClaimId: null, onFile: { kind: 'claimant_not_authorised' } });
       expect(await reasonOf(authorise(b, id))).toBe('authorisation_void');
+    });
+
+    it('⛔ committed while the record names an EARLIER yes than the one given now (`2026-12-31-754`): B waits until the record is put right', async () => {
+      const { a, b, id, inv, entry } = await twoClaims();
+      await finalVote(b);
+      await refuse(a);
+      await answer(a, inv, entry, 'different_person'); // ends the yes; does ⛔ take B back from the final vote
+      const again = await record(b);
+      await paper(b, again);
+      await authorise(b, again);
+      expect(await declaration(b)).toMatchObject({ status: 'succession', successionClaimId: again });
+      expect(again).not.toBe(id);
+      expect(await commit(b)).toEqual([]);
+      expect(await stateOf(b.client, b.cid)).toBe('state_trustee_approved');
+      await claimant(b, again); // the way out: the helpline records the person agreed to now
+      expect(await commit(b)).toEqual([b.cid]);
+    });
+
+    it('⛔ committed for a NOMINEE while the record still names the relative (`2026-12-31-754`, the mirror case): it waits until the record is put right', async () => {
+      const b = await nobodyLeft();
+      await agreed(b);
+      await vote(b);
+      // A BACKSTOP: ⛔ writer can set a finding aside after the final vote (the approval waits for every review), so the row is written by hand.
+      await b.client.query('RESET ROLE');
+      await b.client.query(`SET LOCAL session_replication_role = 'replica'`);
+      await b.client.query(
+        `INSERT INTO claim_nominee_investigation_steps
+           (step_id, investigation_id, claim_case_id, pariwar_id, deceased_member_id, nominee_version_id, nominee_root_version_id, step, actor_id, actor_display, acted_at, note_ciphertext)
+         SELECT gen_random_uuid(), investigation_id, claim_case_id, pariwar_id, deceased_member_id, nominee_version_id, nominee_root_version_id, 'review_set_aside', $2, 'Trustee', now(), 'enc:v1:set-aside'
+           FROM claim_nominee_investigation_steps WHERE claim_case_id = $1 AND step = 'raised'`,
+        [b.cid, b.trustee],
+      );
+      await b.client.query(`SET LOCAL session_replication_role = 'origin'`);
+      await enterAppScope(b.client, b.pid);
+      expect(await declaration(b)).toMatchObject({ status: 'effective', successionClaimId: null });
+      expect(await commit(b)).toEqual([]);
+      expect(await stateOf(b.client, b.cid)).toBe('state_trustee_approved');
+      await claimantIsTheSurvivor(b); // the way out: the helpline records the nominee
+      expect(await commit(b)).toEqual([b.cid]);
     });
 
     it('⭐ a yes that had LAPSED before the claim was approved for a nominee stays lapsed when that nominee is found later', async () => {

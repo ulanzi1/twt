@@ -29,6 +29,10 @@ export function TermsEntry() {
         height={40}
         justify="flex-start"
         opacity={0.6}
+        // ⛔ `role="link"` is what makes a screen reader say "link": a tamagui `Button` sets `role="button"` itself, and `role`
+        // wins over `accessibilityRole`. `accessible` is stated, ⛔ left to the library (family 13 (a)).
+        accessible={true}
+        role="link"
         accessibilityRole="link"
         accessibilityLabel={t('tc.title')}
         onPress={onOpen}

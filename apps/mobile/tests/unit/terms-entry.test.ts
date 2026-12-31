@@ -15,11 +15,16 @@ const mock = vi.hoisted(() => ({ openURL: vi.fn<(url: string) => Promise<unknown
 vi.mock('react-native', () => ({ Linking: { openURL: mock.openURL } }))
 vi.mock('tamagui', async () => {
   const { createElement } = await import('react')
-  type P = { children?: ReactNode; testID?: string; onPress?: () => void; accessibilityLabel?: string; accessibilityRole?: string }
+  type P = { children?: ReactNode; testID?: string; onPress?: () => void; accessibilityLabel?: string; accessible?: boolean; role?: string }
   return {
     YStack: (p: P) => createElement('div', null, p.children),
+    // As tamagui's `Button` does: `role` is 'button' unless the caller says otherwise, and `role` wins over `accessibilityRole`.
     Button: (p: P) =>
-      createElement('button', { 'data-testid': p.testID, onClick: p.onPress, role: p.accessibilityRole, 'aria-label': p.accessibilityLabel }, p.children),
+      createElement(
+        'button',
+        { 'data-testid': p.testID, 'data-accessible': String(p.accessible), onClick: p.onPress, role: p.role ?? 'button', 'aria-label': p.accessibilityLabel },
+        p.children,
+      ),
   }
 })
 
@@ -55,6 +60,7 @@ describe('TermsEntry', () => {
     renderIn(locale)
     const link = screen.getByRole('link', { name: LABEL[locale] })
     expect(link).toHaveTextContent(LABEL[locale])
+    expect(link).toHaveAttribute('data-accessible', 'true')
     expect(mock.openURL).not.toHaveBeenCalled()
     fireEvent.click(link)
     expect(mock.openURL.mock.calls).toEqual([[termsUrl(locale)]])

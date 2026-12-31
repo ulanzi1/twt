@@ -18445,6 +18445,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: create-story of 14-13-the-migrations-run-on-a-real-database (2026-12-31)
 
 - **14.13-D1 — the app's login owns every table** (`2026-12-31-764` DL2 A, cost accepted). It runs the migrations, so it may switch off the triggers that keep the audit log and other histories unchangeable (tried on the test server); somebody who breaks into the api could do the same. The copy of the audit log outside the database stays. The way out: a login of its own for migrations. Owner: BigDev. **Trigger:** before the first real member's data is stored.
+  - 2026-12-31 (validation of 14.13): the way out is more than a new login. The tables then belong to the login that made them, and a later migration must own what it changes: every table's ownership is handed to the new login by hand, once. On the same database server another login cannot run migration `0002` again (the story's F7), and it does not have to: the database has it already.
 ## Deferred from: code review of 13-9a-field-worker-draft-id-photos (2026-12-31)
 
 - **A retry that gets no answer about the photo unlocks Retake** [`apps/mobile/components/identity-documents/CaptureStep.tsx:301`]. A first try times out and Retake locks; the same photo is sent again and fails offline or with a 429 or 503; Retake unlocks, although the first try may still land and replace the next photo. Pre-existing (3.16). Owner: NONE YET. Trigger: the decision on the 13.9a review's slow-upload finding.

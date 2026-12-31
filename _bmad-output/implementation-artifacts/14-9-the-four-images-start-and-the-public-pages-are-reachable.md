@@ -4,7 +4,7 @@ baseline_commit: 8180aa809
 
 # Story 14.9: The Four Images Start, and the Public Pages Are Reachable `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 **Decided:** the row, and that it comes before the first deployment (`2026-12-30-742` item 4 and its dated line); DL1 to DL7, all as proposed (`2026-12-31-753`). Nothing is open. No question for the Panel.
 
@@ -380,6 +380,7 @@ Changed:
 - 2026-12-31: BigDev's answer on 14.9-D1: `2026-12-31-757`, row `14-11` minted. No code.
 - 2026-12-31: code review (3 readers): 1 decision (`2026-12-31-759`, row `14-12`), 11 patches applied and read by 3 more readers, 2 deferred (row `14-13`), 12 dismissed.
 - 2026-12-31: rebased onto `main` `2cdcda6a5` (6.45 and 7.18) for the pull request; the old and new commit ids are below. Ledger letters `aq`, `ar`, `bl` relabelled `bp`, `bq`, `br` (commit messages keep the old ones).
+- 2026-12-31: LANDED on `main` by fast-forward, PR #458, `2cdcda6a5..b0da2bc52` (20 commits). PR run 52976138018 57/57 on attempt 1; `main`'s run 52978559803 57/57 on attempt 1. The `image` job ran on GitHub for the first time and passed for all four. Story and row done. Not deployed.
 
 ### Commit ids before and after the rebase
 

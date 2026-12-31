@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31ca (STORY 14.9 - DONE. PR #458 LANDED on main by fast-forward, 2cdcda6a5..b0da2bc52, 20 commits; the PR's run 52976138018 and main's run 52978559803 57/57 on attempt 1, the four image jobs among them; story and row done. Not deployed. A first deployment still waits for rows 14-13 and 14-12, roster Row 26 and the queue schema's rights)
 # last_updated: 2026-12-31bs (STORY 14.9 - rebased onto main 2cdcda6a5 (6.45 and 7.18 landed) for the pull request, 19 commits; three ledger letters relabelled (aq, ar, bl -> bp, bq, br); friction declaration; row stays review. Records only)
 # last_updated: 2026-12-31br (RELABELLED from 2026-12-31bl, which `main` took first) (STORY 14.9 - CODE REVIEW done via bmad-code-review 14.9; 1 decision (`-759`, row 14-12), 11 patches applied and read by three more readers, 2 deferred, 12 dismissed. ROW 14-13 MINTED (backlog): the migrations do not run for a deployment's login. Row 14-9 stays review until it lands)
 # last_updated: 2026-12-31bk (ROW 14-12 MINTED (backlog) by `2026-12-31-759`, BigDev's answer in 14.9's code review: the public site gets a database role that can only read, before the first deployment (the one compose file requires its login). Row 14-9 stays review, its review findings open. No code; not pushed)
@@ -25273,7 +25274,7 @@ development_status:
   14-8-the-admin-site-loads-at-its-deployed-address: done
   # 2026-12-30br: MINTED by `2026-12-30-742` item 4. Before the first deployment. The api and jobs images hold no node_modules and cannot start; most public pages have no route and the public site's settings are not wired.
   # 2026-12-31ap: CREATED by `bmad-create-story 14.9` (own worktree) - backlog -> ready-for-dev; DL1 to DL7 answered, `-753`. 2026-12-31ar: VALIDATED (v1.2).
-  14-9-the-four-images-start-and-the-public-pages-are-reachable: review
+  14-9-the-four-images-start-and-the-public-pages-are-reachable: done
   # 2026-12-31aq: MINTED by `2026-12-31-753` item 6 (found while creating 14.9). Before members use the public site or the app. Behind Traefik and Cloudflare every visitor has the proxy's address, so all share one request limit.
   14-10-each-visitor-counts-as-one-visitor: backlog
   # 2026-12-31bj: MINTED by `2026-12-31-757` (found while building 14.9). Before sign-up is opened in any deployment. Without its settings the api uses the test stand-in for DigiLocker, in production too, and records everybody's identity as checked.

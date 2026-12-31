@@ -12,11 +12,11 @@ branch story/7-25-the-family-can-open-and-send-its-statement (no upstream set: p
 v1.1 (2026-12-31) - NO CODE for sending a statement (BigDev; `2026-12-31-760`, committed alone). DL3 and DL4 fell away, and with them the code panel, its hook and six texts. One route of the server changes.
 v1.2 (2026-12-31) - DL1, DL2, DL5, DL6, DL7 ANSWERED, all A (BigDev; `2026-12-31-761`). BigDev has read the Hindi ("Hindi is fine").
 v1.3 (2026-12-31) - "There is no hurry" goes from Home's line and from the page (BigDev; `-761`, dated line).
-OPEN: PQ1 and PQ2, the family's words (the Panel; the note is READY TO SEND, not sent).
+OPEN: PQ1 and PQ2, the family's words (the Panel; the note is SENT (BigDev, 2026-12-31), as committed at `9a30f699a`; not ruled; frozen).
 
 NUMBERS, seen 2026-12-31 over main and the local branches. Re-take each one immediately before writing it:
   decision id: next free -762 | migration: NONE | permission key: NONE | feature flag: NONE | new route: NONE | contract field: NONE
-  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31bw (all before it are taken)
+  ADR: none | roster row: none new (Row 81 (k) gets a dated line at landing) | ledger letter: 2026-12-31bx (all before it are taken)
 
 ORDER: 7.18 has landed (PR #457), so the wait set by `-745` is over.
   Open branches that touch the same files: 5.15 (`(tabs)/index.tsx`, `app/_layout.tsx`, `top-bar-titles-render.test.ts`), 2.8 (`(tabs)/index.tsx`, `memorial.json`). Small merges, no order needed.

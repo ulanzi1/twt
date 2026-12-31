@@ -1,6 +1,9 @@
 # Trustee Panel — how does a family find the page for its bank statement, and what does it read when something does not work there?
 
-> **Status: WRITTEN 2026-12-31; READY TO SEND, not sent.** Two questions, about words for a family. BigDev has read the Hindi (*"Hindi is fine"*).
+> **Status: SENT to the Panel by BigDev, relayed 2026-12-31** (*"note sent"*). **Not ruled yet.** The file stands as committed at `9a30f699a`; the channel, the time and whether the text sent was that file are not recorded. The questions,
+> options and suggestions are frozen from here: a change is a follow-up note. The original status follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-31; READY TO SEND, not sent.** Two questions, about words for a family. BigDev has read the Hindi (*"Hindi is fine"*).
 > ⭐ **Nothing is live.** The system is not in production, and this is not built yet.
 > **Checked:** every command in E4 was run on 2026-12-31 on the code at `2cdcda6a5` and the records of this branch, and each result is as stated. **Rewritten the same day, before sending:** BigDev decided that no code is asked for (`2026-12-31-760`), so the words around the code are gone.
 

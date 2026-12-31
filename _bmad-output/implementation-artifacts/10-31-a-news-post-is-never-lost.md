@@ -1,0 +1,236 @@
+---
+baseline_commit: 8180aa809
+---
+
+# Story 10.31: A News Post Is Never Lost `[CORRECTIVE]`
+
+Status: ready-for-dev
+
+**Decided:** DL0 to DL6 and the staff words W1 to W6 (BigDev, `2026-12-31-752`), all as proposed. Nothing is open. No question for the Trustee Panel (see "Why no Panel question"). ⚠ Build it after Story 5.15 has landed (Task 0.3).
+
+<!--
+v1.0 (2026-12-31) - CREATED by bmad-create-story 10.31 at 8180aa809 (= origin/main, fetched the same day), worktree .claude/worktrees/10-31-news-never-lost, branch
+story/10-31-a-news-post-is-never-lost, no upstream: push the first time with an explicit refspec. No node_modules yet: `pnpm install` in the worktree first.
+NUMBERS, seen 2026-12-31 on every local and fetched branch and in every worktree: decision ids: -752 is this story's | migration: 0274 is the highest, 0275 is free |
+rows: 10-32 is added by this story; 5-17 and 5-18 are on 5.15's branch | permission key, flag, ADR, event type, roster row: NONE.
+Everything below was READ in the code. Nothing was run or tried, and no repository code was changed. Line numbers drift: re-read the FUNCTION they name.
+v1.1 (2026-12-31) - DL0 to DL6 and W1 to W6 answered, all as proposed (`2026-12-31-752`, committed alone). Row 5-16 widened, row 10-32 added. Not validated.
+-->
+
+## Story
+
+As a **Pariwar Admin**,
+I want a news post to be published on time and its message to reach everyone it is for,
+so that a fault nobody sees does not keep news from members.
+
+## Why this story exists
+
+A news post depends on one job, queued once. If queuing fails, a scheduled post is never published. If the job runs too early or stops part-way, members are not told, and nobody notices. Row 10-31 was added for this (`2026-12-30-741` item 9). Story 7.29 repaired the same fault for polls and is on main: **this story uses its machinery, it does not write a second one.**
+
+## What was found
+
+| # | Fact | Where |
+|---|---|---|
+| F1 | **A scheduled post whose job was never queued is never published.** The code says a "sweep" heals this; there is none | `news-blog/handlers.ts`, `schedule` |
+| F2 | **The job is queued BEFORE the post is saved.** The save happens in `onSend`, after the handler. A fast worker finds the post "not published" and tells nobody, for good. The audit line is also written before the save, so it can stand for a change that was never made | `handlers.ts`, `publish`, `schedule`; `multi-tenant/index.ts` |
+| F3 | The job marks EVERY member as taken, then sends one by one. If it dies, the next run finds everyone taken and sends nothing | `news-publish.ts`, `runNewsPublish` |
+| F4 | ⛔ The marks last **24 hours**. A repeated check would tell everyone again. It can happen today too: the API lets a *scheduled* post be published by hand, and its old job then fires days later (the staff page does not offer this) | `NEWS_PUBLISH_MEMBER_IDEMPOTENCY_TTL_SECONDS`; `status.ts` |
+| F5 | ⛔ The job frees a member's mark when a send throws or ends unsent, also when the message may have gone | `runNewsPublish`, the `catch` and the `shouldRetryFanOut` branch |
+| F6 | ⚠⚠ **The app has no page for news, and the server has no route a member could read it by.** A post for members exists for them ONLY as the message: its title and the first 240 characters. Nobody can read the rest, or read it again. Story 10.5 left the page out because the link in the message would open one (2026-07-30); that page was never built. The PRD asks for it (FR-51, "member feeds"). Story 5.15 lets a tap open Home | no `news` in `apps/mobile`; `news-blog/routes.ts` is staff only; 5.15 DL7 |
+| F7 | ⚠⚠ **News for "all members" leaves out everyone who is still waiting.** It goes to `active` and `active-in-grace` only. A new Pariwar's members are all in `lock-in`, so its first news would reach nobody. Polls had the same fault; Story 7.22 repaired it there. The comment claims the same list as "valid" members, but that list has `lock-in` in it | `NEWS_DISPATCH_MEMBER_STATES`; `SURVEY_VOTER_STATES`; `VALID_STATES` |
+| F8 | Staff can tick four ways of sending. **SMS never sends:** no words are registered for news. WhatsApp is tried only when no app notification went. Telegram goes in addition, to members who linked it | `NewsPage.tsx`; `fanOutAlert`, `smsRung` |
+| F9 | The message is in English only, though the Hindi is required for every post to all members | `buildNewsAlert` |
+| F10 | The PRD wants a scheduled publication audited like one by hand. **The job writes no audit line** | FR-51; `runNewsPublish` |
+| F11 | ⛔ **The service login that the jobs run on has no right on `news_posts`.** Migration 0085 granted it to `twt_app` only, and `withPariwarScope` does not change the role. With `twt_service`'s rights alone, neither the job nor a check can read a post | `0085`; `db.ts`, `setPariwarScope`; `boot.ts`, `SERVICE_DATABASE_URL` |
+| F12 | A `public` post is on the website and is sent to nobody. `role` and `cohort` reach nobody either: members have no such attribute. Known since 10.5 and 1.19 | `resolveAudienceMemberIds` |
+| F13 | A post scheduled far ahead is safe in the queue: pg-boss keeps a job until its start plus 14 days | pg-boss `plans.js`, `keep_until` |
+
+## Build decisions: ANSWERED 2026-12-31 (`2026-12-31-752`; all are the author's)
+
+| # | Question | **Decided** and its cost | Not chosen and its cost |
+|---|---|---|---|
+| DL0 | By which way is a member told of news personally? (`2026-12-30-744` item 4) | **Only by an app notification, as for polls.** The four tick boxes become one. Changes FR-51's choice of channels, by name. Cost: no phone receives one until row `5-15` is live, no iPhone until `5-17`. A member who said yes to WhatsApp gets no news there, although the app tells them *"When an app notification does not reach you, TWT will send the notice on WhatsApp instead"* (already so for polls) | B: keep WhatsApp and Telegram, chosen for each post. About half as much work again: "never twice" must then hold over three ways of sending. WhatsApp messages are paid |
+| DL1 | Do the Trust's official channels carry news? | **Yes, but only posts for the public: the title and a link to the website. Built in row `5-16`, which is widened; ⛔ not here.** Cost: nothing appears there until `5-16` is built; news for members only is never there, because anyone can follow the channels | B: news never goes there. Less work; followers do not hear of it |
+| DL2 | A scheduled post is found late, for example after the system was down | **It is published as soon as it is found, however late, and members are told then.** Normally that is at most 15 minutes. Cost: after a long outage, "meeting tomorrow" can come out after the meeting | B: more than a day late, it waits for staff to decide. A new button and new words |
+| DL3 | How long does the system go on telling members? | **7 days from publication; a member who was certainly not reached is tried again during the first 24 hours** (as polls). The marks are kept 30 days. Cost: if the jobs service is down for more than 7 days after a publication, the rest are not told | B: without end. The marks would have to be kept for ever |
+| DL4 | Who gets news "for all members"? (F7) | **Everyone who has joined, also during the waiting period: the same people as for polls.** Still ⛔ removed members and those reported dead (ruled, `-584`, `-590`). The same for a post for one state. Cost: people whose identity is not checked yet, and those whose fee has lapsed, get the Trust's news too | B: as today. In a new Pariwar nobody gets news until the first waiting periods end |
+| DL5 | Where does a member read the whole post? (F6) | **A row of its own, `10-32`: a page for news in the app, wanted before go-live.** Cost: until it is built, members read only the notification; the staff page says so (W3) | B: in this story. New pages, a new route, words for members; about twice the work. C: no page; the 240 characters are all there is |
+| DL6 | Language, and "never twice" | **Exactly as polls:** the member's own language, else the Pariwar's; a member who may already have got the message is not sent it again. Cost: that member may get none | B: other rules than for polls. Two kinds of behaviour to explain |
+
+### Words for staff (English page): APPROVED (`-752` item 8), use exactly
+
+| # | Where | Words |
+|---|---|---|
+| W1 | The one tick box, ticked for a new post | *"Send members an app notification"* |
+| W2 | Under it, for a public post (the box is hidden) | *"A public post appears on the website. No member is notified."* |
+| W3 | Under it, for every other post, until row `10-32` is built | *"The app has no page for news yet. Members read only the notification: the title and about the first 240 characters."* |
+| W4 | Page introduction, replaces the one that speaks of "the chosen channels" | *"Write announcements for members. A different admin reviews every post before it can be published."* |
+| W5 | When it is not known whether a press was saved | *"We do not know whether this was saved. Refresh the page and look at the post before you try again."* |
+| W6 | Heading over the box, replaces "Channels" | *"Notification"* |
+
+⛔ No new words for members: the message is the post's own title and text.
+
+## How the epic is read
+
+1. **"When the system next checks"** is every 15 minutes, as for polls.
+2. **"Those not yet told are told, and no member is told twice":** where the two conflict, never twice wins (DL6).
+3. **"Everyone it is for"** is the audience the author chose, as DL4 reads it.
+4. **The time of publication** (`published_at`) is when it really happened, not when it was planned.
+
+## Policy meaning (AI-10-1)
+
+No predicate that gates a member's access to a benefit is added or changed. DL4 widens who receives the Trust's general news. In a member's words: *"Once I have joined, the Trust's news for all members comes to me, also while I am still waiting. If the Trust removed me, or my death is reported, it does not."* The two exceptions were ruled by the Panel (`-584` Q3 A, `-590`) and stay. Not checked against the Niyamavali: no benefit depends on it.
+
+## Why no Panel question
+
+§0 was applied. By which way a message goes, and that a fault is repaired, are the author's; `-744` decided the same for polls. DL4 is the nearest to the Panel: it changes who hears the Trust's news. No ruling is moved: the Panel ruled only whom news leaves OUT, and that stays. No one is owed or refused anything, and nothing about a person is disclosed. BigDev was told that none of the questions is the Panel's, and approved. DL1's line for the Panel is carried by row `5-16`.
+
+## Acceptance Criteria
+
+**Published on time**
+
+1. **A scheduled post whose job was lost is published.** Given a scheduled post whose time has come, with no job in the queue, when the next check runs, then it is published and its members are told. This holds for every audience, also `public`.
+2. **Never before its time, and once.** A job or check that comes before the planned time does nothing. Two at once publish once.
+3. **Saved first.** The API queues the job and writes the audit line only after the post is saved. If it cannot be known whether it was saved, the answer says so (503, W5), and no line is written.
+4. **A publication by the system has its audit line,** `news.published`, without a person's name in it.
+
+**Members are told**
+
+5. **A message that was never sent is sent.** Given a post published less than 7 days ago whose message is not finished, and no job, when the next check runs, then every member of its audience with a phone registered is told.
+6. **A job that stopped part-way is finished.** Those not yet reached are told, those already told are not. At most the ONE member it was busy with is left out.
+7. **Never twice.** Also after the hourly clean-up of old marks; with two jobs at once, also after the first one's run mark has expired; after a send that timed out, ended `error` or threw; and when an old job fires weeks after the post was published by hand (F4).
+8. **It ends.** Once everyone with a phone has been tried and nobody is left to try again, or after 24 hours when everyone was tried at least once, it is finished. More than 7 days after publication nothing is sent.
+9. **Only an app notification.** Nothing goes to a member's WhatsApp, Telegram or SMS, also for an old post that had those ticked, and their mobile number is not read. Without the tick nobody is told, and the post is published all the same.
+10. **To whom:** everyone who has joined (DL4), for all members or for one state; ⛔ not a removed member, ⛔ not one whose death is reported, ⛔ not one who has not joined or has left.
+11. **In the member's language** (DL6). If the title or text of that language is blank, both come from the other one. The cut at 240 characters never splits a character.
+12. **A fault on our side loses nobody:** as Story 7.29 AC 8. A check that cannot see all Pariwars says so with one alarm and queues nothing. One post's failure does not stop the others.
+
+**The staff page**
+
+13. One tick box (W1) in place of four, with W2 or W3 under it. An old draft that had WhatsApp, SMS or Telegram ticked can still be saved.
+
+**Polls**
+
+14. **Nothing changes for polls.** Their existing tests pass with ⛔ no edit.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0: before any code**
+  - [x] 0.1 BigDev answered DL0 to DL6 and W1 to W6 (`2026-12-31-752`), committed alone. It names what it moves: FR-51's choice of channels, `-744` item 4, `-394` item 1, and 10.5's decision that no page is built.
+  - [x] 0.2 Row `5-16` is widened and row `10-32` added (backlog), in `epics.md` and `sprint-status.yaml`; FR-51 has a dated note.
+  - [ ] 0.3 **Story 5.15 edits `survey-publish.ts`, `boot.ts` and `alert.ts` at the same time.** Build this after it has landed. If that cannot wait, ask BigDev which goes first; whoever lands second carries the other's lines into `member-notice.ts` (`PUSH_NOT_PROVISIONED_CODE`, `opens`).
+  - [ ] 0.4 `git fetch`; rebase if main moved; `pnpm install`; re-read F2, F3, F7 and F11 in the code; take the next free migration number again.
+- [ ] **Task 1: domain**, `packages/domain` (AC 1, 5, 8, 10)
+  - [ ] 1.1 Migration `0275`, by hand, with its `_journal.json` entry: `GRANT SELECT ON "news_posts" TO twt_service` and `GRANT UPDATE ("status", "published_at", "updated_at")` to the same. Nothing else. ⛔ `db:generate`.
+  - [ ] 1.2 `news-blog/audience.ts`: `NEWS_DISPATCH_MEMBER_STATES` becomes the list of `SURVEY_VOTER_STATES` (import it from `../surveys/audience.js`, ⛔ copy it). Both arms use it already. Correct the header: who is left out, and that no "news feed" exists (F6).
+  - [ ] 1.3 New `news-blog/notice.ts`, PURE: `isScheduledPostDue(row, now)` (`scheduled`, and its time is at most ONE minute ahead: the queue goes by the database's clock, the job by its own) and `isNewsNoticeDue(row, now)`: `published`, `channels` holds `push`, audience `members-all` or `state`, `published_at <= now < published_at + 7 days`. Plus `newsNoticeDoneKey(postId)` = `news.notice.done:<post>`.
+  - [ ] 1.4 `listNewsPostsOwed(db, at, limit)`, in `news-blog/read.ts`: due scheduled posts (`scheduled_publish_at <= at`) of EVERY audience first, then published ones as 1.3 with `NOT EXISTS` a `completed` done key; oldest first; `clampLimit`, cap 500. Shape and the DELIBERATE cross-Pariwar note: `listSurveysOwedNotice`. ⚠ The literal `"news_posts"."post_id"` in the subquery.
+- [ ] **Task 2: one shared core, new `apps/jobs/src/scheduler/member-notice.ts`** (AC 6 to 9, 11, 12, 14)
+  - [ ] 2.1 **MOVE** out of `survey-publish.ts`, unchanged in behaviour: the run mark, `tellAudience`, `recordFinished`, `notingPushAnswers`, `nothingWasSent`, `PUSH_NOT_SENT_CODES`, `isGone`, the cut, the choice of language, the budget and retry constants. `runMemberNotice(deps, spec)` takes what differs: a name for alarms, the Pariwar and subject id, the four keys, the start of the 24 hours, how long marks are kept, `readAudience`, `buildAlert(memberId, locale)` and `stillDue(db)` (asked before each send).
+  - [ ] 2.2 `survey-publish.ts` keeps `whyNotDue`, `buildSurveyAlert`, `deriveSurveyAlertId` and its registration, calls the core, and goes on exporting every name the tests import (`nothingWasSent`, `PushAnswer`, `PUSH_NOT_SENT_CODES`, `runSurveyPublish`, the constants). ⛔ The poll keys keep their exact spelling. ⛔ Edit no poll test. Run the poll suites now, before Task 3.
+  - [ ] 2.3 ⚠ `buildSurveyAlert` and `buildNewsAlert` stay in their own files: `alert-published-producers.test.ts` looks for the literal there.
+- [ ] **Task 3: the news job, `apps/jobs/src/scheduler/news-publish.ts`** (AC 1, 2, 4 to 11)
+  - [ ] 3.1 **First publish.** In one scoped transaction: read the post; if `isScheduledPostDue`, `newsBlog.publish`. If that throws `NewsPostStateError`, another run was first: read again and go on. After the COMMIT, and only if THIS run published: `audit.writeAuditEntry(pool, …)`, action `news.published`, `actorId: null`, in the shape of `emitTransitionAudit`; a failure is an alarm, ⛔ not a stop.
+  - [ ] 3.2 **Then tell.** `isNewsNoticeDue`, else end with a `reason`; else `runMemberNotice` with: member key `news.publish:<alert>:<member>` (its shape stays), `news.notice.retry:…`, `news.notice.run:<post>`, the done key of 1.3; the 24 hours from `published_at`; marks until `published_at + 30 days`. ⚠ The run mark protects the telling, not the publishing: a second job must still be able to publish.
+  - [ ] 3.3 `readAudience`: as today, `loadGeoTree` and `resolveAudienceMemberIds` in one scoped read, tree and instant together. ⚠ Load the tree for `state` posts only.
+  - [ ] 3.4 `buildNewsAlert(post, memberId, now, locale)`: the copy of that language by the core's rule. ⛔ `opens`: a tap opens Home (5.15 DL7) until row `10-32`.
+  - [ ] 3.5 `mode` in the payload stays as a label for the log; ⛔ nothing branches on it. Remove `restrictTargetsToChannels`, the 24-hour constant and the use of `resolveMemberDeliveryContext`. Rewrite the file header.
+- [ ] **Task 4: the check, new `apps/jobs/src/scheduler/news-sweep.ts`** (AC 1, 5, 12)
+  - [ ] 4.1 Copy `survey-notice-sweep.ts`: `canReadAcrossPariwars` first; `listNewsPostsOwed`; one `NEWS_PUBLISH` job each, in its own try/catch; alarm at a full batch. ⛔ It publishes and sends nothing itself. One alarm for each scheduled post found more than 5 minutes late, with how late.
+  - [ ] 4.2 `QUEUE_NAMES.NEWS_SWEEP = 'news.sweep'`; register in `boot.ts` directly after `registerNewsPublishWorker`; cron `*/15 * * * *`, IST, env `NEWS_SWEEP_CRON` with the 5-field check in `main()`.
+- [ ] **Task 5: the API** (AC 3, 13)
+  - [ ] 5.1 `news-blog/handlers.ts`, `schedule` and `publish` only: act, project the answer, `commitScopeTx(deps.pool, scopeTx)`, then the audit line, then the queue: the order of `write` and `approve` in `surveys/handlers.ts`. `unknown` ⇒ `CommitOutcomeUnknownError('news.outcome_unknown')`. A failed queuing is a warning; its text no longer says "the native delay heals". ⛔ The other four acts stay as they are.
+  - [ ] 5.2 `contracts/news-blog/dto.ts`: the two requests take `channels: z.array(z.literal('push')).max(1)`. ⛔ The response, `NEWS_CHANNELS` and the column keep all four: old rows hold them. Re-emit `openapi/v1.yaml`.
+- [ ] **Task 6: the staff page**, `apps/admin/src/modules/news-blog` (AC 13)
+  - [ ] 6.1 W1 to W6. `loadIntoEditor` keeps only `push` of an old post's channels, else saving an old draft is refused with a 400. For a public post the box is hidden and `channels` is sent empty; ⚠ changing the audience back shows it ticked again.
+  - [ ] 6.2 `newsErrorGuidance`: `news.outcome_unknown` ⇒ W5.
+- [ ] **Task 7: tests and gates**
+  - [ ] 7.1 The tests of the next section, ⛔ on the test server only (`twt-test`), never on the Mac.
+  - [ ] 7.2 `scripts/survey-advisory-invariant/check.ts`: add `member-notice.ts` to `SCAN_PATHS`; poll code now lives there.
+  - [ ] 7.3 Lint and typecheck of the whole repository; root gates (microcopy, survey-advisory, domain-accessor, openapi determinism, migrations).
+  - [ ] 7.4 The staff page in Chromium and WebKit. BigDev looks at it.
+- [ ] **Task 8: records.** `epics.md` 10.31 and 10.5 (its "chosen channels" line); `deferred-work.md`: the news half of "No `try`/`catch` around the pg-boss job loop …", and the new items below. Correct what becomes false in `packages/queue/src/index.ts` (NEWS_PUBLISH), `apps/api/src/context.ts` (`NewsPublishEnqueuer`, `newsPublishQueue`), `news-blog/queue.ts`, `boot.ts`, `schema/news_posts.ts`. Sprint row and ledger.
+
+## Tests
+
+| AC | Test (each new one is seen to fail without its fix) |
+|---|---|
+| 1, 5, 12 | Live DB, `news-sweep`: a due scheduled post with no job, `members-all` and `public`: published, the first one's members told; a published, unfinished one: told. ⛔ Not queued: scheduled for later, draft, submitted, approved, finished, published 8 days ago, without the tick, `public` already published. ⚠ The check touches every Pariwar: assert on own ids, never on counts. A login without cross-Pariwar reads: one alarm, no job |
+| 1 | ⭐ **As `twt_service`** (the way of `tests/integration/rls/statement-file-passwords-policy-regression.spec.ts`): it can read `news_posts` and update the three columns, ⛔ not the title. Without 0275 this is red |
+| 2 | A job 10 minutes early: not published. 30 seconds early: published. Two jobs at once, with a barrier, ⛔ a timer: one publication, one audit line, one message each |
+| 3 | API: the capturing queue reads the post from ANOTHER connection inside `enqueuePublish`: it is already `published` / `scheduled`. The queue throws: 200, and the post stands. Lost COMMIT answer (as `tests/integration/settings/lost-commit-answer.spec.ts` does it): 503, no line, no job |
+| 4 | One line for a scheduled post, `actor_id` null, no title in it; none from a run that found it published |
+| 6 | What a dead run leaves (first member `completed`, second `pending`, the run mark expired): only the third is told, then finished |
+| 7 | ⭐ After the clean-up: first run 25 hours ago with one registration unreadable, so it is NOT finished; run the clean-up for own keys; run again: nobody twice. ⭐ Published by hand 40 days ago, all marks gone, the old scheduled job fires: nobody |
+| 8 | `message-rate-exceeded`: tried again at 23 h, not at 25 h. Not finished on day 8: nothing is sent |
+| 9 | A post with all four ticked, a member with WhatsApp yes, Telegram and a mobile number: one push, nothing else, the number never decrypted. Only `whatsapp` ticked: published, nobody told |
+| 10 | `lock-in`, `pending-valid`, `active`, `active-in-grace`, `lapsed-unpaid`: told. `pending-kyc`, `pending-fee`, `withdrawn`, `anonymized`, removed, reported dead: not. The same for a `state` post, one member in another state beside it |
+| 11 | Chose `en`, chose `hi`, never chose × Pariwar `hi` and `en`; a `state` post with no Hindi: English for all; a cut inside a Devanagari cluster |
+| 13 | The page: one box; the public post; an old draft with `['push','sms']` saves with `['push']`; W5 on a 503 |
+| 14 | `survey-publish.test.ts` and `survey-notice-live.test.ts`: `git diff` empty, both green |
+
+Reuse `_survey-notice-world.ts` (members with phones, a push service that answers what the test says): give it a `news(...)` maker, ⛔ do not copy the file.
+
+⚠ **Existing tests that must change, on purpose:**
+- `apps/jobs/tests/news-publish.test.ts`: `NOW` is fixed at 2026-08-01, more than 7 days ago, and `scheduledPublishAt` must be past: take both from the real clock. **"AC8: publishes to a REAL …"** asserts that a member without a phone has their mark released: such a member now has none. **"R4 …"** loses its subject: replace it by AC 9's. `buildNewsAlert` takes a language.
+- `packages/domain/tests/integration/news-blog/news-blog.spec.ts` ("members-all = active/in-grace") and `member-geo/news-blog-state-audience.spec.ts` ("excludes unreachable lifecycle states"): `lapsed-unpaid` moves to the told side, `lock-in` and `pending-valid` are added.
+- `packages/contracts/tests/news-blog.test.ts` and `apps/api/tests/integration/news-blog/news-blog.spec.ts` (`draftBody`): requests with `['push', 'sms']`.
+
+## Dev Notes
+
+### What must not break
+- Polls (AC 14). Contribution messages and moderation notices: ⛔ no change to `fanOutAlert`, `resolveMemberDeliveryContext`, `shouldRetryFanOut` or `fanOutAlertToMembers`.
+- Author ≠ reviewer, the tone review, the Hindi rule, the permission `news.manage`: untouched.
+- The public website reads `news_posts` through `listPublishedPublicPosts` only: untouched.
+- ⛔ Never hold a transaction across a send: the jobs pool has 2 connections.
+
+### Do not
+- ⛔ A second copy of 7.29's sending code. ⛔ A table for marks. ⛔ A new alert category. ⛔ A stop, cancel or edit for a published or scheduled post. ⛔ A page for news in the app (row `10-32`). ⛔ Post to the official channels (row `5-16`).
+- ⛔ A repair for posts the OLD job already sent. Their marks are gone after 24 hours, so a post less than 7 days old when this first runs would be sent again. Nothing is deployed, so there is none. If that changes before landing, stop and ask.
+- ⛔ `quorum` or "the poll decides" in `member-notice.ts` (7.2).
+
+### Known limits
+- No phone receives anything until row `5-15` is live (Android), `5-17` (iPhones). Until row `10-32`, a member who has no phone registered never learns of a post for members.
+- No migration gives the jobs login the right to read `members` or `member_device_tokens`; roster Row 26 owns that. 0275 covers `news_posts` only.
+- Google's own library repeats a send after a broken connection; a push key broken for more than 24 hours loses the message, with an alarm each run. Both as for polls (7.29).
+- Alarms go to the log only; there is no other place yet (`deferred-work.md`, "No real alerting sink").
+
+### New items for `deferred-work.md`
+- **10.31-D1 — a large Pariwar:** as `7.29-D1`, now for news too; the 7 days bound it. Trigger: the same.
+- **10.31-D2 — Markdown marks show as typed** (`#`, `**`) in the notification and on the public page, though the staff page says "Markdown". Trigger: row `10-32`, which must render the text.
+- **10.31-D3 — the staff page does not show when a scheduled post will come out, and a scheduled post cannot be stopped.** Trigger: BigDev asks, or the first wrong post scheduled.
+- **10.31-D4 — members are not told of a `public` post** (F12). Trigger: row `10-32`.
+
+### Files
+| File | Change |
+|---|---|
+| `packages/domain/migrations/0275_news-posts-jobs-login.sql`, `meta/_journal.json` | NEW |
+| `packages/domain/src/news-blog/notice.ts` | NEW |
+| `packages/domain/src/news-blog/{read,audience,index}.ts` | the check's read, who is told |
+| `apps/jobs/src/scheduler/member-notice.ts`, `news-sweep.ts` | NEW |
+| `apps/jobs/src/scheduler/{survey-publish,news-publish}.ts` | use the core |
+| `apps/jobs/src/boot.ts`, `packages/queue/src/index.ts` | register, name, comments |
+| `apps/api/src/modules/news-blog/{handlers,queue}.ts`, `apps/api/src/context.ts` | saved first; comments |
+| `packages/contracts/src/news-blog/dto.ts`, `openapi/v1.yaml` | requests take `push` only |
+| `apps/admin/src/modules/news-blog/{NewsPage.tsx,derive.ts,i18n-en.ts}` | W1 to W6 |
+| `scripts/survey-advisory-invariant/check.ts` | Task 7.2 |
+
+### Project structure
+No new package, library or version. The core sits beside its two users in `apps/jobs/src/scheduler`; it is extracted now because the second user exists.
+
+### References
+- Decisions: **`2026-12-31-752`** · `2026-12-30-744` item 4 · `2026-12-30-741` item 9 · `-394` item 1 · `-390` Q2 A · `-584` Q3 A · `-590` · `-674` S4 and `-675` (who has joined) · `-404` FS5 (language)
+- `epics.md` Stories 10.31, 10.5, 5.16 · PRD FR-51 · architecture §3.4
+- **Story 7.29** (`7-29-members-are-told-of-a-poll.md`): its Tasks 2 and 3, Review Findings and Known limits are the design of this one. Its review found: retries walked first starve those not yet tried; an outage that proves nothing must raise an alarm; "finished" must be read UNDER the run mark. All three are in the code that moves: keep them
+- Story 5.15 (branch `story/5-15-the-app-receives-push-messages`), DL7 and F2 · Story 10.5, Decision 5 and "PO decisions applied"
+- `docs/runbooks/job-queue-operations.md` §3: how to stop a cron that runs away
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List

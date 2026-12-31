@@ -3113,6 +3113,8 @@ So that I hear of what concerns me without opening the app to look.
 > Added 2026-12-30 by BigDev (`2026-12-30-744` items 2 and 3; row 5-16, from Story 7.29). Backlog: no story file yet. It follows Stories 5.14 (the channels) and 7.22 (polls).
 > The channels post only drive openings and last days today, and each post is tied to a drive in the database, so a migration is needed. WhatsApp gives software no official way to post to a Channel: staff do it by hand.
 
+> **2026-12-31: widened** (`2026-12-31-752` item 2, from Story 10.31): the channels also carry each news post for the **public**, with its title and a link to the website. ⛔ Never news for members only, because anyone can follow the channels. The words of that post are settled when this story is created; the Panel is told of news and polls together.
+
 As a member who follows the Trust's channel,
 I want to read there that a poll is open,
 So that I can open the app and vote.
@@ -7447,6 +7449,7 @@ So that the exceptional route rests on my own request rather than on an operator
 
 > Added 2026-12-30 by BigDev (`2026-12-30-741` item 9; row 10-31, from Story 7.29). Backlog: no story file yet. It follows Story 7.29 and can use its way of finding lost messages.
 > To decide when it is created (`2026-12-30-744` item 4): news still goes to members personally on WhatsApp and Telegram; should it, or only by app notification and on the official channels, as polls do?
+> **2026-12-31: story file created** (ready-for-dev). Its build decisions DL0 to DL6 and the staff words are answered, all as proposed (`2026-12-31-752`): news is told personally only by an app notification, to everyone who has joined. Found: the app has no page for news, so members read only the message; news for all members leaves out everyone still in the waiting period; a migration is needed.
 > Read in the code, not reproduced: the job is queued before the post is saved, so a fast worker can find it "not published" and tell nobody; a scheduled post whose job was never queued is never published; a job that dies part-way does not reach the rest.
 
 As a Pariwar Admin,
@@ -7462,6 +7465,31 @@ So that a fault nobody sees does not keep news from members.
 **Given** a published post whose message was never sent, or whose job stopped part-way
 **When** the system next checks
 **Then** those not yet told are told, and no member is told twice
+
+### Story 10.32: A Page for News in the App `[SURFACE]`
+
+> Added 2026-12-31 by BigDev (`2026-12-31-752` item 6; row 10-32, from Story 10.31). Wanted before go-live. Backlog: no story file yet. It follows Stories 10.31 and 5.15.
+> The app has no page for news and the server has no route for one, so a post for members can be read nowhere but in its notification: the title and about 240 characters. The PRD asks for the page (FR-51, "member feeds"); Story 10.5 left it out.
+
+As a member,
+I want to read the Trust's news in the app,
+So that I can read the whole post, and read it again later.
+
+**Acceptance Criteria:**
+
+**Given** a published post whose audience I am in
+**When** I open the news page
+**Then** I see it, newest first, and can open and read all of it in my language
+
+**Given** a notification about a news post
+**When** I tap it
+**Then** that post opens, not Home
+
+**And** a post for one state is shown only to members of that state, and a post that is not published to nobody.
+
+**And** the staff page's line that the app has no page for news is taken away.
+
+**And** to decide when it is created: whether members also see public posts there and are told of them (`10.31-D4`); how the text's Markdown is shown (`10.31-D2`); and what a removed member who can still sign in sees (`2026-12-19-618` Q3 A).
 
 ### Story 10.33: A Helpdesk Subcategory Shows Its Name, Not Its Code `[CORRECTIVE]`
 

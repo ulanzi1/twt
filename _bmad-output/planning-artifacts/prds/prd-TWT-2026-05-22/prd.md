@@ -865,6 +865,7 @@ Authoring workflow `draft → review → publish`. Audience scoping per post: `p
 - **Workflow:** `draft` editable by author; `review` advances to `publish` only via a reviewer different from the author; `publish` triggers channel dispatch + audience-scoped rendering. Each transition audit-logged.
 - **Scheduled publishing:** posts queued with a future `publish_at`; system fires at the scheduled time with the same audit semantics.
 - **Push-channel selection per post:** opt-in per channel (`in_app_push`, `whatsapp`, `telegram_mirror`). Unselected channels do not receive the post.
+- ⚠ *Dated note, 2026-12-31 (`2026-12-31-752` item 1; nothing above is edited):* the choice of channels for each post is AMENDED. Members are told of news personally only by an app notification; staff choose only whether it is sent. Member feeds: row `10-32`.
 - Comments disabled by default (ADM-10) — avoid drama in gravitas context. Config flag exists for v2+.
 - Hindi + English required for `public` and `members-all` scoping; Hindi-only acceptable for `state=Bihar`.
 

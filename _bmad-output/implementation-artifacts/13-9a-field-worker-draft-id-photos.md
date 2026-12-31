@@ -523,7 +523,12 @@ draft, KYC and fence specs 194; the draft jobs 26; the domain's draft specs 119;
 Each fix was taken out once and its test seen to fail.
 **Who read the fixes (family 14):** a reader that did not write them (a separate Claude subagent, read only), twice: 6 findings and a test gap on the first round, all acted on; nothing of substance on the
 second, 3 notes. The one line added after it (a test) was not read. The build's last mend, `feb0235dc`, was read by this review's app Acceptance Auditor.
-**What 1A does not cover:** closing the app, or a member signing out and in again, forgets the hold; a send that never ends holds that camera until then. In a re-send that camera has only the phone's Back.
+**Second review of the fixes, 2026-12-31** (BigDev asked whether the patches had been reviewed adversarially: one reader had, ⛔ the three layers). A Blind Hunter,
+an Edge Case Hunter and an Acceptance Auditor read `7bb7e35f7`; their findings are fixed in `5086abebc` (BigDev, *"yes, go ahead"*, `-732` dated line): **"Use and continue" now
+waits while the person's own photo is still being sent** (AC6 gains that condition; it waits for the kinds the worker's set offers). The same three then read that commit's
+diff before it was committed: every finding low, recorded as `13.9a-D5` to `-D9` in `deferred-work.md`, ⛔ changed afterwards. 4,606 mobile tests, the photo specs (46),
+typecheck and lint of mobile and API on `twt-test`; 15 fixes taken out one at a time, each turning its test red. A second sign-in by the SAME member now keeps the hold.
+**Family 14:** the readers were separate Claude subagents, read only.
 
 ## Dev Notes
 

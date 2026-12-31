@@ -11,6 +11,7 @@ explicit refspec), on `origin/main` = `feb2a1d69`. Read from the code and the ru
 NUMBERS (read 2026-12-31 over every local branch and worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: this story holds `-765` and `-767` (`-764` is 14.13's, `-766` 14.10's) => next free `-768`. `main` ends at `-760`.
     Code review, 2026-12-31: it also holds `-771` (`-768` to `-770` are other branches') => next free `-772`.
+    ⚠ 2027-01-01: `-772` is taken on the 5.15 branch (`b9e2ee55b`). RE-READ before the next decision.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
   - Ledger: this file's creation is `2026-12-31cl`, its validation `2026-12-31cn`, the approval `2026-12-31cq`, the Hindi read `2026-12-31ct`, the note sent `2026-12-31cv`, the ruling `2026-12-31cx`.
 
@@ -185,9 +186,13 @@ Code review, 2026-12-31 (`bmad-code-review 6.46`), `feb2a1d69..292f3f7b0`, three
 - [x] [Review][Patch] LOW: a required test leg is missing — no live code crosses the change to a successor (*Tests*, API: "changed to a successor … between send and verify"). The only earlier code is checked before the succession [`apps/api/tests/integration/claims/helpline-answer.spec.ts:228`] — FIXED: a new leg, seen red with the claimant check taken out.
 - [x] [Review][Patch] LOW: `6.46-D3`, `D5` and `D6` name a trigger and no owner (checklist family 16; `D5` is since decided, `-771`) [`_bmad-output/implementation-artifacts/deferred-work.md`] — FIXED: `D3` row `6-22g`, `D6` BigDev.
 - [x] [Review][Defer] LOW: a member name that fails to decrypt reaches the card as "no name on record", so S8 says something untrue and the family is not told why [`apps/api/src/modules/member-validity/handlers.ts:286`] — deferred, pre-existing
-- [x] [Review][Defer] LOW: the staff label on the helpline certificate card and the nominee-refusals page still says another claim *"goes ahead"* when that claim is under appeal (`readClosedHolderRefusedBulk`; `6.46-D7`) — deferred, pre-existing
+- [x] [Review][Defer] LOW: the staff label on the helpline certificate card, the helpline nominee-finding card and the nominee-refusals page still says another claim *"goes ahead"* when that claim is under appeal (the certificate card and the refusals page through `readClosedHolderRefusedBulk`; the nominee-finding card says it for every closed claim; `6.46-D7`) — deferred, pre-existing
 
 **Who read the fixes (family 14):** three fresh readers (Blind Hunter, Edge Case Hunter, Acceptance Auditor) read the fix diff before it was committed: nothing high or medium; the wording they found is corrected.
+
+Corrected 2027-01-01: the three readers read the code and tests (`f359f3ae5`). The owners (patch 4, in the records commit) were read by the Acceptance Auditor only, as were the comment, test-title and story edits made after the three. A fourth reader, new to the work, then read `f359f3ae5` and `c962ae547`: the code changes do what the findings say, with one gap they bring (`6.46-D8`); `6.46-D7` was missing a screen, and this line claimed more than was done.
+
+- [x] [Review][Defer] LOW: if the second read fails, the operator is told to try again with a code already spent (`6.46-D8`) — deferred, ⛔ not pre-existing: the second read brought it
 
 **Run on `twt-test`, 2026-12-31:** domain helpline specs 47 passed, API helpline specs 33 passed, lint and typecheck of `@twt/api` and `@twt/domain` passed. ⛔ No full run.
 
@@ -317,3 +322,4 @@ Changed
 | 2026-12-31 | 1.4 | BUILT (`bmad-dev-story 6.46`): `ready-for-dev` → `in-progress` → `review`. One case beyond the table: the found-alive hold on a new request (Completion Notes; `6.46-D5`). ⛔ Pushed |
 | 2026-12-31 | 1.5 | Code review: `6.46-D5` decided by BigDev (`2026-12-31-771`), the table and AC5 name the case; 4 patches open. Next free decision `-772` |
 | 2026-12-31 | 1.6 | Code review: the 4 patches applied and read by a second set of readers; 2 deferred. Stays `review` until it lands |
+| 2027-01-01 | 1.7 | A fourth reader over the two review commits: records corrected (`6.46-D7`, who read what); `6.46-D8` recorded |

@@ -1,6 +1,6 @@
 # Trustee Panel — may eight messages you approved be made shorter?
 
-> **Status: UPDATED 2026-12-31, NOT SENT.** For BigDev to send. **It replaces the note sent to you earlier on 31 December;** please answer this one. What changed: the leaving pages no longer name the amount of the fee (Question 2). Three questions, about words only.
+> **Status: UPDATED and SENT to the Panel by BigDev, recorded 2026-12-31** (*"note sent"*). Not recorded: the channel, the time, and whether the text sent equals this file as committed at `0cc07048c`. **Not ruled yet;** the questions, options and suggestions are frozen from here. **It replaces the note sent to you earlier on 31 December;** please answer this one. What changed: the leaving pages no longer name the amount of the fee (Question 2). Three questions, about words only.
 > ⭐ **Nothing is live.** The system is not in production; no member has read these messages.
 > **Checked:** every command in E4 was run on 2026-12-31 and each result is as stated.
 

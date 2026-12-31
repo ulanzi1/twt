@@ -6,7 +6,7 @@ baseline_commit: 6c196196e
 
 Status: ready-for-dev
 
-**Decided:** DL1 to DL9 and the 32 texts of Part 1, English and Hindi (BigDev, `2026-12-31-755`). **Nothing is open for the build.** The Panel note (8 texts) was SENT, 2026-12-31; BigDev then took the amount of the fee out of the leaving pages (*"get rid of amount because that can change"*), and an UPDATED note that replaces it waits to be sent. Not ruled. The counsel question (6 texts) is written, not recorded as sent. Neither holds up the build (DL4). ⚠ The Hindi sentence of the note's Question 2 B was shown to BigDev before the send; no separate answer on it is recorded. If the Panel chooses 2 B, ask before building it.
+**Decided:** DL1 to DL9 and the 32 texts of Part 1, English and Hindi (BigDev, `2026-12-31-755`). **Nothing is open for the build.** The Panel note (8 texts) was SENT, 2026-12-31; BigDev then took the amount of the fee out of the leaving pages (*"get rid of amount because that can change"*), and the UPDATED note that replaces it is SENT too, the same day. Not ruled. The counsel question (6 texts) is written, not recorded as sent. Neither holds up the build (DL4). ⚠ The Hindi sentence of the note's Question 2 B was shown to BigDev before the send; no separate answer on it is recorded. If the Panel chooses 2 B, ask before building it.
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 2.8 at 6c196196e (= origin/main, fetched), worktree .claude/worktrees/2-8-short-notices, branch
@@ -95,7 +95,7 @@ No predicate that gates a member's access to a benefit is added or changed. Only
   - [x] 0.1 BigDev answered DL1 to DL9 and Part 1: `2026-12-31-755`, committed alone. It names the earlier approvals it changes.
   - [ ] 0.2 `git fetch`; rebase if main moved; run the count of F1 again; look at new long texts of other branches (F10).
   - [x] 0.3 Row `2-9` (privacy policy page) is in `epics.md` and `sprint-status.yaml`, backlog; 6-44 has its dated line. Row `2-8a` only at landing, if something is unanswered (DL4).
-  - [x] 0.4 The Panel note is WRITTEN: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-2-8-shorter-words.md`. First version (`56d718d9d`) sent 2026-12-31 (BigDev: *"note sent"*); updated the same day, without the amount of the fee, ⛔ not sent again, ⛔ not ruled. If the Panel chooses 2 B, the leaving pages carry the sentence in the note, not the words file.
+  - [x] 0.4 The Panel note is WRITTEN: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-2-8-shorter-words.md`. First version (`56d718d9d`) sent 2026-12-31 (BigDev: *"note sent"*); updated without the amount of the fee (`0cc07048c`) and SENT again the same day (*"note sent"*), ⛔ not ruled. A ruling is read against the updated note. If the Panel chooses 2 B, the leaving pages carry the sentence in the note, not the words file.
   - [x] 0.5 The counsel question is WRITTEN: `_bmad-output/planning-artifacts/counsel-question-2026-12-31-2-8-shorter-messages.md`. ⛔ Not sent.
 - [ ] **Task 1: the rule** (AC 1)
   - [ ] 1.1 The rule text into tone guide §1 and one checkbox into checklist §1, linked to each other. ⚠ The guide says each checklist item maps to one of its dimensions: keep it inside "Voice", ⛔ no fifth dimension. §5's table: the length check joins the "Automated floor" row.

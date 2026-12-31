@@ -138,8 +138,8 @@ death, the only addresses staff have are the postal addresses the family gives w
 
 **Where the Aadhaar address comes from in option A**
 - **DigiLocker:** it gives the address.
-- **Photos of cards:** they also photograph the **back** of their Aadhaar card, where the address is. The app hides the first eight digits and the square code
-  there too. The address is read from the photo, the person checks it, and the photo is kept with the others: four photos, not three. A field worker
+- **Photos of cards:** they also photograph the **back** of their Aadhaar card, where the address is. The app hides the first eight digits there
+  too. The address is read from the photo, the person checks it, and the photo is kept with the others: four photos, not three. A field worker
   helping them may take it.
 - **Typing the details:** they type where they live (a field worker helping them may type it), and send no photo of a card. On the call or at the meeting they show both sides of the original card, and
   the officer adds the address on it if it is different.
@@ -167,6 +167,12 @@ digits, and cannot start unless both are the same.
 
 ---
 
+**The square code on the Aadhaar card.** Anyone can print a false card, but the square code on today's cards is signed by the Aadhaar authority. The app will
+now check that signature and leave the code visible in the photo; until now it was to be hidden. Older printed codes can hold the whole Aadhaar number, so
+those stay hidden, and staff see that the code was not checked. A real code can be copied onto a false card, so staff still compare the face.
+
+---
+
 # How much to trust this note
 
 - **Earlier versions of this question:** none was sent.
@@ -184,6 +190,7 @@ digits, and cannot start unless both are the same.
     the person's permission. We have not tried it, and the Trust's own access to DigiLocker must allow it. If they send a photo of
     the card later, staff check it, as they do for those who send photos of their cards.
   - **The address.** A lawyer must also say whether we may take it from the Aadhaar and keep it.
+  - **The square code.** A lawyer must say whether the Trust has to register with the Aadhaar authority before it checks the code, and what it may keep from it.
   - **The back of the card.** The app's check for the Aadhaar number was made for the front. It refuses a photo in which it finds no number or no square code,
     so it must be tried on the backs of real cards, old and new. As on the front, it does not work on iPhones yet.
   - **How much work it is for staff.** Every member needs one look within 15 days. Nothing is measured.
@@ -250,11 +257,12 @@ is dropped from the screen about card photos (6 A); and everyone gives an addres
 - `mapEaadhaarToKycProfile` reads the photo in DigiLocker's reply (`Pht`) and stores it encrypted; when absent the person is still `aadhaar_kyc`, that is,
   confirmed. No live reply has been seen: the tests build their own.
 - `createDigiLockerProvider` reads the Aadhaar profile only; no code asks DigiLocker for a PAN. The line people read first says *"We only read your name,
-  date of birth and photo"* (`kyc.consent_explainer`). It leaves out the last four Aadhaar digits, which are kept too; Story 13.9a corrects it. The PAN sentence in question 3 comes
+  date of birth and photo"* (`kyc.consent_explainer`). It leaves out the last four Aadhaar digits, which are kept too; Story 13.9a drops the
+  sentence. The PAN sentence in question 3 comes
   only when a PAN can be shared.
 - `member_addresses` (Story 3.9) keeps every address a member adds after joining; nothing overwrites one. It does not record where an address came from. Only
   the member's own data download reads it, and gives the newest alone. The mapper for DigiLocker's reply reads no address.
-- `runAadhaarGate` hides every barcode and the first eight digits, and refuses a still with no number found or no QR. The kinds held are three (`pan_card`,
+- Today `runAadhaarGate` hides every barcode (row `3-16b` changes that) and the first eight digits, and refuses a still with no number found or no QR. The kinds held are three (`pan_card`,
   `aadhaar_masked`, `selfie`), and the consent line says *"three photos"*: a fourth needs a new kind and a new consent version.
 - `3.16-DL11c` in `deferred-work.md` already records that the after-death check cannot see the copies.
 - No column holds a member's PAN. `aadhaar_masked_id` holds the last four Aadhaar digits, and only DigiLocker fills it.

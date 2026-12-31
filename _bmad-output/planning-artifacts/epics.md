@@ -5410,7 +5410,7 @@ So that a family whose file the system cannot prove is not left with a drive tha
 
 ### Story 7.18: A Late Statement for Each of the Family's Accounts `[CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-18). Required before the first real drive (Row 81 (g)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-18-a-late-statement-for-each-family-account.md` (created and validated 2026-12-31; its build decisions are answered by `2026-12-31-745`; the family's words are the Panel's: the note is sent, not ruled).
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-18). Required before the first real drive (Row 81 (g)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-18-a-late-statement-for-each-family-account.md` (created and validated 2026-12-31; its build decisions are answered by `2026-12-31-745`; the family's words are ruled by the Panel, `2026-12-31-746`).
 
 As a member who paid into one of a family's two accounts,
 I want a drive to be marked Verified only after both accounts' statements have been checked,
@@ -5529,6 +5529,7 @@ So that I can send the statement myself, weeks after the claim was filed.
 **Given** a nominee whose drive is open, or closed and not yet Verified
 **When** they open the app
 **Then** something on Home leads to the statement page, and nobody else sees it
+**And** it is there from the first day of the drive, for the statements of both accounts *(added 2026-12-31, `2026-12-31-746`, Trustee-ratified)*
 
 **Given** the handover code has lapsed
 **When** the family sends a statement

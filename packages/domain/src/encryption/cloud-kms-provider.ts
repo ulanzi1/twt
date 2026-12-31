@@ -83,14 +83,16 @@ export function createCloudKmsProvider(opts: CloudKmsProviderOpts): KmsProvider 
       return new Uint8Array(Buffer.from(resp.plaintext as Uint8Array));
     },
     async computeHmac(hmacKeyRef, input, context) {
+      // Google signs under a key VERSION only; under the key's own name `macSign` fails every time (Story 14.9, F21).
+      if (!hmacKeyRef.keyVersion) {
+        throw new Error(`cloudKmsProvider.computeHmac: the signing key has no version (resource: ${hmacKeyRef.resourceName})`);
+      }
       await assertHsmProtection();
       const data = Buffer.concat([
         Buffer.from(`pariwar:${context.pariwarId}|`, 'utf-8'),
         Buffer.from(input),
       ]);
-      const name = hmacKeyRef.keyVersion
-        ? `${hmacKeyRef.resourceName}/cryptoKeyVersions/${hmacKeyRef.keyVersion}`
-        : hmacKeyRef.resourceName;
+      const name = `${hmacKeyRef.resourceName}/cryptoKeyVersions/${hmacKeyRef.keyVersion}`;
       const [resp] = await client.macSign({ name, data });
       if (!resp.mac) throw new Error('cloudKmsProvider.computeHmac: empty mac');
       return Buffer.from(resp.mac as Uint8Array);

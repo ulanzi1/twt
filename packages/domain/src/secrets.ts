@@ -9,21 +9,22 @@
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { getLogger } from '@twt/logger';
 
-const DEFAULT_SECRET_NAME = 'twt-dev-cloud-sql-conn-string';
+/** The development secret. ⛔ Production never asks for it (Story 14.9, F7). */
+const DEVELOPMENT_SECRET_NAME = 'twt-dev-cloud-sql-conn-string';
 
 /**
  * Resolves the database connection string. Order of precedence:
  *
  *   1. If NODE_ENV === 'production', or GOOGLE_APPLICATION_CREDENTIALS is set,
  *      or DRIZZLE_FORCE_SECRET_MANAGER === '1', fetch from Secret Manager via
- *      Application Default Credentials.
+ *      Application Default Credentials: the secret named by the caller, else by
+ *      DATABASE_URL_SECRET_NAME. In production one of the two must name it; elsewhere
+ *      the development secret is the default.
  *   2. Otherwise (local dev), read DATABASE_URL from env (loaded via dotenv).
  *
  * Never logs the resolved value.
  */
-export async function resolveConnectionString(
-  secretName: string = DEFAULT_SECRET_NAME,
-): Promise<string> {
+export async function resolveConnectionString(secretName?: string): Promise<string> {
   // Lowercase NODE_ENV — some hosting platforms set `Production` or `PRODUCTION`.
   // Trim GOOGLE_APPLICATION_CREDENTIALS — whitespace-only strings (`" "`) are
   // truthy under `!!` but point ADC at an invalid path.
@@ -35,7 +36,14 @@ export async function resolveConnectionString(
     process.env['DRIZZLE_FORCE_SECRET_MANAGER'] === '1';
 
   if (useSecretManager) {
-    return fetchConnectionString(secretName);
+    const name = secretName ?? (process.env['DATABASE_URL_SECRET_NAME']?.trim() || undefined);
+    if (name === undefined && nodeEnv === 'production') {
+      throw new Error(
+        '[secrets] DATABASE_URL_SECRET_NAME is required in production: the name of the Secret Manager secret that holds ' +
+          'the database address, e.g. twt-staging-cloud-sql-conn-string (DATABASE_URL is not read there)',
+      );
+    }
+    return fetchConnectionString(name ?? DEVELOPMENT_SECRET_NAME);
   }
 
   const url = process.env['DATABASE_URL'];
@@ -51,6 +59,15 @@ export async function resolveConnectionString(
   return url;
 }
 
+/**
+ * The name a secret has IN Google Secret Manager. Our setting names have dots (`sms.dlt.template_id.otp_login`); Google allows
+ * letters, digits, "-" and "_" only, so each dot becomes "-" here, at the one place that asks, and the operator creates
+ * `sms-dlt-template_id-otp_login` (Story 14.9, F9). The names in the database and in the DLT sheet keep their dots.
+ */
+export function secretManagerName(secretName: string): string {
+  return secretName.replaceAll('.', '-');
+}
+
 /** Fetch a secret payload from GCP Secret Manager via ADC. Never logs the value. */
 async function fetchFromSecretManager(secretName: string): Promise<string> {
   const projectId = process.env['GOOGLE_CLOUD_PROJECT'];
@@ -61,7 +78,7 @@ async function fetchFromSecretManager(secretName: string): Promise<string> {
   }
 
   const client = new SecretManagerServiceClient();
-  const name = `projects/${projectId}/secrets/${secretName}/versions/latest`;
+  const name = `projects/${projectId}/secrets/${secretManagerName(secretName)}/versions/latest`;
   // 10s ceiling — protects `db:migrate` and process startup from indefinite hangs
   // on Secret Manager API stalls (auth-token refresh storms, network partitions).
   // Mirrors the pg.Pool connectionTimeoutMillis ceiling so failure modes are uniform.

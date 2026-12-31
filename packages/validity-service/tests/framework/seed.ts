@@ -113,29 +113,12 @@ function makeFakeAdminSearchEncryption(): AdminSearchEncryption {
 }
 
 /**
- * Build the REAL Cloud KMS-backed admin-search encryption bundle — mirrors `apps/api/src/deps.ts`'s
- * `buildEncryptionDeps` `KMS_TEST_MODE=live` branch EXACTLY (same env var names) so the pre-launch 4L
- * run decrypts against the SAME operator-provisioned KEK the production app uses. Fails closed: throws
- * if any required env var is missing rather than silently falling back to the fake adapter.
+ * Build the REAL Cloud KMS-backed admin-search encryption bundle by the servers' own rule (`buildEncryptionFromSettings`, Story 14.9),
+ * so the pre-launch 4L run decrypts against the SAME operator-provisioned KEK the production app uses, and its signing key has a
+ * version. Fails closed: a missing setting throws and names itself, never a silent fall back to the fake adapter.
  */
 function makeCloudAdminSearchEncryption(): AdminSearchEncryption {
-  const kekResource = process.env['ADMIN_KEK_RESOURCE_NAME'];
-  const hmacResource = process.env['ADMIN_HMAC_RESOURCE_NAME'];
-  const projectId = process.env['GOOGLE_CLOUD_PROJECT'];
-  const location = process.env['ADMIN_KMS_LOCATION'];
-  if (!kekResource || !hmacResource || !projectId || !location) {
-    throw new Error(
-      '[measured-validation] KMS_TEST_MODE=live requires ADMIN_KEK_RESOURCE_NAME, ADMIN_HMAC_RESOURCE_NAME, ' +
-        'GOOGLE_CLOUD_PROJECT, ADMIN_KMS_LOCATION (mirrors apps/api/src/deps.ts buildEncryptionDeps)',
-    );
-  }
-  const kekRef: encryption.KmsKeyRef = { resourceName: kekResource };
-  const kms = encryption.createCloudKmsProvider({
-    kekRef,
-    hmacKeyRef: { resourceName: hmacResource },
-    projectId,
-    location,
-  });
+  const { kms, kekRef } = encryption.buildEncryptionFromSettings({ env: process.env, pepper: '', who: 'measured-validation' });
   return buildBundle('cloud-kms', kms, kekRef);
 }
 

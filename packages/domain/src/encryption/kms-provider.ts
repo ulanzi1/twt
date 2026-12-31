@@ -7,7 +7,7 @@
 export interface KmsKeyRef {
   /** Cloud KMS resource name: projects/<id>/locations/<loc>/keyRings/<ring>/cryptoKeys/<key>. */
   readonly resourceName: string;
-  /** Explicit version pin — rotation-safe. */
+  /** Explicit version pin — rotation-safe. REQUIRED for a signing (HMAC) key in Cloud KMS: Google signs under a version only (Story 14.9). */
   readonly keyVersion?: string;
 }
 

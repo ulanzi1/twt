@@ -34,6 +34,11 @@ type Storage = Pick<ClaimDocumentStorage, 'delete'>;
 
 export interface AppealPaperOriginalSweepDeps {
   readonly pool: pg.Pool;
+  /**
+   * The worker's claim-document store (`resolveClaimDocumentStorage`). ⚠ In PRODUCTION without `CLAIM_DOCUMENT_BUCKET` it refuses every
+   * call: on the local disk the api's file is ⛔ to be found, a "delete" would succeed by finding nothing, and the row would say the
+   * number is gone while it is stored.
+   */
   readonly storage: Storage;
   readonly encryption: Pick<JobsEncryptionDeps, 'kms' | 'kekRef'>;
   readonly now?: () => Date;
@@ -47,21 +52,6 @@ export interface AppealPaperOriginalSweepResult {
   readonly stuck: number;
   /** Rows whose member was erased: the erasure deleted the files itself, and the key that would say which is gone. */
   readonly erased: number;
-}
-
-/**
- * The claim-document store this sweep may delete from. ⚠ A PRODUCTION process with ⛔ `CLAIM_DOCUMENT_BUCKET` holds the local-disk fake, where the api's file is
- * ⛔ to be found and "delete" succeeds by finding nothing: the row would say the number is gone while it is stored. There every call is refused (the identity
- * sweep's rule, Story 3.16).
- */
-export function appealPaperSweepStorage(env: { readonly CLAIM_DOCUMENT_BUCKET?: string | undefined; readonly NODE_ENV?: string | undefined }, store: Storage): Storage {
-  const bucket = env.CLAIM_DOCUMENT_BUCKET?.trim();
-  if ((bucket !== undefined && bucket !== '') || env.NODE_ENV?.trim().toLowerCase() !== 'production') return store;
-  return {
-    async delete() {
-      throw new Error('CLAIM_DOCUMENT_BUCKET is not set — no paper is deleted by this process');
-    },
-  };
 }
 
 /** `erased` — ⛔ nothing here to delete and ⛔ nothing to record. */

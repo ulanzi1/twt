@@ -6,28 +6,17 @@
 import { randomUUID } from 'node:crypto';
 
 import { encryption } from '@twt/domain';
+import { resolveClaimDocumentStorage } from '@twt/platform-adapters';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { APPEAL_PAPER_ORIGINAL_SWEEP_RUN_CAP, appealPaperSweepStorage, runAppealPaperOriginalSweep } from '../src/appeal-paper-original-sweep.js';
+import { APPEAL_PAPER_ORIGINAL_SWEEP_RUN_CAP, runAppealPaperOriginalSweep } from '../src/appeal-paper-original-sweep.js';
 import { buildJobsEncryptionDeps } from '../src/deps.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const enc = buildJobsEncryptionDeps('appeal-paper-original-sweep-live-pepper');
 /** Marks this file's rows. */
 const DARKENED_BY = 'appeal-paper-original-sweep-live-test';
-
-describe('the store the sweep may delete from', () => {
-  const real = { delete: async () => undefined };
-  it('production with no bucket refuses every delete; a named bucket, or anywhere else, is the store given', async () => {
-    for (const env of [{ NODE_ENV: 'production' }, { NODE_ENV: ' Production ', CLAIM_DOCUMENT_BUCKET: '  ' }]) {
-      await expect(appealPaperSweepStorage(env, real).delete!('k')).rejects.toThrow('CLAIM_DOCUMENT_BUCKET');
-    }
-    expect(appealPaperSweepStorage({ NODE_ENV: 'production', CLAIM_DOCUMENT_BUCKET: 'b' }, real)).toBe(real);
-    expect(appealPaperSweepStorage({ NODE_ENV: 'test' }, real)).toBe(real);
-    expect(appealPaperSweepStorage({}, real)).toBe(real);
-  });
-});
 
 describe.skipIf(!DATABASE_URL)('Story 6.43 — the retry of a darkened paper’s first file (live DB, own-committing)', { timeout: 60_000 }, () => {
   let pool: pg.Pool;
@@ -178,7 +167,10 @@ describe.skipIf(!DATABASE_URL)('Story 6.43 — the retry of a darkened paper’s
 
   it('a process that may not delete records nothing', async () => {
     const p = await waitingPaper();
-    await run({ storage: appealPaperSweepStorage({ NODE_ENV: 'production' }, storage) });
+    // The worker's own store (Story 14.9: the shared rule `resolveClaimDocumentStorage`, tried store by store in platform-adapters): no bucket in production.
+    const lines: string[] = [];
+    await run({ storage: resolveClaimDocumentStorage({ NODE_ENV: 'production' }, (line) => lines.push(line)) });
+    expect(lines).toEqual([expect.stringContaining('CLAIM_DOCUMENT_BUCKET')]);
     expect(await stateOf(p.paperId)).toEqual({ waiting: true, gone: false });
     await run(); // leave nothing waiting
   });

@@ -8,7 +8,6 @@
 // fake provider + a frozen clock + a capturing audit sink (see
 // tests/integration/_setup.ts) — this factory is the production/dev path.
 
-import { createHash } from 'node:crypto';
 
 import { createDb, resolveConnectionString, resolveSecretValue, waOptIn, type Db } from '@twt/domain';
 import { encryption } from '@twt/domain';
@@ -64,19 +63,14 @@ import { createPgBossModerationNotifyEnqueuer } from './modules/member-moderatio
 import { createPgBossClaimOcrParityEnqueuer } from './modules/claims/ocr-parity-queue.js';
 import { createPgBossCycleSpawnEnqueuer } from './modules/claims/cycle-spawn-queue.js';
 import {
-  createGcsClaimDocumentStorage,
   createInMemoryBankIfscLookup,
-  createLocalFsClaimDocumentStorage,
+  resolveClaimDocumentStorage,
   createChromiumContributionNotePdfRenderer,
-  createGcsBankStatementStorage,
-  createLocalFsBankStatementStorage,
+  resolveBankStatementStorage,
   createNoOpStatementScanner,
-  createGcsSelfVerifyScreenshotStorage,
-  createLocalFsSelfVerifyScreenshotStorage,
-  createGcsHelpdeskAttachmentStorage,
-  createLocalFsHelpdeskAttachmentStorage,
-  createGcsMemorialPhotoStorage,
-  createLocalFsMemorialPhotoStorage,
+  resolveSelfVerifyScreenshotStorage,
+  resolveHelpdeskAttachmentStorage,
+  resolveMemorialPhotoStorage,
   identityDocumentStorageIsUnconfigured,
   resolveIdentityDocumentStorage,
 } from '@twt/platform-adapters';
@@ -85,48 +79,13 @@ import { consoleNiyamavaliAmendedHook } from './modules/rules/notification-hook.
 import { consolePoolFixedAmountChangedHook } from './modules/pool-fixed-amount/notification-hook.js';
 import { createToneReviewAuditSink } from './modules/tone-review/index.js';
 
-/** Derive a deterministic 32-byte fake key from a label + the pepper (local/CI only). */
-function deriveFakeKey(label: string, pepper: string): Uint8Array {
-  return new Uint8Array(createHash('sha256').update(`${label}|${pepper}`).digest());
-}
-
 /**
- * Build the admin-identity encryption deps. Default `fake` provider (local/CI) is
- * keyed deterministically off the pepper so blind indexes are stable across a dev
- * session; `live` wires Cloud KMS with the configured key resource names.
+ * Build the admin-identity encryption deps from the process's settings: stand-in keys in local work and CI (keyed off the pepper, so
+ * blind indexes are stable across a dev session), Cloud KMS under `KMS_TEST_MODE=live`, and ⛔ nothing else in production. The rule is
+ * `@twt/domain`'s, shared with the jobs worker (Story 14.9): what one writes, the other reads.
  */
 export function buildEncryptionDeps(pepper: string): EncryptionDeps {
-  const mode = process.env['KMS_TEST_MODE'] ?? 'fake';
-  if (mode === 'live') {
-    const kekResource = process.env['ADMIN_KEK_RESOURCE_NAME'];
-    const hmacResource = process.env['ADMIN_HMAC_RESOURCE_NAME'];
-    const projectId = process.env['GOOGLE_CLOUD_PROJECT'];
-    const location = process.env['ADMIN_KMS_LOCATION'];
-    if (!kekResource || !hmacResource || !projectId || !location) {
-      throw new Error(
-        '[deps] KMS_TEST_MODE=live requires ADMIN_KEK_RESOURCE_NAME, ADMIN_HMAC_RESOURCE_NAME, ' +
-          'GOOGLE_CLOUD_PROJECT, ADMIN_KMS_LOCATION',
-      );
-    }
-    const kekRef = { resourceName: kekResource };
-    const hmacKeyRef = { resourceName: hmacResource };
-    return {
-      kms: encryption.createCloudKmsProvider({ kekRef, hmacKeyRef, projectId, location }),
-      kekRef,
-      hmacKeyRef,
-    };
-  }
-  if (mode !== 'fake') {
-    throw new Error(`[deps] KMS_TEST_MODE must be 'fake' or 'live', got ${JSON.stringify(mode)}`);
-  }
-  return {
-    kms: encryption.createFakeKmsProvider({
-      kekBytes: deriveFakeKey('twt-admin-kek', pepper),
-      hmacKeyBytes: deriveFakeKey('twt-admin-hmac', pepper),
-    }),
-    kekRef: { resourceName: 'fake:admin-kek' },
-    hmacKeyRef: { resourceName: 'fake:admin-hmac' },
-  };
+  return encryption.buildEncryptionFromSettings({ env: process.env, pepper, who: 'deps' });
 }
 
 /**
@@ -465,6 +424,7 @@ export async function createDeps(config: ApiConfig): Promise<AppDeps> {
       'boot: IDENTITY_DOCUMENT_BUCKET is NOT set in production — identity photo uploads, links and deletes are refused until it is (roster Row 61 (g))',
     );
   }
+  const reportUnconfigured = (line: string): void => getLogger().error(line);
   const connectionString = await resolveConnectionString();
   const { db, pool } = createDb(connectionString);
 
@@ -573,6 +533,8 @@ export async function createDeps(config: ApiConfig): Promise<AppDeps> {
     surveyPublishQueue: await createPgBossSurveyPublishEnqueuer(connectionString),
     // Story 10.10 (AC8) — the moderation-notice producer. Send-only; apps/jobs owns the fan-out.
     moderationNotifyQueue: await createPgBossModerationNotifyEnqueuer(connectionString),
+    // ⚠ The five stores below, in PRODUCTION without their bucket: each refuses every call and writes one error line now
+    // (Story 14.9, DL3; the ID photos' rule). "Else a shared local-disk fake" in their notes is dev / CI only.
     // Claim-document object store (Story 6.5, Decision D1) — the live GCS adapter when
     // CLAIM_DOCUMENT_BUCKET is set (private bucket, asia-south1), else a shared local-disk
     // fake (dev/CI — no live bucket). The bytes never touch Postgres; only the object key +
@@ -581,62 +543,29 @@ export async function createDeps(config: ApiConfig): Promise<AppDeps> {
     // per-process in-memory store is invisible to the other (a real local upload would 404
     // in the OCR job). The local-fs fake resolves to the same fixed temp directory in both
     // processes with no extra config.
-    claimDocumentStorage: process.env['CLAIM_DOCUMENT_BUCKET']
-      ? createGcsClaimDocumentStorage({
-          bucketName: process.env['CLAIM_DOCUMENT_BUCKET'],
-          ...(process.env['GOOGLE_CLOUD_PROJECT']
-            ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] }
-            : {}),
-        })
-      : createLocalFsClaimDocumentStorage(),
+    claimDocumentStorage: resolveClaimDocumentStorage(process.env, reportUnconfigured),
     // Bank-statement object store (Story 9.3, Decision D3) — a NEW port instance (the 6.5 PATTERN, not a
     // claim-document reuse): the live GCS adapter when BANK_STATEMENT_BUCKET is set (private bucket,
     // asia-south1, Tier-1 encrypted at rest — ADR-0034), else a shared local-disk fake (dev/CI). The raw
     // statement bytes live in the blob store; only the object key + provenance metadata persist (as the
     // reconciliation.statement-uploaded event — no PII rows, Decision D2). Same shared-filesystem-fake
     // reasoning as claimDocumentStorage (a future apps/jobs matcher re-reads the blob by key, D2).
-    bankStatementStorage: process.env['BANK_STATEMENT_BUCKET']
-      ? createGcsBankStatementStorage({
-          bucketName: process.env['BANK_STATEMENT_BUCKET'],
-          ...(process.env['GOOGLE_CLOUD_PROJECT']
-            ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] }
-            : {}),
-        })
-      : createLocalFsBankStatementStorage(),
+    bankStatementStorage: resolveBankStatementStorage(process.env, reportUnconfigured),
     // Self-verify screenshot object store (Story 9.7, Decision D1) — a NEW port instance (the 6.5/9.3
     // PATTERN, not a reuse): the live GCS adapter when SELF_VERIFY_SCREENSHOT_BUCKET is set (private
     // bucket, asia-south1, Tier-1 encrypted at rest), else a shared local-disk fake (dev/CI). Only the
     // object key + the mismatch reference persist (as the reconciliation.self-verify-screenshot-uploaded
     // event — no PII rows, Decision D2). Same shared-filesystem-fake reasoning as bankStatementStorage.
-    selfVerifyScreenshotStorage: process.env['SELF_VERIFY_SCREENSHOT_BUCKET']
-      ? createGcsSelfVerifyScreenshotStorage({
-          bucketName: process.env['SELF_VERIFY_SCREENSHOT_BUCKET'],
-          ...(process.env['GOOGLE_CLOUD_PROJECT']
-            ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] }
-            : {}),
-        })
-      : createLocalFsSelfVerifyScreenshotStorage(),
+    selfVerifyScreenshotStorage: resolveSelfVerifyScreenshotStorage(process.env, reportUnconfigured),
     // Helpdesk-attachment object store (Story 10.2, AC6) — a NEW port instance (the 6.5/9.3 PATTERN,
     // not a reuse): the live GCS adapter when HELPDESK_ATTACHMENT_BUCKET is set (private bucket,
     // asia-south1), else a shared local-disk fake (dev/CI). The bytes never touch Postgres; only the
     // object key + PII-safe metadata (filename/content_type/size) persist on the ticket's JSONB
     // attachments[]. Same shared-filesystem-fake reasoning as the sibling stores.
-    helpdeskAttachmentStorage: process.env['HELPDESK_ATTACHMENT_BUCKET']
-      ? createGcsHelpdeskAttachmentStorage({
-          bucketName: process.env['HELPDESK_ATTACHMENT_BUCKET'],
-          ...(process.env['GOOGLE_CLOUD_PROJECT']
-            ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] }
-            : {}),
-        })
-      : createLocalFsHelpdeskAttachmentStorage(),
+    helpdeskAttachmentStorage: resolveHelpdeskAttachmentStorage(process.env, reportUnconfigured),
     // ⭐ Story 11b.4 (MA8) — the family memorial's photo store: the live GCS adapter when MEMORIAL_PHOTO_BUCKET is set (a
     // PRIVATE bucket; ⛔ no Terraform — the helpdesk env-only precedent), else a shared local-disk fake (dev/CI).
-    memorialPhotoStorage: process.env['MEMORIAL_PHOTO_BUCKET']
-      ? createGcsMemorialPhotoStorage({
-          bucketName: process.env['MEMORIAL_PHOTO_BUCKET'],
-          ...(process.env['GOOGLE_CLOUD_PROJECT'] ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] } : {}),
-        })
-      : createLocalFsMemorialPhotoStorage(),
+    memorialPhotoStorage: resolveMemorialPhotoStorage(process.env, reportUnconfigured),
     // ⭐ Story 3.16 (DL1 / DL6) — the uploaded identity photos' store: its OWN private bucket (`IDENTITY_DOCUMENT_BUCKET`;
     // ⛔ Terraform — env-only; Row 61 (g) records its settings). Unset: a shared local-disk fake in dev / CI, and in PRODUCTION a
     // store that refuses every call (code review R7 — one rule for this process and the jobs process, `resolveIdentityDocumentStorage`).

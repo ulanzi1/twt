@@ -4,7 +4,8 @@
 // Public API:
 //   - Tier model: PiiTier, PII_TIER_1/2/3
 //   - KMS seam: KmsProvider, KmsKeyRef, EncryptionContext
-//   - Providers: createCloudKmsProvider (production), createFakeKmsProvider (tests)
+//   - Providers: createCloudKmsProvider (production), createFakeKmsProvider (tests);
+//     buildEncryptionFromSettings chooses between them from a server's settings
 //   - Tier-1 envelope: encryptTier1, decryptTier1, Tier1Ciphertext,
 //                      serializeEnvelope, parseEnvelope
 //   - Tier-2 blind index: blindIndex
@@ -48,6 +49,8 @@ export {
 
 export { createCloudKmsProvider, type CloudKmsProviderOpts } from './cloud-kms-provider.js';
 export { createFakeKmsProvider } from './fake-kms-provider.js';
+// Story 14.9 (AC4) — a server's keys from its settings, one rule for the api and the jobs worker.
+export { buildEncryptionFromSettings, type EncryptionMaterial, type EncryptionSettingsInput } from './from-settings.js';
 
 // Story 8.8 (Task 1) — the member PII field-class constants + the field crypto helpers, relocated
 // from apps/api so apps/jobs' live notification fan-out can resolve delivery targets under the SAME

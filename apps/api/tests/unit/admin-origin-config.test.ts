@@ -38,8 +38,14 @@ describe('WEBAUTHN_EXPECTED_ORIGIN — the exact origin a browser sends, or the 
 
 describe('in a deployment — a bare host name under the passkey domain', () => {
   const deployed = (origin: string, rpId = 'example.org'): string =>
-    loadConfig({ ...base, NODE_ENV: 'production', OTP_AUDIT_CORRELATION_KEY: 'k', WEBAUTHN_RP_ID: rpId, WEBAUTHN_EXPECTED_ORIGIN: origin })
-      .webauthn.expectedOrigin;
+    loadConfig({
+      ...base,
+      NODE_ENV: 'production',
+      OTP_AUDIT_CORRELATION_KEY: 'k',
+      MEMBER_JWT_PRIVATE_KEY_SECRET_NAME: 'twt-staging-member-jwt-private-key',
+      WEBAUTHN_RP_ID: rpId,
+      WEBAUTHN_EXPECTED_ORIGIN: origin,
+    }).webauthn.expectedOrigin;
 
   it.each(['https://admin.example.org', 'https://admin.staging.example.org'])('%s starts, unchanged', (origin) => {
     expect(deployed(origin)).toBe(origin);

@@ -111,7 +111,6 @@ import { registerClaimOcrParityWorker } from './claim-ocr-parity.js';
 import {
   APPEAL_PAPER_ORIGINAL_SWEEP_TZ,
   DEFAULT_APPEAL_PAPER_ORIGINAL_SWEEP_CRON,
-  appealPaperSweepStorage,
   registerAppealPaperOriginalSweepCron,
 } from './appeal-paper-original-sweep.js';
 import {
@@ -194,11 +193,9 @@ import { createConfigShepherdFallbackResolver } from './shepherd-fallback-resolv
 import { consoleShepherdAssignedNotificationHook } from './shepherd-notification-hook.js';
 import { createDeterministicOcrProvider } from './ocr/index.js';
 import {
-  createGcsBankStatementStorage,
-  createGcsClaimDocumentStorage,
-  createLocalFsBankStatementStorage,
-  createLocalFsClaimDocumentStorage,
   identityDocumentStorageIsUnconfigured,
+  resolveBankStatementStorage,
+  resolveClaimDocumentStorage,
   resolveIdentityDocumentStorage,
 } from '@twt/platform-adapters';
 // Story 8.8 — the audit sink + the PII-safe rendered-message HMAC the live fan-out dispatches through.
@@ -317,6 +314,9 @@ const POOL_SPAWN_CHILD_CONCURRENCY = Number(
 function logError(scope: string, err: unknown): void {
   logger.error({ scope, err }, 'jobs error');
 }
+
+/** One line at the start for a kind of upload this process has no bucket for (Story 14.9, DL3). */
+const reportUnconfigured = (line: string): void => logger.error(line);
 
 async function main(): Promise<void> {
   // Validate numeric env overrides before any resource allocation (NaN from a
@@ -742,26 +742,16 @@ async function main(): Promise<void> {
     // CLAIM_DOCUMENT_BUCKET is set, else a shared local-disk fake (dev/CI — no live bucket) —
     // MUST be shared-filesystem, not an in-process Map: apps/api and apps/jobs are separate
     // processes, so a per-process in-memory store would be invisible to this worker (a real
-    // local upload would 404 here). Reuses the same jobs KMS deps (data-export precedent) for
+    // local upload would 404 here). In production without the bucket it refuses every call (Story 14.9,
+    // the api's own rule). Reuses the same jobs KMS deps (data-export precedent) for
     // the Tier-1 decrypt/encrypt.
-    const claimDocumentBucket = process.env['CLAIM_DOCUMENT_BUCKET'];
-    const claimDocumentStorage = claimDocumentBucket
-      ? createGcsClaimDocumentStorage({
-          bucketName: claimDocumentBucket,
-          ...(process.env['GOOGLE_CLOUD_PROJECT']
-            ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] }
-            : {}),
-        })
-      : createLocalFsClaimDocumentStorage();
+    const claimDocumentStorage = resolveClaimDocumentStorage(process.env, reportUnconfigured);
 
     // ── The retry of a darkened appeal paper's first file (Story 6.43, DL14) ──
-    // A production process with no bucket refuses to delete, so a row is ⛔ recorded as gone from a disk the api never wrote (`appealPaperSweepStorage`).
-    if (!process.env['CLAIM_DOCUMENT_BUCKET']?.trim() && process.env['NODE_ENV']?.trim().toLowerCase() === 'production') {
-      logger.error('boot: CLAIM_DOCUMENT_BUCKET is NOT set in production — a darkened paper’s first copy, with the full number, cannot be deleted by the retry until it is set');
-    }
+    // A production process with no bucket refuses to delete, so a row is ⛔ recorded as gone from a disk the api never wrote (the store's own rule).
     await registerAppealPaperOriginalSweepCron(
       boss,
-      { pool, storage: appealPaperSweepStorage(process.env, claimDocumentStorage), encryption: jobsEncryption },
+      { pool, storage: claimDocumentStorage, encryption: jobsEncryption },
       { cron: APPEAL_PAPER_ORIGINAL_SWEEP_CRON, tz: APPEAL_PAPER_ORIGINAL_SWEEP_TZ },
     );
 
@@ -1165,17 +1155,9 @@ async function main(): Promise<void> {
     // idempotently + monotonically. The recovery cron sweep (MATCHER_CRON, every 4h IST — D7's contracted
     // "6×/day") re-enqueues per live, then per closed, cycle; the apps/api post-commit upload enqueue is the latency optimizer.
     // Storage is env-gated exactly like claimDocumentStorage: the live GCS adapter when BANK_STATEMENT_BUCKET
-    // is set, else the shared local-disk fake (dev/CI). D6 — the confirmed-notify push is wired best-effort
+    // is set, else the shared local-disk fake (dev/CI; in production it refuses). D6 — the confirmed-notify push is wired best-effort
     // POST-COMMIT to the Story 8.8 CONTRIBUTION_NOTIFY_CONFIRMED seam (a failed enqueue never fails a confirm).
-    const bankStatementBucket = process.env['BANK_STATEMENT_BUCKET'];
-    const bankStatementStorage = bankStatementBucket
-      ? createGcsBankStatementStorage({
-          bucketName: bankStatementBucket,
-          ...(process.env['GOOGLE_CLOUD_PROJECT']
-            ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] }
-            : {}),
-        })
-      : createLocalFsBankStatementStorage();
+    const bankStatementStorage = resolveBankStatementStorage(process.env, reportUnconfigured);
     await registerReconciliationMatchWorkers(
       boss,
       {

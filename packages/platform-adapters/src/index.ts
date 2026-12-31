@@ -101,3 +101,15 @@ export {
   resolveIdentityDocumentStorage,
 } from './identity-document-storage/resolve.js';
 export type { IdentityDocumentStorageEnv } from './identity-document-storage/resolve.js';
+
+// Story 14.9 (DL3) — which store each of the other five kinds of upload gets: ONE rule for the api and the jobs worker, the identity
+// photos' own (a production process without the bucket refuses, ⛔ its own disk).
+export {
+  resolveBankStatementStorage,
+  resolveClaimDocumentStorage,
+  resolveHelpdeskAttachmentStorage,
+  resolveMemorialPhotoStorage,
+  resolveSelfVerifyScreenshotStorage,
+  type ReportUnconfigured,
+} from './bucket-storage/resolve.js';
+export type { BucketStorageEnv } from './bucket-storage/rule.js';

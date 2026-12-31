@@ -487,7 +487,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     inviteLinks: { enabled: env['INVITE_LINKS_ENABLED'] === '1', origin: resolveAppLinksOrigin(env['APP_LINKS_BASE_URL']) },
     memberJwt: {
       algorithm: 'ES256',
-      privateKeySecretName: env['MEMBER_JWT_PRIVATE_KEY_SECRET_NAME'] ?? 'twt-dev-member-jwt-private-key',
+      // Story 14.9 (F7) — production names its own secret; ⛔ the development one is never assumed there.
+      privateKeySecretName: isProd
+        ? requireEnv(env, 'MEMBER_JWT_PRIVATE_KEY_SECRET_NAME')
+        : (env['MEMBER_JWT_PRIVATE_KEY_SECRET_NAME'] ?? 'twt-dev-member-jwt-private-key'),
       privateKeyEnvFallback: env['MEMBER_JWT_PRIVATE_KEY_ENV_FALLBACK'] ?? 'MEMBER_JWT_PRIVATE_KEY',
     },
     auditOtpCorrelationKey: isProd

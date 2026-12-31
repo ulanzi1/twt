@@ -15,7 +15,7 @@ export {
   type Db,
   type DbSchema,
 } from './db.js';
-export { resolveConnectionString, resolveSecretValue } from './secrets.js';
+export { resolveConnectionString, resolveSecretValue, secretManagerName } from './secrets.js';
 // Single canonical-JSON home (DD-1 / Story 1.10). @twt/events re-exports these
 // for backward compatibility — see packages/events/src/canonical-json.ts.
 export { canonicalJsonStringify } from './canonical-json.js';

@@ -4,7 +4,9 @@ baseline_commit: 2cdcda6a5
 
 # Story 7.25: The family can open and send its statement `[CORRECTIVE]`
 
-Status: review
+Status: done
+
+**Landed 2027-01-01:** PR #461 by fast-forward, `8104dce19..45a7f9070`, 39 commits (`scripts/land.sh 461`); the pull request's CI run `53025965253` and `main`'s run `53028417929`, both 57/57. ⚠ Not deployed. Still owed: the tone review of the words.
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 7.25 at 2cdcda6a5 (= origin/main, fetched), worktree .claude/worktrees/7-25-family-opens-statement,
@@ -217,11 +219,12 @@ An app that is killed can leave a copy, as today; the phone clears that folder b
   list item, the cache and timeout items discharged by name; `11b.8-D14` in part; `6.22c-CR-W8`: its upload half ends, because no code is needed, and its memorial half stays; `6.22c-CR-W3`: no longer touches statements; *"Nominee Console reads the member contributor list"* ends with DL5;
   `6.43-D5`: its trigger, *"the first screen that clears them"*, is this story: say so there. The appeal's paper is ⛔ not changed here; its owner stays BigDev).
 - [x] **Task 7 — the words** (PQ1, PQ2): put in the ruled words, the new `upload.intro` and the removed `intro` included, with a test that reads them from the entry `2026-12-31-762` (as `statement-refusal-copy.test.ts` does). The microcopy gate, `fursat-pressure` included.
-- [ ] **Task 8 — prove it**
+- [x] **Task 8 — prove it**
   - [x] 8.1 Unit, render and API tests (below), typecheck after writing them, lint, the wording gates.
   - [x] 8.2 ⭐ Emulator, Hindi and English, letter size 1.0 and 2.0, with a real API and a made-up drive whose code has lapsed: Home → page → file → read; a locked file with more than five minutes before its password; both accounts one after the other; airplane mode, on a phone that has opened the page before and on one that has not; the drive settled while the page is open, and text 2 still there a minute later; the arrow
     back. TalkBack does not block (`-568`).
-  - [ ] 8.3 After the code review: the pull request's CI run, green on its last commit. Write its run id here. ⛔ No `ci:local` beside it (BigDev, 2026-12-31).
+  - [x] 8.3 After the code review: the pull request's CI run, green on its last commit. Write its run id here. ⛔ No `ci:local` beside it (BigDev, 2026-12-31). **Run `53025965253` on `45a7f9070`: 57/57.** An earlier run, `53010602014`, was red twice
+    on live tests in `apps/jobs` that depend on the year (none of them this story's); they were fixed on their own branch first (PR #462, `8104dce19`, tests only).
 
 ### Review Findings
 
@@ -328,8 +331,9 @@ Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2026-12-31.
 
 ### Debug Log References
 
-**Rebased three times** (twice while the branch was unpushed): onto `b0da2bc52` (old head `72b5117b6`) and onto `feb2a1d69` (old head `e3b614124`). The old heads are kept as `refs/backup/7-25-before-rebase-1` and `-2`. The frontmatter keeps the first baseline.
+**Rebased four times** (twice while the branch was unpushed): onto `b0da2bc52` (old head `72b5117b6`) and onto `feb2a1d69` (old head `e3b614124`). The old heads are kept as `refs/backup/7-25-before-rebase-1` and `-2`. The frontmatter keeps the first baseline.
 The third, for the pull request, onto `origin/main` `976855e96` (backup branch `backup/7-25-pre-rebase3-2026-12-31`): 38 commits for 38, only the status ledger's context differs, the decision log byte for byte. The reviewed commit `878975b92` is now `ad9591e27`; the review's fix `e55c62d94` -> `609806766`, its record `0634279e9` -> `25c5a5cc0`. The tests ran before this rebase, which brought in records only.
+The fourth, onto `8104dce19` (PR #462, the year fix): 39 commits for 39, every one identical. **The ids as landed:** the reviewed commit is `dc65668d7`; the review's fix `692b0b1b9`, its record `ea7785a66`; the tip `45a7f9070`.
 
 **Tests** all ran on `twt-test` (own folder, database and port), none on the Mac.
 - After the first rebase: the whole API suite, 5,358 passed, 2 skipped; the app 4,584 passed; i18n, api-client, 16 gates, lint and typecheck green.
@@ -437,4 +441,5 @@ CI-wiring green. The lines that protect the no-button guard (two) and the keyboa
 | Date | Version | What |
 |---|---|---|
 | 2026-12-31 | 2.1 | Code review: three readers, then readers of the fixes. 4 patches applied, 1 looked at and not so, 1 taken out and deferred, 2 more faults found while applying and fixed; 6 deferred, 11 dismissed. Status stays review: 8.3 (the pull request's CI run) open, and not landed |
+| 2027-01-01 | 2.2 | LANDED on main (PR #461, `8104dce19..45a7f9070`, run `53025965253` 57/57). Status: done |
 | 2026-12-31 | 2.0 | Built: Tasks 0 to 7, 8.1 and 8.2. Decision `-760` renumbered `-763`. Status in-progress -> review; 8.3 open |

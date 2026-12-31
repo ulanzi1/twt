@@ -6,12 +6,13 @@ baseline_commit: 8180aa809
 
 Status: ready-for-dev
 
-**Decided:** the row, and that it comes before the first deployment (`2026-12-30-742` item 4 and its dated line). **⚠ OPEN: DL1 to DL7 below.** The criteria are written on the proposed answers; ⛔ no code before BigDev has answered. No question for the Panel.
+**Decided:** the row, and that it comes before the first deployment (`2026-12-30-742` item 4 and its dated line); DL1 to DL7, all as proposed (`2026-12-31-753`). Nothing is open. No question for the Panel.
 
 <!--
 v1.0 (2026-12-31) - CREATED by bmad-create-story 14.9. Branch story/14-9-the-four-images-start-and-the-public-pages-are-reachable, worktree .claude/worktrees/14-9-images-start, cut from origin/main 8180aa809.
 No upstream: push the first time with an explicit refspec.
-NUMBERS, seen 2026-12-31: decision ids up to -751 are used on other branches | row 14-10 is free | migration, permission key, flag, event type, ADR: NONE. Re-take before writing one.
+v1.1 (2026-12-31) - DL1 to DL7 answered by BigDev, all as proposed (-753); row 14-10 minted.
+NUMBERS, seen 2026-12-31: decision id next free -754 (-745 to -752 are on other branches) | migration, permission key, flag, event type, ADR: NONE. Re-take before writing one.
 "Tried" = run on the test server twt-test, 2026-12-31, in throwaway containers, on 8180aa809: images built from `git archive HEAD` with BuildKit; NODE_ENV=production; Postgres 16 migrated from the repo; Traefik 3.8.3 reading Docker's labels. Google Secret Manager was answered from memory by a preloaded script, MSG91 was an address that refuses, and the admin image was a stand-in. ⛔ Nothing was tried against Google Cloud, Cloudflare or Dokploy.
 "Read" = read in the file or the official page named.
 The trial's scripts are on the server in ~/t149 (stub.cjs, probe.ts, stack3.sh, hc.sh, pub5.sh); its checkout is ~/work-14-9, its bare repo ~/twt-14-9.git.
@@ -60,9 +61,9 @@ so that staff can sign in and visitors can read the site.
 | F19 | Docker ends a container 10 s after asking it to stop; jobs gives running work 30 s (`JOBS_SHUTDOWN_TIMEOUT_MS`) | Read |
 | F20 | No CI job builds an image. F1 to F3 and F6 to F9 all stood on `main` with green runs | Read |
 
-## Build decisions: ⚠ OPEN, put to BigDev 2026-12-31 (all are the author's: nothing here is a member's right or a disclosure)
+## Build decisions: ANSWERED 2026-12-31, all as proposed (`2026-12-31-753`; all are the author's: nothing here is a member's right or a disclosure)
 
-| DL | Question | Proposed, and its cost | Other option |
+| DL | Question | Decided, and its cost | Other option |
 |---|---|---|---|
 | **DL1** | How do the api and jobs run in the image? | **A: from the source, with `tsx`,** as in development and in the tests. Cost: `tsx` becomes a production package, and a start takes about 10 s | **B: from the built files.** Cost: F3's three repairs, through every package and the word files the phone app shares; one of the three fails silently when missed |
 | **DL2** | Stand-in encryption keys in production (F8)? | **A: the api and jobs refuse to start.** Cost: the first deployment, staging too, waits until the Cloud KMS keys exist. What is saved under stand-in keys cannot be read once the real ones are set | **B:** start with an error in the log. Cost: real members' data can be stored that way |
@@ -132,14 +133,14 @@ No predicate that gates a member's access to a benefit is added or changed. DL3 
 
 **AC9 - Tried once, all four together,** on the test server, and written into the Debug Log: the real `compose.yaml`, the four real images from `git archive HEAD`, Traefik 3.8.3 as in 14.8's AC7. F14's addresses; sign-in up to the first refusal (`/login` on the admin host shows the form, and a wrong password is answered by the api, not by an origin error); the api restarted while `/api/v1` is asked. ⛔ Say "tried", never "deployed".
 
-**AC10 - The papers.** `infra/dokploy/README.md`: the settings of AC3, `PUBLIC_HOST`, the one public rule, the certificate step by step (DL5) with *"write down the day it ends"*, the secrets the operator creates with their exact names. The two START commands in `dlt-template-requests-6-19.md` and `apps/jobs/README.md`, and a DATED line at roster Row 32 (its note (5) names `node apps/jobs/dist/src/…`; ⛔ the note itself is not edited). `.env.example`. Deferred-work: D-12, D-14, CR-D2-1.12, 14.7a-D2, the 6-30 item, the `OTP_AUDIT…` item, W12, R25 and the dotted names, each closed by a dated line. Row `14-10` in `sprint-status.yaml` and `epics.md` (DL6). ⛔ `docs/runbooks/deploy.md` is not edited: it is signed.
+**AC10 - The papers.** `infra/dokploy/README.md`: the settings of AC3, `PUBLIC_HOST`, the one public rule, the certificate step by step (DL5) with *"write down the day it ends"*, the secrets the operator creates with their exact names. The two START commands in `dlt-template-requests-6-19.md` and `apps/jobs/README.md`, and a DATED line at roster Row 32 (its note (5) names `node apps/jobs/dist/src/…`; ⛔ the note itself is not edited). `.env.example`. Deferred-work: D-12, D-14, CR-D2-1.12, 14.7a-D2, the 6-30 item, the `OTP_AUDIT…` item, W12, R25 and the dotted names, each closed by a dated line. ⛔ `docs/runbooks/deploy.md` is not edited: it is signed.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 - Before any code**
-  - [ ] 0.1 BigDev's answers to DL1 to DL7, as a decision entry, committed alone; this file corrected where an answer differs.
+  - [x] 0.1 BigDev's answers to DL1 to DL7: `2026-12-31-753`, committed alone.
   - [ ] 0.2 `git fetch`; rebase if `main` has moved. Row `5-15`'s branch adds a line to `compose.yaml` (`PUSH_FIREBASE_SA_SECRET_NAME`) and changes the lockfile.
-  - [ ] 0.3 Row `14-10` (`backlog`), if DL6 is A.
+  - [x] 0.3 Row `14-10` (`backlog`) in `sprint-status.yaml` and `epics.md`, with the deferred item pointing at it.
 - [ ] **Task 1 - The tests first,** red on today's files: the settings test (AC3), the public addresses (AC6.4), the refusals (AC4), the stores (AC5). `turbo.json`: their `inputs` name `infra/dokploy/compose.yaml` and the source folders they read, or a change there runs nothing.
 - [ ] **Task 2 - The refusals and the stores** (AC4, AC5).
 - [ ] **Task 3 - The images** (AC1, AC2).
@@ -197,7 +198,7 @@ The Google projects and the machine's rights, the KMS keys for staging and produ
 14.8: labels are tried with real Traefik, not only read; a check must be shown to fail; a fresh reader found faults in every round of fixes. 14.7a: servers log through `@twt/logger`, ⛔ never `console`; the refusals of AC4 at the start use the same way out as today's (`fatal boot error` in the api, `jobs error` in jobs).
 
 ### References
-`2026-12-30-742` item 4 and its dated line · `2026-10-10-312` AL9 (DL4 replaces its routing) · `2026-08-21-145` item 2 (F17) · ADR-0006 (Cloud KMS) · ADR-0011 §4 to §6 · ADR-0022 (the public server's own database address) · Story 3.16 (R7, the refusing store) · Story 6.43 and 7.19 (the worker threads) · roster Rows 26, 29, 32, 72 (h) · deferred-work: D-12, D-14, CR-D2-1.12, 14.7a-D2, W12, R25, "Dotted Secret Manager names", the 6-30 item on `public`, the 14.8 item on `OTP_AUDIT_CORRELATION_KEY`
+`2026-12-31-753` · `2026-12-30-742` item 4 and its dated line · `2026-10-10-312` AL9 (DL4 replaces its routing) · `2026-08-21-145` item 2 (F17) · ADR-0006 (Cloud KMS) · ADR-0011 §4 to §6 · ADR-0022 (the public server's own database address) · Story 3.16 (R7, the refusing store) · Story 6.43 and 7.19 (the worker threads) · roster Rows 26, 29, 32, 72 (h) · deferred-work: D-12, D-14, CR-D2-1.12, 14.7a-D2, W12, R25, "Dotted Secret Manager names", the 6-30 item on `public`, the 14.8 item on `OTP_AUDIT_CORRELATION_KEY`
 
 ## Dev Agent Record
 
@@ -214,3 +215,4 @@ The Google projects and the machine's rights, the KMS keys for staging and produ
 ### Change Log
 
 - 2026-12-31: created (v1.0), DL1 to DL7 open.
+- 2026-12-31: DL1 to DL7 answered, all as proposed (`2026-12-31-753`); row `14-10` minted (v1.1). Not validated.

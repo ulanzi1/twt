@@ -8444,7 +8444,7 @@ epic** (a deferral naming an epic expires unowned).
   production often enough to need one — whichever comes first. ⚠ That story must ALSO decide whether
   to widen the audit substrate, because the view is only as good as the row.
 
-- **⚠ THE FORWARDED RATE-LIMIT KEY IS CALLER-SUPPLIED** (NEW — Story 11a.3) — **Recorded as a
+- ⭐ **2026-12-31: owner is row `14-10` (`2026-12-31-753` item 6); still open.** **⚠ THE FORWARDED RATE-LIMIT KEY IS CALLER-SUPPLIED** (NEW — Story 11a.3) — **Recorded as a
   network precondition, ⛔ NOT fixed** (`-143` cl.9). `apps/api` runs `trustProxy: true`, which is
   what makes per-visitor keying possible at all through the SSR proxy — and simultaneously means a
   caller reaching `apps/api` **directly** can spoof `X-Forwarded-For` and evade the per-IP ceiling.

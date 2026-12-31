@@ -2,6 +2,7 @@
 # last_updated: 2026-12-31db (cl to da are on other branches) (STORY 7.25 - CODE REVIEW done: 4 patches applied, 1 looked at and not so, 1 built and taken out (BigDev), 2 more faults found while applying and fixed (a band under the statement page after the keyboard closed; a card with no file button); 6 deferred, 11 dismissed, 0 decisions; tests on twt-test; emulator Hindi and English at 2.0. Row stays review: Task 8.3 open, not landed. Records only)
 # last_updated: 2026-12-31ck (cg and ch are main's, ci is 2.8's) (STORY 7.25 - BUILT via bmad-dev-story, rebased onto main feb2a1d69 (2.8 landed): row in-progress -> review. A family finds its statement page on Home and sends statements without a code. Decision -760 of this story renumbered -763; ledger bv relabelled cj. Emulator pass done, TalkBack not run. Open: code review, then the pull request's CI run (8.3). Not pushed.)
 # last_updated: 2026-12-31co (ci to cn are on other branches; 10-32 is on Story 10.31's branch) (THREE ROWS ADDED, backlog, BigDev: "give all three a row" - 10-33 the helpdesk subcategory shows its code, 10-34 two buttons both called "Add a file", 10-35 the form's example text is cut at font 2.0. All three seen on the emulator in Story 2.8's second pass; none is from 2.8. Records only.)
+# last_updated: 2027-01-01d (FOUR ROWS MINTED (backlog) by `2027-01-01-774` (BigDev: "yes"), the builds of the Panel ruling `-773`: 3-21-face-photo-from-every-member-and-staff-match-it-for-digilocker, 3-22-pan-number-and-last-four-aadhaar-digits-from-every-member, 3-23-address-gender-and-a-parents-or-spouses-name-from-every-member, 6-51-the-inspector-uses-the-members-face-photo; epics stubs; nothing created or built; on story/13-9a-field-worker-draft-id-photos; not pushed; records only).
 # last_updated: 2027-01-01b (PANEL RULING - the note of 30 December, seven questions, all A => Decision 2027-01-01-773 (Trustee-ratified, DR + KB, relayed by BigDev), committed alone on story/13-9a-field-worker-draft-id-photos; note marked ruled; roster Rows 61 and 78 dated lines; 13.9a is as ruled (item 6); items 1-5 and 7 need their own stories, no row minted; not pushed; records only).
 # last_updated: 2026-12-31ci (STORY 2.8 - DONE. PR #459 LANDED on main by fast-forward, 4898bfcb3..feb2a1d69, 16 commits; the PR's run 52986682293 and main's run 52989700525 57/57 on attempt 1; story and row done; AI-12-1 done. The 6 texts counsel has a say on were not answered: row 2-8a minted, backlog (`-755` DL4). Not deployed. The terms are not yet published; row 2-9, the privacy policy page, is backlog)
 # last_updated: 2026-12-31ch (bw to cf are on other branches) (STORY 2.8 - rebased onto origin/main 4898bfcb3 (14.9 landed) for the pull request; the 2.8 BUILT line relabelled bj -> cg; friction declaration added. Row stays review: done only after landing. Records only.)
@@ -22939,6 +22940,10 @@ development_status:
   # taken back to the step they stopped at by a generalised Home "Finish joining" card (any pre-Submit member, fee switch ON or OFF) and
   # one read route `GET /member/joining/next-step`; closes 3.15 D1 (pre-Submit half), 3.17 F7 and 3.17 W10 when it lands. ⛔ Panel item.
   3-18-return-to-unfinished-joining: done
+  # 2027-01-01 (ledger `2027-01-01d`): rows from the Panel's ruling `2027-01-01-773`, placed by `-774`. Not created.
+  3-21-face-photo-from-every-member-and-staff-match-it-for-digilocker: backlog
+  3-22-pan-number-and-last-four-aadhaar-digits-from-every-member: backlog
+  3-23-address-gender-and-a-parents-or-spouses-name-from-every-member: backlog
   epic-3-retrospective: done
 
   # ==========================================================================
@@ -23961,6 +23966,8 @@ development_status:
   # 6-49 — NEW 2026-12-30 (author-commit `2026-12-30-738` item 4, from the Panel's ruling `2026-12-30-737` Q6): the reviewers say at a first meeting whether an inspector goes, and meet again after the visit.
   # ⛔ `cleared` in any Pariwar before it is `done` (appeal README §3, condition 7). ⛔ Approval without a visit (`-285` stands).
   6-49-reviewers-can-send-an-inspector-before-a-final-no: backlog
+  # 2027-01-01 (ledger `2027-01-01d`): rows from the Panel's ruling `2027-01-01-773`, placed by `-774`. Not created.
+  6-51-the-inspector-uses-the-members-face-photo: backlog
   epic-6-retrospective: done
 
   # ==========================================================================

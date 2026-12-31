@@ -2496,6 +2496,30 @@ MEMBERS, takes the claim-intake key first and reads state and `P` unbounded, wit
 never read for renewal; no member words change; contract and PRD / architecture text stop saying `paid_at + 365 d`; end-to-end reachability on the
 real producers.
 
+### Story 3.21: Every New Member Gives a Fresh Face Photo, and Staff Match It Before a DigiLocker User Is Confirmed `[SURFACE]`
+
+> ⚠ **Added 2027-01-01** from [`2027-01-01-773`](../../.decision-log.md#decision-2027-01-01-773) (`-773` items 1, 2 and 5 (the photo line)), placed by [`2027-01-01-774`](../../.decision-log.md#decision-2027-01-01-774). The row is `3-21-face-photo-from-every-member-and-staff-match-it-for-digilocker` (`backlog`). A stub — its create-story writes the story.
+
+**Scope (in brief):** a face photo from everyone who joins, whichever way, taken in the app by them or by the field worker helping them (also where DigiLocker is the only way; there still no photo of the cards); a person who used DigiLocker is confirmed only when staff see the new face matches the Aadhaar photo, else they show an original ID in a meeting or on a video call; the line *"We take your photo for identity verification."* / *"हम पहचान की पुष्टि के लिए आपकी फ़ोटो लेते हैं।"*.
+
+**Open:** how someone who cannot or will not be photographed finishes (not designed); whether DigiLocker always sends the Aadhaar photo (only made-up data tried). **Go-live waits for** counsel: may a face photo be asked of every member and used so; may the Aadhaar photo be compared; are the short lines enough.
+
+### Story 3.22: Every New Member Gives a PAN Number and the Last Four Digits of Their Aadhaar `[SURFACE]`
+
+> ⚠ **Added 2027-01-01** from [`2027-01-01-773`](../../.decision-log.md#decision-2027-01-01-773) (`-773` items 3 and 5 (the numbers line)), placed by [`2027-01-01-774`](../../.decision-log.md#decision-2027-01-01-774). The row is `3-22-pan-number-and-last-four-aadhaar-digits-from-every-member` (`backlog`). A stub — its create-story writes the story.
+
+**Scope (in brief):** the two numbers from everyone (read from the card photos, typed and checked by an officer, or from DigiLocker with the PAN shared only if the person says yes); no PAN when the waiting period ends means a member who is not confirmed, never refused for it; a PAN of a banned person cannot join, one of another member is looked into by staff; reminders inside the 15 days; the line *"We keep your PAN number and the last four digits of your Aadhaar to prevent fraud."* / *"धोखाधड़ी रोकने के लिए हम आपका पैन नंबर और आधार के आख़िरी चार अंक रखते हैं।"* The full Aadhaar number is never kept.
+
+**Open:** the November refusal words speak of a mobile number: a change for a PAN returns to the Panel; whether the Trust's own DigiLocker access allows a PAN. **Go-live waits for** counsel: may a PAN be asked of every member and used so (the claimant PAN question already waits, row `6-22e`).
+
+### Story 3.23: Every New Member Gives Their Address, Gender and a Parent's or Spouse's Name `[SURFACE]`
+
+> ⚠ **Added 2027-01-01** from [`2027-01-01-773`](../../.decision-log.md#decision-2027-01-01-773) (`-773` item 7), placed by [`2027-01-01-774`](../../.decision-log.md#decision-2027-01-01-774). The row is `3-23-address-gender-and-a-parents-or-spouses-name-from-every-member` (`backlog`). A stub — its create-story writes the story.
+
+**Scope (in brief):** from DigiLocker with the Aadhaar, or typed with a photo of the BACK of the Aadhaar card (first eight digits hidden; also with a field worker's help); *"Do you still live at this address?"* and both addresses kept when they differ; no Aadhaar card means another government photo ID shown to staff; seen by the District Admin, the Pariwar Admin and, after a death is reported, the inspector of that visit.
+
+**Open:** the phone check was made for the front of the card: it must be tried on real backs, and does not work on iPhones yet; DigiLocker may not give the parent's or spouse's name. **Go-live waits for** counsel: may the address be taken and kept, may an Aadhaar card be required, may gender and the name be kept.
+
 ---
 
 ## Epic 4: Niyamavali Rules Engine & Member Validity Service
@@ -5030,6 +5054,14 @@ As a family that asked for a review, I want the people who look again to ask the
 **Ruled:** the reviewers say at a first meeting whether an inspector goes. If not, they decide there. If so, the visit is made while the review is open, and they meet again before deciding. ⛔ Request is approved without a visit ([`-285`](../../.decision-log.md#decision-2026-10-06-285), unchanged).
 
 **To settle at create-story:** which step holds the first meeting (step 1 is one person; step 2 is the panel); how "no visit needed" is recorded, and by whom; who may go, and that they do not also decide; the visit's own states, as none can be written during a review today (`CLAIM_REVIEW_WINDOW_STATES`); how long a review waits for a visit that cannot be made; whether a Panel member who decides about a lapse may ask for one (⛔ ruled: the §0 gate); what the family is told about the visit (the Panel's words). Story 6.43 already shows whether an inspector has visited.
+
+### Story 6.51: The Ground Inspector Sees the Member's Face Photo and May Show It to the Family and Neighbours `[SURFACE]`
+
+> ⚠ **Added 2027-01-01** from [`2027-01-01-773`](../../.decision-log.md#decision-2027-01-01-773) (`-773` item 4), placed by [`2027-01-01-774`](../../.decision-log.md#decision-2027-01-01-774). The row is `6-51-the-inspector-uses-the-members-face-photo` (`backlog`). A stub — its create-story writes the story.
+
+**Scope (in brief):** the inspector of that visit sees the face photo, only the face, never the cards, only until the visit is finished, each look recorded; the line *"Only the District Admin for your district and the Pariwar Admin see them."* changes to speak of *"the photos of your cards"* (Hindi to be read by BigDev).
+
+**Open:** needs row `3-21` first: members who typed or used DigiLocker have no face photo until then. **Go-live waits for** counsel: may the photo be used after a death.
 
 ## Epic 7: Pool Engine & Cycle Spawn
 

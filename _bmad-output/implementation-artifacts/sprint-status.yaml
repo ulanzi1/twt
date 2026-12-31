@@ -1,3 +1,4 @@
+# last_updated: 2027-01-01m (STORY 5.15 - DONE. PR #464 LANDED on main by fast-forward, 38b82f5e0..93350adde, 17 commits, scripts/land.sh 464; PR run 53046316575 57/57 on attempt 2 (one admin test flaked on attempt 1: field-worker-appeals, 'Find's lodging panel'); main's run 53050716406 57/57 on attempt 1. Row review -> done, story v3.0. Not live: nothing is deployed; roster Row 84 (a) to (f). Rows 5-17, 5-18, 5-19 backlog. Records only.)
 # last_updated: 2027-01-01l (STORY 5.15 rebased onto main 38b82f5e0 after 6.46: ledger letters x, ac and as relabelled dm, dn and do. Code merged with no conflict. Row stays review until the PR is landed. Next: push, PR.)
 # last_updated: 2027-01-01k (STORY 6.46 - DONE. PR #463 LANDED on main by fast-forward, 9b565b09b..a5dcc327c, 16 commits; the PR's run 53039436274 and main's run 53041572522 57/57; story and row done; Row 82 (e) met. Records only.)
 # last_updated: 2027-01-01j (STORY 6.46 - rebased a second time, onto origin/main 9b565b09b (7.25 and 13.9a landed), for the pull request; 15 commits, each with the same changes; conflicts in the record ledgers and friction-budget only; 5215ce0e8 built, 1b39c562d decision -771, 5585299a8 review fixes, d3cd448e3 review records; ledger 2026-12-31cq RELABELLED dl. Row stays review. Records only.)
@@ -23128,7 +23129,8 @@ development_status:
   # 2026-12-31 (ledger `2026-12-31af`): validated, v1.2.
   # 2026-12-31 (ledger `2026-12-31ag`): in progress (`bmad-dev-story`). Tasks 1 to 6 first; Task 7 waits for the two files from Google.
   # 2026-12-31 (ledger `2026-12-31dj`): built, rebased onto main 976855e96, seen with real messages; in-progress -> review. The full ci:local once, after the review.
-  5-15-the-app-receives-push-messages: review
+  # 2027-01-01 (ledger `2027-01-01m`): LANDED (PR #464); review -> done. Not live: roster Row 84 (a) to (f).
+  5-15-the-app-receives-push-messages: done
   # 2026-12-30 (ledger `2026-12-30bv`): minted by `2026-12-30-744` item 2 (from 7-29). The Telegram channel posts once that a poll is open; staff post it to the WhatsApp Channel by hand. Words approved. Needs a migration. The Panel is to be told.
   5-16-the-official-channels-say-a-poll-is-open: backlog
   # 2026-12-31: minted by `2026-12-31-749` item 1 (from 5-15). Needs a second library, an Apple developer account and a real iPhone.

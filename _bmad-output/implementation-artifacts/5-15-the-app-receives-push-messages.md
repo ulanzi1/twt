@@ -4,7 +4,7 @@ baseline_commit: d897cebbf
 
 # Story 5.15: The App Receives Push Messages `[CORRECTIVE / SURFACE]`
 
-Status: review
+Status: done
 
 **Decided:** DL1 to DL9 and the words W1 to W10 (BigDev, `2026-12-31-749`), all as proposed. The two files from Google (Task 0.2) are on BigDev's Mac, ⛔ in the repository. No question for the Trustee Panel (see "Why no Panel question").
 
@@ -182,10 +182,10 @@ What is sent, to whom and in which words was ruled before. Push as the main chan
   - [x] 6.5 ⚠ A departure from `architecture.md` §4.7 item 2, to be said in the header of `push-tap.ts`: for another Pariwar's link it wants an offer to change over. The app has one Pariwar for each sign-in and nothing to change over to, so Home opens.
   - ⚠ Changed by the code review (2026-12-31): 6.1, a `tickets` link opens Home (`-749` item 7); 6.3, a tap no longer leaves a `(membership)` page or `(contribution)/yogdaan`: each has a form (AC 11).
 - [x] **Task 7: emulator pass** (Pixel with Google Play, a NEW dev build with the Firebase file; ⚠ check the Mac's load first). A real message through `createFcmProvider` with the test project. Seen with own eyes: the pop-up in both languages and at font 2.0; both buttons; Android's question; a message with the app closed, behind and in front; the tap to a poll, to membership and to Home; a sign-out, then a message to the first member that does NOT arrive; a second member; notifications switched off, then opening the app; no poll pop-up right after Android's question (F15); a registration that fails without internet and works on return to the running app (F14); after a tap, the app closed by Android (`adb shell am kill`) and reopened from the recent apps: the tap does not come again (F16); the icon. **Write down what Google answers** for (a) an address whose phone has notifications switched off, and (b) a deleted address: F2, F9 and DL5 rest on it. If (b) is accepted, stop and ask: the server must then strike the address too (DL5 B). BigDev looks at the pop-up and at a message in the tray. TalkBack does not block landing (`-568`).
-- [ ] **Task 8: tests, gates, records**
+- [x] **Task 8: tests, gates, records**
   - [x] 8.1 The tests of the next section. ⛔ On the test server, never on the Mac.
   - [x] 8.2 `friction-budget.md`: a heading `**Story 5.15 disposition (…):**` and a row or the reason why none. CI reads committed history.
-  - [ ] 8.3 Lint and typecheck of everything, then the root gates (`microcopy:test`, survey-advisory with the changed poll files, i18n parity, `app-config:check`, friction). The full `ci:local` once, after the code review.
+  - [x] 8.3 Lint and typecheck of everything, then the root gates (`microcopy:test`, survey-advisory with the changed poll files, i18n parity, `app-config:check`, friction). The full `ci:local` once, after the code review. ⭐ The full gate is GitHub's run on the pull request (ADR-0047), ⛔ a `ci:local` on top: PR #464, run `53046316575`, 57/57 on attempt 2.
   - [x] 8.4 `deferred-work.md`: close D8, the `twt://` consumer item and "`parseDeepLink` accepts pairings…" (Task 6.1 checks the id), for Android; **KD-4** (notices still on the phone of a member reported dead) goes to row `5-18`; "Duplicated … `fcm.ts` and `apns.ts`": its trigger is met, one field in one file, left as it is, one dated line; the items below. `epics.md`, sprint row, ledger. `third-party-dependency-inventory.md`: what is set up now.
 
 ### Review Findings
@@ -323,7 +323,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 
 ### Completion Notes List
 
-- **Built, and seen working with real messages.** BigDev looked at pictures of the pop-up (also in large letters), of a message in the tray and of the settings page, 2026-12-31: *"They are fine"*. One thing is open on purpose: the full `ci:local`, which runs once after the code review (Task 8.3).
+- **Built, and seen working with real messages.** BigDev looked at pictures of the pop-up (also in large letters), of a message in the tray and of the settings page, 2026-12-31: *"They are fine"*. The code review ran after that, and the story is landed (Change Log 3.0).
 - **For the reviewer:** rebased 2026-12-31 onto main `976855e96`; the story's diff is `976855e96..HEAD`, ⛔ not from `baseline_commit`, which is older than the rebase. (Rebased again 2027-01-01: the story's commits are those on the branch that `main` does not have.) One conflict in code: Home, beside Story 2.8's terms link.
 - **Seen on the emulator (Pixel 9, Android 15, 2026-12-31), a dev build with a PLACEHOLDER Firebase file; taps were started through `adb` as Google's library hands them over, ⛔ by a real message:**
   - The pop-up in Hindi and English, and in Hindi at font 2.0; both buttons; it comes before an open poll. Android's question: after a yes, a no and a second no. **F15 holds:** no poll follows, from the pop-up or from the page, and it comes at the next real return.
@@ -430,3 +430,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 | 2026-12-31 | 2.0 | Rebased; Task 7 done with real messages, but for BigDev's look; Google's two answers bear out F2, F9 and DL5. Status: review |
 | 2026-12-31 | 2.1 | BigDev looked at the pictures: fine. Task 7 closed |
 | 2027-01-01 | 2.2 | Code review: 1 finding to row `5-19`, 2 decided (`-772`), 9 patches applied and read again; 11 dismissed. Emulator check of the three fixes done; rebased onto `8104dce19` (the New Year test fix), the whole jobs suite 2,924 passed |
+| 2027-01-01 | 3.0 | LANDED: PR #464, fast-forward `38b82f5e0..93350adde`, 17 commits. PR run `53046316575` 57/57 on attempt 2 (attempt 1: one admin test, in `field-worker-appeals.test.tsx`, a file this story does not touch, failed once and passed on the re-run). Main's run `53050716406` 57/57 on attempt 1. Row review -> done. ⛔ Not live: nothing is in production; roster Row 84 (a) to (f) |

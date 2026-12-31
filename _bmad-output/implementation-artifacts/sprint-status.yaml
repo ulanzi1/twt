@@ -1,3 +1,4 @@
+# last_updated: 2027-01-01c (a and b are on other branches) (STORY 6.44 - BUILT: row in-progress -> review, v1.8. The family's request page starts with its step; "request for support" for "claim"; the wording gate checks the word. Four live tests of apps/jobs are red on every branch since the new year, not from this story; fixed on fix/live-tests-in-the-new-year, not landed. Next: `bmad-code-review 6.44`. Not pushed. Records only.)
 # last_updated: 2026-12-31di (STORY 6.44 - dev-story STARTED: row ready-for-dev -> in-progress; Task 0 done, nothing to rebase (origin/main 976855e96), next free decision -771. Not pushed. Records only.)
 # last_updated: 2026-12-31dh (STORY 6.44 - the counsel question WRITTEN, five questions, not sent; it holds go-live (roster Row 69 (a)), not the build. Story v1.7. Next: `bmad-dev-story 6.44`. Not pushed. Records only.)
 # last_updated: 2026-12-31dg (STORY 6.44 - the Panel RULED, Q1 A, Q2 A, Q3 A (`2026-12-31-770`, Trustee-ratified, DR + KB, committed alone): the word in eight more messages, shorter refusal lines, a line for a closed collection. Story v1.6, row stays ready-for-dev; no Panel question is open. Next: `bmad-dev-story 6.44`. Not pushed. Records only.)
@@ -24041,7 +24042,8 @@ development_status:
   # 2026-12-31 (ledger `2026-12-31dg`): RULED (`2026-12-31-770`): Q1 A, Q2 A, Q3 A; v1.6 carries it. ⛔ Panel question open. Counsel's question is still to be written (Task 0.5).
   # 2026-12-31 (ledger `2026-12-31dh`): the counsel question is WRITTEN, not sent (BigDev sends). It holds go-live, not the build.
   # 2026-12-31 (ledger `2026-12-31di`, `bmad-dev-story 6.44`): ready-for-dev -> in-progress. On `origin/main` 976855e96, nothing to rebase. 6-46 is BUILT on its own branch, not landed: the later lander keeps one copy of `status_line.approved` and `status_line.collection_open`.
-  6-44-family-claim-status-line-and-request-for-support-word: in-progress
+  # 2027-01-01 (ledger `2027-01-01c`): BUILT, in-progress -> review (v1.8). Next: `bmad-code-review 6.44`. Task 8.3's CI part waits for the pull request, and that needs `fix/live-tests-in-the-new-year` on main first.
+  6-44-family-claim-status-line-and-request-for-support-word: review
   # 6-45 — NEW 2026-12-29 (`2026-12-29-717`, Trustee-ratified, B): staff can record whether a person is the one found on a REFUSED request too, so the answer text 6-42 holds (`-716` Q2 B) can go.
   # Today `nomineeActStateRefusal` refuses it (`claim_not_open`) once no request for the death is open. Its scope also: a claim with no determination counts nobody as cleared (`deferred-work.md`, 6-42 review). Its date is BigDev's.
   # 2026-12-31 (ledger `2026-12-31f`, `bmad-create-story 6.45`): story written (v1.0), backlog -> ready-for-dev. DL1-DL8 and S1-S3 proposed; PQ1 and PQ2 are the Panel's, no note written, neither blocks the build. No migration. Next: Task 0 (BigDev).

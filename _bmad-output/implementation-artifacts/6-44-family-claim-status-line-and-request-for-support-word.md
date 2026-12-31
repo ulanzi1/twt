@@ -3,7 +3,7 @@ baseline_commit: 976855e96
 ---
 # Story 6.44: A Family Sees Where Its Request Stands, in the Word "Request for Support" `[SURFACE]`
 
-Status: in-progress
+Status: review
 
 <!-- v1.7 - 2026-12-31, the Panel RULED, all A (`-770`); the words APPROVED (`-769`). DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
 on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run.
@@ -149,47 +149,47 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
   - [x] 0.3 BigDev sent the Panel note, 2026-12-31. Its E4 was run again the same day.
   - [x] 0.4 Recorded, each committed alone: DL1–DL14 and the two questions (`-768`), the words (`-769`, which names the five author-commits whose words change).
   - [x] 0.5 The counsel question is WRITTEN from the approved words: `counsel-question-2026-12-31-6-44-what-a-family-reads-about-its-request.md`, ⛔ sent (BigDev sends). It holds go-live, ⛔ the landing.
-- [ ] **Task 1 — The step on the server** (AC1, AC4, AC7)
-  - [ ] 1.1 `packages/domain/src/claim/request-step.ts`: `REQUEST_STEPS`; the pure `requestStep({ claimState, poolState, hasConfirmedPayment, foundAlive, closedNoResponse })`, its states in a `Record<ClaimLifecycleState, …>` or a `switch` that ends in `never`; `readRequestStep(db, pariwarId, claimRow, closedNoResponse)`.
-  - [ ] 1.2 The pool and the found-alive rule are read only for `state_trustee_approved`, `approved` and `settled`. Read `pools` by `claim_case_id` AND `pariwar_id`, all rows, and pick by the order under the table. `NO_LATER_ALIVE_FINDING` names the bare `"claims"`: select from `claims` UNALIASED. Import it from `../pool/public-read.js`: that file reaches ⛔ `claim/index.ts`, so ⛔ cycle (traced).
+- [x] **Task 1 — The step on the server** (AC1, AC4, AC7)
+  - [x] 1.1 `packages/domain/src/claim/request-step.ts`: `REQUEST_STEPS`; the pure `requestStep({ claimState, poolState, hasConfirmedPayment, foundAlive, closedNoResponse })`, its states in a `Record<ClaimLifecycleState, …>` or a `switch` that ends in `never`; `readRequestStep(db, pariwarId, claimRow, closedNoResponse)`.
+  - [x] 1.2 The pool and the found-alive rule are read only for `state_trustee_approved`, `approved` and `settled`. Read `pools` by `claim_case_id` AND `pariwar_id`, all rows, and pick by the order under the table. `NO_LATER_ALIVE_FINDING` names the bare `"claims"`: select from `claims` UNALIASED. Import it from `../pool/public-read.js`: that file reaches ⛔ `claim/index.ts`, so ⛔ cycle (traced).
     - ⭐ **The confirmed payment: "is there one?", ⛔ a count.** A new `poolHasLiveConfirmation(db, { pariwarId, poolIds })` in `packages/domain/src/contribution/read.ts` (⛔ cycle either: traced), asked only for `settled` pools. It answers true at the FIRST `contribution.confirmed` of the pool that no `reconciliation.confirmation-reversed` names (`LIMIT 1`). Compare the generated columns `contribution_pool_id` and `contribution_reversed_event_id` (migration `0185`, both indexed), ⛔ `payload ->> …`: under RLS a JSON comparison never becomes an index condition. Copy the shape and the two `OFFSET 0` fences of `listActedMemberIdsForPool`'s bounded read; the reason stands in its comments.
     - ⛔ `CONFIRMED_CONTRIBUTION_COUNT`: it compares `payload ->> 'poolId'` and counts everything, so each opening of a completed request could read all events of the Pariwar.
-  - [ ] 1.3 Tests, pure: every row; all 16 states × each pool state and none × a confirmed payment or not × found alive or not. Live database: a `spawned`, `live`, `closed`, `settled` pool; a settled one with ⛔ payment, with only a rejected one, with one confirmed and then reversed, with one reversed and confirmed again, and with one reversed beside one that stands; ⭐ the answer equals "`listConfirmedContributorsForPool` is not empty" in each of these; an `EXPLAIN` as `twt_app` that names both `0185` indexes (the pattern: `contribution-suppression-index-policy-regression.spec.ts`); no pool; two pools in each pair; a finding on the claim, on another claim of the member, and one OLDER than the claim (⇒ the ordinary step).
-- [ ] **Task 2 — The answer** (AC1, AC7)
-  - [ ] 2.0 ⭐ **The rename, FIRST and in a commit of its own, ⛔ behaviour changed** (before 1.1 is easiest). `GET …/member/claims/:id/appeal` → `…/status`; `MemberAppealStatusResponse` → `MemberClaimStatusResponse`; `getAppealStatus` → `getClaimStatus` (`packages/api-client`); `useMemberAppealStatusQuery` → `useMemberClaimStatusQuery` and `memberAppealStatusKey` → `memberClaimStatusKey`, with their two files, their query key text, `lib/session-context.tsx` (which clears it on a change of account) and their two lines in `microcopy.yaml`. ⛔ The old address stays; ⛔ the POST, `/words` or `/papers` move; `AppealStatusCard`, `AppealStatusSection`, `appeal-status.ts` keep their names (they are the appeal card). The header comments that name the address change too; `friction-budget.md` gets ⛔ edit of its old entries.
+  - [x] 1.3 Tests, pure: every row; all 16 states × each pool state and none × a confirmed payment or not × found alive or not. Live database: a `spawned`, `live`, `closed`, `settled` pool; a settled one with ⛔ payment, with only a rejected one, with one confirmed and then reversed, with one reversed and confirmed again, and with one reversed beside one that stands; ⭐ the answer equals "`listConfirmedContributorsForPool` is not empty" in each of these; an `EXPLAIN` as `twt_app` that names both `0185` indexes (the pattern: `contribution-suppression-index-policy-regression.spec.ts`); no pool; two pools in each pair; a finding on the claim, on another claim of the member, and one OLDER than the claim (⇒ the ordinary step).
+- [x] **Task 2 — The answer** (AC1, AC7)
+  - [x] 2.0 ⭐ **The rename, FIRST and in a commit of its own, ⛔ behaviour changed** (before 1.1 is easiest). `GET …/member/claims/:id/appeal` → `…/status`; `MemberAppealStatusResponse` → `MemberClaimStatusResponse`; `getAppealStatus` → `getClaimStatus` (`packages/api-client`); `useMemberAppealStatusQuery` → `useMemberClaimStatusQuery` and `memberAppealStatusKey` → `memberClaimStatusKey`, with their two files, their query key text, `lib/session-context.tsx` (which clears it on a change of account) and their two lines in `microcopy.yaml`. ⛔ The old address stays; ⛔ the POST, `/words` or `/papers` move; `AppealStatusCard`, `AppealStatusSection`, `appeal-status.ts` keep their names (they are the appeal card). The header comments that name the address change too; `friction-budget.md` gets ⛔ edit of its old entries.
     - ⚠ **A 404 can now lie.** A test that still reads the old address gets 404 because the route is gone, and *"another member's claim ⇒ 404"* stays green for the wrong reason. Move every GET (`_lapsed-fee-world.ts`, `appeal.spec.ts`, `appeal-family-routes.spec.ts`, `correction-closure.spec.ts`, `lapse-exception-routes.spec.ts`; two of them build ONE address for GET and POST), and let each 404 leg also check the code `claim.not_found`.
-  - [ ] 2.1 `request_step: RequestStep.nullable()` in `MemberClaimStatusResponse` (`packages/contracts/src/claims/appeal.ts`), required. A lockstep test pins the enum to the domain's tuple. (The member claim routes are ⛔ in `openapi/v1.yaml`: nothing to regenerate.)
-  - [ ] 2.2 `getMemberStatus` (`claims.appeal.handlers.ts`) reads it in the SAME transaction, after the ownership check.
-  - [ ] 2.3 Every fixture of that response gets the field; the contracts tests are ⛔ typechecked, so grep `being_reviewed_again`.
-  - [ ] 2.4 Over HTTP: the step at filing, in review, after the vote, after the commit, with the pool opened, closed and settled; a won review; both closures; ⭐ three claims in the SAME `claim_state`, one that waits for a correction, one with an open doubt and one that simply waits: the whole answer is equal but for `claim_case_id`; 404 for another member's claim.
-- [ ] **Task 3 — The page** (AC2 to AC6, AC8, AC9)
-  - [ ] 3.1 `apps/mobile/lib/request-status.ts`, pure: from the answer, whether its last read succeeded, and the certificate hook's state ⇒ `{ kind: 'none' } | { kind: 'document_needed' } | { kind: 'step', step, … } | { kind: 'closed' }`. "The certificate was read" is `freshRead != null` (`undefined` counts as unread), ⛔ `phase === 'ready'`: the phase goes back to `loading` on every focus and the line would blink.
-  - [ ] 3.2 `components/claim/RequestStatusLine.tsx`: `useMemberClaimStatusQuery` (the same key, so one request), the step as a heading, the sentence under it. The keys come from a `Record<RequestStep, …>`.
-  - [ ] 3.3 `shepherd.tsx`, from top to bottom: title, the line, the certificate notice, the contact card, the appeal card. The notice moves up so that it follows the headline; for a refused claim it renders nothing, so AC5 holds.
-  - [ ] 3.4 `closed`: the line and `<CallHelplineCTA label={t('closed.call')}>`; ⛔ the certificate notice while the line shows (if the step could not be read, the notice stays as today); ⛔ the button when the appeal card is there, which has its own. ⭐ `ShepherdContactCard` gets `hideWhenUnassigned`, set when the line shows `closed` or `completed`: with `not_assigned` it then renders nothing. Every other state of the card stays.
-  - [ ] 3.5 `deriveAppealView`: `showReversed` only when `request_step === 'being_checked'`. The write after an ask (`setQueryData`) spreads the old answer: `null` stays `null`, which is right.
-  - [ ] 3.6 Tests with the real `t()` in both languages, in the pattern of `appeal-status-section-render.test.ts`: every step; step 2 and a closed request with nobody named, and with somebody; document needed before and after the upload marker; a failed re-read takes the line off and ⛔ the appeal card; each closure; a won review at step 2 and at step 3; a refused family's page compared with today's order. ⚠ Two files mock `use-death-certificate-status` with `{ notice: null, refetch }` and ⛔ `freshRead` (`appeal-status-section-render`, `appeal-family-section-render`): in the new tests the mock must carry `freshRead` as `null` and as a read, or DL7's rule is never tried.
-  - [ ] 3.7 The new files into `scope.code_globs` of `microcopy.yaml`.
-- [ ] **Task 4 — The words** (AC2, AC10 to AC13)
-  - [ ] 4.1 Both locale files, from the words file, Parts 0 to 5. ⛔ No own improvements. `status_line.approved` and `status_line.collection_open` may exist already (6.46).
-  - [ ] 4.2 A test beside `helpline-refusal-copy.test.ts` that reads the seven lines out of `-596` and the closed collection's out of `-770`, ⛔ typed a second time; and one that the three `reason_*` lines are still the first sentence of their parents (it exists: it must stay green). ⭐ The new test reads `.decision-log.md`, so it must also run on a change of texts only: add it to the `pii-scrape` job's vitest line in `.github/workflows/ci.yml`, and to its check in `scripts/ci-wiring/ci-wiring.test.ts`. That line holds `statement-refusal-copy` only: add `helpline-refusal-copy` too, which was forgotten.
-  - [ ] 4.3 The places that repeat the words (F11): `claim-correction-sms-templates.ts`, `suspicion-notice-sms-templates.ts` (`registeredText`), `claim-contact-wa-templates.ts`, templates 1 to 12 of `dlt-template-requests-6-19.md` (text and MSG91 column; its shape shares change: run the real `checkDltTemplateShape`), `dpdpa-consent-copy.ts` (⛔ its three retired texts), the six lines of `helpline-claims/i18n-en.ts` (a to f of the words file; ⛔ the operator's own five `helpline.intake.refused.*` reasons). The sheet's section *The cost per message* counts characters and parts for templates 1 to 12: count again. Known: the closure notice in Hindi goes from 4 parts to 3; the English appeal date (12) with the longest names from 1 to 2.
-  - [ ] 4.4 `claim-contact-agreement-copy.ts`: add `2026-12-31.v3-pending-story-0.13` (`namesWhatsapp: true`; `hiReviewed: true`: BigDev's reading counts as the review, `-768` item 15; the sentence must be the one quoted there, letter for letter; the `$comment.contact_agreement` marker goes in the same commit). ⛔ Touch v1 or v2.
-  - [ ] 4.5 The tests that pin old words (list in Dev Notes): replace the words, ⛔ loosen the test. The `$comment` lines that name a decision for a text gain the new id.
-  - [ ] 4.6 `long-texts.json`: lines leave with their texts (AC12).
-- [ ] **Task 5 — The check** (AC10, AC14)
-  - [ ] 5.1 `checkFamilyWord({ en, hi, classification, exceptions })` in `packages/i18n/scripts/lib.ts`, beside `checkLength` and shaped like it. English `/\bclaim/i`; Hindi `/(?<![\p{L}\p{M}])दाव(ा|े|ों)/u` (⛔ `\b`, F12; without the part in front, "पैदावार" is caught). Keys starting with `$` and admin-facing namespaces are ⛔ read.
-  - [ ] 5.2 `packages/i18n/claim-word-exceptions.json`: Part 6 of the words file, ⛔ more. Run it from `check-parity.ts`, printed with the others before the exit; add the file to that task's `inputs` in `turbo.json`, or a cached pass hides a change.
-  - [ ] 5.3 Tests in both directions (AC14), and one over the real files.
-  - [ ] 5.4 The rule for people: one bullet in `docs/tone-guide.md` §1, and the "Automated floor" row of §5.
+  - [x] 2.1 `request_step: RequestStep.nullable()` in `MemberClaimStatusResponse` (`packages/contracts/src/claims/appeal.ts`), required. A lockstep test pins the enum to the domain's tuple. (The member claim routes are ⛔ in `openapi/v1.yaml`: nothing to regenerate.)
+  - [x] 2.2 `getMemberStatus` (`claims.appeal.handlers.ts`) reads it in the SAME transaction, after the ownership check.
+  - [x] 2.3 Every fixture of that response gets the field; the contracts tests are ⛔ typechecked, so grep `being_reviewed_again`.
+  - [x] 2.4 Over HTTP: the step at filing, in review, after the vote, after the commit, with the pool opened, closed and settled; a won review; both closures; ⭐ three claims in the SAME `claim_state`, one that waits for a correction, one with an open doubt and one that simply waits: the whole answer is equal but for `claim_case_id`; 404 for another member's claim.
+- [x] **Task 3 — The page** (AC2 to AC6, AC8, AC9)
+  - [x] 3.1 `apps/mobile/lib/request-status.ts`, pure: from the answer, whether its last read succeeded, and the certificate hook's state ⇒ `{ kind: 'none' } | { kind: 'document_needed' } | { kind: 'step', step, … } | { kind: 'closed' }`. "The certificate was read" is `freshRead != null` (`undefined` counts as unread), ⛔ `phase === 'ready'`: the phase goes back to `loading` on every focus and the line would blink.
+  - [x] 3.2 `components/claim/RequestStatusLine.tsx`: `useMemberClaimStatusQuery` (the same key, so one request), the step as a heading, the sentence under it. The keys come from a `Record<RequestStep, …>`.
+  - [x] 3.3 `shepherd.tsx`, from top to bottom: title, the line, the certificate notice, the contact card, the appeal card. The notice moves up so that it follows the headline; for a refused claim it renders nothing, so AC5 holds.
+  - [x] 3.4 `closed`: the line and `<CallHelplineCTA label={t('closed.call')}>`; ⛔ the certificate notice while the line shows (if the step could not be read, the notice stays as today); ⛔ the button when the appeal card is there, which has its own. ⭐ `ShepherdContactCard` gets `hideWhenUnassigned`, set when the line shows `closed` or `completed`: with `not_assigned` it then renders nothing. Every other state of the card stays.
+  - [x] 3.5 `deriveAppealView`: `showReversed` only when `request_step === 'being_checked'`. The write after an ask (`setQueryData`) spreads the old answer: `null` stays `null`, which is right.
+  - [x] 3.6 Tests with the real `t()` in both languages, in the pattern of `appeal-status-section-render.test.ts`: every step; step 2 and a closed request with nobody named, and with somebody; document needed before and after the upload marker; a failed re-read takes the line off and ⛔ the appeal card; each closure; a won review at step 2 and at step 3; a refused family's page compared with today's order. ⚠ Two files mock `use-death-certificate-status` with `{ notice: null, refetch }` and ⛔ `freshRead` (`appeal-status-section-render`, `appeal-family-section-render`): in the new tests the mock must carry `freshRead` as `null` and as a read, or DL7's rule is never tried.
+  - [x] 3.7 The new files into `scope.code_globs` of `microcopy.yaml`.
+- [x] **Task 4 — The words** (AC2, AC10 to AC13)
+  - [x] 4.1 Both locale files, from the words file, Parts 0 to 5. ⛔ No own improvements. `status_line.approved` and `status_line.collection_open` may exist already (6.46).
+  - [x] 4.2 A test beside `helpline-refusal-copy.test.ts` that reads the seven lines out of `-596` and the closed collection's out of `-770`, ⛔ typed a second time; and one that the three `reason_*` lines are still the first sentence of their parents (it exists: it must stay green). ⭐ The new test reads `.decision-log.md`, so it must also run on a change of texts only: add it to the `pii-scrape` job's vitest line in `.github/workflows/ci.yml`, and to its check in `scripts/ci-wiring/ci-wiring.test.ts`. That line holds `statement-refusal-copy` only: add `helpline-refusal-copy` too, which was forgotten.
+  - [x] 4.3 The places that repeat the words (F11): `claim-correction-sms-templates.ts`, `suspicion-notice-sms-templates.ts` (`registeredText`), `claim-contact-wa-templates.ts`, templates 1 to 12 of `dlt-template-requests-6-19.md` (text and MSG91 column; its shape shares change: run the real `checkDltTemplateShape`), `dpdpa-consent-copy.ts` (⛔ its three retired texts), the six lines of `helpline-claims/i18n-en.ts` (a to f of the words file; ⛔ the operator's own five `helpline.intake.refused.*` reasons). The sheet's section *The cost per message* counts characters and parts for templates 1 to 12: count again. Known: the closure notice in Hindi goes from 4 parts to 3; the English appeal date (12) with the longest names from 1 to 2.
+  - [x] 4.4 `claim-contact-agreement-copy.ts`: add `2026-12-31.v3-pending-story-0.13` (`namesWhatsapp: true`; `hiReviewed: true`: BigDev's reading counts as the review, `-768` item 15; the sentence must be the one quoted there, letter for letter; the `$comment.contact_agreement` marker goes in the same commit). ⛔ Touch v1 or v2.
+  - [x] 4.5 The tests that pin old words (list in Dev Notes): replace the words, ⛔ loosen the test. The `$comment` lines that name a decision for a text gain the new id.
+  - [x] 4.6 `long-texts.json`: lines leave with their texts (AC12).
+- [x] **Task 5 — The check** (AC10, AC14)
+  - [x] 5.1 `checkFamilyWord({ en, hi, classification, exceptions })` in `packages/i18n/scripts/lib.ts`, beside `checkLength` and shaped like it. English `/\bclaim/i`; Hindi `/(?<![\p{L}\p{M}])दाव(ा|े|ों)/u` (⛔ `\b`, F12; without the part in front, "पैदावार" is caught). Keys starting with `$` and admin-facing namespaces are ⛔ read.
+  - [x] 5.2 `packages/i18n/claim-word-exceptions.json`: Part 6 of the words file, ⛔ more. Run it from `check-parity.ts`, printed with the others before the exit; add the file to that task's `inputs` in `turbo.json`, or a cached pass hides a change.
+  - [x] 5.3 Tests in both directions (AC14), and one over the real files.
+  - [x] 5.4 The rule for people: one bullet in `docs/tone-guide.md` §1, and the "Automated floor" row of §5.
 - [x] **Task 6 — The Panel's answers:** recorded (`-770`); they are built in Tasks 1, 3 and 4. ⛔ Row `6-44a` is needed.
-- [ ] **Task 7 — Records**
-  - [ ] 7.1 Roster, dated lines only: Row 69 (c), with DL12's departure; (a) and (b) as they stand; Row 82 (d); Row 36 (the agreement has a v3; leg (a) is met by `-768` item 15 once it lands, (b) stays open); Rows 20 and 21 (the Hindi of the reminders changed and was read by BigDev on 2026-12-31, `-769`).
-  - [ ] 7.2 `deferred-work.md`: `14.1-P-2` closed by name; 6.46's item on the time after the close; the call scripts that keep "दावा" (row `6-50`).
-  - [ ] 7.3 `docs/disaster-window/README.md`: its two sentences that say a family is told nothing new. One row in the ad-hoc table of `docs/tone-review-checklist.md`.
+- [x] **Task 7 — Records**
+  - [x] 7.1 Roster, dated lines only: Row 69 (c), with DL12's departure; (a) and (b) as they stand; Row 82 (d); Row 36 (the agreement has a v3; leg (a) is met by `-768` item 15 once it lands, (b) stays open); Rows 20 and 21 (the Hindi of the reminders changed and was read by BigDev on 2026-12-31, `-769`).
+  - [x] 7.2 `deferred-work.md`: `14.1-P-2` closed by name; 6.46's item on the time after the close; the call scripts that keep "दावा" (row `6-50`).
+  - [x] 7.3 `docs/disaster-window/README.md`: its two sentences that say a family is told nothing new. One row in the ad-hoc table of `docs/tone-review-checklist.md`.
 - [ ] **Task 8 — Proof.** ⛔ On the Mac: every test runs on the server `twt-test`.
-  - [ ] 8.1 Turn each guard off once and see its test fail, at least: the pool read, the pool order, the confirmed payment, found alive, the failed-read rule, the certificate marker, the good-news rule, each half of the word check. Say "proven red" only for those actually broken.
-  - [ ] 8.2 Emulator, Hindi and English, font 1.0 and 2.0: each step, document needed before and after an upload, closed, refused, a won review; step 2 with nobody named; the changed button and header title; the nominee pages. TalkBack does ⛔ hold the landing (`-568`).
+  - [x] 8.1 Turn each guard off once and see its test fail, at least: the pool read, the pool order, the confirmed payment, found alive, the failed-read rule, the certificate marker, the good-news rule, each half of the word check. Say "proven red" only for those actually broken.
+  - [x] 8.2 Emulator, Hindi and English, font 1.0 and 2.0: each step, document needed before and after an upload, closed, refused, a won review; step 2 with nobody named; the changed button and header title; the nominee pages. TalkBack does ⛔ hold the landing (`-568`).
   - [ ] 8.3 `turbo` lint and typecheck, `pnpm microcopy:test`, the wording gate; then a green CI run on the pull request.
 
 ## Dev Notes
@@ -264,18 +264,148 @@ The rule and its read live in `packages/domain/src/claim/`; the phone's part is 
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 6.44`, 2026-12-31.
+
 ### Debug Log References
+
+- **Where things ran.** Every test on the server `twt-test` (own folder, container `twt-6-44-pg`, six copies of the migrated database, so parts run side by side). The emulator pass on the Mac's `Pixel_9`, with the real API (seeded by a throwaway spec, ⛔ committed) and Metro on the server.
+- **Proven red** (each guard broken once in its own copy of the package; 17 of 17 turned their own legs red): the pool read · the pool order · the confirmed payment · the reversal of a payment · found alive · the pool's own Pariwar filter · the failed-read rule · the certificate not yet read · document needed · "an upload is allowed" · the good-news rule · the closed request said twice · nobody named · two helpline buttons · the English half of the word check · its Hindi half (written with `\b`, as F12 warns) · what may stand before the Hindi word.
+- **The query plan** of the payment check, as `twt_app` on PostgreSQL 16.16: both indexes of migration `0185`, the reversal's reference as a key. The first fixture proved nothing (its pool held every event of the table, so any index would do); it is now one pool of forty, and sequential scans are ⛔ switched off.
+- **Two specs named "version 2" but seeded the CURRENT agreement**, so version 3 turned them red: they now pin version 2 by its id and have a leg for version 3.
+- **A 404 for the wrong reason, met twice while renaming** (`appeal-family-routes.spec.ts`: three POSTs with an empty path, and one second call): the check of `claim.not_found` caught what the status alone would not.
+
+- **Full regression, on the server.** *2026-12-31, commit `4e1bb02da`:* build, lint and typecheck (42 of 42 tasks), the 39 other gates of `ci-local.sh`, `apps/api` 5,363, `packages/domain` 11,898, `apps/public` 905, `packages/channels` 474. `apps/mobile` 4,511, again after the last change to it. *2027-01-01, commit `9ece29104`, the final code:* `apps/api`, `packages/domain`, `apps/public`, `apps/admin` 4,216, `packages/contracts` 2,187 and the small packages again. Reds, each looked into:
+  - *Mine, fixed:* `claim-correction-send.test.ts` still expected "Claim" (`9ece29104`).
+  - *⛔ Mine:* four live tests of `apps/jobs` since the new year (`6.44-D8`). With the fix branch's test files over this story's code they pass.
+  - *Load:* three time-outs (`upload-core.spec.ts` two, `import-workplaces.spec.ts` one); both files pass alone, 28 and 14.
+  - *My split of the suite:* `integrity-check.test.ts` red in one of three parts on a fresh database; it passes alone and in the whole suite.
+- **Emulator pass (Task 8.2), `Pixel_9`, 2026-12-31**, the page opened by its link and from Home; after each change of state the app went to the back and to the front, and the page had read again each time (AC8).
+  - *Hindi, 1.0:* steps 1, 2, 3, 4 (open), 4 (closed), 5; settled with ⛔ confirmed payment (⛔ line); closed; refused; a won review at step 2 ("Good news") and at step 3 (⛔ "Good news"); step 2 with nobody named; document needed, then a REAL upload of a PDF with the nominee's code ⇒ step 2 back at once, while the server had ⛔ read the file yet.
+  - *Hindi, 2.0:* step 3, closed, refused, document needed, the Home button, the header title, the locked nominee page. *English, 1.0:* steps 1 to 5 but "closed collection", closed, refused, a won review at step 3. *English, 2.0:* step 2 with a won review, collection closed, document needed.
+  - *Found and fixed there (AC9):* the helpline sentence under the upload button was cut to one line (Hindi, already at 1.0); the vowel signs of the page's headings were cut at 2.0; the upload button pressed its words against its edge at 2.0. Looked at again after each fix.
+  - *Staged:* the states were set in the database; the Home button was pointed at the seeded request on the server's copy only (⛔ committed). The nominee pages were looked at in Hindi at 2.0 only. **TalkBack: not run (non-blocking, `-568`);** that the step and its sentence come before the notice is asserted in the render test by their order in the page, ⛔ heard.
 
 ### Completion Notes List
 
 - 2026-12-31 (create-story): Ultimate context engine analysis completed - comprehensive developer guide created. Written from the code and the rulings; nothing was run.
+- **Built, 2026-12-31.** (1) The status read moved to `GET …/status`, a commit of its own. (2) `request_step`, worked out on the server. (3) The line on the family's page. (4) 92 texts: 15 new, 77 changed, carried from the words file by a script, ⛔ typed; the script first compared every "Today" with the locale files (⛔ difference). (5) The check for the word in the wording gate.
+- **Beyond the letter of the tasks, and why:**
+  - `CallHelplineCTA` (shared): its low-emphasis form now wraps. AC9 asks that nothing on the page is cut, and the certificate notice's helpline sentence was cut in Hindi at the NORMAL letter size (older than this story). It is used on about 35 surfaces; its prominent form is untouched.
+  - The page's headings got a taller `lineHeight` (Hindi vowel signs were cut at 2.0).
+  - The CI check of the texts-only line now finds every test in `packages/i18n/tests` that reads the decision log, so the next one cannot be forgotten as 6.41's was.
+- **For BigDev, ⛔ blocking:**
+  - ⚠ Template 11, the HINDI text with the last date to appeal, costs 3 parts, today 2, with an ordinary name. The Panel's note named only the English one, with a very long name (`6.44-D4`).
+  - ⚠ From the landing on, a claimant who agrees in Hindi (version 3) may be written to on WhatsApp once that is switched on (`-768` item 15; roster Row 36 (h) still holds it).
+  - `6.44-D5`, `6.44-D6`: two sentences seen on the emulator that fit badly together; words, so ⛔ changed.
+- **Task 8.3 is open on purpose:** its last part is a green CI run on the pull request, and there is ⛔ pull request yet (it comes after the code review). Lint, typecheck, `microcopy:test` and the wording gate are green on the server. ⚠ The pull request cannot be green before `fix/live-tests-in-the-new-year` is on `main` (`6.44-D8`).
+- **6.46** is built on its own branch, ⛔ landed: the same two keys with the same words, the same pool order. The later lander keeps one copy; the list for it is in `6.44-D1`.
 
 ### File List
+
+**New**
+- `_bmad-output/implementation-artifacts/6-44-family-claim-status-line-and-request-for-support-word.md`
+- `apps/api/tests/integration/claims/request-step.spec.ts`
+- `apps/api/tests/unit/request-step-lockstep.test.ts`
+- `apps/mobile/components/claim/RequestStatusLine.tsx`
+- `apps/mobile/components/claim/member-claim-status-cache.ts`
+- `apps/mobile/lib/request-status.ts`
+- `apps/mobile/tests/unit/request-status-render.test.ts`
+- `apps/mobile/tests/unit/request-status.test.ts`
+- `packages/domain/src/claim/request-step.ts`
+- `packages/domain/tests/claim/request-step.test.ts`
+- `packages/domain/tests/integration/claim/request-step.spec.ts`
+- `packages/i18n/claim-word-exceptions.json`
+- `packages/i18n/tests/family-word.test.ts`
+- `packages/i18n/tests/status-line-copy.test.ts`
+
+**Renamed**
+- `apps/mobile/components/claim/member-appeal-status-cache.ts (removed: renamed)`
+- `apps/mobile/components/claim/useMemberAppealStatusQuery.ts → apps/mobile/components/claim/useMemberClaimStatusQuery.ts`
+
+**Changed**
+- `.github/workflows/ci.yml`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `apps/admin/src/modules/helpline-claims/i18n-en.ts`
+- `apps/admin/tests/helpline-claim-contact.test.tsx`
+- `apps/admin/tests/helpline-claim-page.test.tsx`
+- `apps/api/src/modules/claims/claims.appeal.handlers.ts`
+- `apps/api/src/modules/claims/claims.appeal.routes.ts`
+- `apps/api/src/modules/claims/dpdpa-consent-copy.ts`
+- `apps/api/tests/integration/claims/_lapsed-fee-world.ts`
+- `apps/api/tests/integration/claims/appeal-family-routes.spec.ts`
+- `apps/api/tests/integration/claims/appeal.spec.ts`
+- `apps/api/tests/integration/claims/claim-contact.spec.ts`
+- `apps/api/tests/integration/claims/correction-closure.spec.ts`
+- `apps/api/tests/integration/claims/dpdpa-consent.spec.ts`
+- `apps/api/tests/integration/claims/lapse-exception-routes.spec.ts`
+- `apps/api/tests/unit/claim-contact-copy.test.ts`
+- `apps/jobs/src/scheduler/claim-contact-wa-templates.ts`
+- `apps/jobs/src/scheduler/claim-correction-sms-templates.ts`
+- `apps/jobs/src/scheduler/suspicion-notice-sms-templates.ts`
+- `apps/jobs/tests/claim-certificate-reminders-live.test.ts`
+- `apps/jobs/tests/claim-contact-ladder-whatsapp-live.test.ts`
+- `apps/jobs/tests/claim-contact-ladder-whatsapp.test.ts`
+- `apps/jobs/tests/claim-correction-reminders-live.test.ts`
+- `apps/jobs/tests/claim-correction-sms-templates.test.ts`
+- `apps/jobs/tests/claim-suspicion-notices-live.test.ts`
+- `apps/jobs/tests/suspicion-notice-sms-templates.test.ts`
+- `apps/mobile/app/(claim)/shepherd.tsx`
+- `apps/mobile/components/claim/AppealStatusSection.tsx`
+- `apps/mobile/components/claim/ClaimPointOfContactEntry.tsx`
+- `apps/mobile/components/claim/ShepherdContactCard.tsx`
+- `apps/mobile/components/common/CallHelplineCTA.tsx`
+- `apps/mobile/lib/appeal-status.ts`
+- `apps/mobile/lib/session-context.tsx`
+- `apps/mobile/tests/unit/appeal-family-section-render.test.ts`
+- `apps/mobile/tests/unit/appeal-status-section-render.test.ts`
+- `apps/mobile/tests/unit/appeal-status.test.ts`
+- `apps/mobile/tests/unit/claim-contact.test.ts`
+- `apps/mobile/tests/unit/claim-member-name.test.ts`
+- `apps/mobile/tests/unit/closed-copy-resolves.test.ts`
+- `apps/mobile/tests/unit/death-report-copy-resolves.test.ts`
+- `apps/mobile/tests/unit/joining-wait-family-copy-resolves.test.ts`
+- `apps/mobile/tests/unit/panel-473-family-copy-resolves.test.ts`
+- `apps/mobile/tests/unit/refile-copy-resolves.test.ts`
+- `apps/mobile/tests/unit/top-bar-titles-render.test.ts`
+- `docs/disaster-window/README.md`
+- `docs/launch-gate-inventory/dlt-template-requests-6-19.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/tone-guide.md`
+- `docs/tone-review-checklist.md`
+- `friction-budget.md`
+- `microcopy.yaml`
+- `packages/api-client/src/index.ts`
+- `packages/contracts/src/claims/appeal.ts`
+- `packages/contracts/tests/claims-membership-check.test.ts`
+- `packages/domain/src/claim/claim-contact-agreement-copy.ts`
+- `packages/domain/src/claim/index.ts`
+- `packages/domain/src/contribution/read.ts`
+- `packages/domain/tests/claim/claim-contact-whatsapp-basis.test.ts`
+- `packages/domain/tests/integration/claim/claim-contact.spec.ts`
+- `packages/domain/tests/integration/claim/contact-ladder-whatsapp.spec.ts`
+- `packages/i18n/locales/en/claim.json`
+- `packages/i18n/locales/en/common.json`
+- `packages/i18n/locales/en/field_worker_app.json`
+- `packages/i18n/locales/en/helpdesk.json`
+- `packages/i18n/locales/hi/claim.json`
+- `packages/i18n/locales/hi/common.json`
+- `packages/i18n/locales/hi/field_worker_app.json`
+- `packages/i18n/locales/hi/helpdesk.json`
+- `packages/i18n/long-texts.json`
+- `packages/i18n/scripts/check-parity.ts`
+- `packages/i18n/scripts/lib.ts`
+- `scripts/ci-wiring/ci-wiring.test.ts`
+- `scripts/claim-adjudication-human-actor-invariant/check.ts`
+- `turbo.json`
+- `apps/jobs/tests/claim-correction-send.test.ts`
+- `apps/mobile/components/claim/DeathCertificateNotice.tsx`
 
 ## Change Log
 
 | Date | Version | What |
 |---|---|---|
+| 2027-01-01 | 1.8 | Built (`bmad-dev-story 6.44`): `in-progress` → `review`. Tasks 0 to 7, 8.1 and 8.2 done; 8.3 waits for the pull request. `6.44-D1` to `D8` in `deferred-work.md` |
 | 2026-12-31 | 1.7 | The counsel question written (Task 0.5), ⛔ sent. Of Task 0 only 0.1 is left |
 | 2026-12-31 | 1.6 | The Panel ruled all three A (`2026-12-31-770`): the word in eight more messages, shorter refusal lines, the line for a closed collection as part of step 4. DL5 discharged, Task 6 done, row `6-44a` not needed |
 | 2026-12-31 | 1.5 | The words approved in both languages (`2026-12-31-769`); the Panel note sent, ⛔ ruled. Of Task 0 are left: 0.1 (rebase, numbers) and 0.5 (the counsel question) |

@@ -9,7 +9,7 @@
 > ⭐ **Nothing is live.** The system is not in production, and this is not built yet.
 > **Checked:** every command in E4 was run on 2026-12-31 on the code at `2cdcda6a5` and the records of this branch, and each result is as stated. **Rewritten the same day, before sending:** BigDev decided that no code is asked for (`2026-12-31-760`), so the words around the code are gone.
 
-**§0 gate (applied before writing):** the Panel's. It is what the Trust says to a family in mourning (`2026-12-27-685` item 3 says so for these words). **Not asked (ours):** where on the screen it stands, and whether a code is needed to send a statement.
+**§0 gate (applied before writing):** the Panel's. It is what the Trust says to a family, and asks of it (`2026-12-27-685` item 3 says so for these words). **Not asked (ours):** where on the screen it stands, and whether a code is needed to send a statement.
 
 ---
 
@@ -25,7 +25,7 @@
 
 **Q2, in one sentence:** when the page does not open, or a statement is not taken, **what does the family read?**
 
-**Why they cannot be decided without you:** both speak to a family in mourning. You ruled that a family can send its statements from the first day of the drive. Today it cannot: nothing in the app leads to the page.
+**Why they cannot be decided without you:** the first asks something new of a family, and both are the Trust's words to it. You ruled that a family can send its statements from the first day of the drive. Today it cannot: nothing in the app leads to the page.
 
 ## The one fact that decides each
 
@@ -41,8 +41,8 @@
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **One line that asks for statements at regular intervals, and a button, always the same** (our suggestion). | The family finds the page from the first day until its drive is marked "Verified", and is asked to send statements during the drive. | It is a new request to a family in mourning, more than a drive needs: a full statement of each account after the close is enough. It does not say how often, so some will ask. It also does not say when we are waiting for one statement in particular; a family that does not open the page learns that only from our phone call. |
-| **B** | **The same, and one more line while we need a statement.** | The family sees on the first screen that we need something. | A request meets a family in mourning each time it opens the app, for as long as we wait. |
+| **A** | **One line that asks for statements at regular intervals, and a button, always the same** (our suggestion). | The family finds the page from the first day until its drive is marked "Verified", and is asked to send statements during the drive. | It is a new request, and asks for more than a drive needs: a full statement of each account after the close is enough. It does not say how often, so some will ask. It also does not say when we are waiting for one statement in particular; a family that does not open the page learns that only from our phone call. |
+| **B** | **The same, and one more line while we need a statement.** | The family sees on the first screen that we need something. | Two requests stand on the first screen for as long as we wait. |
 | **C** | **Other words, yours.** | | |
 
 **The words of A.** They stand on the first screen and at the top of the page's statement box, where today it says *"When you feel ready, share your bank statement and we will read it for you. There is no hurry."*

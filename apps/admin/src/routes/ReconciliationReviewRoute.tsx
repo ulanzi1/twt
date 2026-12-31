@@ -34,7 +34,7 @@ import {
   useSession,
   useVerifyStepUp,
 } from '../api/hooks.js';
-import { bankOf, bankStatementsEn, day, dayOnly } from '../modules/bank-statements/index.js';
+import { accountWords, bankOf, bankStatementsEn, day, dayOnly } from '../modules/bank-statements/index.js';
 import { SahyogTotalsStrip } from '../modules/sahyog-totals/SahyogTotalsStrip.js';
 
 /** English admin-chrome labels (the reason-code machine tokens rendered human-readable). */
@@ -70,6 +70,8 @@ const t = {
     stops_early: 'The statement stops before the last day to pay',
     wrong_days: 'The statement does not cover any day of this drive',
     after_close: 'Needs a statement uploaded after the drive closed',
+    days_missing: 'Some days are in no statement',
+    same_payments: 'Both accounts show the same payments',
   } satisfies Record<MissingStatement, string>,
   unavailable: 'unavailable',
   openStatements: 'Open bank statements',
@@ -90,16 +92,13 @@ const t = {
   lostWhile: {
     open: 'The drive is still open. Unless you know that the payment went to another family, wait for the statement from after the close.',
     waiting: "This drive still needs a statement from after the close, or has one that has not been read yet. Wait for it: the payment may be in it.",
-    checked: "This drive's statement from after the close has been read, and the payment is not in it.",
+    checked: 'The statements from after the close have been read, and the payment is not in them.',
   },
   // ⭐ A bank line with no usable number was ⛔ searched for, so nothing here may say that no statement shows the payment (`-729`, the code review's line).
   lostUnsearched: 'This payment was confirmed on a bank statement that has been withdrawn.',
   cannotSearch: 'The system cannot search other statements for this payment, because its bank line had no usable number. It may be there. After Reverse, look for it in the list of deposits.',
   withdrawn: (date: string, reason: string) => `A bank statement was withdrawn from this drive on ${date}: ${reason}.`,
   noAccounts: 'No bank account is recorded for the family.',
-  banksRead: (banks: string) => `Statements read since the drive closed: ${banks}.`,
-  noBanksRead: 'No statement has been read since the drive closed.',
-  sameBank: 'Two of the accounts are at the same bank, so this screen cannot tell which one was read.',
 };
 
 /** Pure gate: decide loading / redirecting / allowed from session state. */
@@ -168,13 +167,13 @@ function warningsOf(d: ReconciliationCaseDetail): string[] {
 function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): ReactElement | null {
   const warnings = warningsOf(d);
   const banks = d.family_banks ?? [];
-  const read = d.banks_read_since_close ?? null; // null while the drive is open
-  const showBanks = isUndecided(d) && read !== null;
+  const showBanks = isUndecided(d) && (d.statements_checked ?? null) !== null; // null while the drive is open
+  // Story 7.18 (AC6) — what the statements show of each account. The payment is undecided, so both are needed. It blocks nothing.
+  const shown = showBanks ? (d.statement_accounts ?? []) : [];
   const handRead = isUndecided(d) ? (d.hand_read_statements ?? []) : [];
   const withdrawn = isUndecided(d) ? (d.withdrawn_statements ?? []) : [];
   if (warnings.length === 0 && !showBanks && handRead.length === 0 && withdrawn.length === 0) return null;
   const names = banks.map((b) => (b.branch ? `${b.bank_name} (${b.branch})` : b.bank_name)).join('; ');
-  const same = new Set(banks.map((b) => b.bank_name.trim().toLowerCase())).size < banks.length;
   return (
     <div className="flex flex-col gap-1 rounded border p-2 text-sm" data-testid="recon-statement-facts">
       {warnings.length > 0 ? (
@@ -187,7 +186,7 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
       {handRead.map((s, i) => (
         // two statements of one bank may cover the same days
         <p key={`${i}|${s.bank_code ?? ''}|${s.covers_from}|${s.covers_to}`} data-testid="recon-hand-read">
-          {t.handRead(s.bank_code === null ? null : bankOf(s.bank_code), dayOnly(s.covers_from), dayOnly(s.covers_to))}
+          {t.handRead(s.account_label ?? (s.bank_code === null ? null : bankOf(s.bank_code)), dayOnly(s.covers_from), dayOnly(s.covers_to))}
           {s.starts_late ? ` ${t.startsLate(dayOnly(s.covers_from))}` : ''}
         </p>
       ))}
@@ -198,13 +197,14 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
       ))}
       {showBanks ? (
         <p data-testid="recon-family-banks">
-          {banks.length === 0 ? t.noAccounts : t.accounts(banks.length, names)}{' '}
-          {read.length === 0
-            ? t.noBanksRead
-            : t.banksRead(read.map((code) => (code === 'unknown' ? bankStatementsEn.bankNotRecorded : (bankStatementsEn.bankNames[code] ?? code))).join(', '))}
-          {same ? ` ${t.sameBank}` : ''}
+          {banks.length === 0 ? t.noAccounts : t.accounts(banks.length, names)}
         </p>
       ) : null}
+      {shown.map((a) => (
+        <p key={a.account_rank} data-testid={`recon-account-${a.account_rank}`}>
+          {accountWords(a)}
+        </p>
+      ))}
     </div>
   );
 }

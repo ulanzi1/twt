@@ -13,7 +13,7 @@ import { CheckList } from './CheckList.js';
 import { CloseRequest } from './CloseRequest.js';
 import { bankStatementsEn, fill } from './i18n-en.js';
 import { OpenFile } from './OpenFile.js';
-import { bankOf, fmt, nameOf } from './words.js';
+import { accountOf, fmt, nameOf } from './words.js';
 
 const t = bankStatementsEn.handReading;
 
@@ -76,7 +76,7 @@ export function StatementFile(props: StatementFileProps): ReactElement {
       </p>
       <div className="text-sm">
         <p className="font-medium">{fill(bankStatementsEn.drive, { name: nameOf(drive), drive: drive.pool_canonical_identifier })}</p>
-        <p>{fill(bankStatementsEn.statement, { bank: bankOf(statement.bank_code), date: fmt(statement.uploaded_at), who: statement.uploaded_by === 'staff' ? bankStatementsEn.byStaff : bankStatementsEn.byFamily })}</p>
+        <p>{fill(bankStatementsEn.statement, { bank: accountOf(statement), date: fmt(statement.uploaded_at), who: statement.uploaded_by === 'staff' ? bankStatementsEn.byStaff : bankStatementsEn.byFamily })}</p>
         {handReadingWords(statement).map((words) => (
           <p key={words}>{words}</p>
         ))}

@@ -46,7 +46,7 @@ type Finding = Extract<SendStatementListResponse, { outcome: 'disagrees' | 'doub
 function whatIsSaid(finding: Finding): string {
   switch (finding.outcome) {
     case 'stops_early':
-      return fill(t.stopsEarly, { date: dayOnly(finding.last_line), last: dayOnly(finding.last_day) });
+      return fill(finding.printed ? t.stopsEarlyPrinted : t.stopsEarly, { date: dayOnly(finding.last_line), last: dayOnly(finding.last_day) });
     case 'not_finished':
       return t.notFinished;
     case 'disagrees':

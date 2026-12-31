@@ -28,11 +28,12 @@ import { ReconciliationReviewRoute } from '../src/routes/ReconciliationReviewRou
 const KEY = 'mismatch:pool:member';
 const SBI = { bank_name: 'State Bank of India', branch: 'Gaya' };
 const PNB = { bank_name: 'Punjab National Bank', branch: null };
+const ACCOUNT = { account_rank: 1, label: 'State Bank of India', state: 'covered', stops: null, gap: null, ask: null };
 function mount(over: Record<string, unknown> = {}, row: Record<string, unknown> = {}) {
   state.rows = [{ case_key: KEY, case_type: 'mismatch', deadline_at: null, ...row }];
   state.detail = {
     case_key: KEY, case_type: 'mismatch', status: 'open', member_id: 'member', member: null, attestation: null, deadline_at: null, bank_entries: [], screenshot_url: null, confirmed_event_id: null,
-    unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, family_banks: [SBI], banks_read_since_close: null, ...over,
+    unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, family_banks: [SBI], statements_checked: null, ...over,
   };
   const view = render(<ReconciliationReviewRoute />);
   fireEvent.click(screen.getByTestId(`recon-queue-row-${KEY}`));
@@ -70,9 +71,9 @@ describe('the statement warnings', () => {
 
   it.each([
     ['nothing to warn about', {}],
-    ['a decided case', { status: 'rejected', unchecked_statements: { set_aside: 1, empty: 1, awaiting_transcription: 1, not_yet_read: 1 }, banks_read_since_close: [] }],
-    ['a pool-level case', { member_id: null, unchecked_statements: { set_aside: 1, empty: 1, awaiting_transcription: 1, not_yet_read: 1 }, banks_read_since_close: [] }],
-    ['an answer from before 7.14', { unchecked_statements: undefined, family_banks: undefined, banks_read_since_close: undefined }],
+    ['a decided case', { status: 'rejected', unchecked_statements: { set_aside: 1, empty: 1, awaiting_transcription: 1, not_yet_read: 1 }, statements_checked: false, statement_accounts: [ACCOUNT] }],
+    ['a pool-level case', { member_id: null, unchecked_statements: { set_aside: 1, empty: 1, awaiting_transcription: 1, not_yet_read: 1 }, statements_checked: false, statement_accounts: [ACCOUNT] }],
+    ['an answer from before 7.14', { unchecked_statements: undefined, family_banks: undefined, statements_checked: undefined }],
   ])('says nothing on %s', (_name, over) => {
     mount(over);
     expect(screen.queryByTestId('recon-statement-facts')).toBeNull();
@@ -80,15 +81,39 @@ describe('the statement warnings', () => {
   });
 });
 
-describe('the banks line (DL8), once the drive has closed', () => {
+describe('the family’s accounts, once the drive has closed (Story 7.14 DL8; Story 7.18 AC6, W10)', () => {
   it.each([
-    ['two banks, one read', [SBI, PNB], ['pnb'], 'The family has 2 bank accounts: State Bank of India (Gaya); Punjab National Bank. Statements read since the drive closed: Punjab National Bank.'],
-    ['one account, none read', [SBI], [], 'The family has 1 bank account: State Bank of India (Gaya). No statement has been read since the drive closed.'],
-    ['two accounts at ONE bank', [SBI, { ...SBI, branch: 'Patna' }], ['sbi'], 'The family has 2 bank accounts: State Bank of India (Gaya); State Bank of India (Patna). Statements read since the drive closed: State Bank of India. Two of the accounts are at the same bank, so this screen cannot tell which one was read.'],
-    ['no account on record', [], [], 'No bank account is recorded for the family. No statement has been read since the drive closed.'],
-  ])('%s', (_name, family_banks, banks_read_since_close, words) => {
-    mount({ family_banks, banks_read_since_close });
+    ['two banks', [SBI, PNB], 'The family has 2 bank accounts: State Bank of India (Gaya); Punjab National Bank.'],
+    ['one account', [SBI], 'The family has 1 bank account: State Bank of India (Gaya).'],
+    ['no account on record', [], 'No bank account is recorded for the family.'],
+  ])('%s', (_name, family_banks, words) => {
+    mount({ family_banks, statements_checked: false });
     expect(screen.getByTestId('recon-family-banks').textContent).toBe(words);
+  });
+
+  const second = { ...ACCOUNT, account_rank: 2, label: 'State Bank of India, account 30918273645502', state: 'stops_early', stops: { on: '2026-12-10', last_day: '2026-12-15' }, ask: { from: '2026-11-24', prints_no_days: true } };
+  const lines = () => screen.queryAllByTestId(/^recon-account-/).map((p) => p.textContent);
+  it.each([['a mismatch', {}], ['⭐ a case raised by a screenshot (F15)', { case_type: 'self_verify' }]])('%s: what the statements show of each account; it is no warning and blocks nothing', (_name, over) => {
+    mount({ family_banks: [SBI, SBI], statements_checked: false, statement_accounts: [ACCOUNT, second], ...over });
+    // ⛔ Whom to phone is the Bank statements page's, not the trustee's.
+    expect(lines()).toEqual(['State Bank of India: every day of the drive is covered.', 'State Bank of India, account 30918273645502: its statement stops on 10 Dec 2026, before the last day to pay (15 Dec 2026).']);
+    expect(screen.queryByTestId('recon-statement-warning')).toBeNull();
+    expect(screen.getByTestId('recon-submit').getAttribute('aria-describedby')).toBeNull();
+  });
+  it('⛔ nothing while the drive is open, nor on a decided case', () => {
+    mount({ statement_accounts: [ACCOUNT] });
+    expect(lines()).toEqual([]);
+    cleanup();
+    mount({ statements_checked: true, status: 'rejected', statement_accounts: [ACCOUNT] });
+    expect(lines()).toEqual([]);
+  });
+  it.each([['days_missing', 'Some days are in no statement'], ['same_payments', 'Both accounts show the same payments']])('W9, W12 — %s on the list', (missing_statement, words) => {
+    mount({}, { case_type: 'takeover', missing_statement });
+    expect(screen.getByTestId(`recon-queue-row-${KEY}`).textContent).toContain(words);
+  });
+  it('W7 — a statement read from a list, by the account’s label', () => {
+    mount({ hand_read_statements: [{ bank_code: 'Axis Bank', account_label: 'Axis Bank, account 30918273645501', covers_from: '2026-12-01', covers_to: '2026-12-15', starts_late: false }] });
+    expect(screen.getByTestId('recon-hand-read').textContent).toBe('A statement from Axis Bank, account 30918273645501 was read from a list that staff added. It covers 1 Dec 2026 to 15 Dec 2026.');
   });
 });
 
@@ -104,7 +129,7 @@ describe('the list (AC6)', () => {
 });
 
 describe('Story 7.17 (AC8) — a statement read from a list that staff added', () => {
-  const read = { bank_code: 'Axis Bank', covers_from: '2026-12-10', covers_to: '2026-12-15', starts_late: true };
+  const read = { bank_code: 'Axis Bank', account_label: null, covers_from: '2026-12-10', covers_to: '2026-12-15', starts_late: true };
   it('its bank, its days, and what it does not show; it is no warning, and blocks nothing', () => {
     mount({ hand_read_statements: [read, { ...read, bank_code: null, covers_from: '2026-12-01', starts_late: false }] });
     expect(screen.getAllByTestId('recon-hand-read').map((p) => p.textContent)).toEqual([
@@ -140,7 +165,7 @@ describe('Story 7.16 (AC5, AC9) — a payment confirmed on a statement that was 
   it.each([
     ['the drive is open', null, 'The drive is still open. Unless you know that the payment went to another family, wait for the statement from after the close.'],
     ['closed, its statement not read yet', false, 'This drive still needs a statement from after the close, or has one that has not been read yet. Wait for it: the payment may be in it.'],
-    ['closed, its statement read', true, "This drive's statement from after the close has been read, and the payment is not in it."],
+    ['closed, its statement read', true, 'The statements from after the close have been read, and the payment is not in them.'],
   ])('%s: why it is here and whether to wait, in words, above the actions and heard with the button', (_name, statements_checked, words) => {
     mount({ ...lost, statements_checked }, { mismatch_reason: 'statement_withdrawn' });
     expect(screen.getByTestId(`recon-queue-row-${KEY}`).textContent).toContain('Confirmed on a withdrawn statement');
@@ -180,13 +205,13 @@ describe('Story 7.16 (AC5, AC9) — a payment confirmed on a statement that was 
   });
 
   it('it has the warnings, the banks line and the list lines that an open case has', () => {
-    mount({ ...lost, statements_checked: true, unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, banks_read_since_close: ['sbi'], hand_read_statements: [{ bank_code: 'sbi', covers_from: '2026-12-01', covers_to: '2026-12-15', starts_late: false }] });
+    mount({ ...lost, statements_checked: true, unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, hand_read_statements: [{ bank_code: 'sbi', account_label: null, covers_from: '2026-12-01', covers_to: '2026-12-15', starts_late: false }] });
     for (const id of ['recon-statement-warning', 'recon-family-banks', 'recon-hand-read']) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.getByTestId('recon-submit').getAttribute('aria-describedby')).toBe('recon-lost-statement recon-statement-warning');
   });
 
   it('an ordinary confirmed payment is not one of these: every action, no words', () => {
-    mount({ ...lost, mismatch_reason: null, banks_read_since_close: [] });
+    mount({ ...lost, mismatch_reason: null, statements_checked: false });
     expect(screen.getAllByRole('tab')).toHaveLength(4);
     for (const id of ['recon-lost-statement', 'recon-statement-facts']) expect(screen.queryByTestId(id)).toBeNull();
   });

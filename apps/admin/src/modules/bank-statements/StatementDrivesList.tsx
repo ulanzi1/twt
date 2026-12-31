@@ -1,7 +1,7 @@
 // The Bank statements page's list — Story 7.14 (AC1, AC2, AC4; DL1, DL2), Story 7.16 (AC8).
 //
-//   · The helpline ADDS a statement: the bank only when the family has accounts at two (Story 7.19), the file, then a confirm step that
-//     NAMES the person, the drive and the bank. Which files are taken is the SERVER's to say, from their bytes. They cannot take a file back
+//   · The helpline ADDS a statement: which of the family's two accounts it is from (Story 7.18), the file, then a confirm step that
+//     NAMES the person, the drive and the account. Which files are taken is the SERVER's to say, from their bytes. They cannot take a file back
 //     from a wrong drive themselves: a reviewer must, so the confirm step names who.
 //   · A reviewer SETS ASIDE a statement that cannot be read: a reason, and the consequence in words. ⛔ Undo.
 //   · A reviewer WITHDRAWS one that should not be in this drive, or whose list has a wrong line (`WithdrawStatement.tsx`). ⛔ Undo.
@@ -29,7 +29,7 @@ import { needsStepUp } from '../workplaces/StepUpPanel.js';
 import { isAlreadySetAside, setAsideOutcome, uploadOutcome } from './errors.js';
 import { bankStatementsEn as t, fill } from './i18n-en.js';
 import { handReadingWords } from './StatementFile.js';
-import { bankOf, day, dayOnly, fmt, nameOf } from './words.js';
+import { accountOf, accountWords, askWords, day, dayOnly, fmt, nameOf } from './words.js';
 import { WithdrawForm, isWithdrawable } from './WithdrawStatement.js';
 import { Held, useWrite, type FormProps, type OnOutcome } from './write-state.js';
 
@@ -48,22 +48,24 @@ function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }
   const add = useAddStatement(pariwarId);
   const navigate = useNavigate();
   const write = useWrite(onBusyChange);
-  const asksBank = drive.banks.length > 1;
-  const [chosenBank, setBank] = useState('');
-  const bank = asksBank ? chosenBank : (drive.banks[0] ?? '');
+  const { accounts } = drive;
+  const asksAccount = accounts.length > 1;
+  const [rank, setRank] = useState<1 | 2 | null>(null);
+  /** What the confirm step names: the account, or the ONLY bank, which nobody was asked for. */
+  const from = asksAccount ? (accounts.find((a) => a.account_rank === rank)?.label ?? '') : (drive.banks[0] ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [prompt, setPrompt] = useState<{ field: 'bank' | 'file'; text: string } | null>(null);
-  const bankRef = useRef<HTMLSelectElement>(null);
+  const [prompt, setPrompt] = useState<{ field: 'account' | 'file'; text: string } | null>(null);
+  const accountRef = useRef<HTMLSelectElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (confirming) confirmRef.current?.focus();
-    else (bankRef.current ?? fileRef.current)?.focus();
+    else (accountRef.current ?? fileRef.current)?.focus();
   }, [confirming]);
 
   const next = (): void => {
-    if (asksBank && bank === '') return setPrompt({ field: 'bank', text: t.add.prompts.bank });
+    if (asksAccount && from === '') return setPrompt({ field: 'account', text: t.add.prompts.account });
     if (file === null) return setPrompt({ field: 'file', text: t.add.prompts.file });
     setPrompt(null);
     setConfirming(true);
@@ -72,7 +74,8 @@ function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }
     write.setSending(true);
     add.mutate(
       // ⭐ Also the ONLY bank, which nobody was asked for: it stands in the sentence that was confirmed. If the claim has another by now, the server refuses.
-      { claimCaseId: drive.claim_case_id, bankName: bank === '' ? null : bank, file: chosen },
+      // ⛔ An account goes by its rank, never by its label: that may hold its number, and an address ends up in logs.
+      { claimCaseId: drive.claim_case_id, from: asksAccount && rank !== null ? { accountRank: rank } : { bankName: from === '' ? null : from }, file: chosen },
       {
         onSuccess: (res: BankStatementUploadResponse) => {
           write.setSending(false);
@@ -96,30 +99,30 @@ function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }
   };
 
   const promptId = `add-statement-prompt-${drive.pool_id}`;
-  const invalid = (f: 'bank' | 'file') => (prompt?.field === f ? { 'aria-invalid': true as const, 'aria-describedby': promptId } : {});
+  const invalid = (f: 'account' | 'file') => (prompt?.field === f ? { 'aria-invalid': true as const, 'aria-describedby': promptId } : {});
   return (
     <div className="flex flex-col gap-2 rounded border p-3" role="group" aria-labelledby={`drive-${drive.pool_id}`} data-testid="add-statement-form">
       <fieldset disabled={write.busy} aria-busy={write.sending || undefined} className="flex flex-col gap-2">
         {/* Kept mounted behind the confirm step: a file input that unmounts loses its file. */}
         <div hidden={confirming} className={confirming ? '' : 'flex flex-col gap-2'}>
-          {asksBank ? (
+          {asksAccount ? (
             <label className="flex flex-col text-sm">
-              {t.add.bank}
+              {t.add.account}
               <select
-                ref={bankRef}
+                ref={accountRef}
                 className="w-fit rounded border p-1"
-                value={bank}
+                value={rank ?? ''}
                 onChange={(e) => {
                   setPrompt(null);
-                  setBank(e.target.value);
+                  setRank(accounts.find((a) => String(a.account_rank) === e.target.value)?.account_rank ?? null);
                 }}
-                data-testid="add-statement-bank"
-                {...invalid('bank')}
+                data-testid="add-statement-account"
+                {...invalid('account')}
               >
                 <option value="">{t.add.choose}</option>
-                {drive.banks.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
+                {accounts.map((a) => (
+                  <option key={a.account_rank} value={a.account_rank}>
+                    {a.label}
                   </option>
                 ))}
               </select>
@@ -156,7 +159,7 @@ function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }
         {confirming && file !== null ? (
           <>
             <p ref={confirmRef} tabIndex={-1} className="text-sm font-medium" data-testid="add-statement-confirm">
-              {fill(bank === '' ? t.add.confirmNoBank : t.add.confirm, { name: nameOf(drive), drive: drive.pool_canonical_identifier, bank })}
+              {fill(from === '' ? t.add.confirmNoBank : t.add.confirm, { name: nameOf(drive), drive: drive.pool_canonical_identifier, bank: from })}
             </p>
             <p className="text-sm">{file.name}</p>
             <div className="flex gap-3">
@@ -288,6 +291,46 @@ function detailOf(s: DriveStatement): string | null {
   return s.status === 'read' ? fill(t.rows, { count: String(s.rows_read) }) : null;
 }
 
+/** W7: the days a statement covers. One read from a list says them already. */
+function coversOf(s: DriveStatement): string | null {
+  if (s.covers === null || s.from_list !== null || s.withdrawn !== null) return null;
+  return fill(s.covers.printed === false ? t.coversByLines : t.covers, { from: dayOnly(s.covers.from), to: dayOnly(s.covers.to) });
+}
+
+/**
+ * What a drive's statements lack. Where BOTH of the family's accounts are needed, one line for each, and whom to phone; the drive's own line then says only that a
+ * file cannot be read, so that nothing stands there twice (Story 7.18, AC5).
+ */
+function DriveNeeds({ drive: d }: { readonly drive: StatementDrive }): ReactElement {
+  const isEnough = d.state === 'closed' && d.accounts.length > 1 && !d.both_accounts_needed && d.missing_statement === null;
+  return (
+    <>
+      {d.missing_statement !== null && (!d.both_accounts_needed || d.missing_statement === 'failed') ? (
+        <p className="text-sm font-medium" data-testid="drive-missing">
+          {t.missing[d.missing_statement]}
+        </p>
+      ) : null}
+      {d.both_accounts_needed ? (
+        <ul className="flex flex-col gap-1" data-testid="drive-accounts">
+          {d.accounts.map((a) => (
+            <li key={a.account_rank} className="text-sm" data-testid={`drive-account-${a.account_rank}`}>
+              <p className="font-medium">{accountWords(a)}</p>
+              {askWords(a).map((words) => (
+                <p key={words}>{words}</p>
+              ))}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {isEnough ? (
+        <p className="text-sm" data-testid="drive-enough">
+          {t.noOtherNeeded}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export interface StatementDrivesListProps {
   readonly pariwarId: string;
   readonly drives: readonly StatementDrive[];
@@ -376,24 +419,26 @@ export function StatementDrivesList(props: StatementDrivesListProps): ReactEleme
                 ? t.noBanks
                 : `${t.banks}: ${d.family_banks.map((b) => (b.branch ? `${b.bank_name} (${b.branch})` : b.bank_name)).join('; ')}`}
             </p>
-            {d.missing_statement !== null ? (
-              <p className="text-sm font-medium" data-testid="drive-missing">
-                {t.missing[d.missing_statement]}
-              </p>
-            ) : null}
+            <DriveNeeds drive={d} />
             {d.statements.length === 0 ? <p className="text-sm">{t.noStatements}</p> : null}
             <ul className="flex flex-col gap-2 pl-4">
               {d.statements.map((s) => {
                 const key = s.statement_event_id;
                 const detail = detailOf(s);
+                const covers = coversOf(s);
                 return (
                   <li key={key} className="flex flex-col gap-1 text-sm" data-testid={`statement-${key}`}>
                     <p id={`statement-${key}`}>
-                      {fill(t.statement, { bank: bankOf(s.bank_code), date: fmt(s.uploaded_at), who: s.uploaded_by === 'staff' ? t.byStaff : t.byFamily })}
+                      {fill(t.statement, { bank: accountOf(s), date: fmt(s.uploaded_at), who: s.uploaded_by === 'staff' ? t.byStaff : t.byFamily })}
                       {' — '}
                       <span className="font-medium">{t.status[s.status]}</span>
                     </p>
                     {detail !== null ? <p className="text-slate-600">{detail}</p> : null}
+                    {covers !== null ? (
+                      <p className="text-slate-600" data-testid="statement-covers">
+                        {covers}
+                      </p>
+                    ) : null}
                     {s.hand_reading !== null && (props.canAddList || props.canCheck) ? (
                       <Link
                         to="/p/$pariwarId/bank-statements/$statementEventId"

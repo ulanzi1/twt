@@ -1963,7 +1963,7 @@ const isStepUp = (err: unknown): boolean => err instanceof ApiError && err.code 
 export function useAddStatement(pariwarId: string) {
   const changed = useStatementsChanged(pariwarId);
   return useMutation({
-    mutationFn: (v: { claimCaseId: string; bankName: string | null; file: File }) => api.addStatement(pariwarId, v.claimCaseId, v.bankName, v.file),
+    mutationFn: (v: { claimCaseId: string; from: import('./client.js').StatementFrom; file: File }) => api.addStatement(pariwarId, v.claimCaseId, v.from, v.file),
     onSuccess: changed,
     onError: (err) => (isStepUp(err) ? undefined : changed()),
     gcTime: 0, // ⛔ the family's file kept in the mutation cache

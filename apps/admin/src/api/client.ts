@@ -3048,12 +3048,16 @@ export function getStatementDrives(pariwarId: string): Promise<StatementDrivesRe
   return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/reconciliation/drives`, StatementDrivesResponse);
 }
 
+/** Which account a statement is from: the one of two that staff chose, by its rank (Story 7.18), else the claim's only bank. `null`: it has none. */
+export type StatementFrom = { readonly accountRank: 1 | 2 } | { readonly bankName: string | null };
+
 /** POST a family's statement to the claim's drive — the EXISTING staff route (Story 9.3). Step-up context `claim_file`. `bankName`: the bank
  * the person confirmed, `null` when the claim has none recorded (Story 7.19). The server refuses one that is not on the claim any more. */
-export async function addStatement(pariwarId: string, claimCaseId: string, bankName: string | null, file: File): Promise<BankStatementUploadResponse> {
+export async function addStatement(pariwarId: string, claimCaseId: string, from: StatementFrom, file: File): Promise<BankStatementUploadResponse> {
   const form = new FormData();
   form.append('file', file);
-  const query = new URLSearchParams({ ...(bankName === null ? {} : { bank_name: bankName }), claim_case_id: claimCaseId });
+  const named: Record<string, string> = 'accountRank' in from ? { account_rank: String(from.accountRank) } : from.bankName === null ? {} : { bank_name: from.bankName };
+  const query = new URLSearchParams({ ...named, claim_case_id: claimCaseId });
   const res = await fetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/reconciliation/statements?${query.toString()}`, {
     method: 'POST',
     credentials: 'include',

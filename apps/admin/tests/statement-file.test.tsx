@@ -40,13 +40,13 @@ const hand = (over: Partial<HandReading> = {}): HandReading => ({
 });
 const sent = (over: Partial<NonNullable<HandReading['sent']>> = {}) => ({ at: '2026-12-21T06:00:00.000Z', by: 'Asha', line_count: 2, waits_for: 'numbers' as const, ...over });
 const statement = (over: Partial<DriveStatement> = {}): DriveStatement => ({
-  statement_event_id: ID, uploaded_at: '2026-12-20T06:00:00.000Z', uploaded_by: 'family', bank_code: 'Axis Bank', rows_read: 0, status: 'needs_transcription', failures: null, set_aside: null,
+  statement_event_id: ID, uploaded_at: '2026-12-20T06:00:00.000Z', uploaded_by: 'family', bank_code: 'Axis Bank', account_label: null, covers: null, rows_read: 0, status: 'needs_transcription', failures: null, set_aside: null,
   hand_reading: hand(), from_list: null, closed_by_staff: null, withdrawn: null, ...over,
 });
 const answer = (over: Partial<StatementDrivesResponse> = {}, statements: DriveStatement[] = [statement()], drive: Partial<StatementDrive> = {}): StatementDrivesResponse => ({
   drives: [{
     pool_id: '22222222-2222-4222-8222-222222222222', claim_case_id: '33333333-3333-4333-8333-333333333333', pool_canonical_identifier: 'P-2026-12-001', deceased_name: 'Shanti Devi', state: 'closed',
-    closed_at: '2026-12-15T06:00:00.000Z', family_banks: [], banks: [], missing_statement: 'by_hand', statements, ...drive,
+    closed_at: '2026-12-15T06:00:00.000Z', family_banks: [], banks: [], accounts: [], both_accounts_needed: false, missing_statement: 'by_hand', statements, ...drive,
   }],
   truncated: false, can_upload: true, can_set_aside: true, can_add_list: true, can_check: true, can_withdraw: true, ...over,
 });
@@ -465,8 +465,17 @@ describe('adding a list (AC3, AC4)', () => {
     expect(screen.getByTestId('hand-list-second-person')).toBeTruthy();
   });
 
+  it('W14 (Story 7.18) — a file that PRINTS its days: ⛔ not "the last line is dated"', async () => {
+    api.sendStatementList.mockResolvedValue({ outcome: 'stops_early', last_line: '2026-12-13', last_day: '2026-12-15', printed: true });
+    mount();
+    await sendList();
+    expect((await screen.findByTestId('hand-list-answer')).textContent).toBe(
+      'This file covers the days to 13 Dec 2026, before the last day to pay (15 Dec 2026). If the statement prints a later last day, enter it. If not, send the list again.',
+    );
+  });
+
   it('⭐ -694 — asked about a file that stops before the last day: the same list sent again says "as it is"; a changed one does not', async () => {
-    api.sendStatementList.mockResolvedValue({ outcome: 'stops_early', last_line: '2026-12-13', last_day: '2026-12-15' });
+    api.sendStatementList.mockResolvedValue({ outcome: 'stops_early', last_line: '2026-12-13', last_day: '2026-12-15', printed: false });
     mount();
     await sendList();
     expect((await screen.findByTestId('hand-list-answer')).textContent).toBe(

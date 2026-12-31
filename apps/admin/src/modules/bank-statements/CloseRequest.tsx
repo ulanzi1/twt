@@ -11,7 +11,7 @@ import { needsStepUp } from '../workplaces/StepUpPanel.js';
 import { closeOutcome, isAlreadyDone } from './errors.js';
 import { bankStatementsEn, fill } from './i18n-en.js';
 import type { SectionProps } from './OpenFile.js';
-import { bankOf, fmt } from './words.js';
+import { accountOf, fmt } from './words.js';
 import { Held, useWrite } from './write-state.js';
 
 const t = bankStatementsEn.handReading.close;
@@ -117,7 +117,7 @@ export function CloseRequest({ pariwarId, statementId, others, disabled, onBusyC
                 <option value="">{t.choose}</option>
                 {others.map((s) => (
                   <option key={s.statement_event_id} value={s.statement_event_id}>
-                    {fill(bankStatementsEn.statement, { bank: bankOf(s.bank_code), date: fmt(s.uploaded_at), who: s.uploaded_by === 'staff' ? bankStatementsEn.byStaff : bankStatementsEn.byFamily })}
+                    {fill(bankStatementsEn.statement, { bank: accountOf(s), date: fmt(s.uploaded_at), who: s.uploaded_by === 'staff' ? bankStatementsEn.byStaff : bankStatementsEn.byFamily })}
                   </option>
                 ))}
               </select>

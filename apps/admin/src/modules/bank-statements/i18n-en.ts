@@ -2,16 +2,17 @@
 //
 // ⚠ `microcopy.yaml` scans all of `apps/admin/src/**`, comments and test ids included.
 // Story 7.17 added `handReading`: a statement the system could not read. ⛔ It never says that a member entered a number to whoever sends a list.
+// Story 7.18 added `accounts`, and which account a file is from: its words are answered ones too (`2026-12-31-745`, W1 to W14). `{account}` is made on the server.
 // Story 7.16 added `withdraw`: its words are answered ones (`2026-12-30-729`, W1 to W12), ⛔ to be polished here.
 // `{name}`, `{drive}`, `{bank}`, `{date}` … are VALUES, filled by `fill`.
 
-import type { DriveStatement, ListDoubt, MissingStatement, StatementWithdrawReasonCode, TranscriptionCloseReasonCode, TranscriptionSendBackReason, TranscriptionWait } from '@twt/contracts';
+import type { AccountState, DriveStatement, ListDoubt, MissingStatement, StatementWithdrawReasonCode, TranscriptionCloseReasonCode, TranscriptionSendBackReason, TranscriptionWait } from '@twt/contracts';
 
 export const bankStatementsEn = {
   nav: 'Bank statements',
   heading: 'Bank statements',
   intro:
-    'Every open or closed drive, and the statements added to it. After a drive closes, one more statement is needed before it can be verified.',
+    'Every open or closed drive, and the statements added to it. After a drive closes it needs a statement. If a payment is not confirmed, each of the family’s two accounts needs one, and every day of the drive must be covered.',
   checkingSession: 'Checking your session…',
   redirecting: 'Redirecting to sign in…',
   loading: 'Loading…',
@@ -34,7 +35,27 @@ export const bankStatementsEn = {
     stops_early: 'The statement added after the drive closed stops before the last day to pay. A later one is needed.',
     wrong_days: 'The statement added after the drive closed does not cover any day of this drive. A correct one is needed.',
     after_close: 'Needs a statement added after the drive closed.',
+    days_missing: 'Some days of the drive are in no statement.',
+    same_payments: 'The statements of both accounts show the same payments. One must be withdrawn.',
   } satisfies Record<MissingStatement, string>,
+  /** One line for each of the family's two accounts, on a closed drive where both are needed. */
+  accounts: {
+    covered: '{account}: every day of the drive is covered.',
+    after_close: '{account}: needs a statement added after the drive closed.',
+    unread: '{account}: a statement is waiting to be read.',
+    by_hand: '{account}: a statement waits for staff.',
+    stops_early: '{account}: its statement stops on {to}, before the last day to pay ({last}).',
+    wrong_days: '{account}: its statement covers no day of this drive.',
+    days_missing: '{account}: no statement shows {from} to {to}.',
+    same_payments: '{account}: its statement shows the same payments as the other account’s. One of the two was added under the wrong account.',
+  } satisfies Record<AccountState, string>,
+  accountDayMissing: '{account}: no statement shows {from}.',
+  phone: 'Phone the family and ask for a statement from {from} to today. The app asks them too.',
+  printsNoDays: 'The file does not print its days. Ask for the bank’s PDF, or an Excel file that prints them.',
+  noOtherNeeded: 'Every payment that members entered is confirmed, so no other statement is needed.',
+  covers: 'It covers {from} to {to}.',
+  coversByLines: 'It covers {from} to {to}, by its first and last line. The file does not print its days.',
+  /** `{bank}`: the account's label where the claim has two (Story 7.18), else its bank. */
   statement: '{bank} · added {date} by {who}',
   byFamily: 'the family',
   byStaff: 'staff',
@@ -70,8 +91,8 @@ export const bankStatementsEn = {
   back: 'Back',
   add: {
     open: 'Add a bank statement',
-    bank: 'Which bank is the statement from?',
-    choose: 'Choose a bank…',
+    account: 'Which account is the statement from?',
+    choose: 'Choose an account…',
     file: 'The statement file (Excel, CSV, text or PDF)',
     next: 'Continue',
     confirm: 'Add this file to {name}’s drive ({drive}), as a statement from {bank}? If it turns out to be the wrong drive, the finance officer or the Pariwar Admin must withdraw it.',
@@ -79,7 +100,7 @@ export const bankStatementsEn = {
     submit: 'Add the statement',
     sending: 'Adding the statement…',
     prompts: {
-      bank: 'Choose the bank.',
+      account: 'Choose the account.',
       file: 'Choose the file.',
     },
     parsed: 'Added. {read} lines were read and {skipped} were skipped. It will be checked shortly.',
@@ -96,6 +117,8 @@ export const bankStatementsEn = {
         'This file is locked with a password. Nothing was added. Never ask the family for the password. Ask them to send the file in the app, where they can type it themselves.',
       'reconciliation.bank_required': 'The family has accounts at different banks. Choose which one the statement is from.',
       'reconciliation.bank_not_on_claim': 'The family’s banks have changed meanwhile. Nothing was added. Open the form again and choose the bank.',
+      'reconciliation.account_required': 'Choose which account the statement is from.',
+      'reconciliation.account_not_on_claim': 'The family’s accounts have changed meanwhile. Nothing was added. Open the form again and choose the account.',
       'reconciliation.storage_unavailable': 'The file could not be stored just now. Nothing was added. Try again in a few minutes.',
       'reconciliation.append_contention': 'This drive is busy just now. Nothing was added. Try again in a few minutes.',
     } as Record<string, string>,
@@ -133,16 +156,19 @@ export const bankStatementsEn = {
       other_drive: 'It belongs to another drive',
       not_family_account: 'It is not from this family’s account',
       list_line_wrong: 'Its list has a wrong line',
+      wrong_account: 'It was added under the wrong account',
     } satisfies Record<StatementWithdrawReasonCode, string>,
     confirm: 'This cannot be undone. The statement will no longer count for this drive, and its payments will no longer be matched.',
     confirmDrive: 'If the drive still needs a statement, the right one must be added. If you withdraw a right one by mistake, add it again. If the drive has closed, add a statement that runs up to today.',
     confirmList: 'Then add the same file again, with a correct list.',
+    confirmAccount: 'Then add the same file again, under the right account.',
     count: {
       none: 'No confirmed payment rests on this statement alone.',
       one: '1 confirmed payment rests on this statement alone. The finance officer or the Pariwar Admin must decide about it, unless a statement added later shows it.',
       more: '{count} confirmed payments rest on this statement alone. The finance officer or the Pariwar Admin must decide about each one, unless a statement added later shows it.',
       large: 'If this number is large, check again that this is the wrong statement.',
       correctList: 'Payments that the correct list shows will need no decision.',
+      rightAccount: 'Payments that the file shows under the right account will need no decision.',
       failed: 'We could not count the confirmed payments that rest on it. Close this and try again.',
     },
     done: 'The statement has been withdrawn.',
@@ -150,6 +176,7 @@ export const bankStatementsEn = {
       'reconciliation.statement_no_longer_counts': 'This statement no longer counts already, so there is nothing to withdraw.',
       'reconciliation.statement_list_waits': 'A list for this file waits for a second person. Send it back first.',
       'reconciliation.statement_not_from_list': 'This statement was not read from a list.',
+      'reconciliation.statement_not_two_accounts': 'The request was not accepted. Reload the page and try again.',
       'reconciliation.statement_drive_settled': 'This drive has been verified meanwhile, so its statements can no longer change.',
       'reconciliation.statement_not_found': 'This statement could not be found.',
       'reconciliation.statement_busy': 'This drive is busy just now. Nothing was changed. Try again in a few minutes.',
@@ -239,6 +266,8 @@ export const bankStatementsEn = {
       acceptedNone: 'The bank’s file shows no deposit in these days, as you said. It will be marked as read shortly.',
       waiting: 'The list is saved. A second person must accept it.',
       stopsEarly: 'The last line of this file is dated {date}, before the last day to pay ({last}). If the statement prints a later last day, enter it. If not, send the list again.',
+      /** The file prints its days (Story 7.18): ⛔ then {date} is not its last line's. */
+      stopsEarlyPrinted: 'This file covers the days to {date}, before the last day to pay ({last}). If the statement prints a later last day, enter it. If not, send the list again.',
       notFinished:
         'The system could not finish checking this list. Nothing was saved, and it does not mean that the list is wrong. Check it again in a few minutes. If this happens again, send it to a second person.',
       disagrees: 'The list does not agree with the bank’s file. Nothing was saved. Correct the list and check it again.',

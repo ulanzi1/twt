@@ -29,6 +29,8 @@ function countWords(count: number, reason: StatementWithdrawReasonCode | null): 
   if (count === 0) return t.count.none;
   const words = count === 1 ? t.count.one : fill(t.count.more, { count: String(count) });
   if (reason === 'list_line_wrong') return `${words} ${t.count.correctList}`;
+  // ⛔ Not "if this number is large": the right file under the wrong account leaves many payments, and they come back when it is added again (Story 7.18).
+  if (reason === 'wrong_account') return `${words} ${t.count.rightAccount}`;
   return reason !== null && count > 1 ? `${words} ${t.count.large}` : words;
 }
 
@@ -70,7 +72,7 @@ export function WithdrawForm({ pariwarId, drive, statement, onClose, onOutcome, 
   };
 
   const known = count.isError ? undefined : count.data?.confirmed_payments;
-  const reasons = STATEMENT_WITHDRAW_REASON_CODES.filter((code) => code !== 'list_line_wrong' || statement.from_list !== null);
+  const reasons = STATEMENT_WITHDRAW_REASON_CODES.filter((code) => (code === 'list_line_wrong' ? statement.from_list !== null : code !== 'wrong_account' || drive.accounts.length > 1));
   const promptId = `withdraw-prompt-${id}`;
   const consequenceId = `withdraw-consequence-${id}`;
   return (
@@ -99,7 +101,7 @@ export function WithdrawForm({ pariwarId, drive, statement, onClose, onOutcome, 
           <p data-testid="withdraw-count">{count.isError ? t.count.failed : known === undefined ? bankStatementsEn.loading : countWords(known, reason)}</p>
           <p data-testid="withdraw-consequence">
             {t.confirm}
-            {reason === null ? '' : ` ${reason === 'list_line_wrong' ? t.confirmList : t.confirmDrive}`}
+            {reason === null ? '' : ` ${reason === 'list_line_wrong' ? t.confirmList : reason === 'wrong_account' ? t.confirmAccount : t.confirmDrive}`}
           </p>
         </div>
         {prompted ? (

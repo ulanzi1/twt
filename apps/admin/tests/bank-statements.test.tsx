@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { StatementDrive, StatementDrivesResponse } from '@twt/contracts';
+import type { StatementAccount, StatementDrive, StatementDrivesResponse } from '@twt/contracts';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,13 +31,16 @@ const CLAIM = '33333333-3333-4333-8333-333333333333';
 const BAD = '44444444-4444-4444-8444-444444444444';
 
 const statement = (over: Partial<StatementDrive['statements'][number]> = {}): StatementDrive['statements'][number] => ({
-  statement_event_id: BAD, uploaded_at: '2026-12-20T06:00:00.000Z', uploaded_by: 'family', bank_code: 'sbi', rows_read: 4, status: 'failed',
+  statement_event_id: BAD, uploaded_at: '2026-12-20T06:00:00.000Z', uploaded_by: 'family', bank_code: 'sbi', account_label: null, covers: null, rows_read: 4, status: 'failed',
   failures: { first_at: '2026-12-21T06:00:00.000Z', last_at: '2026-12-22T06:00:00.000Z' }, set_aside: null, hand_reading: null, from_list: null, closed_by_staff: null, withdrawn: null, ...over,
+});
+const account = (rank: 1 | 2, over: Partial<StatementAccount> = {}): StatementAccount => ({
+  account_rank: rank, label: rank === 1 ? 'State Bank of India' : 'Uttar Bihar Gramin Bank', state: 'after_close', stops: null, gap: null, ask: null, ...over,
 });
 const drive = (over: Partial<StatementDrive> = {}): StatementDrive => ({
   pool_id: POOL, claim_case_id: CLAIM, pool_canonical_identifier: 'P-2026-12-001', deceased_name: 'Shanti Devi', state: 'closed', closed_at: '2026-12-15T06:00:00.000Z',
   family_banks: [{ bank_name: 'State Bank of India', branch: 'Gaya' }, { bank_name: 'Uttar Bihar Gramin Bank', branch: null }],
-  banks: ['State Bank of India', 'Uttar Bihar Gramin Bank'], missing_statement: 'failed', statements: [statement()], ...over,
+  banks: ['State Bank of India', 'Uttar Bihar Gramin Bank'], accounts: [account(1), account(2)], both_accounts_needed: false, missing_statement: 'failed', statements: [statement()], ...over,
 });
 const answer = (over: Partial<StatementDrivesResponse> = {}): StatementDrivesResponse => ({ drives: [drive()], truncated: false, can_upload: true, can_set_aside: true, can_add_list: true, can_check: true, can_withdraw: true, ...over });
 const csv = (name = 'statement.csv') => new File(['x'], name, { type: 'text/csv' });
@@ -54,7 +57,7 @@ function mount() {
 const notice = () => screen.findByTestId('bank-statements-notice');
 async function toConfirm(file = csv()) {
   fireEvent.click(await screen.findByTestId('add-statement-open'));
-  fireEvent.change(screen.getByTestId('add-statement-bank'), { target: { value: 'Uttar Bihar Gramin Bank' } });
+  fireEvent.change(screen.getByTestId('add-statement-account'), { target: { value: '2' } });
   fireEvent.change(screen.getByTestId('add-statement-file'), { target: { files: [file] } });
   fireEvent.click(screen.getByTestId('add-statement-next'));
 }
@@ -165,14 +168,14 @@ describe('the list (AC1)', () => {
 });
 
 describe('adding a statement (AC2)', () => {
-  it('asks for the bank and the file before anything is sent; which files are taken is the server’s to say', async () => {
+  it('asks for the account and the file before anything is sent; which files are taken is the server’s to say', async () => {
     mount();
     fireEvent.click(await screen.findByTestId('add-statement-open'));
-    expect((screen.getByTestId('add-statement-bank') as HTMLSelectElement).value).toBe(''); // none preselected
+    expect((screen.getByTestId('add-statement-account') as HTMLSelectElement).value).toBe(''); // none preselected
     fireEvent.click(screen.getByTestId('add-statement-next'));
-    expect(screen.getByTestId('add-statement-prompt').textContent).toBe('Choose the bank.');
-    expect([...(screen.getByTestId('add-statement-bank') as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Choose a bank…', 'State Bank of India', 'Uttar Bihar Gramin Bank']);
-    fireEvent.change(screen.getByTestId('add-statement-bank'), { target: { value: 'State Bank of India' } });
+    expect(screen.getByTestId('add-statement-prompt').textContent).toBe('Choose the account.');
+    expect([...(screen.getByTestId('add-statement-account') as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Choose an account…', 'State Bank of India', 'Uttar Bihar Gramin Bank']);
+    fireEvent.change(screen.getByTestId('add-statement-account'), { target: { value: '1' } });
     fireEvent.click(screen.getByTestId('add-statement-next'));
     expect(screen.getByTestId('add-statement-prompt').textContent).toBe('Choose the file.');
     expect(screen.queryByTestId('add-statement-confirm')).toBeNull();
@@ -193,7 +196,7 @@ describe('adding a statement (AC2)', () => {
     expect(api.addStatement).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('add-statement-submit'));
     expect((await notice()).textContent).toBe('Added. 7 lines were read and 2 were skipped. It will be checked shortly.');
-    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, 'Uttar Bihar Gramin Bank', file);
+    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, { accountRank: 2 }, file);
     await waitFor(() => expect(api.getStatementDrives).toHaveBeenCalledTimes(2));
     expect(document.activeElement).toBe(await notice());
   });
@@ -202,11 +205,11 @@ describe('adding a statement (AC2)', () => {
     [['State Bank of India'], 'State Bank of India', /as a statement from State Bank of India\?/],
     [[], null, /^Add this file to Shanti Devi’s drive \(P-2026-12-001\)\? If it turns out to be the wrong drive, the finance officer or the Pariwar Admin must withdraw it\.$/],
   ])('Story 7.19 (AC7) — with one bank or none the bank is not asked; the one in the confirmed sentence is sent, so that the server can refuse it: %j', async (banks, sent, words) => {
-    api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ banks })] }));
+    api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ banks, accounts: [] })] }));
     api.addStatement.mockResolvedValue({ outcome: 'parsed', summary: { rows_parsed: 1, rows_rejected: 0 } });
     mount();
     fireEvent.click(await screen.findByTestId('add-statement-open'));
-    expect(screen.queryByTestId('add-statement-bank')).toBeNull();
+    expect(screen.queryByTestId('add-statement-account')).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('add-statement-file'));
     const file = csv();
     fireEvent.change(screen.getByTestId('add-statement-file'), { target: { files: [file] } });
@@ -214,7 +217,7 @@ describe('adding a statement (AC2)', () => {
     expect(screen.getByTestId('add-statement-confirm').textContent).toMatch(words);
     fireEvent.click(screen.getByTestId('add-statement-submit'));
     await notice();
-    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, sent, file);
+    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, { bankName: sent }, file);
   });
 
   it('an old statement shows its bank by name, a new one by the name it has', async () => {
@@ -244,7 +247,7 @@ describe('adding a statement (AC2)', () => {
     await passStepUp();
     await notice();
     expect(api.requestStepUp).toHaveBeenCalledWith('claim_file');
-    expect(api.addStatement.mock.calls).toEqual([[PARIWAR, CLAIM, 'Uttar Bihar Gramin Bank', file], [PARIWAR, CLAIM, 'Uttar Bihar Gramin Bank', file]]);
+    expect(api.addStatement.mock.calls).toEqual([[PARIWAR, CLAIM, { accountRank: 2 }, file], [PARIWAR, CLAIM, { accountRank: 2 }, file]]);
     expect(api.addStatement.mock.calls[1]![3]).toBe(file);
   });
 
@@ -423,7 +426,7 @@ describe('withdrawing one (Story 7.16, AC8)', () => {
     mount();
     await open();
     expect(screen.getByRole('radiogroup', { name: 'Why is it being withdrawn?' })).toBeTruthy();
-    expect(screen.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['It belongs to another drive', 'It is not from this family’s account']);
+    expect(screen.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['It belongs to another drive', 'It is not from this family’s account', 'It was added under the wrong account']);
     expect(document.activeElement).toBe(screen.getByTestId('withdraw-reason-other_drive'));
     await usable();
     fireEvent.click(submit());
@@ -523,5 +526,149 @@ describe('withdrawing one (Story 7.16, AC8)', () => {
     await reload();
     expect(screen.getByTestId('withdraw-form')).toBeTruthy();
     expect(screen.queryByTestId('bank-statements-notice')).toBeNull();
+  });
+});
+
+describe('Story 7.18 — which account, and what each of them lacks', () => {
+  const LABELS = ['Axis Bank, account 30918273645501', 'Axis Bank, account 30918273645502'] as const;
+  const two = (a: Partial<StatementAccount>, b: Partial<StatementAccount>) => [account(1, { label: LABELS[0], ...a }), account(2, { label: LABELS[1], ...b })];
+  const showing = (over: Partial<StatementDrive>) => api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ both_accounts_needed: true, missing_statement: 'after_close', ...over })] }));
+  const line = async (rank: 1 | 2) => [...(await screen.findByTestId(`drive-account-${rank}`)).querySelectorAll('p')].map((p) => p.textContent);
+
+  it('W1 — the intro', async () => {
+    showing({});
+    mount();
+    expect(await screen.findByText('Every open or closed drive, and the statements added to it. After a drive closes it needs a statement. If a payment is not confirmed, each of the family’s two accounts needs one, and every day of the drive must be covered.')).toBeTruthy();
+  });
+
+  it.each<[string, Partial<StatementAccount>, string]>([
+    ['covered', {}, 'every day of the drive is covered.'],
+    ['after_close', {}, 'needs a statement added after the drive closed.'],
+    ['unread', {}, 'a statement is waiting to be read.'],
+    ['by_hand', {}, 'a statement waits for staff.'],
+    ['stops_early', { stops: { on: '2026-12-10', last_day: '2026-12-15' } }, 'its statement stops on 10 Dec 2026, before the last day to pay (15 Dec 2026).'],
+    ['wrong_days', {}, 'its statement covers no day of this drive.'],
+    ['days_missing', { gap: { from: '2026-12-01', to: '2026-12-11' } }, 'no statement shows 1 Dec 2026 to 11 Dec 2026.'],
+    ['days_missing', { gap: { from: '2026-12-11', to: '2026-12-11' } }, 'no statement shows 11 Dec 2026.'],
+    ['same_payments', {}, 'its statement shows the same payments as the other account’s. One of the two was added under the wrong account.'],
+  ])('W2, W12 — %s, in words, by the account’s label', async (state, over, words) => {
+    showing({ accounts: two({ state: 'covered' }, { state: state as StatementAccount['state'], ...over }) });
+    mount();
+    expect(await line(2)).toEqual([`${LABELS[1]}: ${words}`]);
+  });
+
+  it('⭐ W3, W13 — whom to phone and for what, under the account it is about, and only while it is asked for', async () => {
+    const ask = { from: '2026-11-24', prints_no_days: false };
+    showing({ accounts: two({ state: 'covered' }, { ask }) });
+    mount();
+    expect(await line(1)).toHaveLength(1);
+    expect((await line(2))[1]).toBe('Phone the family and ask for a statement from 24 Nov 2026 to today. The app asks them too.');
+    expect(await line(2)).toHaveLength(2);
+    cleanup();
+    showing({ accounts: two({}, { ask: { ...ask, prints_no_days: true } }) });
+    mount();
+    expect((await line(2))[2]).toBe('The file does not print its days. Ask for the bank’s PDF, or an Excel file that prints them.');
+  });
+
+  it('⛔ not twice: where the two lines stand the drive’s own line shows only a file that cannot be read', async () => {
+    showing({});
+    mount();
+    await line(1);
+    expect(screen.queryByTestId('drive-missing')).toBeNull();
+    cleanup();
+    showing({ missing_statement: 'failed' });
+    mount();
+    await line(1);
+    expect(screen.getByTestId('drive-missing').textContent).toBe('A statement cannot be read. Someone must decide about it.');
+  });
+
+  it('W11 — everybody confirmed: no other statement is needed; before the first one, the drive’s own line', async () => {
+    showing({ both_accounts_needed: false, missing_statement: null });
+    mount();
+    expect((await screen.findByTestId('drive-enough')).textContent).toBe('Every payment that members entered is confirmed, so no other statement is needed.');
+    expect(screen.queryByTestId('drive-accounts')).toBeNull();
+    cleanup();
+    showing({ both_accounts_needed: false, missing_statement: 'after_close' });
+    mount();
+    expect((await screen.findByTestId('drive-missing')).textContent).toBe('Needs a statement added after the drive closed.');
+    expect(screen.queryByTestId('drive-enough')).toBeNull();
+    cleanup();
+    // ⛔ Nor of an open drive, nor of a claim with one account.
+    for (const over of [{ state: 'live' as const, closed_at: null }, { accounts: [] }]) {
+      showing({ both_accounts_needed: false, missing_statement: null, ...over });
+      mount();
+      await screen.findByTestId(`drive-row-${POOL}`);
+      expect(screen.queryByTestId('drive-enough')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it.each([['days_missing', 'Some days of the drive are in no statement.'], ['same_payments', 'The statements of both accounts show the same payments. One must be withdrawn.']] as const)('W9, W12 — %s, on a claim without two accounts', async (missing_statement, words) => {
+    showing({ both_accounts_needed: false, accounts: [], missing_statement });
+    mount();
+    expect((await screen.findByTestId('drive-missing')).textContent).toBe(words);
+  });
+
+  it('W7 — the account stands where the bank stood, and a statement that was read says its days; one from a list says them once', async () => {
+    const read = (over: Partial<StatementDrive['statements'][number]>) => statement({ status: 'read', failures: null, account_label: LABELS[0], covers: { from: '2026-12-01', to: '2026-12-16', printed: true }, ...over });
+    showing({
+      statements: [
+        read({ statement_event_id: 'a' }), read({ statement_event_id: 'b', covers: { from: '2026-12-01', to: '2026-12-14', printed: false } }),
+        read({ statement_event_id: 'c', from_list: { from: '2026-12-01', to: '2026-12-15' }, covers: { from: '2026-12-01', to: '2026-12-15', printed: null } }),
+        read({ statement_event_id: 'd', account_label: null, covers: null }),
+      ],
+    });
+    mount();
+    await line(1);
+    const covers = (id: string) => within(screen.getByTestId(`statement-${id}`)).queryByTestId('statement-covers')?.textContent;
+    expect(['a', 'b', 'c', 'd'].map(covers)).toEqual(['It covers 1 Dec 2026 to 16 Dec 2026.', 'It covers 1 Dec 2026 to 14 Dec 2026, by its first and last line. The file does not print its days.', undefined, undefined]);
+    expect(screen.getByTestId('statement-a').textContent).toContain(`${LABELS[0]} · added`);
+    expect(screen.getByTestId('statement-d').textContent).toContain('State Bank of India · added');
+  });
+
+  it('⭐ W4, W5 — two accounts at ONE bank: chosen by their labels, named in the confirm step, sent by rank; ⛔ the number is in nothing that is sent', async () => {
+    showing({ banks: ['Axis Bank'], accounts: two({}, {}) });
+    api.addStatement.mockResolvedValue({ outcome: 'parsed', summary: { rows_parsed: 1, rows_rejected: 0 } });
+    mount();
+    fireEvent.click(await screen.findByTestId('add-statement-open'));
+    const select = screen.getByLabelText('Which account is the statement from?') as HTMLSelectElement;
+    expect([...select.options].map((o) => [o.value, o.text])).toEqual([['', 'Choose an account…'], ['1', LABELS[0]], ['2', LABELS[1]]]);
+    const file = csv();
+    fireEvent.change(select, { target: { value: '2' } });
+    fireEvent.change(screen.getByTestId('add-statement-file'), { target: { files: [file] } });
+    fireEvent.click(screen.getByTestId('add-statement-next'));
+    expect(screen.getByTestId('add-statement-confirm').textContent).toContain(`as a statement from ${LABELS[1]}?`);
+    fireEvent.click(screen.getByTestId('add-statement-submit'));
+    await notice();
+    expect(api.addStatement.mock.calls).toEqual([[PARIWAR, CLAIM, { accountRank: 2 }, file]]);
+  });
+
+  it.each([
+    ['reconciliation.account_required', 'Choose which account the statement is from.'],
+    ['reconciliation.account_not_on_claim', 'The family’s accounts have changed meanwhile. Nothing was added. Open the form again and choose the account.'],
+  ])('W6 — %s', async (code, words) => {
+    showing({});
+    api.addStatement.mockRejectedValue(new ApiError(400, code, 'RAW'));
+    mount();
+    await toConfirm();
+    fireEvent.click(screen.getByTestId('add-statement-submit'));
+    expect((await notice()).textContent).toBe(words);
+  });
+
+  it('⭐ W8 — "wrong account" is offered only where the claim has two; its own words, ⛔ not "if this number is large"', async () => {
+    const read = statement({ status: 'read', failures: null });
+    api.getStatementWithdrawal.mockResolvedValue({ confirmed_payments: 7 });
+    showing({ statements: [read] });
+    mount();
+    fireEvent.click(await screen.findByTestId('withdraw-open'));
+    fireEvent.click(screen.getByLabelText('It was added under the wrong account'));
+    await waitFor(() => expect(screen.getByTestId('withdraw-count').textContent).toMatch(/^7 confirmed payments rest on this statement alone\..* Payments that the file shows under the right account will need no decision\.$/));
+    expect(screen.getByTestId('withdraw-count').textContent).not.toContain('If this number is large');
+    expect(screen.getByTestId('withdraw-consequence').textContent).toMatch(/ Then add the same file again, under the right account\.$/);
+    cleanup();
+    showing({ statements: [read], accounts: [], both_accounts_needed: false });
+    mount();
+    fireEvent.click(await screen.findByTestId('withdraw-open'));
+    expect(screen.queryByTestId('withdraw-reason-wrong_account')).toBeNull();
   });
 });

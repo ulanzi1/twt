@@ -4,7 +4,7 @@ baseline_commit: a5c28288e
 
 # Story 14.8: The Admin Site Loads at Its Deployed Address `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 **Decided:** the row, and that it comes before the first deployment (`2026-12-30-739` item 8); DL1 to DL5, all as proposed, and what the validation added (`2026-12-30-742` and its dated line). Nothing is open. No question for the Panel.
 
@@ -291,3 +291,4 @@ Records: this file, `sprint-status.yaml`, `deferred-work.md`, `epics.md`, `.deci
 - 2026-12-31: code review done, its fixes applied; status stays review. Beyond AC3, a deployment now also refuses an address that is not a bare host under `WEBAUTHN_RP_ID`; the appeals button reads "View open appeals in this Pariwar". Task 7: the full gate and the other packages' tests are still to run.
 - 2026-12-31: second code review (the whole story after the rebase): 5 low patches applied, 1 deferred to row 14-9. In a deployment a one-word `WEBAUTHN_RP_ID` now stops the api. Status stays review: Task 7's full gate has not run on these last patches; landing is open.
 - 2026-12-31: the open items closed (BigDev): `/api/v1` answers 503, not 404, while the api has no container (`da77b7199`); AC7 tried again with the api stopped; the full gate run (one unit-test package on a time limit, then green alone). Status stays review: the rebase, the pull request and the landing are open.
+- 2026-12-31: LANDED on `main` by fast-forward (BigDev): PR #454, `951b769e8..740a3ead4`, 16 commits. The PR's CI run 52930162071 and `main`'s run 52932646628, both on `740a3ead4`, 53 of 53 jobs on the first attempt: the first runs on this story together with `main`'s newer code. Status done. ⛔ Not deployed; lines above that say "not pushed" or "landing is open" are as of their writing.

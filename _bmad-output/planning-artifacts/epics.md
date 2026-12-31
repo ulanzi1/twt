@@ -10261,6 +10261,7 @@ So that v1 launches with explicit substrate-pivot pathways documented for the ar
 > Added 2026-12-30 by Decision `2026-12-30-739` item 8 (row 14-8; found while validating Story 7.26). Before the first deployment. The full acceptance criteria are written by its own create-story.
 > `infra/dokploy/compose.yaml` sends only addresses that start with `/admin` to the admin server, and nothing takes that prefix off. The site asks for `/login`, `/assets/`, `/p/<id>/…` and others; `/p/` goes to the public site. Read in the files, not tried on a server.
 > 2026-12-30: story file created (v1.1) and validated (v1.2), ready-for-dev; the full acceptance criteria are there. BigDev's answers: Decision `2026-12-30-742` (the site gets its own address, `admin.<the Trust's domain>`). The empty page was reproduced on a Mac, not on a server.
+> 2026-12-31: built, reviewed twice and landed (PR #454, `740a3ead4`); row done. Tried behind Traefik with stand-ins, ⛔ not deployed.
 
 As the Trust's staff,
 I want the admin site to open at its real address,

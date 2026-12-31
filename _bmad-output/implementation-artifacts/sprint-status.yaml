@@ -1,3 +1,4 @@
+# last_updated: 2026-12-31al (af to ak are on other branches) (STORY 14.8 - DONE. PR #454 LANDED on main by fast-forward, 951b769e8..740a3ead4, 16 commits; the PR's run and main's run 53/53 on attempt 1; story and row done. Not deployed. Row 14-9 is still needed before anyone can sign in)
 # last_updated: 2026-12-31ae (STORY 14.8 REBASED onto main 951b769e8 for the pull request, 15 commits; conflicts in the record files only; old and new ids in the story. The trial and the full gate ran before the rebase; the pull request's CI is the first run on the combined code. Row stays review)
 # last_updated: 2026-12-31p (STORY 14.8 - THE OPEN ITEMS CLOSED (BigDev: 'close open items first'); row stays review. While the api has no container, /api/v1 now answers 503 from the admin server, not Traefik's 404 (the twt-api-down route), uploads over 1 MB too - a fresh reader found the 413. The real-program trial run again on the test server with the api stopped. Full ci:local at da77b7199: 44 of 45, the red one bank-parsers time limits under load; that package alone and every other unit task then green. Not pushed; main has moved, rebase before the pull request)
 # last_updated: 2026-12-31k (j is on 7.29's branch) (STORY 14.8 - SECOND CODE REVIEW via bmad-code-review 14.8, the whole story after the rebase; row stays review. No high or medium. 5 low patches, all applied and read by a fresh reader: a one-word WEBAUTHN_RP_ID now stops the api in a deployment; the in-site link check reads the syntax tree; one DNS comment and two record lines. 1 deferred to row 14-9 (while the api restarts, /api/v1 on the main domain answers 404). The touched tests, typecheck and lint green on the server. A full ci:local, 45 of 45, was green at ccc15205c, before these patches. Not pushed; the pull request and the landing are open)
@@ -25196,7 +25197,7 @@ development_status:
   # 2026-12-30br: CREATED by `bmad-create-story 14.8` (own worktree) - backlog -> ready-for-dev; DL1 to DL5 answered, `-742`.
   # 2026-12-30bt: VALIDATED (v1.2); still ready-for-dev.
   # 2026-12-31a: BUILT by `bmad-dev-story 14.8` - ready-for-dev -> in-progress -> review; Task 7 (code review, one full gate) open.
-  14-8-the-admin-site-loads-at-its-deployed-address: review
+  14-8-the-admin-site-loads-at-its-deployed-address: done
   # 2026-12-30br: MINTED by `2026-12-30-742` item 4. Before the first deployment. The api and jobs images hold no node_modules and cannot start; most public pages have no route and the public site's settings are not wired.
   14-9-the-four-images-start-and-the-public-pages-are-reachable: backlog
   epic-14-retrospective: optional

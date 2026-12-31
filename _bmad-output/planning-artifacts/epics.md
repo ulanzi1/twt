@@ -5522,6 +5522,8 @@ So that nobody types a statement in by hand and no family's statement leaves the
 > Added 2026-12-28 by Decision `2026-12-28-706` (row 7-27; from `11b.18-CR-W5`). Wanted before the lists of a real drive are checked. The full acceptance criteria are written by its own create-story.
 > Story 7.17 checks a list against the bank's file on the server's own thread, with two seconds for it. On a busy server a long list runs out of them. The list is kept, but a second person must then compare every line by hand, and the page says that the balances do not prove the file, which is not the reason.
 > ⭐ 2026-12-30: story file created; its four build decisions are answered, all as proposed (`2026-12-30-743`, v1.1). Validated the same day (v1.2): the new answer is given only when the time ran out, not for a file that cannot be opened.
+>
+> ⭐ **2026-12-31 — Story 7.27 LANDED.** PR #453 LANDED on main by fast-forward, `d897cebbf..c0381667a`, 10 commits, `scripts/land.sh 453`; PR run `52922975925` 53/53 on attempt 1; `main`'s run `52925342716` 53/53 on attempt 2 (attempt 1: one `api` test, `member-moderation.spec.ts` AC4, read the audit line after a fixed 200 ms and found none; a test this story does not touch). A small crafted statement file can no longer stop the server when a list is checked against it (`7.27-CR-W4`, `W11`).
 
 As a member of the Trust's staff,
 I want a long list to be checked by the system also when the server is busy,

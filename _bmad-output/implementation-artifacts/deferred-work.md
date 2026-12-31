@@ -18381,4 +18381,4 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 ## Deferred from: code review of 2-8-member-notices-are-short-and-the-terms-carry-the-rest (2026-12-31)
 
-- **Links built on tamagui's `Button` are likely announced as "button"** [`apps/mobile/components/sahyog-vivran/SahyogVivranEntry.tsx`, and other `accessibilityRole="link"` uses on a tamagui `Button`]. `Button` 2.1.0 sets `role="button"` by default, and `role` wins over `accessibilityRole`. Read in the library source, not checked on a device. Passing `role="link"` is the fix to try.
+- **Links built on tamagui's `Button` are likely announced as "button"** [`apps/mobile/components/sahyog-vivran/SahyogVivranEntry.tsx`, and other `accessibilityRole="link"` uses on a tamagui `Button`]. `Button` 2.1.0 sets `role="button"` by default, and `role` wins over `accessibilityRole`. Read in the library source, not checked on a device. Passing `role="link"` is the fix to try. The comment there that such a `Button` is not accessible looks out of date (`@tamagui/web` 2.1.0 sets `accessible` when `tabIndex` is 0).

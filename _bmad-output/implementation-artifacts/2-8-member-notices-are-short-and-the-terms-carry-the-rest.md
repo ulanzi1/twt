@@ -40,7 +40,7 @@ BigDev at the Epic 12 retrospective: long notices everywhere may turn members aw
 | F6 | ⚠ The Panel ruled that families read *"request for support"*, not *"claim"* (`2026-12-16-596` Q3 B). Row `6-44` will change those texts, after counsel's review. Eight of the 60 longest are among them, two of them SMS texts | `claim.json` |
 | F7 | ⛔ **Some of these texts are untrue.** (a) Leaving: the history "is anonymised later" - only if the member asks for it. (b) The public list says a family may choose whether the name is shown; the Panel ended that (`2026-08-28-160` cl. 6). (c) Three payment texts say *"Tap 'Get help'"*; the button there is *"Call us"*. (d) *"Cannot be corrected later"* for the relationship "Other" is true only once a claim is filed | words file; `sahyog.astro`, `consent.note` |
 | F8 | One text says the same thing twice in one flow: the leaving pages, the personal-event page and its thank-you, the identity card and the photo pages it opens | |
-| F9 | Changing some words breaks something that is not a test: `kyc_documents.consent_*` is a consent with a version (everyone would be asked again); the SMS texts are registered with the telecom system | trace file, Part 2 |
+| F9 | Changing some words breaks something that is not a test: `kyc_documents.consent_*` is a consent with a version (everyone would be asked again); the SMS texts are written on the DLT template sheet, not yet submitted | trace file, Part 2 |
 | F10 | Two branches add texts now: 5.15 (none over 30) and 7.18 (one of 32, `nominee-console:upload.fallback.body_closed`) | |
 
 ## Build decisions: ANSWERED 2026-12-31, all as proposed (`2026-12-31-755`)
@@ -80,7 +80,7 @@ No predicate that gates a member's access to a benefit is added or changed. Only
 **The words**
 
 4. **Every text over 30 words is dealt with:** it carries its approved shorter words, or it is on the list with its reason. No third kind.
-5. **Only approved words are built,** letter for letter, in both languages: Part 1 as `-755`, Part 2 as the table in `-756`, both now; Part 3 only after counsel's answer and BigDev's.
+5. **Only approved words are built,** letter for letter, in both languages: Part 1 as `-755` (four of them as `-760`), Part 2 as the table in `-756`, both now; Part 3 only after counsel's answer and BigDev's.
 6. **The three kinds stay on the screen:** agreeing to share details, what costs money, what cannot be undone. No text loses such a fact.
 7. **Texts that belong together change together** (Dev Notes), and the sentences the Panel approved inside a Part 1 text stay letter for letter.
 8. **No screen says what is untrue** of F7 after this story.
@@ -121,23 +121,42 @@ No predicate that gates a member's access to a benefit is added or changed. Only
 - [ ] **Task 5: Part 3, if counsel answers before landing** (AC 5)
   - [ ] 5.1 Record the answer first, alone. Then the words, their tests, and the list (texts that fall to 30 or fewer leave it).
 - [ ] **Task 6: proof**
-  - [ ] 6.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full `ci:local` once, after the code review.
-  - [x] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser.
+  - [ ] 6.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full `ci:local` once, after the code review. ⚠ BigDev, 2026-12-31: a green CI run on the pull request answers the full run; record its id here.
+  - [ ] 6.2 Emulator, Hindi and English, font 1.0 and 2.0: the home page with the new link, the identity card, the leaving pages, a nominee page, a payment that did not match. The public footer in a browser. ⚠ Unticked at the code review: **not seen** - the identity card at en 2.0, the payment that did not match at hi 2.0 and en 2.0. Also not seen: the four texts of `-760`, and TalkBack on the terms link.
   - [x] 6.3 `docs/tone-review-checklist.md`, the ad-hoc table: one row for these words. BigDev did not write them and may sign; until then it says NONE.
 
 ### Review Findings
 
 Code review 2026-12-31 (`6c196196e..5f833ba9a`; Blind Hunter, Edge Case Hunter, Acceptance Auditor; nothing was run on the Mac).
 
-- [ ] [Review][Patch] `helpdesk:new.staff_mediation_help` gives the wrong condition and drops a sharing fact (AC 6) [high] — decided (BigDev, 2026-12-31, option 1). "Tick this only if you tried and could not" is wrong because the box is ticked when the request is filed (`2026-08-15-120` D2), and "will then help you" no longer says staff handle the records. New words, en: "You normally open your records yourself, with a code sent to your phone. If you cannot get that code, tick this and a staff member will open them for you." hi: "आम तौर पर आप अपने फ़ोन पर आए कोड से अपने रिकॉर्ड स्वयं खोलते हैं। अगर आपको वह कोड न मिल सके, तो इसे चुनिए। तब कोई कर्मचारी आपके लिए रिकॉर्ड खोलेगा।"
-- [ ] [Review][Patch] The two ended-membership notices name the page again [low] — decided (BigDev, 2026-12-31, option 2). `moderation.notice.terminated.body_access_retained` and `.body_banned_access_retained`, en: "ask for a review there" becomes "ask for a review from your membership status page". hi: "वहीं समीक्षा माँग सकते हैं" becomes "अपने सदस्यता स्थिति पृष्ठ से समीक्षा माँग सकते हैं". The first goes to 34 words and needs a `long-texts.json` line; the ban lines stay letter for letter.
-- [ ] [Review][Patch] `contribution:wrong_pool.body`, Hindi [low] — decided (BigDev, 2026-12-31, option 2). "हम इसे अपने-आप नहीं बदल सकते।" becomes "हम इसे अपने-आप दूसरे पूल में नहीं ले जा सकते।"
-- [ ] [Review][Patch] The terms link has no `accessible={true}`, and tamagui's `Button` sets `role="button"` by default, so it is likely not announced as a link (AC 9, family 13 REAL GAP; read in source, not checked on a device). The unit test mocks tamagui and cannot see it [`apps/mobile/components/settings/TermsEntry.tsx:27`] [medium]
-- [ ] [Review][Patch] After the rebase the length check fails: `nominee-console:upload.fallback.body_closed` (32 words, from Story 7.18, words of `-746` Q2 A) has no line. Add the line when rebasing, not before [`packages/i18n/long-texts.json`] [medium]
-- [ ] [Review][Patch] Two reasons say the SMS texts are registered with the telecom system. They are not: the DLT sheet is NOT STARTED. The same claim is in F9 and in the list table above (family 18, "a real reason") [`packages/i18n/long-texts.json:6`] [low]
-- [ ] [Review][Patch] Six reasons say "With counsel", and the question is not recorded as sent. Say that they wait for counsel's answer [`packages/i18n/long-texts.json:18`] [low]
-- [ ] [Review][Patch] Task 6.2 is ticked, but the identity card at en 2.0 and the payment that did not match at hi 2.0 and en 2.0 were not seen (family 16). See them or say so on the task [this file, Task 6.2] [low]
+- [x] [Review][Patch] `helpdesk:new.staff_mediation_help` gives the wrong condition and drops a sharing fact (AC 6) [high] — decided (BigDev, 2026-12-31, option 1). "Tick this only if you tried and could not" is wrong because the box is ticked when the request is filed (`2026-08-15-120` D2), and "will then help you" no longer says staff handle the records. New words, en: "You normally open your records yourself, with a code sent to your phone. If you cannot get that code, tick this and a staff member will open them for you." hi: "आम तौर पर आप अपने फ़ोन पर आए कोड से अपने रिकॉर्ड स्वयं खोलते हैं। अगर आपको वह कोड न मिल सके, तो इसे चुनिए। तब कोई कर्मचारी आपके लिए रिकॉर्ड खोलेगा।"
+- [x] [Review][Patch] The two ended-membership notices name the page again [low] — decided (BigDev, 2026-12-31, option 2). `moderation.notice.terminated.body_access_retained` and `.body_banned_access_retained`, en: "ask for a review there" becomes "ask for a review from your membership status page". hi: "वहीं समीक्षा माँग सकते हैं" becomes "अपने सदस्यता स्थिति पृष्ठ से समीक्षा माँग सकते हैं". The first goes to 34 words and needs a `long-texts.json` line; the ban lines stay letter for letter.
+- [x] [Review][Patch] `contribution:wrong_pool.body`, Hindi [low] — decided (BigDev, 2026-12-31, option 2). "हम इसे अपने-आप नहीं बदल सकते।" becomes "हम इसे अपने-आप दूसरे पूल में नहीं ले जा सकते।"
+- [x] [Review][Patch] The terms link is likely announced as a button: tamagui's `Button` sets `role="button"` by default, and `role` wins (the fix is `role="link"`; the missing `accessible={true}` first reported here is set by the library on native) (AC 9, family 13 REAL GAP; read in source, not checked on a device). The unit test mocks tamagui and cannot see it [`apps/mobile/components/settings/TermsEntry.tsx:27`] [medium]
+- [x] [Review][Patch] After the rebase the length check fails: `nominee-console:upload.fallback.body_closed` (32 words, from Story 7.18, its last sentence `-746` Q2 A) has no line. Add the line when rebasing, not before [`packages/i18n/long-texts.json`] [medium]
+- [x] [Review][Patch] Two reasons say the SMS texts are registered with the telecom system. They are not: the DLT sheet is NOT STARTED. The same claim is in F9 and in the list table above (family 18, "a real reason") [`packages/i18n/long-texts.json:6`] [low]
+- [x] [Review][Patch] Six reasons say "With counsel", and the question is not recorded as sent. Say that they wait for counsel's answer [`packages/i18n/long-texts.json:18`] [low]
+- [x] [Review][Patch] Task 6.2 is ticked, but the identity card at en 2.0 and the payment that did not match at hi 2.0 and en 2.0 were not seen (family 16). See them or say so on the task [this file, Task 6.2] [low]
 - [x] [Review][Defer] Other links built on tamagui's `Button` are likely announced as "button" too [`apps/mobile/components/sahyog-vivran/SahyogVivranEntry.tsx:113`] — deferred, pre-existing
+
+**The fix (family 14).** The 8 patches were read by a second reader who did not write them (a fresh review agent), who asked for two corrections (the `body_closed` reason, the comment in `TermsEntry.tsx`) and some record edits, then read those too: nothing left. Tests on `twt-test`, a fresh clone: build, the parity and length gate, i18n, mobile (201 files), mobile type check and lint, `moderation-notify`, public, the wording gates and their tests - all passed. With `role="link"` taken out, `terms-entry.test.ts` fails in both languages. Not run: the database suites (the PR's CI run), an emulator, TalkBack.
+
+**Rebased** onto `origin/main` `2cdcda6a5`, commit by commit, decision entries byte for byte; the backup is `backup/2-8-pre-rebase-2026-12-31`. The review ran on the old ids.
+
+| Before the rebase | After |
+|---|---|
+| `e3ae56c26` | `d7e149d9c` |
+| `56d718d9d` | `509d3dc4c` |
+| `f6756a8eb` | `e3b704794` |
+| `0cc07048c` | `f3cd63527` |
+| `2efcc3424` | `14a78b65b` |
+| `d85b07ee4` | `84bb44171` |
+| `af6c190f0` | `46b9a97bb` |
+| `fbfa4f391` | `91de8c67f` |
+| `5c1865b41` | `30bdcce15` |
+| `5f833ba9a` | `9e98a645e` |
+| `e90e34954` | `2947a1d62` |
+| `e79b98523` | `38751ac47` |
 
 ## The rule text (Task 1)
 
@@ -154,12 +173,12 @@ Family 18: *"**Short member notices (AI-12-1)** - a story that adds or changes a
 
 ## The list of long texts (Task 2.5)
 
-After Parts 1 and 2 it has 33 lines; after Part 3, 31. Reasons, to be written per key:
+After Parts 1 and 2 it has 33 lines; after Part 3, 31. After the code review and the rebase it has 35, and after Part 3 will have 33 (`-760`; 7.18's text). Reasons, to be written per key:
 
 | Texts | Reason |
 |---|---|
 | `claim:appeal.refused_not_member`, `.refused_within_wait`, `.refused_lapsed`, `.refused_lapsed_within_90`, `claim:nominee.bank.correction_needed_staff`, `claim:refile.body` | Row 6-44 changes these words (`-596` Q3 B); four are the Panel's |
-| `claim:correction_sms.closure_notice`, `claim:certificate_sms.reminder` | SMS text registered with the telecom system |
+| `claim:correction_sms.closure_notice`, `claim:certificate_sms.reminder` | SMS text written on the DLT template sheet (not yet submitted); row 6-44 changes it |
 | `claim:peer_request_questions.closing_note` | The Panel's words, locked (`-304` Q6 A, `-422` Q2 (a) A) |
 | `nominee-console:upload.refused.body` | The Panel's words (`-683` Q1 A); a family needs each part of it |
 | `common:auth.terminated_body_banned`, `common:memberStatus.detail.moderationTerminatedBanned`, `common:moderation.notice.terminated.body_banned_access_retained` | Ends with the Panel's 20 words on the ban (`-623` Q4 A), which cannot be undone by the member |
@@ -170,7 +189,9 @@ After Parts 1 and 2 it has 33 lines; after Part 3, 31. Reasons, to be written pe
 | `contribution:out_of_band.helpline.acknowledge.script`, `.clarify.script`, `.boundary.instruction` | For staff; no screen shows them yet |
 | `contribution:suspension_disclosure.lock_in.a11y` | The Panel assigns who corrects it (`2026-08-07-088` item 7); its switch is off |
 | `common:identity_check.notice.how`, `.how_details`, `.how_resend`, `common:withdrawal.ack_body`, `.ack_body_unpaid` | The Panel's shorter words (`-756`); leaving costs money and cannot be undone |
-| Part 3, all six | With counsel |
+| Part 3, all six | Wait for counsel's answer |
+| `common:moderation.notice.terminated.body_access_retained` | Names the Membership status page (`-760`) |
+| `nominee-console:upload.fallback.body_closed` | From Story 7.18: who reads the file and where the family sees more; the last sentence is the Panel's (`-746` Q2 A) |
 
 ## Dev Notes
 
@@ -197,7 +218,7 @@ After Parts 1 and 2 it has 33 lines; after Part 3, 31. Reasons, to be written pe
 
 ### Do not
 
-- ⛔ Change `kyc_documents.consent_*`, any SMS or WhatsApp template text, `claim:contact.agreement`, the memorial permission (`authorisation-copy.ts`) or the partner consent: stored consents and registrations name those exact words.
+- ⛔ Change `kyc_documents.consent_*`, any SMS or WhatsApp template text, `claim:contact.agreement`, the memorial permission (`authorisation-copy.ts`) or the partner consent: stored consents and the DLT request sheet name those exact words.
 - ⛔ Shorten a text by cutting it on the screen ("read more"). A hidden fact is not told.
 - ⛔ Build an in-app page for the terms. The public page is the one place (`public-site.ts` says why).
 - ⛔ Touch `claim.json` beyond `ack.body` (DL3). `nominee.bank.note_help` has 29 words and is only a screen-reader hint: it stays.
@@ -231,7 +252,7 @@ No new row. The terms, when published, must say what F4 names. BigDev takes that
 - `_bmad-output/planning-artifacts/epics.md`, Story 2.8 and Story 6.44
 - `_bmad-output/implementation-artifacts/epic-12-retro-2026-12-31.md` §2, §7
 - `docs/tone-guide.md`, `docs/tone-review-checklist.md`, `docs/policies/out-of-band-contributions.md`
-- `.decision-log.md`: `2026-12-31-755`, `2026-08-28-160`, `2026-11-20-469`, `2026-11-26-508`, `2026-12-02-547`, `2026-12-12-584`, `2026-12-16-596`, `2026-12-24-623`, `2026-12-27-683`
+- `.decision-log.md`: `2026-12-31-755`, `2026-12-31-760`, `2026-08-28-160`, `2026-11-20-469`, `2026-11-26-508`, `2026-12-02-547`, `2026-12-12-584`, `2026-12-16-596`, `2026-12-24-623`, `2026-12-27-683`
 
 ## Dev Agent Record
 
@@ -270,9 +291,9 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 ### Completion Notes List
 
 - 2026-12-31, create-story: ultimate context engine analysis completed - comprehensive developer guide created.
-- 2026-12-31, dev-story: Tasks 0 to 4, 6.2 and 6.3 are done. AC 1 to 4 and 6 to 10 are met; AC 5 is met for Parts 1 and 2.
+- 2026-12-31, dev-story: Tasks 0 to 4, 6.2 and 6.3 are done (⚠ 6.2 unticked at the code review). AC 1 to 4 and 6 to 10 are met; AC 5 is met for Parts 1 and 2.
 - **Open, by the story's own design:** Task 5 (counsel has not answered; the question is not recorded as sent; what is unanswered at landing becomes row `2-8a`, DL4) and the second half of 6.1 (the full `ci:local`, once, after the code review).
-- `long-texts.json` has 33 lines, as predicted. Its reasons for Part 3 say "with counsel".
+- `long-texts.json` has 33 lines, as predicted. Its reasons for Part 3 say "with counsel". (⚠ Dated at the code review: 35 lines; the six say they wait for counsel's answer.)
 - The four texts the Panel ruled for the leaving pages and the lock-in card are now also pinned word for word in both languages (`ruled-copy-q2-resolves.test.ts`).
 - Beyond the task list, in comments and documents only: five code comments that quoted old words, `docs/ux/empty-skeleton-error-inventory.md` and `packages/i18n/README.md`.
 - The tone review is recorded as owed: reviewer NONE.
@@ -345,3 +366,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-31.
 | Date | Change |
 |---|---|
 | 2026-12-31 | Story 2.8 built: 40 shorter texts, the length check, the rule in the guides, the links to the terms. Status: review. |
+| 2026-12-31 | Code review: four texts changed (`2026-12-31-760`), the terms link says it is a link, the list has 35 lines; rebased onto `origin/main` `2cdcda6a5`. |

@@ -2,6 +2,8 @@
 
 **Written 2026-12-31 by the create-story session. Status: HINDI READ AND FINE, all 46 texts (BigDev, 2026-12-31, *"Hindi is fine"*, after the proposed Hindi was shown in the session).** **Part 1 is APPROVED in both languages** (*"yes to all"*, `2026-12-31-755`). **Part 2 is RULED** by the Panel (`2026-12-31-756`). Part 3 is BigDev's reading only: counsel has not answered. Nothing is built. The Hindi was written by the session.
 
+⚠ *Dated 2026-12-31, after the code review:* numbers **9, 10, 16 (Hindi) and 21** changed. The words are in `2026-12-31-760`; the tables below keep what was approved first.
+
 "Not said any more" lists every fact or phrase a person would lose. `{name}`, `{reason}` and the like are filled in by the system. Counts are English words, today → proposed.
 
 ## Part 1. Approved by BigDev

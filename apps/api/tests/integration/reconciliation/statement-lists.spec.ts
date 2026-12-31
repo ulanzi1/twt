@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { CSV_HEADINGS, csvFile, csvRows, excelRows, lockExcel, pdf, pdfFile, pdfPages, workbook, WRAPS_BELOW, type Payment, type PdfShape } from '@twt/bank-parsers/tests/support/files.js';
 import type { ListCheck } from '@twt/bank-parsers';
 import { OpenStatementResponse, SendStatementListResponse, StatementDrivesResponse, TranscriptionResponse } from '@twt/contracts';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
@@ -62,12 +62,22 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
   let helpline: OfficeWorker;
   let officer: OfficeWorker;
   let both: OfficeWorker;
+  /**
+   * ⭐ Five families, who take turns: one may send ten files a minute (Story 7.25), and the tests of this file send about thirty in a few seconds. Each has a
+   * Pariwar and an office of its own; `d`, `helpline`, `officer` and `both` are those of the test's turn. ⛔ Do not raise the number on the route instead.
+   */
+  const FAMILIES = 5;
+  const families: { readonly d: Drive; readonly helpline: OfficeWorker; readonly officer: OfficeWorker; readonly both: OfficeWorker }[] = [];
+  let turn = 0;
+  beforeEach(() => {
+    ({ d, helpline, officer, both } = families[turn % FAMILIES]!);
+    turn += 1;
+  });
 
   beforeAll(async () => {
     app = await createTestApp({ webauthn, logStream });
     j = createJourney(app, logs);
     Object.assign(app.deps, { reconciliationMatchQueue: { enqueueMatch: async (input: unknown) => void matcherTold.push(input), close: async () => undefined } });
-    d = await j.openDrive({ frozenAgoMs: LAST_DAY_IS_TODAY });
     list = await j.payments([
       [4, 'ATM WDL PATNA MAIN BRANCH', -200],
       [0, 'UPI/CR/712345678901/RAMESH KUMAR/SBIN/ramesh@oksbi/Sahyog', 500],
@@ -75,11 +85,17 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
       [0, 'UPI/CR/712345678902/SITA DEVI/PUNB/sita@okaxis/Sahyog', 500],
     ]);
     today = list[1]!.date;
-    await j.enterNumber(d, 0, '712345678901');
-    await j.enterNumber(d, 1, '712345678902');
-    helpline = await officeWorker(app, webauthn, d.pariwarId, 'helpline_operator', 'Asha Helpline');
-    officer = await officeWorker(app, webauthn, d.pariwarId, 'finance_officer', 'Bina Officer');
-    both = await officeWorker(app, webauthn, d.pariwarId, 'super_admin', 'Chitra Admin');
+    for (let i = 0; i < FAMILIES; i += 1) {
+      const drive = await j.openDrive({ frozenAgoMs: LAST_DAY_IS_TODAY });
+      await j.enterNumber(drive, 0, '712345678901');
+      await j.enterNumber(drive, 1, '712345678902');
+      families.push({
+        d: drive,
+        helpline: await officeWorker(app, webauthn, drive.pariwarId, 'helpline_operator', 'Asha Helpline'),
+        officer: await officeWorker(app, webauthn, drive.pariwarId, 'finance_officer', 'Bina Officer'),
+        both: await officeWorker(app, webauthn, drive.pariwarId, 'super_admin', 'Chitra Admin'),
+      });
+    }
   }, 120_000);
   afterAll(async () => {
     await teardown(app);
@@ -614,7 +630,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     const text = logs.join('\n');
     expect(text).toContain('/transcriptions');
     const { rows } = await app.pool.query<{ x: string }>(
-      `SELECT e::text AS x FROM events_log e WHERE stream_id = $1 UNION ALL SELECT a::text FROM audit_log_entries a WHERE resource_locator LIKE 'statement:%'`, [d.poolId],
+      `SELECT e::text AS x FROM events_log e WHERE stream_id = ANY($1) UNION ALL SELECT a::text FROM audit_log_entries a WHERE resource_locator LIKE 'statement:%'`, [families.map((f) => f.d.poolId)],
     );
     expect(rows.length).toBeGreaterThan(30);
     const all = [text, JSON.stringify(app.auditSink.events), ...rows.map((r) => r.x)];

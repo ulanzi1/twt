@@ -4,9 +4,8 @@
 // GET /nominee-console drives Sunita's `<NomineeConsole>` surface. Session-guarded → automatically covered
 // by the Story 1.14 login-wall CI gate; NOT added to the public allowlist (it is a member self-view).
 //
-// The READ needs only the member session (the 8.2/8.3 posture). The console's WRITE actions (the Story 9.3
-// bank-statement upload) will land their OWN routes behind `requireMemberStepUp('claim_handover')` — the
-// documented step-up seam extending the claim_handover pattern; not built here.
+// The READ needs only the member session (the 8.2/8.3 posture). So does the console's one WRITE, the bank
+// statement (`../reconciliation/routes.ts`): no code since Story 7.25 (`2026-12-31-760`).
 
 import { NomineeConsoleQuery, NomineeConsoleResponse } from '@twt/contracts';
 import type { FastifyInstance } from 'fastify';

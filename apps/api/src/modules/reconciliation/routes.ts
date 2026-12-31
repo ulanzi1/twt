@@ -2,9 +2,9 @@
 //
 // Two authenticated entry routes sharing ONE upload core (`createReconciliationHandlers`), the 6.5
 // dual-surface precedent:
-//   · nominee — POST /api/v1/member/reconciliation/statements (member Ravi-mode session +
-//       requireMemberStepUp('claim_handover') — the WRITE seam Story 9.1 documented). The pool is
-//       resolved server-side from the nominee's ACTIVE pool (the Ravi-mode session-as-deceased identity).
+//   · nominee — POST /api/v1/member/reconciliation/statements (the member's session and ⛔ no code: Story 7.25,
+//       `2026-12-31-760`; a limit per member instead). The pool is resolved server-side from the nominee's
+//       ACTIVE pool (the Ravi-mode session-as-deceased identity).
 //   · staff  — POST /api/v1/p/:pariwarId/reconciliation/statements (admin session + scopeResolutionHook +
 //       requirePermissionHook('claim.file') + requireStepUp('claim_file') — the 6.5 helpline-operator
 //       chain; REUSE `claim.file`, no catalog bump, Decision D4). The pool is resolved from `claim_case_id`.
@@ -43,8 +43,8 @@ import { z } from 'zod';
 
 import type { AppDeps } from '../../context.js';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
+import { perMemberKey, type RouteRateLimit } from '../../plugins/rate-limit/index.js';
 import type { ScopeTx } from '../../types.js';
-import { requireMemberStepUp } from '../auth/member/member-step-up.gate.js';
 import { requireMemberSession } from '../auth/shared/member-session-guard.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
@@ -71,8 +71,6 @@ const STATEMENT_HAND_CHECK_STEP_UP_CONTEXT = 'statement_hand_check';
 const STATEMENT_REQUEST_CLOSE_STEP_UP_CONTEXT = 'statement_request_close';
 /** The admin step-up action context the staff upload requires (the operator's OWN fresh admin step-up). */
 const CLAIM_FILE_STEP_UP_CONTEXT = 'claim_file';
-/** The member WRITE step-up (extends the claim_handover / Ravi-mode elevation — Story 9.1's documented seam). */
-const CLAIM_HANDOVER_ACTION_CONTEXT = 'claim_handover';
 
 /** Non-file upload fields ride the querystring (the 6.5 `documentType` precedent; the bytes ride multipart). */
 const MemberUploadQuery = BankStatementUploadRequest.pick({ account_rank: true, bank_name: true, bank_code: true }).strict();
@@ -147,6 +145,13 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
   const scope = scopeResolutionHook(deps);
   const canFileClaim = requirePermissionHook(deps, CLAIM_FILE_KEY);
   const stepUp = requireStepUp(deps, CLAIM_FILE_STEP_UP_CONTEXT);
+  /** Story 7.25 — each file is opened and read here: 10 a minute from one member. ⭐ `preHandler`: counted after the session check, before the file is read. */
+  const familyUploadRate: RouteRateLimit = {
+    max: 10,
+    timeWindow: '1 minute',
+    keyGenerator: perMemberKey,
+    hook: 'preHandler',
+  };
   /** Fires strictly after the response is sent (after `onSend`'s commit) — the post-commit enqueue seam. */
   const firePendingMatchEnqueue = async (request: FastifyRequest): Promise<void> => {
     const pending = pendingMatchEnqueue.get(request);
@@ -165,7 +170,8 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
         tags: [RECONCILIATION_TAG],
         consumes: ['multipart/form-data'],
       },
-      preHandler: [memberSession, requireMemberStepUp(deps, CLAIM_HANDOVER_ACTION_CONTEXT)],
+      config: { rateLimit: familyUploadRate },
+      preHandler: [memberSession],
       onResponse: [firePendingMatchEnqueue],
     },
     async (request: FastifyRequest): Promise<BankStatementUploadResponse> => {

@@ -25,7 +25,7 @@ import {
   type UploadTarget,
 } from '../../../src/modules/reconciliation/handlers.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
-import { handover, memberInject, multipart, seedMemorialWorld } from '../memorial/_fixture.js';
+import { handover, memberInject, memberToken, multipart, seedMemorialWorld } from '../memorial/_fixture.js';
 import { buildTestDeps, createTestApp, hasDatabase, teardown, type TestApp, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 import { staffClient } from './_staff.js';
@@ -462,7 +462,8 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
 
 // ── Story 7.12 (AC4; AC9's HTTP half) — both upload routes, over real HTTP, by pool state ─────────
 //
-// Real server, real member / admin sessions, real step-up. A drive that has CLOSED still takes the family's statement and staff's;
+// Real server, real member / admin sessions, real step-up for staff. ⛔ The family has NO code in this block (Story 7.25): an upload that asked for one
+// again would turn it red. A drive that has CLOSED still takes the family's statement and staff's;
 // a `settled` one answers 404 as before, and so does a `spawned` one.
 
 /** The routes run on their own committing transactions, so every world is its own Pariwar. */
@@ -532,7 +533,6 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
   for (const [poolState, status] of [['live', 200], ['closed', 200], ['settled', 404], ['spawned', 404]] as const) {
     it(`a \`${poolState}\` pool: the family's upload and staff's both answer ${String(status)}`, async () => {
       const w = await seedMemorialWorld(app, { poolState, legalName: null });
-      await handover(app, w);
       const family = file();
       const asFamily = await memberInject(app, 'POST', '/api/v1/member/reconciliation/statements', {
         payload: family.body, token: w.token, headers: { 'content-type': family.ct },
@@ -556,9 +556,73 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
     });
   }
 
+  describe('Story 7.25 (AC4) — a family sends its statement without the nominee’s code (`2026-12-31-760`)', () => {
+    const send = async (token?: string) => {
+      const body = file();
+      return memberInject(app, 'POST', '/api/v1/member/reconciliation/statements', { payload: body.body, ...(token === undefined ? {} : { token }), headers: { 'content-type': body.ct } });
+    };
+    const codeOf = (res: { body: Record<string, unknown> }): unknown => (res.body as { error?: { code: string } }).error?.code;
+
+    it('taken with no code, and with one that has lapsed; ⛔ the claim’s own routes still ask for a fresh one', async () => {
+      const w = await seedMemorialWorld(app, { poolState: 'closed', legalName: null });
+      const elevations = async (): Promise<number> =>
+        (await app.pool.query('SELECT 1 FROM member_step_up_elevations WHERE member_id = $1 AND elevated_until > now()', [w.memberId])).rows.length;
+      const claimRoutes = async (): Promise<unknown[]> => {
+        const paper = file();
+        const bank = (accountNumber: string) => ({ accountHolderName: 'Asha Devi', accountNumber, ifsc: 'SBIN0000001' });
+        const answers = [
+          await memberInject(app, 'POST', '/api/v1/member/claims/intake', { payload: { relationship: 'spouse' }, token: w.token }),
+          await memberInject(app, 'POST', `/api/v1/member/claims/${w.claimCaseId}/documents?documentType=death_certificate`, { payload: paper.body, token: w.token, headers: { 'content-type': paper.ct } }),
+          await memberInject(app, 'POST', `/api/v1/member/claims/${w.claimCaseId}/nominee-bank`, { payload: { accounts: [bank('30918273645501'), bank('30918273645502')] }, token: w.token }),
+        ];
+        return answers.map((res) => [res.status, codeOf(res)]);
+      };
+      const refused = [403, 'auth.step_up_required'];
+
+      expect(await elevations()).toBe(0);
+      expect((await send(w.token)).status).toBe(200);
+      expect(await claimRoutes()).toEqual([refused, refused, refused]);
+
+      await handover(app, w);
+      expect(await elevations()).toBe(1); // a real code was typed …
+      await app.pool.query(`UPDATE member_step_up_elevations SET elevated_until = now() - interval '1 minute' WHERE member_id = $1`, [w.memberId]);
+      expect(await elevations()).toBe(0); // … and has lapsed
+      expect((await send(w.token)).status).toBe(200);
+      expect(await claimRoutes()).toEqual([refused, refused, refused]);
+      expect(await uploads(w.poolId)).toEqual(['nominee', 'nominee']);
+    });
+
+    it('nobody signed in: 401; a member who has no such drive: 404; ⛔ neither leaves anything behind', async () => {
+      const w = await seedMemorialWorld(app, { poolState: 'live', legalName: null });
+      const stored = app.deps.bankStatementStorage as unknown as { store: Map<string, unknown> };
+      const before = stored.store.size;
+      expect((await send()).status).toBe(401);
+      const other = await send(memberToken(app, randomUUID(), w.pariwarId)); // the same Pariwar: nothing but the drive’s own family separates them
+      expect([other.status, codeOf(other)]).toEqual([404, 'reconciliation.no_active_pool']);
+      expect(await uploads(w.poolId)).toEqual([]);
+      expect(stored.store.size).toBe(before);
+    });
+
+    it('10 a minute from one member: the 11th is a 429 before the file is read; ⛔ another family, and requests without a session, do not count', async () => {
+      const w = await seedMemorialWorld(app, { poolState: 'live', legalName: null });
+      const neighbour = await seedMemorialWorld(app, { poolState: 'live', legalName: null, intoPariwar: w.pariwarId });
+      for (let i = 0; i < 12; i += 1) expect((await send()).status).toBe(401);
+      const reader = vi.spyOn(bankParsers, 'readStatementFile');
+      try {
+        const answers: number[] = [];
+        for (let i = 0; i < 11; i += 1) answers.push((await send(w.token)).status);
+        expect(answers).toEqual([...Array.from({ length: 10 }, () => 200), 429]);
+        expect(reader).toHaveBeenCalledTimes(10);
+        expect((await send(neighbour.token)).status).toBe(200);
+      } finally {
+        reader.mockRestore();
+      }
+      expect(await uploads(w.poolId)).toHaveLength(10);
+    });
+  });
+
   it('Story 7.19 (AC7) — the bank: asked only when the claim’s accounts are at two banks, and then one of theirs', async () => {
     const w = await seedMemorialWorld(app, { poolState: 'live', legalName: null });
-    await handover(app, w);
     const account = (rank: number, bank: string) =>
       app.pool.query(
         `INSERT INTO claim_nominee_bank_accounts
@@ -611,7 +675,6 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
 
   it('⛔ no database connection is held while the file is read: the family’s upload, and staff’s (`2026-12-27-686`)', async () => {
     const w = await seedMemorialWorld(app, { poolState: 'closed', legalName: null });
-    await handover(app, w);
     const client = await staffClient(app, webauthn, { pariwarId: w.pariwarId, role: 'helpline_operator', actionContext: 'claim_file' });
     const read = bankParsers.readStatementFile;
     const held: number[] = [];
@@ -634,7 +697,6 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
 
   it('Story 7.19 (AC9) — over real HTTP the password is a form field before the file, and ⛔ in no address', async () => {
     const w = await seedMemorialWorld(app, { poolState: 'closed', legalName: null });
-    await handover(app, w);
     const bytes = Buffer.from(lockExcel(workbook({ S: [CSV_HEADINGS, ...excelRows()] }), 'RAME 1987'));
     const send = async (password?: string, query = '') => {
       const body = multipart([
@@ -669,7 +731,6 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
     const bytes = Buffer.from(lockExcel(workbook({ S: [CSV_HEADINGS, ...excelRows()] }), PASSWORD));
     async function family() {
       const w = await seedMemorialWorld(app, { poolState: 'closed', legalName: null });
-      await handover(app, w);
       const send = async (password?: string): Promise<number> => {
         const body = multipart([
           ...(password === undefined ? [] : [{ kind: 'field' as const, name: 'password', value: password }]),

@@ -11,9 +11,8 @@
 // where the acting member session IS the deceased member's. So "validated nominee with an active pool" =
 // a `live` or `closed` pool whose originating claim's `deceased_member_id` equals the acting member (resolved in
 // @twt/domain `resolveActiveNomineePool`). NO new nominee-role primitive, NO new identity column. The READ
-// needs only the member session (the 8.2/8.3 read posture — reads are not step-up-gated); the WRITE
-// actions (the Story 9.3 upload) will additionally be `requireMemberStepUp('claim_handover')`-gated — a
-// documented seam, not built here.
+// needs only the member session (the 8.2/8.3 read posture — reads are not step-up-gated), and so does the
+// WRITE, the bank statement (Story 7.25, `2026-12-31-760`).
 //
 // ── Fail-soft (AC1) — every degrade is `{ isNominee:false }`, never a 500 ───────────────────────────────
 // Not a nominee, no active pool, an active pool with no pool-open event (integrity anomaly), or ANY thrown

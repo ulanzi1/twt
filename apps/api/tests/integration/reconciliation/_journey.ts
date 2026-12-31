@@ -21,7 +21,7 @@ import type { InMemoryBankStatementStorage } from '@twt/platform-adapters';
 import { expect } from 'vitest';
 
 import { encryptNomineeBankField } from '../../../src/modules/claims/nominee-bank-crypto.js';
-import { handover, memberInject, multipart, seedMemorialWorld, type MemorialWorld } from '../memorial/_fixture.js';
+import { memberInject, multipart, seedMemorialWorld, type MemorialWorld } from '../memorial/_fixture.js';
 import type { TestApp } from '../_setup.js';
 
 export const BANK = 'Uttar Bihar Gramin Bank';
@@ -80,7 +80,7 @@ export function createJourney(app: TestApp, logs: string[]) {
         };
       },
     });
-  /** A drive frozen fifteen days ago, spawned and opened by the shipped code, whose nominee is signed in and stepped up. */
+  /** A drive frozen fifteen days ago, spawned and opened by the shipped code, whose family is signed in. ⛔ No code: a statement needs none (Story 7.25). */
   async function openDrive(opts: DriveOptions = {}): Promise<Drive> {
     return (await openDrives(1, opts))[0]!;
   }
@@ -90,7 +90,6 @@ export function createJourney(app: TestApp, logs: string[]) {
     const worlds: MemorialWorld[] = [];
     for (let i = 0; i < count; i += 1) {
       const w = await seedMemorialWorld(app, { poolState: 'settled', legalName: null, ...(worlds[0] ? { intoPariwar: worlds[0].pariwarId } : {}) });
-      await handover(app, w);
       for (const [i, bank] of banks.entries()) {
         await app.pool.query(
           `INSERT INTO claim_nominee_bank_accounts

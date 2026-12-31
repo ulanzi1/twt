@@ -3,8 +3,7 @@
 // Two member-session-gated routes under /api/v1/member (token-bearer, like the My Pool reads):
 //   · POST /self-verify/screenshot   — the FR-32 screenshot-upload transport (multipart; the ONE budgeted
 //       friction surface). NO member step-up: this is the member's OWN payment proof, not a Ravi-mode
-//       handover (contrast the 9.3 nominee statement upload, which DOES require claim_handover) — the same
-//       gate posture as the 8.4 UTR-attest endpoint (the member's own contribution act).
+//       handover — the same gate posture as the 8.4 UTR-attest endpoint (the member's own contribution act).
 //   · GET  /self-verify/:poolId       — the `<SelfVerifySurface>` detail read (default/uploaded/resolved).
 // Both session-guarded → auto-covered by the Story 1.14 login-wall CI gate; NEITHER is public.
 //

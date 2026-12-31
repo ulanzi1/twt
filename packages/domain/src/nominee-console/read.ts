@@ -9,9 +9,8 @@
 //       member's, so a "validated nominee with an active pool" = a `live` or `closed` pool whose originating claim's
 //       `deceased_member_id` equals the acting member. No new nominee-role primitive, no new identity
 //       column (cf. [[project_membership_number_deferred_feature]]) — the pool↔claim↔deceased links
-//       already exist. WRITE actions (the Story 9.3 upload) will additionally be
-//       `requireMemberStepUp('claim_handover')`-gated; this READ (console render) needs only the member
-//       session, the 8.2/8.3 read posture (reads are not step-up-gated in this app).
+//       already exist. This READ (console render) needs only the member session, the 8.2/8.3 read posture
+//       (reads are not step-up-gated in this app); so does the family's statement (Story 7.25, `2026-12-31-760`).
 //
 //   (2) resolvePoolOpenAt — the `pool.opened_for_contributions` event timestamp for a pool. `poolOpenAt`
 //       is NOT a ready column (the `pools` table, migration 0071, has no such field — verified during

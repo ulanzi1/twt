@@ -3,8 +3,9 @@
 // reminders; *"the other nominee gets them"*).
 //
 // The `claim_handover` step-up is held by the MEMBER (one row per member and action) and records ⛔ recipient (G7), so a live one cannot be
-// traced to a nominee. It opens claim intake, the certificate and BANK DETAILS, memorial writes and the reconciliation statement. ⇒ when a
-// finding names the person the code goes to NOW, the finding's own transaction deletes the step-up and every unused code.
+// traced to a nominee. It opens claim intake, the certificate and BANK DETAILS, and memorial writes; ⛔ not the family's bank statement, which
+// needs no code (Story 7.25, `2026-12-31-760`): a person found can still send one while the phone is signed in. ⇒ when a finding names the
+// person the code goes to NOW, the finding's own transaction deletes the step-up and every unused code.
 
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
@@ -89,7 +90,7 @@ async function currentRecipientRoot(db: Db, pariwarId: PariwarId, memberId: Memb
 /**
  * Run `act` — which records a finding or a "same person" answer — and, if it names whoever the code goes to NOW, end what that person could
  * still use: the member's `claim_handover` step-up and every unused handover code. In the caller's transaction, under the death's intake key.
- * ⚠ A survivor in the middle of an upload must ask for a new code (the accepted cost of DL9).
+ * ⚠ A survivor in the middle of sending a certificate or a photo must ask for a new code (the accepted cost of DL9).
  */
 export async function closingHandoverOn<T extends { readonly replayed: boolean }>(
   client: pg.PoolClient,

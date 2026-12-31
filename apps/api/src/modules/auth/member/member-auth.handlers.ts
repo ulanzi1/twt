@@ -587,7 +587,7 @@ export function createMemberAuthHandlers(deps: AppDeps) {
       // ⭐ Story 11b.4 (MA19, Trap 13) — BEFORE any OTP is minted or sent: a context whose code goes to someone other than
       // the session member (`claim_handover` — the NOMINEE) is minted ONLY by its own sender. ⛔ No OTP row, ⛔ no SMS; one
       // failure line. Closes the hole for every `claim_handover` route (claim intake, documents, nominee-bank, the
-      // bank-statement upload, the memorial Send). ⛔ `stepUpVerify` is untouched.
+      // memorial Send). ⛔ `stepUpVerify` is untouched.
       if (isDedicatedStepUpContext(body.actionContext)) {
         emitAuthAudit(deps, request, 'member_step_up.failure', {
           actorId: memberId,

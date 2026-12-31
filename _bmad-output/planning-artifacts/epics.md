@@ -10629,6 +10629,7 @@ So that a fault in a public page cannot change anybody's records.
 > Added 2026-12-31 by the code review of Story 14.9 (row 14-13; checklist family 16: an urgent finding gets a row the same day). Before the first deployment. The full acceptance criteria are written by its own create-story.
 > Tried on a test server, PostgreSQL 16.16, as a login that is no superuser: migration 0002 stops unless the login may bypass row security, and unless a role named `twt_dev_app` exists, which only development has. Not tried against Cloud SQL. Source: deferred-work, the 14.9 code review.
 > ⭐ 2026-12-31: story file created (v1.0). It adds one thing: a later migration that changes stored data must stop with an error under such a login, where today it silently changes nothing (proposed, DL4).
+> ⭐ 2027-01-01: built and reviewed. DL4 is decided (`2026-12-31-764`), and its second dated line, from the code review, changed which migrations get the stop: every migration after `0275`, on every database, also a new one. CI's image check migrates under a login shaped like a deployment's, so such a migration is stopped in its pull request.
 
 As the operator,
 I want the database migrations to run under the login a deployment has,

@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 7.23: A Real Safety Scan of Uploaded Files `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: review
 
 **Decided:** DL1 to DL7, all A as proposed ([`2027-01-01-777`](../../.decision-log.md#decision-2027-01-01-777), BigDev: *"A for all seven"*). Nothing is open. No question for the Trustee Panel (see "Gate").
 
@@ -146,34 +146,34 @@ blocks whoever asks too often.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; rebase if `main` has code; `pnpm install` in this worktree. Look for a branch that touches an upload of AC2 or `compose.yaml` (14.10 and 10.31 are open).
+- [x] **Task 0 - Before any code**
+  - [x] 0.1 `git fetch`; rebase if `main` has code; `pnpm install` in this worktree. Look for a branch that touches an upload of AC2 or `compose.yaml` (14.10 and 10.31 are open).
   - [x] 0.2 BigDev's answers to DL1 to DL7: `-777`, committed alone. It replaces DL15 of `-734`.
-- [ ] **Task 1 - The scanner** (AC1, AC6, AC7, AC9)
-  - [ ] 1.1 `packages/platform-adapters/src/statement-scanner/clamd.ts`: `createClamdScanner({ host, port, … })` on Node's own `net`, ⛔ no new package. `PING`, `INSTREAM`, `VERSION`; each a connection of its own, always destroyed at the end. `scan` asks `PING` first: no `PONG` ⇒ it throws; after that it returns clean, refused or `unfinished` (AC1, AC6).
-  - [ ] 1.2 The verdict's `reason` becomes one of the three, plus `signature` for the log. Rename the port to `FileScanner` / `deps.fileScanner`: it is no longer about statements. Correct its "no-op in v1" comments (`statement-storage.ts`, `context.ts`, `deps.ts`).
-  - [ ] 1.3 `resolveFileScanner(env, report)` beside it: real, refusing (production, unset) or pass-everything. ⛔ Not a `Proxy` (see `bucket-storage/resolve.ts`).
-  - [ ] 1.4 One `ResilientCall('file-scanner', { attempts: 1, timeoutMs: 40_000 })` for the api; remove the two `scannerCall`s. The adapter's own 2 s and 35 s must end first. `_setup.ts` makes a NEW one for each `buildTestDeps`, or one test's failures stop the next test's uploads.
-- [ ] **Task 2 - The shared step** (AC2, AC3, AC4): `apps/api/src/lib/scan-upload.ts` with `CheckedBytes`, `CheckedOnly<Store>` (Dev Notes), `scanUpload` (a throw and `unfinished` both become the 503), `madeByServer`; the two audit types in `audit-sink.ts`; `AppDeps`' six stores narrowed. Then follow the compiler through the 13.
-- [ ] **Task 3 - The 13 uploads** (AC2, AC5). ⛔ Read each handler whole first. Traps:
-  - [ ] 3.1 `storage()` in `claims.appeal-family` and `askPhotoStore` turn every error into their own: scan OUTSIDE them.
-  - [ ] 3.2 `postPaper` (succession) and `storePaper` delete the object in `finally`: scan before that `try`, or a refusal asks the store to delete what never was.
-  - [ ] 3.3 `readIdentityPhoto` is shared by 11 and 12 and has no `deps`: scan in the callers, after it. In 12 before `insertPendingDraftPhoto`.
-  - [ ] 3.4 `readLetterScreenshotUpload` is shared by 6, 7, 8: scan there, after the date is checked, with its `prefix` and S1 as the message, so that it returns `CheckedBytes`. It gets `deps` and the claim's id for that.
-  - [ ] 3.5 Where the error is translated (`translateSuccessionRefusal`, `translate`, `mapDraftError`), an `ApiError` must come through unchanged: test it.
-  - [ ] 3.6 Helpdesk: scan all files at once and wait for every answer (`Promise.allSettled`), then: one refused ⇒ the refusal; else one that could not be checked ⇒ the 503. Each such file has its audit line.
-  - [ ] 3.7 `kyc_documents.refused` joins `PHOTO_UPLOAD_CODES`. ⚠ `packages/contracts/scripts/emit-openapi.ts` (near line 7343) lists the codes of 12: add it and the 503, then `pnpm contracts:emit-openapi` (`openapi/v1.yaml`; CI compares).
-- [ ] **Task 4 - The screens** (AC5):
-  - [ ] 4.1 App: `(helpdesk)/new.tsx`; `CaptureStep.tsx` (`PERMANENT_UPLOAD_CODES`); `memorial-copy.ts` (`memorial.photo_refused` only: every 5xx already reads `send.try_again`). Nothing to add, a test each: `death-certificate-upload-outcome.ts`, `AppealFamilySection.tsx`, the field worker's page.
-  - [ ] 4.2 `IdentityDocumentsFlow.tsx` gives `CaptureStep` `uploadTimeoutMs={UPLOAD_TIMEOUT_MS}` (F16). ⚠ `identity-documents-flow-render.test.ts` shortens only `CALL_TIMEOUT_MS`: shorten both there. Correct the comment "default 15 s, as a member's own".
-  - [ ] 4.3 Admin, S1 in the page's own words by code: `helpline-claims` (`certificateRefusalKey` and its i18n), `nominee-finding` (`refusal.file_refused`), `appeal-family` (the table in `TakeInPaper.tsx`), `correction-chase` (`refusals.file_refused`).
-  - [ ] 4.4 Admin, ⛔ nothing to add: `correction-closure`, `certificate-reminders` and `ground-inspection` print the server's message. A test each that S1 stands there, and for `ground-inspection` S2 on the 503.
-- [ ] **Task 5 - Deployment and CI** (AC8, AC10): `compose.yaml`, `compose.check.yaml`, `check.sh`, a probe under `scripts/image-check/inside/`. `FILE_SCANNER_ADDRESS: clamav:3310` is written out in `compose.yaml`.
-  - [ ] 5.1 `scripts/deploy-settings/exceptions.ts`: `jobs` also imports `@twt/platform-adapters`, so it needs an exception for `FILE_SCANNER_ADDRESS`, `onlyIn` the scanner's folder (as the three buckets have). Then `pnpm deploy-settings:test`.
-  - [ ] 5.2 `apps/admin/tests/deployed-address.test.ts` fixes the exact services with their ports, the networks of `api`, and the list of networks: three assertions change. ⛔ Do not loosen them: write the new values, and that `clamav` has no label.
-  - [ ] 5.3 `check.sh` starts only the one app, with `--no-deps --pull never`: for `api`, first start `clamav` by itself, pulled, and wait until it is healthy. In `compose.check.yaml`: `restart: "no"`, `CLAMAV_NO_FRESHCLAMD: "true"`. The second probe runs after `compose stop clamav`.
+- [x] **Task 1 - The scanner** (AC1, AC6, AC7, AC9)
+  - [x] 1.1 `packages/platform-adapters/src/statement-scanner/clamd.ts`: `createClamdScanner({ host, port, … })` on Node's own `net`, ⛔ no new package. `PING`, `INSTREAM`, `VERSION`; each a connection of its own, always destroyed at the end. `scan` asks `PING` first: no `PONG` ⇒ it throws; after that it returns clean, refused or `unfinished` (AC1, AC6).
+  - [x] 1.2 The verdict's `reason` becomes one of the three, plus `signature` for the log. Rename the port to `FileScanner` / `deps.fileScanner`: it is no longer about statements. Correct its "no-op in v1" comments (`statement-storage.ts`, `context.ts`, `deps.ts`).
+  - [x] 1.3 `resolveFileScanner(env, report)` beside it: real, refusing (production, unset) or pass-everything. ⛔ Not a `Proxy` (see `bucket-storage/resolve.ts`).
+  - [x] 1.4 One `ResilientCall('file-scanner', { attempts: 1, timeoutMs: 40_000 })` for the api; remove the two `scannerCall`s. The adapter's own 2 s and 35 s must end first. `_setup.ts` makes a NEW one for each `buildTestDeps`, or one test's failures stop the next test's uploads.
+- [x] **Task 2 - The shared step** (AC2, AC3, AC4): `apps/api/src/lib/scan-upload.ts` with `CheckedBytes`, `CheckedOnly<Store>` (Dev Notes), `scanUpload` (a throw and `unfinished` both become the 503), `madeByServer`; the two audit types in `audit-sink.ts`; `AppDeps`' six stores narrowed. Then follow the compiler through the 13.
+- [x] **Task 3 - The 13 uploads** (AC2, AC5). ⛔ Read each handler whole first. Traps:
+  - [x] 3.1 `storage()` in `claims.appeal-family` and `askPhotoStore` turn every error into their own: scan OUTSIDE them.
+  - [x] 3.2 `postPaper` (succession) and `storePaper` delete the object in `finally`: scan before that `try`, or a refusal asks the store to delete what never was.
+  - [x] 3.3 `readIdentityPhoto` is shared by 11 and 12 and has no `deps`: scan in the callers, after it. In 12 before `insertPendingDraftPhoto`.
+  - [x] 3.4 `readLetterScreenshotUpload` is shared by 6, 7, 8: scan there, after the date is checked, with its `prefix` and S1 as the message, so that it returns `CheckedBytes`. It gets `deps` and the claim's id for that.
+  - [x] 3.5 Where the error is translated (`translateSuccessionRefusal`, `translate`, `mapDraftError`), an `ApiError` must come through unchanged: test it.
+  - [x] 3.6 Helpdesk: scan all files at once and wait for every answer (`Promise.allSettled`), then: one refused ⇒ the refusal; else one that could not be checked ⇒ the 503. Each such file has its audit line.
+  - [x] 3.7 `kyc_documents.refused` joins `PHOTO_UPLOAD_CODES`. ⚠ `packages/contracts/scripts/emit-openapi.ts` (near line 7343) lists the codes of 12: add it and the 503, then `pnpm contracts:emit-openapi` (`openapi/v1.yaml`; CI compares).
+- [x] **Task 4 - The screens** (AC5):
+  - [x] 4.1 App: `(helpdesk)/new.tsx`; `CaptureStep.tsx` (`PERMANENT_UPLOAD_CODES`); `memorial-copy.ts` (`memorial.photo_refused` only: every 5xx already reads `send.try_again`). Nothing to add, a test each: `death-certificate-upload-outcome.ts`, `AppealFamilySection.tsx`, the field worker's page.
+  - [x] 4.2 `IdentityDocumentsFlow.tsx` gives `CaptureStep` `uploadTimeoutMs={UPLOAD_TIMEOUT_MS}` (F16). ⚠ `identity-documents-flow-render.test.ts` shortens only `CALL_TIMEOUT_MS`: shorten both there. Correct the comment "default 15 s, as a member's own".
+  - [x] 4.3 Admin, S1 in the page's own words by code: `helpline-claims` (`certificateRefusalKey` and its i18n), `nominee-finding` (`refusal.file_refused`), `appeal-family` (the table in `TakeInPaper.tsx`), `correction-chase` (`refusals.file_refused`).
+  - [x] 4.4 Admin, ⛔ nothing to add: `correction-closure`, `certificate-reminders` and `ground-inspection` print the server's message. A test each that S1 stands there, and for `ground-inspection` S2 on the 503.
+- [x] **Task 5 - Deployment and CI** (AC8, AC10): `compose.yaml`, `compose.check.yaml`, `check.sh`, a probe under `scripts/image-check/inside/`. `FILE_SCANNER_ADDRESS: clamav:3310` is written out in `compose.yaml`.
+  - [x] 5.1 `scripts/deploy-settings/exceptions.ts`: `jobs` also imports `@twt/platform-adapters`, so it needs an exception for `FILE_SCANNER_ADDRESS`, `onlyIn` the scanner's folder (as the three buckets have). Then `pnpm deploy-settings:test`.
+  - [x] 5.2 `apps/admin/tests/deployed-address.test.ts` fixes the exact services with their ports, the networks of `api`, and the list of networks: three assertions change. ⛔ Do not loosen them: write the new values, and that `clamav` has no label.
+  - [x] 5.3 `check.sh` starts only the one app, with `--no-deps --pull never`: for `api`, first start `clamav` by itself, pulled, and wait until it is healthy. In `compose.check.yaml`: `restart: "no"`, `CLAMAV_NO_FRESHCLAMD: "true"`. The second probe runs after `compose stop clamav`.
   - [x] 5.4 Tried by the validate pass (F4 to F8, F12): the times on 2 cores, `PING` under load, new signatures taken up, 3 GB. Need not be tried again.
-- [ ] **Task 6 - Papers** (AC11): `infra/dokploy/README.md` (five applications, the setting, memory, the network); `docs/runbooks/staff-bank-statement-list.md` (DL4: a locked file was not looked into; keep the computer's antivirus on); a short runbook "the file scanner does not answer" + its row in `runbooks/README.md`; ADR-0034 addendum (scan before store, ⛔ no staging bucket as architecture §3.6 says; which scanner and why); `docs/degradation-policy/surface-inventory.md` lines 69, 75 and 76 ("No virus scan"); `deferred-work.md` lines 5632, 5707, 16139 closed; `epics.md` 7.23; roster Row 81 (i).
+- [x] **Task 6 - Papers** (AC11): `infra/dokploy/README.md` (five applications, the setting, memory, the network); `docs/runbooks/staff-bank-statement-list.md` (DL4: a locked file was not looked into; keep the computer's antivirus on); a short runbook "the file scanner does not answer" + its row in `runbooks/README.md`; ADR-0034 addendum (scan before store, ⛔ no staging bucket as architecture §3.6 says; which scanner and why); `docs/degradation-policy/surface-inventory.md` lines 69, 75 and 76 ("No virus scan"); `deferred-work.md` lines 5632, 5707, 16139 closed; `epics.md` 7.23; roster Row 81 (i).
 - [ ] **Task 7 - Review and landing:** code review; the patches read by someone who did not write them; lint, typecheck, tests, `microcopy`; then the PR's green CI.
 
 ## Tests
@@ -248,8 +248,146 @@ an audit `context` is only a hash; a retry sentence must fit its cause; a person
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), bmad-dev-story, 2027-01-01.
+
+### Implementation Plan
+
+1. The port becomes `FileScanner` with three answers (`clean`, `refused`, `unfinished`); a scanner that is down throws. `clamd.ts` on Node's `net`; `resolve.ts` is the one rule that picks.
+2. `lib/scan-upload.ts` is the only maker of `CheckedBytes`; the six stores of `AppDeps` are narrowed; then the compiler was followed through the 13 uploads.
+3. One contract for a door (`tests/integration/_safety-scan.ts`), called from the spec where each door's world is built.
+4. The screens, `compose.yaml`, the image check with the real scanner, the papers.
+
 ### Debug Log References
+
+All on `twt-test`, in this story's own folder, container (:5463) and four databases; ⛔ nothing on the Mac but typecheck and lint.
+
+- **api, whole suite** (unit and live, 4 shards on 4 databases, 389 files): 5,484 passed, 2 skipped, 3 failed. One was ours: `memorial.photo_refused` was missing in the domain's list of memorial codes, added. Two were time limits
+  (60 s and 90 s) at a load of 80: `statement-lists-days-and-requests` and `statement-each-account`; run alone, both files pass (20 tests).
+- **admin** 4,251 · **contracts** 2,195 · **platform-adapters** 144, all passed. **mobile** 4,903 passed, on the final files (the first run had 1 failure: an older test shortened the wrong limit, see below; corrected).
+- **Lint and typecheck** 41 of 42, the last one (mobile lint, a comment between two `case`s) corrected and run again. **Root gates:** all pass, the OpenAPI, parity, PII, crypto and schema checks included.
+- **The image check of `api`** with the real ClamAV: 13 files both ways, `down` after a stop, one line about signatures 18 days old; code 0. ClamAV was ready after 18 to 20 s. ⛔ The checks of the other three images were not run; CI does.
+- **Proved red:** 17 faults put in by hand, 16 found: an unknown answer taken as clean; `unfinished` thrown; no PING; a cut-off answer taken; the signatures' age not reported; a second try; the api giving up before the adapter;
+  `unfinished` moving the breaker; no locator; a locator with capitals; a cast; the scan after `put`; the scan inside `storage()`; helpdesk files one after another; the draft's row before the scan; `MaxFileSize` left out of
+  `compose.yaml` (the real scanner then said "clean" to the 450 MB file). The one not found is no fault: it scanned a copy, and the copy was what was stored.
 
 ### Completion Notes List
 
+- **Every AC is built.** AC10's check ran on `twt-test` against the real ClamAV 1.5.5 with the settings of `compose.yaml`, by the api's own code, from inside its image.
+- **"One table of doors" became one CONTRACT, called 14 times** (the paper for a review by both of its ways). The worlds of the 13 doors are built by helpers that live in their own specs. `scan-upload-fence.test.ts` fails when a door
+  has no name, no file or no walk. For each door: three refusals, `unfinished` and `down` (its code, status, message and stored locator; the store neither asked to keep nor to delete; no row, event, job or ticket), then clean with the same key, the scanned bytes equal to the stored ones.
+- **`AppDeps` has a second new field, `fileScannerCall`** (the one breaker), so that `_setup.ts` can make a new one for each test app (Task 1.4).
+- **The code `appeal.paper_refused` is a constant in `@twt/contracts`** (`APPEAL_PAPER_REFUSED`), like its neighbours.
+- **The macro file of the check is made at run time** ([MS-OVBA]'s least project, without a macro in it). ⛔ No binary fixture, nothing that an antivirus program would remove.
+- **The check sends 13 files, not 4:** the "both directions" list of "Tests", locked files included.
+- **An older test changed its meaning:** `field-worker-photos-render.test.ts` shortened the ordinary call's limit for a member's own photo; it is the upload's limit now (AC6, F16).
+- **The image of ClamAV is pulled at each deployment** by `pull_policy: always`. Read in Dokploy's papers: its own command does not pull unless "Pull latest images on deploy" is on. Consequence: with Docker Hub out of reach a
+  deployment stops, and what runs goes on running (`infra/dokploy/README.md`).
+- **Written down, ⛔ not solved** (`deferred-work.md`): 7.23-D1, ten uploads hold a database connection while the file is scanned (F14); 7.23-D2, five files of one helpdesk request count as five missing answers.
+- **⛔ Not shown:** a deployment by Dokploy itself; the scanner fetching signatures inside the stack (the check does not fetch any; the trials of F8 and F12 did); a walk on an emulator or in a browser (no new words and no new layout: the codes
+  and sentences are covered by render tests).
+- Two open branches touch files of this story and will meet it at the landing: 14.10 (`compose.yaml`, `check.env`, `ask-api.mjs`, the README) and 10.31 (`context.ts`, `emit-openapi.ts`, `exceptions.ts`).
+
 ### File List
+
+- `_bmad-output/implementation-artifacts/7-23-a-real-safety-scan-of-uploaded-files.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `apps/admin/src/modules/appeal-family/TakeInPaper.tsx`
+- `apps/admin/src/modules/appeal-family/i18n-en.ts`
+- `apps/admin/src/modules/correction-chase/i18n-en.ts`
+- `apps/admin/src/modules/helpline-claims/HelplineCertificateReplacement.tsx`
+- `apps/admin/src/modules/helpline-claims/i18n-en.ts`
+- `apps/admin/src/modules/nominee-finding/i18n-en.ts`
+- `apps/admin/tests/appeal-family.test.tsx`
+- `apps/admin/tests/certificate-reminders.test.tsx`
+- `apps/admin/tests/correction-chase-forms.test.tsx`
+- `apps/admin/tests/correction-closure.test.tsx`
+- `apps/admin/tests/deployed-address.test.ts`
+- `apps/admin/tests/ground-inspection-page.test.tsx`
+- `apps/admin/tests/helpline-certificate-replacement.test.tsx`
+- `apps/admin/tests/nominee-finding.test.tsx`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/context.ts`
+- `apps/api/src/deps.ts`
+- `apps/api/src/lib/scan-upload.ts` (new)
+- `apps/api/src/modules/claims/claims.appeal-family.handlers.ts`
+- `apps/api/src/modules/claims/claims.certificate-reminder.handlers.ts`
+- `apps/api/src/modules/claims/claims.correction-chase.handlers.ts`
+- `apps/api/src/modules/claims/claims.correction-closure.handlers.ts`
+- `apps/api/src/modules/claims/claims.documents.handlers.ts`
+- `apps/api/src/modules/claims/claims.ground-inspection.handlers.ts`
+- `apps/api/src/modules/claims/claims.succession.handlers.ts`
+- `apps/api/src/modules/field-worker-self/registration-photos.ts`
+- `apps/api/src/modules/helpdesk/member-handlers.ts`
+- `apps/api/src/modules/kyc-documents/handlers.ts`
+- `apps/api/src/modules/kyc-documents/photo-upload.ts`
+- `apps/api/src/modules/memorial/handlers.ts`
+- `apps/api/src/modules/reconciliation/handlers.ts`
+- `apps/api/src/modules/reconciliation/index.ts`
+- `apps/api/src/modules/reconciliation/resilience.ts`
+- `apps/api/src/modules/self-verify/handlers.ts`
+- `apps/api/src/modules/self-verify/index.ts`
+- `apps/api/tests/integration/_safety-scan.ts` (new)
+- `apps/api/tests/integration/_setup.ts`
+- `apps/api/tests/integration/claims/appeal-family-routes.spec.ts`
+- `apps/api/tests/integration/claims/certificate-reminder.spec.ts`
+- `apps/api/tests/integration/claims/claim-document-upload.spec.ts`
+- `apps/api/tests/integration/claims/correction-chase.spec.ts`
+- `apps/api/tests/integration/claims/correction-closure.spec.ts`
+- `apps/api/tests/integration/claims/ground-inspection.spec.ts`
+- `apps/api/tests/integration/claims/succession-routes.spec.ts`
+- `apps/api/tests/integration/helpdesk/member-helpdesk.spec.ts`
+- `apps/api/tests/integration/kyc/kyc-documents.spec.ts`
+- `apps/api/tests/integration/memorial/member-memorial.spec.ts`
+- `apps/api/tests/integration/public-pages/sahyog-vivran-memorial-photo.spec.ts`
+- `apps/api/tests/integration/reconciliation/upload-core.spec.ts`
+- `apps/api/tests/integration/registration-draft/photos-worker.spec.ts`
+- `apps/api/tests/integration/scan-upload-audit.spec.ts` (new)
+- `apps/api/tests/integration/self-verify/upload-core.spec.ts`
+- `apps/api/tests/unit/scan-upload-fence.test.ts` (new)
+- `apps/api/tests/unit/scan-upload.test.ts` (new)
+- `apps/mobile/app/(helpdesk)/new.tsx`
+- `apps/mobile/components/identity-documents/CaptureStep.tsx`
+- `apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx`
+- `apps/mobile/components/memorial-authorship/memorial-copy.ts`
+- `apps/mobile/tests/unit/appeal-family-section-render.test.ts`
+- `apps/mobile/tests/unit/death-certificate-upload-outcome.test.ts`
+- `apps/mobile/tests/unit/field-worker-photo-render.test.ts`
+- `apps/mobile/tests/unit/field-worker-photos-render.test.ts`
+- `apps/mobile/tests/unit/helpdesk-screens-render.test.ts`
+- `apps/mobile/tests/unit/identity-documents-flow-render.test.ts`
+- `apps/mobile/tests/unit/memorial-screens-render.test.ts`
+- `docs/adr/ADR-0034-object-storage-tier-policy.md`
+- `docs/degradation-policy/surface-inventory.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/README.md`
+- `docs/runbooks/file-scanner-not-answering.md` (new)
+- `docs/runbooks/staff-bank-statement-list.md`
+- `infra/dokploy/README.md`
+- `infra/dokploy/compose.yaml`
+- `openapi/v1.yaml`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `packages/contracts/src/claims/appeal-family.ts`
+- `packages/contracts/src/reconciliation/index.ts`
+- `packages/contracts/src/reconciliation/statement-storage.ts`
+- `packages/domain/src/memorial/errors.ts`
+- `packages/platform-adapters/src/bucket-storage/rule.ts`
+- `packages/platform-adapters/src/index.ts`
+- `packages/platform-adapters/src/statement-scanner/clamd.ts` (new)
+- `packages/platform-adapters/src/statement-scanner/no-op.ts`
+- `packages/platform-adapters/src/statement-scanner/resolve.ts` (new)
+- `packages/platform-adapters/tests/bank-statement-storage/adapters.test.ts`
+- `packages/platform-adapters/tests/statement-scanner/clamd.test.ts` (new)
+- `packages/platform-adapters/tests/statement-scanner/resolve.test.ts` (new)
+- `scripts/deploy-settings/exceptions.ts`
+- `scripts/image-check/check.sh`
+- `scripts/image-check/compose.check.yaml`
+- `scripts/image-check/inside/probe-scanner.mts` (new)
+
+## Change Log
+
+| Date | Version | Change |
+|---|---|---|
+| 2027-01-01 | 1.0 to 1.2 | Created, answered (`-777`), validated. |
+| 2027-01-01 | 1.3 | Built by bmad-dev-story: the real scanner, one shared step on all 13 uploads, the screens, the deployment, CI against the real scanner, the papers. Status in-progress → review. |

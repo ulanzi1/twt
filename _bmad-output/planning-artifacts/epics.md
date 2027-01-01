@@ -5622,6 +5622,8 @@ So that the payments made to my family are checked without anyone typing them in
 > Today's scan passes every file. It is called for bank statements and members' payment screenshots only; nine other uploads call none, and its create-story decides about them.
 >
 > *Dated note, 2027-01-01:* the story file is written (`7-23-a-real-safety-scan-of-uploaded-files.md`). Eleven other uploads call no scan today, not nine. Decided the same day (`2027-01-01-777`): ClamAV on the Trust's own server, on all 13 uploads; locked files are taken, Excel files with macros are refused.
+>
+> *Dated note, 2027-01-01:* **BUILT** on `story/7-23-a-real-safety-scan-of-uploaded-files`, ⛔ not landed. The acceptance criteria below hold for all 13 uploads, and CI asks the real scanner.
 
 As a member of the Trust's staff who opens files that families and members send,
 I want each file checked for harmful content before it is stored,

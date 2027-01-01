@@ -16,6 +16,8 @@ import { useState } from 'react'
 import { ApiError } from '@twt/api-client'
 import { useLocale, useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
+import { ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { PrivacyPolicyLink } from '../../components/settings/PrivacyPolicyLink'
@@ -28,6 +30,7 @@ export default function LoginScreen() {
   const t = useT()
   const { locale, setLocale } = useLocale()
   const router = useRouter()
+  const insets = useSafeAreaInsets()
   const [mobile, setMobile] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -66,39 +69,46 @@ export default function LoginScreen() {
   const otherLanguageName = otherLanguage === 'hi' ? t('language.option_hi') : t('language.option_en')
 
   return (
-    <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
-      <H2>{t('auth.mobile_prompt')}</H2>
-      <Paragraph color="$colorPress">{t('auth.mobile_help')}</Paragraph>
-      <Input
-        value={mobile}
-        onChangeText={setMobile}
-        keyboardType="phone-pad"
-        placeholder="98765 43210"
-        maxLength={16}
-        autoFocus
-        accessibilityLabel={t('auth.mobile_prompt')}
-      />
-      {error ? <Text color="#C0392B">{error}</Text> : null}
-      <Button theme="accent" disabled={busy} onPress={onSubmit}>
-        {busy ? <Spinner /> : t('auth.send_otp')}
-      </Button>
-      <Button
-        chromeless
-        size="$3"
-        self="center"
-        mt="$6"
-        accessibilityRole="button"
-        accessibilityLabel={otherLanguageName}
-        accessibilityHint={t('language.switch_hint')}
-        onPress={onSwitchLanguage}
-        testID="login-language-switch"
-      >
-        {otherLanguageName}
-      </Button>
-      {/* Story 2.9 (`2027-01-01-775` DL4) — readable before a number is given. */}
-      <YStack self="center">
-        <PrivacyPolicyLink words="title" />
-      </YStack>
+    // Story 2.9 code review — scrolls: with a large font on a small phone, the link below pushed the heading under the status bar.
+    // The status bar's room is OUTSIDE the scroll, so nothing slides under it. `handled`: with the keyboard open, one tap still
+    // presses a button, ⛔ a first tap that only closes the keyboard.
+    <YStack flex={1} pt={insets.top} bg="$background">
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        <YStack grow={1} justify="center" gap="$4" px="$6" pb={insets.bottom}>
+          <H2>{t('auth.mobile_prompt')}</H2>
+          <Paragraph color="$colorPress">{t('auth.mobile_help')}</Paragraph>
+          <Input
+            value={mobile}
+            onChangeText={setMobile}
+            keyboardType="phone-pad"
+            placeholder="98765 43210"
+            maxLength={16}
+            autoFocus
+            accessibilityLabel={t('auth.mobile_prompt')}
+          />
+          {error ? <Text color="#C0392B">{error}</Text> : null}
+          <Button theme="accent" disabled={busy} onPress={onSubmit}>
+            {busy ? <Spinner /> : t('auth.send_otp')}
+          </Button>
+          <Button
+            chromeless
+            size="$3"
+            self="center"
+            mt="$6"
+            accessibilityRole="button"
+            accessibilityLabel={otherLanguageName}
+            accessibilityHint={t('language.switch_hint')}
+            onPress={onSwitchLanguage}
+            testID="login-language-switch"
+          >
+            {otherLanguageName}
+          </Button>
+          {/* Story 2.9 (`2027-01-01-775` DL4) — readable before a number is given. */}
+          <YStack self="center">
+            <PrivacyPolicyLink words="title" />
+          </YStack>
+        </YStack>
+      </ScrollView>
     </YStack>
   )
 }

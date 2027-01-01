@@ -259,15 +259,18 @@ surfaces:
     route: /privacy
     description: >-
       The published Privacy Policy: a text file of the public site, in Hindi and English. One for every
-      Pariwar; no database read and no member data. Until one is published the page says so.
+      Pariwar; the text comes from no database (the page reads the Pariwar's branding and language, as other
+      pages do) and holds no member data. Until one is published the page says so.
     search_indexing_policy: index
     cache_policy: edge_cacheable   # public, max-age=60, s-maxage=300
     fields:
       - id: privacy_body
         tier: public
         description: >-
-          The policy text. It may name the Trust's published contact; any other email address or number in it
-          fails `apps/public/tests/privacy-policy-check.test.ts`.
+          The policy text. It may name the Trust's published contact; another email address, or any other ten or
+          more digits with only spaces, dashes, brackets, stops or slashes between them (so a mobile number, a
+          landline with its area code, an Aadhaar-like number), fails
+          `apps/public/tests/privacy-policy-check.test.ts`. A number of fewer than ten digits is not seen.
       - id: privacy_version
         tier: public
       - id: privacy_effective

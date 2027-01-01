@@ -42,9 +42,10 @@ vi.mock('expo-router', () => {
   const router = { push: mock.push, replace: mock.replace }
   return { useRouter: () => router }
 })
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 0, left: 0 }) }))
 vi.mock('react-native', async () => {
   const { createElement } = await import('react')
-  type Scroll = { children?: ReactNode; onScroll?: (e: unknown) => void }
+  type Scroll = { children?: ReactNode; onScroll?: (e: unknown) => void; keyboardShouldPersistTaps?: string }
   return {
     Linking: { openURL: mock.openURL },
     ScrollView: (p: Scroll) =>
@@ -52,6 +53,7 @@ vi.mock('react-native', async () => {
         'div',
         {
           'data-testid': 'scroll',
+          'data-persist-taps': p.keyboardShouldPersistTaps,
           // The member reaches the end of the page.
           onScroll: () => p.onScroll?.({ nativeEvent: { layoutMeasurement: { height: 600 }, contentOffset: { y: 1400 }, contentSize: { height: 2000 } } }),
         },
@@ -71,8 +73,10 @@ vi.mock('tamagui', async () => {
     accessibilityRole?: string
     accessibilityLabel?: string
     accessibilityState?: { checked?: boolean }
+    pt?: number
   }
   const attrs = (p: P) => ({
+    'data-pt': p.pt,
     'data-testid': p.testID,
     'data-accessible': String(p.accessible),
     'aria-label': p.accessibilityLabel,
@@ -177,6 +181,14 @@ describe.each(['hi', 'en'] as const)('the three pages [%s]', (locale) => {
     fireEvent.change(number, { target: { value: '98765 43210' } })
     const order = screen.getByTestId('login-language-switch').compareDocumentPosition(screen.getByRole('link'))
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Code review: the page scrolls, so a large font cannot push the heading under the status bar; one tap still presses a button.
+    // The status bar's room is round the scroll, ⛔ inside it, so nothing slides under the bar.
+    const scroll = screen.getByTestId('scroll')
+    expect(scroll.parentElement).toHaveAttribute('data-pt', '24')
+    expect(scroll.firstElementChild).not.toHaveAttribute('data-pt') // once, ⛔ a second gap inside
+    const heading = screen.getByText(common('auth.mobile_prompt', locale))
+    for (const part of [heading, number, screen.getByRole('link'), screen.getByText(common('auth.send_otp', locale))]) expect(scroll).toContainElement(part)
+    expect(scroll).toHaveAttribute('data-persist-taps', 'handled')
     press(TITLE[locale], locale)
     expect(number).toHaveValue('98765 43210')
     expect(mock.requestOtp).not.toHaveBeenCalled()

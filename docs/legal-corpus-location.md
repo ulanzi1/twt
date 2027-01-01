@@ -55,8 +55,9 @@ never goes there: this repository is public, and a text in that folder is on the
 1. Counsel has approved the text, and the approval is in `.decision-log.md`. A person has read the Hindi.
 2. Copy both languages as `v<N>.hi.markdown` and `v<N>.en.markdown`, with the next number. ⛔ Not `.md`: CI does not run on a change
    of `.md` files. Both or neither: with one, the page keeps showing the version before, and CI fails. The older files stay.
-3. The top of each file is exactly this, with the quotes, the same in both. `contacts` lists every email address and phone number the
-   text names, and nothing else:
+3. The top of each file is exactly this, with the quotes, the same in both. `contacts` lists every email address and every phone number of
+   ten digits or more that the text names, and nothing else. A short number (`112`, `1930`) is not listed, and a
+   foreign number cannot be published. Each file names every one of them, in its text or behind a link: CI checks both ways.
 
    ```
    ---
@@ -67,13 +68,23 @@ never goes there: this repository is public, and a text in that folder is on the
    ```
 
    The date is the day of the deployment or earlier: the page shows the newest version at once, whatever its date says.
-4. Leave out the draft's title, banner, checklist, `[[…]]` placeholders and internal codes. Headings start at `##`; no HTML.
-   The contact is not called a Data Protection Officer (`2026-11-20-468`).
-5. Read the text once more for a toll-free number (`1800 …`): the checks do not see one.
-6. The tests pass (`apps/public/tests/privacy-policy-check.test.ts` names the file and the reason when they do not). Deploy, and look
+4. Leave out the draft's title, banner, checklist, `[[…]]` placeholders and internal codes. Headings start at `##`; no HTML, no
+   footnotes, and no indented or fenced blocks (a paragraph that starts with four spaces becomes a code box). The Hindi file is mostly
+   Hindi.
+   The contact is not called a Data Protection Officer (`2026-11-20-468`): the words are refused wherever they stand, also in a
+   sentence that says there is none.
+5. Any ten or more digits with only spaces, dashes, brackets, stops or slashes between them are refused unless they are a listed phone
+   number. A date or a range of dates is not counted. A web address that starts `http` or `www` is not read across its stops and
+   slashes (a mobile number or a 12-digit number written in one piece inside it is still read), so write one in full. Harmless numbering in a row, such as `9.1 9.2 9.3 9.4 9.5`, is
+   refused too: put a comma or a word between. Digits that stand together are read as one number. A `1800 …` or
+   `1860 …` number is listed like any other. Read the text once more for what the checks do not see: a number of fewer than ten digits, or a
+   second line written short (`…6789/90`).
+6. In the same pull request, add a block to `friction-budget.md` that starts `**Story <id> disposition (`, with an id no block uses yet
+   (for example `privacy-v1`). Any file under `apps/public/` asks for it, and the `friction-budget` job fails without it.
+7. The tests pass (`apps/public/tests/privacy-policy-check.test.ts` names the file and the reason when they do not). Deploy, and look
    at the page in both languages.
-7. Give the app stores the address `/privacy?lang=en`: Google looks for "privacy policy" in the title.
-8. Close the go-live rows that waited for the text, with the version number.
+8. Give the app stores the address `/privacy?lang=en`: Google looks for "privacy policy" in the title.
+9. Close the go-live rows that waited for the text, with the version number.
 
 ## Access
 

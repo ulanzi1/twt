@@ -93,8 +93,16 @@ describe('the page and the module (source)', () => {
     expect(cache.exec(PAGE)?.[1]).toBe(cache.exec(read('pages/terms.astro'))?.[1]);
     expect(PAGE).toContain("headers.set('Vary', 'Accept-Language')");
   });
+  /** What a file loads when it runs: imports and re-exports over one line or several, for their effect alone, or called. */
+  const runtimeImports = (source: string): string[] =>
+    [...source.matchAll(/^(?:import|export)\s+(?!type\b)(?:[^;'"=]*?from\s+)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm)].map((m) => (m[1] ?? m[2])!);
+
   it('⛔ the module imports nothing at run time but `./surface-fields.js`: the a11y job’s loader breaks on the workspace packages', () => {
-    const imports = [...read('lib/privacy-render.ts').matchAll(/^import (?!type\b).*from '([^']+)'/gm)].map((m) => m[1]);
-    expect(imports).toEqual(['./surface-fields.js']);
+    expect(runtimeImports(read('lib/privacy-render.ts'))).toEqual(['./surface-fields.js']);
+  });
+  it('the guard above sees every form, and passes over types and an export of its own', () => {
+    const loads = "import {\n  t,\n} from '@twt/i18n';\nimport \"@twt/domain\";\nexport * from '@twt/tokens';\nconst x = await import('@twt/logger');\n";
+    expect(runtimeImports(loads)).toEqual(['@twt/i18n', '@twt/domain', '@twt/tokens', '@twt/logger']);
+    expect(runtimeImports("import type { A } from '@twt/contracts';\nexport type { B } from './b.js';\nexport const label = 'privacy';\n")).toEqual([]);
   });
 });

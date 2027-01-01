@@ -64,7 +64,7 @@ route is a claim that a boundary exists. It lands with its first consumer.
 | --- | --- | --- | --- | --- |
 | `/niyamavali` | Effective Niyamavali clauses + version/diff selectors | `public` | `index,follow` | `edge_cacheable` |
 | `/terms` | Effective T&C version (sanitized `body_html_rendered`) + provisional banner when pending | `public` | `index,follow` | `edge_cacheable` |
-| `/privacy` | The newest Privacy Policy that has both languages, from `src/privacy-policy/` (no database read); before one is published, a line that says so | `public` | `index,follow` | `edge_cacheable` |
+| `/privacy` | The newest Privacy Policy that has both languages, from `src/privacy-policy/` (the text comes from no database; the branding and language are read, as on other pages); before one is published, a line that says so | `public` | `index,follow` | `edge_cacheable` |
 | `/blog` | Published `public`-audience post cards | `public` | `index,follow` | `edge_cacheable` ⚠ header added by 11a.2 |
 | `/blog/[postId]` | One published `public`-audience post | `public` | `index,follow` | `edge_cacheable` ⚠ header added by 11a.2 |
 | `/members` | ⚠ Shell + FR-91 pagination controls + an explicit **not-yet-published** empty state. ⛔ **NO member data is read or rendered** — Story 11a.3 fills it behind its own anti-enumeration safeguards | `public` | `noindex` (FR-75) | `edge_cacheable` ⭐ 11a.3 must re-decide |

@@ -556,6 +556,9 @@ importers:
       '@astrojs/check':
         specifier: ^0.9.9
         version: 0.9.9(prettier@3.8.3)(typescript@5.9.3)
+      '@astrojs/markdown-remark':
+        specifier: 7.2.0
+        version: 7.2.0
       '@axe-core/playwright':
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.60.0)

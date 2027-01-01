@@ -2559,6 +2559,22 @@ So that I do not have to call or write to anyone.
 
 **Beside it:** Story 2.11, the same request on the website.
 
+### Story 3.25: The Tick-Box for the Terms Opens at the End of the Text `[SURFACE]`
+
+> **Added 2027-01-01** - row `3-25-the-terms-tick-box-opens-at-the-end-of-the-text` (`backlog`), author-commit `2027-01-01-781`, found on the phone building Story 2.9. A stub: `bmad-create-story` writes it. **Needed before go-live.**
+
+As **a person who is joining**,
+I want the tick-box for the terms to open when I have read to the end,
+So that I do not think I cannot join.
+
+**Why:** on the joining step for the terms (`(signup)/tc.tsx`) the box sometimes stays locked although the page is at its end: 3 of 12 tries on the emulator, one swipe each on a fresh page (4 of 13 with Story 2.9's link). Swiping further down does not help; moving back up a little does. Older than Story 2.9 (Story 3.6a).
+
+**The likely cause, not proven:** the page listens to the scroll at most every 64 ms (`scrollEventThrottle`), and the last movement is sometimes not told.
+
+**Stays:** the rule that the box opens only after the terms were read to the end, and that a text which fits the screen counts as read.
+
+**Look at in the same pass:** the terms' `&` is shown as `&#x26;` on that page (its reader of the text knows decimal codes only).
+
 ### Story 3.26: A Late or Failed Session Renewal Never Harms the Member's Session `[CORRECTIVE]`
 
 > Added 2027-01-01 by BigDev (row `3-26-a-late-or-failed-renewal-never-harms-the-members-session`, `backlog`; no story file yet). It takes 14.10-D1 and 14.10-D3 (`deferred-work.md`), found at the code review of Story 14.10 and older than it. Both in `apps/mobile/lib/session.ts`; seen by reading, not reproduced.

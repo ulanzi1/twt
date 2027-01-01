@@ -1,3 +1,4 @@
+# last_updated: 2027-01-01af (ab to ae are on other branches) (ROW 3-25 MINTED (backlog) by `2027-01-01-781` (BigDev, by selection): 3-25-the-terms-tick-box-opens-at-the-end-of-the-text, needed before go-live; found on the emulator building Story 2.9, older than it. A stub in epics.md. On story/2-9-the-privacy-policy-has-a-page; not pushed. Records only.)
 # last_updated: 2027-01-01aa (z is on another branch) (STORY 2.9 - DEV STARTED via bmad-dev-story on story/2-9-the-privacy-policy-has-a-page; row ready-for-dev -> in-progress. origin/main had not moved since 8011fe805, nothing to rebase. Not pushed.)
 # last_updated: 2027-01-01y (ROW 3-24 MINTED (backlog) by `2027-01-01-779` (BigDev: "yes"): 3-24-a-person-can-ask-in-the-app-for-their-data-to-be-erased, needed before go-live; the screen in the app that Story 3.12 left for later. A stub in epics.md; the stub of 2.11 points to it. On story/2-9-the-privacy-policy-has-a-page; not pushed. Records only.)
 # last_updated: 2027-01-01x (ROW 2-11 MINTED (backlog) by `2027-01-01-778` (BigDev: "yes"): 2-11-a-person-can-ask-on-the-website-for-their-account-to-be-deleted, needed before go-live; found writing Story 2.9. A stub in epics.md. Found with it, ⛔ row: the app has no screen for erasure, only the words and the server part (3.12). On story/2-9-the-privacy-policy-has-a-page; not pushed. Records only.)
@@ -23009,6 +23010,8 @@ development_status:
   3-23-address-gender-and-a-parents-or-spouses-name-from-every-member: backlog
   # 3-24 - NEW 2027-01-01 (author-commit `2027-01-01-779`): both app stores ask for erasure inside the app; the server part and the words exist (3.12), no screen does. NEEDED BEFORE GO-LIVE. epics.md "Story 3.24", a stub.
   3-24-a-person-can-ask-in-the-app-for-their-data-to-be-erased: backlog
+  # 3-25 - NEW 2027-01-01 (author-commit `2027-01-01-781`): on the joining step for the terms the tick-box sometimes stays locked at the end of the text; older than 2.9. NEEDED BEFORE GO-LIVE. epics.md "Story 3.25", a stub.
+  3-25-the-terms-tick-box-opens-at-the-end-of-the-text: backlog
   # 2027-01-01 (ledger `2027-01-01ap`): NEW, BigDev, from the deferred items 14.10-D1 and 14.10-D3 of Story 14.10's code review.
   3-26-a-late-or-failed-renewal-never-harms-the-members-session: backlog
   epic-3-retrospective: done

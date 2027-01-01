@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 14.10: Each Visitor Counts as One Visitor `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: review
 
 **Decided:** the row, and that it comes before members use the public site or the app (`2026-12-31-753` item 6); DL1 to DL4, all as proposed (`2026-12-31-766`). Nothing is open. No question for the Panel.
 
@@ -110,17 +110,17 @@ No predicate that gates a member's access to a benefit is added or changed. The 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
+- [x] **Task 0 - Before any code**
   - [x] 0.1 BigDev's answers to DL1 to DL4: `2026-12-31-766`, committed alone. It names what it changes: `2026-08-20-143` item 9 (`trustProxy` was left alone until the deployment was known; this is that story), `2026-08-21-145` item 2 (the public site forwards the proven address, otherwise `Astro.clientAddress`), `2026-10-10-315` C3 (429).
-  - [ ] 0.2 `git fetch`; rebase if `main` has moved. Rebased 2027-01-01 onto `8011fe805`: 5.15, 13.9a and 14.13 are in it. Still open then: `6-44`'s branch changes `session-context.tsx`, `deferred-work.md` and the roster; row `14-12` will change `check.env`. ⚠ After a rebase compare `.decision-log.md` with `main`'s: only the `-766` block may differ.
-- [ ] **Task 1 - The tests first,** red on today's code: AC1.3, AC2.4, AC2.5, AC3.3, AC5.4.
-- [ ] **Task 2 - The rule** (AC1).
-- [ ] **Task 3 - The api** (AC2, AC5.2, its half of AC4).
-- [ ] **Task 4 - The public site** (AC3, its half of AC4, ⛔ with the five test files of AC4.5).
-- [ ] **Task 5 - The app** (AC5.1, AC5.3 no call without a token, AC5.5).
-- [ ] **Task 6 - `compose.yaml`, the image check, the trial** (AC4.1, AC4.6, AC6).
-- [ ] **Task 7 - Papers and comments** (AC7).
-- [ ] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`, `deploy-settings:test`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac.
+  - [x] 0.2 `git fetch`; rebase if `main` has moved. Rebased 2027-01-01 onto `8011fe805`: 5.15, 13.9a and 14.13 are in it. Still open then: `6-44`'s branch changes `session-context.tsx`, `deferred-work.md` and the roster; row `14-12` will change `check.env`. ⚠ After a rebase compare `.decision-log.md` with `main`'s: only the `-766` block may differ.
+- [x] **Task 1 - The tests first,** red on today's code: AC1.3, AC2.4, AC2.5, AC3.3, AC5.4.
+- [x] **Task 2 - The rule** (AC1).
+- [x] **Task 3 - The api** (AC2, AC5.2, its half of AC4).
+- [x] **Task 4 - The public site** (AC3, its half of AC4, ⛔ with the five test files of AC4.5).
+- [x] **Task 5 - The app** (AC5.1, AC5.3 no call without a token, AC5.5).
+- [x] **Task 6 - `compose.yaml`, the image check, the trial** (AC4.1, AC4.6, AC6).
+- [x] **Task 7 - Papers and comments** (AC7).
+- [x] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`, `deploy-settings:test`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac.
 
 ## Dev Notes
 
@@ -172,13 +172,112 @@ Make the secret, set it in Terraform (`TF_VAR_edge_auth_secret`) and in Dokploy;
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`)
+
 ### Debug Log References
+
+Everything ran on `twt-test` (own folder, own database container); nothing on the Mac.
+
+- **0.2** `origin/main` was still `8011fe805`: no rebase.
+- **Red first.** On the old code: api 10 of 15 behaviour legs and the reader list, public 19, logger 4, app 10. ⚠ One app leg, "no request goes out without a token", first passed on the OLD code by itself: the api client keeps the `fetch` it finds when it is made, so the stand-in never reached it. The stand-in is now there before the client, with a control that the same call does go out with a good token.
+- **The guards removed one by one, 25 of 25 noticed** by a test: `trustProxy` as `true` and as `false`, the hook, the general key, both renewal limits put back, the warning, each check of the secret, the address and the interval, IPv6 grouping, the public helper and a page past it, and the 429 rules of both app sessions.
+- **AC6.1** `check.sh api` and `check.sh public` on freshly built images: code 0. Visitor A ten 401 then 429, B 401 in the same minute, eleven false addresses without proof ten 401 then 429.
+- **AC6.2, tried once:** the real `compose.yaml`, our real images of `api` and `public`, Traefik 3.8.3 over HTTPS, a stand-in for Cloudflare that writes the two headers over whatever was sent, two visitors as two containers with addresses of their own. ⛔ Not deployed, nothing tried against Cloudflare. (`admin` and `jobs` were not started: no leg asks them.)
+  - the page: A 60 times 200, then 503; B 200; A with a false `X-Forwarded-For`, a false `CF-Connecting-IP` and a guessed secret 503 five times; B still 200. ⚠ The page's words are "The directory could not be loaded", not the "temporarily unavailable" of AC6.2; the status was asked.
+  - the app's sign-in: A ten 401, then 429; B 401; A with the false headers 429; B 401. Twenty renewals in a row: 401 each, none 429.
+  - straight to Traefik, past Cloudflare, with a new false address each time: 429 twelve times, in the count A had used up already, because Traefik names the same real address.
+  - control, another secret in the stand-in than in the settings: A used up both limits and B was refused too (429, 503); the log of both servers said `wrong_proof`, once each.
+  - staff: `mfa_required` with the cookie `twt_admin_sid` (`HttpOnly`, `Secure`); the passkey options 409 `auth.no_passkey` with it, 401 `auth.no_login` without.
+  - no line of any log held either secret.
+- **AC4.5** the two render specs 22 of 22, the accessibility suite (as CI runs it) and the web audit: the built server starts with the made-up secret. ⛔ `real-data.pw.ts` was not run (it needs its own seeded api); it has the same line.
+- **Review in this task:** one fresh reader, 9 findings, no way found for a visitor to choose the address and no leak of the secret. 7 applied (white space round the secret; four comments still telling the old rule, `abuse-rules.ts` among them; two sentences of the README; two holes in the scans; a clean-up that deleted nothing). The fixes read again: 2 more, applied (the new hook is now literally the first; a wrong reason in the honeypot's comment). ⛔ This is not the code review (`bmad-code-review`), which comes next.
+- **On the final code:** both images built again, `check.sh` code 0 for both, and the trial of AC6.2 a second time with the same answers.
+- **The tests, after the review:** api 388 files in three parts, each on a database of its own: 5,485 passed, 1 red; public 929; app 4,921; all other packages 33 of 33 turbo tasks (their live-database tests are skipped there: this story changes nothing they read but two names in the logger's list); lint and typecheck of the whole repo; ten root checks, `microcopy`, `friction`, `deploy-settings` among them. After the last two fixes the api's unit tests and the specs of this area again: 2,132 passed.
+  - The red one is `helpline-answer.spec.ts`, "five sends, five tries": 6.46-D6, known. Another file empties the same counters on the same database; it ran in the same part. Alone, on three databases, 28 of 28. Its count goes by the claim, not by an address.
+  - ⛔ `ci:local` was not run: the pull request's CI is the full gate.
 
 ### Completion Notes List
 
 - 2026-12-31: ultimate context engine analysis completed - comprehensive developer guide created. No repo code written.
+- **The rule** is in `packages/edge/src/visitor-address.ts`: what is believed, what counts together, how the setting is checked and when to warn. Both servers use the same functions, so they cannot drift.
+- **The api:** `trustProxy: 1`; a first hook writes the proven address where `request.ip` reads it; every limit counts by `visitorKey(request.ip)`; records keep the whole address. Renewals have no limit of their own any more.
+- **The public site:** `buildForwardedFor(headers, clientAddress)` in the four pages and the photo endpoint.
+- **The app:** after a 429 the session stays; the member client gives the stored token while it is good and otherwise throws a `TypeError`. `pay.tsx` and `ShepherdContactCard.tsx` are unchanged, and tests mount both.
+- **White space round `EDGE_AUTH_SECRET` is dropped** (not in the ACs, from the fresh read): a header arrives without it, so the two could never match.
+- ⚠ **Seen, not changed:** a field worker's call with an expired token still goes out once without one after a 429, gets 401, and is then treated as a lost network (as AC5 words it; the session stays). And older than this story: a member renewal that answers late, after a sign-out or a new sign-in, can still overwrite or clear the newer session; `worker-session.ts` has a guard for that, `session.ts` has none.
+- ADR-0042 names the key as spoofable: ⛔ not edited (AC7); since this story it is not.
+- **Owed by BigDev, later:** the secret in Terraform and in Dokploy, and the check after the first deployment (roster Row 72 (h)).
 
 ### File List
+
+**New**
+
+- `apps/api/src/plugins/visitor-address/index.ts`
+- `apps/api/tests/integration/visitor-address.spec.ts`
+- `apps/api/tests/unit/visitor-address-readers.test.ts`
+- `apps/mobile/tests/unit/member-session-limited-render.test.ts`
+- `apps/mobile/tests/unit/member-session.test.ts`
+- `apps/public/tests/visitor-address.test.ts`
+- `packages/edge/src/visitor-address.ts`
+- `packages/edge/tests/visitor-address.test.ts`
+
+**Changed**
+
+- `_bmad-output/implementation-artifacts/14-10-each-visitor-counts-as-one-visitor.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `apps/api/.env.example`
+- `apps/api/src/config.ts`
+- `apps/api/src/modules/auth/field-worker/field-worker-auth.routes.ts`
+- `apps/api/src/modules/auth/member/member-auth.routes.ts`
+- `apps/api/src/modules/auth/member/otp-rate-limit.ts`
+- `apps/api/src/modules/auth/shared/turnstile.ts`
+- `apps/api/src/modules/channel-webhooks/routes.ts`
+- `apps/api/src/modules/public-pages/abuse-rules.ts`
+- `apps/api/src/modules/public-pages/handlers.ts`
+- `apps/api/src/modules/public-pages/routes.ts`
+- `apps/api/src/modules/step-up/index.ts`
+- `apps/api/src/plugins/rate-limit/index.ts`
+- `apps/api/src/plugins/security-headers/index.ts`
+- `apps/api/src/server.ts`
+- `apps/api/tests/integration/login-wall.spec.ts`
+- `apps/api/tests/integration/public-pages/rate-limit-key.spec.ts`
+- `apps/api/tests/unit/admin-origin-config.test.ts`
+- `apps/api/tests/unit/deployment-settings.test.ts`
+- `apps/mobile/lib/session-context.tsx`
+- `apps/mobile/lib/session.ts`
+- `apps/mobile/lib/worker-session.ts`
+- `apps/mobile/tests/unit/link-target.test.ts`
+- `apps/mobile/tests/unit/worker-session.test.ts`
+- `apps/public/astro.config.mjs`
+- `apps/public/package.json`
+- `apps/public/src/lib/directory.server.ts`
+- `apps/public/src/lib/sahyog-vivran.server.ts`
+- `apps/public/src/lib/sahyog.server.ts`
+- `apps/public/src/pages/in-memoriam.astro`
+- `apps/public/src/pages/members.astro`
+- `apps/public/src/pages/sahyog-vivran/[driveToken].astro`
+- `apps/public/src/pages/sahyog-vivran/[driveToken]/memorial-photo.ts`
+- `apps/public/src/pages/sahyog.astro`
+- `apps/public/tests/a11y/axe.pw.ts`
+- `apps/public/tests/directory-client.test.ts`
+- `apps/public/tests/integration/public-pages/family-memorial-render.spec.ts`
+- `apps/public/tests/integration/public-pages/in-memoriam-render.spec.ts`
+- `apps/public/tests/real-data-test/real-data.pw.ts`
+- `apps/public/tests/sahyog-vivran-client.test.ts`
+- `apps/public/tests/web-audit/web-audit.pw.ts`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `infra/dokploy/README.md`
+- `infra/dokploy/compose.yaml`
+- `packages/contracts/public-pages/directory-abuse-rules.yaml`
+- `packages/edge/src/index.ts`
+- `packages/logger/src/censor-keys.ts`
+- `packages/logger/tests/censor.test.ts`
+- `pnpm-lock.yaml`
+- `scripts/deploy-settings/deploy-settings.test.ts`
+- `scripts/image-check/ask-api.mjs`
+- `scripts/image-check/check.env`
+- `scripts/provision-admin.ts`
 
 ### Change Log
 
@@ -186,3 +285,4 @@ Make the secret, set it in Terraform (`TF_VAR_edge_auth_secret`) and in Dokploy;
 - 2026-12-31: DL1 to DL4 answered, all as proposed (`2026-12-31-766`) (v1.1).
 - 2026-12-31: validated (v1.2), by reading; 13 findings applied: five test files that need the secret; the sign-out test that must stay; what the public server does with a bad secret; a warning for `no_address`, one limit per reason; where the false addresses go in AC2.5 and AC6.1; how the trial signs staff in; the payment screen's words; and six smaller ones.
 - 2027-01-01: rebased onto `main` `8011fe805`; validated a second time (v1.3), by reading; 8 findings applied: the first staff account's command needs the setting; the check after the first deployment in two parts (F15); the exact censored names; no call without a token after a 429, in place of a change to the payment screen alone; what has landed since; one more old comment; both directions for the scans; the trial's `deps`.
+- 2027-01-01: built, Tasks 1 to 8; status review; one fresh read, 9 findings: 7 applied, 1 was this record, 1 left as AC5 words it; the fixes read again.

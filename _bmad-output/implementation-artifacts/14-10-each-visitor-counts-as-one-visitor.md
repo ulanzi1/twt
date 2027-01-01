@@ -120,7 +120,26 @@ No predicate that gates a member's access to a benefit is added or changed. The 
 - [x] **Task 5 - The app** (AC5.1, AC5.3 no call without a token, AC5.5).
 - [x] **Task 6 - `compose.yaml`, the image check, the trial** (AC4.1, AC4.6, AC6).
 - [x] **Task 7 - Papers and comments** (AC7).
-- [x] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`, `deploy-settings:test`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac.
+- [x] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`, `deploy-settings:test`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac. ⚠ 2027-01-01, from the code review: **the full gate has NOT run.** It is the pull request's CI, and is still owed.
+
+### Review Findings
+
+Code review 2027-01-01 at `e71cf30dd` (`bmad-code-review`: Blind Hunter, Edge Case Hunter, Acceptance Auditor; by reading). No `decision-needed`. No way found for a visitor to choose the address, and no acceptance criterion broken in the code. The three layers read the whole diff, the two last fixes of Task 8 included.
+
+- [x] [Review][Patch] (medium) The check after the first deployment can pass while the feature is broken: with two different secrets, visitors count by Cloudflare's server, yet the 11th sign-in can still say 429 and a second phone, through another Cloudflare server, is still answered. Add a step: open `/members` once, then the logs of the api and the public site since the start hold no `edgeReason` warning [infra/dokploy/README.md:276]
+- [x] [Review][Patch] (low) The README says a request past Cloudflare is counted by the address Traefik saw. True for the api only: the public pages count all such requests together, by Traefik's own address [infra/dokploy/README.md:271]
+- [x] [Review][Patch] (low) The file's head still says the limit is "keyed by IP"; `token/refresh` has no limit of its own now [apps/api/src/modules/auth/member/member-auth.routes.ts:11]
+- [x] [Review][Patch] (low) The api's reader scan misses `({ ip }) => ip`, `_request.ip` and `incoming.ip`, and a text holding `*/*` hides the code after it from the scan (all four tried with its expressions; no reader in `src` is hidden today) [apps/api/tests/unit/visitor-address-readers.test.ts:35]
+- [x] [Review][Patch] (low) Nothing on the public site fails for a page that reads `X-Forwarded-For`, or for `security.allowedDomains` in the Astro config (trap 1), which would make `clientAddress` the visitor's own text [apps/public/tests/visitor-address.test.ts:163]
+- [x] [Review][Patch] (low) After a 429 the stored token is given with any time left, even milliseconds; it can lapse on the way, get 401, and the contact card then deletes the saved contact. Keep a few seconds in hand [apps/mobile/lib/session.ts:149]
+- [x] [Review][Patch] (low) Task 8 is ticked and includes "the full gate once, after the review"; it has not run (the pull request's CI is to be it). Say it is still owed [this file, Task 8]
+- [x] [Review][Defer] A member renewal that fails with a 5xx or no network gives `null` while the token is still good, so the call goes out without one [apps/mobile/lib/session.ts:180] — deferred, pre-existing (14.10-D3)
+- [x] [Review][Defer] Any other 4xx on a renewal, a 408 or a Cloudflare challenge included, signs the member out [apps/mobile/lib/session.ts:182] — deferred, pre-existing (14.10-D4)
+- [x] [Review][Defer] Terraform lets the secret header's name and the ingress mechanism be set to values our servers do not read [infra/cloudflare/variables.tf:110] — deferred, pre-existing (14.10-D5)
+
+**The patches, 2027-01-01.** All 7 applied. Read after that by others than their author: three layers over the patch diff, which found real faults in the first round (the Task 8 note was never written; the new public scan used the old comment stripper, blind to real lines of `matrix.server.ts`; the api's parsed scan had lost `({ ip } = request)`; `hits[ip]` counted as a reader; step 3 of the check failed a healthy deployment on one stranger's warning), all mended; then one fresh reader over the result, 1 low finding, left as it is: a regex literal holding `/*` (`replace(/\/*$/, '')`) still hides the code after it from the public site's scans; nothing under `apps/public/src` is hidden today, and the old stripper did the same.
+
+**Tried on `twt-test`, on the final code, without a database:** mobile 4,922 passed; public 919 passed, 22 skipped (they need a database; no patch touches what they read); api unit 1,928 passed, 1 skipped; lint and typecheck 42 of 42 tasks. Each of three guards taken out once, and its test failed: the 5 seconds, the new comment stripper, the assignment form. ⛔ The full gate and the api's integration specs were not run again.
 
 ## Dev Notes
 
@@ -286,3 +305,4 @@ Everything ran on `twt-test` (own folder, own database container); nothing on th
 - 2026-12-31: validated (v1.2), by reading; 13 findings applied: five test files that need the secret; the sign-out test that must stay; what the public server does with a bad secret; a warning for `no_address`, one limit per reason; where the false addresses go in AC2.5 and AC6.1; how the trial signs staff in; the payment screen's words; and six smaller ones.
 - 2027-01-01: rebased onto `main` `8011fe805`; validated a second time (v1.3), by reading; 8 findings applied: the first staff account's command needs the setting; the check after the first deployment in two parts (F15); the exact censored names; no call without a token after a 429, in place of a change to the payment screen alone; what has landed since; one more old comment; both directions for the scans; the trial's `deps`.
 - 2027-01-01: built, Tasks 1 to 8; status review; one fresh read, 9 findings: 7 applied, 1 was this record, 1 left as AC5 words it; the fixes read again.
+- 2027-01-01: code review (see Review Findings): 7 patches applied, 3 deferred (14.10-D3 to D5), 12 dismissed. ⚠ **AC5.3 as built is narrower than its words:** after a 429 the member's stored token is given only while it has more than 5 seconds left, not merely "not yet expired". It narrows the chance of a 401 for a token that lapses on the way; a phone clock that is far behind can still cause one.

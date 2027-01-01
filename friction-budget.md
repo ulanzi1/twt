@@ -3707,3 +3707,9 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **One more quiet entry on Home** ("App notifications"), a page to read, with one button to the phone's settings. ⛔ Shown on an iPhone, or in a build that cannot receive any.
 4. **A tap saves steps:** it opens the poll or the membership page itself, and never takes a member out of a page where they fill something in or pay.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/public` is ⛔ touched.
+
+**Story 14.10 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-31-766`; 2027-01-01, branch `story/14-10-each-visitor-counts-as-one-visitor`):** no new step, question or words for anybody.
+1. **Less friction:** a member or a field worker whose session renewal is refused for too many requests (429) stays signed in. Before, they were signed out and needed a new code by SMS. Renewals also leave the limit of 10 a minute.
+2. **Less friction on the public pages and at sign-in:** each visitor has a count of their own, so somebody else's visits no longer close a page or refuse a sign-in, unless they share one address.
+3. **The one cost:** while a member's renewal is refused and the stored token is about to lapse or has lapsed, the screens say what they say without a network, although the phone has one. The next call tries again. The payer is that member; it protects the server's request limits, and it replaces a sign-out.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/mobile` and `apps/public` are touched.

@@ -105,9 +105,13 @@ describe('the setting EDGE_AUTH_SECRET', () => {
 
 // ── Every page asks the helper ───────────────────────────────────────────────────────────────────
 
-/** Comments out: a page's comments may talk about the address. */
+/**
+ * Comments out: a page's comments may talk about the address. One pass from the left, and a text in quotes is kept whole, so that
+ * `@twt/*` in a line comment or `image/*` in a text does not open a comment and hide the code after it.
+ */
+const COMMENT_OR_TEXT = /(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$)|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/gm;
 const withoutComments = (text: string): string =>
-  text.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+  text.replace(COMMENT_OR_TEXT, (found: string, comment: string | undefined) => (comment === undefined ? found : ''));
 
 /** Uses of the connection's address that do not go through the helper. */
 function usedDirectly(text: string): number {
@@ -153,6 +157,15 @@ describe('every use of the connection\'s address goes through the helper', () =>
   });
 
   it.each([
+    ['a line comment that names `@twt/*`', '// see @twt/*\nsend(Astro.clientAddress);\n/** the end */'],
+    ['`*/*` in a text', "const a = '*/*'; send(Astro.clientAddress); /** the end */"],
+    ['`image/*` in the markup', '<input accept="image/*">\n{Astro.clientAddress}\n<style>/* s */</style>'],
+    ['`//` in a text', "const s = 'a // b', a = Astro.clientAddress;"],
+  ])('⛔ caught, after what only looks like a comment: %s', (_what, text) => {
+    expect(usedDirectly(text)).toBeGreaterThan(0);
+  });
+
+  it.each([
     ['a page that hands it over', 'const f = buildForwardedFor(Astro.request.headers, Astro.clientAddress);'],
     ['an endpoint that hands it over', 'export const GET: APIRoute = async ({ params, request, clientAddress }) => {\n  send(buildForwardedFor(request.headers, clientAddress));\n};'],
     ['a comment', '// Astro.clientAddress ONLY\n/* clientAddress */ <!-- clientAddress -->'],
@@ -164,5 +177,50 @@ describe('every use of the connection\'s address goes through the helper', () =>
     for (const name of [EDGE_AUTH_HEADER, VISITOR_ADDRESS_HEADER]) {
       expect(sources.filter(({ text }) => withoutComments(text).toLowerCase().includes(name)).map(({ file }) => file)).toEqual([]);
     }
+  });
+});
+
+// ── What the visitor writes is never read ─────────────────────────────────────────────────────────
+
+/** They send the header ON to the api. Writing it is all they may do with it. */
+const SEND_IT_ON = ['lib/directory.server.ts', 'lib/in-memoriam.server.ts', 'lib/sahyog-vivran.server.ts', 'lib/sahyog.server.ts'];
+
+/** The name as the key of an object that is being written: the one way a sender may use it. */
+const WRITTEN = /['"]x-forwarded-for['"]\s*:/gi;
+
+const namesForwarded = (code: string): boolean => code.toLowerCase().includes('x-forwarded-for');
+const mayNotName = (file: string, text: string): boolean => {
+  const code = withoutComments(text);
+  return namesForwarded(SEND_IT_ON.includes(file) ? code.replace(WRITTEN, '') : code);
+};
+
+/** With it `Astro.clientAddress` is the FIRST entry of `X-Forwarded-For`, which the visitor writes (Story 14.10, trap 1). */
+const setsAllowedDomains = (config: string): boolean => /\ballowedDomains\b/.test(withoutComments(config));
+
+describe('nobody reads the visitor\'s `X-Forwarded-For`', () => {
+  it('⭐ only the files that send it on name it, and none of them reads it', () => {
+    expect(sources.filter(({ text }) => namesForwarded(withoutComments(text))).map(({ file }) => file).sort()).toEqual(SEND_IT_ON);
+    expect(sources.filter(({ file, text }) => mayNotName(file, text)).map(({ file }) => file)).toEqual([]);
+  });
+
+  it.each([
+    ['a page that reads it', 'pages/new.astro', "const f = Astro.request.headers.get('x-forwarded-for');"],
+    ['a page that writes it', 'pages/new.astro', "send({ 'x-forwarded-for': f });"],
+    ['a sender that asks for it', 'lib/sahyog.server.ts', 'const f = request.headers.get("X-Forwarded-For");'],
+    ['a sender that takes it by its name', 'lib/sahyog.server.ts', "const f = request.headers['x-forwarded-for'];"],
+    ['a sender that keeps the name to ask with', 'lib/sahyog.server.ts', "const H = 'x-forwarded-for'; request.headers.get(H);"],
+  ])('⛔ caught: %s', (_what, file, text) => {
+    expect(mayNotName(file, text)).toBe(true);
+  });
+
+  it('control, let through: a sender that writes it, and a comment', () => {
+    expect(mayNotName('lib/sahyog.server.ts', "send({ 'x-forwarded-for': forwardedFor });")).toBe(false);
+    expect(mayNotName('pages/new.astro', '// never X-Forwarded-For')).toBe(false);
+  });
+
+  it('⛔ the Astro config does not set `security.allowedDomains`', () => {
+    expect(setsAllowedDomains(readFileSync(fileURLToPath(new URL('../astro.config.mjs', import.meta.url)), 'utf8'))).toBe(false);
+    expect(setsAllowedDomains('export default { security: { allowedDomains: [{}] } };')).toBe(true);
+    expect(setsAllowedDomains("output: 'server', // never allowedDomains\n/* nor allowedDomains */")).toBe(false);
   });
 });

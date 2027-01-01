@@ -67,11 +67,18 @@ describe('a renewal refused with 429', () => {
     expect(terminated).not.toHaveBeenCalled()
   })
 
-  it('the stored token is used while it has not expired yet', async () => {
-    await session.saveSession(stored(NEAR))
+  it('the stored token is used while it has time left', async () => {
+    await session.saveSession(stored(at(15_000)))
     const f = answers(LIMITED)
     expect(await session.getAccessToken()).toBe('at-1')
     expect(f).toHaveBeenCalledTimes(1)
+  })
+
+  it('⛔ a token with only a few seconds left is not used: it could lapse on the way and get a 401', async () => {
+    await session.saveSession(stored(at(3_000)))
+    const f = answers(LIMITED)
+    await expect(session.getAccessToken()).rejects.toBeInstanceOf(TypeError)
+    expect(urls(f)).toEqual(['/member/auth/token/refresh'])
   })
 
   it.each(['', 'not-a-date'])('⛔ a token whose end is not known (%j) is not used', async (expiresAt) => {

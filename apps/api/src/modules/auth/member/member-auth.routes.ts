@@ -8,9 +8,10 @@
 // session exists; the step-up routes + the synthetic probe sit behind
 // requireMemberSession (login-wall.spec.ts MEMBER_SESSION_GUARD parity).
 //
-// Rate limiting (Task 6): the per-IP ceiling comes from the inline route limit
-// (keyed by IP, members have no session); the per-PHONE 5/15-min send budget is the
-// memberOtpSendThrottle preHandler (body-keyed, see its header).
+// Rate limiting (Task 6): the sign-in code routes, the Pariwar choice, sign-up and the step-up code request have an inline
+// ceiling per visitor (`visitorKey`, `@twt/edge`: members have no session). The others, `token/refresh` among them (Story
+// 14.10), come under the general limit. The per-PHONE 5/15-min send budget is the memberOtpSendThrottle preHandler
+// (body-keyed, see its header).
 
 import {
   MemberOtpRequestRequest,

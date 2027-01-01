@@ -26,6 +26,8 @@ const DEVICE_KEY = 'twt.deviceId'
 // Refresh this many ms BEFORE the token's stated expiry — clock skew + headroom for
 // an in-flight request, so a call never departs with a token about to lapse.
 const REFRESH_SKEW_MS = 30_000
+// After a 429 the stored token is still sent, but only with this much time left: one that lapses on the way gets a 401 (Story 14.10).
+const LIMITED_MIN_LIFE_MS = 5_000
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
@@ -128,7 +130,7 @@ export function setRefreshRejectedHandler(handler: (() => void) | null): void {
  *
  * ⛔ After a 429 it never returns `null` (Story 14.10, AC5.3): the call would go out without a token, get a 401, and the screens take a 401
  * for a real answer (the payment screen says the session has expired; `ShepherdContactCard` deletes the saved contact). The stored token is
- * given while it has not expired yet; after that this throws a `TypeError`, which every screen already treats as a lost network.
+ * given while it has more than a few seconds left; after that this throws a `TypeError`, which every screen already treats as a lost network.
  */
 export async function getAccessToken(): Promise<string | null> {
   const [token, expiresAt] = await Promise.all([
@@ -146,7 +148,7 @@ export async function getAccessToken(): Promise<string | null> {
   }
   const outcome = await refreshInFlight
   if (!outcome.limited) return outcome.token
-  if (Number.isFinite(expMs) && Date.now() < expMs) return token
+  if (Number.isFinite(expMs) && Date.now() < expMs - LIMITED_MIN_LIFE_MS) return token
   throw new TypeError('member refresh refused: too many requests')
 }
 

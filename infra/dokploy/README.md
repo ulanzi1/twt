@@ -268,8 +268,8 @@ another, and the api and the public site believe the first only together with th
 - ⛔ **Leave Traefik's `forwardedHeaders` as Dokploy sets them.** Traefik throws away what a caller wrote and names the caller it saw; the api
   believes that one entry only.
 - One IPv6 connection (the first 64 bits) is one visitor. All phones behind one IPv4 address of a mobile company are one visitor too.
-- ⚠ A request that passes by Cloudflare is still answered, and counted by the address Traefik saw. Refusing it is needed before go-live
-  (roster Row 72 (h)(iii)).
+- ⚠ A request that passes by Cloudflare is still answered. The api counts it by the address Traefik saw; the public pages count all such
+  requests together, as one visitor. Refusing it is needed before go-live (roster Row 72 (h)(iii)).
 
 ⚠ Tried on a test server with real Traefik, our real images and a stand-in for Cloudflare. ⛔ Nothing was tried against Cloudflare itself. So:
 
@@ -285,6 +285,10 @@ another, and the api and the public site believe the first only together with th
 
 2. Still within that minute, one more with a false address: the same `curl` with `-H 'CF-Connecting-IP: 203.0.113.9'`. Right is Cloudflare's
    own error page (error 1000) or our 429. ⛔ Wrong is our 401: then the false address was believed.
+3. Open `https://<PUBLIC_HOST>/members` once. Then read the logs of the api AND of the public site since they started: there should be no
+   warning with `edgeReason`. If there is one, see the table above, put it right, restart both and do 1 to 3 again. One warning can come
+   from a stranger who went past Cloudflare; one that comes back with your own requests is a fault. ⚠ Do not leave this step out: steps 1
+   and 2 can both come out right while the two secrets differ, because two phones can reach us through two different Cloudflare servers.
 
 ## Path-scoped routing (AC-3) — straight to Dokploy, Cloudflare path-routing GATED
 

@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 7.23: A Real Safety Scan of Uploaded Files `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 **Decided:** DL1 to DL7, all A as proposed ([`2027-01-01-777`](../../.decision-log.md#decision-2027-01-01-777), BigDev: *"A for all seven"*). Nothing is open. No question for the Trustee Panel (see "Gate").
 
@@ -174,7 +174,7 @@ blocks whoever asks too often.
   - [x] 5.3 `check.sh` starts only the one app, with `--no-deps --pull never`: for `api`, first start `clamav` by itself, pulled, and wait until it is healthy. In `compose.check.yaml`: `restart: "no"`, `CLAMAV_NO_FRESHCLAMD: "true"`. The second probe runs after `compose stop clamav`.
   - [x] 5.4 Tried by the validate pass (F4 to F8, F12): the times on 2 cores, `PING` under load, new signatures taken up, 3 GB. Need not be tried again.
 - [x] **Task 6 - Papers** (AC11): `infra/dokploy/README.md` (five applications, the setting, memory, the network); `docs/runbooks/staff-bank-statement-list.md` (DL4: a locked file was not looked into; keep the computer's antivirus on); a short runbook "the file scanner does not answer" + its row in `runbooks/README.md`; ADR-0034 addendum (scan before store, ⛔ no staging bucket as architecture §3.6 says; which scanner and why); `docs/degradation-policy/surface-inventory.md` lines 69, 75 and 76 ("No virus scan"); `deferred-work.md` lines 5632, 5707, 16139 closed; `epics.md` 7.23; roster Row 81 (i).
-- [ ] **Task 7 - Review and landing:** code review; the patches read by someone who did not write them; lint, typecheck, tests, `microcopy`; then the PR's green CI.
+- [x] **Task 7 - Review and landing:** code review; the patches read by someone who did not write them; lint, typecheck, tests, `microcopy`; then the PR's green CI. ✅ 2027-01-01: run `53108936843` on PR #468, 57 of 57.
 
 ### Review Findings
 
@@ -425,3 +425,5 @@ All on `twt-test`, in this story's own folder, container (:5463) and four databa
 | 2027-01-01 | 1.0 to 1.2 | Created, answered (`-777`), validated. |
 | 2027-01-01 | 1.3 | Built by bmad-dev-story: the real scanner, one shared step on all 13 uploads, the screens, the deployment, CI against the real scanner, the papers. Status in-progress → review. |
 | 2027-01-01 | 1.4 | Code review: 2 decisions (`-782`), 10 patches applied, 1 deferred (7.23-CR-W1). The typed-in identity step no longer takes a photo. Status stays review until the story has landed. |
+| 2027-01-01 | 1.5 | PR #468 opened, after a rebase onto `main` `27e4dd785`. ⚠ Lines above that say "not pushed" or "not landed" were true when written. |
+| 2027-01-01 | 1.6 | **LANDED** on `main` by fast-forward (`scripts/land.sh 468`), `27e4dd785..81a6655df`, 12 commits. PR run `53108936843` 57 of 57; the run before it, `53107204717`, failed `friction-budget`: the story had no declaration, added in `81a6655df`. main's run `53110632420` 57 of 57. Status `done`. ⛔ Not shown: a deployment by Dokploy; the scanner fetching signatures inside the stack. **Before the next deployment:** the machine needs about 3 GB more memory (`infra/dokploy/README.md`). |

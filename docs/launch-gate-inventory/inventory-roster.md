@@ -373,8 +373,8 @@
 - **support:** Story 6.19d (the copy as shipped)
 - **closure_criteria:** A recorded human review of the Hindi value of `certificate_sms.reminder` in `packages/i18n/locales/hi/claim.json` — agreed or corrected — and the `$comment.certificate_reminder` marker (*"agent-authored and NOT YET HUMAN-REVIEWED"*) replaced in the same commit. ⚠ A corrected text must be re-registered on the DLT portal (`dlt-template-requests-6-19.md`, template 5) — the send must byte-match the registered text. Testable signal: the marker is gone and `closure_evidence_link` names the review.
 - **target_date:** before the 6.19d family SMS goes live (relative-to-fact: the gate IS that go-live).
-- **current_status:** `open`
-- **closure_evidence_link:** (empty)
+- **current_status:** `closed` <2027-01-01 — BigDev's reading of 2026-12-31 (`-769`, text 47) is the review ([`-789`](../../.decision-log.md#decision-2027-01-01-789)); accepted as written; nothing was registered yet ⇒ ⛔ re-registration; prior history: open (2026-10-03) → closed (2027-01-01)>
+- **closure_evidence_link:** [`-789`](../../.decision-log.md#decision-2027-01-01-789) + the `$comment.certificate_reminder` key in `packages/i18n/locales/{en,hi}/claim.json`.
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** a review recorded in the decision log (or on the 6.19d story) → the marker replaced; any change to the Hindi → re-registration (the DLT sheet's Record).
 - **notes:** The house words are `तिथि` and `प्रमाणपत्र` (`-244` §3 call 7; the shipped `certificate.replacement_body` in `packages/i18n/locales/{en,hi}/claim.json` — a DIFFERENT, pre-existing key from this row's own `certificate_sms.reminder`, cited here only as the shared-terminology precedent). The English wording is 6.19d's (CR7). ⛔ Neither is machine-translated; the Hindi was agent-authored (2026-10-03) and is ⛔ never shown to a real family unreviewed. Counsel's M and S (Rows 18, 19) already name 6.19d's sends — ⛔ no edit there.

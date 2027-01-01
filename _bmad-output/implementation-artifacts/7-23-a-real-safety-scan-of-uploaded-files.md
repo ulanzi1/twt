@@ -176,6 +176,25 @@ blocks whoever asks too often.
 - [x] **Task 6 - Papers** (AC11): `infra/dokploy/README.md` (five applications, the setting, memory, the network); `docs/runbooks/staff-bank-statement-list.md` (DL4: a locked file was not looked into; keep the computer's antivirus on); a short runbook "the file scanner does not answer" + its row in `runbooks/README.md`; ADR-0034 addendum (scan before store, ⛔ no staging bucket as architecture §3.6 says; which scanner and why); `docs/degradation-policy/surface-inventory.md` lines 69, 75 and 76 ("No virus scan"); `deferred-work.md` lines 5632, 5707, 16139 closed; `epics.md` 7.23; roster Row 81 (i).
 - [ ] **Task 7 - Review and landing:** code review; the patches read by someone who did not write them; lint, typecheck, tests, `microcopy`; then the PR's green CI.
 
+### Review Findings
+
+Code review of 2027-01-01 at `9658f7dd4` (baseline `8011fe805`): Blind Hunter, Edge Case Hunter, Acceptance Auditor, all three completed. The three readers read only; the fixes were then tested (below). 2 decisions (answered, `2027-01-01-782`), 10 patches, 1 deferred, 11 dismissed.
+
+- [x] [Review][Decision] (medium) A 14th upload is stored unscanned and shown to staff — `POST /member/kyc/manual` takes an optional base64 `photo` (up to the 1 MiB body limit); only its `data:image/…;base64,` prefix is checked (`packages/contracts/src/kyc/signup.ts:97`), it is stored encrypted in Postgres (`apps/api/src/modules/kyc/kyc.handlers.ts`, `manual`) and shown to staff as an image (`apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx:444`). The app sends name and date of birth only. F1, DL2, the ADR-0034 addendum and the new runbook say every file is checked. **Resolved (`2027-01-01-782`): remove the field; the patch below.**
+- [x] [Review][Defer] (medium) Slow files can stop other people's uploads — `clamd` checks 10 at once (F6); while 10 slow ones run, every other file gets a 503 and the breaker does not open, and nothing limits one sender. 7.23-D1 covers the database connections held meanwhile (pool of 10), ⛔ this. — deferred by BigDev (`2027-01-01-782`): revisit when unfinished scans show up in production (7.23-CR-W1).
+- [x] [Review][Patch] (medium) Remove the `photo` field of `POST /member/kyc/manual` (`2027-01-01-782` item 1): the contract, the handler, `openapi/v1.yaml`, the tests that send it [packages/contracts/src/kyc/signup.ts:97]
+- [x] [Review][Patch] (low) A store taking only `CheckedBytes` can still be passed where the port is expected, and that code may `put` plain bytes: the ports declare `put` in method syntax (AC3). Declare it as a property; checked on a small example, that makes the compiler refuse. No caller does this today [apps/api/src/lib/scan-upload.ts:31]
+- [x] [Review][Patch] (low) `CheckedOnly` widens the identity store's `contentType` from `'image/jpeg'` to `string` [apps/api/src/lib/scan-upload.ts:32]
+- [x] [Review][Patch] (low) A succession paper that is already saved is scanned again before the replay is seen: with the scanner down, staff read "Nothing was added" [apps/api/src/modules/claims/claims.succession.handlers.ts:211]
+- [x] [Review][Patch] (low) The audit line names a draft (and a claim) before it is checked to exist and be the sender's (checklist family 12a) [apps/api/src/modules/field-worker-self/registration-photos.ts:60]
+- [x] [Review][Patch] (low) `MaxScanSize` is left at the image's default while `MaxFileSize` is set to match it, and the image tag moves: pin `CLAMD_CONF_MaxScanSize: "400M"` [infra/dokploy/compose.yaml:296]
+- [x] [Review][Patch] (low) CI does not check that the scanner refuses the order to shut down, the reason for choosing 1.5 (F10) [scripts/image-check/inside/probe-scanner.mts]
+- [x] [Review][Patch] (low) The new "clears nothing" test passes without checking anything if the comment it searches for is reworded [apps/mobile/tests/unit/helpdesk-screens-render.test.ts:196]
+- [x] [Review][Patch] (low) 7.23-D1 and the Completion Notes say ten uploads hold a database connection; by its own "hold none" list it is at most 8 (7 by the auditor's reading) (checklist family 10) [_bmad-output/implementation-artifacts/deferred-work.md:9]
+- [x] [Review][Patch] (low) The runbooks index says the scanner runbook is linked from roster Row 81 (i); the row does not link it [docs/runbooks/README.md:88]
+
+**After the fixes** (2027-01-01). A fourth reader, who wrote none of them, found no new fault in the code, two tests that no longer proved what they said (the clean-up of a refused succession paper; the identity store's plain-bytes line) and text still saying the typed-in step takes a photo: all five fixed. On `twt-test`: api 388 files, 5,491 tests passed, 2 skipped (run before those five fixes; then the touched specs again), admin 4,251, mobile 4,903, contracts 2,195, adapters 144, lint and typecheck, the root gates, the image check against the real ClamAV. Five things broken on purpose each made their own check fail (the port as a method; no early replay answer; no clean-up; no draft check; the shutdown order allowed).
+
 ## Tests
 
 ⛔ All tests run on `twt-test`, ⛔ never on the Mac. ⛔ **Never write the EICAR text whole in a file of the repo:** antivirus programs on a developer's machine would remove the file. Build it from three pieces at run time.
@@ -198,6 +217,7 @@ blocks whoever asks too often.
 ```yaml
 CLAMD_CONF_AlertExceedsMax: "yes"      # F4, DL6
 CLAMD_CONF_AlertOLE2Macros: "yes"      # F4, DL5
+CLAMD_CONF_MaxScanSize: "400M"         # written out at the code review: its default today, and the image's name moves
 CLAMD_CONF_MaxFileSize: "400M"         # F4: as large as MaxScanSize, whose default is 400M. At its own 100M a larger file inside gets "OK"
 CLAMD_CONF_MaxScanTime: "30000"        # milliseconds
 CLAMD_CONF_StreamMaxLength: "20M"      # our largest upload is 10 MiB; more ⇒ "INSTREAM size limit exceeded. ERROR"
@@ -282,14 +302,14 @@ All on `twt-test`, in this story's own folder, container (:5463) and four databa
 - **An older test changed its meaning:** `field-worker-photos-render.test.ts` shortened the ordinary call's limit for a member's own photo; it is the upload's limit now (AC6, F16).
 - **The image of ClamAV is pulled at each deployment** by `pull_policy: always`. Read in Dokploy's papers: its own command does not pull unless "Pull latest images on deploy" is on. Consequence: with Docker Hub out of reach a
   deployment stops, and what runs goes on running (`infra/dokploy/README.md`).
-- **Written down, ⛔ not solved** (`deferred-work.md`): 7.23-D1, ten uploads hold a database connection while the file is scanned (F14); 7.23-D2, five files of one helpdesk request count as five missing answers.
+- **Written down, ⛔ not solved** (`deferred-work.md`): 7.23-D1, seven uploads hold a database connection while the file is scanned (F14; "ten" corrected at the code review); 7.23-D2, five files of one helpdesk request count as five missing answers.
 - **⛔ Not shown:** a deployment by Dokploy itself; the scanner fetching signatures inside the stack (the check does not fetch any; the trials of F8 and F12 did); a walk on an emulator or in a browser (no new words and no new layout: the codes
   and sentences are covered by render tests).
 - Two open branches touch files of this story and will meet it at the landing: 14.10 (`compose.yaml`, `check.env`, `ask-api.mjs`, the README) and 10.31 (`context.ts`, `emit-openapi.ts`, `exceptions.ts`).
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/7-23-a-real-safety-scan-of-uploaded-files.md`
+- `_bmad-output/implementation-artifacts/7-23-a-real-safety-scan-of-uploaded-files.md` (new)
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/planning-artifacts/epics.md`
@@ -322,6 +342,7 @@ All on `twt-test`, in this story's own folder, container (:5463) and four databa
 - `apps/api/src/modules/helpdesk/member-handlers.ts`
 - `apps/api/src/modules/kyc-documents/handlers.ts`
 - `apps/api/src/modules/kyc-documents/photo-upload.ts`
+- `apps/api/src/modules/kyc/kyc.handlers.ts`
 - `apps/api/src/modules/memorial/handlers.ts`
 - `apps/api/src/modules/reconciliation/handlers.ts`
 - `apps/api/src/modules/reconciliation/index.ts`
@@ -345,9 +366,11 @@ All on `twt-test`, in this story's own folder, container (:5463) and four databa
 - `apps/api/tests/integration/registration-draft/photos-worker.spec.ts`
 - `apps/api/tests/integration/scan-upload-audit.spec.ts` (new)
 - `apps/api/tests/integration/self-verify/upload-core.spec.ts`
+- `apps/api/tests/unit/kyc-signup.test.ts`
 - `apps/api/tests/unit/scan-upload-fence.test.ts` (new)
 - `apps/api/tests/unit/scan-upload.test.ts` (new)
 - `apps/mobile/app/(helpdesk)/new.tsx`
+- `apps/mobile/app/(signup)/kyc.tsx`
 - `apps/mobile/components/identity-documents/CaptureStep.tsx`
 - `apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx`
 - `apps/mobile/components/memorial-authorship/memorial-copy.ts`
@@ -367,11 +390,21 @@ All on `twt-test`, in this story's own folder, container (:5463) and four databa
 - `infra/dokploy/README.md`
 - `infra/dokploy/compose.yaml`
 - `openapi/v1.yaml`
+- `packages/api-client/src/index.ts`
 - `packages/contracts/scripts/emit-openapi.ts`
 - `packages/contracts/src/claims/appeal-family.ts`
+- `packages/contracts/src/claims/documents.ts`
+- `packages/contracts/src/helpdesk/attachment.ts`
+- `packages/contracts/src/kyc/identity-document-storage.ts`
+- `packages/contracts/src/kyc/signup.ts`
+- `packages/contracts/src/memorial/photo-storage.ts`
 - `packages/contracts/src/reconciliation/index.ts`
+- `packages/contracts/src/reconciliation/self-verify-screenshot-storage.ts`
 - `packages/contracts/src/reconciliation/statement-storage.ts`
+- `packages/contracts/tests/english-script-name.test.ts`
+- `packages/domain/src/claim/succession-persist.ts`
 - `packages/domain/src/memorial/errors.ts`
+- `packages/domain/src/schema/member_kyc_profiles.ts`
 - `packages/platform-adapters/src/bucket-storage/rule.ts`
 - `packages/platform-adapters/src/index.ts`
 - `packages/platform-adapters/src/statement-scanner/clamd.ts` (new)
@@ -391,3 +424,4 @@ All on `twt-test`, in this story's own folder, container (:5463) and four databa
 |---|---|---|
 | 2027-01-01 | 1.0 to 1.2 | Created, answered (`-777`), validated. |
 | 2027-01-01 | 1.3 | Built by bmad-dev-story: the real scanner, one shared step on all 13 uploads, the screens, the deployment, CI against the real scanner, the papers. Status in-progress → review. |
+| 2027-01-01 | 1.4 | Code review: 2 decisions (`-782`), 10 patches applied, 1 deferred (7.23-CR-W1). The typed-in identity step no longer takes a photo. Status stays review until the story has landed. |

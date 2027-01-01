@@ -1757,6 +1757,7 @@ So that I read them.
 ### Story 2.9: The Privacy Policy Has a Page `[SURFACE]`
 
 > **Added 2026-12-31** - row `2-9-the-privacy-policy-has-a-page` (`backlog`), author-commit `2026-12-31-755` item 9, found writing Story 2.8. A stub: `bmad-create-story` writes it. **Needed before go-live.**
+> **2027-01-01, story file written (v1.0):** `_bmad-output/implementation-artifacts/2-9-the-privacy-policy-has-a-page.md`. The three points "to settle" are its DL1, DL3 and DL4, decided by BigDev (`2027-01-01-775`).
 
 As **a member, a family or a visitor**,
 I want to read how the Trust uses personal data,

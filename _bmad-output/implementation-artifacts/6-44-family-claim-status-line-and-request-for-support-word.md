@@ -3,9 +3,9 @@ baseline_commit: 4087f6d9c
 ---
 # Story 6.44: A Family Sees Where Its Request Stands, in the Word "Request for Support" `[SURFACE]`
 
-Status: review
+Status: done
 
-<!-- v1.10 - 2027-01-01: code review, its fixes built (`2027-01-01-786`). v1.9: checked against `main` `4087f6d9c` and rebased onto it; the helpline's line for a closed collection added (`2027-01-01-785`, Task 9). v1.8: built.
+<!-- v1.11 - 2027-01-01: LANDED, done. v1.10: code review, its fixes built (`2027-01-01-786`). v1.9: checked against `main` `4087f6d9c` and rebased onto it; the helpline's line for a closed collection added (`2027-01-01-785`, Task 9). v1.8: built.
 v1.7 - 2026-12-31, the Panel RULED, all A (`-770`); the words APPROVED (`-769`). DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
 on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run.
 
@@ -15,7 +15,7 @@ Three files belong together: this story; the words, `_bmad-output/planning-artif
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions (read 2027-01-01): highest anywhere `-787`; this story holds `-768` to `-770` and `-785` to `-787` => next free `-788`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31dr` (was `df`, which 6.46 landed with), the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`, the build `2027-01-01c`, the rebase `2027-01-01aw`, the code review `2027-01-01ax`, its follow-ups `2027-01-01ay`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31dr` (was `df`, which 6.46 landed with), the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`, the build `2027-01-01c`, the rebase `2027-01-01aw`, the code review `2027-01-01ax`, its follow-ups `2027-01-01ay`, the landing `2027-01-01az`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -195,10 +195,10 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
   - [x] 7.1 Roster, dated lines only: Row 69 (c), with DL12's departure; (a) and (b) as they stand; Row 82 (d); Row 36 (the agreement has a v3; leg (a) is met by `-768` item 15 once it lands, (b) stays open); Rows 20 and 21 (the Hindi of the reminders changed and was read by BigDev on 2026-12-31, `-769`).
   - [x] 7.2 `deferred-work.md`: `14.1-P-2` closed by name; 6.46's item on the time after the close; the call scripts that keep "दावा" (row `6-50`).
   - [x] 7.3 `docs/disaster-window/README.md`: its two sentences that say a family is told nothing new. One row in the ad-hoc table of `docs/tone-review-checklist.md`.
-- [ ] **Task 8 — Proof.** ⛔ On the Mac: every test runs on the server `twt-test`.
+- [x] **Task 8 — Proof.** ⛔ On the Mac: every test runs on the server `twt-test`.
   - [x] 8.1 Turn each guard off once and see its test fail, at least: the pool read, the pool order, the confirmed payment, found alive, the failed-read rule, the certificate marker, the good-news rule, each half of the word check. Say "proven red" only for those actually broken.
   - [x] 8.2 Emulator, Hindi and English, font 1.0 and 2.0: each step, document needed before and after an upload, closed, refused, a won review; step 2 with nobody named; the changed button and header title; the nominee pages. TalkBack does ⛔ hold the landing (`-568`).
-  - [ ] 8.3 `turbo` lint and typecheck, `pnpm microcopy:test`, the wording gate; then a green CI run on the pull request.
+  - [x] 8.3 `turbo` lint and typecheck, `pnpm microcopy:test`, the wording gate; then a green CI run on the pull request. ⇒ PR #470, run 53133388744, 57/57 on the exact tip `dcb82abd5`.
 
 - [x] **Task 9 — The helpline's line for a closed collection** (AC15; `2027-01-01-785`; added 2027-01-01 on 6.46's landed code)
   - [x] 9.1 `collection_closed` after `collection_open` in `HELPLINE_ANSWERS` and `helplineAnswerOf` (`packages/domain/src/claim/helpline-answer.ts`), in `HelplineToldAnswer` (`packages/contracts`, pinned to the domain's tuple) and in the card's `LINE` (`HelplineAnswer.tsx`).
@@ -514,6 +514,7 @@ Checked first, by reading, against the 206 commits `main` had gained; then rebas
 
 | Date | Version | What |
 |---|---|---|
+| 2027-01-01 | 1.11 | LANDED on `main` by fast-forward (PR #470, 34 commits, `4087f6d9c..dcb82abd5`); the PR's run 53133388744 and `main`'s run 53135156277, both 57/57. `review` → `done`. ⛔ Go-live: roster Row 69 (a) counsel and (b) BigDev's reading of the Hindi. What follows: row `6-52` (`2027-01-01-787`) |
 | 2027-01-01 | 1.10 | Code review (`bmad-code-review 6.44`): 3 decisions, all A (`2027-01-01-786`), and 17 fixes, built; `6.44-D9` to `D15` deferred. The page's rules stand in one function. The missing emulator looks done. Stays `review`: the pull request and its CI run are to come |
 | 2027-01-01 | 1.9 | Validated again, as built, against `main` `4087f6d9c`, and rebased onto it. The helpline's line for a closed collection, which this story and 6.46 had each left to the other, is built here (`2027-01-01-785`; AC15, Task 9). `6.44-D1`, `6.44-D8` and `6.46-D1` discharged or narrowed. Stays `review` |
 | 2027-01-01 | 1.8 | Built (`bmad-dev-story 6.44`): `in-progress` → `review`. Tasks 0 to 7, 8.1 and 8.2 done; 8.3 waits for the pull request. `6.44-D1` to `D8` in `deferred-work.md` |

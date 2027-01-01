@@ -4,7 +4,8 @@
 // the REAL `t()` (⛔ never a stub) renders EXACTLY the registered text with each variable as `{#var#}`; each variable lands
 // once, in the order of the Panel's words; the request sheet carries the same text and key; the en words are the Panel's,
 // byte for byte (+ `{helpline}` in the two that keep it); ⛔ no deadline threat (RB16 — `appeal_notice`'s `{date}` slot alone
-// exempt, asserted with a NON-digit marker); and `$comment.suspicion_sms` carries the NOT-YET-HUMAN-REVIEWED marker in BOTH locales.
+// exempt, asserted with a NON-digit marker); and `$comment.suspicion_sms` says in BOTH locales that the Hindi was reviewed
+// (Row 23 closed, `2027-01-01-788`).
 // ⭐ Story 6.37e rework (`2026-10-22-379` Q1 A / Q2 A): the name is TWO boxes, `{member1}{member2}` (the shared slots of
 // `sms-member-boxes.ts`); `appeal_notice` carries ⛔ helpline (*"Please call the helpline."*). Every message has three variables.
 // ⭐ Story 6.34 (AC3; TV2 / TV4 / TV13): every entry DECLARES its slots' TRAI types — the shape check passes (incl.
@@ -180,8 +181,9 @@ describe('the suspicion notice SMS templates (RB1 — three messages × both loc
     expect(row.msg91).toBe(msg91Form(template.registeredText, template.slots));
   });
 
-  it.each(['en', 'hi'] as const)('⭐ `$comment.suspicion_sms` carries the NOT-YET-HUMAN-REVIEWED marker — %s (F27: ⛔ no other gate reads it)', (locale) => {
-    expect(CLAIM_JSON[locale]['$comment.suspicion_sms']).toContain('NOT YET HUMAN-REVIEWED');
+  it.each(['en', 'hi'] as const)('⭐ `$comment.suspicion_sms` says who reviewed the Hindi, and the "not yet" marker is gone (Row 23) — %s (F27: ⛔ no other gate reads it)', (locale) => {
+    expect(CLAIM_JSON[locale]['$comment.suspicion_sms']).toContain('HUMAN-REVIEWED by BigDev on 2027-01-01');
+    expect(CLAIM_JSON[locale]['$comment.suspicion_sms']).not.toContain('NOT YET HUMAN-REVIEWED');
   });
 });
 

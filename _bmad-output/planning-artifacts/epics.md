@@ -5621,7 +5621,7 @@ So that the payments made to my family are checked without anyone typing them in
 > Added 2026-12-27 by Decision `2026-12-27-676`, dated line (row 7-23). Required before the first real drive (Row 81 (i)). The full acceptance criteria are written by its own create-story.
 > Today's scan passes every file. It is called for bank statements and members' payment screenshots only; nine other uploads call none, and its create-story decides about them.
 >
-> *Dated note, 2027-01-01:* the story file is written (`7-23-a-real-safety-scan-of-uploaded-files.md`). Eleven other uploads call no scan today, not nine. Which uploads, which scanner and the words are PROPOSED there (DL1 to DL7), not answered.
+> *Dated note, 2027-01-01:* the story file is written (`7-23-a-real-safety-scan-of-uploaded-files.md`). Eleven other uploads call no scan today, not nine. Decided the same day (`2027-01-01-777`): ClamAV on the Trust's own server, on all 13 uploads; locked files are taken, Excel files with macros are refused.
 
 As a member of the Trust's staff who opens files that families and members send,
 I want each file checked for harmful content before it is stored,

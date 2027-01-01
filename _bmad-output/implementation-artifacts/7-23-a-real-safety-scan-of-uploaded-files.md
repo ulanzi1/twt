@@ -6,12 +6,13 @@ baseline_commit: 8011fe805
 
 Status: ready-for-dev
 
-**Open:** DL1 to DL7 are PROPOSED, ⛔ not answered (BigDev's; see "Build decisions"). Task 0.2 records the answers before any code. No question for the Trustee Panel (see "Gate").
+**Decided:** DL1 to DL7, all A as proposed ([`2027-01-01-777`](../../.decision-log.md#decision-2027-01-01-777), BigDev: *"A for all seven"*). Nothing is open. No question for the Trustee Panel (see "Gate").
 
 <!--
 v1.0 (2027-01-01) - CREATED by bmad-create-story 7.23, worktree .claude/worktrees/7-23-safety-scan, branch story/7-23-a-real-safety-scan-of-uploaded-files, at origin/main 8011fe805. No upstream:
 push the first time with an explicit refspec. Not validated. No repo code was written.
-NUMBERS, seen 2027-01-01 over all worktrees: decision id next free -776 | migration, permission key, flag, event type: NONE needed. Re-take before writing one.
+v1.1 (2027-01-01) - DL1 to DL7 ANSWERED, all A (-777). No acceptance criterion changed.
+NUMBERS, seen 2027-01-01 over all worktrees: decision id -777 is this story's; next free -778 | migration, permission key, flag, event type: NONE needed. Re-take before writing one.
 "Tried" = run on twt-test on 2027-01-01 against the official ClamAV images 1.4.7 and 1.5.5, with made-up files and the harmless EICAR test text (scripts: ~/t723; containers removed).
 "Read" = read in the code or in ClamAV's papers. ⛔ No real statement was sent to the test server.
 -->
@@ -48,9 +49,9 @@ person is told, and what happens while the scanner is down.
 | F14 | ⚠ Many uploads hold a database connection while the file arrives and is stored: the screenshot, the member's certificate, the staff pages (through the request's own transaction). There are 10. A scanner that hangs would use them up | Read |
 | F15 | BigDev's 16 sample files: none holds a macro, 3 PDFs carry encryption. Counted on this Mac; ⛔ not scanned | Measured |
 
-## Build decisions: PROPOSED, for BigDev (all are the author's)
+## Build decisions: ANSWERED 2027-01-01, all A (`-777`; all are the author's)
 
-| DL | Question | Proposed, and its cost | Other option, and its cost |
+| DL | Question | Decided, and its cost | Other option, and its cost |
 |---|---|---|---|
 | **DL1** | Which scanner? | **A: ClamAV 1.5, free, in its own container beside the api.** No file leaves our server. Cost: about 2 GB more memory on the production machine, one more part to keep running, and it finds known harm, ⛔ not everything | **B:** an outside scanning company. Less to run, often finds more. Cost: families' bank statements go to another company, so the Panel and counsel come first |
 | **DL2** | Which uploads? | **A: all 13, by one shared step,** and the compiler refuses a new upload that skips it. Cost: a larger change, and every upload depends on the scanner (DL3). It replaces DL15 of [`2026-12-30-734`](../../.decision-log.md#decision-2026-12-30-734) ("⛔ virus scan, as for other claim papers") | **B:** only the two of Row 81 (i). Smaller. Cost: staff still open unscanned claim papers, letters and helpdesk files |
@@ -60,7 +61,7 @@ person is told, and what happens while the scanner is down.
 | **DL6** | A file it cannot finish checking (30 s, or the unpacked size) | **A: refused, with the same words.** Cost: a very large genuine file could be refused; the log says which reason, so we would see it | **B:** taken. Cost: a file made to be slow passes |
 | **DL7** | The words | **A: no new sentence for a member or a family;** each door uses the nearest approved one (AC5). Staff read on every page the sentence they have for statements. Cost: two are not exact: a refused certificate reads *"The upload didn't go through. You can try again…"*, a refused helpdesk file *"That file type isn't supported…"* | **B:** one new exact sentence. Cost: a Panel note, and a wait |
 
-**Gate (template section 0): the author's.** It is how the Trust protects its own computers. No rule, no benefit and nobody's view of family data changes, and no new sentence reaches a family (DL7 A). ⛔ DL1 B or DL7 B would go to the Panel.
+**Gate (template section 0): the author's.** It is how the Trust protects its own computers. No rule, no benefit and nobody's view of family data changes, and no new sentence reaches a family (DL7 A). ⛔ An outside scanner or a new family sentence would go to the Panel.
 
 ## Policy meaning (AI-10-1)
 
@@ -68,8 +69,6 @@ No predicate that gates a member's access to a benefit is added or changed. Ther
 now, it is not kept and I am asked to send it again; my request itself is not refused for that."* Not checked against the Niyamavali: there is no benefit condition to check.
 
 ## Acceptance Criteria
-
-*(Written for A everywhere. A different answer changes them: Task 0.2.)*
 
 **AC1 - A real scan.** With `FILE_SCANNER_ADDRESS` set (`host:port`), the api sends each file to `clamd` (`zINSTREAM`) and reads its answer:
 - `stream: OK` ⇒ clean. `… FOUND` ⇒ refused, whatever the name. ⛔ **Anything else** (`… ERROR`, an empty answer, a closed connection, a text we do not know) ⇒ "could not be checked", ⛔ never clean.
@@ -135,7 +134,7 @@ S1, approved for statements: *"This file was refused by the safety scan. Get a f
 
 - [ ] **Task 0 - Before any code**
   - [ ] 0.1 `git fetch`; rebase if `main` has code; `pnpm install` in this worktree. Look for a branch that touches an upload of AC2 or `compose.yaml` (14.10 and 10.31 are open).
-  - [ ] 0.2 BigDev's answers to DL1 to DL7 as ONE decision entry, committed alone. It names DL15 of `-734` as replaced (DL2 A). If an answer is not A, change the ACs AND these tasks first.
+  - [x] 0.2 BigDev's answers to DL1 to DL7: `-777`, committed alone. It replaces DL15 of `-734`.
 - [ ] **Task 1 - The scanner** (AC1, AC6, AC7, AC9)
   - [ ] 1.1 `packages/platform-adapters/src/statement-scanner/clamd.ts`: `createClamdScanner({ host, port, … })` on Node's own `net`, ⛔ no new package. `PING`, `INSTREAM`, `VERSION`; each a connection of its own, always destroyed at the end.
   - [ ] 1.2 The verdict's `reason` becomes one of the three, plus `signature` for the log. Rename the port to `FileScanner` / `deps.fileScanner`: it is no longer about statements. Correct its "no-op in v1" comments (`statement-storage.ts`, `context.ts`, `deps.ts`).

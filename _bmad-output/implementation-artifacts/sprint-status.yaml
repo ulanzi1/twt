@@ -1,3 +1,4 @@
+# last_updated: 2027-01-01z (w, x, y are on other branches) (STORY 7.23 - VALIDATED by bmad-create-story validate 7.23, v1.2: 7 must-fix and 5 smaller, all applied (BigDev, "apply all"); DL1 to DL7 stand (`-777`), nothing for the Panel; row stays ready-for-dev. Tried on twt-test: one unpacked file over 100 MB got "OK" until MaxFileSize was raised; above 10 slow files the rest wait, so only a missing PONG counts as an outage. Read: the member's own ID photo gives up after 15 s; three staff pages print the server's message. Records only, no code; not pushed)
 # last_updated: 2027-01-01v (p, q, r are on other branches; s, t left free) (STORY 7.23 - DL1 to DL7 ANSWERED by BigDev, all A (`2027-01-01-777`, committed alone; replaces DL15 of `-734`); v1.1; row stays ready-for-dev. Not validated, no code; not pushed)
 # last_updated: 2027-01-01u (p, q, r are on other branches; s, t left free) (STORY 7.23 - CREATED by bmad-create-story, v1.0, own worktree at 8011fe805; backlog -> ready-for-dev. DL1 to DL7 PROPOSED, not answered: ClamAV in its own container, all 13 uploads, nothing stored while it is down, locked files taken, macro files refused. The scanner was tried on twt-test with made-up files. Not validated, no code; not pushed)
 # last_updated: 2027-01-01an (am is on another branch) (STORY 14.10 - DONE. PR #467 LANDED on main by fast-forward, 1f23fa00d..9a68f1882, 13 commits; the PR's run 53101890035 57/57 on attempt 2 (a chance failure in claim-peer-mesh), main's run 53105174882 57/57. Row review -> done, story done. The api now does not start in production without EDGE_AUTH_SECRET. Not deployed, not tried against Cloudflare)
@@ -24167,6 +24168,7 @@ development_status:
   # 2026-12-27: minted by `2026-12-27-676`, dated line. Today's scan passes every file; from 7-17 staff open them. Nine other uploads call no scan at all: its create-story
   # decides about those. Required before the first real drive (Row 81 (i)). 7-20 to 7-22 are held by another branch.
   # 2027-01-01 (ledger `2027-01-01u`): CREATED by bmad-create-story 7.23 (v1.0, own worktree, at 8011fe805): backlog -> ready-for-dev. DL1 to DL7 ANSWERED the same day, all A (`2027-01-01-777`); no Panel question.
+  # VALIDATED the same day (v1.2, ledger `2027-01-01z`): 12 findings, all applied.
   7-23-a-real-safety-scan-of-uploaded-files: ready-for-dev
   # 2026-12-27: minted by `2026-12-27-677`. NEFT payment numbers have 16 characters; the app and the reader take only 12 digits or 22. Required before the first
   # real drive (Row 81 (j)).

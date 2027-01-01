@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { EDGE_AUTH_HEADER, EDGE_WARNING_INTERVAL_MS, VISITOR_ADDRESS_HEADER } from '@twt/edge';
 import { captureLogger } from '@twt/logger';
+import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SECRET = 'a-made-up-edge-secret-0123456789abcdef';
@@ -105,17 +106,26 @@ describe('the setting EDGE_AUTH_SECRET', () => {
 
 // ── Every page asks the helper ───────────────────────────────────────────────────────────────────
 
+// Comments out before a scan: a page's comments may talk about the address. Code is PARSED, so that a `/*` inside a text or a regex
+// (`/\/*$/`) hides nothing.
+const parsedWithoutComments = (code: string): string =>
+  ts.createPrinter({ removeComments: true }).printFile(ts.createSourceFile('read.ts', code, ts.ScriptTarget.Latest, true));
 /**
- * Comments out: a page's comments may talk about the address. One pass from the left, and a text in quotes is kept whole, so that
- * `@twt/*` in a line comment or `image/*` in a text does not open a comment and hide the code after it.
+ * A page's markup is no TypeScript: only its two comment forms go. Any other comment stays, and at worst fails a scan. A `{…}` comment
+ * ends at its FIRST `*\/`: looking further for a `}` would take the code in between with it.
  */
-const COMMENT_OR_TEXT = /(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$)|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/gm;
-const withoutComments = (text: string): string =>
-  text.replace(COMMENT_OR_TEXT, (found: string, comment: string | undefined) => (comment === undefined ? found : ''));
+const markupWithoutComments = (markup: string): string => markup.replace(/<!--[\s\S]*?-->|\{\s*\/\*(?:(?!\*\/)[\s\S])*\*\/\s*\}/g, '');
+const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?=\r?\n|$)/;
+
+const withoutComments = (text: string, file: string): string => {
+  if (!file.endsWith('.astro')) return parsedWithoutComments(text);
+  const [all = '', code = ''] = FRONTMATTER.exec(text) ?? [];
+  return parsedWithoutComments(code) + markupWithoutComments(text.slice(all.length));
+};
 
 /** Uses of the connection's address that do not go through the helper. */
-function usedDirectly(text: string): number {
-  const code = withoutComments(text);
+function usedDirectly(text: string, file: string): number {
+  const code = withoutComments(text, file);
   const handedOver = code
     // Handed to the helper, together with the headers of the SAME request.
     .replace(/\bbuildForwardedFor\(\s*Astro\.request\.headers,\s*Astro\.clientAddress,?\s*\)/g, '')
@@ -132,7 +142,7 @@ const sources = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
 
 describe('every use of the connection\'s address goes through the helper', () => {
   it('⭐ in the four pages and the photo endpoint, and nowhere else', () => {
-    const asks = sources.filter(({ file, text }) => file !== 'lib/directory.server.ts' && /\bbuildForwardedFor\(/.test(withoutComments(text)));
+    const asks = sources.filter(({ file, text }) => file !== 'lib/directory.server.ts' && /\bbuildForwardedFor\(/.test(withoutComments(text, file)));
     expect(asks.map(({ file }) => file).sort()).toEqual([
       'pages/in-memoriam.astro',
       'pages/members.astro',
@@ -141,7 +151,7 @@ describe('every use of the connection\'s address goes through the helper', () =>
       'pages/sahyog.astro',
     ]);
     // The helper's own file holds the name as its parameter.
-    const direct = sources.filter(({ file }) => file !== 'lib/directory.server.ts').filter(({ text }) => usedDirectly(text) > 0);
+    const direct = sources.filter(({ file }) => file !== 'lib/directory.server.ts').filter(({ file, text }) => usedDirectly(text, file) > 0);
     expect(direct.map(({ file }) => file)).toEqual([]);
   });
 
@@ -153,29 +163,38 @@ describe('every use of the connection\'s address goes through the helper', () =>
     ['an endpoint that names it otherwise', 'export const GET = async ({ clientAddress: ip }) => send(ip);'],
     ['one that names it otherwise', 'const { clientAddress: a } = Astro; send(a);'],
   ])('⛔ caught: %s', (_what, text) => {
-    expect(usedDirectly(text)).toBeGreaterThan(0);
+    expect(usedDirectly(text, 'new.ts')).toBeGreaterThan(0);
   });
 
   it.each([
-    ['a line comment that names `@twt/*`', '// see @twt/*\nsend(Astro.clientAddress);\n/** the end */'],
-    ['`*/*` in a text', "const a = '*/*'; send(Astro.clientAddress); /** the end */"],
-    ['`image/*` in the markup', '<input accept="image/*">\n{Astro.clientAddress}\n<style>/* s */</style>'],
-    ['`//` in a text', "const s = 'a // b', a = Astro.clientAddress;"],
-  ])('⛔ caught, after what only looks like a comment: %s', (_what, text) => {
-    expect(usedDirectly(text)).toBeGreaterThan(0);
+    ['a line comment that names `@twt/*`', 'new.ts', '// see @twt/*\nsend(Astro.clientAddress);\n/** the end */'],
+    ['`*/*` in a text', 'new.ts', "const a = '*/*'; send(Astro.clientAddress); /** the end */"],
+    ['`//` in a text', 'new.ts', "const s = 'a // b', a = Astro.clientAddress;"],
+    ['a regex that holds `/*`', 'new.ts', "const b = o.replace(/\\/*$/, '');\nsend(Astro.clientAddress);\n/** the end */"],
+    ['the same regex in a page', 'new.astro', "---\nconst b = o.replace(/\\/*$/, '');\nsend(Astro.clientAddress);\n/** the end */\n---\n<p />"],
+    ['`image/*` in the markup', 'new.astro', '<input accept="image/*">\n{Astro.clientAddress}\n<style>/* s */</style>'],
+    ['an apostrophe before `image/*`', 'new.astro', "<p>The family's page</p><input accept='image/*'>\n{Astro.clientAddress}\n<style>/* s */</style>"],
+    ['code between a `{/* */` and the next one', 'new.astro', '{/* note */ show && <p>{Astro.clientAddress}</p>}\n{/* end */}'],
+  ])('⛔ caught, after what only looks like a comment: %s', (_what, file, text) => {
+    expect(usedDirectly(text, file)).toBeGreaterThan(0);
   });
 
   it.each([
     ['a page that hands it over', 'const f = buildForwardedFor(Astro.request.headers, Astro.clientAddress);'],
     ['an endpoint that hands it over', 'export const GET: APIRoute = async ({ params, request, clientAddress }) => {\n  send(buildForwardedFor(request.headers, clientAddress));\n};'],
-    ['a comment', '// Astro.clientAddress ONLY\n/* clientAddress */ <!-- clientAddress -->'],
+    ['a comment', '// Astro.clientAddress ONLY\n/* clientAddress */'],
   ])('control, let through: %s', (_what, text) => {
-    expect(usedDirectly(text)).toBe(0);
+    expect(usedDirectly(text, 'new.ts')).toBe(0);
+  });
+
+  it('control, let through: the comments of a page, in its code and in its markup', () => {
+    const page = '---\n// Astro.clientAddress\n/* clientAddress */\n---\n<!-- clientAddress -->\n{/* clientAddress */}\n<p />';
+    expect(usedDirectly(page, 'new.astro')).toBe(0);
   });
 
   it('⛔ the names of the two headers stand in @twt/edge only', () => {
     for (const name of [EDGE_AUTH_HEADER, VISITOR_ADDRESS_HEADER]) {
-      expect(sources.filter(({ text }) => withoutComments(text).toLowerCase().includes(name)).map(({ file }) => file)).toEqual([]);
+      expect(sources.filter(({ file, text }) => withoutComments(text, file).toLowerCase().includes(name)).map(({ file }) => file)).toEqual([]);
     }
   });
 });
@@ -190,16 +209,16 @@ const WRITTEN = /['"]x-forwarded-for['"]\s*:/gi;
 
 const namesForwarded = (code: string): boolean => code.toLowerCase().includes('x-forwarded-for');
 const mayNotName = (file: string, text: string): boolean => {
-  const code = withoutComments(text);
+  const code = withoutComments(text, file);
   return namesForwarded(SEND_IT_ON.includes(file) ? code.replace(WRITTEN, '') : code);
 };
 
 /** With it `Astro.clientAddress` is the FIRST entry of `X-Forwarded-For`, which the visitor writes (Story 14.10, trap 1). */
-const setsAllowedDomains = (config: string): boolean => /\ballowedDomains\b/.test(withoutComments(config));
+const setsAllowedDomains = (config: string): boolean => /\ballowedDomains\b/.test(parsedWithoutComments(config));
 
 describe('nobody reads the visitor\'s `X-Forwarded-For`', () => {
   it('⭐ only the files that send it on name it, and none of them reads it', () => {
-    expect(sources.filter(({ text }) => namesForwarded(withoutComments(text))).map(({ file }) => file).sort()).toEqual(SEND_IT_ON);
+    expect(sources.filter(({ file, text }) => namesForwarded(withoutComments(text, file))).map(({ file }) => file).sort()).toEqual(SEND_IT_ON);
     expect(sources.filter(({ file, text }) => mayNotName(file, text)).map(({ file }) => file)).toEqual([]);
   });
 
@@ -215,12 +234,12 @@ describe('nobody reads the visitor\'s `X-Forwarded-For`', () => {
 
   it('control, let through: a sender that writes it, and a comment', () => {
     expect(mayNotName('lib/sahyog.server.ts', "send({ 'x-forwarded-for': forwardedFor });")).toBe(false);
-    expect(mayNotName('pages/new.astro', '// never X-Forwarded-For')).toBe(false);
+    expect(mayNotName('pages/new.astro', '---\n// never X-Forwarded-For\n---\n<!-- nor X-Forwarded-For -->')).toBe(false);
   });
 
   it('⛔ the Astro config does not set `security.allowedDomains`', () => {
     expect(setsAllowedDomains(readFileSync(fileURLToPath(new URL('../astro.config.mjs', import.meta.url)), 'utf8'))).toBe(false);
     expect(setsAllowedDomains('export default { security: { allowedDomains: [{}] } };')).toBe(true);
-    expect(setsAllowedDomains("output: 'server', // never allowedDomains\n/* nor allowedDomains */")).toBe(false);
+    expect(setsAllowedDomains("export default { output: 'server', // never allowedDomains\n/* nor allowedDomains */ };")).toBe(false);
   });
 });

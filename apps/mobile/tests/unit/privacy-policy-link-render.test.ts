@@ -216,6 +216,9 @@ describe.each(['hi', 'en'] as const)('the three pages [%s]', (locale) => {
     const box = screen.getByRole('checkbox')
     expect(box).toHaveAttribute('aria-label', claim('dpdpa.processing', locale))
     expect(box.nextElementSibling).toBe(screen.getByRole('link'))
+    // `-780`: the box, the link and "Continue" scroll together, so a large font cannot push "Continue" under the shell's footer.
+    const scroll = screen.getByTestId('scroll')
+    for (const part of [box, screen.getByRole('link'), screen.getByText(claim('dpdpa.continue', locale))]) expect(scroll).toContainElement(part)
     press(LINK[locale], locale)
     expect(box).toHaveAttribute('aria-checked', 'false') // the link is ⛔ an agreement
     fireEvent.click(box)

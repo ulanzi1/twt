@@ -33,7 +33,8 @@ export function PrivacyPolicyLink({ words }: { words: 'title' | 'link' }) {
       height="auto"
       minH={44}
       py="$2"
-      px="$0"
+      // On Home it stands in a row of plain buttons and keeps their side padding; in a form it starts where the text starts.
+      px={words === 'link' ? '$0' : '$4'}
       noTextWrap
       justify="flex-start"
       // ⛔ `role="link"`: a tamagui `Button` says "button" by itself, and `role` wins over `accessibilityRole` (Story 2.8).

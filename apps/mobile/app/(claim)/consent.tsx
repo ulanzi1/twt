@@ -42,6 +42,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '@twt/api-client'
 import { useLocale } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
+import { ScrollView } from 'react-native'
 import { Button, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
 
 import { CallHelplineCTA } from '../../components/claim/CallHelplineCTA'
@@ -192,6 +193,8 @@ export default function ConsentScreen(): React.ReactElement {
 
   return (
     <ClaimProxyFlowShell deceasedName={name}>
+      {/* Story 2.9 (`2027-01-01-780`) — scrolls, as `contact.tsx` does in this shell: with a large font "Continue" went under its footer. */}
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
       <YStack gap="$4" pt="$4">
         <Text fontSize="$7" fontWeight="700">
           {t('dpdpa.title')}
@@ -223,6 +226,7 @@ export default function ConsentScreen(): React.ReactElement {
 
         <CallHelplineCTA />
       </YStack>
+      </ScrollView>
     </ClaimProxyFlowShell>
   )
 }

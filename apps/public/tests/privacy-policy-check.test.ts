@@ -158,6 +158,7 @@ describe('contact details that are not declared (AC 6)', () => {
     '234567890123',
     '2345 6789 0123',
     '2345-6789-0123',
+    '234 567 890 123',
     // Places `detectNakedPii` passes over, and Hindi digits.
     'फ़ोन-9876543210',
     'Tel.98765 43210',

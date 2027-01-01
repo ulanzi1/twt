@@ -1,6 +1,6 @@
 # Questions for counsel — what a family reads about its request, and the word "request for support"
 
-**From:** BigDev (Solo Builder), for the Trust · **Prepared:** 2026-12-31 (Story 6.44, Task 0.5) · **Status:** WRITTEN, ⛔ not sent.
+**From:** BigDev (Solo Builder), for the Trust · **Prepared:** 2026-12-31 (Story 6.44, Task 0.5); text 6 and questions 6 and 7 added 2027-01-01 (`2027-01-01-787`) · **Status:** WRITTEN, ⛔ not sent.
 **Roster:** Row 69 (a). Your view of the agreement to be contacted itself (Rows 18 and 36 (b); our question of 2026-10-18) is a separate matter and is not repeated here.
 
 ## The situation, in brief
@@ -93,6 +93,14 @@ After a final refusal the app also shows the line *"Completing this review does 
 | Today | I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this claim. | मैं सहमति देता/देती हूँ कि ट्रस्ट इस दावे के बारे में मुझसे टेक्स्ट संदेश, व्हाट्सएप, फ़ोन कॉल या डाक द्वारा संपर्क कर सकता है। |
 | New | I agree that the Trust may contact me by text message, WhatsApp, phone call or post, about this request for support. | मैं सहमति देता/देती हूँ कि ट्रस्ट सहायता के इस अनुरोध के बारे में मुझसे टेक्स्ट संदेश, व्हाट्सएप, फ़ोन कॉल या डाक द्वारा संपर्क कर सकता है। |
 
+**6. The consent about hiding an illness, ticked by a member when joining** (⛔ changed; it still says "claim")
+
+| | English | Hindi |
+|---|---|---|
+| Today | I understand that if I conceal an IMA-listed condition and my death is later linked to that condition, my nominees' claim may be denied or flagged for State Trustee review per Niyamavali clause niy.concealment.r14. | मैं समझता/समझती हूँ कि यदि मैं किसी IMA-सूचीबद्ध बीमारी को छिपाता/छिपाती हूँ और बाद में मेरी मृत्यु उस बीमारी से जुड़ी पाई जाती है, तो Niyamavali खंड niy.concealment.r14 के अनुसार मेरे नामितों का दावा अस्वीकार किया जा सकता है या State Trustee समीक्षा के लिए चिह्नित किया जा सकता है। |
+
+The text a member agreed to is kept with the consent, so a new wording needs a new version of the clause.
+
 ## The questions
 
 1. **The five steps.** Does any line promise more than the Trust can keep, or make the Trust answerable for the money? We think of two above all: *"We have approved your family's request"*, when the approval can still be taken back; and *"The support has been paid"*, when the members paid and not the Trust, and the amount may be small. If a line must change, what must it say?
@@ -100,6 +108,11 @@ After a final refusal the app also shows the line *"Completing this review does 
 3. **The refusal lines.** Do the shorter lines still tell a family clearly enough why it was refused and that it can ask for a review?
 4. **Closed requests.** (a) Is it enough that the app says *"Please call us — we will explain"* and gives no reason? (b) May the text message (3) say *"This cannot be appealed"* in this way? It tells the family how to file a new request.
 5. **The two consents (4 and 5).** Only the word changes. Are they still clear and specific enough? The text a person agreed to is kept with the consent, and earlier versions of the agreement (5) stay on record.
+6. **The consent about hiding an illness (6).** (a) May it go on saying "claim" / "दावा" while everything a family reads says "request for support"? (b) If it should change, what must it say, and does a member who already ticked the old text have to agree again?
+7. **Three lines that read awkwardly.** The Panel approved them, and they are built as approved. Is the meaning clear enough in law, or should the Panel be asked for other words?
+   - The membership lapsed within 90 days, English: *"…or something outside their control stopped them from paying…"* (the same line in Hindi: *"…या वे किसी ऐसे कारण से शुल्क नहीं दे सके जो उनके वश में नहीं था…"*). The line no longer names the person, so "their" and "वे" stand for somebody not mentioned.
+   - The waiting period, Hindi: *"…मृत्यु के समय सदस्य बनने के बाद की प्रतीक्षा अवधि पूरी नहीं हुई थी…"*. At first it can be read as "becoming a member at the time of death".
+   - Step 3, Hindi: *"…आपके संपर्क व्यक्ति से…"*, where *"अपने"* is usual. This one is about grammar only.
 
 ## What waits on the answers
 

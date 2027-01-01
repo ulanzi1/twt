@@ -5224,6 +5224,16 @@ As a person called about a suspected fraud, I want the caller to use the same wo
 
 **Open:** needs row `3-21` first: members who typed or used DigiLocker have no face photo until then. **Go-live waits for** counsel: may the photo be used after a death.
 
+### Story 6.52: Small Corrections on the Family's Request Page `[SURFACE]`
+
+> ⚠ **Added 2027-01-01** — row `6-52-request-page-small-corrections` (`backlog`) minted by author-commit [`2027-01-01-787`](../../.decision-log.md#decision-2027-01-01-787), from the deferred items `6.44-D5`, `-D6` and `-D12`. A stub: `bmad-create-story` writes it. After Story 6.44. Its date is BigDev's.
+
+As a family that reads its request page, I want the page to offer only what is true and to tell me whom to call, so that I do not look for a certificate I never sent or wait for a name that will not come.
+
+**Ruled (`-787`):** the upload button reads *"Upload the certificate"* / *"प्रमाणपत्र अपलोड करें"* where none ever came; a request that ended without a status line, with nobody ever named, shows ⛔ contact card; step 3 with nobody named shows a helpline button. The Panel's sentence at step 3 stays letter for letter.
+
+**To settle at create-story:** how the app knows that a request ended without a line (the server sends ⛔ step for a refused request too, where a review may still be open); how the new button keeps to the rule of ONE helpline button on the page (`requestPageView`); the label on the upload page itself, which shares the notice.
+
 ## Epic 7: Pool Engine & Cycle Spawn
 
 At trustee bulk-approval (cycle freeze), the engine atomically spawns N pools per cycle, names them from a culture-rooted curated list (Mahabharata seed + extensions), assigns every active member deterministically (`hash(member_id + cycle_id) % N`), snapshots the `fixed_amount`, and emits all events. **Replay-verifiable, idempotent, partitioned for capacity.** Saga decomposition targets the < 60s p95 envelope at N=50 / M=4L. Pre-launch measured-validation gate (Sprint Change Proposal Item 15) must close before Phase 1.

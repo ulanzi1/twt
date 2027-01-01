@@ -13,9 +13,9 @@ Three files belong together: this story; the words, `_bmad-output/planning-artif
 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-44-the-word-the-refusal-lines-and-the-closed-collection.md`.
 
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
-  - Decisions (read 2027-01-01): highest anywhere `-786`; this story holds `-768` to `-770`, `-785` and `-786` => next free `-787`.
+  - Decisions (read 2027-01-01): highest anywhere `-787`; this story holds `-768` to `-770` and `-785` to `-787` => next free `-788`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31dr` (was `df`, which 6.46 landed with), the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`, the build `2027-01-01c`, the rebase `2027-01-01aw`, the code review `2027-01-01ax`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31dr` (was `df`, which 6.46 landed with), the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`, the build `2027-01-01c`, the rebase `2027-01-01aw`, the code review `2027-01-01ax`, its follow-ups `2027-01-01ay`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->

@@ -141,6 +141,8 @@ Code review 2027-01-01 at `e71cf30dd` (`bmad-code-review`: Blind Hunter, Edge Ca
 
 **Tried on `twt-test`, on the final code, without a database:** mobile 4,922 passed; public 919 passed, 22 skipped (they need a database; no patch touches what they read); api unit 1,928 passed, 1 skipped; lint and typecheck 42 of 42 tasks. Each of three guards taken out once, and its test failed: the 5 seconds, the new comment stripper, the assignment form. ⛔ The full gate and the api's integration specs were not run again.
 
+**Later on 2027-01-01, the low finding above is closed** (BigDev: *"yes"*): the public site's scans now PARSE code (`.ts`, the Astro config, a page's frontmatter) and take only `<!-- -->` and `{/* */}` out of a page's markup. A fresh reader found one fault in it (the `{/* */}` pattern could run past the first `*/` and drop code), mended and read again. On `twt-test`: public 924 passed, 22 skipped; lint and typecheck 42 of 42; the faulty pattern put back fails its one new test. What still hides: a `<!--` inside a text in a page's markup, with a real `-->` later.
+
 ## Dev Notes
 
 ### The files

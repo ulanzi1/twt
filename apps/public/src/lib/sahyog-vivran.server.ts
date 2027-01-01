@@ -20,11 +20,9 @@
 // only by description — ⛔ writing them out here would trip the scan, which is the scan working.
 //
 // ── ⚠ THE FORWARDED ADDRESS IS NOT A NICETY ────────────────────────────────────────────────────
-// ⭐ `buildForwardedFor` IS REUSED VERBATIM, ⛔ never re-implemented. `2026-08-21-145` cl.2 ruled that
-// ONLY `Astro.clientAddress` is forwarded and the inbound `X-Forwarded-For` chain is DISCARDED, never
-// appended: `apps/api` runs `trustProxy: true` and keys on the LEFTMOST entry, so appending handed an
-// attacker the rate-limit key. ⛔ A second copy of that logic here is exactly how the two drift, and
-// this one would drift silently — no render breaks when the ceiling disappears.
+// ⭐ `buildForwardedFor` IS REUSED VERBATIM, ⛔ never re-implemented: the address Cloudflare proves, otherwise the connection's
+// (Story 14.10), and ⛔ never the chain the browser sent (`2026-08-21-145` cl.2). ⛔ A second copy of that logic here is exactly how
+// the two drift, and this one would drift silently — no render breaks when the ceiling disappears.
 
 import { MEMORIAL_KINSHIP_RELATIONS, PublicSahyogVivranParams, type PublicSahyogVivranResponse } from '@twt/contracts';
 
@@ -91,8 +89,7 @@ export interface SahyogVivranFetchOptions {
   page?: number;
   limit?: number;
   /**
-   * The visitor's address as THIS process observed it (`Astro.clientAddress`), via
-   * {@link buildForwardedFor}. ⛔ NOT the inbound chain.
+   * The visitor's address, via {@link buildForwardedFor}. ⛔ NOT the inbound chain.
    *
    * ⚠ REQUIRED, and required EXPLICITLY: an optional parameter here would make the safe-looking call
    * site the one that silently collapses every visitor into one rate-limit bucket — and on THIS route
@@ -427,7 +424,7 @@ export type SahyogVivranMemorialPhotoResult =
 /**
  * Fetch the memorial photo of one drive from the API (`…/sahyog-vivran/:driveToken/memorial-photo`).
  * ⛔ NEVER THROWS. ⛔ No query string is ever forwarded (a cache-buster would mint shared-cache keys — the 11b.3b reason) and ⛔ no
- * request header but `X-Forwarded-For` (the SAME `Astro.clientAddress` rule as the page — `buildForwardedFor`). The caller builds
+ * request header but `X-Forwarded-For` (the SAME rule as the page — `buildForwardedFor`). The caller builds
  * its OWN response headers and ⛔ never forwards the upstream ones.
  */
 export async function fetchSahyogVivranMemorialPhoto(opts: {

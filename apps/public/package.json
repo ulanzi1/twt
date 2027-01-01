@@ -20,6 +20,7 @@
     "@astrojs/node": "^10.1.4",
     "@twt/contracts": "workspace:*",
     "@twt/domain": "workspace:*",
+    "@twt/edge": "workspace:*",
     "@twt/i18n": "workspace:*",
     "@twt/logger": "workspace:*",
     "@twt/tokens": "workspace:*",

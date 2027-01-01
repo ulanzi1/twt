@@ -308,6 +308,7 @@ test.beforeAll(async () => {
       HOST: '127.0.0.1',
       PORT: String(port),
       NODE_ENV: 'production',
+      EDGE_AUTH_SECRET: 'made-up-for-this-test-0123456789abcdef',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

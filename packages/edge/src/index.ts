@@ -22,3 +22,19 @@ export {
   TURNSTILE_WIDGET_SCRIPT_URL,
   TURNSTILE_TEST_KEYS,
 } from './turnstile.js';
+
+// Story 14.10 — whose request it is: Cloudflare's address header, believed only with the secret of our own zone.
+export {
+  type EdgeHeaderValues,
+  type HeaderValue,
+  type NotProvenReason,
+  type VisitorAddress,
+  type VisitorAddressReading,
+  createVisitorAddressReader,
+  EDGE_AUTH_HEADER,
+  EDGE_WARNING_INTERVAL_MS,
+  provenVisitorAddress,
+  requireEdgeAuthSecret,
+  VISITOR_ADDRESS_HEADER,
+  visitorKey,
+} from './visitor-address.js';

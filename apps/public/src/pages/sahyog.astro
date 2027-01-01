@@ -360,12 +360,8 @@ const drive =
       closedFrom: closedFromIso,
       closedTo: closedToIso,
       poolCode: poolCodeFilter,
-      // ⛔ `Astro.clientAddress` ONLY, via the REUSED `buildForwardedFor`. The inbound
-      // `X-Forwarded-For` header is deliberately NOT read — it is caller-supplied, and `apps/api`'s
-      // `trustProxy: true` keys on the LEFTMOST chain entry, so forwarding it hands the attacker
-      // the rate-limit key AND a fresh abuse-counter window per request (`2026-08-21-145` cl.2).
-      // ⛔ Do not "restore the full chain" without re-reading that ruling.
-      forwardedFor: buildForwardedFor(Astro.clientAddress),
+      // ⛔ The visitor's own `X-Forwarded-For` is never read (`2026-08-21-145` cl.2): the REUSED helper takes what Cloudflare proves.
+      forwardedFor: buildForwardedFor(Astro.request.headers, Astro.clientAddress),
     })
   : null;
 

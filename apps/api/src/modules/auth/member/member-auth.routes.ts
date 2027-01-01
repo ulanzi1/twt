@@ -47,7 +47,7 @@ export function registerMemberAuthRoutes(app: FastifyInstance, deps: AppDeps): v
   const memberSession = requireMemberSession(deps);
   const otpThrottle = memberOtpSendThrottle(deps);
   const stepUpThrottle = memberStepUpSendThrottle(deps);
-  // Per-IP ceiling (default IP keyGenerator — members have no session). The per-phone
+  // Ceiling per visitor (the general key, `visitorKey` — members have no session). The per-phone
   // budget is the throttle preHandler; this is the inherited per-IP layer.
   const MEMBER_OTP_IP_RATE = { max: deps.config.loginRateMax, timeWindow: '1 minute' } as const;
 
@@ -84,7 +84,8 @@ export function registerMemberAuthRoutes(app: FastifyInstance, deps: AppDeps): v
     '/api/v1/member/auth/token/refresh',
     {
       schema: { body: MemberTokenRefreshRequest, response: { 200: MemberTokenRefreshResponse }, tags: [MEMBER_TAG] },
-      config: { rateLimit: MEMBER_OTP_IP_RATE },
+      // Story 14.10 (DL4): ⛔ no limit of its own, so the general one counts it. Renewing needs a long random token: nothing to guess, and
+      // at 10 a minute the phones behind one mobile company's address refused each other.
     },
     h.tokenRefresh,
   );

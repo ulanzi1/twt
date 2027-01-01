@@ -173,7 +173,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       // Story 6.30 AL6 (iv) — the termination redirect WINS over any link target.
       clearLinkTarget()
     })
-    // Story 6.30 AL6 (i) — every refresh refused with a 4xx makes the SecureStore clear reactive too, so the
+    // Story 6.30 AL6 (i) — every refresh refused with a 4xx but a 429 (Story 14.10) makes the SecureStore clear reactive too, so the
     // guard sends the member to login FROM the link's screen (and records it as the target).
     setRefreshRejectedHandler(() => {
       memberIdRef.current = null

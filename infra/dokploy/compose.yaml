@@ -57,6 +57,9 @@ services:
       SERVICE_DATABASE_URL: ${SERVICE_DATABASE_URL:?the database address of the service login}
       SESSION_SECRET: ${SESSION_SECRET:?at least 32 random characters}
       OTP_AUDIT_CORRELATION_KEY: ${OTP_AUDIT_CORRELATION_KEY:?a long random text - the audit log's code hashes are keyed with it}
+      # Story 14.10 (`2026-12-31-766`; ADR-0010 §4) — the secret Cloudflare writes on every request, the same text as Terraform's
+      # edge_auth_secret. Only with it is Cloudflare's word for the visitor's address believed; if the two differ, everybody counts as one.
+      EDGE_AUTH_SECRET: ${EDGE_AUTH_SECRET:?at least 32 random characters, the same text as in Cloudflare - see infra/dokploy/README.md}
       DOKPLOY_API_URL: ${DOKPLOY_API_URL:?the address of Dokploy's deploy API}
       DOKPLOY_API_TOKEN: ${DOKPLOY_API_TOKEN:?the token of Dokploy's deploy API}
       # Story 14.9 (DL4) — the passkeys belong to the main domain, the same setting as the public site's rule below.
@@ -254,6 +257,9 @@ services:
       DATABASE_URL: ${PUBLIC_DATABASE_URL:?the database address of the public site's own login}
       PUBLIC_PARIWAR_ID: ${PUBLIC_PARIWAR_ID:?the id of the Pariwar the public site shows}
       PUBLIC_API_ORIGIN: http://api:3000
+      # Story 14.10 (`2026-12-31-766`; ADR-0010 §4) — the secret Cloudflare writes on every request, the same text as Terraform's
+      # edge_auth_secret. Only with it is Cloudflare's word for the visitor's address believed; if the two differ, everybody counts as one.
+      EDGE_AUTH_SECRET: ${EDGE_AUTH_SECRET:?at least 32 random characters, the same text as in Cloudflare - see infra/dokploy/README.md}
       APP_LINKS_IOS_APP_IDS: ${APP_LINKS_IOS_APP_IDS}
       APP_LINKS_ANDROID_APPS: ${APP_LINKS_ANDROID_APPS}
       APP_STORE_URL_ANDROID: ${APP_STORE_URL_ANDROID}

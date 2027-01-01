@@ -9,7 +9,8 @@
 // Registration order is load-bearing:
 //   1. Zod validator/serializer compilers (so route schemas validate).
 //   2. Error handler (maps every throw to the ErrorResponse envelope).
-//   3. request-context onRequest hook (traceId + ALS + encryption context) FIRST.
+//   3. visitor-address onRequest hook FIRST (who asks), the security headers, then request-context (traceId + ALS +
+//      encryption context).
 //   4. cookie → session → csrf (session needs cookie; csrf needs session).
 //   5. rate-limit, swagger.
 //   6. origin/referer onRequest hook (after session-load; defense-in-depth).
@@ -107,6 +108,7 @@ import { registerMultipart } from './plugins/multipart/index.js';
 import { registerHoneypot, registerSecurityHeaders } from './plugins/security-headers/index.js';
 import { registerSession } from './plugins/session/index.js';
 import { registerSwagger } from './plugins/swagger/index.js';
+import { visitorAddressHook } from './plugins/visitor-address/index.js';
 import { registerZodOpenapi } from './plugins/zod-openapi/index.js';
 import { collectRoutes } from './route-registry.js';
 
@@ -158,8 +160,10 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
     // (`requestIdHeader: false`), ⛔ Fastify's `req-<n>` counter.
     ...fastifyLoggerOptions(logger),
     loggerInstance: logger as FastifyBaseLogger,
-    // Trust the proxy hop (Cloud Run / Dokploy) so request.ip + origin are accurate.
-    trustProxy: true,
+    // Story 14.10 (`2026-12-31-766`): believe the DIRECT caller only (Traefik, or the public site), so `request.ip` is the LAST entry of
+    // `X-Forwarded-For`, the one that caller wrote. ⛔ Not `true`: it takes the first entry, which the visitor writes. ⛔ Not `false`: the
+    // api would not learn from Traefik that the request came over HTTPS, and staff would get no session cookie, without any error.
+    trustProxy: 1,
     // The session cookie + CSRF flows need the body; cap it defensively.
     bodyLimit: 1_048_576,
   });
@@ -180,6 +184,9 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   // forced-pagination guards can introspect the full table (Story 1.14).
   collectRoutes(app);
 
+  // Story 14.10 — who asks: the FIRST `onRequest` hook, before anything can read `request.ip`.
+  app.addHook('onRequest', visitorAddressHook(deps));
+
   // X-Robots-Tag: noindex, nofollow on every response (FR-92). onSend runs late, so
   // registering the hook here covers all routes declared below.
   registerSecurityHeaders(app);
@@ -193,7 +200,7 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
     });
   });
 
-  // request-context FIRST so traceId + ALS + encryption context exist for all hooks.
+  // request-context early, so traceId + ALS + encryption context exist for all later hooks.
   app.addHook('onRequest', requestContextHook(deps));
 
   await registerCookie(app);

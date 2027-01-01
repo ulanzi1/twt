@@ -67,7 +67,7 @@ export function registerChannelWebhookRoutes(instance: FastifyInstance, deps: Ap
  * every inherited content-type parser is removed and ONE `'*'` parser hands the handler the raw Buffer for ANY content
  * type (or `undefined` with ⛔ body), so ⛔ request is a 415 / 400 BEFORE the token check — a 4xx counts toward MSG91's
  * auto-pause (F6). The handler parses JSON itself (I3 — the parse error quotes the body). Its own per-IP limit REPLACES
- * the global 300 / min for this route (DR9 — PROVISIONAL; the key is the spoofable `request.ip`, ADR-0042's residual).
+ * the global 300 / min for this route (DR9 — PROVISIONAL; the key was the caller's own text, ADR-0042's residual, until Story 14.10: now it is `visitorKey(request.ip)`).
  * Public (the header token is the auth) — on the login-wall PUBLIC allowlist; hidden from OpenAPI.
  */
 export function registerMsg91SmsReportRoute(instance: FastifyInstance, deps: AppDeps): void {

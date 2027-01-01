@@ -114,8 +114,8 @@ describe('fetchSahyogVivran — the request', () => {
   });
 
   it('buildForwardedFor is the REUSED helper, not a second copy', () => {
-    expect(buildForwardedFor('  203.0.113.10 ')).toBe('203.0.113.10');
-    expect(buildForwardedFor(undefined)).toBeNull();
+    expect(buildForwardedFor(new Headers(), '  203.0.113.10 ')).toBe('203.0.113.10');
+    expect(buildForwardedFor(new Headers(), undefined)).toBeNull();
   });
 });
 

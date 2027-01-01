@@ -45,6 +45,7 @@ describe("the secret that holds the members' sign-in key", () => {
   const load = (env: Record<string, string | undefined>): string =>
     loadConfig({
       SESSION_SECRET: 's'.repeat(64),
+      EDGE_AUTH_SECRET: 'e'.repeat(32),
       WEBAUTHN_RP_ID: 'example.org',
       WEBAUTHN_EXPECTED_ORIGIN: 'https://admin.example.org',
       ARGON2_PEPPER_SECRET_NAME: 'pepper',
@@ -59,5 +60,27 @@ describe("the secret that holds the members' sign-in key", () => {
   it('control: production uses the name it is given; development keeps its own', () => {
     expect(load({ NODE_ENV: 'production', MEMBER_JWT_PRIVATE_KEY_SECRET_NAME: 'twt-prod-member-jwt-private-key' })).toBe('twt-prod-member-jwt-private-key');
     expect(load({ NODE_ENV: 'development' })).toBe('twt-dev-member-jwt-private-key');
+  });
+});
+
+describe('the secret that proves a request came through Cloudflare (Story 14.10, AC4.1)', () => {
+  const load = (env: Record<string, string | undefined>): string | undefined =>
+    loadConfig({
+      SESSION_SECRET: 's'.repeat(64),
+      WEBAUTHN_RP_ID: 'example.org',
+      WEBAUTHN_EXPECTED_ORIGIN: 'https://admin.example.org',
+      ARGON2_PEPPER_SECRET_NAME: 'pepper',
+      OTP_AUDIT_CORRELATION_KEY: 'k',
+      MEMBER_JWT_PRIVATE_KEY_SECRET_NAME: 'twt-prod-member-jwt-private-key',
+      ...env,
+    }).edgeAuthSecret;
+
+  it.each([undefined, '', ' ', 'e'.repeat(31)])('⛔ production with %j: stops, and names the setting', (value) => {
+    expect(() => load({ NODE_ENV: 'production', EDGE_AUTH_SECRET: value })).toThrow('EDGE_AUTH_SECRET');
+  });
+
+  it('control: 32 characters start; development may go without', () => {
+    expect(load({ NODE_ENV: 'production', EDGE_AUTH_SECRET: 'e'.repeat(32) })).toBe('e'.repeat(32));
+    expect(load({ NODE_ENV: 'development' })).toBeUndefined();
   });
 });

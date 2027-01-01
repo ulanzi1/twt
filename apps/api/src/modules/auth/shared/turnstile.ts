@@ -5,9 +5,9 @@
 // integration lives behind a single-module-change abstraction) and the real Cloudflare
 // `createCloudflareTurnstileVerifier` landed there. This file stays as a re-export so
 // the existing import sites (context.ts, deps.ts, tests/integration/_setup.ts) keep
-// importing the type/default from a stable apps/api path — no consumer imports
-// `@twt/edge` (or anything `cloudflare`-named) directly except `deps.ts`, the one
-// place that selects the real-vs-noop verifier from config.
+// importing the type/default from a stable apps/api path — no consumer takes the
+// VERIFIER from `@twt/edge` (or anything `cloudflare`-named) directly except `deps.ts`,
+// the one place that selects the real-vs-noop verifier from config.
 
 export type { TurnstileVerifier, TurnstileVerification } from '@twt/edge';
 export { noopTurnstileVerifier } from '@twt/edge';

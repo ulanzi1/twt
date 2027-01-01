@@ -537,6 +537,9 @@ importers:
       '@twt/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@twt/edge':
+        specifier: workspace:*
+        version: link:../../packages/edge
       '@twt/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

@@ -197,11 +197,28 @@ describe('the three refresh outcomes (code review 2026-12-07)', () => {
     expect(await ws.resolveWorkerAccessToken({ force: true })).toEqual({ kind: 'dead' })
     expect(notActive).toHaveBeenCalledTimes(1)
     expect(lost).not.toHaveBeenCalled()
+  })
+
+  it('⭐ a 429 is TRANSIENT (Story 14.10, `2026-12-31-766` DL4): the session is KEPT, no handler fires, the next call tries again', async () => {
     await ws.saveWorkerSession(session(NEAR))
-    vi.stubGlobal('fetch', vi.fn(async () => json(429, { error: { code: 'rate_limit.exceeded' } })))
-    expect(await ws.resolveWorkerAccessToken({ force: true })).toEqual({ kind: 'dead' })
-    // R13.3a-3 (a recorded deferral): Task 4.1 orders "any other 4xx ⇒ clear", a 429 included.
+    const f = vi.fn(async () => json(429, { error: { code: 'rate_limit.exceeded' } }))
+    vi.stubGlobal('fetch', f)
+    expect(await ws.resolveWorkerAccessToken({ force: true })).toEqual({ kind: 'transient' })
+    expect(await ws.loadWorkerSession()).toEqual(session(NEAR))
+    // Not forced, the stored token has not expired yet: it is used, as after a lost network.
+    expect(await ws.resolveWorkerAccessToken()).toEqual({ kind: 'token', token: 'at-1' })
+    expect(f).toHaveBeenCalledTimes(2)
+    expect(lost).not.toHaveBeenCalled()
+    expect(notActive).not.toHaveBeenCalled()
+  })
+
+  it.each([400, 401, 403, 404, 409])('⛔ any other 4xx stays DEAD: %i clears the session and the lost handler fires', async (status) => {
+    await ws.saveWorkerSession(session(NEAR))
+    vi.stubGlobal('fetch', vi.fn(async () => json(status, { error: { code: 'auth.invalid_refresh' } })))
+    expect(await ws.resolveWorkerAccessToken()).toEqual({ kind: 'dead' })
+    expect(await ws.loadWorkerSession()).toBeNull()
     expect(lost).toHaveBeenCalledTimes(1)
+    expect(notActive).not.toHaveBeenCalled()
   })
 
   it('an access token with NO refresh token is DEAD: cleared + the lost handler', async () => {

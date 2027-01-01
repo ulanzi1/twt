@@ -313,11 +313,8 @@ const fetched =
         // a glance"*). ⛔ Do ⛔ not "simplify" this back to `limit: paging.limit` — see
         // `sahyogVivranForwardLimit`.
         limit: forwardLimit,
-        // ⛔ `Astro.clientAddress` ONLY, via the REUSED `buildForwardedFor`. The inbound
-        // `X-Forwarded-For` header is deliberately NOT read — it is caller-supplied, and `apps/api`'s
-        // `trustProxy: true` keys on the LEFTMOST chain entry, so forwarding it hands the attacker
-        // the rate-limit key (`2026-08-21-145` cl.2). ⛔ Do not "restore the full chain".
-        forwardedFor: buildForwardedFor(Astro.clientAddress),
+        // ⛔ The visitor's own `X-Forwarded-For` is never read (`2026-08-21-145` cl.2): the REUSED helper takes what Cloudflare proves.
+        forwardedFor: buildForwardedFor(Astro.request.headers, Astro.clientAddress),
       });
 
 // ⭐⛔ 404 IS THE ANSWER FOR EVERY *"nothing to show"* CASE, AND THEY ARE BYTE-IDENTICAL.

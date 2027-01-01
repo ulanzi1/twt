@@ -91,6 +91,7 @@ staff account.
 | `PUBLIC_PARIWAR_ID` | public | the id of the Pariwar the public site shows |
 | `SESSION_SECRET` | api | at least 32 random characters |
 | `OTP_AUDIT_CORRELATION_KEY` | api | a long random text; the audit log's hashes of login codes are keyed with it |
+| `EDGE_AUTH_SECRET` | api, public | the secret Cloudflare writes on every request, at least 32 characters: `openssl rand -hex 32`. ⛔ The same text as Terraform's `edge_auth_secret`. See "Each visitor counts as one visitor" below |
 | `DOKPLOY_API_URL`, `DOKPLOY_API_TOKEN` | api | Dokploy's deploy API |
 | `SMS_GATEWAY_API_KEY_SECRET_NAME` | api, jobs | the NAME of the secret that holds the MSG91 key |
 
@@ -179,7 +180,7 @@ ADMIN_EMAIL=… ADMIN_DISPLAY_NAME='…' ADMIN_ROLE=… ADMIN_PARIWAR_ID=… \
 
 with the api's own settings beside them, spelled as the api gets them: `DATABASE_URL_SECRET_NAME`, `ARGON2_PEPPER_SECRET_NAME`,
 `MEMBER_JWT_PRIVATE_KEY_SECRET_NAME`, `WEBAUTHN_RP_ID` (the main domain), `WEBAUTHN_EXPECTED_ORIGIN` (`https://` + `ADMIN_HOST`),
-`SESSION_SECRET`, `OTP_AUDIT_CORRELATION_KEY`, `GOOGLE_CLOUD_PROJECT` and the four `ADMIN_…` of the keys. ⛔ Without
+`SESSION_SECRET`, `OTP_AUDIT_CORRELATION_KEY`, `EDGE_AUTH_SECRET` (the script does not use it, but without it the api's settings are refused and no account is made), `GOOGLE_CLOUD_PROJECT` and the four `ADMIN_…` of the keys. ⛔ Without
 `NODE_ENV=production` and `KMS_TEST_MODE=live` the account is stored under stand-in keys, and that person can never sign in.
 `PROVISION_DRY_RUN=1` shows what it would do and writes nothing; without `ADMIN_ROLE` the account is a `pariwar_admin`.
 A role for a state, a district or a block also needs `ADMIN_SCOPE_VALUE`, the place it is for.
@@ -243,8 +244,47 @@ domain is ⛔ no address (404).
 `apps/admin/tests/deployed-address.test.ts` asks these rules for every page of the admin site and every page file of the public site,
 and fails when one would not arrive.
 
-⚠ **All visitors count as one** until row `14-10`: the public site allows 60 list pages a minute for everybody together, and the api
-counts per Cloudflare server. ⛔ Do not open the public site or the app to members before that row.
+## Each visitor counts as one visitor (Story 14.10, `2026-12-31-766`)
+
+The limits on requests need the visitor's address: for one visitor in one minute 60 public list pages, 10 sign-in tries, and 300 of all the
+requests that have no limit of their own (renewing a session in the app is one of these). Behind Cloudflare and Traefik our servers see only Cloudflare's. So Cloudflare names the visitor in one header and writes a secret into
+another, and the api and the public site believe the first only together with the second.
+
+- **The secret stands in two places, as the same text:** `EDGE_AUTH_SECRET` in Dokploy, and `edge_auth_secret` in Terraform
+  (`TF_VAR_edge_auth_secret`, `infra/cloudflare/`). Make it once: `openssl rand -hex 32`.
+- **To change it:** Cloudflare first, then Dokploy. In between the app's visitors count by Cloudflare's server, and ALL
+  visitors of the public pages share one count of 60 a minute. Nothing else breaks, but ⛔ do not do it at a busy hour.
+- **If the two differ, nobody is refused for it,** but all visitors share one count, and at busy times pages and sign-ins are refused. The log
+  of the api and of the public site then holds a warning with `edgeReason`, at most one every 10 minutes for each reason:
+
+  | `edgeReason` | Look at |
+  | --- | --- |
+  | `wrong_proof` | the two secrets: they are not the same text |
+  | `no_proof` | Cloudflare's rule that writes the secret: is it applied? |
+  | `no_address` | Cloudflare: is "Remove visitor IP headers" on? |
+
+  ⚠ Anybody who reaches the server past Cloudflare can cause the first two. A single line is no fault by itself.
+- **In Cloudflare these stay off:** "Remove visitor IP headers" (Managed Transforms), and Pseudo IPv4 "Overwrite Headers".
+- ⛔ **Leave Traefik's `forwardedHeaders` as Dokploy sets them.** Traefik throws away what a caller wrote and names the caller it saw; the api
+  believes that one entry only.
+- One IPv6 connection (the first 64 bits) is one visitor. All phones behind one IPv4 address of a mobile company are one visitor too.
+- ⚠ A request that passes by Cloudflare is still answered, and counted by the address Traefik saw. Refusing it is needed before go-live
+  (roster Row 72 (h)(iii)).
+
+⚠ Tried on a test server with real Traefik, our real images and a stand-in for Cloudflare. ⛔ Nothing was tried against Cloudflare itself. So:
+
+**The check after the first deployment,** through the real domain, in this order:
+
+1. Eleven wrong sign-ins within a minute, ⛔ with no header of our own. The 11th must say 429. In the same minute a phone on ANOTHER network
+   must still be answered.
+
+   ```
+   for n in $(seq 11); do curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<PUBLIC_HOST>/api/v1/auth/login \
+     -H 'content-type: application/json' -d '{"email":"nobody@example.org","password":"not-the-password"}'; done
+   ```
+
+2. Still within that minute, one more with a false address: the same `curl` with `-H 'CF-Connecting-IP: 203.0.113.9'`. Right is Cloudflare's
+   own error page (error 1000) or our 429. ⛔ Wrong is our 401: then the false address was believed.
 
 ## Path-scoped routing (AC-3) — straight to Dokploy, Cloudflare path-routing GATED
 

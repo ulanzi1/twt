@@ -14,6 +14,7 @@ import {
   StepUpVerifyRequest,
   StepUpVerifyResponse,
 } from '@twt/contracts';
+import { visitorKey } from '@twt/edge';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
@@ -33,7 +34,7 @@ export function registerStepUpRoutes(app: FastifyInstance, deps: AppDeps): void 
     max: deps.config.stepUpRateMax,
     timeWindow: '1 minute',
     keyGenerator: (request: FastifyRequest): string =>
-      `${request.session?.userId ?? 'anon'}|${request.ip}`,
+      `${request.session?.userId ?? 'anon'}|${visitorKey(request.ip)}`,
   } as const;
 
   r.post(

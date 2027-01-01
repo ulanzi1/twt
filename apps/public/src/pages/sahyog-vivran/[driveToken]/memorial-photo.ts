@@ -4,7 +4,7 @@
 // ⭐ A PROXY of the API's photo route, which re-checks the page's predicate on EVERY request (the memorial switch, the publication
 // kill switch, the shown version, the Trust's photo decision, erasure) — so a take-down reaches the photo too (Trap 2: ⛔ never a
 // signed URL inside an edge-cached page). ⭐ It forwards ⛔ no query string and ⛔ no request header but `X-Forwarded-For` (the
-// page's `Astro.clientAddress` rule), and BUILDS ITS OWN response headers — ⛔ never the upstream ones (Trap 9).
+// page's rule, `buildForwardedFor`), and BUILDS ITS OWN response headers — ⛔ never the upstream ones (Trap 9).
 // ⭐ Every refusal is an EMPTY 404 with the page's cache posture — byte-identical whatever the reason (an unknown token, a
 // take-down, a photo left out, a blank or over-long token — reviews RT5, RU1, decided before any upstream call). An upstream FAULT —
 // an upstream 400 included — is ⛔ not a 404: 503 + `Retry-After` + `no-store`, the page's outage rule.
@@ -20,10 +20,10 @@ import { buildForwardedFor, fetchSahyogVivranMemorialPhoto } from '../../../lib/
 
 const CACHEABLE = 'public, max-age=60, s-maxage=300';
 
-export const GET: APIRoute = async ({ params, clientAddress }) => {
+export const GET: APIRoute = async ({ params, request, clientAddress }) => {
   const result = await fetchSahyogVivranMemorialPhoto({
     driveToken: params.driveToken ?? '',
-    forwardedFor: buildForwardedFor(clientAddress),
+    forwardedFor: buildForwardedFor(request.headers, clientAddress),
   });
   if (result.ok) {
     return new Response(result.bytes, {

@@ -11,11 +11,12 @@
 //   · renewed   — the rotated pair is saved; the new access token is returned;
 //   · dead      — the session ended on this call and the matching handler has ALREADY been raised (so the caller raises nothing again):
 //       · 403 `field_worker.not_active` ⇒ clear + the NOT-ACTIVE handler (the Panel's neutral line on `(auth)/field-worker-refused`);
-//       · any other 4xx ⇒ clear + the SESSION-LOST handler (back to the login, ⛔ the ratified line). Task 4.1 orders "any other 4xx ⇒
-//         clear"; that includes a 429 and a 401 `auth.refresh_concurrent`, which are transient — a RECORDED DEFERRAL (R13.3a-3 in
-//         `deferred-work.md`; the member client has the same rule), ⛔ changed here;
+//       · any other 4xx, ⛔ but a 429 ⇒ clear + the SESSION-LOST handler (back to the login, ⛔ the ratified line). That includes a 401
+//         `auth.refresh_concurrent`, which is transient — a RECORDED DEFERRAL (R13.3a-3 in `deferred-work.md`; the member client has the
+//         same rule), ⛔ changed here;
 //       · no refresh token stored ⇒ clear + the SESSION-LOST handler;
-//   · transient — a network error, a 5xx or an unreadable answer: the session is KEPT (offline is not signed out). On a NON-forced call
+//   · transient — a network error, a 5xx, an unreadable answer or a 429 (too many requests from this address — Story 14.10,
+//     `2026-12-31-766` DL4): the session is KEPT (offline is not signed out). On a NON-forced call
 //     the STORED token is then still used while it has not expired locally (round 2: a refresh that failed inside the 30 s skew window
 //     must not strip a still-valid token and turn a good request into a 401); a FORCED call (after a 401) has no such token to fall back on.
 // THE REGULAR REFRESH IS NOT ABORTED (code review round 2, patch 3). A timeout is an UNKNOWN outcome: the server may already have rotated
@@ -288,6 +289,7 @@ async function refreshWorkerAccessToken(): Promise<RefreshOutcome> {
     await writeSessionKeys(full)
     return { kind: 'renewed', accessToken: full.accessToken }
   }
+  if (answer.status === 429) return { kind: 'transient' }
   if (answer.status >= 400 && answer.status < 500) {
     const code =
       typeof answer.body === 'object' && answer.body !== null ? (answer.body as { error?: { code?: string } }).error?.code : undefined

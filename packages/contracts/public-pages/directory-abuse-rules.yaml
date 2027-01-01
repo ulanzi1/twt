@@ -46,23 +46,12 @@
 #    cached deep pages persist independently of page 1. ⇒ the kill switch has a multi-minute floor,
 #    ⛔ it is not immediate, and anyone reaching for it under time pressure must be told that.
 #
-# 3. ⚠ THE KEY IS TRUSTWORTHY ONLY BEHIND THE SSR HOP. `apps/api` runs `trustProxy: true`, so
-#    `request.ip` reads the `X-Forwarded-For` chain — which is what makes per-visitor keying
-#    possible AT ALL through the SSR proxy, and simultaneously means a caller reaching `apps/api`
-#    DIRECTLY can spoof it. The route is defended only behind the trusted hop; restricting direct
-#    access is an INFRA control (network ACL / mTLS), ⛔ not a code control, and it is deferred.
-#    ⛔ `trustProxy` is NOT re-tuned here: it would alter `request.ip` and origin checks for every
-#    route in the app. (`-143` clause 9.)
-#
-#    ⭐ CORRECTED AT `2026-08-21-145` cl.2 — the note above USED TO BE WRONG IN A LOAD-BEARING WAY.
-#    It said the key was "caller-supplied" and implied the only exposure was a caller who SKIPS the
-#    SSR hop. In fact `apps/public` was APPENDING the visitor address to the browser-supplied
-#    inbound chain, and `trustProxy: true` reads the LEFTMOST entry — so a scraper going THROUGH
-#    the legitimate hop chose its own key with one request header, getting a fresh bucket and a
-#    fresh counter window per request. ⛔ No infra control at the boundary could have seen it.
-#    `apps/public` now forwards ONLY `Astro.clientAddress` and discards the inbound chain.
-#    ⚠ The accepted cost: behind a real CDN the true client address is lost and the key becomes the
-#    CDN's address — coarse, but ⛔ not forgeable. Re-examine when an edge is configured (note 2).
+# 3. ⭐ THE KEY IS THE VISITOR'S, AND NOT THE VISITOR'S OWN TEXT (Story 14.10, `2026-12-31-766`). `apps/public` sends
+#    one address on: the one Cloudflare proves with the secret of our own zone, otherwise the one it sees itself. ⛔ It never
+#    sends the chain the browser wrote (`2026-08-21-145` cl.2). `apps/api` believes only its direct caller (`trustProxy: 1`), so
+#    somebody who calls it past the site is counted by the address Traefik saw.
+#    ⚠ An IPv6 connection (the first 64 bits) is one visitor; so are all phones behind one IPv4 address of a mobile company.
+#    ⚠ While the two copies of the secret differ, everybody behind one Cloudflare server is one visitor: the log says so.
 #
 # 4. ⚠ THE COUNTERS ARE IN-MEMORY AND PER-INSTANCE. §1.4 records no Redis, so the same is true of
 #    the rate-limit store: the EFFECTIVE ceiling is `max × instanceCount`, not a global limit.

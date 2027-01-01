@@ -10,6 +10,9 @@
 // token is long-lived (90 days). `getAccessToken` transparently rotates the session
 // via /token/refresh when the stored access token has expired, so a member is never
 // stranded on 401s mid-session (they only re-OTP when the refresh token itself dies).
+//
+// A renewal refused with 429 (Story 14.10, `2026-12-31-766` DL4) says nothing about the token: too many requests came from this phone's
+// address, which a mobile company gives to many phones. The session stays and the next call tries again.
 
 import * as SecureStore from 'expo-secure-store'
 
@@ -71,7 +74,10 @@ export async function clearSession(): Promise<void> {
 // Single-flight guard: concurrent authenticated calls that all observe an expired
 // token must share ONE refresh. Refresh tokens rotate (are single-use), so a second
 // concurrent refresh with the same token would be rejected as already-consumed.
-let refreshInFlight: Promise<string | null> | null = null
+let refreshInFlight: Promise<RefreshOutcome> | null = null
+
+/** `limited`: refused with 429. Otherwise the new token, or `null` (the token is dead, or the server was not reached). */
+type RefreshOutcome = { readonly limited: true } | { readonly limited: false; readonly token: string | null }
 
 /**
  * The AC4 termination-notice fields, forwarded the same way `otp.tsx` forwards them to the
@@ -100,14 +106,13 @@ export function setTerminatedDuringRefreshHandler(
   onTerminatedDuringRefresh = handler
 }
 
-// Story 6.30 (`2026-10-10-312` AL6 (i), `-315` C3) — EVERY refresh refused with a 4xx must reset the
+// Story 6.30 (`2026-10-10-312` AL6 (i), `-315` C3) — every refresh refused with a 4xx, ⛔ but a 429, must reset the
 // IN-APP session, not only a termination: `clearSession()` below empties SecureStore, but without this
 // the React `session` stays stale, so a member whose 90-day refresh token died sees an error on the
 // screen a link opened and ⛔ never reaches login (the guard keys on `session`). Same registration seam as
 // the termination handler (⛔ no upward import into React). Called AFTER the termination callback in the
 // same synchronous run — React batches both `setSession(null)` calls, and the termination notice wins.
-// ⚠ "Every 4xx" includes a 429 from the per-IP refresh limit, which already cleared the tokens before
-// this story — recorded (deferred-work, roster Row 29 note 5), ⛔ not changed here.
+// A 429 no longer comes here (Story 14.10; `-315` C3 amended by `2026-12-31-766` DL4 for it alone).
 let onRefreshRejected: (() => void) | null = null
 
 /** Registered by `SessionProvider` on mount; `null` unregisters (its cleanup). */
@@ -120,6 +125,10 @@ export function setRefreshRejectedHandler(handler: (() => void) | null): void {
  * session first when the token is expired (or within REFRESH_SKEW_MS of it). Returns
  * null when there is no session, or when the refresh token is itself rejected — in
  * which case the session is cleared so the next launch routes back to login.
+ *
+ * ⛔ After a 429 it never returns `null` (Story 14.10, AC5.3): the call would go out without a token, get a 401, and the screens take a 401
+ * for a real answer (the payment screen says the session has expired; `ShepherdContactCard` deletes the saved contact). The stored token is
+ * given while it has not expired yet; after that this throws a `TypeError`, which every screen already treats as a lost network.
  */
 export async function getAccessToken(): Promise<string | null> {
   const [token, expiresAt] = await Promise.all([
@@ -135,14 +144,18 @@ export async function getAccessToken(): Promise<string | null> {
       refreshInFlight = null
     })
   }
-  return refreshInFlight
+  const outcome = await refreshInFlight
+  if (!outcome.limited) return outcome.token
+  if (Number.isFinite(expMs) && Date.now() < expMs) return token
+  throw new TypeError('member refresh refused: too many requests')
 }
 
 /**
  * Rotate the stored session via POST /token/refresh. A raw `fetch` (not the
  * api-client) so this cannot recurse through `getAccessToken`, and so lib/session
  * stays free of an import cycle with lib/member-api. On success the fresh access +
- * rotated refresh token are persisted and the new access token returned. A 4xx means
+ * rotated refresh token are persisted and the new access token returned. A 429 means
+ * too many requests → keep the session and say so. Any other 4xx means
  * the refresh token is dead → clear the session and return null; a network error is
  * transient → keep the session and return null (the current call 401s just this once).
  *
@@ -151,9 +164,9 @@ export async function getAccessToken(): Promise<string | null> {
  * registered handler (see `setTerminatedDuringRefreshHandler` above) instead of degrading to a
  * bare, unexplained logout.
  */
-async function refreshAccessToken(): Promise<string | null> {
+async function refreshAccessToken(): Promise<RefreshOutcome> {
   const refreshToken = await SecureStore.getItemAsync(REFRESH_KEY)
-  if (!refreshToken) return null
+  if (!refreshToken) return { limited: false, token: null }
   let res: Response
   try {
     res = await fetch(`${API_BASE}/api/v1/member/auth/token/refresh`, {
@@ -162,8 +175,9 @@ async function refreshAccessToken(): Promise<string | null> {
       body: JSON.stringify({ refreshToken }),
     })
   } catch {
-    return null
+    return { limited: false, token: null }
   }
+  if (res.status === 429) return { limited: true }
   if (!res.ok) {
     if (res.status >= 400 && res.status < 500) {
       // Body-parse is best-effort: an unparseable/empty body still clears the session (the token IS
@@ -196,11 +210,11 @@ async function refreshAccessToken(): Promise<string | null> {
             banned: details?.banned === true,
           })
         }
-        // Story 6.30 AL6 (i) — every 4xx, after the termination callback (see `setRefreshRejectedHandler`).
+        // Story 6.30 AL6 (i) — every 4xx that comes here, after the termination callback (see `setRefreshRejectedHandler`).
         onRefreshRejected?.()
       }
     }
-    return null
+    return { limited: false, token: null }
   }
   const full = (await res.json()) as StoredSession
   await saveSession({
@@ -210,7 +224,7 @@ async function refreshAccessToken(): Promise<string | null> {
     memberId: full.memberId,
     pariwarId: full.pariwarId,
   })
-  return full.accessToken
+  return { limited: false, token: full.accessToken }
 }
 
 /** A stable, persisted device id (generated once, reused across launches). */

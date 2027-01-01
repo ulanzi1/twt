@@ -74,7 +74,7 @@ const result =
         page: paging.page,
         limit: paging.limit,
         district: districtFilter,
-        forwardedFor: buildForwardedFor(Astro.clientAddress),
+        forwardedFor: buildForwardedFor(Astro.request.headers, Astro.clientAddress),
       })
     : null;
 const rejected = locallyRejected || (result !== null && !result.ok && result.reason === 'rejected');

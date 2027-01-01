@@ -2,7 +2,8 @@
 // IP" discipline for step-up + the §2.11 Layer-2 per-endpoint policy, Story 1.14).
 //
 // Three concerns, one registration:
-//   1. A permissive GLOBAL per-IP ceiling (defense-in-depth against scripted abuse).
+//   1. A permissive GLOBAL ceiling per visitor (defense-in-depth against scripted abuse). "Visitor" is `visitorKey`: the
+//      IPv4 address, or the first 64 bits of an IPv6 one (Story 14.10, DL3).
 //   2. NAMED per-endpoint thresholds (read/search/write — write stricter than read,
 //      §2.11) keyed PER-SESSION (session actor when present, else IP). Routes opt in
 //      with `config: { rateLimit: named.read }` — mirrors the LOGIN_RATE / stepUpRate
@@ -31,6 +32,7 @@
 // ceilings). Distributed store is a deferred item at the Add-Redis trigger.
 
 import fastifyRateLimit from '@fastify/rate-limit';
+import { visitorKey } from '@twt/edge';
 import type { FastifyContextConfig, FastifyInstance, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -46,7 +48,7 @@ export type RouteRateLimit = Exclude<FastifyContextConfig['rateLimit'], false | 
  * members are token-bearer and never populate `request.session` (see `perMemberKey`).
  */
 export function perSessionKey(request: FastifyRequest): string {
-  return request.session?.userId ?? request.ip;
+  return request.session?.userId ?? visitorKey(request.ip);
 }
 
 /**
@@ -59,7 +61,7 @@ export function perSessionKey(request: FastifyRequest): string {
  * fires before any preHandler runs, so `actorId` would not be set yet).
  */
 export function perMemberKey(request: FastifyRequest): string {
-  return request.requestContext.actorId ?? request.ip;
+  return request.requestContext.actorId ?? visitorKey(request.ip);
 }
 
 /** The named per-endpoint thresholds (read/search/write), all per-session-keyed. */
@@ -122,6 +124,8 @@ export async function registerRateLimit(app: FastifyInstance, deps: AppDeps): Pr
     global: true,
     max: deps.config.globalRateMax,
     timeWindow: '1 minute',
+    // Inherited by every per-route limit that names no key of its own (the sign-in limits): one visitor, one count (Story 14.10).
+    keyGenerator: (request) => visitorKey(request.ip),
     // Inherited by per-route limits (see header) — one audit + one envelope wiring.
     onExceeded: makeRateLimitAuditEmitter(deps),
     // The 429 body must match the project ErrorResponse envelope. Returning an

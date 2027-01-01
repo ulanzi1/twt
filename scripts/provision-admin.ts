@@ -36,6 +36,8 @@
 // live environment this also needs the API's KMS env (`KMS_TEST_MODE=live` + the ADMIN_*_RESOURCE
 // vars) — otherwise the email blind index is derived with the fake provider and will not match
 // what the running API computes.
+// ⚠ With `NODE_ENV=production` the API's whole config is checked, so every setting it requires must be there, EDGE_AUTH_SECRET
+// (Story 14.10) too, though nothing here uses it: the list is in infra/dokploy/README.md §5.
 //
 // Imported by relative source path (not the `@twt/domain` / workspace specifier): a root-level
 // `scripts/` file sits outside any workspace package, so the workspace symlink is not on its

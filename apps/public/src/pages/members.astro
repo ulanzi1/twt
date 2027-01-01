@@ -126,11 +126,8 @@ const directory = paging.ok
   ? await fetchMemberDirectory({
       page: paging.page,
       limit: paging.limit,
-      // ⛔ `Astro.clientAddress` ONLY. The inbound `X-Forwarded-For` header is deliberately NOT
-      // read here — it is caller-supplied, and `apps/api`'s `trustProxy: true` keys on the
-      // LEFTMOST chain entry, so forwarding it handed the attacker the rate-limit key
-      // (`2026-08-21-145` cl.2). ⛔ Do not "restore the full chain" without re-reading that ruling.
-      forwardedFor: buildForwardedFor(Astro.clientAddress),
+      // ⛔ The visitor's own `X-Forwarded-For` is never read (`2026-08-21-145` cl.2): the helper takes what Cloudflare proves.
+      forwardedFor: buildForwardedFor(Astro.request.headers, Astro.clientAddress),
     })
   : null;
 

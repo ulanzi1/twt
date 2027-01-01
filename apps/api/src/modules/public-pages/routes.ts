@@ -18,13 +18,13 @@
 //      `limits.read` (the looser tier, and backwards for an enumeration surface), ⛔ not an inline
 //      ad-hoc ceiling, and ⛔ NOT a hand-rolled `keyGenerator`: `limits.search` already keys on
 //      `perSessionKey`, which falls through to `request.ip` for an unauthenticated caller, and
-//      `trustProxy: true` makes `request.ip` read the forwarded chain. ⚠ The work of making that
+//      `request.ip` is the entry its direct caller wrote (`trustProxy: 1`). ⚠ The work of making that
 //      key the VISITOR's rather than the SSR proxy's is `apps/public`'s forwarding — ⛔ not a
 //      re-keying here. A `keyGenerator` override is exactly the ad-hoc deviation this clause
 //      forbids, and it is asserted by test that two forwarded addresses land in DIFFERENT buckets.
-//      ⭐ AND `apps/public` FORWARDS ONLY `Astro.clientAddress` (`2026-08-21-145` cl.2). It used to
-//      APPEND that to the browser's inbound `X-Forwarded-For`, and since `trustProxy` reads the
-//      LEFTMOST entry, the caller was choosing this key. ⛔ Never restore the inbound chain.
+//      ⭐ AND `apps/public` FORWARDS ONE ADDRESS, ⛔ never the chain the browser sent (`2026-08-21-145`
+//      cl.2): the one Cloudflare proves, otherwise the one it sees itself (Story 14.10). The key groups
+//      IPv6 by connection (`visitorKey`).
 //   2. A bounded `limit` in the `.strict()` request schema — the page-size cap
 //      (`PUBLIC_SURFACE_PAGE_SIZE_CAP` = 50), which is also what makes Story 1.14's
 //      forced-pagination guard COVER this route.

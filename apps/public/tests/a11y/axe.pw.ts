@@ -153,7 +153,7 @@ async function bootServer(outDir: string, env: Record<string, string>): Promise<
   for (const k of ['APP_STORE_URL_ANDROID', 'APP_STORE_URL_IOS', 'APP_DISPLAY_NAME', 'PUBLIC_PARIWAR_ID']) delete base[k];
   const child = spawn('node', [join(outDir, 'server', 'entry.mjs')], {
     cwd: appRoot,
-    env: { ...base, ...env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production' },
+    env: { ...base, ...env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production', EDGE_AUTH_SECRET: 'made-up-for-this-test-0123456789abcdef' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stderr = '';

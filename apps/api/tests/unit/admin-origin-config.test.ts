@@ -41,6 +41,7 @@ describe('in a deployment — a bare host name under the passkey domain', () => 
     loadConfig({
       ...base,
       NODE_ENV: 'production',
+      EDGE_AUTH_SECRET: 'e'.repeat(32),
       OTP_AUDIT_CORRELATION_KEY: 'k',
       MEMBER_JWT_PRIVATE_KEY_SECRET_NAME: 'twt-staging-member-jwt-private-key',
       WEBAUTHN_RP_ID: rpId,

@@ -64,6 +64,7 @@ import {
   memorial,
   pool as poolDomain,
 } from '@twt/domain';
+import { visitorKey } from '@twt/edge';
 import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -177,7 +178,7 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
         // 1.10) never saw them and two Pariwars crawled at once were indistinguishable. Both values
         // are in hand right here — ⛔ there was never a reason to discard them.
         evaluateDirectoryAbuse(deps, abuseRules, {
-          key: request.ip,
+          key: visitorKey(request.ip),
           surface: 'member-directory',
           pariwarId: pariwarIdStr,
           traceId: request.requestContext.traceId ?? null,
@@ -371,7 +372,7 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
         // everything, and ⛔ do not "fix" it by making the surface `private_no_store` (rejected at
         // 11a.3: that discards the edge for a public surface).
         evaluateDirectoryAbuse(deps, abuseRules, {
-          key: request.ip,
+          key: visitorKey(request.ip),
           surface: 'sahyog-drive',
           pariwarId: pariwarIdStr,
           traceId: request.requestContext.traceId ?? null,
@@ -614,7 +615,7 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
 
         // ── Anti-enumeration detection — its OWN counter partition (IM6). A signal, ⛔ not a block. ─────────────
         evaluateDirectoryAbuse(deps, abuseRules, {
-          key: request.ip,
+          key: visitorKey(request.ip),
           surface: 'in-memoriam',
           pariwarId: pariwarIdStr,
           traceId: request.requestContext.traceId ?? null,

@@ -11,6 +11,7 @@
 import { MSG91_DEFAULT_API_ORIGIN, parseSmsGatewayOrigin } from '@twt/channels';
 import { resolveAppLinksOrigin } from '@twt/contracts';
 import { claim as claimDomain, nomineeConsole } from '@twt/domain';
+import { requireEdgeAuthSecret } from '@twt/edge';
 
 const MIN_SESSION_SECRET_LEN = 32;
 
@@ -29,6 +30,11 @@ export interface ApiConfig {
   readonly port: number;
   /** @fastify/session signing secret (≥32 chars). */
   readonly sessionSecret: string;
+  /**
+   * Story 14.10 — the secret our Cloudflare zone writes on every request (ADR-0010 §4). Only with it is the visitor's address believed.
+   * `undefined` outside a deployment: then nobody is believed.
+   */
+  readonly edgeAuthSecret: string | undefined;
   /** HttpOnly+Secure+SameSite=Lax cookie — `secure` is off only in local dev. */
   readonly cookieSecure: boolean;
   readonly webauthn: {
@@ -355,6 +361,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     );
   }
 
+  const edgeAuthSecret = requireEdgeAuthSecret(env['EDGE_AUTH_SECRET'], isProd);
+
   const expectedOrigin = requireEnv(env, 'WEBAUTHN_EXPECTED_ORIGIN');
   // Story 14.8 (AC3) — it must be spelled as a browser sends it: the passkey library compares the text exactly, so a capital letter, a
   // path or a closing slash would open the admin site and refuse every passkey. ⛔ Refused here, never repaired silently.
@@ -413,6 +421,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     nodeEnv,
     port: intEnv(env, 'PORT', 3000),
     sessionSecret,
+    edgeAuthSecret,
     // Secure cookies are mandatory in production; relaxed for local http dev.
     cookieSecure: env['COOKIE_SECURE'] === '1' || isProd,
     webauthn: {

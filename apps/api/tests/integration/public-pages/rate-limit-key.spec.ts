@@ -16,8 +16,9 @@
 // it is the single thing standing between the shipped ceiling and one global bucket.
 //
 // ⚠ The mechanism under test is INHERITED, not written by this story: `limits.search` keys on
-// `perSessionKey` → `request.ip`, and `trustProxy: true` (`server.ts:88`) makes `request.ip` read
-// the `X-Forwarded-For` chain. ⛔ That is precisely why it is verified rather than assumed — no line
+// `perSessionKey` → `visitorKey(request.ip)`, and `trustProxy: 1` (`server.ts`) makes `request.ip` the
+// entry the direct caller wrote, here the public site's one. What a visitor may forge, and what Cloudflare
+// proves: `../visitor-address.spec.ts` (Story 14.10). ⛔ That is precisely why it is verified rather than assumed — no line
 // of this story's code would have to change for it to silently stop being true.
 
 import { readFileSync } from 'node:fs';

@@ -17,12 +17,9 @@
 // only by description — ⛔ writing them out here would trip the scan, which is the scan working.
 //
 // ── ⚠ THE FORWARDED ADDRESS IS NOT A NICETY ────────────────────────────────────────────────────
-// ⭐ `buildForwardedFor` IS REUSED VERBATIM from `directory.server.ts`, ⛔ never re-implemented.
-// `2026-08-21-145` cl.2 ruled that ONLY `Astro.clientAddress` is forwarded and the inbound
-// `X-Forwarded-For` chain is DISCARDED, never appended: `apps/api` runs `trustProxy: true` and keys
-// on the LEFTMOST entry, so appending handed an attacker both the rate-limit key and a fresh
-// abuse-counter window per request. ⛔ A second copy of that logic here is exactly how the two
-// drift, and this one would drift silently — no render breaks when the ceiling disappears.
+// ⭐ `buildForwardedFor` IS REUSED VERBATIM from `directory.server.ts`, ⛔ never re-implemented: the address Cloudflare proves, otherwise
+// the connection's (Story 14.10), and ⛔ never the chain the browser sent (`2026-08-21-145` cl.2). ⛔ A second copy of that logic here
+// is exactly how the two drift, and this one would drift silently — no render breaks when the ceiling disappears.
 
 import type { PublicSahyogDriveResponse } from '@twt/contracts';
 
@@ -77,8 +74,7 @@ export interface SahyogDriveFetchOptions extends SahyogDriveFilters {
   page: number;
   limit: number;
   /**
-   * The visitor's address as THIS process observed it (`Astro.clientAddress`), via
-   * {@link buildForwardedFor}. ⛔ NOT the inbound chain.
+   * The visitor's address, via {@link buildForwardedFor}. ⛔ NOT the inbound chain.
    *
    * ⚠ REQUIRED, and required EXPLICITLY: an optional parameter here would make the safe-looking
    * call site the one that silently collapses every visitor into one rate-limit bucket.

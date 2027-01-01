@@ -28,6 +28,8 @@
 // not break a single render — it silently deletes the anti-enumeration ceiling.
 
 import type { PublicDirectoryResponse } from '@twt/contracts';
+import { createVisitorAddressReader, EDGE_AUTH_HEADER, requireEdgeAuthSecret, VISITOR_ADDRESS_HEADER } from '@twt/edge';
+import { getLogger } from '@twt/logger';
 
 import { ACTIVE_PARIWAR_ID } from './pariwar.server.js';
 
@@ -88,9 +90,8 @@ export interface DirectoryFetchOptions {
   page: number;
   limit: number;
   /**
-   * The visitor's address as THIS process observed it (`Astro.clientAddress`), from
-   * {@link buildForwardedFor}. ⛔ NOT the inbound `X-Forwarded-For` chain, which is caller-supplied
-   * and therefore forgeable — see that function's header.
+   * The visitor's address, from {@link buildForwardedFor}. ⛔ NOT the inbound `X-Forwarded-For` chain,
+   * which is caller-supplied and therefore forgeable — see that function's header.
    *
    * ⚠ REQUIRED, and required EXPLICITLY: an optional parameter here would make the safe-looking
    * call site the one that silently collapses every visitor into one rate-limit bucket.
@@ -100,50 +101,31 @@ export interface DirectoryFetchOptions {
 }
 
 /**
- * Build the `X-Forwarded-For` value to send onward.
+ * Story 14.10 — the secret our Cloudflare zone writes on every request. Checked when this file loads, as the origin above: in production
+ * a missing or short one fails every page that asks the api, and the log names the setting.
+ */
+const readVisitorAddress = createVisitorAddressReader(
+  requireEdgeAuthSecret(process.env.EDGE_AUTH_SECRET, process.env.NODE_ENV === 'production'),
+);
+
+/**
+ * Build the `X-Forwarded-For` value to send onward: WHO the api counts this request for (Story 14.10, `2026-12-31-766`).
  *
- * ⭐ SENDS ONLY THE VISITOR ADDRESS THIS PROCESS OBSERVED. ⛔ The inbound chain is DISCARDED, never
- * appended to. `2026-08-21-145` cl.2.
+ * ⭐ The address Cloudflare names, when the request carries the secret of our own zone; otherwise `clientAddress`, the connection as this
+ * process sees it. Behind Traefik that is Traefik, for everybody: coarse, and ⛔ not forgeable.
  *
- * ── ⛔ WHY THE STANDARD LOSES TO THE THREAT MODEL HERE ────────────────────────────────────────
- * This function previously APPENDED the observed address to the inbound chain, reasoning that
- * appending "is the standard's own semantics" and that dropping upstream hops discards information
- * an operator might want. Both statements are true, and together they were a security hole:
- *
- *   · `apps/api` runs `trustProxy: true`, under which `request.ip` resolves to the **LEFTMOST**
- *     entry of `X-Forwarded-For` — VERIFIED, not assumed: `@fastify/proxy-addr` under trust-all
- *     over `'1.2.3.4, 9.9.9.9'` returns `1.2.3.4`.
- *   · The inbound chain on a public SSR request is whatever the BROWSER chose to send.
- *   ⇒ appending put an ATTACKER-CHOSEN value in the position `apps/api` keys on. One header —
- *     `X-Forwarded-For: 10.0.0.<n>`, rotated per request — gave every request a fresh rate-limit
- *     bucket AND a fresh abuse-counter window, defeating AC6.3, AC6.4 and Trap 2 at once, and
- *     thrashing `MAX_TRACKED_KEYS` so genuine visitors' counters were evicted.
- *
- * ⛔ This is NOT the deferred "someone calls `apps/api` directly, bypassing the SSR hop" item —
- * that one is an infra control (network ACL / mTLS) and does not touch this path. This attack goes
- * THROUGH the legitimate hop, so no network control at the boundary can see it.
- *
- * ⛔ `trustProxy` is NOT the fix and is deliberately untouched (Trap 3: a global is not re-tuned on
- * a surface story). The fix is to stop feeding it a value the caller controls.
- *
- * ⚠ The discarded-hops cost is REAL and accepted: when a genuine CDN/proxy sits in front of
- * `apps/public`, `Astro.clientAddress` is that proxy and the true client address is lost to
- * `apps/api`. That is a KNOWN LIMIT of running the anti-enumeration key off this process's own
- * observation, and it is the tradeoff the ruling took — a key we can trust that is sometimes too
- * coarse beats a key that is precise and forgeable. Re-examine when a CDN is actually configured
- * (the same trigger as Trap 4's edge-cache dependency).
+ * ⛔ The visitor's own `X-Forwarded-For` is never read (`2026-08-21-145` cl.2). This function once appended to it, and the visitor chose
+ * the key of every limit with one header. ⛔ Nor is the secret or Cloudflare's header sent on: only the address leaves this function.
  *
  * ⛔ RETURNS `null`, NEVER `''`, when there is no address to send. An empty header reads to
  * `proxy-addr` as "no chain", so it falls back to the socket address — the SSR process itself —
  * collapsing every such visitor into ONE bucket: precisely the failure this module exists to
  * prevent, arriving silently. The caller must OMIT the header rather than send an empty one.
- *
- * PURE — exported so it is testable without a server.
  */
-export function buildForwardedFor(
-  clientAddress: string | null | undefined,
-): string | null {
-  const client = (clientAddress ?? '').trim();
+export function buildForwardedFor(headers: Headers, clientAddress: string | null | undefined, nowMs: number = Date.now()): string | null {
+  const { address, warning } = readVisitorAddress({ proof: headers.get(EDGE_AUTH_HEADER), address: headers.get(VISITOR_ADDRESS_HEADER) }, nowMs);
+  if (warning !== null) getLogger().warn({ component: 'visitor-address', edgeReason: warning.reason }, warning.message);
+  const client = address ?? (clientAddress ?? '').trim();
   return client.length > 0 ? client : null;
 }
 

@@ -31,27 +31,17 @@
 //       chain and that is ALL that happens. ⛔ Do not describe these routes as
 //       "blocking" or "stopping" scrapers.
 //
-//   (2) ⛔ THE RECORDED `ip` IS **CALLER-SUPPLIED**, SO IT IS ⛔ **NOT EVIDENCE**.
-//       `honeypotHandler` reads `request.ip`; apps/api runs `trustProxy: true`
-//       (server.ts), under which `request.ip` resolves to the LEFTMOST
-//       `X-Forwarded-For` entry. ⛔ Nothing proxies these paths — a scanner reaches
-//       them DIRECTLY — so it can set that header itself, and rotating it defeats
-//       both per-IP correlation and the per-IP rate-limit ceiling.
-//       ⇒ ⛔ NEVER write that this plugin "flags scraping IPs". It records a
-//       caller-chosen string next to a real event.
-//       ⚠ Same defect class as Decision 2026-08-21-145 cl.2 (the `/members`
-//       X-Forwarded-For finding). ⛔ The fix there — apps/public forwarding only
-//       `Astro.clientAddress` and discarding the inbound chain — does ⛔ NOT reach
-//       these paths, because nothing proxies them.
-//       ⛔ `trustProxy` is ⛔ NOT re-tuned to fix this: that would alter `request.ip`
-//       and origin checks for EVERY route in the app (Decision 2026-08-20-143 cl.9's
-//       standing fence).
+//   (2) ⚠ THE RECORDED `ip` IS AN ADDRESS THAT WAS SEEN, ⛔ **NOT PROOF OF A PERSON**.
+//       Since Story 14.10 (`2026-12-31-766`) a scanner cannot choose it: `request.ip` is the
+//       address Cloudflare proves, otherwise the one Traefik saw (`trustProxy: 1`), and what
+//       the caller writes into `X-Forwarded-For` changes nothing. Before that story it was
+//       the scanner's own text: ⛔ do not read older lines as addresses.
+//       ⛔ It is still no evidence of WHO: many phones share one address, and a scanner
+//       rents new ones.
 //
-//   ⚠ AND A PRECONDITION THAT IS STILL OPEN: whether apps/api is internet-reachable
-//   at all is the open network-topology question carried in
-//   _bmad-output/implementation-artifacts/deferred-work.md — which states in terms
-//   that it and the IP-provenance limit ⛔ must be answered TOGETHER, not twice.
-//   Until it is answered, a zero hit-count proves ⛔ nothing about scanner activity.
+//   ⚠ A ZERO HIT-COUNT PROVES ⛔ NOTHING about scanner activity: in the deployment only
+//   `/api/v1` comes to this server (infra/dokploy/compose.yaml), so ONE of the paths below
+//   can be hit at all (deferred-work, 14.10-D2), and Cloudflare may stop a scanner first.
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
@@ -133,9 +123,8 @@ export function registerSecurityHeaders(app: FastifyInstance): void {
 /**
  * Emit the abuse signal + return a benign 200 that does not reveal the trap.
  *
- * ⚠ `request.ip` is recorded because it is the best available correlator, ⛔ not
- * because it is trustworthy. Under `trustProxy: true` on an unproxied path it is
- * CALLER-SUPPLIED — see limit (2) in this module's header. Treat an `abuse.honeypot`
+ * ⚠ `request.ip` is an address that was seen, ⛔ not a person — see limit (2) in this
+ * module's header. Treat an `abuse.honeypot`
  * line as evidence that a probe HAPPENED, ⛔ never as evidence of WHO sent it.
  */
 function honeypotHandler(deps: AppDeps) {

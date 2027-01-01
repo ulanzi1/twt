@@ -1,7 +1,7 @@
 // The `apps/public` → `apps/api` directory client — Story 11a.3 (Task 5; AC1, AC6, AC10).
 //
 // Two properties, and the first is the one that matters:
-//   · ⭐ TRAP 2 — the visitor's address is FORWARDED, appended to any inbound chain. ⛔ Without it
+//   · ⭐ TRAP 2 — the visitor's address is FORWARDED, ⛔ never the inbound chain. ⛔ Without it
 //     every internet visitor reaches `apps/api` as the SSR process and the whole anti-enumeration
 //     ceiling collapses into one global bucket.
 //   · the client ⛔ NEVER THROWS and ⛔ never retries — a slow upstream must render the outage
@@ -38,10 +38,15 @@ function stubFetch(impl: (url: URL, init: RequestInit) => Promise<Response> | Re
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+/** What the helper sends on for a request with these headers, seen by this server as coming from `clientAddress`. */
+const forwarded = (clientAddress: string | null | undefined, sent: Record<string, string> = {}): string | null =>
+  buildForwardedFor(new Headers(sent), clientAddress);
+
+// Whose address is believed, and with what proof: `visitor-address.test.ts` (Story 14.10).
 describe('⭐ TRAP 2 — buildForwardedFor', () => {
   it('sends the visitor address this process observed', () => {
-    expect(buildForwardedFor('203.0.113.10')).toBe('203.0.113.10');
-    expect(buildForwardedFor('  203.0.113.10  ')).toBe('203.0.113.10');
+    expect(forwarded('203.0.113.10')).toBe('203.0.113.10');
+    expect(forwarded('  203.0.113.10  ')).toBe('203.0.113.10');
   });
 
   it('⛔ RETURNS null — NEVER an empty string — when no address was observed', () => {
@@ -49,46 +54,30 @@ describe('⭐ TRAP 2 — buildForwardedFor', () => {
     // `request.ip` falls back to the socket address — the SSR process — collapsing every such
     // visitor into ONE bucket. That is the exact failure this module exists to prevent, arriving
     // silently. `null` forces the caller to OMIT the header instead.
-    expect(buildForwardedFor(null)).toBeNull();
-    expect(buildForwardedFor(undefined)).toBeNull();
-    expect(buildForwardedFor('')).toBeNull();
-    expect(buildForwardedFor('   ')).toBeNull();
+    expect(forwarded(null)).toBeNull();
+    expect(forwarded(undefined)).toBeNull();
+    expect(forwarded('')).toBeNull();
+    expect(forwarded('   ')).toBeNull();
   });
 
   it('⭐ DIFFERENT VISITORS PRODUCE DIFFERENT VALUES — the property the ceiling depends on', () => {
     // ⛔ If this ever returned a constant, `apps/api`'s rate limit would key every visitor on earth
     // into one bucket while every other test in both apps continued to pass.
-    expect(buildForwardedFor('203.0.113.10')).not.toBe(buildForwardedFor('198.51.100.20'));
+    expect(forwarded('203.0.113.10')).not.toBe(forwarded('198.51.100.20'));
   });
 });
 
 describe('⭐⛔ THE KEY IS NOT CALLER-CHOSEN — `2026-08-21-145` cl.2', () => {
-  // ── WHAT THESE REPLACE, AND WHY ────────────────────────────────────────────────────────────
-  // This block previously asserted that `buildForwardedFor` APPENDED the visitor address to the
-  // inbound chain ("⛔ never replaces it"), on the reasoning that dropping upstream hops discards
-  // information and is not what the standard means. Both true — and together a security hole:
-  // `apps/api` runs `trustProxy: true`, under which `request.ip` is the LEFTMOST chain entry, and
-  // on a public SSR request the inbound chain is whatever the BROWSER sent. ⇒ appending put an
-  // ATTACKER-CHOSEN value in the position the rate limit and every abuse counter key on, and one
-  // rotated header gave every request a fresh bucket.
-  // ⚠ The old tests could not see it: they only ever asserted the STRING that came out, never
-  // which end of it `apps/api` would read.
+  // The helper once APPENDED the visitor's address to the chain it was sent. That chain is whatever the BROWSER wrote, and `apps/api`
+  // then read its left end: one changing header gave every request a fresh count. ⛔ The chain is never read (Story 14.10 keeps that:
+  // the helper sees the request's headers now, and takes only Cloudflare's, with proof).
 
   it('⛔ an inbound X-Forwarded-For CANNOT influence the value sent onward', () => {
-    const hostile = '10.0.0.1, 10.0.0.2, 127.0.0.1';
-    // Whatever a caller sends, the value is decided solely by the observed address.
-    expect(buildForwardedFor('203.0.113.10')).toBe('203.0.113.10');
-    expect(buildForwardedFor('203.0.113.10')).not.toContain(hostile);
-    // ⛔ And the function cannot even be TOLD about a chain any more — the parameter is gone.
-    expect(buildForwardedFor.length).toBe(1);
+    expect(forwarded('203.0.113.10', { 'x-forwarded-for': '10.0.0.1, 10.0.0.2, 127.0.0.1' })).toBe('203.0.113.10');
   });
 
   it('⛔ a rotating attacker header does NOT produce rotating keys', () => {
-    // The scraper's lever was: vary the header, get a fresh bucket every request. With the chain
-    // discarded, every request from one visitor yields the SAME value however the header varies.
-    const keys = new Set(
-      ['10.0.0.1', '10.0.0.2', '10.0.0.3'].map(() => buildForwardedFor('203.0.113.10')),
-    );
+    const keys = new Set(['10.0.0.1', '10.0.0.2', '10.0.0.3'].map((address) => forwarded('203.0.113.10', { 'x-forwarded-for': address })));
     expect(keys.size).toBe(1);
   });
 });

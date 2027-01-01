@@ -25,20 +25,13 @@
 // future abuse-rule author actually opens.
 //
 // ── ⚠ THE KEY ─────────────────────────────────────────────────────────────────────────────────
-// `request.ip`, which under `trustProxy: true` reads the `X-Forwarded-For` chain — so the SSR proxy
-// forwarding `Astro.clientAddress` is what makes this per-VISITOR rather than per-PROXY. ⛔ Without
-// that forwarding every visitor on earth shares one bucket, and neither this nor the rate limit
+// `visitorKey(request.ip)`: the visitor's address, where one IPv6 connection is one visitor. `apps/public` names the visitor in the one
+// entry it sends (`buildForwardedFor`): ⛔ without that every visitor on earth shares one bucket, and neither this nor the rate limit
 // means anything.
 //
-// ⚠ AND IT IS TRUSTWORTHY ONLY BEHIND THE SSR HOP. A caller reaching `apps/api` DIRECTLY can set
-// the header themselves; restricting that is an INFRA control (network ACL / mTLS), deferred
-// (`2026-08-20-143` cl.9).
-// ⭐ WHAT IS NO LONGER TRUE — `2026-08-21-145` cl.2. This paragraph used to say the key was simply
-// "caller-supplied". It was worse than that: `apps/public` APPENDED the visitor address to the
-// browser's own inbound chain, and `trustProxy: true` reads the LEFTMOST entry — so a scraper going
-// THROUGH the legitimate hop chose its own key with one header and got a fresh counter window per
-// request. ⛔ No infra control could have seen it. `apps/public` now forwards ONLY
-// `Astro.clientAddress` and discards the inbound chain.
+// ⭐ The visitor does not choose it (Story 14.10, `2026-12-31-766`): it is the address Cloudflare proves, otherwise the one the direct
+// caller saw (`trustProxy: 1`). ⛔ The chain the browser writes is never read (`2026-08-21-145` cl.2). ⚠ It is an address, ⛔ no person:
+// many phones share one.
 
 import {
   parseDirectoryAbuseRules,
@@ -112,7 +105,7 @@ export function loadDirectoryAbuseRules(path = resolveRulesPath()): DirectoryAbu
 export type DirectorySurface = 'member-directory' | 'sahyog-drive' | 'in-memoriam';
 
 export interface DirectoryRequestSignal {
-  /** The visitor key — `request.ip` under `trustProxy`. ⚠ Trustworthy only behind the SSR hop. */
+  /** The visitor key — `visitorKey(request.ip)`; see THE KEY above. */
   key: string;
   /**
    * ⭐ WHICH SURFACE. ⛔ REQUIRED — see {@link DirectorySurface}. It partitions the counter windows
@@ -156,8 +149,8 @@ interface KeyWindow {
 
 /**
  * The bound on how many visitor keys are tracked. ⛔ Load-bearing, not tuning: an unbounded Map
- * keyed on a CALLER-SUPPLIED value is a memory-exhaustion primitive handed to the exact adversary
- * this module is watching for. When the cap is hit the coldest keys are evicted.
+ * with one entry for each visitor is a memory-exhaustion primitive handed to the exact adversary
+ * this module is watching for, who can rent addresses. When the cap is hit the coldest keys are evicted.
  */
 const MAX_TRACKED_KEYS = 10_000;
 

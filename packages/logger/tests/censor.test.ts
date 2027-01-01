@@ -434,3 +434,17 @@ describe('a log call never throws, even from the hook that precedes the censor (
     expect(cap.lines()).toEqual([expect.objectContaining({ censorFailed: true }), expect.objectContaining({ censorFailed: true })]);
   });
 });
+
+describe('the secret that proves a request came through Cloudflare (Story 14.10, AC4.3)', () => {
+  it.each(['x-twt-edge-auth', 'X-Twt-Edge-Auth', 'EDGE_AUTH_SECRET', 'edgeAuthSecret'])('⛔ %s is censored', (key) => {
+    const cap = captureLogger();
+    cap.logger.info({ headers: { [key]: 'SENTINEL-edge' } }, 'x');
+    expect(cap.text()).not.toContain('SENTINEL-');
+  });
+
+  it.each(['edgeReason', 'edge', 'edgeAuth'])('control: %s is written (whole names are compared)', (key) => {
+    const cap = captureLogger();
+    cap.logger.info({ [key]: 'KEPT' }, 'x');
+    expect(cap.text()).toContain('KEPT');
+  });
+});

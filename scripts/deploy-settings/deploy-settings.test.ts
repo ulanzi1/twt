@@ -155,10 +155,10 @@ describe('the form of each setting', () => {
     [
       'api',
       ['GOOGLE_CLOUD_PROJECT', 'ADMIN_KEK_RESOURCE_NAME', 'ADMIN_HMAC_RESOURCE_NAME', 'ADMIN_HMAC_KEY_VERSION', 'ADMIN_KMS_LOCATION', 'OTP_AUDIT_CORRELATION_KEY',
-       'SESSION_SECRET', 'SERVICE_DATABASE_URL', 'DOKPLOY_API_URL', 'DOKPLOY_API_TOKEN', 'SMS_GATEWAY_API_KEY_SECRET_NAME'],
+       'SESSION_SECRET', 'SERVICE_DATABASE_URL', 'DOKPLOY_API_URL', 'DOKPLOY_API_TOKEN', 'SMS_GATEWAY_API_KEY_SECRET_NAME', 'EDGE_AUTH_SECRET'],
     ],
     ['jobs', ['GOOGLE_CLOUD_PROJECT', 'ADMIN_KEK_RESOURCE_NAME', 'ADMIN_HMAC_RESOURCE_NAME', 'ADMIN_HMAC_KEY_VERSION', 'ADMIN_KMS_LOCATION', 'SERVICE_DATABASE_URL']],
-    ['public', ['PUBLIC_PARIWAR_ID']],
+    ['public', ['PUBLIC_PARIWAR_ID', 'EDGE_AUTH_SECRET']],
   ])('%s: without these the deployment stops and names them', (server, names) => { // prettier-ignore
     for (const name of names) expect(passed(server)[name], name).toMatch(new RegExp(`^${required(name).source}$`));
   });

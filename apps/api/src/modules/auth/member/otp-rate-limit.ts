@@ -20,6 +20,7 @@
 // An atomic INSERT ... ON CONFLICT DO UPDATE resolves both: the DB is the single
 // source of truth and increments are atomic even across concurrent requests / replicas.
 
+import { visitorKey } from '@twt/edge';
 import type { FastifyRequest, preHandlerHookHandler } from 'fastify';
 
 import type { AppDeps } from '../../../context.js';
@@ -112,7 +113,7 @@ function makeOtpSendThrottle(
 export function memberOtpSendThrottle(deps: AppDeps): preHandlerHookHandler {
   return makeOtpSendThrottle(deps, (request) => {
     const body = request.body as { mobile?: string } | undefined;
-    return (body?.mobile ? normalizeMobile(body.mobile) : null) ?? request.ip;
+    return (body?.mobile ? normalizeMobile(body.mobile) : null) ?? visitorKey(request.ip);
   });
 }
 
@@ -126,7 +127,7 @@ export function memberOtpSendThrottle(deps: AppDeps): preHandlerHookHandler {
 export function memberStepUpSendThrottle(deps: AppDeps): preHandlerHookHandler {
   return makeOtpSendThrottle(deps, (request) => {
     const memberId = request.requestContext?.actorId;
-    return memberId ? `stepup:${memberId}` : request.ip;
+    return memberId ? `stepup:${memberId}` : visitorKey(request.ip);
   });
 }
 
@@ -140,7 +141,7 @@ export function memberStepUpSendThrottle(deps: AppDeps): preHandlerHookHandler {
 export function memberClaimHandoverSendThrottle(deps: AppDeps): preHandlerHookHandler {
   return makeOtpSendThrottle(deps, (request) => {
     const memberId = request.requestContext?.actorId;
-    return memberId ? `claim-handover:${memberId}` : request.ip;
+    return memberId ? `claim-handover:${memberId}` : visitorKey(request.ip);
   });
 }
 
@@ -157,7 +158,7 @@ export function memberClaimHandoverSendThrottle(deps: AppDeps): preHandlerHookHa
 export function memberClaimHandoverVerifyThrottle(deps: AppDeps): preHandlerHookHandler {
   return makeOtpSendThrottle(deps, (request) => {
     const memberId = request.requestContext?.actorId;
-    return memberId ? `claim-handover-verify:${memberId}` : request.ip;
+    return memberId ? `claim-handover-verify:${memberId}` : visitorKey(request.ip);
   });
 }
 
@@ -167,7 +168,7 @@ export function memberClaimHandoverVerifyThrottle(deps: AppDeps): preHandlerHook
  */
 function helplineSubjectOf(request: FastifyRequest): string {
   const { pariwarId, claimCaseId, memberId } = request.params as { pariwarId: string; claimCaseId?: string; memberId?: string };
-  const subject = claimCaseId !== undefined ? `claim:${claimCaseId}` : `member:${memberId ?? request.ip}`;
+  const subject = claimCaseId !== undefined ? `claim:${claimCaseId}` : `member:${memberId ?? visitorKey(request.ip)}`;
   return `${pariwarId}:${subject}`.toLowerCase();
 }
 

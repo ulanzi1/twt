@@ -196,7 +196,7 @@ describe('(iii) the clears', () => {
 })
 
 describe('(iv) every refused refresh resets the in-app session (N5)', () => {
-  it('session.ts calls the dead-refresh handler for EVERY 4xx, AFTER the termination callback', () => {
+  it('session.ts calls the dead-refresh handler for EVERY 4xx but a 429, AFTER the termination callback', () => {
     const fourxx = SESSION.slice(at(SESSION, 'res.status >= 400 && res.status < 500'))
     const termination = at(fourxx, "code === 'auth.member_terminated' && onTerminatedDuringRefresh")
     const deadRefresh = at(fourxx, 'onRefreshRejected?.()')

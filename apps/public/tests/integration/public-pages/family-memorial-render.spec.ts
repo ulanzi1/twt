@@ -100,7 +100,7 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the family memorial on the BUILT
     const port = 4400 + Math.floor(Math.random() * 400);
     child = spawn('node', [join(outDir, 'server', 'entry.mjs')], {
       cwd: appRoot,
-      env: { ...process.env, PUBLIC_API_ORIGIN: stubOrigin, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production' },
+      env: { ...process.env, PUBLIC_API_ORIGIN: stubOrigin, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production', EDGE_AUTH_SECRET: 'made-up-for-this-test-0123456789abcdef' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stderr = '';

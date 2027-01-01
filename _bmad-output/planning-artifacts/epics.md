@@ -7450,6 +7450,7 @@ So that the exceptional route rests on my own request rather than on an operator
 > Added 2026-12-30 by BigDev (`2026-12-30-741` item 9; row 10-31, from Story 7.29). Backlog: no story file yet. It follows Story 7.29 and can use its way of finding lost messages.
 > To decide when it is created (`2026-12-30-744` item 4): news still goes to members personally on WhatsApp and Telegram; should it, or only by app notification and on the official channels, as polls do?
 > **2026-12-31: story file created** (ready-for-dev). Its build decisions DL0 to DL6 and the staff words are answered, all as proposed (`2026-12-31-752`): news is told personally only by an app notification, to everyone who has joined. Found: the app has no page for news, so members read only the message; news for all members leaves out everyone still in the waiting period; a migration is needed.
+> **2027-01-01: validated** (v1.2). The staff page no longer offers the audiences "role" and "cohort" for news, which reach nobody (`2026-12-31-752`, dated line). Story 5.15 has landed: nothing holds the build.
 > Read in the code, not reproduced: the job is queued before the post is saved, so a fast worker can find it "not published" and tell nobody; a scheduled post whose job was never queued is never published; a job that dies part-way does not reach the rest.
 
 As a Pariwar Admin,

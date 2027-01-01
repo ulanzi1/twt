@@ -18547,3 +18547,9 @@ All low. Found by reading; ⛔ run. Owner of each: BigDev. Trigger of each: befo
 ## Deferred from: CI of PR #467, story 14-10-each-visitor-counts-as-one-visitor.md (2027-01-01)
 
 - **A test fails by chance when a random id holds `98765`** [`apps/jobs/tests/claim-peer-mesh.test.ts`, the leg "M3 — a colleague signing in with the number the deceased typed for a nominee", `expect(row.rows[0].j).not.toContain('98765')`]. The row it searches holds UUIDs; run `53101890035` attempt 1 drew `…-9598765389a9`. The same file already notes this at a later leg. Older than this story, which does not touch the file. Owner: NONE YET. Trigger: the next change to that file, or a second such failure.
+
+## Deferred from: code review of 2-9-the-privacy-policy-has-a-page (2027-01-01)
+
+- **2.9-D1 — with large text on a small phone the keyboard covers "Send code" on the sign-in page** (`apps/mobile/app/(auth)/login.tsx`; seen at 360×640, Hindi, font 2.0, also with Story 2.9's link taken out). The window does not shrink for the keyboard. Closing the keyboard shows the button. ⭐ Trigger: the next story that touches sign-in, or a report. Owner: BigDev.
+- **2.9-D2 — at font 2.0 the top of the digits in the sign-in number box is cut off** (the same screen and walk; the box does not grow with the text). ⭐ Trigger: as 2.9-D1. Owner: BigDev.
+- **2.9-D3 — `pnpm --filter @twt/public verify:matrix-inline` fails** (`apps/public/scripts/verify-matrix-inline.mjs`: *"the member-directory surface header is not present verbatim in dist/server"*). Older than this story: it fails the same way on `main` at `8011fe805`, on the story's branch and with the review's changes (tried on `twt-test`). Cause ⛔ looked into. No CI job runs it. ⭐ Trigger: the next story that touches the matrix's members surface or the build of the public site. Owner: BigDev.

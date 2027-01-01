@@ -5,7 +5,7 @@ baseline_commit: 4087f6d9c
 
 Status: review
 
-<!-- v1.9 - 2027-01-01: checked against `main` `4087f6d9c` and rebased onto it; the helpline's line for a closed collection added (`2027-01-01-785`, Task 9). v1.8: built.
+<!-- v1.10 - 2027-01-01: code review, its fixes built (`2027-01-01-786`). v1.9: checked against `main` `4087f6d9c` and rebased onto it; the helpline's line for a closed collection added (`2027-01-01-785`, Task 9). v1.8: built.
 v1.7 - 2026-12-31, the Panel RULED, all A (`-770`); the words APPROVED (`-769`). DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
 on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run.
 
@@ -13,9 +13,9 @@ Three files belong together: this story; the words, `_bmad-output/planning-artif
 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-44-the-word-the-refusal-lines-and-the-closed-collection.md`.
 
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
-  - Decisions (read 2027-01-01): highest anywhere `-785`; this story holds `-768` to `-770` and `-785` => next free `-786`.
+  - Decisions (read 2027-01-01): highest anywhere `-786`; this story holds `-768` to `-770`, `-785` and `-786` => next free `-787`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31dr` (was `df`, which 6.46 landed with), the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`, the build `2027-01-01c`, the rebase `2027-01-01aw`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31dr` (was `df`, which 6.46 landed with), the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`, the build `2027-01-01c`, the rebase `2027-01-01aw`, the code review `2027-01-01ax`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -174,7 +174,7 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
   - [x] 3.1 `apps/mobile/lib/request-status.ts`, pure: from the answer, whether its last read succeeded, and the certificate hook's state ⇒ `{ kind: 'none' } | { kind: 'document_needed' } | { kind: 'step', step, … } | { kind: 'closed' }`. "The certificate was read" is `freshRead != null` (`undefined` counts as unread), ⛔ `phase === 'ready'`: the phase goes back to `loading` on every focus and the line would blink.
   - [x] 3.2 `components/claim/RequestStatusLine.tsx`: `useMemberClaimStatusQuery` (the same key, so one request), the step as a heading, the sentence under it. The keys come from a `Record<RequestStep, …>`.
   - [x] 3.3 `shepherd.tsx`, from top to bottom: title, the line, the certificate notice, the contact card, the appeal card. The notice moves up so that it follows the headline; for a refused claim it renders nothing, so AC5 holds.
-  - [x] 3.4 `closed`: the line and `<CallHelplineCTA label={t('closed.call')}>`; ⛔ the certificate notice while the line shows (if the step could not be read, the notice stays as today); ⛔ the button when the appeal card is there, which has its own. ⭐ `ShepherdContactCard` gets `hideWhenUnassigned`, set when the line shows `closed` or `completed`: with `not_assigned` it then renders nothing. Every other state of the card stays.
+  - [x] 3.4 `closed`: the line and `<CallHelplineCTA label={t('closed.call')}>`; ⛔ the certificate notice while the line shows (if the step could not be read, the notice stays as today); ⛔ the button when the appeal card is there, which has its own. ⭐ `ShepherdContactCard` gets `hideWhenUnassigned`, set when the line shows `closed` or `completed`: with `not_assigned` it then renders nothing. *(Dated 2027-01-01, code review: now `unassigned` and `helplineButton`, decided by `requestPageView`.)* Every other state of the card stays.
   - [x] 3.5 `deriveAppealView`: `showReversed` only when `request_step === 'being_checked'`. The write after an ask (`setQueryData`) spreads the old answer: `null` stays `null`, which is right.
   - [x] 3.6 Tests with the real `t()` in both languages, in the pattern of `appeal-status-section-render.test.ts`: every step; step 2 and a closed request with nobody named, and with somebody; document needed before and after the upload marker; a failed re-read takes the line off and ⛔ the appeal card; each closure; a won review at step 2 and at step 3; a refused family's page compared with today's order. ⚠ Two files mock `use-death-certificate-status` with `{ notice: null, refetch }` and ⛔ `freshRead` (`appeal-status-section-render`, `appeal-family-section-render`): in the new tests the mock must carry `freshRead` as `null` and as a read, or DL7's rule is never tried.
   - [x] 3.7 The new files into `scope.code_globs` of `microcopy.yaml`.
@@ -205,6 +205,43 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
   - [x] 9.2 One rule for which pool speaks for a claim: `poolStateOfClaim` in `request-step.ts`, used by both. ⛔ A second copy (Task 0.1).
   - [x] 9.3 Tests: the table row by row; the phone and the app name the same step until the pool is `settled`; a real `closed` pool, alone and beside a settled and a spawned one; over HTTP ⛔ before the code and after it; the card's line in both languages.
 - [x] **Task 10 — The rebase onto `main` `4087f6d9c`** (2027-01-01): in the Dev Agent Record.
+
+### Review Findings
+
+Code review 2027-01-01 (`bmad-code-review 6.44`; `origin/main` `4087f6d9c` to `94935d076`): six read-only reviewers in two parts (the line; the words); ⛔ test was run. Nothing of high severity. The built words equal the words file in both languages, compared by script.
+
+**Decisions needed**
+- [x] [Review][Decision] **CR-D1 — the two letters staff post to a family still say "claim"** — `certificate-reminders/i18n-en.ts` (`letter.mustSay`) and `correction-closure/i18n-en.ts` (`letters.mustSay`) dictate what a letter must say. The SMS for the same event says "request for support". Neither the words file, DL11 nor the deferred list names them. New words need BigDev's approval. ⇒ **A** (`2027-01-01-786` item 1): built.
+- [x] [Review][Decision] **CR-D2 — may the certificate hook change?** — the story says ⛔ (Dev Notes, "What the changed files do today"). But steps 1 and 2 now wait for its read, which has ⛔ timeout: a hanging call means ⛔ line. And after an upload the headline "We need a document" stays until the next read lands; AC3 says "at once". [`apps/mobile/lib/use-death-certificate-status.ts`] ⇒ **A** (`-786` item 2): built; an answer that comes after the 15 seconds still lands.
+- [x] [Review][Decision] **CR-D3 — the emulator pass (Task 8.2, AC9) is ticked but ⛔ complete** — by its own log, at font 2.0 Hindi lacks steps 1, 2, 4 and 5, English lacks steps 1, 3, 4 (open), 5, closed and refused; the page's short buttons (back to home, Call, WhatsApp) keep the fixed height that was changed elsewhere. ⇒ **A** (`-786` item 3): the missing steps were looked at, see *The fixes of the code review*. Nothing was cut; the short buttons stay as they are.
+
+**Patches**
+- [x] [Review][Patch] CR-P1 (medium) A closed request can show two helpline buttons: the contact card brings its own when it could not load, or when the named person has no phone or WhatsApp (AC6, DL9) [`apps/mobile/app/(claim)/shepherd.tsx`, `apps/mobile/components/claim/ShepherdContactCard.tsx`]
+- [x] [Review][Patch] CR-P2 (medium) On a closed or completed request "Their name will appear here" flashes on opening and returns while the status re-read fails, because `isOver` is read from the line and ⛔ from the last good answer (AC6, DL9) [`apps/mobile/app/(claim)/shepherd.tsx`]
+- [x] [Review][Patch] CR-P3 (medium) "You do not need to do anything" can stand over "This request has been closed" for up to about 31 seconds, when the certificate read lands before a slow status re-read [`apps/mobile/lib/request-status.ts`]
+- [x] [Review][Patch] CR-P4 (medium) A line that changes while the page is open is ⛔ announced to a screen reader (checklist family 13 (d)) [`apps/mobile/components/claim/RequestStatusLine.tsx`]
+- [x] [Review][Patch] CR-P5 (low) A version 3 agreement with ⛔ recorded language, or an unknown one, now counts as a basis for WhatsApp; the comment and the file header say it fails closed. Today's only writer always records the language [`packages/domain/src/claim/claim-contact-whatsapp-basis.ts`]
+- [x] [Review][Patch] CR-P6 (low) The word check tests each language only for its own script: "claim" in a Hindi text and "क्लेम" pass. Its message and the tone guide also say more than it checks: it reads the locale files only [`packages/i18n/scripts/lib.ts`, `packages/i18n/scripts/check-parity.ts`]
+- [x] [Review][Patch] CR-P7 (low) The new tone-guide bullet splits the "Short notices" list: two of its rules now hang under the word rule [`docs/tone-guide.md` §1]
+- [x] [Review][Patch] CR-P8 (medium) The English WhatsApp certificate template now ends in its variable; the file's header says ⛔ body does, and Meta may refuse it. Correct the comment and put the question into roster Row 36 (the words stay) [`apps/jobs/src/scheduler/claim-contact-wa-templates.ts`]
+- [x] [Review][Patch] CR-P9 (low) The DLT sheet still says the Hindi of templates 1 to 6 is not reviewed [`docs/launch-gate-inventory/dlt-template-requests-6-19.md`]
+- [x] [Review][Patch] CR-P10 (low) The Hindi half of the "F6" test can hardly fail: its pattern is tied to the end of the page's text, where the home button stands [`apps/mobile/tests/unit/request-status-render.test.ts`]
+- [x] [Review][Patch] CR-P11 (low) The leg named "over a v2 agreement" seeds version 3, so an ignored tick over a real version 2 is ⛔ tested [`packages/domain/tests/integration/claim/claim-contact.spec.ts`]
+- [x] [Review][Patch] CR-P12 (low) The leg named "rejected only" never writes a rejected payment (Task 1.3) [`packages/domain/tests/integration/claim/request-step.spec.ts`]
+- [x] [Review][Patch] CR-P13 (low) AC7 names five reasons for waiting, the test compares three: a review by nine trustees and a check of the death are missing [`apps/api/tests/integration/claims/request-step.spec.ts`]
+- [x] [Review][Patch] CR-P14 (low) Helpline tests: one title says a closed collection is ⛔ on the list (since Task 9 it is; the leg forces `settled`), and "found alive" is ⛔ tried with a `closed` pool [`apps/api/tests/integration/claims/helpline-answer.spec.ts`, `packages/domain/tests/integration/claim/helpline-answer.spec.ts`]
+- [x] [Review][Patch] CR-P15 (low) The five changed certificate lines of the helpline page are pinned by ⛔ test [`apps/admin/src/modules/helpline-claims/i18n-en.ts`]
+- [x] [Review][Patch] CR-P16 (low) Two comments made untrue: the agreement's Hindi "is ⛔ yet reviewed" and the family's line quoted with "claim" [`apps/jobs/src/boot.ts`, `apps/api/src/modules/claims/claims.nominee-bank.handlers.ts`]
+- [x] [Review][Patch] CR-P17 (low) Records: Row 20 and `$comment.correction_chase` say both SMS texts got shorter (the reminder got longer: 181 to 184, Hindi 171 to 177); Row 60 (b) has ⛔ line for the changed Hindi sentence; the File List lacks five files; the i18n README does ⛔ name the word check; the tone review row counts 15 new lines, 13 since the rebase
+
+**Deferred** (`deferred-work.md`, `6.44-D9` to `D15`)
+- [x] [Review][Defer] `6.44-D9` The consent about hiding an illness still says "claim" / "दावा"; so does an unused alert text [`packages/domain/seed/niyamavali-v1-clauses.sql`, `packages/channels/src/render.ts`] — deferred, pre-existing
+- [x] [Review][Defer] `6.44-D10` The contact card is read once, while the line above it is read again [`apps/mobile/components/claim/ShepherdContactCard.tsx`] — deferred, pre-existing
+- [x] [Review][Defer] `6.44-D11` A `settled` claim reads "complete" also while a second collection is open [`packages/domain/src/claim/request-step.ts`] — deferred, ⛔ reachable before row 7-15
+- [x] [Review][Defer] `6.44-D12` A request that ended with ⛔ line, nobody ever named, still promises a name [`apps/mobile/app/(claim)/shepherd.tsx`] — deferred, beside `6.44-D3`
+- [x] [Review][Defer] `6.44-D13` Three lines of the Panel read awkwardly — deferred, a change is the Panel's
+- [x] [Review][Defer] `6.44-D14` A local `turbo` test run does ⛔ notice a change of the decision log [`turbo.json`] — deferred, pre-existing; CI is ⛔ affected
+- [x] [Review][Defer] `6.44-D15` Rare moments on the page when a reading is slow or comes at a bad time (found while the fixes were read) — deferred
 
 ## Dev Notes
 
@@ -242,7 +279,7 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
 - `claims.appeal.handlers.ts` `getMemberStatus`: one scope transaction; the ownership check is FIRST (404, no oracle); who may ask is the write's own guard. Add one read, ⛔ touch the rest.
 - `shepherd.tsx`: `KeyboardAvoidingView` counts from the measured top of the screen, the scroll view keeps taps while the keyboard is up (6.43's text box), `openingRef` lets one press open one upload page. Moving the notice must leave all three alone.
 - `appeal-status.ts`: a refusal's first line, the review line of a won review still being looked at (`being_reviewed_again`), a claim refused AGAIN after a won review (⛔ "Good news"), closures without an offer to appeal. Only `showReversed` narrows.
-- `use-death-certificate-status.ts`, `death-certificate-view.ts`: the upload marker, 24 hours, the server wins when it has moved on. Read them; ⛔ change them.
+- `use-death-certificate-status.ts`, `death-certificate-view.ts`: the upload marker, 24 hours, the server wins when it has moved on. Read them; ⛔ change them. ⭐ *Dated 2027-01-01:* the first was changed after all, by `-786` item 2.
 
 **Shared files** ⭐ *Dated 2027-01-01:* 6.46, 7.25, 13.9a and 5.15 have all LANDED; this story is the later lander and is rebased over them. What follows is as written before. **(Open branches, read 2026-12-31):** ⭐ **6.46** (its note RULED, `-767`; ⛔ built) adds two of the same keys and needs the same pool and found-alive reads; it also reads `appeal.reversed` on the phone. Best order: 6.46 first; either works. If this story lands first, add a dated line to 6.46's story: its DL5 can be answered now: the Panel was told that the helpline follows this answer (`-770`, *Our readings*). **7.25** (in review) changes the home page and `top-bar-titles-render.test.ts`. **13.9a** changes `common.json` and `field_worker_app.json`; **5.15** changes `common.json`. After every rebase run the new check: a text another story added may say "claim". Every open branch changes the records.
 
@@ -356,6 +393,19 @@ Checked first, by reading, against the 206 commits `main` had gained; then rebas
 | `ed6d4aa8e` | `48f1d9bfb` | records(6.44): built |
 | `c04a43fc0` | `0fce510c5` | decision(-785): Story 6.44 also builds the helpline's line for a close |
 
+### The fixes of the code review (2027-01-01)
+
+- **Built:** CR-D1 to D3 and CR-P1 to P17. ⭐ Who stands on the page, and who brings the helpline button, is now decided in ONE pure function, `requestPageView` (`apps/mobile/lib/request-status.ts`): on a closed request exactly one button, whichever reading is in, late or failed (a test walks all 92 combinations).
+- **Who read the fixes** (family 14; all agents, ⛔ a person):
+  - Three read the first version. CR-P1, P2 and P4 were half done; one state left a finished request's page empty. The page was then reworked.
+  - A fourth, new to it, read the rework: one medium finding, built (the race of CR-P3, for a refusal), and low ones.
+  - A fifth, new to it, read the final code: six low findings. ⛔ Behaviour was changed after that reading: one comment and one test title corrected, two tests added, one deferred entry reworded, the two leftovers put into `6.44-D15`. Those last edits and these records were read by ⛔ other than their author.
+- **Found by an older test, ⛔ by a reader:** the rework first mounted the appeal card only once the answer was in, which sent a second status request on each opening. It is always mounted again, and a test counts the requests.
+- **Proven red,** each alone in its own copy: 21 broken guards, each turned its own tests red. 9 of them were of the first version, parts of which were then reworked; the rework's own were broken again.
+- **Tested on the server,** in parts side by side, each database part on its own fresh database: `apps/admin` 4,277; `apps/api` the claim routes 1,034 and unit 1,954; `packages/domain` the claim tests 3,020; `packages/contracts` 2,197; `packages/i18n` 253; `apps/jobs` 2,971; `microcopy:test` 453; `ci-wiring` 31; the wording gate; lint and typecheck. `apps/mobile` 5,011 on the final behaviour; after the two added tests only the four files of this page (118), lint and typecheck. ⛔ Run: the other live suites of `packages/domain` and `apps/api`, `apps/public`, `packages/channels`; the pull request's CI runs them.
+- **The emulator pass (CR-D3),** `Pixel_9`, the real API on the server; the states were set in the database. *Hindi, 2.0:* steps 1, 2, 4 (open), 4 (closed), 5, a won review at step 2. *English, 2.0:* steps 1, 3, 4 (open), 5, closed, refused. *English, 1.0:* collection closed, step 2 with nobody named, document needed, then a REAL upload of a PDF with the nominee's code ⇒ step 2 back, and announced once. A closed request whose named contact has ⛔ number: one button; with the API frozen, 36 seconds later the line was gone and one button was left. Nothing was cut.
+  - ⛔ Seen: that the step comes back BEFORE the server answers (the API was to be frozen right after the upload; the freeze did ⛔ happen): proven by a test only. The nominee pages in English. TalkBack was ⛔ run (`-568`); the announcement was read from the system's events.
+
 ### File List
 
 **New**
@@ -456,12 +506,15 @@ Checked first, by reading, against the 206 commits `main` had gained; then rebas
 - `turbo.json`
 - `apps/jobs/tests/claim-correction-send.test.ts`
 - `apps/mobile/components/claim/DeathCertificateNotice.tsx`
+- Records, left out of this list until the code review: `.decision-log.md` · `_bmad-output/planning-artifacts/epics.md` · and, new, the words file, the Panel note and the counsel question (`_bmad-output/planning-artifacts/`)
+- The code review, changed: `apps/admin/src/modules/certificate-reminders/i18n-en.ts` · `apps/admin/src/modules/correction-closure/i18n-en.ts` · `apps/admin/tests/certificate-reminders.test.tsx` · `apps/admin/tests/correction-closure.test.tsx` · `apps/api/src/modules/claims/claims.nominee-bank.handlers.ts` · `apps/jobs/src/boot.ts` · `apps/jobs/tests/claim-contact-wa-templates.test.ts` · `apps/mobile/lib/use-death-certificate-status.ts` · `packages/contracts/src/claims/nominee-bank.ts` · `packages/domain/src/claim/claim-contact-whatsapp-basis.ts` · `packages/i18n/README.md`; new: `apps/admin/tests/helpline-certificate-lines.test.ts` · `apps/mobile/tests/unit/use-death-certificate-status.test.ts`
 - Task 9: `packages/domain/src/claim/helpline-answer.ts` · `packages/contracts/src/claims/helpline-answer.ts` · `apps/admin/src/modules/helpline-claims/HelplineAnswer.tsx` · `packages/domain/tests/claim/helpline-answer.test.ts` · `packages/domain/tests/integration/claim/helpline-answer.spec.ts` · `apps/api/tests/integration/claims/helpline-answer.spec.ts` · `apps/admin/tests/helpline-answer.test.tsx`
 
 ## Change Log
 
 | Date | Version | What |
 |---|---|---|
+| 2027-01-01 | 1.10 | Code review (`bmad-code-review 6.44`): 3 decisions, all A (`2027-01-01-786`), and 17 fixes, built; `6.44-D9` to `D15` deferred. The page's rules stand in one function. The missing emulator looks done. Stays `review`: the pull request and its CI run are to come |
 | 2027-01-01 | 1.9 | Validated again, as built, against `main` `4087f6d9c`, and rebased onto it. The helpline's line for a closed collection, which this story and 6.46 had each left to the other, is built here (`2027-01-01-785`; AC15, Task 9). `6.44-D1`, `6.44-D8` and `6.46-D1` discharged or narrowed. Stays `review` |
 | 2027-01-01 | 1.8 | Built (`bmad-dev-story 6.44`): `in-progress` → `review`. Tasks 0 to 7, 8.1 and 8.2 done; 8.3 waits for the pull request. `6.44-D1` to `D8` in `deferred-work.md` |
 | 2026-12-31 | 1.7 | The counsel question written (Task 0.5), ⛔ sent. Of Task 0 only 0.1 is left |

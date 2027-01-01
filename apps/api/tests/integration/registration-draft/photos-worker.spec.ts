@@ -8,6 +8,7 @@ import { registrationDraft as drafts } from '@twt/domain';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { hasDatabase } from '../_setup.js';
 import { jpegWithGps } from '../memorial/_fixture.js';
 import { codeOf, draftHarness, type DraftHarness, MINE, mobileNumber, photoFile, type Res, START, type Worker } from './_harness.js';
@@ -60,6 +61,21 @@ describe.skipIf(!hasDatabase)('Story 13.9a — a field worker adds photos (live 
       const { rows } = await d.pool.query(`SELECT 1 FROM idempotency_keys WHERE result::text LIKE $1 UNION ALL SELECT 1 FROM audit_log_entries a WHERE a.pariwar_id = $2 AND a::text LIKE $1`, [`%${secret}%`, d.pariwarId]);
       expect(rows, secret).toEqual([]);
     }
+  });
+
+  it('⭐ Story 7.23 — the safety scan stands between a photo in a draft and the store', async () => {
+    const { w, draftId } = await started();
+    const key = randomUUID();
+    await expectScannedBeforeStored({
+      deps: d.h.deps,
+      auditSink: d.h.td.auditSink,
+      store: store(),
+      send: () => saidBy(d.photo(w, draftId, 'pan_card', { key })), // the SAME key each time: a refusal gives it back
+      traces: () => d.photoRows(draftId), // ⛔ not even the pending row
+      refused: { status: 400, code: 'kyc_documents.refused' },
+      at: `registration-draft:${draftId}:upload:draft_identity_photo`,
+      clean: 200,
+    });
   });
 
   it('a second photo of a kind replaces the first; the same key again answers the same and stores nothing', async () => {

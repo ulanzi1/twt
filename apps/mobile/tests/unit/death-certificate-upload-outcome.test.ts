@@ -51,6 +51,11 @@ describe('mapDeathCertificateUploadError', () => {
     expect(mapDeathCertificateUploadError(err(415, 'http.415'))).toEqual({ kind: 'unsupported_media_type' })
   })
 
+  it('⭐ Story 7.23 — refused by the safety scan, or not checked just now ⇒ generic_failure, whose line says to try again (DL7)', () => {
+    expect(mapDeathCertificateUploadError(err(400, 'claim_document.file_refused'))).toEqual({ kind: 'generic_failure' })
+    expect(mapDeathCertificateUploadError(err(503, 'upload.scanner_unavailable'))).toEqual({ kind: 'generic_failure' })
+  })
+
   it('an unrecognized ApiError code/status ⇒ generic_failure', () => {
     expect(mapDeathCertificateUploadError(err(500, 'http.500'))).toEqual({ kind: 'generic_failure' })
   })

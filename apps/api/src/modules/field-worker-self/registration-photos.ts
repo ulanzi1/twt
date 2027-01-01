@@ -3,7 +3,7 @@
 //   `POST /api/v1/field-worker/me/registrations/:draftId/photos?kind=`   multipart, ONE field `file`, `Idempotency-Key`
 //
 // ⭐ THE ORDER OF REFUSALS (AC2). (1) 404, the drafts switch; (2) 403, the guard; (3) 429; (4) 409 `photos_closed`, before the body is read; (5) the key's own
-// answers; (6) the body, by the member upload's own rules and codes; (7) the draft's rules, before anything is stored and again under lock at the end.
+// answers; (6) the body, by the member upload's own rules and codes, and then the safety scan (Story 7.23); (7) the draft's rules, before anything is stored and again under lock at the end.
 // ⭐ NO OBJECT WITHOUT A ROW (AC3, P6). The pending row is COMMITTED, then the object is put, then one transaction holds it. Nothing here deletes an object
 // after a COMMIT that may have landed: whatever is not held stays pending, and the hourly job deletes a pending row and its object after an hour. Only a
 // REFUSAL of the last transaction, which is certain, deletes the object at once.
@@ -18,8 +18,9 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
 import type { AppDeps } from '../../context.js';
 import { ApiError } from '../../http-errors.js';
+import { scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 import { createFieldWorkerWriteSupport } from '../field-worker/write-support.js';
-import { readIdentityPhoto } from '../kyc-documents/photo-upload.js';
+import { photoRefused, readIdentityPhoto } from '../kyc-documents/photo-upload.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { mapDraftError } from '../registration-draft/errors.js';
 import { askPhotoStore, deleteUnheldDraftPhotoObject, registrationDraftPhotoObjectKey } from '../registration-draft/photo-objects.js';
@@ -56,7 +57,12 @@ export function registerFieldWorkerRegistrationPhotoRoutes(app: FastifyInstance,
         request,
         (p, a) => `registration_draft.photo:${p}:${a}:${fieldWorkerId}:${draftId}:${kind}`,
         async (ctx) => {
-          const bytes = await readIdentityPhoto(request);
+          const bytes = await scanUpload(
+            deps,
+            request,
+            await readIdentityPhoto(request),
+            uploadDoor('draft_identity_photo', { actorId: ctx.actorId, pariwarId: ctx.pariwarId, record: `registration-draft:${draftId}` }, photoRefused),
+          );
           const pariwarId = ids.pariwarId(ctx.pariwarId);
           const photoId = ids.registrationDraftPhotoId(randomUUID());
           const objectKey = registrationDraftPhotoObjectKey(pariwarId, photoId);

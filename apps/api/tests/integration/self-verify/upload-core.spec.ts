@@ -1,7 +1,7 @@
 // Member self-verify screenshot-upload CORE — live-DB integration (Story 9.7, Tasks 3/4; AC3/AC4).
 //
 // Exercises the injectable TRANSPORT core (`uploadScreenshotTransport`) directly over a real scope tx + the
-// in-memory SelfVerifyScreenshotStorage / no-op StatementScanner fakes — the MIME/byte-cap/emptiness gate,
+// in-memory SelfVerifyScreenshotStorage / no-op FileScanner fakes — the MIME/byte-cap/emptiness gate,
 // the virus-scan quarantine reject, the AR-45 storage-outage → dignified 503, the happy path (blob stored +
 // `reconciliation.self-verify-screenshot-uploaded` event appended on the alert stream), and the LOAD-BEARING
 // AC4 teeth: the upload path emits ONLY the evidence event — NEVER a `contribution.confirmed`, never a remap.
@@ -10,10 +10,10 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { SelfVerifyScreenshotStorage, StatementScanner } from '@twt/contracts';
+import type { SelfVerifyScreenshotStorage, FileScanner } from '@twt/contracts';
 import { bindScopedDb, ids, member as memberDomain, pool as poolDomain, schema } from '@twt/domain';
 import { loadEvents } from '@twt/events';
-import { createRejectingStatementScanner } from '@twt/platform-adapters';
+import { createRejectingFileScanner } from '@twt/platform-adapters';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -21,6 +21,7 @@ import {
   type SelfVerifyUploadContext,
 } from '../../../src/modules/self-verify/handlers.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
+import { expectScannedBeforeStored, saidByHandler } from '../_safety-scan.js';
 import { buildTestDeps, hasDatabase, type TestDeps } from '../_setup.js';
 
 const PARIWAR = '11111111-1111-1111-1111-111111111111';
@@ -265,9 +266,32 @@ describe.skipIf(!hasDatabase)('self-verify screenshot upload core (PARIWAR scope
     }
   });
 
+  it('⭐ Story 7.23 — the safety scan stands between a payment screenshot and the store', async () => {
+    t = buildTestDeps({ env: { DATABASE_URL: process.env['DATABASE_URL'] } });
+    const [poolId, alertId, actorId] = [randomUUID(), randomUUID(), randomUUID()];
+    const h = createSelfVerifyHandlers(t.deps);
+    const scopeTx = await openScopeTx(t.deps, PARIWAR);
+    const at = `self-verify-pool:${poolId}`;
+    try {
+      await expectScannedBeforeStored({
+        deps: t.deps,
+        auditSink: t.auditSink,
+        store: t.selfVerifyScreenshotStorage,
+        send: () => saidByHandler(h.uploadScreenshotTransport(fakeRequest(PNG_BYTES, 'image/png', actorId), scopeTx, makeCtx(poolId, alertId, actorId))),
+        traces: async () => (await loadEvents(scopeTx.tx, alertId)).length,
+        refused: { status: 400, code: 'self_verify.file_quarantined' },
+        unavailable: { code: 'self_verify.storage_unavailable', message: 'We could not save your screenshot just now — please try again in a little while' },
+        at: { refused: ['member_self_verify.upload_rejected', `${at}:quarantined`], unavailable: ['member_self_verify.storage_unavailable', `${at}:scanner`] },
+        clean: 200,
+      });
+    } finally {
+      await closeScopeTx(scopeTx, false);
+    }
+  });
+
   it('a virus-flagged screenshot is QUARANTINED — rejected before store, no event, nothing stored', async () => {
-    const scanner: StatementScanner = createRejectingStatementScanner({ reason: 'eicar' });
-    t = buildTestDeps({ statementScanner: scanner, env: { DATABASE_URL: process.env['DATABASE_URL'] } });
+    const scanner: FileScanner = createRejectingFileScanner({ reason: 'harmful' });
+    t = buildTestDeps({ fileScanner: scanner, env: { DATABASE_URL: process.env['DATABASE_URL'] } });
     const poolId = randomUUID();
     const alertId = randomUUID();
     const actorId = randomUUID();

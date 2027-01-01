@@ -162,6 +162,12 @@ export const EXCEPTIONS: readonly Exception[] = [
     names: ['HELPDESK_ATTACHMENT_BUCKET', 'MEMORIAL_PHOTO_BUCKET', 'SELF_VERIFY_SCREENSHOT_BUCKET'],
   },
   {
+    servers: ['jobs'],
+    reason: 'the safety scan of uploads: the worker stores no uploaded file, and only the api asks the scanner',
+    onlyIn: ['packages/platform-adapters/src/statement-scanner'],
+    names: ['FILE_SCANNER_ADDRESS'],
+  },
+  {
     servers: ['api'],
     reason: 'a switch that stays off until its roster row closes (Row 41: family memorials; Rows 73 and 74: In Memoriam; Row 78: registrations a field worker starts)',
     names: ['IN_MEMORIAM_ENABLED', 'MEMORIAL_AUTHORSHIP_ENABLED', 'REGISTRATION_DRAFTS_ENABLED', 'REGISTRATION_DRAFT_PHOTOS_ENABLED', 'REGISTRATION_DRAFT_SMS_READY'],

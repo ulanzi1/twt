@@ -4,7 +4,7 @@
 // upload endpoints that read the uploaded file (`readStatementFile`), store the raw blob, emit
 // the reconciliation.* provenance/engagement + fallback events. Wired into server.ts next to the
 // nominee-console module. NO repo.ts — the handlers talk to @twt/domain reads + @twt/events append + the
-// injected BankStatementStorage / StatementScanner ports directly inside the scope tx.
+// injected BankStatementStorage / FileScanner ports directly inside the scope tx.
 
 import type { FastifyInstance } from 'fastify';
 

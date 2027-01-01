@@ -26,7 +26,8 @@
 // idempotency store (`@twt/domain` `idempotency.createKeyedStore`, the job-queue primitive; NOT a
 // derived id, per 10.1's own Dev Notes). A replayed call with the SAME key returns the original
 // ticket detail instead of creating a duplicate. Files are then validated (MIME allowlist / per-file
-// + aggregate size / count / filename sanitize); the storage `put` happens AFTER validation +
+// + aggregate size / count / filename sanitize) and go through the safety scan (Story 7.23: all at the same time,
+// before the scope tx is opened; one refused ⇒ no ticket); the storage `put` happens AFTER validation +
 // routing succeed and BEFORE the genesis persist; a persist failure best-effort-deletes the just-put
 // objects AND releases the idempotency claim (so a genuinely failed attempt can be retried
 // immediately, not after the TTL). The ticket row is the SOLE authority for what exists — an
@@ -54,7 +55,9 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
+import { type CheckedBytes, scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 import {
+  ApiError,
   BadRequestError,
   ConflictError,
   ForbiddenError,
@@ -67,6 +70,9 @@ import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 
 /** The dotted audit action for a member ticket create+route (mirrors the 10.1 primitive; AC1). */
 const HELPDESK_MEMBER_TICKET_CREATED_ACTION = 'helpdesk.ticket_created';
+
+/** The safety scan refused one of the files (Story 7.23). */
+const ATTACHMENT_REFUSED = 'helpdesk.attachment_refused';
 
 /** The signed attachment-URL TTL (short-lived — AC6). */
 const HELPDESK_ATTACHMENT_URL_TTL_SECONDS = 300;
@@ -300,6 +306,24 @@ export function createMemberHelpdeskHandlers(deps: AppDeps) {
 
   const idempotencyStore = idempotency.createKeyedStore(deps.pool);
 
+  /**
+   * Story 7.23 — every file at the SAME time (one after another could take almost 3 minutes), and every answer waited for, so that each file that was not
+   * taken has its audit line. One refused ⇒ the refusal; else one that could not be checked ⇒ the 503.
+   */
+  async function scanAttachments(
+    request: FastifyRequest,
+    files: readonly ParsedUpload[],
+    who: { readonly actorId: string; readonly pariwarId: string },
+  ): Promise<(Omit<ParsedUpload, 'bytes'> & { readonly bytes: CheckedBytes })[]> {
+    const door = uploadDoor('helpdesk_file', who, () => new BadRequestError('This file cannot be accepted', ATTACHMENT_REFUSED));
+    const scans = await Promise.allSettled(
+      files.map(async (file) => ({ ...file, bytes: await scanUpload(deps, request, new Uint8Array(file.bytes), door) })),
+    );
+    const errors = scans.flatMap((scan) => (scan.status === 'rejected' ? [scan.reason as unknown] : []));
+    if (errors.length > 0) throw errors.find((err) => err instanceof ApiError && err.code === ATTACHMENT_REFUSED) ?? errors[0];
+    return scans.flatMap((scan) => (scan.status === 'fulfilled' ? [scan.value] : []));
+  }
+
   return {
     /**
      * POST /api/v1/p/:pariwarId/member/helpdesk/tickets — file a ticket (201, or 200 on an
@@ -394,6 +418,8 @@ export function createMemberHelpdeskHandlers(deps: AppDeps) {
           subject_member_id: memberId,
         };
 
+        const checkedFiles = await scanAttachments(request, files, { actorId: memberIdStr, pariwarId: pariwarIdStr });
+
         const scopeTx = await openScopeTx(deps, pariwarIdStr);
         let ok = false;
         // Object keys we `put` — deleted best-effort if the persist fails (orphan hygiene).
@@ -419,9 +445,9 @@ export function createMemberHelpdeskHandlers(deps: AppDeps) {
           // (8) Store the attachment bytes (AFTER validation + routing succeed, BEFORE the persist). The
           // object key is opaque, non-PII, and scoped by pariwar/ticket (never client-supplied).
           const attachments: HelpdeskAttachmentRef[] = [];
-          for (const file of files) {
+          for (const file of checkedFiles) {
             const objectKey = `pariwar/${pariwarId}/helpdesk/${ticketId}/${randomUUID()}`;
-            await deps.helpdeskAttachmentStorage.put(objectKey, new Uint8Array(file.bytes), {
+            await deps.helpdeskAttachmentStorage.put(objectKey, file.bytes, {
               contentType: file.contentType,
             });
             putKeys.push(objectKey);

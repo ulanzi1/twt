@@ -3,7 +3,7 @@
 // One button. Its PRESS asks who may take the paper (that answer holds the dead member's name, and is recorded), ⛔ the opening of the case.
 // ⭐ The SERVER says whether this person may; the form is drawn only for `you: 'can'`, and the act is checked again.
 
-import { APPEAL_FAMILY_FULL, APPEAL_PAPER_MIME_TYPES, APPEAL_PAPER_NOT_READABLE, APPEAL_PAPER_TOO_LARGE, type AppealPaperReceiversResponse } from '@twt/contracts';
+import { APPEAL_FAMILY_FULL, APPEAL_PAPER_MIME_TYPES, APPEAL_PAPER_NOT_READABLE, APPEAL_PAPER_REFUSED, APPEAL_PAPER_TOO_LARGE, type AppealPaperReceiversResponse } from '@twt/contracts';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 
 import { useAppealPaperReceivers, useTakeInAppealPaper } from '../../api/hooks.js';
@@ -100,7 +100,8 @@ function PaperForm({ pariwarId, claimCaseId, name, onSending }: { pariwarId: str
       if (inputRef.current !== null) inputRef.current.value = '';
       setSaved((n) => n + 1);
     } catch (err) {
-      setError(familyErrorWords(err, { [APPEAL_FAMILY_FULL]: t.full, [APPEAL_PAPER_NOT_READABLE]: t.notReadable, [APPEAL_PAPER_TOO_LARGE]: t.tooLarge }, appealFamilyEn.unsure));
+      const own = { [APPEAL_FAMILY_FULL]: t.full, [APPEAL_PAPER_NOT_READABLE]: t.notReadable, [APPEAL_PAPER_REFUSED]: t.fileRefused, [APPEAL_PAPER_TOO_LARGE]: t.tooLarge };
+      setError(familyErrorWords(err, own, appealFamilyEn.unsure));
     } finally {
       running.current = false;
       setBusy(false);

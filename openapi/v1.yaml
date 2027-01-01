@@ -30877,7 +30877,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/RegistrationDraftWriteResponse"
         "400":
-          description: request.validation · field_worker.idempotency_key_required · kyc_documents.field_not_allowed · kyc_documents.empty · kyc_documents.unreadable
+          description: request.validation · field_worker.idempotency_key_required · kyc_documents.field_not_allowed · kyc_documents.empty · kyc_documents.unreadable · kyc_documents.refused — by the safety scan
           content:
             application/json:
               schema:
@@ -30920,6 +30920,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "429":
           description: rate_limit.exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: upload.scanner_unavailable — the photo could not be checked just now and was not kept; send the same one again
           content:
             application/json:
               schema:

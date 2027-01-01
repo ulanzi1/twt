@@ -50,6 +50,7 @@ import {
   UnauthorizedError,
   UnsupportedMediaTypeError,
 } from '../../http-errors.js';
+import { FILE_REFUSED_MESSAGE, scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { auditAuthorizationDenied, geoTreeResolverForRequest } from '../rbac/index.js';
@@ -918,13 +919,25 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         throw new BadRequestError('Malformed compared-certificate token', 'ground_inspection.invalid_compared_certificate');
       }
 
+      // The safety scan (Story 7.23). ⭐ The page prints this error's message, and the 503's.
+      const bytes = await scanUpload(
+        deps,
+        request,
+        new Uint8Array(buffer),
+        uploadDoor(
+          'inspection_photo',
+          { actorId: ctx.actorId, pariwarId: ctx.pariwarId, record: `claim:${assignment.claimCaseId}` },
+          () => new BadRequestError(FILE_REFUSED_MESSAGE, 'ground_inspection.file_refused'),
+        ),
+      );
+
       const captionCiphertext = await encryptOptionalGroundInspectionField(captionPlain, ctx.pariwarId, deps.encryption);
 
       // put-then-persist: store bytes first, then insert the row. Orphan-safe — a DB failure after a
       // successful put best-effort-deletes the object before rethrowing (AC3).
       const photoId = randomUUID();
       const storageObjectKey = `pariwar/${ctx.pariwarId}/claim/${assignment.claimCaseId}/inspection/${gid}/photo/${photoId}`;
-      await deps.claimDocumentStorage.put(storageObjectKey, new Uint8Array(buffer), { contentType: data.mimetype });
+      await deps.claimDocumentStorage.put(storageObjectKey, bytes, { contentType: data.mimetype });
 
       const scopeTx = await openScopeTx(deps, ctx.pariwarId);
       let ok = false;

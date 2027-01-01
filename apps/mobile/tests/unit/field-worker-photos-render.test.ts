@@ -946,7 +946,7 @@ describe('the person’s own send that is still out (second review)', () => {
   })
 
   it('a send given up on and then sent again, successfully, holds nothing', async () => {
-    mock.limits.call = SHORT
+    mock.limits.upload = SHORT // a member's own photo has the upload limit too (Story 7.23)
     const api = server({ taken: ['pan_card'], agreedWorker: true })
     api.kycDocumentUpload.mockImplementationOnce(() => new Promise(() => undefined))
     await open(api)

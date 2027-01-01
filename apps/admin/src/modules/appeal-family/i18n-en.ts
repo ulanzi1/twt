@@ -83,6 +83,8 @@ export const appealFamilyEn = {
     full: 'No more papers can be taken in for this review.',
     notReadable: 'This file could not be opened. Choose a photo or a PDF.',
     tooLarge: 'This file is too large. Choose a smaller one.',
+    // The words approved for statements (Story 7.23).
+    fileRefused: 'This file was refused by the safety scan. Get a fresh copy and try again.',
   },
   // S17, S18, S25, S26, S27
   phone: {

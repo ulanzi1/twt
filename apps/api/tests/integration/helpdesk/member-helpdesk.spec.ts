@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
+import { expectScannedBeforeStored, saidBy, withScan } from '../_safety-scan.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 
 const ACCESS_TTL_MS = 15 * 60 * 1000;
@@ -114,6 +115,67 @@ function defaultFields(overrides: Partial<Record<string, string>> = {}): Part[] 
 }
 
 describe.skipIf(!hasDatabase)('member helpdesk surface — E2E (:5433)', () => {
+  it('⭐ Story 7.23 — the safety scan stands between an attachment and the store, and no ticket is written', async () => {
+    const t = await createTestApp();
+    try {
+      const [memberId, pariwarId] = [randomUUID(), randomUUID()];
+      const tok = token(t, memberId, pariwarId);
+      const idempotencyKey = randomUUID();
+      await expectScannedBeforeStored({
+        deps: t.deps,
+        auditSink: t.auditSink,
+        store: t.helpdeskAttachmentStorage,
+        // The SAME key each time: a refusal gives it back.
+        send: () => saidBy(createTicket(t, tok, pariwarId, [...defaultFields(), file('proof.pdf', 'application/pdf', PDF)], { idempotencyKey })),
+        traces: async () => (await t.pool.query('SELECT 1 FROM helpdesk_tickets WHERE pariwar_id = $1', [pariwarId])).rowCount,
+        refused: { status: 400, code: 'helpdesk.attachment_refused' },
+        at: 'upload:helpdesk_file',
+        clean: 201,
+      });
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('⭐ Story 7.23 — several files: asked at the same time; one refused ⇒ no ticket and nothing stored; a line for each that was not taken', async () => {
+    const t = await createTestApp();
+    try {
+      const [memberId, pariwarId] = [randomUUID(), randomUUID()];
+      const tok = token(t, memberId, pariwarId);
+      const files = ['one', 'two', 'three'].map((name) => file(`${name}.pdf`, 'application/pdf', Buffer.from(`%PDF-1.4 ${name}`)));
+      const create = () => saidBy(createTicket(t, tok, pariwarId, [...defaultFields(), ...files]));
+      const says = (answers: Record<string, 'refused' | 'unfinished'>) => async (bytes: Uint8Array) => {
+        const outcome = answers[Buffer.from(bytes).toString().slice('%PDF-1.4 '.length)];
+        if (outcome === 'refused') return { outcome, reason: 'harmful', signature: 'S' } as const;
+        return outcome === 'unfinished' ? ({ outcome, detail: 'x' } as const) : ({ outcome: 'clean' } as const);
+      };
+      const locators = () => t.auditSink.events.filter((e) => e.type.startsWith('upload.')).map((e) => e.resourceLocator);
+
+      expect(await withScan(t.deps, says({ two: 'refused' }), create)).toMatchObject({ status: 400, code: 'helpdesk.attachment_refused' });
+      expect(locators()).toEqual(['upload:helpdesk_file:harmful']);
+      // The refusal wins over the 503, whichever file comes first; both have their line.
+      expect(await withScan(t.deps, says({ one: 'unfinished', three: 'refused' }), create)).toMatchObject({ status: 400, code: 'helpdesk.attachment_refused' });
+      expect(await withScan(t.deps, says({ three: 'unfinished' }), create)).toMatchObject({ status: 503, code: 'upload.scanner_unavailable' });
+      expect(locators().slice(1).sort()).toEqual(['upload:helpdesk_file:harmful', 'upload:helpdesk_file:unfinished', 'upload:helpdesk_file:unfinished']);
+      expect(t.helpdeskAttachmentStorage.store.size).toBe(0);
+      expect((await t.pool.query('SELECT 1 FROM helpdesk_tickets WHERE pariwar_id = $1', [pariwarId])).rowCount).toBe(0);
+
+      // At the same time: no file is answered before all three are asked.
+      let asked = 0;
+      let allAsked!: () => void;
+      const all = new Promise<void>((done) => (allAsked = done));
+      const together = async () => {
+        if ((asked += 1) === 3) allAsked();
+        await all;
+        return { outcome: 'clean' } as const;
+      };
+      expect(await withScan(t.deps, together, create)).toEqual({ status: 201 });
+      expect([...t.helpdeskAttachmentStorage.store.values()].map((o) => Buffer.from(o.bytes).toString()).sort()).toEqual(['%PDF-1.4 one', '%PDF-1.4 three', '%PDF-1.4 two']);
+    } finally {
+      await teardown(t);
+    }
+  });
+
   it('AC1: files a ticket via multipart → 201, member_app-attributed, routed by default policy, audit + bytes', async () => {
     const t = await createTestApp();
     try {

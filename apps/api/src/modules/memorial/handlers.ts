@@ -74,6 +74,7 @@ import { decryptNomineeField } from '../nominee/nominee-crypto.js';
 import { decryptMemorialField, encryptMemorialField } from './memorial-crypto.js';
 import { memorialKinshipPlaintext, parseMemorialKinship } from './memorial-kinship.js';
 import { stripMemorialPhotoMetadata } from '../../lib/photo-metadata.js';
+import { scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 
 /** The write actions (the hash-chain sink, through `withCompensatingAudit` — MA11). */
 export const MEMORIAL_SUBMISSION_CREATE_ACTION = 'memorial.submission.create';
@@ -624,6 +625,17 @@ export function createMemorialHandlers(deps: AppDeps) {
         throw new ConflictError('We could not find the nominee for this account', 'memorial.nominee_unresolved');
       }
 
+      // The safety scan of the stripped photo (Story 7.23): with no transaction open, and before anything that a refusal would have to undo.
+      const photoBytes =
+        stripped === null
+          ? null
+          : await scanUpload(
+              deps,
+              request,
+              stripped.bytes,
+              uploadDoor('memorial_photo', { actorId: ctx.memberIdStr, pariwarId: ctx.pariwarIdStr }, () => new BadRequestError('This photo cannot be accepted', 'memorial.photo_refused')),
+            );
+
       // (6) Strip done above; `put` it (a fresh key per Send — never client-supplied). The `put` sits INSIDE the cleanup
       //     `try` and `putKey` is set before it is awaited, so a `put` that stored the object and then threw (a lost
       //     acknowledgement) still gets its object deleted below.
@@ -636,9 +648,9 @@ export function createMemorialHandlers(deps: AppDeps) {
       let outcomeUnknown = false;
       let putKey: string | null = null;
       try {
-        if (stripped !== null) {
+        if (stripped !== null && photoBytes !== null) {
           putKey = `pariwar/${ctx.pariwarIdStr}/memorial/${drive.poolId}/${randomUUID()}`;
-          await deps.memorialPhotoStorage.put(putKey, stripped.bytes, { contentType: stripped.mime });
+          await deps.memorialPhotoStorage.put(putKey, photoBytes, { contentType: stripped.mime });
         }
 
         // (7) Encrypt — ⛔ never inside the lock.

@@ -8,7 +8,7 @@
 // → own-live-pool resolution → pool-id match → the mismatch/fallback gate), then hands a resolved context to
 // the injectable TRANSPORT core `uploadScreenshotTransport` (the 9.3 `uploadBankStatement` split, so the
 // transport is unit-testable within a rolled-back tx): read the multipart file → MIME/byte-cap/emptiness →
-// VIRUS-SCAN (AR-45, the reused 9.3 StatementScanner) → STORE the bytes (AR-45) → APPEND
+// the SAFETY SCAN (`lib/scan-upload.ts`) → STORE the bytes (AR-45) → APPEND
 // `reconciliation.self-verify-screenshot-uploaded` on the ALERT stream (Decision D2) → audit → return the
 // advanced `status`. Best-effort blob cleanup on an append failure. Storage/scanner outage → dignified 503;
 // a rejected upload (no mismatch + no fallback, too large, empty, wrong MIME, quarantined) → dignified 4xx.
@@ -40,6 +40,7 @@ import {
   ServiceUnavailableError,
   UnauthorizedError,
 } from '../../http-errors.js';
+import { type CheckedBytes, scanUpload } from '../../lib/scan-upload.js';
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { resolveMemberLivePool } from '../member-pool/handlers.js';
@@ -70,11 +71,8 @@ export interface SelfVerifyUploadContext {
 }
 
 export function createSelfVerifyHandlers(deps: AppDeps) {
-  // ONE ResilientCall per external dependency (its own breaker state persists across requests). AR-45.
-  // Tuned like the 9.3 upload: scan + store sit in the same synchronous request, so 2 attempts × 1.5s keeps
-  // the worst case near ~6s rather than the untuned 3×5s.
+  // The store's own breaker (its state persists across requests), tuned like the 9.3 upload. AR-45. The safety scan's is `deps.fileScannerCall`.
   const storageCall = new ResilientCall('self-verify-screenshot-storage', { attempts: 2, timeoutMs: 1_500 });
-  const scannerCall = new ResilientCall('statement-scanner', { attempts: 2, timeoutMs: 1_500 });
 
   /** Read the authenticated member's (memberId, pariwarId) or fail 401. */
   function memberCtx(request: FastifyRequest): { memberIdStr: string; pariwarIdStr: string } {
@@ -141,26 +139,22 @@ export function createSelfVerifyHandlers(deps: AppDeps) {
       throw new BadRequestError('Please upload a photo or PDF of your payment', 'self_verify.unsupported_type');
     }
 
-    const bytes = new Uint8Array(buffer);
-
-    // (4) Virus-scan quarantine (AR-45-wrapped, the reused 9.3 scanner). Unclean ⇒ reject + audit.
-    let scan;
-    try {
-      scan = await scannerCall.run(() => deps.statementScanner.scan(bytes));
-    } catch (err) {
-      throw mapStorageOutage(err, request, deps, ctx);
-    }
-    if (!scan.clean) {
-      emitAuthAudit(deps, request, 'member_self_verify.upload_rejected', {
-        actorId: ctx.memberId,
-        pariwarId: ctx.pariwarId,
-        context: { pool_id: poolIdStr, reason: 'quarantined', scan_reason: scan.reason },
-      });
-      throw new BadRequestError(
-        'We could not accept this file — please upload your screenshot again',
-        'self_verify.file_quarantined',
-      );
-    }
+    // (4) The safety scan.
+    const at = `self-verify-pool:${poolIdStr}`;
+    const bytes: CheckedBytes = await scanUpload(deps, request, new Uint8Array(buffer), {
+      actorId: ctx.memberId,
+      pariwarId: ctx.pariwarId,
+      refused: {
+        event: 'member_self_verify.upload_rejected',
+        at: `${at}:quarantined`,
+        error: () => new BadRequestError('We could not accept this file — please upload your screenshot again', 'self_verify.file_quarantined'),
+      },
+      unavailable: {
+        event: 'member_self_verify.storage_unavailable',
+        at: `${at}:scanner`,
+        error: () => new ServiceUnavailableError('We could not save your screenshot just now — please try again in a little while', 'self_verify.storage_unavailable'),
+      },
+    });
 
     // (5) Store the raw bytes (AR-45-wrapped). The object key is opaque + non-PII, minted per upload.
     const objectKey = `pariwar/${ctx.pariwarId}/pool/${poolIdStr}/${randomUUID()}`;

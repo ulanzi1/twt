@@ -72,7 +72,7 @@ export interface CaptureStepProps {
   readonly leaveOn?: { readonly codes: readonly string[]; readonly leave: (code: string) => void }
   /** Story 13.9a — other words (a field worker's camera). */
   readonly words?: CaptureWords
-  /** Story 13.9a — how long the upload may take (default 15 s, as a member's own). */
+  /** Story 13.9a — how long the upload may take (default 15 s). Both real flows give `UPLOAD_TIMEOUT_MS`, a member's own since Story 7.23. */
   readonly uploadTimeoutMs?: number
   /** Story 13.9a — a way back out of this photo, on every view of the step, the refused camera's included. */
   readonly goBack?: { readonly label: string; readonly onPress: () => void }
@@ -80,13 +80,14 @@ export interface CaptureStepProps {
   readonly uploadScope?: string
 }
 
-/** Failures that retrying the SAME photo can never mend (a type, a size, an unreadable file): a retake, ⛔ "check your connection". */
+/** Failures that retrying the SAME photo can never mend (a type, a size, an unreadable file, one the safety scan refused): a retake, ⛔ "check your connection". */
 const PERMANENT_UPLOAD_CODES: ReadonlySet<string> = new Set([
   'kyc_documents.unsupported_type',
   'kyc_documents.too_large',
   'kyc_documents.empty',
   'kyc_documents.unreadable',
   'kyc_documents.field_not_allowed',
+  'kyc_documents.refused',
 ])
 
 /** The server is still working on the SAME upload (its first try, given up on here): it may yet be kept, so its outcome is not known either. */

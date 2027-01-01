@@ -17,12 +17,14 @@ import { CLAIM_DOCUMENT_MAX_BYTES } from '@twt/contracts';
 import { claim, cycleCalendar, ids } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { FILE_REFUSED_MESSAGE } from '../../../src/lib/scan-upload.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { CLAIM_STATE_TRUSTEE_DECISION_FIELD_CLASS } from '../../../src/context.js';
 import { encryptClaimContactField } from '../../../src/modules/claims/claim-contact-crypto.js';
 import { encryptTrusteeRationale } from '../../../src/modules/claims/state-trustee-decision-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { seedNomineeNameCheck } from '../_nominee-name-check-fixture.js';
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { createTestApp, hasDatabase, makeClient, teardown, type TestApp } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
@@ -558,6 +560,23 @@ describe.skipIf(!hasDatabase)('the correction chase — District Admin routes (S
     const surfaces = JSON.stringify(t.auditSink.events) + refused.body + third.body + invalid.body + forced.body + logs;
     expect(surfaces).not.toContain(SENTINEL.tracking);
     expect(surfaces).not.toContain(SENTINEL.screenshot);
+  });
+
+  it('⭐ Story 7.23 — the safety scan stands between the delivery screenshot of a letter and the store', async () => {
+    const pariwarId = randomUUID();
+    const { claimCaseId, personKey } = await returnedClaim(pariwarId);
+    const da = await staff(pariwarId);
+    const letterId = await postLetter(da, pariwarId, claimCaseId, personKey, daysFromToday(-3));
+    await expectScannedBeforeStored({
+      deps: t.deps,
+      auditSink: t.auditSink,
+      store: t.claimDocumentStorage,
+      send: () => saidBy(deliver(da, pariwarId, claimCaseId, letterId, png(), daysFromToday(-1))),
+      traces: async () => (await t.pool.query('SELECT delivered_on FROM claim_correction_letters WHERE letter_id = $1', [letterId])).rows,
+      refused: { status: 400, code: 'correction_letter.file_refused', message: FILE_REFUSED_MESSAGE },
+      at: `claim:${claimCaseId}:upload:correction_letter`,
+      clean: 201,
+    });
   });
 
   it('⛔ key (1) — `-231` D: a second letter while the first has ⛔ no recorded delivery ⇒ 409 correction_letter.first_not_delivered', async () => {

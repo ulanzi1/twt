@@ -24,7 +24,7 @@ import { Paragraph, Spinner, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
 import { memberAuth } from '../../lib/member-api'
-import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from '../../lib/with-timeout'
+import { CALL_TIMEOUT_MS, CallTimeoutError, UPLOAD_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
 import { memberPhotoScope, trackUpload } from '../../lib/unsettled-uploads'
 import { isAadhaarGateAvailable } from './aadhaar-gate-ports'
 import { BigButton } from './BigButton'
@@ -489,6 +489,8 @@ export function IdentityDocumentsFlow({
         gated={capture.gated}
         upload={(form, kind, key) => trackUpload(memberPhotoScope(kind), api.kycDocumentUpload(form, kind, key), key)}
         uploadScope={memberPhotoScope(capture.kind)}
+        // Story 7.23 (F16) — 10 MB on a slow phone and then the safety scan: given up on after 15 s, a refusal that came later was never shown.
+        uploadTimeoutMs={UPLOAD_TIMEOUT_MS}
         {...(onUseTypedRoute !== undefined && !resend ? { onUseTypedRoute } : {})}
         onConsentRequired={() => {
           if (retaking === 0) setStep('consent')

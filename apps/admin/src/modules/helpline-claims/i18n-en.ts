@@ -293,6 +293,8 @@ const EN: Record<string, string> = {
   'helpline.certificate.refusal.upload_not_allowed': "This claim can't take a new certificate in its current state.",
   // `-249` §6 records ONE line for both 413 and 415 — verbatim, ⛔ never two author-written variants.
   'helpline.certificate.refusal.fileRejected': 'That file is too large or not a supported type. Send a JPEG, PNG or PDF.',
+  // Story 7.23 — the words approved for statements.
+  'helpline.certificate.refusal.fileRefused': 'This file was refused by the safety scan. Get a fresh copy and try again.',
   'helpline.certificate.refusal.generic': "The certificate couldn't be sent. Please try again.",
   // ── Story 6.19a (AC1 / AC8a) — the claim CONTACT RECORD card. English staff chrome; the AGREEMENT itself is read
   // aloud from the shared `claim` namespace (`contact.agreement`) in the caller's language.

@@ -13,9 +13,8 @@
 //   2. The `BankStatementStorage` port (Decision D3) — a NEW port mirroring 6.5's `ClaimDocumentStorage`
 //      SHAPE, NOT a reuse of that instance (bank statements are not claim-scoped documents; own bucket +
 //      key namespace). Private bucket; read via short-lived signed URL only; Tier-1 encrypted at rest.
-//   3. The `StatementScanner` port (Task 4 / architecture §3.6 "quarantine") — the virus-scan seam,
-//      abstraction-first (a no-op/allow-all fake in v1; no real ClamAV vendor exists yet — the 6.5
-//      `OcrProvider` "no boundary gate until a real vendor" posture). The scan runs BEFORE store+parse.
+//   3. The `FileScanner` port — the safety scan of EVERY uploaded file (Story 7.23; until then `StatementScanner`, which let
+//      everything pass). It runs BEFORE the store, and before the reader opens a statement.
 //
 // ── Contracts discipline ──────────────────────────────────────────────────────────────────────────
 // MUST NOT import `@twt/domain` at source (the browser-bundle rule — [[project_contracts_domain_bundle_boundary]]).
@@ -149,20 +148,24 @@ export interface BankStatementStorage {
   delete?(key: string): Promise<void>;
 }
 
-/**
- * A virus/malware scan verdict (Task 4). `clean` gates whether the upload proceeds to store+parse; an
- * unclean verdict QUARANTINES (a dignified rejection + an audit line), never stores or parses. `reason`
- * is a NON-PII machine token for the audit trail (`eicar`, `signature:<name>`, …).
- */
-export type StatementScanVerdict = { readonly clean: true } | { readonly clean: false; readonly reason: string };
+/** Why the safety scan refused a file. ⛔ Nothing else: the three stand in an audit line's locator (Story 7.23, AC4). */
+export type FileRefusalReason = 'harmful' | 'macros' | 'not_checkable';
 
 /**
- * The injectable virus-scan port (Task 4 / architecture §3.6 "quarantine"). Abstraction-first — the v1
- * adapter is a no-op/allow-all fake (no real ClamAV/vendor exists yet; the 6.5 `OcrProvider` "no boundary
- * gate until a real vendor" posture). The scan runs BEFORE the `put`/parse in the upload core. When a real
- * vendor lands, only the adapter changes — the port + the upload core + the AR-45 wrapping are already here.
+ * What the safety scan said of one file (Story 7.23, AC1). Three answers, ⛔ a yes and a no: a file that could not be looked at is ⛔ clean and ⛔ refused.
+ *   · `refused`    — harm was found, or macros, or the file is beyond what the scanner looks into. `signature`: the scanner's own name for it, for OUR log.
+ *   · `unfinished` — the scanner is there, but did not finish THIS file. `detail`: its answer, or what went wrong, for our log.
  */
-export interface StatementScanner {
-  /** Scan `bytes` for malware. Resolves a verdict; an unclean verdict quarantines the upload. */
-  scan(bytes: Uint8Array): Promise<StatementScanVerdict>;
+export type FileScanVerdict =
+  | { readonly outcome: 'clean' }
+  | { readonly outcome: 'refused'; readonly reason: FileRefusalReason; readonly signature: string }
+  | { readonly outcome: 'unfinished'; readonly detail: string };
+
+/**
+ * The safety scan of an uploaded file. ⛔ Ask it only through apps/api `lib/scan-upload.ts`, which writes the audit line and shares one breaker.
+ * ⭐ It THROWS only when the scanner itself does not answer (an outage). Whatever happens to one file after that is `unfinished`: else a few slow files would
+ * count as an outage and stop everybody's uploads (AC6).
+ */
+export interface FileScanner {
+  scan(bytes: Uint8Array): Promise<FileScanVerdict>;
 }

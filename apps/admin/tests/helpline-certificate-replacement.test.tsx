@@ -161,6 +161,9 @@ describe('<HelplineCertificateReplacement>', () => {
     ['claim_document.unsupported_media_type', 415, /^That file is too large or not a supported type\. Send a JPEG, PNG or PDF\.$/],
     ['http.413', 413, /^That file is too large or not a supported type\. Send a JPEG, PNG or PDF\.$/],
     ['http.415', 415, /^That file is too large or not a supported type\. Send a JPEG, PNG or PDF\.$/],
+    // Story 7.23 — the safety scan: refused, and not checked just now.
+    ['claim_document.file_refused', 400, /^This file was refused by the safety scan\. Get a fresh copy and try again\.$/],
+    ['upload.scanner_unavailable', 503, /couldn't be sent\. Please try again/],
     ['something.else', 500, /couldn't be sent\. Please try again/],
   ])('refusal %s (%i) ⇒ its own line (`-249` §6 verbatim), never a raw code', async (code, status, line) => {
     const c = claim({ status: 'missing', replacement_reason: null });

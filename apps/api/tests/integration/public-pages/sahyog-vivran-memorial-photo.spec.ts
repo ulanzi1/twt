@@ -429,11 +429,11 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the memorial photo route (live D
     const refusing = await createTestApp({ logStream: logs.stream });
     try {
       // Non-vacuity: this app serves the object while it is intact…
-      await refusing.deps.memorialPhotoStorage.put(objectKey, good!, { contentType: 'image/png' });
+      await refusing.memorialPhotoStorage.put(objectKey, good!, { contentType: 'image/png' });
       expect((await refusing.app.inject({ method: 'GET', url: PHOTO(w, token) })).statusCode).toBe(200);
       logs.clear();
       // …and the only change is the bytes.
-      await refusing.deps.memorialPhotoStorage.put(objectKey, Buffer.from('this is not an image'), { contentType: 'image/png' });
+      await refusing.memorialPhotoStorage.put(objectKey, Buffer.from('this is not an image'), { contentType: 'image/png' });
       expectUnknownTokenAnswer(await refusing.app.inject({ method: 'GET', url: PHOTO(w, token) }), unknown);
       const errors = logs.errors();
       expect(errors).toHaveLength(1);

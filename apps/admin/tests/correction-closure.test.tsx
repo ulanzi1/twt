@@ -17,6 +17,9 @@ import type {
   EscalatedClosureDetailResponse,
   PariwarClosureQueueResponse,
 } from '@twt/contracts';
+import { ApiError as ScanApiError } from '../src/api/client.js';
+import { closureErrorText } from '../src/modules/correction-closure/errors.js';
+import { correctionClosureEn as scanWords } from '../src/modules/correction-closure/i18n-en.js';
 
 const { ApiError } = await import('../src/api/client.js');
 const { claimsUnderCorrectionKey } = await import('../src/api/hooks.js');
@@ -676,5 +679,14 @@ describe('the directee, the closure letter, the helpline, the highlight', () => 
     expect(screen.getByTestId('approval-name-highlight')).toHaveTextContent('Approved despite a name mismatch');
     rerender(<ApprovalNameHighlightBadge highlight={null} />);
     expect(screen.queryByTestId('approval-name-highlight')).toBeNull();
+  });
+});
+
+// Story 7.23 (AC5) — this page prints the SERVER's message, so the sentence approved for statements comes from there (apps/api `lib/scan-upload.ts`).
+describe('a delivery screenshot and the safety scan', () => {
+  it('refused: the server’s sentence; not checked just now: the page’s own "could not be saved"', () => {
+    const s1 = 'This file was refused by the safety scan. Get a fresh copy and try again.';
+    expect(closureErrorText(new ScanApiError(400, 'closure_letter.file_refused', s1))).toBe(s1);
+    expect(closureErrorText(new ScanApiError(503, 'upload.scanner_unavailable', 'x'))).toBe(scanWords.errors.saveFailed);
   });
 });

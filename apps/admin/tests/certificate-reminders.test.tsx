@@ -11,6 +11,9 @@ import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CertificateRemindersResponse } from '@twt/contracts';
+import { ApiError as ScanApiError } from '../src/api/client.js';
+import { certificateErrorText } from '../src/modules/certificate-reminders/errors.js';
+import { certificateRemindersEn as scanWords } from '../src/modules/certificate-reminders/i18n-en.js';
 
 let params: Record<string, string> = {};
 vi.mock('@tanstack/react-router', () => ({
@@ -371,5 +374,14 @@ describe('the "Certificate reminders" list (Story 6.19d)', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByTestId('nav-certificate-reminders')).toHaveAttribute('href', '/p/$pariwarId/certificate-reminders');
+  });
+});
+
+// Story 7.23 (AC5) — this page prints the SERVER's message, so the sentence approved for statements comes from there (apps/api `lib/scan-upload.ts`).
+describe('a delivery screenshot and the safety scan', () => {
+  it('refused: the server’s sentence; not checked just now: the page’s own "could not be saved"', () => {
+    const s1 = 'This file was refused by the safety scan. Get a fresh copy and try again.';
+    expect(certificateErrorText(new ScanApiError(400, 'certificate_letter.file_refused', s1))).toBe(s1);
+    expect(certificateErrorText(new ScanApiError(503, 'upload.scanner_unavailable', 'x'))).toBe(scanWords.errors.saveFailed);
   });
 });

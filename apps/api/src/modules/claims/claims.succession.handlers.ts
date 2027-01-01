@@ -26,7 +26,8 @@ import { claim, encryption, ids, rbac } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
-import { AdminDisplayNameMissingError, BadRequestError, ConflictError, ForbiddenError, NotFoundError, PayloadTooLargeError, UnsupportedMediaTypeError } from '../../http-errors.js';
+import { AdminDisplayNameMissingError, ApiError, BadRequestError, ConflictError, ForbiddenError, NotFoundError, PayloadTooLargeError, UnsupportedMediaTypeError } from '../../http-errors.js';
+import { FILE_REFUSED_MESSAGE, scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
@@ -206,6 +207,16 @@ export function createSuccessionHandlers(deps: AppDeps) {
         refused('empty');
         throw new BadRequestError('The file is empty', 'succession.empty');
       }
+      // ⛔ Inside the `try` below: its `finally` would ask the store to delete what it never had.
+      const bytes = await scanUpload(
+        deps,
+        request,
+        new Uint8Array(buffer),
+        uploadDoor('succession_paper', { actorId, pariwarId, record: `claim:${claimCaseId}` }, () => new BadRequestError(FILE_REFUSED_MESSAGE, 'succession.file_refused')),
+      ).catch((err: unknown) => {
+        refused(err instanceof ApiError ? err.code : auditReason(err));
+        throw err;
+      });
 
       // The upload's own id is part of the key, so a refused retry can ⛔ delete the object an accepted one stored.
       const objectKey = `pariwar/${pariwarId}/claim/${claimCaseId.toLowerCase()}/succession/${successionClaimId.toLowerCase()}/${proofId}/${randomUUID()}`;
@@ -213,7 +224,7 @@ export function createSuccessionHandlers(deps: AppDeps) {
       try {
         const actorDisplay = await actorDisplayOf(deps, actorId);
         const objectKeyCiphertext = await seal(objectKey, pariwarId);
-        await deps.claimDocumentStorage.put(objectKey, new Uint8Array(buffer), { contentType: data.mimetype });
+        await deps.claimDocumentStorage.put(objectKey, bytes, { contentType: data.mimetype });
         const scopeTx = await openScopeTx(deps, pariwarId);
         let ok = false;
         let result: Awaited<ReturnType<typeof claim.addSuccessionProof>>;

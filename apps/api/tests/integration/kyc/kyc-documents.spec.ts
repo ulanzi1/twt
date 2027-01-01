@@ -13,6 +13,7 @@ import { readAfterAmbiguousCommit } from '../../../src/lib/intake-readback.js';
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { failIntakeCommitOnce } from '../_commit-fault.js';
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 import { jpegWithGps, memberInject, multipart, rows, type Part } from '../memorial/_fixture.js';
 
@@ -95,6 +96,22 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
   });
   afterAll(async () => {
     await teardown(t);
+  });
+
+  it('⭐ Story 7.23 — the safety scan stands between an ID photo of the member and the store', async () => {
+    const m = await seedMember(t);
+    await consent(t, m);
+    const key = randomUUID();
+    await expectScannedBeforeStored({
+      deps: t.deps,
+      auditSink: t.auditSink,
+      store: t.identityDocumentStorage,
+      send: () => saidBy(upload(t, m, 'pan_card', undefined, { key })), // the SAME key each time: a refusal gives it back
+      traces: async () => (await docRows(t, m)).length,
+      refused: { status: 400, code: 'kyc_documents.refused' },
+      at: 'upload:identity_photo',
+      clean: 201,
+    });
   });
 
   // ── AC 2 — consent first ─────────────────────────────────────────────────────────────────────────────────────────────

@@ -22,8 +22,12 @@ export const PHOTO_UPLOAD_CODES = {
   empty: 'kyc_documents.empty',
   unreadable: 'kyc_documents.unreadable',
   fieldNotAllowed: 'kyc_documents.field_not_allowed',
+  refused: 'kyc_documents.refused',
 } as const;
 const CODES = PHOTO_UPLOAD_CODES;
+
+/** The safety scan refused the photo (Story 7.23): what the two callers answer. They scan, ⛔ this file: what they write in the audit line differs. */
+export const photoRefused = (): BadRequestError => new BadRequestError('This photo cannot be accepted. Take it again', CODES.refused);
 
 /** Read the ONE file part (`file`) — a text field, a second file or another field name is refused; the stream is drained. */
 async function readUpload(request: FastifyRequest): Promise<{ bytes: Buffer; truncated: boolean }> {

@@ -18,7 +18,7 @@ import type {
   MemorialPhotoStorage,
   IdentityDocumentStorage,
   SelfVerifyScreenshotStorage,
-  StatementScanner,
+  FileScanner,
 } from '@twt/contracts';
 import type { FetchInit } from '@twt/channels';
 import { createDb, waOptIn } from '@twt/domain';
@@ -32,7 +32,7 @@ import {
   createInMemoryMemorialPhotoStorage,
   createInMemoryIdentityDocumentStorage,
   createInMemorySelfVerifyScreenshotStorage,
-  createNoOpStatementScanner,
+  createNoOpFileScanner,
   type FakeContributionNotePdfRenderer,
   type InMemoryBankIfscLookup,
   type InMemoryBankStatementStorage,
@@ -64,6 +64,7 @@ import type {
 } from '../../src/context.js';
 import type { PoolSpawnTriggerPayload } from '@twt/contracts';
 import { buildEncryptionDeps } from '../../src/deps.js';
+import { createFileScannerCall } from '../../src/lib/scan-upload.js';
 import { generateEphemeralMemberJwtKeys } from '../../src/modules/auth/member/jwt-keys.js';
 import type {
   StepUpDeliveryResult,
@@ -301,7 +302,7 @@ export interface TestDepsOverrides {
   helpdeskAttachmentStorage?: HelpdeskAttachmentStorage;
   memorialPhotoStorage?: MemorialPhotoStorage;
   identityDocumentStorage?: IdentityDocumentStorage;
-  statementScanner?: StatementScanner;
+  fileScanner?: FileScanner;
   contributionNotePdfRenderer?: ContributionNotePdfRenderer;
   claimOcrParityQueue?: ClaimOcrParityEnqueuer;
   poolSpawnQueue?: PoolSpawnTriggerEnqueuer;
@@ -346,7 +347,7 @@ export interface TestDeps {
   helpdeskAttachmentStorage: InMemoryHelpdeskAttachmentStorage;
   memorialPhotoStorage: InMemoryMemorialPhotoStorage;
   identityDocumentStorage: InMemoryIdentityDocumentStorage;
-  statementScanner: StatementScanner;
+  fileScanner: FileScanner;
   contributionNotePdfRenderer: FakeContributionNotePdfRenderer;
   claimOcrParityQueue: CapturingClaimOcrParityQueue;
   poolSpawnQueue: CapturingPoolSpawnQueue;
@@ -460,7 +461,7 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     (overrides.memorialPhotoStorage as InMemoryMemorialPhotoStorage) ?? createInMemoryMemorialPhotoStorage();
   const identityDocumentStorage =
     (overrides.identityDocumentStorage as InMemoryIdentityDocumentStorage) ?? createInMemoryIdentityDocumentStorage();
-  const statementScanner = overrides.statementScanner ?? createNoOpStatementScanner();
+  const fileScanner = overrides.fileScanner ?? createNoOpFileScanner();
   const claimOcrParityQueue =
     (overrides.claimOcrParityQueue as CapturingClaimOcrParityQueue) ??
     new CapturingClaimOcrParityQueue();
@@ -548,7 +549,9 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     memorialPhotoStorage,
     // Story 3.16 — the identity photos: in-memory, so the specs assert the stored metadata, every link's TTL and every delete.
     identityDocumentStorage,
-    statementScanner,
+    fileScanner,
+    // Story 7.23 — a NEW breaker for each `buildTestDeps`: one test's failures must not stop the next test's uploads.
+    fileScannerCall: createFileScannerCall(),
     contributionNotePdfRenderer,
     // Claim OCR + parity queue (Story 6.5) — capturing fake so the upload spec asserts the job was
     // enqueued on a 202, and NOT enqueued on a 409 lifecycle-guard rejection.
@@ -596,7 +599,7 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     helpdeskAttachmentStorage,
     memorialPhotoStorage,
     identityDocumentStorage,
-    statementScanner,
+    fileScanner,
     contributionNotePdfRenderer,
     claimOcrParityQueue,
     poolSpawnQueue,

@@ -964,7 +964,12 @@ export type AuthAuditEventType =
   //    `reconciliation-review` audited-read shape), context COUNTS only (entries, words built / unavailable, the switch) — ⛔ a name,
   //    ⛔ a post text. Each named row's words decrypt the deceased member's name (each decrypt ALSO fires the global-lock
   //    `decryptDek` audit hook). The config WRITE goes through `withCompensatingAudit` only.
-  | 'admin_announcement_channels.posts_read';
+  | 'admin_announcement_channels.posts_read'
+  // ── Story 7.23 (AC4) — the safety scan of an uploaded file, for the eleven uploads without event types of their own. The LOCATOR names the record, the
+  //    door and the reason (`claim:<id>:upload:<door>:<reason>`; the reasons: harmful, macros, not_checkable | down, unfinished) — ⛔ the file's name, its
+  //    content, its key in the store, a mobile.
+  | 'upload.file_refused'
+  | 'upload.scanner_unavailable';
 
 export interface AuthAuditEvent {
   readonly type: AuthAuditEventType;

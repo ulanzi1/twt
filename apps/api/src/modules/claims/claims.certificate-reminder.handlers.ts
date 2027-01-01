@@ -6,7 +6,7 @@
 //                                      `rbac.hasPermission` at the deceased's posting district BEFORE the page slice.
 //   · recordCertificateLetter        — the ONE posted letter per person per claim (`-275` Q1 A) and per number (CR6).
 //   · recordCertificateLetterDelivery — its delivery date + screenshot (multipart; the storage port, its own key prefix
-//                                      `…/certificate-letter/{letterId}`; ⚠ ⛔ no virus scan — recorded, as D6).
+//                                      `…/certificate-letter/{letterId}`; the safety scan first, Story 7.23).
 //   · readCertificateLetterAddress   — THAT person's address, behind a FRESH step-up; one audit line per reveal.
 //   · readCertificateLetterScreenshot — a TTL-signed URL, behind the SAME step-up (6.19c's 2026-10-02 review patch).
 // Every refusal is a stable code `certificate_letter.<refusal>` (⭐ an exhaustive `never` switch). Every per-claim audit
@@ -252,11 +252,11 @@ export function createCertificateReminderHandlers(deps: AppDeps) {
       const existing = await claim.readCertificateLetter(request.scopeTx!.tx, ctx.pariwarId, ctx.claimCaseId, letterId);
       if (existing === null) throw certificateLetterRefusalError('not_found');
       if (existing.deliveredOn !== null) throw certificateLetterRefusalError('already_delivered');
-      const { buffer, mimetype, deliveredOn } = await readLetterScreenshotUpload(request, today(), 'certificate_letter');
+      const { bytes, mimetype, deliveredOn } = await readLetterScreenshotUpload(deps, request, ctx, today(), 'certificate_letter');
       // D6 — the port, the certificate letter's OWN key prefix; put-then-persist, the orphan deleted best-effort on a
       // failure thrown before the commit (6.19b's shape and its deferred COMMIT caveat).
       const storageKey = `pariwar/${ctx.pariwarIdStr}/claim/${ctx.claimCaseIdStr}/certificate-letter/${letterId}/${randomUUID()}`;
-      await deps.claimDocumentStorage.put(storageKey, new Uint8Array(buffer), { contentType: mimetype });
+      await deps.claimDocumentStorage.put(storageKey, bytes, { contentType: mimetype });
       let row: schema.ClaimCertificateReminderLetterRow;
       try {
         row = await inWriteTx(deps, ctx.pariwarIdStr, (client) =>
@@ -267,7 +267,7 @@ export function createCertificateReminderHandlers(deps: AppDeps) {
             deliveredOn,
             screenshotStorageKey: storageKey,
             screenshotContentType: mimetype,
-            screenshotSizeBytes: buffer.byteLength,
+            screenshotSizeBytes: bytes.byteLength,
             actorId: ctx.actorId,
             actorDisplay,
           }),
@@ -287,7 +287,7 @@ export function createCertificateReminderHandlers(deps: AppDeps) {
         letter_id: letterId,
         delivered_on: deliveredOn,
         overdue: dto.overdue,
-        byte_size: buffer.byteLength,
+        byte_size: bytes.byteLength,
         content_type: mimetype,
       });
       void reply.status(201);

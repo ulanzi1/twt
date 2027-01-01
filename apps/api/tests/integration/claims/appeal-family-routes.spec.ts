@@ -8,14 +8,16 @@ import { Writable } from 'node:stream';
 import { APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT, LAPSE_EXCEPTION_STEP_UP_CONTEXT, type AdminAppealCaseResponse, type AppealFamilyResponse, type MemberAppealStatusResponse } from '@twt/contracts';
 import { member as memberDomain, encryption } from '@twt/domain';
 import sharp from 'sharp';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { FILE_REFUSED_MESSAGE } from '../../../src/lib/scan-upload.js';
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { deleteClaimPapersAfterErasure } from '../../../src/modules/claims/claim-paper-erasure.js';
 import { decryptFindingField } from '../../../src/modules/claims/nominee-finding-crypto.js';
 import { encryptKycField } from '../../../src/modules/kyc/kyc-crypto.js';
 import { buildServer } from '../../../src/server.js';
 import { inScope } from '../_death-report-fixture.js';
+import { expectScannedBeforeStored, saidBy, withScan } from '../_safety-scan.js';
 import { hasDatabase } from '../_setup.js';
 import { lapsedFeeWorld, type LapsedFeeWorld } from './_lapsed-fee-world.js';
 import { createNomineeFindingHarness, errCode, type Harness, type Json, type Staff, type World } from './_nominee-finding-world.js';
@@ -130,6 +132,35 @@ describe.skipIf(!hasDatabase)('Story 6.43 — what a family sends with its revie
     await saved(l.appeal(op, w));
     return { w, da, da2, pa, op };
   }
+
+  it.each(['app', 'staff'] as const)('⭐ Story 7.23 — the safety scan stands between a paper for a review and the store (%s)', async (by) => {
+    const { w, da2 } = await reviewed();
+    if (by === 'app') await h.td.pool.query(`UPDATE claims SET intake_channels = '{helpline,member_app}' WHERE claim_case_id = $1`, [w.claimCaseId]);
+    const id = randomUUID();
+    await expectScannedBeforeStored({
+      deps: h.deps,
+      auditSink: h.td.auditSink,
+      store: h.td.claimDocumentStorage,
+      send: () => saidBy(by === 'app' ? memberPaper(w, jpeg, 'image/jpeg', id) : staffPaper(da2, w, jpeg, 'image/jpeg', id)),
+      traces: async () => (await h.td.pool.query('SELECT 1 FROM claim_appeal_papers WHERE claim_case_id = $1', [w.claimCaseId])).rowCount,
+      refused: { status: 415, code: 'appeal.paper_refused', message: FILE_REFUSED_MESSAGE },
+      at: `claim:${w.claimCaseId}:upload:appeal_paper`,
+      clean: 201,
+    });
+    // Its own line for a refused paper is written too.
+    const own = h.audits(by === 'app' ? 'member_claim.appeal_family_rejected' : 'admin_appeal.family_rejected', w).filter((e) => (e.context as Json).act === 'paper');
+    expect(own.map((e) => (e.context as Json).reason)).toEqual([...new Array<string>(3).fill('appeal.paper_refused'), ...new Array<string>(2).fill('upload.scanner_unavailable')]);
+  });
+
+  it('⭐ Story 7.23 — the darkened copy is the server’s own: it is not scanned, and it is stored while the scanner is down', async () => {
+    const { w, da2 } = await reviewed();
+    const id = randomUUID();
+    await saved(staffPaper(da2, w, jpeg, 'image/jpeg', id));
+    const scan = vi.fn(() => Promise.reject(new Error('down')));
+    const res = await withScan(h.deps, scan, () => h.post(da2, url(w, `/papers/${id}/darken`), { boxes: [{ page: 1, x: 0, y: 0, w: 0.5, h: 0.5 }], darkened_at: null }));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(scan).not.toHaveBeenCalled();
+  });
 
   // ── AC1, AC2, AC12 — the app ────────────────────────────────────────────────────────────────────────────────────────────────────────
   it('AC1, AC2, AC12 — the app: nothing before a review; then words and papers, each once; the date is the app’s own; ⛔ anything after the end', async () => {

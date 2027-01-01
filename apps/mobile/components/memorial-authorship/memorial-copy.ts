@@ -13,6 +13,7 @@ export function memorialSendRefusalKey(code: string): string {
     case 'memorial.alt_text_too_long':
       return 'send.alt_text_too_long'
     case 'memorial.photo_type':
+    case 'memorial.photo_refused': // Story 7.23 — the safety scan refused the photo. The nearest approved line (DL7).
       return 'send.photo_type'
     case 'memorial.photo_unreadable':
       return 'send.photo_unreadable'

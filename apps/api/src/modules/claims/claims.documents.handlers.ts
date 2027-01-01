@@ -25,6 +25,8 @@
 // `isDeathCertificateUploadAllowedInReviewWindow`, the SAME function 6.21b's `replacement_allowed`
 // calls directly. Name both; ⛔ never re-derive either inline.
 //
+// ⭐ Story 7.23 — after the size and type checks the file goes through the safety scan; a refused one reaches neither the store nor the queue.
+//
 // The document bytes are stored in object storage (Decision D1 — never Postgres) and an OCR +
 // parity job is enqueued; extraction + the verdict complete asynchronously (HTTP 202). The
 // `claim_documents` metadata row is written by the JOB (one writer), not here.
@@ -54,6 +56,7 @@ import {
   UnauthorizedError,
   UnsupportedMediaTypeError,
 } from '../../http-errors.js';
+import { FILE_REFUSED_MESSAGE, scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import type { ScopeTx } from '../../types.js';
@@ -66,7 +69,7 @@ interface UploadInput {
   claimCaseId: ids.ClaimId;
   pariwarId: ids.PariwarId;
   documentType: OcrDocumentType;
-  actorId: string | null;
+  actorId: string;
   /** Story 6.21a (D2) — which surface the upload came through (recorded on the upload row). */
   channel: 'member_app' | 'helpline';
   /** Member-app authz: the claim's deceased member must equal the acting session member. */
@@ -168,6 +171,18 @@ async function uploadClaimDocument(
     throw new BadRequestError('The uploaded document is empty', 'claim_document.empty');
   }
 
+  // The safety scan (Story 7.23). ⚠ The caller's transaction is open meanwhile (deferred-work, F14).
+  const bytes = await scanUpload(
+    deps,
+    request,
+    new Uint8Array(buffer),
+    uploadDoor(
+      'claim_paper',
+      { actorId: input.actorId, pariwarId: input.pariwarId, record: `claim:${input.claimCaseId}` },
+      () => new BadRequestError(FILE_REFUSED_MESSAGE, 'claim_document.file_refused'),
+    ),
+  );
+
   // (4) Store the bytes (Decision D1 — object storage, never Postgres) + enqueue the OCR job.
   // Reuse the existing row's id on a re-upload of the same (claim, document_type) — the job
   // upserts on that same unique index, so minting a fresh id here would return a `documentId`
@@ -188,7 +203,7 @@ async function uploadClaimDocument(
   const storageObjectKey =
     `pariwar/${input.pariwarId}/claim/${input.claimCaseId}/${input.documentType}/${claimDocumentId}` +
     (certificateUpload ? `/${certificateUpload.uploadId}` : '');
-  await deps.claimDocumentStorage.put(storageObjectKey, new Uint8Array(buffer), {
+  await deps.claimDocumentStorage.put(storageObjectKey, bytes, {
     contentType: data.mimetype,
   });
 

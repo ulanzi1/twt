@@ -1,5 +1,5 @@
 # Dokploy application stack — Story 1.15 (AC-5). The four TWT services as Dokploy
-# applications. Imported by the operator into the staging + prod Dokploy projects
+# applications, and ClamAV, which checks every uploaded file (Story 7.23). Imported by the operator into the staging + prod Dokploy projects
 # (twt-dokploy-staging / twt-dokploy-prod, distinct IAM per §5.3). Images are built
 # + pushed by .github/workflows/deploy-{staging,prod}.yml; ${IMAGE_TAG} + ${ENV} +
 # ${AR_BASE} are substituted by Dokploy from the deploy API POST payload / project env.
@@ -100,6 +100,9 @@ services:
       SELF_VERIFY_SCREENSHOT_BUCKET:
       HELPDESK_ATTACHMENT_BUCKET:
       MEMORIAL_PHOTO_BUCKET:
+      # Story 7.23 (`2027-01-01-777` DL1) — the safety scan of every uploaded file: the service `clamav` below, over the network `scanner`.
+      # ⛔ Without it every upload is refused (one error line at the start).
+      FILE_SCANNER_ADDRESS: clamav:3310
       # Sign-up in the app: the Pariwar a new member joins, and the address the Vyawastha Shulk is paid to.
       DEFAULT_SIGNUP_PARIWAR_ID:
       VYAWASTHA_SHULK_VPA:
@@ -119,7 +122,8 @@ services:
       retries: 6
       start_period: 120s
       start_interval: 2s # needs Docker 25
-    networks: [dokploy-network, default]
+    # ⛔ No `depends_on: clamav`: people must be able to sign in while the scanner is broken.
+    networks: [dokploy-network, default, scanner]
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=dokploy-network"
@@ -278,7 +282,42 @@ services:
       - "traefik.http.routers.twt-public.priority=5000"
       - "traefik.http.routers.twt-public.entrypoints=websecure"
 
+  # Story 7.23 (`2027-01-01-777`) — ClamAV: the api sends it every uploaded file before the file is stored. No file leaves this machine; only its
+  # signatures come from the internet. Found by trying it (the story's F3 to F12); docs/runbooks/file-scanner-not-answering.md says what to do when it fails.
+  # ⛔ Its port has no password: whoever reaches it can use it. So: no published port, no Traefik label, and a network with the api alone.
+  clamav:
+    # 1.5, not the long-term 1.4: only 1.5 can refuse the order to shut down. Pulled anew at each deployment, because this name gets its security fixes
+    # in place; Dokploy's own command does not do that.
+    image: clamav/clamav:1.5
+    pull_policy: always
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+    environment:
+      # ⛔ Without the first three it says "OK" to what it could not look into.
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_MaxFileSize: "400M" # as large as all it unpacks from one file together (MaxScanSize, 400M)
+      CLAMD_CONF_AlertOLE2Macros: "yes"
+      CLAMD_CONF_MaxScanTime: "30000" # milliseconds. ⚠ The api waits 35 s (packages/platform-adapters/src/statement-scanner/clamd.ts)
+      CLAMD_CONF_StreamMaxLength: "20M" # our largest upload is 10 MiB
+      CLAMD_CONF_EnableShutdownCommand: "no"
+      FRESHCLAM_CHECKS: "4" # new signatures, a day
+      # ⛔ AlertEncrypted stays off: banks send locked statements. ⛔ ConcurrentDatabaseReload stays on: without it uploads wait during each update.
+    # Its signatures outlive a deployment.
+    volumes: ["clamav-signatures:/var/lib/clamav"]
+    # It needs 1 GB, and 1.9 GB for some seconds at each update. ⛔ Never the api's.
+    mem_limit: 3g
+    networks: [scanner]
+
+volumes:
+  clamav-signatures:
+
 networks:
   # Dokploy's own network, made by its installer: Traefik reaches a container only over it.
   dokploy-network:
     external: true
+  # Story 7.23 — the api and ClamAV, nobody else. ⛔ Not `internal`: ClamAV fetches its signatures.
+  scanner: {}

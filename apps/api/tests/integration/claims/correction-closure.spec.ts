@@ -27,6 +27,7 @@ vi.mock('@twt/domain', async (importActual) => {
   return { ...actual, claim: { ...actual.claim, readOwnVisitPendingClaimIds } };
 });
 
+import { FILE_REFUSED_MESSAGE } from '../../../src/lib/scan-upload.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { MEMBER_NOMINEE_FIELD_CLASS } from '../../../src/context.js';
@@ -34,6 +35,7 @@ import { encryptClaimContactField } from '../../../src/modules/claims/claim-cont
 import { encryptCorrectionMarkNote } from '../../../src/modules/claims/correction-chase-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { seedNomineeNameCheck } from '../_nominee-name-check-fixture.js';
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { createTestApp, hasDatabase, makeClient, teardown, type TestApp } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
@@ -948,6 +950,30 @@ describe.skipIf(!hasDatabase)('the correction closure — routes (Story 6.19c)',
     expect(kept.statusCode, kept.body).toBe(201);
     expect(kept.json()).toMatchObject({ must_act: 'family', opened_run: { kind: 'family' } });
     expect(JSON.stringify(t.auditSink.events)).not.toContain('zqxw');
+  });
+
+  it('⭐ Story 7.23 — the safety scan stands between the delivery screenshot of a closure letter and the store', async () => {
+    const pariwarId = randomUUID();
+    const { claimCaseId, personKey } = await returnedClaim(pariwarId, { reach: 'letter' });
+    const [da, pa] = [await staff(pariwarId, 'district_admin'), await staff(pariwarId, 'pariwar_admin')];
+    expect((await da.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/closure/request`, payload: { note: 'silent' } })).statusCode).toBe(201);
+    expect((await pa.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/closure/decision`, payload: { decision: 'approve' } })).statusCode).toBe(201);
+    const posted = await da.client.inject({
+      method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/closure-letters`, payload: { person_key: personKey, posted_on: todayIst(), tracking_number: 'CL1' },
+    });
+    const letterId = (posted.json() as { letter_id: string }).letter_id;
+    const mp = multipart(Buffer.from([0x89, 0x50, 0x4e, 0x47]), 'image/png', todayIst());
+    await expectScannedBeforeStored({
+      deps: t.deps,
+      auditSink: t.auditSink,
+      store: t.claimDocumentStorage,
+      send: () =>
+        saidBy(da.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/closure-letters/${letterId}/delivery`, payload: mp.body, headers: { 'content-type': mp.ct } })),
+      traces: async () => (await t.pool.query('SELECT delivered_on FROM claim_closure_letters WHERE letter_id = $1', [letterId])).rows,
+      refused: { status: 400, code: 'closure_letter.file_refused', message: FILE_REFUSED_MESSAGE },
+      at: `claim:${claimCaseId}:upload:closure_letter`,
+      clean: 201,
+    });
   });
 
   it('⭐ the CLOSURE LETTER (`-274` 2, key 1) — a person reached only by a delivered letter (number dead) is OWED one: listed, recorded once, the address behind the step-up, the delivery + screenshot', async () => {

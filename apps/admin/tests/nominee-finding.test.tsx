@@ -383,6 +383,20 @@ describe('a trustee (AC5, AC11)', () => {
     expect(screen.queryByTestId(`succession-authorise-${P1}`)).toBeNull();
   });
 
+  it('⭐ Story 7.23 — a paper the safety scan refused says so, in the words approved for statements; not checked just now ⇒ the page\'s own "could not be saved"', async () => {
+    mocked.getSuccession.mockResolvedValue(succession({ can_record: true }));
+    await open('helpline', empty);
+    const input = (await screen.findByTestId(`succession-paper-file-${P1}`)) as HTMLInputElement;
+    const add = async (err: ApiError, words: string) => {
+      mocked.uploadSuccessionPaper.mockRejectedValueOnce(err);
+      fireEvent.change(input, { target: { files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] } });
+      click(`succession-paper-add-${P1}`);
+      await waitFor(() => expect(screen.getAllByText(words).length).toBeGreaterThan(0));
+    };
+    await add(new ApiError(400, 'succession.file_refused', 'x'), 'This file was refused by the safety scan. Get a fresh copy and try again.');
+    await add(new ApiError(503, 'upload.scanner_unavailable', 'x'), t.form.unknown);
+  });
+
   it('⭐ the helpline: two relatives hear H7, a declined one hears what was missing, and the trustee\'s note stays withheld', async () => {
     const declined = person({ succession_claim_id: INV, status: 'declined', decision: { by_display: 'Trustee', at: AT, note: { state: 'withheld' }, told_missing: readable('मृत्यु प्रमाण पत्र साफ़ नहीं है।') } });
     mocked.getSuccession.mockResolvedValue(succession({ can_record: true, people: [person(), person({ succession_claim_id: P2, name: readable('Usha Prasad') }), declined] }));

@@ -34,9 +34,11 @@ vi.mock('@twt/domain', async (importActual) => {
 });
 
 import type { AppDeps } from '../../../src/context.js';
+import { FILE_REFUSED_MESSAGE } from '../../../src/lib/scan-upload.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { buildServer } from '../../../src/server.js';
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 import { insertDeathCertificate } from '../_nominee-name-check-fixture.js';
@@ -1321,6 +1323,20 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
     const refused = await schedule(client, pariwarId, denied, { inspectorActorId: userId });
     expect(refused.statusCode).toBe(409);
     expect(errCode(refused)).toMatchObject({ code: 'ground_inspection.not_allowed', details: { state: 'denied' } });
+  });
+
+  it('⭐ Story 7.23 — the safety scan stands between a ground-visit photo and the store', async () => {
+    const w = await inspectorWorld({ certificate: false });
+    await expectScannedBeforeStored({
+      deps,
+      auditSink: td.auditSink,
+      store: td.claimDocumentStorage,
+      send: () => saidBy(uploadPhoto(w.client, w.pariwarId, w.claimCaseId, w.gid)),
+      traces: async () => (await td.pool.query('SELECT 1 FROM claim_ground_inspection_photos WHERE ground_inspection_id = $1', [w.gid])).rowCount,
+      refused: { status: 400, code: 'ground_inspection.file_refused', message: FILE_REFUSED_MESSAGE },
+      at: `claim:${w.claimCaseId}:upload:inspection_photo`,
+      clean: 201,
+    });
   });
 
   it('GI4 — the photo kind rides the multipart (before OR after the file part); an unknown kind → 400', async () => {

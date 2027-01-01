@@ -621,6 +621,19 @@ describe('AC8 — taking a paper in', () => {
     expect(text('take-in-paper-saved')).toBe('The paper is saved.');
   });
 
+  it('⭐ Story 7.23 — refused by the safety scan, in the words approved for statements; not checked just now ⇒ what an unsure save says', async () => {
+    await opened(receivers());
+    for (const [status, code, words] of [
+      [415, 'appeal.paper_refused', 'This file was refused by the safety scan. Get a fresh copy and try again.'],
+      [503, 'upload.scanner_unavailable', 'We could not tell whether this was saved. Press again: it is never saved twice.'],
+    ] as const) {
+      client.takeInAppealPaper.mockRejectedValueOnce(refused(status, code));
+      pick('take-in-paper-file', PAPER);
+      await click('take-in-paper-save');
+      expect(text('take-in-paper-problem')).toBe(words);
+    }
+  });
+
   it('on a trustee’s appeal too; a review that ended meanwhile, and a full one, say so', async () => {
     await opened(receivers(), { trustee_decides: true, facts: null, journey: null, next_step: null, sla: null });
     expect(screen.getByTestId('appeal-trustee-decides')).toBeInTheDocument();

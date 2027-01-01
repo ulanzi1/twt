@@ -207,6 +207,8 @@ export const APPEAL_PAPER_RECEIVER_REFUSED = 'appeal.paper_receiver_refused';
 export const APPEAL_NOT_A_PAPER_RECEIVER = 'appeal.not_a_paper_receiver';
 /** The file's bytes are not a photo or a PDF, or it is empty. */
 export const APPEAL_PAPER_NOT_READABLE = 'appeal.paper_not_readable';
+/** 415 — the safety scan refused the file (Story 7.23). The app shows `paper_not_readable`'s sentence, by the status. */
+export const APPEAL_PAPER_REFUSED = 'appeal.paper_refused';
 export const APPEAL_PAPER_TOO_LARGE = 'appeal.paper_too_large';
 export const APPEAL_PAPER_NOT_FOUND = 'appeal.paper_not_found';
 /** The stored file is gone, or its key cannot be read. */

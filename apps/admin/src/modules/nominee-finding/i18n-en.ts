@@ -315,6 +315,7 @@ export const nomineeFindingEn = {
       concurrent: 'The claim changed while you were saving. Reload the page and try again.',
       too_large: 'This file is too large.',
       unsupported_media_type: 'Add a photo (JPEG or PNG) or a PDF.',
+      file_refused: 'This file was refused by the safety scan. Get a fresh copy and try again.',
       no_file: 'Choose a file first.',
       empty: 'This file is empty.',
     } as Record<string, string>,

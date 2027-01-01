@@ -459,6 +459,24 @@ describe('<GroundInspectionPage>', () => {
       expect(vi.mocked(api.uploadGroundInspectionPhoto).mock.calls[0]![6]).toBe('tok-current');
     });
 
+    it.each([
+      [400, 'ground_inspection.file_refused', 'This file was refused by the safety scan. Get a fresh copy and try again.'],
+      [503, 'upload.scanner_unavailable', 'The file could not be stored just now. Nothing was added. Try again in a few minutes.'],
+    ])('⭐ Story 7.23 — the safety scan (%i): this page prints the server’s sentence, and the picked photo stays', async (status, code, words) => {
+      vi.mocked(api.listGroundInspection).mockResolvedValue({ assignments: [makeAssignment()] });
+      vi.mocked(api.uploadGroundInspectionPhoto).mockRejectedValue(new api.ApiError(status, code, words));
+      const user = userEvent.setup();
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      await screen.findByText('inspector-1');
+      const input = screen.getByLabelText('Upload photo') as HTMLInputElement;
+      await user.upload(input, new File([new Uint8Array([1])], 's.jpg', { type: 'image/jpeg' }));
+      await user.click(screen.getByRole('button', { name: 'Upload photo' }));
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Upload photo' })).toBeEnabled();
+      expect(input.files).toHaveLength(1);
+    });
+
     it('`-287` J1 — a SITE photo needs ⛔ no Compare and carries ⛔ no token', async () => {
       vi.mocked(api.listGroundInspection).mockResolvedValue({ assignments: [makeAssignment()] });
       vi.mocked(api.uploadGroundInspectionPhoto).mockResolvedValue({ photoId: 'p' });

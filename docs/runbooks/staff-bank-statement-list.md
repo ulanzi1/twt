@@ -14,6 +14,13 @@ the statement in. A program on an office computer makes a list of the deposits, 
 
 **Try the easier way first.** If the family can get an Excel or CSV file from the bank, add that instead (`helpline-bank-statement-files.md`). It usually needs no list.
 
+### Before you open a file
+
+Every file is checked for harmful content before it is stored. ⚠ **A locked file could not be looked into**, and no scanner finds everything. So:
+
+- The **antivirus program of the office computer is on** and up to date. If it is not, do not open the file; tell the engineering on-call.
+- If the computer warns about the file, ⛔ do not open it. Do not press *Enable content* or *Enable macros*: a bank statement never needs it. Tell the engineering on-call.
+
 ### Four rules
 
 1. ⛔ **Only on this office computer.** Never your own phone or laptop, never e-mail or WhatsApp.

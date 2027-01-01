@@ -11,10 +11,12 @@ import { randomUUID } from 'node:crypto';
 import { claim, cycleCalendar, encryption, ids, nominee, schema, bindScopedDb } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { FILE_REFUSED_MESSAGE } from '../../../src/lib/scan-upload.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { MEMBER_NOMINEE_FIELD_CLASS } from '../../../src/context.js';
 import { encryptClaimContactField } from '../../../src/modules/claims/claim-contact-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { createTestApp, hasDatabase, makeClient, teardown, type TestApp } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
@@ -347,7 +349,19 @@ describe.skipIf(!hasDatabase)('the certificate reminder — routes (Story 6.19d)
       deleteSpy.mockRestore();
     }
     const mp = multipart(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.from('proof')]), 'image/png', todayIst());
-    const delivered = await da.client.inject({ method: 'POST', url: `${base(pariwarId, claimCaseId)}/letters/${letterId}/delivery`, payload: mp.body, headers: { 'content-type': mp.ct } });
+    const deliver = () => da.client.inject({ method: 'POST', url: `${base(pariwarId, claimCaseId)}/letters/${letterId}/delivery`, payload: mp.body, headers: { 'content-type': mp.ct } });
+    // ⭐ Story 7.23 — the safety scan stands between the screenshot and the store. Its last, clean, try is the delivery this test goes on with.
+    let delivered!: Awaited<ReturnType<typeof deliver>>;
+    await expectScannedBeforeStored({
+      deps: t.deps,
+      auditSink: t.auditSink,
+      store: t.claimDocumentStorage,
+      send: async () => saidBy(Promise.resolve((delivered = await deliver()))),
+      traces: async () => (await t.pool.query('SELECT delivered_on FROM claim_certificate_reminder_letters WHERE letter_id = $1', [letterId])).rows,
+      refused: { status: 400, code: 'certificate_letter.file_refused', message: FILE_REFUSED_MESSAGE },
+      at: `claim:${claimCaseId}:upload:certificate_letter`,
+      clean: 201,
+    });
     expect(delivered.statusCode, delivered.body).toBe(201);
     expect(delivered.json()).toMatchObject({ letter_id: letterId, delivered_on: todayIst(), has_screenshot: true });
     const keys = await t.pool.query<{ screenshot_storage_key: string }>('SELECT screenshot_storage_key FROM claim_certificate_reminder_letters WHERE letter_id = $1', [letterId]);

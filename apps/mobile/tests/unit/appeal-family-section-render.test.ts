@@ -393,6 +393,9 @@ describe('AC2 — the paper', () => {
     [new ApiError(415, 'appeal.paper_not_readable', 'x'), 'appeal.paper_not_readable'],
     [new ApiError(413, 'appeal.paper_too_large', 'x'), 'appeal.paper_too_large'],
     [new ApiError(503, 'appeal.paper_storage_unavailable', 'x'), 'appeal.add_failed'],
+    // Story 7.23 — the safety scan: refused (by its status), and not checked just now.
+    [new ApiError(415, 'appeal.paper_refused', 'x'), 'appeal.paper_not_readable'],
+    [new ApiError(503, 'upload.scanner_unavailable', 'x'), 'appeal.add_failed'],
   ])('%s ⇒ %s', async (err, line) => {
     await show()
     mock.sendPaper.mockRejectedValue(err)

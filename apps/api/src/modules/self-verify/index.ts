@@ -3,7 +3,7 @@
 // Registers the FR-32 screenshot-upload transport (the ONE budgeted friction surface) + the
 // `<SelfVerifySurface>` detail read. Wired into server.ts next to the reconciliation + member-pool modules.
 // NO repo.ts — the handlers talk to @twt/domain reads + the injected SelfVerifyScreenshotStorage /
-// StatementScanner ports + the self-verify write primitive directly inside the scope tx. PURE EVIDENCE
+// FileScanner ports + the self-verify write primitive directly inside the scope tx. PURE EVIDENCE
 // INTAKE (AC4): the upload path records evidence + feeds the Story 9.8 review queue; it never adjudicates.
 
 import type { FastifyInstance } from 'fastify';

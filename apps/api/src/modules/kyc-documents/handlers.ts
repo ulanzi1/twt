@@ -45,6 +45,7 @@ import {
   UnauthorizedError,
 } from '../../http-errors.js';
 import { readAfterAmbiguousCommit } from '../../lib/intake-readback.js';
+import { scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { payloadHash } from '../field-worker/write-support.js';
@@ -55,7 +56,7 @@ import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { mapDraftError } from '../registration-draft/errors.js';
 import { askPhotoStore, doomDraftPhotosAfterIdentity } from '../registration-draft/photo-objects.js';
 import { decryptIdentityDocumentKey, encryptIdentityDocumentKey, identityDocumentObjectKey } from './crypto.js';
-import { PHOTO_UPLOAD_CODES, readIdentityPhoto } from './photo-upload.js';
+import { PHOTO_UPLOAD_CODES, photoRefused, readIdentityPhoto } from './photo-upload.js';
 
 /** How long an upload's idempotency claim is held (the personal-event precedent). */
 const UPLOAD_IDEMPOTENCY_TTL_SECONDS = 300;
@@ -329,7 +330,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       let settled = false;
       try {
         // (1) The body — one JPEG, metadata stripped, within the cap (AC 6 (a)).
-        const bytes = await readIdentityPhoto(request);
+        const photo = await readIdentityPhoto(request);
 
         // (2) The gates and the consent, BEFORE anything is stored (re-checked under the lock below).
         {
@@ -344,7 +345,10 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
           }
         }
 
-        // (3) Store the object, then ONE transaction under the intake lock.
+        // (3) The safety scan (Story 7.23), with no transaction open.
+        const bytes = await scanUpload(deps, request, photo, uploadDoor('identity_photo', { actorId: memberIdStr, pariwarId: pariwarIdStr }, photoRefused));
+
+        // (4) Store the object, then ONE transaction under the intake lock.
         const documentId = randomUUID();
         const objectKey = identityDocumentObjectKey(pariwarIdStr, memberIdStr, documentId);
         const keyCiphertext = await encryptIdentityDocumentKey(objectKey, pariwarIdStr, enc);
@@ -397,7 +401,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
           throw err;
         }
 
-        // (4) COMMITTED — the claim is no longer released; the audit line; the replaced objects; the stored result.
+        // (5) COMMITTED — the claim is no longer released; the audit line; the replaced objects; the stored result.
         settled = true;
         emitAuthAudit(deps, request, 'member_kyc.document_uploaded', {
           actorId: memberIdStr,

@@ -3,7 +3,7 @@
 export type BucketStorageEnv = Readonly<Record<string, string | undefined>>;
 
 /** The api's config lower-cases `NODE_ENV`, so `Production` is production there — and must be here (Story 3.16, patch review F4a). */
-const isProduction = (env: BucketStorageEnv): boolean => env['NODE_ENV']?.trim().toLowerCase() === 'production';
+export const isProduction = (env: BucketStorageEnv): boolean => env['NODE_ENV']?.trim().toLowerCase() === 'production';
 
 /** The bucket's name, or `undefined`. A name of blanks only is ⛔ a bucket: Google's store for `" "` would fail later, and without a word (R40). */
 const bucketOf = (env: BucketStorageEnv, setting: string): string | undefined => env[setting]?.trim() || undefined;

@@ -12,23 +12,21 @@ export { createLocalFsClaimDocumentStorage } from './claim-document-storage/loca
 export type { LocalFsClaimDocumentStorageOpts } from './claim-document-storage/local-fs.js';
 
 // Story 9.3 — the NEW `BankStatementStorage` object-store adapters (Decision D3 — the 6.5 PATTERN, a
-// separate port instance + bucket, NOT a claim-document reuse) + the abstraction-first `StatementScanner`
-// virus-scan seam (Task 4; no-op v1, the 6.5 `OcrProvider` posture). The PORTS live in `@twt/contracts`.
+// separate port instance + bucket, NOT a claim-document reuse). The PORTS live in `@twt/contracts`.
 export { createGcsBankStatementStorage } from './bank-statement-storage/gcs.js';
 export type { GcsBankStatementStorageOpts } from './bank-statement-storage/gcs.js';
 export { createInMemoryBankStatementStorage } from './bank-statement-storage/in-memory.js';
 export type { InMemoryBankStatementStorage } from './bank-statement-storage/in-memory.js';
 export { createLocalFsBankStatementStorage } from './bank-statement-storage/local-fs.js';
 export type { LocalFsBankStatementStorageOpts } from './bank-statement-storage/local-fs.js';
-export {
-  createNoOpStatementScanner,
-  createRejectingStatementScanner,
-} from './statement-scanner/no-op.js';
+// Story 7.23 — the safety scan of every uploaded file (the `FileScanner` port): ClamAV, the two stand-ins, and the ONE rule that picks.
+export { createNoOpFileScanner, createRejectingFileScanner } from './statement-scanner/no-op.js';
+export { createClamdScanner, type ClamdScannerOptions } from './statement-scanner/clamd.js';
+export { resolveFileScanner, type FileScannerEnv } from './statement-scanner/resolve.js';
 
 // Story 9.7 — the NEW `SelfVerifyScreenshotStorage` object-store adapters (Decision D1 — the 6.5/9.3
 // PATTERN, a separate port instance + bucket, NOT a reuse) for the member self-verify screenshot-upload
-// transport. Reuses the 9.3 `StatementScanner` virus-scan seam (no new scanner). The PORT lives in
-// `@twt/contracts`.
+// transport. The PORT lives in `@twt/contracts`.
 export { createGcsSelfVerifyScreenshotStorage } from './self-verify-screenshot-storage/gcs.js';
 export type { GcsSelfVerifyScreenshotStorageOpts } from './self-verify-screenshot-storage/gcs.js';
 export { createInMemorySelfVerifyScreenshotStorage } from './self-verify-screenshot-storage/in-memory.js';

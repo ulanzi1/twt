@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { decryptMemorialField } from '../../../src/modules/memorial/memorial-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 import {
   CURRENT_VERSION,
@@ -68,6 +69,23 @@ describe.skipIf(!hasDatabase)('memorial — member routes (live DB)', () => {
       expect(r.body).toEqual({ memorialEntry: expected });
       expect(t.auditSink.events.slice(before).filter((e) => e.type.startsWith('memorial.'))).toEqual([]);
     }
+  });
+
+  it('⭐ Story 7.23 — the safety scan stands between a memorial photo and the store', async () => {
+    const w = await seedMemorialWorld(t);
+    await handover(t, w);
+    const parts = [...sendFields({ altText: 'A photo' }), { kind: 'file', name: 'photo', filename: 'p.jpg', contentType: 'image/jpeg', bytes: jpegWithGps() } as const];
+    const key = randomUUID();
+    await expectScannedBeforeStored({
+      deps: t.deps,
+      auditSink: t.auditSink,
+      store: t.memorialPhotoStorage,
+      send: () => saidBy(send(t, w, parts, { key })),
+      traces: async () => (await rows(t, 'SELECT 1 FROM memorial_submissions WHERE pool_id = $1', [w.poolId])).length,
+      refused: { status: 400, code: 'memorial.photo_refused' },
+      at: 'upload:memorial_photo',
+      clean: 201,
+    });
   });
 
   it('AC1: ⛔ drive ⇒ { memorial: null }', async () => {

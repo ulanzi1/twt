@@ -18,10 +18,10 @@ Dokploy **application definitions** + the **per-Pariwar branding-swap recipe** +
 
 | File                       | Purpose                                                                 |
 | -------------------------- | ----------------------------------------------------------------------- |
-| `compose.yaml`             | The 4 Dokploy applications (`api` / `admin` / `jobs` / `public`) — image refs, env, routing labels. |
+| `compose.yaml`             | The 4 Dokploy applications (`api` / `admin` / `jobs` / `public`) and `clamav`, the file scanner — image refs, env, routing labels. |
 | `per-pariwar-profile.md`   | The per-Pariwar build profile + branding-bundle-swap recipe + the `/p/<id>/` path-scope descriptor. |
 
-## The four applications
+## The five applications
 
 | App      | Workspace      | Role                                                       | Address                          |
 | -------- | -------------- | --------------------------------------------------------- | -------------------------------- |
@@ -29,6 +29,7 @@ Dokploy **application definitions** + the **per-Pariwar branding-swap recipe** +
 | `admin`  | `@twt/admin`   | Admin SPA (all staff pages)                               | `https://<ADMIN_HOST>/**`, its own host (Story 14.8) |
 | `jobs`   | `@twt/jobs`    | pg-boss worker (audit integrity cron, mirror, idempotency)| _(no ingress — worker)_          |
 | `public` | `@twt/public`  | Public Astro site — ONE Pariwar, `PUBLIC_PARIWAR_ID`       | `https://<PUBLIC_HOST>/**` and `https://www.<PUBLIC_HOST>/**`, except `/api/v1` (Story 14.9) |
+| `clamav` | _(none: ClamAV's own image)_ | Checks every uploaded file before it is stored (Story 7.23) | ⛔ _(none: no port, no route; only `api` reaches it)_ |
 
 ## Before the first deployment (Story 14.9, `2026-12-31-753`)
 
@@ -190,6 +191,18 @@ shown once, when the account is made; a second run does not make another.
 A production run of the migrations (`pnpm db:migrate`) needs `DATABASE_URL_SECRET_NAME` too: ⛔ the development database is no longer
 the default there.
 
+### The file scanner (Story 7.23, `2027-01-01-777`)
+
+- **Memory: plan 3 GB more for the machine.** ClamAV needs about 1 GB, and 1.9 GB for some seconds at each update of its signatures. It is never given more than
+  3 GB (`mem_limit`), so it cannot take the api's.
+- **Nothing to set.** `FILE_SCANNER_ADDRESS: clamav:3310` is written out in `compose.yaml`. ⛔ While the scanner does not answer, every upload is refused with "try
+  again"; the api starts and serves everything else. What to do then: `docs/runbooks/file-scanner-not-answering.md`.
+- **Its own network, `scanner`,** with the api alone. ⛔ Its port has no password. The network must let it out to the internet: it fetches its signatures four times a
+  day. They lie in the volume `clamav-signatures` and outlive a deployment.
+- **Its image is pulled anew at each deployment** (`pull_policy: always`), because security fixes come under the same name. Dokploy's own command does not pull; its
+  switch "Pull latest images on deploy" would, for all images, and is not needed. ⚠ When Docker Hub cannot be reached the deployment stops, and what runs goes on
+  running: deploy again later.
+
 ### Starting, stopping, checking
 
 - **The api and jobs take about 10 s to start.** Their health checks (`/api/v1/_meta/health` on 3000, `/health` on 8080) tell Docker when
@@ -199,7 +212,7 @@ the default there.
 - jobs gets 40 s to finish its running work. `public` runs under Docker's own first process (`init`), because Astro's server ignores
   the stop signal.
 - `scripts/image-check/check.sh <app>` starts one built image with this file's settings and a stand-in for Google; CI does it for all
-  four on every code change (`image` in `ci.yml`).
+  four on every code change (`image` in `ci.yml`). For `api` it also starts the real file scanner and sends it files that must be refused and files that must pass.
 
 ## The admin site's address (Story 14.8, `2026-12-30-742`)
 

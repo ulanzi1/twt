@@ -33,6 +33,7 @@ import { getLogger } from '@twt/logger';
 import { createAuditLogSink, createKmsAuditHook } from './audit/audit-log-sink.js';
 import type { ApiConfig } from './config.js';
 import type { AppDeps, EncryptionDeps } from './context.js';
+import { createFileScannerCall } from './lib/scan-upload.js';
 import { resolveMemberJwtKeys } from './modules/auth/member/jwt-keys.js';
 import { createSmsDltStepUpDelivery } from './modules/auth/shared/sms-step-up-delivery.js';
 import {
@@ -67,7 +68,7 @@ import {
   resolveClaimDocumentStorage,
   createChromiumContributionNotePdfRenderer,
   resolveBankStatementStorage,
-  createNoOpStatementScanner,
+  resolveFileScanner,
   resolveSelfVerifyScreenshotStorage,
   resolveHelpdeskAttachmentStorage,
   resolveMemorialPhotoStorage,
@@ -570,11 +571,10 @@ export async function createDeps(config: ApiConfig): Promise<AppDeps> {
     // ⛔ Terraform — env-only; Row 61 (g) records its settings). Unset: a shared local-disk fake in dev / CI, and in PRODUCTION a
     // store that refuses every call (code review R7 — one rule for this process and the jobs process, `resolveIdentityDocumentStorage`).
     identityDocumentStorage: resolveIdentityDocumentStorage(process.env),
-    // Bank-statement virus-scan seam (Story 9.3, Task 4 / architecture §3.6 "quarantine") — abstraction-
-    // first: a no-op/allow-all fake in v1 (no real ClamAV vendor exists yet — the 6.5 `OcrProvider`
-    // "no boundary gate until a real vendor" posture). The scan runs BEFORE store+parse in the upload core.
-    // Story 9.7 reuses this SAME scanner for the self-verify screenshot upload (no new scanner port).
-    statementScanner: createNoOpStatementScanner(),
+    // Story 7.23 — the safety scan of every uploaded file: ClamAV at `FILE_SCANNER_ADDRESS`. Without that setting a production process refuses every
+    // upload, and local work lets every file pass. ONE breaker for all uploads.
+    fileScanner: resolveFileScanner(process.env, reportUnconfigured),
+    fileScannerCall: createFileScannerCall(),
     // Contribution-Note PDF renderer (Story 8.7, D1) — headless Chromium behind the
     // `ContributionNotePdfRenderer` port. `puppeteer-core` brings NO bundled binary: the deployable
     // image installs the distro `chromium` package, and CHROMIUM_EXECUTABLE_PATH points at it (a local

@@ -19,6 +19,8 @@ export const MEMORIAL_MEMBER_ERROR_CODES = [
   'memorial.alt_text_required',
   'memorial.alt_text_too_long',
   'memorial.photo_type',
+  // Story 7.23 — the safety scan refused the photo.
+  'memorial.photo_refused',
   'memorial.photo_unreadable',
   'memorial.photo_too_large',
   'memorial.photo_conflict',

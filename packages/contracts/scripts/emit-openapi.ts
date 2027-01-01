@@ -7348,7 +7348,7 @@ registry.registerPath({
   request: { params: draftParams, query: registrationDraftContracts.RegistrationDraftPhotoQuery },
   responses: {
     200: { description: 'Saved', content: draftWrite },
-    400: errorResponse('request.validation · field_worker.idempotency_key_required · kyc_documents.field_not_allowed · kyc_documents.empty · kyc_documents.unreadable'),
+    400: errorResponse('request.validation · field_worker.idempotency_key_required · kyc_documents.field_not_allowed · kyc_documents.empty · kyc_documents.unreadable · kyc_documents.refused — by the safety scan'),
     ...draftWorkerErrors,
     409: errorResponse(
       'registration_draft.photos_closed — switched off, or this Pariwar does not let people send photos · registration_draft.already_accepted · ' +
@@ -7356,6 +7356,7 @@ registry.registerPath({
     ),
     413: errorResponse('kyc_documents.too_large'),
     415: errorResponse('kyc_documents.unsupported_type — JPEG only'),
+    503: errorResponse('upload.scanner_unavailable — the photo could not be checked just now and was not kept; send the same one again'),
   } as RouteResponses,
 });
 registry.registerPath({

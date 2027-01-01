@@ -1,7 +1,7 @@
 // AR-45 external-call resilience — Story 9.3 (Task 4; AC4).
 //
 // The bank-statement upload pipeline makes external calls at TWO boundaries: the object-storage
-// `put`/`signedReadUrl` (GCS) and the virus-scan (`StatementScanner`). AR-45 requires each such call to be
+// `put`/`signedReadUrl` (GCS) and the safety scan (`FileScanner`). AR-45 requires each such call to be
 // wrapped with retry-with-backoff (3× exp), an enforced timeout, and a circuit-breaker; every failure is
 // audit-logged (the audit line is added by the caller, which knows the actor/pariwar context). A storage
 // or scanner outage must degrade to a dignified retry-or-defer, NEVER a 500 wall (the handler maps a
@@ -20,7 +20,7 @@
 export class StorageUnavailableError extends Error {
   public readonly name = 'StorageUnavailableError';
   public constructor(
-    /** The dependency name (`bank-statement-storage`, `statement-scanner`) — for the audit line. */
+    /** The dependency name (`bank-statement-storage`, `file-scanner`) — for the audit line. */
     public readonly dependency: string,
     /** `circuit_open` (fast-failed) or `exhausted` (retries spent). */
     public readonly kind: 'circuit_open' | 'exhausted',

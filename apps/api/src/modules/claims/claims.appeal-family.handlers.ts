@@ -22,6 +22,7 @@ import {
   APPEAL_PAPER_NOT_FOUND,
   APPEAL_PAPER_ORIGINAL_WAITING,
   APPEAL_PAPER_RECEIVER_REFUSED,
+  APPEAL_PAPER_REFUSED,
   APPEAL_PAPER_UNAVAILABLE,
   APPEAL_REVIEW_FINISHED,
   type AppealFamilyAddedResponse,
@@ -45,7 +46,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AuthAuditEventType } from '../../audit/audit-sink.js';
 import type { AppDeps } from '../../context.js';
-import { AdminDisplayNameMissingError, ApiError, ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError, UnauthorizedError } from '../../http-errors.js';
+import { AdminDisplayNameMissingError, ApiError, ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError, UnauthorizedError, UnsupportedMediaTypeError } from '../../http-errors.js';
+import { FILE_REFUSED_MESSAGE, madeByServer, scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { decryptKycField } from '../kyc/kyc-crypto.js';
@@ -190,7 +192,7 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
   }
 
   /**
-   * Store one checked file and write its row. ⭐ Each TRY has its own object key. The object goes where ⛔ row can exist: a refusal, a replay (the first file stays)
+   * Scan one read file, store it and write its row. ⭐ Each TRY has its own object key. The object goes where ⛔ row can exist: a refusal, a replay (the first file stays)
    * or a failure before the COMMIT. ⛔ On an UNKNOWN outcome: a row whose file is gone is worse than a file nothing points at.
    */
   async function storePaper(
@@ -200,11 +202,23 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
     file: ClaimPaperFile,
     input: Pick<claim.AddAppealPaperInput, 'paperId' | 'channel' | 'actorId' | 'actorDisplay'>,
   ): Promise<claim.AddedToAppeal> {
+    // The safety scan (Story 7.23). ⛔ Inside `storage()`, which turns every error into its own, ⛔ inside the `try`, whose `finally` deletes. 415: the app
+    // picks its sentence by the status.
+    const bytes = await scanUpload(
+      deps,
+      request,
+      file.bytes,
+      uploadDoor(
+        'appeal_paper',
+        { actorId: input.actorId, pariwarId, record: `claim:${claimCaseId}` },
+        () => new UnsupportedMediaTypeError(FILE_REFUSED_MESSAGE, APPEAL_PAPER_REFUSED),
+      ),
+    );
     const objectKey = `pariwar/${pariwarId}/claim/${claimCaseId}/appeal/${input.paperId}/${randomUUID()}`;
     let keep = false;
     try {
       const objectKeyCiphertext = await seal(objectKey, pariwarId);
-      await storage(request, 'put', () => deps.claimDocumentStorage.put(objectKey, file.bytes, { contentType: file.contentType }));
+      await storage(request, 'put', () => deps.claimDocumentStorage.put(objectKey, bytes, { contentType: file.contentType }));
       const result = await ownTx(
         pariwarId,
         (tx) => claim.addAppealPaper(tx.client, { ...input, pariwarId, claimCaseId, objectKeyCiphertext, contentType: file.contentType, sizeBytes: file.bytes.byteLength }),
@@ -538,7 +552,7 @@ export function createAppealFamilyHandlers(deps: AppDeps) {
         if ((paper.darkenedAt?.toISOString() ?? null) !== drawnOn) throw refuse('paper_changed', 'the boxes were drawn on another picture');
         if (paper.originalKeyCiphertext !== null) throw refuse('original_waiting', 'the last file darkened is not deleted yet');
         const actorDisplay = await actorDisplayOf(deps, actorId);
-        const dark = await darkenPaper(await bytesOf(request, pariwarId, paper.objectKeyCiphertext), paper.contentType, boxes);
+        const dark = madeByServer(await darkenPaper(await bytesOf(request, pariwarId, paper.objectKeyCiphertext), paper.contentType, boxes)); // ⛔ an upload: not scanned
         const objectKey = `pariwar/${pariwarId}/claim/${claimCaseId}/appeal/${paper.paperId}/${randomUUID()}`;
         const objectKeyCiphertext = await seal(objectKey, pariwarId);
         let keep = false;

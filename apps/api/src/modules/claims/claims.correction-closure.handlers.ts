@@ -831,11 +831,11 @@ export function createCorrectionClosureHandlers(deps: AppDeps) {
       if (existing.deliveredOn !== null) {
         throw new ConflictError("This letter's delivery is already recorded", 'closure_letter.already_delivered');
       }
-      const { buffer, mimetype, deliveredOn } = await readLetterScreenshotUpload(request, today(), 'closure_letter');
+      const { bytes, mimetype, deliveredOn } = await readLetterScreenshotUpload(deps, request, ctx, today(), 'closure_letter');
       // D6 — the port, the closure letter's OWN key prefix (`…/closure-letter/{letterId}`); put-then-persist, the orphan
       // deleted best-effort on a failure thrown before the commit (6.19b's shape and its deferred COMMIT caveat).
       const storageKey = `pariwar/${ctx.pariwarIdStr}/claim/${ctx.claimCaseIdStr}/closure-letter/${letterId}/${randomUUID()}`;
-      await deps.claimDocumentStorage.put(storageKey, new Uint8Array(buffer), { contentType: mimetype });
+      await deps.claimDocumentStorage.put(storageKey, bytes, { contentType: mimetype });
       let row: schema.ClaimClosureLetterRow;
       try {
         row = await inWriteTx(deps, ctx.pariwarIdStr, (client) =>
@@ -846,7 +846,7 @@ export function createCorrectionClosureHandlers(deps: AppDeps) {
             deliveredOn,
             screenshotStorageKey: storageKey,
             screenshotContentType: mimetype,
-            screenshotSizeBytes: buffer.byteLength,
+            screenshotSizeBytes: bytes.byteLength,
             actorId: ctx.actorId,
             actorDisplay,
           }),
@@ -866,7 +866,7 @@ export function createCorrectionClosureHandlers(deps: AppDeps) {
         letter_id: letterId,
         delivered_on: deliveredOn,
         overdue: dto.overdue,
-        byte_size: buffer.byteLength,
+        byte_size: bytes.byteLength,
         content_type: mimetype,
       });
       void reply.status(201);

@@ -158,13 +158,14 @@ describe('every address arrives (AC1, AC2, AC4)', () => {
       admin: '80',
       jobs: undefined,
       public: '4321',
+      clamav: undefined,
     });
     for (const name of ['api', 'admin', 'public']) {
       expect(services.get(name)!.enabled).toBe(true);
       expect(services.get(name)!.labels.get('traefik.docker.network')).toBe('dokploy-network');
-      expect(services.get(name)!.networks).toEqual(['dokploy-network', 'default']);
+      expect(services.get(name)!.networks).toEqual(name === 'api' ? ['dokploy-network', 'default', 'scanner'] : ['dokploy-network', 'default']);
     }
-    expect(networks).toEqual({ 'dokploy-network': { external: true } });
+    expect(networks).toEqual({ 'dokploy-network': { external: true }, scanner: {} });
   });
 
   it('⛔ while the api is down its addresses reach the admin server, which answers 503, on every host', () => {
@@ -181,6 +182,14 @@ describe('every address arrives (AC1, AC2, AC4)', () => {
     const jobs = readDeployment(compose, HOSTS).services.get('jobs')!;
     expect(jobs.labels.size).toBe(0);
     expect(jobs.networks).toEqual([]);
+  });
+
+  it('⛔ the file scanner has no password, so only the api reaches it: no address, no published port, a network of its own (Story 7.23)', () => {
+    const { services } = readDeployment(compose, HOSTS);
+    expect(services.get('clamav')!.labels.size).toBe(0);
+    expect(services.get('clamav')!.networks).toEqual(['scanner']);
+    expect([...services].filter(([, service]) => service.networks.includes('scanner')).map(([name]) => name)).toEqual(['api', 'clamav']);
+    expect(compose).not.toMatch(/^ {4}(ports|network_mode):/m);
   });
 });
 

@@ -256,6 +256,18 @@ describe('the camera (AC1)', () => {
     }
   })
 
+  it('⭐ Story 7.23 — refused by the safety scan: back to the camera with the retake line, and the next photo is a new request', async () => {
+    mock.upload.mockRejectedValueOnce(apiError(400, 'kyc_documents.refused'))
+    await preview()
+    await send()
+    expect(screen.getByRole('alert')).toHaveTextContent(common('kyc_documents.refused_check_failed'))
+    expect(screen.queryByTestId('identity-documents-use')).toBeNull()
+    press('identity-documents-take')
+    await settle()
+    await send()
+    expect(new Set(mock.upload.mock.calls.map((c) => c[3])).size).toBe(2)
+  })
+
   it('one already added says what a new one does; one that is not says nothing', async () => {
     page(line({ sections: { ...NONE, pan_card: true } }))
     show()
@@ -348,6 +360,7 @@ describe('the upload (AC2, AC4, AC12)', () => {
     [409, 'registration_draft.changed_meanwhile', 'registration.error_changed'],
     [429, 'rate_limit.exceeded', 'registration.error_busy'],
     [503, 'something.else', 'registration.error_busy'],
+    [503, 'upload.scanner_unavailable', 'registration.error_busy'], // Story 7.23 — ⛔ a retake
     [400, 'something.odd', 'error_generic'],
   ])('%s %s: its own line, ⛔ "check your connection"; Retake is open and the same photo can be sent again', async (status, code, key) => {
     mock.upload.mockRejectedValueOnce(apiError(status, code))

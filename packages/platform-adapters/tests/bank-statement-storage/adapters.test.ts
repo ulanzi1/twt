@@ -1,9 +1,8 @@
-// BankStatementStorage + StatementScanner adapters — Story 9.3 (Task 1/4, Decision D3).
+// BankStatementStorage adapters — Story 9.3 (Task 1/4, Decision D3).
 //
 // Proves the local-fs store put/getBytes/signedReadUrl/delete round-trip + cross-instance sharing (the
-// D2 property: a future apps/jobs matcher, a separate process, re-reads the blob the api wrote), the
-// in-memory fake's introspection, and the two scanner adapters' verdicts (allow-all v1 + the
-// quarantine-teeth rejecting double).
+// D2 property: a future apps/jobs matcher, a separate process, re-reads the blob the api wrote), and the
+// in-memory fake's introspection. (The scanner's tests: ../statement-scanner/.)
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -13,10 +12,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createInMemoryBankStatementStorage } from '../../src/bank-statement-storage/in-memory.js';
 import { createLocalFsBankStatementStorage } from '../../src/bank-statement-storage/local-fs.js';
-import {
-  createNoOpStatementScanner,
-  createRejectingStatementScanner,
-} from '../../src/statement-scanner/no-op.js';
 
 let rootDir: string;
 
@@ -76,23 +71,5 @@ describe('createInMemoryBankStatementStorage', () => {
   it('signedReadUrl returns a deterministic memory:// URL', async () => {
     const storage = createInMemoryBankStatementStorage();
     expect(await storage.signedReadUrl('k', 30)).toBe('memory://bank-statements/k?ttl=30');
-  });
-});
-
-describe('StatementScanner adapters', () => {
-  it('the no-op v1 scanner reports every input clean', async () => {
-    const scanner = createNoOpStatementScanner();
-    expect(await scanner.scan(new Uint8Array([1]))).toEqual({ clean: true });
-  });
-
-  it('the rejecting double quarantines everything with a reason (quarantine-path teeth)', async () => {
-    const scanner = createRejectingStatementScanner({ reason: 'eicar' });
-    expect(await scanner.scan(new Uint8Array([1]))).toEqual({ clean: false, reason: 'eicar' });
-  });
-
-  it('the rejecting double can flag only inputs matching a predicate', async () => {
-    const scanner = createRejectingStatementScanner({ flagIf: (b) => b.length > 2 });
-    expect(await scanner.scan(new Uint8Array([1, 2]))).toEqual({ clean: true });
-    expect((await scanner.scan(new Uint8Array([1, 2, 3]))).clean).toBe(false);
   });
 });

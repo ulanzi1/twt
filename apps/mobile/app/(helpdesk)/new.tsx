@@ -193,8 +193,10 @@ export default function HelpdeskNewScreen(): React.ReactElement {
       if (err instanceof ApiError) {
         if (err.code === 'helpdesk.attachment_too_large' || err.code === 'helpdesk.attachments_too_large') {
           setNotice(t('new.error_too_large', { maxMb: MAX_FILE_MB }))
-        } else if (err.code === 'helpdesk.attachment_unsupported_media_type') setNotice(t('new.error_unsupported'))
-        else if (err.code === 'helpdesk.too_many_attachments') setNotice(t('new.error_too_many', { maxFiles: MAX_FILES }))
+        } else if (err.code === 'helpdesk.attachment_unsupported_media_type' || err.code === 'helpdesk.attachment_refused') {
+          // `attachment_refused` (Story 7.23): the safety scan refused a file. The nearest approved line (DL7).
+          setNotice(t('new.error_unsupported'))
+        } else if (err.code === 'helpdesk.too_many_attachments') setNotice(t('new.error_too_many', { maxFiles: MAX_FILES }))
         else if (err.code === 'helpdesk.turnstile_failed') setNotice(t('new.verify_failed'))
         else if (err.code === 'helpdesk.idempotency_in_progress') setNotice(t('new.submitting'))
         else setNotice(t('new.error_generic'))

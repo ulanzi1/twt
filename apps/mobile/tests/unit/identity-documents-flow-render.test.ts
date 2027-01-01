@@ -36,8 +36,8 @@ const mock = vi.hoisted(() => ({
   resend: vi.fn(),
 }))
 
-// A SHORT call timeout (the real one is 15 s): the Submit's and the upload's bounds (code review R36, round 2 C4) are exercised for real — long enough (300 ms) that a slow machine cannot fire it before a leg's first assertions (round 2, C7).
-vi.mock('../../lib/with-timeout', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/with-timeout')>()), CALL_TIMEOUT_MS: 300 }))
+// A SHORT call timeout (the real one is 15 s), and a longer one for a photo (the real one 120 s; Story 7.23): the Submit's and the upload's bounds (code review R36, round 2 C4) are exercised for real — long enough (300 ms) that a slow machine cannot fire it before a leg's first assertions (round 2, C7).
+vi.mock('../../lib/with-timeout', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/with-timeout')>()), CALL_TIMEOUT_MS: 300, UPLOAD_TIMEOUT_MS: 600 }))
 vi.mock('../../lib/mmkv', () => ({ mmkvStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }))
 vi.mock('../../lib/member-api', () => ({ memberAuth: {} }))
 vi.mock('../../modules/aadhaar-gate', () => ({
@@ -539,8 +539,25 @@ describe('Story 3.16 — what the capture step does with each kind of upload fai
     await settle()
   }
 
-  it('⭐ a refusal the SAME photo can never mend (a 415, a 413 …) goes back to the camera with the retake line and a NEW key — ⛔ "check your connection" beside a retry that will fail again', async () => {
-    mock.upload.mockRejectedValueOnce(new ApiError(415, 'kyc_documents.unsupported_type', 'x'))
+  it('⭐ Story 7.23 — not checked just now (503) is ⛔ a retake: the photo stays, and "Use" sends the SAME one under the SAME key', async () => {
+    mock.upload.mockRejectedValueOnce(new ApiError(503, 'upload.scanner_unavailable', 'x'))
+    renderCapture({ gated: false, kind: 'pan_card' })
+    await takeAndUse()
+    expect(screen.getByRole('alert')).toHaveTextContent(en['kyc_documents.upload_failed']!)
+    expect(screen.getByTestId('identity-documents-retake')).not.toBeDisabled()
+    expect(mock.deleted).not.toContain('file:///cache/identity-documents/shot.jpg')
+    fireEvent.click(screen.getByTestId('identity-documents-use'))
+    await settle()
+    const keys = mock.upload.mock.calls.map((c) => c[2])
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBe(keys[1])
+  })
+
+  it.each([
+    [415, 'kyc_documents.unsupported_type'],
+    [400, 'kyc_documents.refused'], // Story 7.23 — by the safety scan
+  ])('⭐ a refusal the SAME photo can never mend (%i %s) goes back to the camera with the retake line and a NEW key — ⛔ "check your connection" beside a retry that will fail again', async (status, code) => {
+    mock.upload.mockRejectedValueOnce(new ApiError(status, code, 'x'))
     renderCapture({ gated: false, kind: 'pan_card' })
     await takeAndUse()
     expect(screen.getByRole('alert')).toHaveTextContent(en['kyc_documents.refused_check_failed']!)
@@ -951,6 +968,25 @@ describe('Story 3.16 — patch review of the client fixes', () => {
     })
     await settle()
     expect(screen.getByLabelText(en['kyc.manual_name']!)).toHaveValue('Asha Devi') // now Back goes to the details
+  })
+
+  it('⭐ Story 7.23 (F16) — the flow gives a photo the upload limit, ⛔ the 15 s of an ordinary call: a refusal of the safety scan that comes late is still shown', async () => {
+    mock.status.mockResolvedValue({ held: [], consent_current: true, from_field_worker: null })
+    mock.upload.mockImplementationOnce(() => new Promise((_resolve, reject) => setTimeout(() => reject(new ApiError(400, 'kyc_documents.refused', 'x')), 450)))
+    renderFlow()
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-take'))
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-use'))
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400)) // past an ordinary call's limit: nothing is given up
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 120))
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(en['kyc_documents.refused_check_failed']!)
+    expect(screen.getByTestId('camera')).toBeInTheDocument()
   })
 
   it('a status read answered with a 4xx the server MEANT is not retried — straight to the consent', async () => {

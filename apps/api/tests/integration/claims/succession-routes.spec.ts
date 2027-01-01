@@ -7,6 +7,8 @@ import { encryption, member as memberDomain } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteClaimPapersAfterErasure } from '../../../src/modules/claims/claim-paper-erasure.js';
+import { FILE_REFUSED_MESSAGE } from '../../../src/lib/scan-upload.js';
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { hasDatabase } from '../_setup.js';
 import { createNomineeFindingHarness, errCode, errOf, type Harness, type Json, type Staff, type World } from './_nominee-finding-world.js';
 
@@ -196,6 +198,29 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the succession routes (live DB)',
     }
     const rows = (await h.td.pool.query<{ s: string }>('SELECT status AS s FROM claim_succession_claims WHERE claim_case_id = $1', [w.claimCaseId])).rows;
     expect(rows).toEqual([{ s: 'recorded' }]);
+  });
+
+  it('⭐ Story 7.23 — the safety scan stands between a succession paper and the store', async () => {
+    const w = await h.world(1);
+    const { op, da, trustee } = await people(w);
+    await h.foundAndUpheld(w, { op, da, trustee });
+    const sid = randomUUID();
+    expect((await record(op, w, { succession_claim_id: sid })).statusCode).toBe(201);
+    const proofId = randomUUID();
+    await expectScannedBeforeStored({
+      deps: h.deps,
+      auditSink: h.td.auditSink,
+      store: h.td.claimDocumentStorage,
+      send: () => saidBy(upload(op, w, sid, '%PDF-1.4 one', 'application/pdf', proofId)),
+      traces: async () => (await h.td.pool.query('SELECT 1 FROM claim_succession_proofs WHERE proof_id = $1', [proofId])).rowCount,
+      refused: { status: 400, code: 'succession.file_refused', message: FILE_REFUSED_MESSAGE },
+      at: `claim:${w.claimCaseId}:upload:succession_paper`,
+      clean: 201,
+    });
+    // Its own line for a refused paper is written too.
+    expect(h.audits('admin_claim.succession_paper_rejected', w).map((e) => (e.context as Json).reason)).toEqual([
+      ...new Array<string>(3).fill('succession.file_refused'), ...new Array<string>(2).fill('upload.scanner_unavailable'),
+    ]);
   });
 
   it('a District Admin can neither record nor decide; a paper refused leaves ⛔ object behind', async () => {

@@ -45,6 +45,8 @@ function certificateRefusalKey(err: unknown): string {
       case 'claim_document.too_large':
       case 'claim_document.unsupported_media_type':
         return 'helpline.certificate.refusal.fileRejected';
+      case 'claim_document.file_refused':
+        return 'helpline.certificate.refusal.fileRefused';
       default:
         break;
     }

@@ -136,6 +136,7 @@ export const correctionChaseEn = {
       date_in_future: 'The date is in the future. Use today’s date or an earlier one.',
       too_large: 'The screenshot is too large. Upload an image of 10 MB or less.',
       unsupported_media_type: 'Upload the screenshot as a JPEG, PNG or WebP image.',
+      file_refused: 'This file was refused by the safety scan. Get a fresh copy and try again.',
       empty: 'The screenshot file is empty. Choose the image again.',
       no_file: 'Choose the screenshot to upload.',
       delivered_on_required: 'Enter the delivery date.',

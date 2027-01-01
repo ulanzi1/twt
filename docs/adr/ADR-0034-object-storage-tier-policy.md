@@ -56,7 +56,7 @@ collapsed.
 
 **Storage WIRING for bank statements — WIRED by Story 9.3 (this closes the deferral).** The
 upload endpoint (the dual member/staff `reconciliation` module), the quarantine/virus-scan step
-(the injectable `StatementScanner` seam — no-op v1, the 6.5 `OcrProvider` posture), the
+(the injectable `StatementScanner` seam — no-op v1, the 6.5 `OcrProvider` posture; ⭐ real since Story 7.23, see its addendum), the
 object-storage promotion (the NEW `BankStatementStorage` port + GCS/local-fs/in-memory adapters,
 Decision D3 — a separate port instance + `BANK_STATEMENT_BUCKET`, not a `ClaimDocumentStorage`
 reuse), and the AR-45 external-call resilience at the storage-fetch/scanner boundary (the
@@ -264,12 +264,35 @@ as they are, with the same limits. Four statements of Amendment A are then no lo
 **One file, one owner.** When the person uses a photo, their own copy points at the same file and the draft's row is deleted in one transaction. The file keeps its
 path (`…/registration-drafts/<id>`), so ⛔ rule, script or person may delete by path. The day of a used photo is the day it was used (`-732` QD6 A).
 
+## Addendum (Story 7.23, 2027-01-01) — every uploaded file is checked before it is stored
+
+Author-commit [`2027-01-01-777`](../../.decision-log.md#decision-2027-01-01-777) (DL1 to DL7, all A). It changes no tier, no retention and no reader.
+
+**What.** All 13 uploads go through one step (`apps/api/src/lib/scan-upload.ts`) before the `put`. The six upload stores of the api take only bytes that passed it: the
+compiler refuses others. What is scanned is what is stored.
+
+**Which scanner, and why.** ClamAV 1.5 in its own container beside the api. No file leaves the Trust's machine; only the signatures come from the internet. An outside scanning
+company often finds more, but families' bank statements would go to it. 1.5 and not the long-term 1.4, because only 1.5 can refuse the order to shut down that anybody on its
+network may give. It finds known harm, ⛔ not everything.
+
+**⛔ No staging bucket,** unlike architecture §3.6 ("quarantined in a virus-scan staging bucket; clean files promoted"). The file is scanned in the api's memory and reaches no
+bucket before it is clean: no second copy to delete, and no moment at which an unchecked file lies somewhere. The cost: the person waits for the scan (mostly under a second,
+at most 37 s).
+
+**What is refused:** harmful files; Excel files with macros; files too large or too slow to check (30 s). **What is not looked into:** a locked file. It is taken, because banks
+send locked statements (Story 7.19); the staff runbook says so.
+
+**The scanner does not answer:** nothing is stored, on all 13 uploads, and the person is asked to try again (`docs/runbooks/file-scanner-not-answering.md`).
+
+**Not covered:** files stored before this (none are real: nothing is deployed), and scanning stored files again when new signatures come.
+
 ---
 
 ## Changelog
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2027-01-01 | Addendum (Story 7.23) | BigDev (Solo Builder) | Every uploaded file is checked by ClamAV before it is stored; no staging bucket. Decision `2027-01-01-777`. |
 | 2026-12-31 | Addendum to Amendment A (Story 13.9a) — drafted, UNRATIFIED | BigDev (Solo Builder) | The photos a field worker takes: four statements of the amendment that stop being true, and one file, one owner. Decision `2026-12-30-732`. |
 | 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | The read link has a caller; what is audited; the one exception for a password; the lists. Decisions `2026-12-27-691`, `2026-12-28-692`, `-695`, `-700`. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The life of a locked statement's password. Decisions `2026-12-27-681`, `-683`. |

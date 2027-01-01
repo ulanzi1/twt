@@ -1,7 +1,7 @@
 // Bank-statement upload CORE — live-DB integration (Story 9.3, Tasks 2/3/4; AC1–AC4).
 //
 // Exercises the shared upload core (`uploadBankStatement`) directly over a real scope tx + the in-memory
-// BankStatementStorage / no-op StatementScanner fakes — the scan→read→refuse or store→emit pipeline (Story 7.19, AC8), the
+// BankStatementStorage / no-op FileScanner fakes — the scan→read→refuse or store→emit pipeline (Story 7.19, AC8), the
 // reconciliation.* event shapes (statement-uploaded provenance/heartbeat + the manual_transcription_requested fallback task), the
 // refusals that leave nothing behind, the passwords of locked files, the quarantine reject, and the AR-45 storage-outage → dignified 503. Driving the core directly (not the full
 // HTTP auth stack) keeps the test focused on the transport logic; the routes themselves are driven in the
@@ -9,10 +9,10 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { BankStatementStorage, StatementScanner } from '@twt/contracts';
+import type { BankStatementStorage, FileScanner } from '@twt/contracts';
 import { alert as alertDomain, ids, reconciliation } from '@twt/domain';
 import { loadEvents } from '@twt/events';
-import { createRejectingStatementScanner } from '@twt/platform-adapters';
+import { createRejectingFileScanner } from '@twt/platform-adapters';
 import { CSV_HEADINGS, csvFile, csvRows, excelRows, lockExcel, pdf, pdfPages, workbook, WRAPS_BELOW } from '@twt/bank-parsers/tests/support/files.js';
 import * as bankParsers from '@twt/bank-parsers';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -26,6 +26,7 @@ import {
 } from '../../../src/modules/reconciliation/handlers.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { handover, memberInject, memberToken, multipart, seedMemorialWorld } from '../memorial/_fixture.js';
+import { expectScannedBeforeStored, saidByHandler, withScan } from '../_safety-scan.js';
 import { buildTestDeps, createTestApp, hasDatabase, teardown, type TestApp, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 import { staffClient } from './_staff.js';
@@ -397,9 +398,38 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
     }
   });
 
+  it('⭐ Story 7.23 — the safety scan stands between a statement and the store', async () => {
+    t = buildTestDeps({ env: { DATABASE_URL: process.env['DATABASE_URL'] } });
+    const [poolId, actorId] = [randomUUID(), randomUUID()];
+    const h = createReconciliationHandlers(t.deps);
+    const scopeTx = await openScopeTx(t.deps, PARIWAR);
+    const upload = (bytes: Buffer) => saidByHandler(h.uploadBankStatement(fakeRequest(bytes, 'text/csv', actorId), makeTarget(poolId, actorId), on(scopeTx)));
+    try {
+      // ⛔ Before the reader opens it: this photo is no statement, and the scan is what refuses it. And ⛔ before today's own refusals.
+      const refuse = vi.fn(async () => ({ outcome: 'refused', reason: 'harmful', signature: 'S' }) as const);
+      expect(await withScan(t.deps, refuse, () => upload(Buffer.from([0xff, 0xd8, 0xff, 0xe0])))).toMatchObject({ code: 'reconciliation.file_quarantined' });
+      expect(await withScan(t.deps, refuse, () => upload(Buffer.alloc(0)))).toMatchObject({ code: 'reconciliation.empty' });
+      expect(refuse).toHaveBeenCalledTimes(1);
+      const at = `statement-pool:${poolId}`;
+      await expectScannedBeforeStored({
+        deps: t.deps,
+        auditSink: t.auditSink,
+        store: t.bankStatementStorage,
+        send: () => upload(Buffer.from(SBI_CSV)),
+        traces: async () => (await loadEvents(scopeTx.tx, poolId)).length,
+        refused: { status: 400, code: 'reconciliation.file_quarantined' },
+        unavailable: { code: 'reconciliation.storage_unavailable', message: 'We could not process your statement just now — please try again in a little while' },
+        at: { refused: ['member_reconciliation.upload_rejected', `${at}:quarantined`], unavailable: ['member_reconciliation.storage_unavailable', `${at}:scanner`] },
+        clean: 200,
+      });
+    } finally {
+      await closeScopeTx(scopeTx, false);
+    }
+  });
+
   it('AC4: a virus-flagged file is QUARANTINED — rejected before store/parse, no events, nothing stored', async () => {
-    const scanner: StatementScanner = createRejectingStatementScanner({ reason: 'eicar' });
-    t = buildTestDeps({ statementScanner: scanner, env: { DATABASE_URL: process.env['DATABASE_URL'] } });
+    const scanner: FileScanner = createRejectingFileScanner({ reason: 'harmful' });
+    t = buildTestDeps({ fileScanner: scanner, env: { DATABASE_URL: process.env['DATABASE_URL'] } });
     const poolId = randomUUID();
     const actorId = randomUUID();
     const h = createReconciliationHandlers(t.deps);

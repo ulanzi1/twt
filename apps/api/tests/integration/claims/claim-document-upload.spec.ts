@@ -18,9 +18,11 @@ import { claim, ids } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
+import { FILE_REFUSED_MESSAGE } from '../../../src/lib/scan-upload.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { buildServer } from '../../../src/server.js';
+import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
@@ -195,6 +197,24 @@ describe.skipIf(!hasDatabase)('Claim-document upload — helpline E2E (:5433)', 
     // A rejected upload NEVER reached storage or the queue (the guard runs first).
     expect(td.claimDocumentStorage.store.size).toBe(storeBefore);
     expect(td.claimOcrParityQueue.enqueued.length).toBe(queueBefore);
+  });
+
+  it('⭐ Story 7.23 — the safety scan stands between a claim paper and the queue and the store', async () => {
+    const pariwarId = randomUUID();
+    const { client, userId } = await authenticate();
+    await grantRole(userId, pariwarId, 'helpline_operator');
+    const claimCaseId = await seedClaim(pariwarId, { converged: true });
+    const { body, ct } = multipart(Buffer.from('%PDF-1.4 fake'), 'cert.pdf', 'application/pdf');
+    await expectScannedBeforeStored({
+      deps,
+      auditSink: td.auditSink,
+      store: td.claimDocumentStorage,
+      send: () => saidBy(client.inject({ method: 'POST', url: uploadUrl(pariwarId, claimCaseId), payload: body as unknown as object, headers: { 'content-type': ct } })),
+      traces: async () => td.claimOcrParityQueue.enqueued.length,
+      refused: { status: 400, code: 'claim_document.file_refused', message: FILE_REFUSED_MESSAGE },
+      at: `claim:${claimCaseId}:upload:claim_paper`,
+      clean: 202,
+    });
   });
 
   it('disallowed MIME → 415, no storage/queue calls', async () => {

@@ -6,7 +6,7 @@
 //   · staff (District-Admin takeover/fallback) — admin scope-tx + `claim.file` — /p/:pariwarId/reconciliation/statements
 //
 // ── The upload core, in this order (Story 7.19, AC8) ───────────────────────────────────────────────
-// size and emptiness → VIRUS-SCAN (AR-45-wrapped) → what kind of file it is, from its bytes → open it and read it, in a limited thread
+// size and emptiness → the SAFETY SCAN (`lib/scan-upload.ts`) → what kind of file it is, from its bytes → open it and read it, in a limited thread
 // (`readStatementFile`) → refuse it, or ask for its password → ONLY THEN store the raw bytes (AR-45-wrapped) → the cycle's lock, the settled
 // check, the event and the password, as one transaction.
 // ⛔ No database connection is held while the body arrives, the file waits for a thread or it is read (`2026-12-27-686`): 2 threads and about
@@ -25,8 +25,8 @@
 // the upload is committed. ⛔ Never in an address, a log, an event, an audit line or an error text. Staff have no password to give.
 //
 // ── AR-45 (AC4) ─────────────────────────────────────────────────────────────────────────────────────
-// The two EXTERNAL calls — the object-storage `put` + the virus-scan — are wrapped with retry-with-backoff
-// + timeout + a circuit-breaker (`ResilientCall`). A storage/scanner outage degrades to a dignified 503
+// The two EXTERNAL calls — the object-storage `put` + the safety scan — are wrapped with a timeout + a circuit-breaker
+// (`ResilientCall`); the `put` is tried twice, the scan once (Story 7.23). A storage/scanner outage degrades to a dignified 503
 // (`ServiceUnavailableError` — "please try again shortly"), audit-logged, NEVER a 500 wall. The reader is local; it has its own limits.
 
 import { randomUUID } from 'node:crypto';
@@ -55,6 +55,7 @@ import type { FastifyRequest } from 'fastify';
 import type { AuthAuditEventType } from '../../audit/audit-sink.js';
 import type { AppDeps } from '../../context.js';
 import { BadRequestError, NotFoundError, PayloadTooLargeError, ServiceUnavailableError, UnprocessableError } from '../../http-errors.js';
+import { type CheckedBytes, scanUpload } from '../../lib/scan-upload.js';
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { ResilientCall, StorageUnavailableError } from './resilience.js';
@@ -226,15 +227,9 @@ async function appendPoolEvent(
 }
 
 export function createReconciliationHandlers(deps: AppDeps) {
-  // ONE ResilientCall per external dependency (its own breaker state persists across requests). AR-45.
-  // Tighter than the ResilientCall defaults (3 attempts × 5s ≈ 15s per call): the scan + store calls sit
-  // in the SAME synchronous request AC1 promises "~5s" feedback for, and they run sequentially (scan must
-  // clear before store), so the untuned defaults could push a worst-case response past 30s. 2 attempts ×
-  // 1.5s keeps the worst case for both calls combined near ~6s — still one real retry, far closer to the
-  // UX promise. Breaker threshold/cooldown stay at the defaults (a sustained outage still opens the
-  // breaker after repeated requests).
+  // The store's own breaker (its state persists across requests). AR-45. Tighter than the ResilientCall defaults
+  // (3 attempts × 5s): it sits in a request somebody waits for. The safety scan's breaker is `deps.fileScannerCall`.
   const storageCall = new ResilientCall('bank-statement-storage', { attempts: 2, timeoutMs: 1_500 });
-  const scannerCall = new ResilientCall('statement-scanner', { attempts: 2, timeoutMs: 1_500 });
 
   /**
    * The shared upload core — the order is in this file's header. Returns the discriminated response, or throws a dignified 4xx / 503.
@@ -261,22 +256,22 @@ export function createReconciliationHandlers(deps: AppDeps) {
       throw new BadRequestError('The uploaded statement is empty', 'reconciliation.empty');
     }
 
-    const bytes = new Uint8Array(buffer);
-
-    // (3) Virus-scan quarantine (AR-45-wrapped). An unclean verdict rejects + audit-logs, never stores.
-    let scan;
-    try {
-      scan = await scannerCall.run(() => deps.statementScanner.scan(bytes));
-    } catch (err) {
-      throw mapStorageOutage(err, request, target, audit.unavailable);
-    }
-    if (!scan.clean) {
-      record(request, target, audit.rejected, 'quarantined', { scan_reason: scan.reason });
-      throw new BadRequestError(
-        'We could not accept this file — please upload your statement again',
-        'reconciliation.file_quarantined',
-      );
-    }
+    // (3) The safety scan, BEFORE the reader opens the file. ⛔ A database connection held meanwhile.
+    const at = `statement-pool:${target.poolId}`;
+    const bytes: CheckedBytes = await scanUpload(deps, request, new Uint8Array(buffer), {
+      actorId: target.actorId,
+      pariwarId: target.pariwarId,
+      refused: {
+        event: audit.rejected,
+        at: `${at}:quarantined`,
+        error: () => new BadRequestError('We could not accept this file — please upload your statement again', 'reconciliation.file_quarantined'),
+      },
+      unavailable: {
+        event: audit.unavailable,
+        at: `${at}:scanner`,
+        error: () => new ServiceUnavailableError('We could not process your statement just now — please try again in a little while', 'reconciliation.storage_unavailable'),
+      },
+    });
 
     // (4) Open it and read it. Nothing is stored yet, and no lock and no database connection is held while it is read.
     const { reading, password, kept } = await read(request, inScope, target, bytes, typed, audit.unavailable);
@@ -530,7 +525,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
     record(request, target, audit.fallback, 'parse_failed', { claim_case_id: target.claimCaseId, sla_hours: RECON_FALLBACK_SLA_HOURS, has_stored_file: true });
   }
 
-  return { uploadBankStatement, raiseFallbackTask, storageCall, scannerCall };
+  return { uploadBankStatement, raiseFallbackTask, storageCall };
 }
 
 /** The limits ended the try before a password opened the file: nothing is known about it, or about the password. */

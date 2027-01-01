@@ -312,6 +312,9 @@ describe('<CorrectionLetterForm> — the delivery, ONE form per undelivered lett
     ['correction_letter.too_large', 413, t.letters.refusals.too_large],
     ['correction_letter.unsupported_media_type', 415, t.letters.refusals.unsupported_media_type],
     ['correction_letter.empty', 400, t.letters.refusals.empty],
+    // Story 7.23 — the safety scan: refused, and not checked just now.
+    ['correction_letter.file_refused', 400, 'This file was refused by the safety scan. Get a fresh copy and try again.'],
+    ['upload.scanner_unavailable', 503, t.letters.error],
     ['correction_letter.date_in_future', 400, t.letters.refusals.date_in_future],
     ['correction_letter.already_delivered', 409, t.letters.refusals.already_delivered],
     ['auth.forbidden', 403, t.letters.forbidden],

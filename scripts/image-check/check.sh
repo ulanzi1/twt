@@ -38,6 +38,7 @@ finish() {
   if [ "$code" != 0 ]; then
     say "what $app wrote"
     compose logs --no-color --tail 60 "$app" 2>&1 | cut -c1-1200 || true
+    [ "$app" != api ] || compose logs --no-color --tail 20 clamav 2>&1 | cut -c1-400 || true
   fi
   compose down --volumes --timeout 1 >/dev/null 2>&1 || true
   exit "$code"
@@ -75,6 +76,13 @@ if [ "$app" != admin ]; then
   echo "the login that ran them may switch into twt_app, not into twt_service"
 fi
 
+if [ "$app" = api ]; then
+  say "the file scanner" # Story 7.23 (AC10): the REAL one, with the settings of compose.yaml, which pulls it
+  from=$(date +%s)
+  compose up -d --no-deps --wait --wait-timeout 180 clamav || fail "the file scanner does not start"
+  echo "ClamAV answers after $(($(date +%s) - from)) s"
+fi
+
 say "start"
 from=$(date +%s)
 # api and jobs: until their own health check is content. public and admin have none.
@@ -87,6 +95,9 @@ case "$app" in
   api)
     docker exec -i "$container" node --input-type=module - <"$here/ask-api.mjs" || fail "the sign-in is not answered as it should be"
     docker exec "$container" node --import tsx /check/probe-api.mts || fail "a part of the image does not work"
+    docker exec "$container" node --import tsx /check/probe-scanner.mts answers || fail "the file scanner does not say what it should"
+    compose stop clamav >/dev/null 2>&1
+    docker exec "$container" node --import tsx /check/probe-scanner.mts stopped || fail "with the file scanner stopped, a file was not refused"
     ;;
   jobs) docker exec "$container" wget -qO- http://127.0.0.1:8080/health ;;
   public)

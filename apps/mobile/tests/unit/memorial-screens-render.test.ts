@@ -1574,6 +1574,8 @@ describe('AC3 / Y — the kept key: minted when a Send starts with none, kept un
   it.each([
     ['a network error (NO answer)', () => new Error('network down'), 'send.try_again'],
     ['409 memorial.idempotency_in_progress (an OLDER server — defensive)', () => new ApiError(409, 'memorial.idempotency_in_progress', 'x'), 'send.try_again'],
+    ['400 memorial.photo_refused (Story 7.23 — the safety scan)', () => new ApiError(400, 'memorial.photo_refused', 'x'), 'send.photo_type'],
+    ['503 upload.scanner_unavailable (Story 7.23)', () => new ApiError(503, 'upload.scanner_unavailable', 'x'), 'send.try_again'],
     ['409 memorial.try_again', () => new ApiError(409, 'memorial.try_again', 'x'), 'send.try_again'],
     ['500 memorial.something_else (Z4 (a): no proof — "try again")', () => new ApiError(500, 'memorial.something_else', 'x'), 'send.try_again'],
     ['422 memorial.something_else', () => new ApiError(422, 'memorial.something_else', 'x'), 'send.generic'],

@@ -10,7 +10,15 @@ services:
       # MSG91: an address that refuses. The api says so in its log and starts.
       SMS_GATEWAY_API_URL: http://127.0.0.1:9
     # ⛔ Mounted, in no image.
-    volumes: ["${CHECK_INSIDE}:/check:ro"]
+    volumes:
+      - "${CHECK_INSIDE}:/check:ro"
+      # Story 7.23 — what makes the statements for the file scanner: the image has no tests in it.
+      - "${CHECK_INSIDE}/../../../packages/bank-parsers/tests/support/files.ts:/app/packages/bank-parsers/tests/support/files.ts:ro"
+  # Story 7.23 — ⛔ no signatures are fetched: those in the image are enough, and ClamAV's server blocks whoever asks too often.
+  clamav:
+    restart: "no"
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "true"
   jobs:
     restart: "no"
     environment: *stand-in

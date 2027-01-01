@@ -13,12 +13,12 @@ import type {
   BankStatementStorage,
   ClaimDocumentStorage,
   ContributionNotePdfRenderer,
+  FileScanner,
   HelpdeskAttachmentStorage,
   MemorialPhotoStorage,
   IdentityDocumentStorage,
   PoolSpawnTriggerPayload,
   SelfVerifyScreenshotStorage,
-  StatementScanner,
 } from '@twt/contracts';
 import type { BankIfscLookup } from '@twt/platform-adapters';
 import type { Db, encryption, featureFlags, fieldWorker, memberAttribution, waOptIn } from '@twt/domain';
@@ -31,6 +31,7 @@ import type { HelpdeskReplyNotifier } from '@twt/jobs';
 import type { AuthAuditSink } from './audit/audit-sink.js';
 import type { WaCodeTransport } from './modules/wa-opt-in/code-delivery.js';
 import type { ApiConfig } from './config.js';
+import type { CheckedOnly } from './lib/scan-upload.js';
 import type { StepUpOtpDeliveryPort } from './modules/auth/shared/step-up-delivery.js';
 import type { TurnstileVerifier } from './modules/auth/shared/turnstile.js';
 import type { WebAuthnProvider } from './modules/auth/shared/webauthn.js';
@@ -38,6 +39,7 @@ import type { SmsReportWebhookAuth } from './modules/channel-webhooks/msg91-sms-
 import type { KycProviderRegistry } from './modules/kyc/index.js';
 import type { DeployTrigger } from './modules/pariwar-provisioning/deploy-trigger.js';
 import type { NiyamavaliAmendedHook } from './modules/rules/notification-hook.js';
+import type { ResilientCall } from './modules/reconciliation/resilience.js';
 import type { PoolFixedAmountChangedHook } from './modules/pool-fixed-amount/notification-hook.js';
 import type { ToneReviewAuditSink } from './modules/tone-review/index.js';
 
@@ -693,7 +695,7 @@ export interface AppDeps {
    * death-cert bytes here and `<DocumentPreview>` mints signed read URLs. The live GCS adapter
    * (`asia-south1`) when `CLAIM_DOCUMENT_BUCKET` is set; an in-memory fake in dev/CI + tests.
    */
-  readonly claimDocumentStorage: ClaimDocumentStorage;
+  readonly claimDocumentStorage: CheckedOnly<ClaimDocumentStorage>;
   /**
    * Bank-statement object store (Story 9.3, Decision D3) — the reconciliation upload endpoint `put`s the
    * raw statement bytes here; the Story 9.4 matcher re-reads the blob by key (Decision D2). A NEW port
@@ -701,7 +703,7 @@ export interface AppDeps {
    * namespace). The live GCS adapter (`asia-south1`, Tier-1 encrypted) when the bucket env is set; a
    * shared local-fs fake in dev/CI + tests.
    */
-  readonly bankStatementStorage: BankStatementStorage;
+  readonly bankStatementStorage: CheckedOnly<BankStatementStorage>;
   /**
    * Self-verify screenshot object store (Story 9.7, Decision D1) — the member `<SelfVerifySurface>` upload
    * endpoint `put`s the raw screenshot bytes here; the Story 9.8 reviewer reads the blob by key (Decision
@@ -709,7 +711,7 @@ export interface AppDeps {
    * `SELF_VERIFY_SCREENSHOT_BUCKET` + key namespace). The live GCS adapter (`asia-south1`, Tier-1 encrypted)
    * when the bucket env is set; a shared local-fs fake in dev/CI + tests.
    */
-  readonly selfVerifyScreenshotStorage: SelfVerifyScreenshotStorage;
+  readonly selfVerifyScreenshotStorage: CheckedOnly<SelfVerifyScreenshotStorage>;
   /**
    * Helpdesk-attachment object store (Story 10.2, AC6) — the member ticket-filing route `put`s the
    * uploaded photo/PDF bytes here; the owning member's ticket-detail screen mints signed read URLs.
@@ -717,27 +719,27 @@ export interface AppDeps {
    * `HELPDESK_ATTACHMENT_BUCKET` + key namespace). The live GCS adapter (`asia-south1`) when the
    * bucket env is set; a shared local-fs fake in dev/CI + tests. No `getBytes` (no re-fetch consumer).
    */
-  readonly helpdeskAttachmentStorage: HelpdeskAttachmentStorage;
+  readonly helpdeskAttachmentStorage: CheckedOnly<HelpdeskAttachmentStorage>;
   /**
    * ⭐ Story 11b.4 (MA8) — the family memorial's PHOTO object store: Send `put`s the METADATA-STRIPPED bytes here; the
    * family's own GET and the reviewer's detail mint 5-minute signed URLs (each audited). A NEW port instance (own
    * `MEMORIAL_PHOTO_BUCKET` + key namespace — ⛔ no Terraform bucket). Live GCS when the env is set, else local-fs.
    */
-  readonly memorialPhotoStorage: MemorialPhotoStorage;
+  readonly memorialPhotoStorage: CheckedOnly<MemorialPhotoStorage>;
   /**
    * ⭐ Story 3.16 (DL1 / DL6) — the uploaded identity photos (PAN card, masked Aadhaar, selfie): the member's upload `put`s the
    * METADATA-STRIPPED JPEG here; staff read one photo at a time through a 300 s signed link, each AUDITED before it is minted.
    * Its OWN port and bucket (`IDENTITY_DOCUMENT_BUCKET`). ⚠ Reached ONLY through this field, by the kyc-documents and
    * identity-checks modules and the two erasure callers (the reach fence, AC 13 (c)).
    */
-  readonly identityDocumentStorage: IdentityDocumentStorage;
+  readonly identityDocumentStorage: CheckedOnly<IdentityDocumentStorage>;
   /**
-   * Bank-statement virus-scan seam (Story 9.3, Task 4 / architecture §3.6 "quarantine") — the upload core
-   * scans the bytes BEFORE store+parse; an unclean verdict quarantines (dignified reject + audit line).
-   * Abstraction-first: a no-op/allow-all fake in v1 (no real ClamAV vendor yet — the 6.5 `OcrProvider`
-   * posture). Same injectable-seam pattern as `claimDocumentStorage`.
+   * ⭐ Story 7.23 — the safety scan of every uploaded file (ClamAV). ⛔ Never asked directly: `lib/scan-upload.ts` is the one caller, and the six
+   * stores above take nothing it did not check.
    */
-  readonly statementScanner: StatementScanner;
+  readonly fileScanner: FileScanner;
+  /** The ONE breaker around it, shared by every upload (made once, in `deps.ts`). */
+  readonly fileScannerCall: ResilientCall;
   /**
    * Reconciliation UTR-matcher job producer (Story 9.4, Decision D7) — the OPTIONAL enqueue-primary latency
    * optimizer. After a bank-statement upload commits, the route enqueues a `RECONCILIATION_MATCH` job for the

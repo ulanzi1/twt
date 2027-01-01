@@ -19,7 +19,7 @@
 //                          line and leaves the screenshot orphaned — a pre-existing project-wide pattern, DEFERRED
 //                          (`deferred-work.md`, 6.19b fourth pass), ⛔ not fixed here. A delivery later than 14 days
 //                          is ACCEPTED (flagged overdue by the read) — ⛔ never refused.
-//                          ⚠ ⛔ No virus scan exists (D6) — recorded in `deferred-work.md`, ⛔ not fixed.
+//                          The screenshot goes through the safety scan before the `put` (Story 7.23).
 //   · readLetterAddress  — key (1) + STEP-UP: that person's address, ONLY inside the letter form; one audit line per
 //                          reveal; `Cache-Control: no-store`. ⛔ Never under `claim.view_nominee_name_check`.
 //   · readScreenshot     — key (1): a TTL-limited signed read URL; audited; `Cache-Control: no-store`.
@@ -57,6 +57,7 @@ import {
   UnauthorizedError,
   UnsupportedMediaTypeError,
 } from '../../http-errors.js';
+import { type CheckedBytes, FILE_REFUSED_MESSAGE, scanUpload, uploadDoor } from '../../lib/scan-upload.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
@@ -177,14 +178,16 @@ export function refuseFutureDate(date: string, today: string, prefix: LetterCode
 
 /**
  * The delivery upload — ONE screenshot (multipart) and its `delivered_on` field — read and checked BEFORE any byte is
- * stored: the MIME type, the size, ⛔ empty, a real date ⛔ later than today. Shared by the correction letter (6.19b) and
- * the closure letter (6.19c), each with its own error-code prefix.
+ * stored: the MIME type, the size, ⛔ empty, a real date ⛔ later than today, and last the safety scan (Story 7.23). Shared by
+ * the correction letter (6.19b), the closure letter (6.19c) and the certificate letter (6.19d), each with its own error-code prefix.
  */
 export async function readLetterScreenshotUpload(
+  deps: AppDeps,
   request: FastifyRequest,
+  ctx: Pick<ChaseContext, 'actorId' | 'pariwarIdStr' | 'claimCaseIdStr'>,
   today: string,
   prefix: LetterCodePrefix,
-): Promise<{ readonly buffer: Buffer; readonly mimetype: string; readonly deliveredOn: string }> {
+): Promise<{ readonly bytes: CheckedBytes; readonly mimetype: string; readonly deliveredOn: string }> {
   const data = await request.file();
   if (!data) throw new BadRequestError('No screenshot in the upload', `${prefix}.no_file`);
   if (!(CORRECTION_LETTER_SCREENSHOT_MIME_TYPES as readonly string[]).includes(data.mimetype)) {
@@ -219,7 +222,17 @@ export async function readLetterScreenshotUpload(
     throw new BadRequestError('A delivery date (YYYY-MM-DD) is required with the screenshot', `${prefix}.delivered_on_required`);
   }
   refuseFutureDate(deliveredOn, today, prefix);
-  return { buffer, mimetype: data.mimetype, deliveredOn };
+  const bytes = await scanUpload(
+    deps,
+    request,
+    new Uint8Array(buffer),
+    uploadDoor(
+      prefix,
+      { actorId: ctx.actorId, pariwarId: ctx.pariwarIdStr, record: `claim:${ctx.claimCaseIdStr}` },
+      () => new BadRequestError(FILE_REFUSED_MESSAGE, `${prefix}.file_refused`), // printed by the pages of the closure and certificate letters
+    ),
+  );
+  return { bytes, mimetype: data.mimetype, deliveredOn };
 }
 
 export function toLetterDto(row: claim.ClaimCorrectionLetterView, today: string): CorrectionLetterDto {
@@ -394,13 +407,13 @@ export function createCorrectionChaseHandlers(deps: AppDeps) {
         throw new ConflictError("This letter's delivery is already recorded", 'correction_letter.already_delivered');
       }
 
-      const { buffer, mimetype, deliveredOn } = await readLetterScreenshotUpload(request, today(), 'correction_letter');
+      const { bytes, mimetype, deliveredOn } = await readLetterScreenshotUpload(deps, request, ctx, today(), 'correction_letter');
 
       // D6 — the port, its OWN key prefix. put-then-persist; the orphan is deleted best-effort on any failure THROWN before
       // the commit — ⭐ `openScopeTx` runs INSIDE the `try`, so a pool / BEGIN failure cleans up too. ⚠ A failed COMMIT is
       // ⛔ not one of them: `closeScopeTx` rethrows it (since 6.36a round 2) — a 500, ⛔ a compensating line (see the header).
       const storageKey = `pariwar/${ctx.pariwarIdStr}/claim/${ctx.claimCaseIdStr}/correction-letter/${letterId}/${randomUUID()}`;
-      await deps.claimDocumentStorage.put(storageKey, new Uint8Array(buffer), { contentType: mimetype });
+      await deps.claimDocumentStorage.put(storageKey, bytes, { contentType: mimetype });
       let scopeTx: Awaited<ReturnType<typeof openScopeTx>> | undefined;
       let ok = false;
       let row: claim.ClaimCorrectionLetterView;
@@ -413,7 +426,7 @@ export function createCorrectionChaseHandlers(deps: AppDeps) {
           deliveredOn,
           screenshotStorageKey: storageKey,
           screenshotContentType: mimetype,
-          screenshotSizeBytes: buffer.byteLength,
+          screenshotSizeBytes: bytes.byteLength,
           actorId: ctx.actorId,
           actorDisplay,
         });
@@ -435,7 +448,7 @@ export function createCorrectionChaseHandlers(deps: AppDeps) {
         letter_id: letterId,
         delivered_on: deliveredOn,
         overdue: dto.overdue,
-        byte_size: buffer.byteLength,
+        byte_size: bytes.byteLength,
         content_type: mimetype,
       });
       void reply.status(201);

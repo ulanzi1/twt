@@ -4,6 +4,14 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: dev-story of 10-31-a-news-post-is-never-lost.md (2027-01-01, `2026-12-31-752`; built on branch, ⛔ landed)
+
+- **10.31-D1 — a large Pariwar:** members with a phone are sent to one after another, as `7.29-D1`, now for news too; the 7 days bound it. ⭐ Trigger: the same as `7.29-D1`.
+- **10.31-D2 — Markdown marks show as typed** (`#`, `**`) in the notification and on the public page, though the staff page says "Markdown". ⭐ Trigger: row `10-32`, which must render the text.
+- **10.31-D3 — the staff page does not show when a scheduled post will come out, and a scheduled post cannot be stopped.** ⭐ Trigger: BigDev asks, or the first wrong post scheduled.
+- **10.31-D4 — members are not told of a `public` post** (it is on the website only). ⭐ Trigger: row `10-32`.
+- **10.31-T1 — a claims test fails on a slow machine** (`packages/domain/tests/integration/claim/answer-notice.spec.ts`, "held ⇒ parked"): it takes `now` at its start, and its helper `crashed` makes a row that is one second past the 10-minute lease by the clock of that later moment. When more than a second has gone by, nothing is parked (`[]`). Seen once, at a load of 45 and more; older than this story. A repair: give that row a `claimedAt` counted from `now`. ⭐ Trigger: the next time it is red in CI, or the next change to that file.
+
 ## Deferred from: code review of 7-25-the-family-can-open-and-send-its-statement.md (2026-12-31)
 
 - **7.25-CR-W1 — a request with no session meets no rate limit on a member route that has a limit per member.** `@fastify/rate-limit` gives a route with its own `config.rateLimit` only that limiter, not the global
@@ -14332,6 +14340,7 @@ Decision `2026-08-17-126` cl. 6 mints the **narrow** `deferred-to-v2` value into
 ## Deferred from: code review of 10-15-survey-poll, Pass 2 (2026-08-17)
 
 - **No `try`/`catch` around the pg-boss job loop, claim-loop-throw leaking earlier claims, and fully sequential/unbatched large-Pariwar fan-out** in `apps/jobs/src/scheduler/survey-publish.ts`. Verified identical to the pre-existing pattern in `news-publish.ts` (the precedent this file explicitly cites) — both workers share: (1) no `try`/`catch` around the per-job handler inside `boss.work(...)`'s loop, so one job's exception can abort the rest of the pg-boss batch; (2) no `try`/`catch` around the idempotency-claim loop, so a transient `store.claim()` failure leaks already-acquired claims for the full TTL without releasing them; (3) a plain sequential `for` loop over the whole audience inline in one job invocation, despite both files' own comments describing a "4L-member" (400,000) scale and citing a `runContributionNotifyChild` child-job-fan-out precedent they don't actually adopt. Deferred rather than patched in one file: fixing only `survey-publish.ts` would leave `news-publish.ts` (and any other sibling worker built the same way) with the identical gap, which is worse than leaving both alone until a cross-cutting job-harness fix addresses all of them together.
+  - 2027-01-01 — Story 10.31 (built, ⛔ landed): the NEWS half. (2) is gone: `news-publish.ts` no longer claims everybody at the start; each member is marked just before their own send, in the code shared with polls (`member-notice.ts`). (1) stands for both, and is healed: a job that throws is run again by the queue, and `news-sweep.ts` queues a post again every 15 minutes. (3) stands for both as `7.29-D1` / `10.31-D1`.
   - 2026-12-30 — split (`-741`): the poll half goes to row `7-29`, the news half to row `10-31`. Both backlog or ready, ⛔ built. Sending members in parallel stays open here.
   - 2026-12-31 — the poll half is **built and on main** (Story 7.29, PR #452): a run stops after 10 minutes and the next check goes on. Sending in parallel stays open.
 - **`SurveyResults` has no "load more" pagination UI for free-text answers**, despite `listSurveyFreeText`/the API already supporting `limit`/`offset`. Real completeness gap for a survey with more free-text answers than the default page (50), but sizable new UI surface (pagination controls + state management) rather than a bug-fix-sized patch — deferred for a dedicated small story/task rather than folded into a review-fix pass.

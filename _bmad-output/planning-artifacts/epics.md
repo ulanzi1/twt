@@ -6696,6 +6696,8 @@ So that member-visible content goes through procedural-fairness review before pu
 **And** tone-review (Story 2.2) must record sign-off before approval; scheduled publishing fires the publish action at the scheduled time via pg-boss
 **And** channel dispatch on publish: for each member in scope, dispatches via Story 5.1 with category `alert_published` (re-purposed for general announcements) on selected channels
 
+> **2027-01-01, dated note (Story 10.31, `2026-12-31-752` DL0, DL4, item 9; the lines above are kept as written):** the channels are no longer chosen for each post. A post either sends its members an app notification or it does not: *"`channels[]` … per-post selectable"* and *"on selected channels"* no longer hold. Staff can write for `public`, `members-all` and `state`; `role` and `cohort` are no longer offered, because they reach nobody. News for members goes to everyone who has joined, also during the waiting period. A scheduled post whose job is lost is published by a check every 15 minutes.
+
 ### Story 10.6: Bulk Operations Framework — Dry-Run + Scope-Respecting + Audit Per-Item + 5k Cap + Dry-Run Parity Invariant `[PRIMITIVE]`
 
 As Solo Builder authoring the bulk operations primitive that admin surfaces consume,
@@ -7451,6 +7453,7 @@ So that the exceptional route rests on my own request rather than on an operator
 > To decide when it is created (`2026-12-30-744` item 4): news still goes to members personally on WhatsApp and Telegram; should it, or only by app notification and on the official channels, as polls do?
 > **2026-12-31: story file created** (ready-for-dev). Its build decisions DL0 to DL6 and the staff words are answered, all as proposed (`2026-12-31-752`): news is told personally only by an app notification, to everyone who has joined. Found: the app has no page for news, so members read only the message; news for all members leaves out everyone still in the waiting period; a migration is needed.
 > **2027-01-01: validated** (v1.2). The staff page no longer offers the audiences "role" and "cohort" for news, which reach nobody (`2026-12-31-752`, dated line). Story 5.15 has landed: nothing holds the build.
+> **2027-01-01: built** on branch `story/10-31-a-news-post-is-never-lost`, ⛔ landed. Migration `0277`. The sending code of Story 7.29 is now shared by polls and news.
 > Read in the code, not reproduced: the job is queued before the post is saved, so a fast worker can find it "not published" and tell nobody; a scheduled post whose job was never queued is never published; a job that dies part-way does not reach the rest.
 
 As a Pariwar Admin,

@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 10.31: A News Post Is Never Lost `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: review
 
 **Decided:** DL0 to DL6 and the staff words W1 to W6 (BigDev, `2026-12-31-752`), all as proposed. The audiences "role" and "cohort" leave the staff page (`-752`, dated line, item 9). Nothing is open. No question for the Trustee Panel (see "Why no Panel question"). Story 5.15 has landed: nothing holds the build.
 
@@ -118,43 +118,43 @@ No predicate that gates a member's access to a benefit is added or changed. DL4 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0: before any code**
+- [x] **Task 0: before any code**
   - [x] 0.1 BigDev answered DL0 to DL6 and W1 to W6 (`2026-12-31-752`), committed alone. It names what it moves: FR-51's choice of channels, `-744` item 4, `-394` item 1, and 10.5's decision that no page is built.
   - [x] 0.2 Row `5-16` is widened and row `10-32` added (backlog), in `epics.md` and `sprint-status.yaml`; FR-51 has a dated note.
   - [x] 0.3 Story 5.15 is on main. Its `PUSH_NOT_PROVISIONED_CODE` and `opens` are in `survey-publish.ts`: the first moves to the core with its list, the second stays in `buildSurveyAlert`.
-  - [ ] 0.4 `git fetch`; rebase if main moved; `pnpm install`; re-read F2, F3, F7 and F11 in the code; take the next free migration number again (0277 below).
-- [ ] **Task 1: domain**, `packages/domain` (AC 1, 5, 8, 10)
-  - [ ] 1.1 Migration `0277`, by hand, with its `_journal.json` entry (`when` later than 0276's 1798287540000, else it is skipped without a word; ⛔ touch `OLD_MIGRATIONS`, Story 14.13): `GRANT SELECT ON "news_posts" TO twt_service` and `GRANT UPDATE ("status", "published_at", "updated_at")` to the same. Nothing else. ⛔ `db:generate`.
-  - [ ] 1.2 `news-blog/audience.ts`: `NEWS_DISPATCH_MEMBER_STATES` becomes the list of `SURVEY_VOTER_STATES` (import it from `../surveys/audience.js`, ⛔ copy it). Both arms use it already. Correct the header: who is left out, and that no "news feed" exists (F6).
-  - [ ] 1.3 New `news-blog/notice.ts`, PURE: `isScheduledPostDue(row, now)` (`scheduled`, and its time is at most ONE minute ahead: the queue goes by the database's clock, the job by its own) and `isNewsNoticeDue(row, now)`: `published`, `channels` holds `push`, audience `members-all` or `state`, `now < published_at + 7 days`. ⛔ No `published_at <= now`: the API writes it by its own clock, and a job whose clock is a moment behind would find the post "not due" and leave it for 15 minutes. Plus `newsNoticeDoneKey(postId)` = `news.notice.done:<post>`.
-  - [ ] 1.4 `listNewsPostsOwed(db, at, limit)`, in `news-blog/read.ts`: due scheduled posts (`scheduled_publish_at <= at`) of EVERY audience first, then published ones as 1.3 with `NOT EXISTS` a `completed` done key; oldest first; `clampLimit`, cap 500. Returns the ids, and `scheduledPublishAt` for a post still to be published, else `null` (4.1 needs it). Shape and the DELIBERATE cross-Pariwar note: `listSurveysOwedNotice`. ⚠ The literal `"news_posts"."post_id"` in the subquery.
-- [ ] **Task 2: one shared core, new `apps/jobs/src/scheduler/member-notice.ts`** (AC 6 to 9, 11, 12, 14)
-  - [ ] 2.1 **MOVE** out of `survey-publish.ts`, unchanged in behaviour: the run mark, `tellAudience`, `recordFinished`, `notingPushAnswers`, `nothingWasSent`, `PUSH_NOT_SENT_CODES`, `isGone`, the cut, the choice of language, the budget and retry constants. `runMemberNotice(deps, spec)` takes what differs: a name for alarms, the Pariwar and subject id, the four keys, the start of the 24 hours, how long marks are kept, `readAudience`, `buildAlert(memberId, locale)` and `stillDue(db)` (asked before each send).
-  - [ ] 2.2 `survey-publish.ts` keeps `whyNotDue`, `buildSurveyAlert`, `deriveSurveyAlertId` and its registration, calls the core, and goes on exporting every name the tests import (`nothingWasSent`, `PushAnswer`, `PUSH_NOT_SENT_CODES`, `runSurveyPublish`, the constants). ⛔ The poll keys keep their exact spelling. ⛔ Edit no poll test. Run the poll suites now, before Task 3.
-  - [ ] 2.3 ⚠ `buildSurveyAlert` and `buildNewsAlert` stay in their own files: `alert-published-producers.test.ts` looks for the literal there.
-- [ ] **Task 3: the news job, `apps/jobs/src/scheduler/news-publish.ts`** (AC 1, 2, 4 to 11)
-  - [ ] 3.1 **First publish.** In one scoped transaction: read the post; if `isScheduledPostDue`, `newsBlog.publish`. If that throws `NewsPostStateError`, another run was first: read again and go on. After the COMMIT, and only if THIS run published: `audit.writeAuditEntry(pool, …)`, action `news.published`, `actorId: null`, in the shape of `emitTransitionAudit`; a failure is an alarm, ⛔ not a stop.
-  - [ ] 3.1a **Then make way (F14).** A job with `mode: 'scheduled'` never tells, ⛔ also not when it found the post already published (its own job and one from the check can both come): if `isNewsNoticeDue`, it queues a `NEWS_PUBLISH` job with `mode: 'immediate'`, at normal priority, and ends. If that cannot be queued, it tells in this run. `runNewsPublish` takes the queue as an optional dependency (`registerNewsPublishWorker` passes `boss`); without it, it tells at once.
-  - [ ] 3.2 **Tell.** `isNewsNoticeDue`, else end with a `reason`; else `runMemberNotice` with: member key `news.publish:<alert>:<member>` (its shape stays), `news.notice.retry:…`, `news.notice.run:<post>`, the done key of 1.3; the 24 hours from `published_at`; marks until `published_at + 30 days`. ⚠ The run mark protects the telling, not the publishing: a second job must still be able to publish.
-  - [ ] 3.3 `readAudience`: as today, `loadGeoTree` and `resolveAudienceMemberIds` in one scoped read, tree and instant together. ⚠ Load the tree for `state` posts only. A `state` post whose audience is empty: one alarm with the post and the state's name, in the run that finishes it.
-  - [ ] 3.4 `buildNewsAlert(post, memberId, now, locale)`: the copy of that language by the core's rule. ⛔ `opens`: a tap opens Home (5.15 DL7) until row `10-32`; `opens` has no value for news.
-  - [ ] 3.5 `mode` decides one thing only: whether this job may tell (3.1a). Publishing goes by the post's state, in both modes; the two reasons `not-scheduled` and `not-published` stay. Remove `restrictTargetsToChannels`, the 24-hour constant and the use of `resolveMemberDeliveryContext`. Rewrite the file header.
-- [ ] **Task 4: the check, new `apps/jobs/src/scheduler/news-sweep.ts`** (AC 1, 5, 12)
-  - [ ] 4.1 Copy `survey-notice-sweep.ts`: `canReadAcrossPariwars` first; `listNewsPostsOwed`; one `NEWS_PUBLISH` job each, in its own try/catch, `mode: 'scheduled'` with `priority: 1` for a post still to be published, `mode: 'immediate'` without a priority for one to be told of; alarm at a full batch. ⛔ It publishes and sends nothing itself. One alarm for each scheduled post found more than 5 minutes late, with how late.
-  - [ ] 4.2 `QUEUE_NAMES.NEWS_SWEEP = 'news.sweep'`; register in `boot.ts` directly after `registerNewsPublishWorker`; cron `*/15 * * * *`, IST, env `NEWS_SWEEP_CRON` with the 5-field check in `main()`. Add `NEWS_SWEEP_CRON` to the list in `scripts/deploy-settings/exceptions.ts`, beside `SURVEY_NOTICE_SWEEP_CRON`: without it the gate `deploy-settings` is red.
-- [ ] **Task 5: the API** (AC 3, 13)
-  - [ ] 5.1 `news-blog/handlers.ts`, `schedule` and `publish` only: act, project the answer, `commitScopeTx(deps.pool, scopeTx)`, then the audit line, then the queue: the order of `write` and `approve` in `surveys/handlers.ts`. `unknown` ⇒ `CommitOutcomeUnknownError('news.outcome_unknown')`. A failed queuing is a warning; its text no longer says "the native delay heals". In `news-blog/queue.ts` the `scheduled` job gets `priority: 1`. ⛔ The other four acts stay as they are.
-  - [ ] 5.2 `contracts/news-blog/dto.ts`: the two requests take `channels: z.array(z.literal('push')).max(1)`. ⛔ The response, `NEWS_CHANNELS` and the column keep all four: old rows hold them. In `packages/contracts/scripts/emit-openapi.ts` add the 503 (`news.outcome_unknown`) to the schedule and publish routes. Re-emit `openapi/v1.yaml`.
-- [ ] **Task 6: the staff page**, `apps/admin/src/modules/news-blog` (AC 13)
-  - [ ] 6.1 W1 to W6. `loadIntoEditor` keeps only `push` of an old post's channels, else saving an old draft is refused with a 400. For a public post the box is hidden and `channels` is sent empty; ⚠ changing the audience back shows it ticked again, also for a public draft that was saved with `[]` and is loaded later: an empty list says "not ticked" only on a post that is ⛔ public.
-  - [ ] 6.2 `news.outcome_unknown` ⇒ W5 INSTEAD of the server's message. ⚠ `ErrorBanner` prints `error.message` above the guidance, and `CommitOutcomeUnknownError` says *"send the same request again"*: the opposite of W5. ⚠ The box shows the error of the LAST press: today `actionError` takes the first of six mutations that has one, and an older refusal would hide W5. Reset the others before each press.
-  - [ ] 6.3 The audience list: `public`, `members-all`, `state`; `role` or `cohort` only when the loaded post has it. ⛔ The contract, the API and `NEWS_AUDIENCE_SCOPES` do not change.
-- [ ] **Task 7: tests and gates**
-  - [ ] 7.1 The tests of the next section, ⛔ on the test server only (`twt-test`), never on the Mac.
-  - [ ] 7.2 `scripts/survey-advisory-invariant/check.ts`: add `member-notice.ts` to `SCAN_PATHS`; poll code now lives there.
-  - [ ] 7.3 Lint and typecheck of the whole repository; root gates (microcopy, survey-advisory, domain-accessor, openapi determinism, deploy-settings, migrations).
-  - [ ] 7.4 The staff page in Chromium and WebKit. BigDev looks at it.
-- [ ] **Task 8: records.** `epics.md` 10.31 and 10.5 (its lines on `channels[]`, "per-post selectable", and "on selected channels": a dated note, ⛔ an edit); `deferred-work.md`: the news half of "No `try`/`catch` around the pg-boss job loop …", and the new items below. Correct what becomes false in `packages/queue/src/index.ts` (NEWS_PUBLISH), `apps/api/src/context.ts` (`NewsPublishEnqueuer`, `newsPublishQueue`), `news-blog/queue.ts`, `boot.ts`, `schema/news_posts.ts`, and the header of `survey-publish.ts` ("SIMPLER THAN `news-publish.ts`"). Sprint row and ledger.
+  - [x] 0.4 `git fetch`; rebase if main moved; `pnpm install`; re-read F2, F3, F7 and F11 in the code; take the next free migration number again (0277 below).
+- [x] **Task 1: domain**, `packages/domain` (AC 1, 5, 8, 10)
+  - [x] 1.1 Migration `0277`, by hand, with its `_journal.json` entry (`when` later than 0276's 1798287540000, else it is skipped without a word; ⛔ touch `OLD_MIGRATIONS`, Story 14.13): `GRANT SELECT ON "news_posts" TO twt_service` and `GRANT UPDATE ("status", "published_at", "updated_at")` to the same. Nothing else. ⛔ `db:generate`.
+  - [x] 1.2 `news-blog/audience.ts`: `NEWS_DISPATCH_MEMBER_STATES` becomes the list of `SURVEY_VOTER_STATES` (import it from `../surveys/audience.js`, ⛔ copy it). Both arms use it already. Correct the header: who is left out, and that no "news feed" exists (F6).
+  - [x] 1.3 New `news-blog/notice.ts`, PURE: `isScheduledPostDue(row, now)` (`scheduled`, and its time is at most ONE minute ahead: the queue goes by the database's clock, the job by its own) and `isNewsNoticeDue(row, now)`: `published`, `channels` holds `push`, audience `members-all` or `state`, `now < published_at + 7 days`. ⛔ No `published_at <= now`: the API writes it by its own clock, and a job whose clock is a moment behind would find the post "not due" and leave it for 15 minutes. Plus `newsNoticeDoneKey(postId)` = `news.notice.done:<post>`.
+  - [x] 1.4 `listNewsPostsOwed(db, at, limit)`, in `news-blog/read.ts`: due scheduled posts (`scheduled_publish_at <= at`) of EVERY audience first, then published ones as 1.3 with `NOT EXISTS` a `completed` done key; oldest first; `clampLimit`, cap 500. Returns the ids, and `scheduledPublishAt` for a post still to be published, else `null` (4.1 needs it). Shape and the DELIBERATE cross-Pariwar note: `listSurveysOwedNotice`. ⚠ The literal `"news_posts"."post_id"` in the subquery.
+- [x] **Task 2: one shared core, new `apps/jobs/src/scheduler/member-notice.ts`** (AC 6 to 9, 11, 12, 14)
+  - [x] 2.1 **MOVE** out of `survey-publish.ts`, unchanged in behaviour: the run mark, `tellAudience`, `recordFinished`, `notingPushAnswers`, `nothingWasSent`, `PUSH_NOT_SENT_CODES`, `isGone`, the cut, the choice of language, the budget and retry constants. `runMemberNotice(deps, spec)` takes what differs: a name for alarms, the Pariwar and subject id, the four keys, the start of the 24 hours, how long marks are kept, `readAudience`, `buildAlert(memberId, locale)` and `stillDue(db)` (asked before each send).
+  - [x] 2.2 `survey-publish.ts` keeps `whyNotDue`, `buildSurveyAlert`, `deriveSurveyAlertId` and its registration, calls the core, and goes on exporting every name the tests import (`nothingWasSent`, `PushAnswer`, `PUSH_NOT_SENT_CODES`, `runSurveyPublish`, the constants). ⛔ The poll keys keep their exact spelling. ⛔ Edit no poll test. Run the poll suites now, before Task 3.
+  - [x] 2.3 ⚠ `buildSurveyAlert` and `buildNewsAlert` stay in their own files: `alert-published-producers.test.ts` looks for the literal there.
+- [x] **Task 3: the news job, `apps/jobs/src/scheduler/news-publish.ts`** (AC 1, 2, 4 to 11)
+  - [x] 3.1 **First publish.** In one scoped transaction: read the post; if `isScheduledPostDue`, `newsBlog.publish`. If that throws `NewsPostStateError`, another run was first: read again and go on. After the COMMIT, and only if THIS run published: `audit.writeAuditEntry(pool, …)`, action `news.published`, `actorId: null`, in the shape of `emitTransitionAudit`; a failure is an alarm, ⛔ not a stop.
+  - [x] 3.1a **Then make way (F14).** A job with `mode: 'scheduled'` never tells, ⛔ also not when it found the post already published (its own job and one from the check can both come): if `isNewsNoticeDue`, it queues a `NEWS_PUBLISH` job with `mode: 'immediate'`, at normal priority, and ends. If that cannot be queued, it tells in this run. `runNewsPublish` takes the queue as an optional dependency (`registerNewsPublishWorker` passes `boss`); without it, it tells at once.
+  - [x] 3.2 **Tell.** `isNewsNoticeDue`, else end with a `reason`; else `runMemberNotice` with: member key `news.publish:<alert>:<member>` (its shape stays), `news.notice.retry:…`, `news.notice.run:<post>`, the done key of 1.3; the 24 hours from `published_at`; marks until `published_at + 30 days`. ⚠ The run mark protects the telling, not the publishing: a second job must still be able to publish.
+  - [x] 3.3 `readAudience`: as today, `loadGeoTree` and `resolveAudienceMemberIds` in one scoped read, tree and instant together. ⚠ Load the tree for `state` posts only. A `state` post whose audience is empty: one alarm with the post and the state's name, in the run that finishes it.
+  - [x] 3.4 `buildNewsAlert(post, memberId, now, locale)`: the copy of that language by the core's rule. ⛔ `opens`: a tap opens Home (5.15 DL7) until row `10-32`; `opens` has no value for news.
+  - [x] 3.5 `mode` decides one thing only: whether this job may tell (3.1a). Publishing goes by the post's state, in both modes; the two reasons `not-scheduled` and `not-published` stay. Remove `restrictTargetsToChannels`, the 24-hour constant and the use of `resolveMemberDeliveryContext`. Rewrite the file header.
+- [x] **Task 4: the check, new `apps/jobs/src/scheduler/news-sweep.ts`** (AC 1, 5, 12)
+  - [x] 4.1 Copy `survey-notice-sweep.ts`: `canReadAcrossPariwars` first; `listNewsPostsOwed`; one `NEWS_PUBLISH` job each, in its own try/catch, `mode: 'scheduled'` with `priority: 1` for a post still to be published, `mode: 'immediate'` without a priority for one to be told of; alarm at a full batch. ⛔ It publishes and sends nothing itself. One alarm for each scheduled post found more than 5 minutes late, with how late.
+  - [x] 4.2 `QUEUE_NAMES.NEWS_SWEEP = 'news.sweep'`; register in `boot.ts` directly after `registerNewsPublishWorker`; cron `*/15 * * * *`, IST, env `NEWS_SWEEP_CRON` with the 5-field check in `main()`. Add `NEWS_SWEEP_CRON` to the list in `scripts/deploy-settings/exceptions.ts`, beside `SURVEY_NOTICE_SWEEP_CRON`: without it the gate `deploy-settings` is red.
+- [x] **Task 5: the API** (AC 3, 13)
+  - [x] 5.1 `news-blog/handlers.ts`, `schedule` and `publish` only: act, project the answer, `commitScopeTx(deps.pool, scopeTx)`, then the audit line, then the queue: the order of `write` and `approve` in `surveys/handlers.ts`. `unknown` ⇒ `CommitOutcomeUnknownError('news.outcome_unknown')`. A failed queuing is a warning; its text no longer says "the native delay heals". In `news-blog/queue.ts` the `scheduled` job gets `priority: 1`. ⛔ The other four acts stay as they are.
+  - [x] 5.2 `contracts/news-blog/dto.ts`: the two requests take `channels: z.array(z.literal('push')).max(1)`. ⛔ The response, `NEWS_CHANNELS` and the column keep all four: old rows hold them. In `packages/contracts/scripts/emit-openapi.ts` add the 503 (`news.outcome_unknown`) to the schedule and publish routes. Re-emit `openapi/v1.yaml`.
+- [x] **Task 6: the staff page**, `apps/admin/src/modules/news-blog` (AC 13)
+  - [x] 6.1 W1 to W6. `loadIntoEditor` keeps only `push` of an old post's channels, else saving an old draft is refused with a 400. For a public post the box is hidden and `channels` is sent empty; ⚠ changing the audience back shows it ticked again, also for a public draft that was saved with `[]` and is loaded later: an empty list says "not ticked" only on a post that is ⛔ public.
+  - [x] 6.2 `news.outcome_unknown` ⇒ W5 INSTEAD of the server's message. ⚠ `ErrorBanner` prints `error.message` above the guidance, and `CommitOutcomeUnknownError` says *"send the same request again"*: the opposite of W5. ⚠ The box shows the error of the LAST press: today `actionError` takes the first of six mutations that has one, and an older refusal would hide W5. Reset the others before each press.
+  - [x] 6.3 The audience list: `public`, `members-all`, `state`; `role` or `cohort` only when the loaded post has it. ⛔ The contract, the API and `NEWS_AUDIENCE_SCOPES` do not change.
+- [x] **Task 7: tests and gates**
+  - [x] 7.1 The tests of the next section, ⛔ on the test server only (`twt-test`), never on the Mac.
+  - [x] 7.2 `scripts/survey-advisory-invariant/check.ts`: add `member-notice.ts` to `SCAN_PATHS`; poll code now lives there.
+  - [x] 7.3 Lint and typecheck of the whole repository; root gates (microcopy, survey-advisory, domain-accessor, openapi determinism, deploy-settings, migrations).
+  - [x] 7.4 The staff page in Chromium and WebKit. BigDev looks at it.
+- [x] **Task 8: records.** `epics.md` 10.31 and 10.5 (its lines on `channels[]`, "per-post selectable", and "on selected channels": a dated note, ⛔ an edit); `deferred-work.md`: the news half of "No `try`/`catch` around the pg-boss job loop …", and the new items below. Correct what becomes false in `packages/queue/src/index.ts` (NEWS_PUBLISH), `apps/api/src/context.ts` (`NewsPublishEnqueuer`, `newsPublishQueue`), `news-blog/queue.ts`, `boot.ts`, `schema/news_posts.ts`, and the header of `survey-publish.ts` ("SIMPLER THAN `news-publish.ts`"). Sprint row and ledger.
 
 ## Tests
 
@@ -241,8 +241,79 @@ No new package, library or version. The core sits beside its two users in `apps/
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2027-01-01.
+
 ### Debug Log References
+
+- All tests ran on the test server (`twt-test`, `~/work-10-31`, own Postgres containers). None ran on the Mac.
+- Before Task 3: the four poll suites on the moved core, unedited: green (81 tests with the producers' scan).
+- Each new test was seen to fail without its fix: 58 mutants, 58 caught (jobs 33, domain 14, API 4, staff page 7). One survived the first run (an alarm for an empty Pariwar); `news-publish.test.ts` now asserts that there is none.
+
+- **The full gate** (`ci-local.sh`'s jobs as parallel streams, each database stream on its own Postgres, in a clean folder): 49 jobs passed; four did not, all on a server with a load of 45 to 70, much of it from these streams. Repeated: `determinism-replay` and `channels-determinism` at a load of 11 to 13, green in about 10 seconds each (limit 90); the unit run 39 of 39 tasks; the two domain files `answer-notice.spec.ts` and `lock-in-expiry.spec.ts` alone, 54 of 54. The domain suite as a whole was not repeated: 12,108 of 12,110 in the one run. After it, one comment line in `audience.ts` was put back.
+- `answer-notice.spec.ts` fails when it runs longer than one second before line 906: recorded in `deferred-work.md`. Not touched here.
+
+### Implementation Plan
+
+- `member-notice.ts` is the sending code of Story 7.29, moved. `survey-publish.ts` and `news-publish.ts` each give it a spec: keys, start of the 24 hours, how long marks are kept, who is told, the words, and whether the notice is still due.
+- Publishing goes by the post's state in both modes. `mode` only says whether the job may tell.
+- The check queues jobs and does nothing else.
 
 ### Completion Notes List
 
+- **Migration 0277** grants `twt_service` SELECT and UPDATE of three columns on `news_posts`. Tried under a login shaped as production's jobs: it finds, reads and publishes a post; every other column, INSERT and DELETE answer 42501.
+- **Departure from 6.2, same result:** the page remembers which button was pressed last and shows that answer, instead of resetting the other five. A reset of one that is still on its way would offer its button again.
+- **The W5 text** is the only text in the box for `news.outcome_unknown`; the server's own sentence is never shown.
+- **7.4:** the page was walked against the real API in Chromium and WebKit, 17 checks in each, all passed. The lost answer and the refusal before it were made up at the browser; the saving, the old drafts and a publication were real. BigDev looked at the pictures and said yes (2027-01-01).
+- **Tried once with the real pg-boss** (a throwaway test, deleted): one post being told, one waiting to be told, and one late. The check queued the late one; it was published as soon as the running job ended, before the waiting one was told, and every member was told once.
+- **Not tried:** a real phone, and the whole jobs service under its real login (roster Row 26).
+- No new dependency, permission, flag, event or roster row.
+
 ### File List
+
+NEW
+- `packages/domain/migrations/0277_news-posts-jobs-login.sql`
+- `packages/domain/src/news-blog/notice.ts`
+- `packages/domain/tests/news-blog/notice.test.ts`
+- `packages/domain/tests/integration/news-blog/news-owed.spec.ts`
+- `apps/jobs/src/scheduler/member-notice.ts`
+- `apps/jobs/src/scheduler/news-sweep.ts`
+- `apps/jobs/tests/news-notice-live.test.ts`
+- `apps/jobs/tests/news-sweep.test.ts`
+- `apps/api/tests/integration/news-blog/news-saved-first.spec.ts`
+
+CHANGED
+- `_bmad-output/implementation-artifacts/10-31-a-news-post-is-never-lost.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `apps/admin/src/modules/news-blog/NewsPage.tsx`
+- `apps/admin/src/modules/news-blog/derive.ts`
+- `apps/admin/src/modules/news-blog/i18n-en.ts`
+- `apps/admin/tests/news-page.test.tsx`
+- `apps/api/src/context.ts`
+- `apps/api/src/modules/news-blog/handlers.ts`
+- `apps/api/src/modules/news-blog/queue.ts`
+- `apps/api/tests/integration/news-blog/news-blog.spec.ts`
+- `apps/jobs/src/boot.ts`
+- `apps/jobs/src/scheduler/news-publish.ts`
+- `apps/jobs/src/scheduler/survey-publish.ts`
+- `apps/jobs/tests/_survey-notice-world.ts`
+- `apps/jobs/tests/news-publish.test.ts`
+- `openapi/v1.yaml`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `packages/contracts/src/news-blog/dto.ts`
+- `packages/contracts/tests/news-blog.test.ts`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/news-blog/audience.ts`
+- `packages/domain/src/news-blog/index.ts`
+- `packages/domain/src/news-blog/read.ts`
+- `packages/domain/src/schema/news_posts.ts`
+- `packages/domain/tests/integration/member-geo/news-blog-state-audience.spec.ts`
+- `packages/domain/tests/integration/news-blog/news-blog.spec.ts`
+- `packages/queue/src/index.ts`
+- `scripts/deploy-settings/exceptions.ts`
+- `scripts/survey-advisory-invariant/check.ts`
+
+### Change Log
+
+- 2027-01-01: built by `bmad-dev-story` (Tasks 1 to 8); ready-for-dev -> in-progress -> review.

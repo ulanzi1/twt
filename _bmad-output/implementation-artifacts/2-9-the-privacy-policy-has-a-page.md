@@ -196,6 +196,8 @@ Code review 2027-01-01 (`bmad-code-review 2.9`), diff `8011fe805..4d81f5cc5`: Bl
 
 **Known limits, accepted:** an address written `name [at] example [dot] org`; a second line written short (`…6789/90`); a number of fewer than ten digits; a foreign number cannot be published at all; and a sentence saying there is no Data Protection Officer is refused like any other use of the words.
 
+**Rebased for the pull request** onto `main` at `e9cbd4962`: the commit ids written above changed. `4d81f5cc5` is now `ad6ff3d2d`, and `91d50902f` is now `2d4935413`.
+
 ## What the published text must say
 
 For BigDev and counsel, not for the build. Collected from the go-live rows, so that one list goes to counsel with the draft.

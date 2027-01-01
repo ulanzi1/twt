@@ -124,7 +124,7 @@ No predicate that gates a member's access to a benefit is added or changed. The 
 
 ### Review Findings
 
-Code review 2027-01-01 at `e71cf30dd` (`bmad-code-review`: Blind Hunter, Edge Case Hunter, Acceptance Auditor; by reading). No `decision-needed`. No way found for a visitor to choose the address, and no acceptance criterion broken in the code. The three layers read the whole diff, the two last fixes of Task 8 included.
+Code review 2027-01-01 at `e71cf30dd` (`4f2e4af9a` since the rebase onto `main` `1f23fa00d`) (`bmad-code-review`: Blind Hunter, Edge Case Hunter, Acceptance Auditor; by reading). No `decision-needed`. No way found for a visitor to choose the address, and no acceptance criterion broken in the code. The three layers read the whole diff, the two last fixes of Task 8 included.
 
 - [x] [Review][Patch] (medium) The check after the first deployment can pass while the feature is broken: with two different secrets, visitors count by Cloudflare's server, yet the 11th sign-in can still say 429 and a second phone, through another Cloudflare server, is still answered. Add a step: open `/members` once, then the logs of the api and the public site since the start hold no `edgeReason` warning [infra/dokploy/README.md:276]
 - [x] [Review][Patch] (low) The README says a request past Cloudflare is counted by the address Traefik saw. True for the api only: the public pages count all such requests together, by Traefik's own address [infra/dokploy/README.md:271]

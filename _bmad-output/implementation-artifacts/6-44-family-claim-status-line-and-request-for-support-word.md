@@ -1,20 +1,21 @@
 ---
-baseline_commit: 976855e96
+baseline_commit: 4087f6d9c
 ---
 # Story 6.44: A Family Sees Where Its Request Stands, in the Word "Request for Support" `[SURFACE]`
 
 Status: review
 
-<!-- v1.7 - 2026-12-31, the Panel RULED, all A (`-770`); the words APPROVED (`-769`). DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
+<!-- v1.9 - 2027-01-01: checked against `main` `4087f6d9c` and rebased onto it; the helpline's line for a closed collection added (`2027-01-01-785`, Task 9). v1.8: built.
+v1.7 - 2026-12-31, the Panel RULED, all A (`-770`); the words APPROVED (`-769`). DL1-DL14 APPROVED (`-768`; dated line: the read moves to `…/status`). v1.1 validated (reading, and text checks by script); v1.0 by bmad-create-story 6.44, the same day. Worktree `.claude/worktrees/6-44-family-status-line`, branch `story/6-44-family-claim-status-line-and-request-for-support-word` (no upstream set: push with an explicit refspec),
 on `origin/main` = `976855e96`. Read from the code and the rulings; NO test was run.
 
 Three files belong together: this story; the words, `_bmad-output/planning-artifacts/6-44-words-for-bigdev-2026-12-31.md` ("the words file"); the Panel note,
 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-31-6-44-the-word-the-refusal-lines-and-the-closed-collection.md`.
 
 NUMBERS (read 2026-12-31 over every worktree - RE-READ before every commit; the later lander renumbers):
-  - Decisions: highest anywhere `-767` (6.46's branch; `-766` is 14.10's); this story holds `-768` to `-770` => next free `-771`.
+  - Decisions (read 2027-01-01): highest anywhere `-785`; this story holds `-768` to `-770` and `-785` => next free `-786`.
   - Migration, permission key, flag, event type, DLT template, roster row: NONE needed.
-  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31df`, the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`.
+  - Ledger: this file's creation is `2026-12-31cs`, its validation `2026-12-31cz`, the approval `2026-12-31dc`, the rename `2026-12-31dd`, the payment check `2026-12-31de`, the words `2026-12-31dr` (was `df`, which 6.46 landed with), the ruling `2026-12-31dg`, the counsel question `2026-12-31dh`, the build `2027-01-01c`, the rebase `2027-01-01aw`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
 Line numbers into code rot too: re-locate by function name. -->
@@ -28,6 +29,8 @@ so that **I know where I stand, also when it is approved, without having to call
 **In short.** Two things. **(1)** The page a family opens for its request gets one line on top: *Step 3 of 5: Approved*, and the sentence the Panel ruled for it. **(2)** Everywhere a family reads or hears *"claim"* / *"दावा"*, it reads *"request for support"* / *"सहायता का अनुरोध"*, or *"request"*; long texts among them become shorter.
 
 **Done when:** a family that filed in the app sees a true line at every step, from filing to completed; and a check in CI fails when a family's text says "claim" and nobody gave a reason.
+
+**(3)** ⭐ Since `2027-01-01-785`: when the collection has closed, the helpline can say the same as the app, after the code of Story 6.46.
 
 ⛔ **Not changed:** who decides anything, any claim state or event, who can open the page, any push or text message on a change of step, and what a refused family reads but for the words.
 
@@ -43,7 +46,8 @@ so that **I know where I stand, also when it is approved, without having to call
 | `-596` item 4 | Leave to change the word, *"the word only"*, in `-536` item 1's sentence. The swap everywhere else is *"the session's reading, for the record — ⛔ a new ruling"* | Trustee-ratified for that sentence only; the others the Panel had approved: `-770` |
 | ⭐ `2026-12-31-770` Q1 A, Q2 A, Q3 A | *"Change the word in all eight."* · *"The shorter lines, with the new word."* · *"A new line:"* the closed collection's | Trustee-ratified |
 | `-596` item 5, item 7 | The server works out the step; the app never sees a state name. It shows *"⛔ only to the people who can already open the claim screen"* | the session's reading; `-593` item 1 |
-| `2026-12-31-767` Q2 A (on 6.46's branch) | After the code the helpline reads *"The lines of the app"* for a won review (`appeal.reversed`) and an open collection. Cost accepted: *"The first line still says "claim"; it changes together with the app's other lines."* ⇒ in `appeal.reversed` only the word changes. ⛔ Covered: the time after the close (now `-770` Q3 A) | Trustee-ratified |
+| `2026-12-31-767` Q2 A (Story 6.46, landed) | After the code the helpline reads *"The lines of the app"* for a won review (`appeal.reversed`) and an open collection. Cost accepted: *"The first line still says "claim"; it changes together with the app's other lines."* ⇒ in `appeal.reversed` only the word changes. ⛔ Covered: the time after the close (now `-770` Q3 A) | Trustee-ratified |
+| `2027-01-01-785` | The helpline tells the closed collection's line too: after the code, to the person who made the request. ⛔ After every payment was checked: still nothing there | author-commit |
 | `2026-12-31-755` item 3 | This story also shortens these texts and takes them off the list of long texts | author-commit |
 
 ## Policy meaning (AI-10-1)
@@ -132,6 +136,10 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
 8. **It is up to date:** read again when the page gets the focus and when the app comes back to the front.
 9. **Usable.** With TalkBack the step and its sentence are read in order, before the certificate notice; at font size 2.0 nothing is cut, in Hindi and English.
 
+**The helpline** (`2027-01-01-785`)
+
+15. **The phone says what the app says while a collection is being checked.** An `approved` request whose collection is `closed`, the member ⛔ found alive: after the claimant's code the operator's card shows `status_line.collection_closed`, in both languages. Before the code, and to any other caller, the short line, as for every other answer. Once the pool is `settled`: nothing, as before. With two pools for one claim, the phone and the app choose by ONE rule.
+
 **The word**
 
 10. **No text of a family says "claim" / "दावा"** in a member-facing namespace, but for the listed exceptions, each with a reason.
@@ -192,6 +200,12 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
   - [x] 8.2 Emulator, Hindi and English, font 1.0 and 2.0: each step, document needed before and after an upload, closed, refused, a won review; step 2 with nobody named; the changed button and header title; the nominee pages. TalkBack does ⛔ hold the landing (`-568`).
   - [ ] 8.3 `turbo` lint and typecheck, `pnpm microcopy:test`, the wording gate; then a green CI run on the pull request.
 
+- [x] **Task 9 — The helpline's line for a closed collection** (AC15; `2027-01-01-785`; added 2027-01-01 on 6.46's landed code)
+  - [x] 9.1 `collection_closed` after `collection_open` in `HELPLINE_ANSWERS` and `helplineAnswerOf` (`packages/domain/src/claim/helpline-answer.ts`), in `HelplineToldAnswer` (`packages/contracts`, pinned to the domain's tuple) and in the card's `LINE` (`HelplineAnswer.tsx`).
+  - [x] 9.2 One rule for which pool speaks for a claim: `poolStateOfClaim` in `request-step.ts`, used by both. ⛔ A second copy (Task 0.1).
+  - [x] 9.3 Tests: the table row by row; the phone and the app name the same step until the pool is `settled`; a real `closed` pool, alone and beside a settled and a spawned one; over HTTP ⛔ before the code and after it; the card's line in both languages.
+- [x] **Task 10 — The rebase onto `main` `4087f6d9c`** (2027-01-01): in the Dev Agent Record.
+
 ## Dev Notes
 
 ### Do not
@@ -230,7 +244,7 @@ All three **A** (`2026-12-31-770`, Trustee-ratified, DR + KB). Each is built as 
 - `appeal-status.ts`: a refusal's first line, the review line of a won review still being looked at (`being_reviewed_again`), a claim refused AGAIN after a won review (⛔ "Good news"), closures without an offer to appeal. Only `showReversed` narrows.
 - `use-death-certificate-status.ts`, `death-certificate-view.ts`: the upload marker, 24 hours, the server wins when it has moved on. Read them; ⛔ change them.
 
-**Shared files (open branches, read 2026-12-31):** ⭐ **6.46** (its note RULED, `-767`; ⛔ built) adds two of the same keys and needs the same pool and found-alive reads; it also reads `appeal.reversed` on the phone. Best order: 6.46 first; either works. If this story lands first, add a dated line to 6.46's story: its DL5 can be answered now: the Panel was told that the helpline follows this answer (`-770`, *Our readings*). **7.25** (in review) changes the home page and `top-bar-titles-render.test.ts`. **13.9a** changes `common.json` and `field_worker_app.json`; **5.15** changes `common.json`. After every rebase run the new check: a text another story added may say "claim". Every open branch changes the records.
+**Shared files** ⭐ *Dated 2027-01-01:* 6.46, 7.25, 13.9a and 5.15 have all LANDED; this story is the later lander and is rebased over them. What follows is as written before. **(Open branches, read 2026-12-31):** ⭐ **6.46** (its note RULED, `-767`; ⛔ built) adds two of the same keys and needs the same pool and found-alive reads; it also reads `appeal.reversed` on the phone. Best order: 6.46 first; either works. If this story lands first, add a dated line to 6.46's story: its DL5 can be answered now: the Panel was told that the helpline follows this answer (`-770`, *Our readings*). **7.25** (in review) changes the home page and `top-bar-titles-render.test.ts`. **13.9a** changes `common.json` and `field_worker_app.json`; **5.15** changes `common.json`. After every rebase run the new check: a text another story added may say "claim". Every open branch changes the records.
 
 No library is added or upgraded, so no version research was needed. There is no `project-context.md` in this repository.
 
@@ -297,8 +311,50 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 6.44`, 2026-12-31.
   - ⚠ Template 11, the HINDI text with the last date to appeal, costs 3 parts, today 2, with an ordinary name. The Panel's note named only the English one, with a very long name (`6.44-D4`).
   - ⚠ From the landing on, a claimant who agrees in Hindi (version 3) may be written to on WhatsApp once that is switched on (`-768` item 15; roster Row 36 (h) still holds it).
   - `6.44-D5`, `6.44-D6`: two sentences seen on the emulator that fit badly together; words, so ⛔ changed.
-- **Task 8.3 is open on purpose:** its last part is a green CI run on the pull request, and there is ⛔ pull request yet (it comes after the code review). Lint, typecheck, `microcopy:test` and the wording gate are green on the server. ⚠ The pull request cannot be green before `fix/live-tests-in-the-new-year` is on `main` (`6.44-D8`).
-- **6.46** is built on its own branch, ⛔ landed: the same two keys with the same words, the same pool order. The later lander keeps one copy; the list for it is in `6.44-D1`.
+- **Task 8.3 is open on purpose:** its last part is a green CI run on the pull request, and there is ⛔ pull request yet (it comes after the code review). Lint, typecheck, `microcopy:test` and the wording gate are green on the server. ⭐ *2027-01-01:* the fix of the new-year tests IS on `main` (`8104dce19`), so `6.44-D8` no longer holds the pull request.
+- **6.46** landed first (PR #463). One copy of the two keys is kept, and one pool order (Task 9.2).
+
+### The rebase onto `main` `4087f6d9c` (2027-01-01)
+
+Checked first, by reading, against the 206 commits `main` had gained; then rebased, ⛔ pushed. Backup: branch `backup/6-44-pre-rebase-2027-01-01`. Every commit keeps its changed lines; only `a23c201c4` was resolved by hand:
+- **Both `claim.json`:** `status_line.approved` and `.collection_open` existed on both sides with the same words: one copy of each. ⚠ No gate catches a key that stands twice; looked for by script.
+- **The texts-only CI line** names FIVE tests now: `statement-page-copy` (7.25) and `helpline-answer-copy` (6.46, forgotten on `main`) joined. This story's own check in `ci-wiring.test.ts` finds a forgotten one.
+- **Looked at, ⛔ change needed:** no text `main` added or changed says "claim" / "दावा" to a family; nothing still uses the old names or the old address; a file the safety scan (7.23) refuses is never marked as sent, so *Document needed* stays true.
+- **Tested on the server, in parts side by side, each database part on its own freshly migrated database:** build, lint and typecheck of every package; `packages/i18n` 246, the wording gate, `microcopy:test`, `ci-wiring` 31, `packages/contracts` 2,197; `packages/domain` the claim tests, unit and live, 3,019; `apps/api` unit 1,954 and the claim routes 1,033; `apps/admin` 4,270; `apps/mobile` 4,985; `apps/jobs` 2,970; the friction check against `main`. ⛔ Run: the other live suites of `packages/domain` and `apps/api`, `apps/public`, `packages/channels`; the pull request's CI runs them.
+  - Red once: 6.46's *"by a paid one; still after THAT one's collection has closed"* expected ⛔ line for the paying request; it has one now (`-785`), and the test says so. The four specs of the rule, lint and typecheck of `packages/domain` were run again after that change.
+  - `restoration-discipline-production-path-live` runs only on a database named `twt_dev`; run there, green.
+  - Proven red, each alone in its own copy: the line given also once the pool is settled · ⛔ line for a closed pool · the pool order (red in the app's spec AND the phone's).
+- Where a record written before this cites a commit of this story, read it through this table:
+
+| Before | After | What |
+|---|---|---|
+| `8de90c5bd` | `a5cc3f141` | note(6.44): Panel routing note WRITTEN, not sent |
+| `6881548c1` | `6a73e1bd2` | story(6.44): created and validated, v1.1, row ready-for-dev; the words |
+| `25a8bce68` | `4a886a64d` | records(6.44): the validation's ledger letter cy -> cz (6.46 took cy); |
+| `b3278eb20` | `42210b4e3` | decision(-768): Story 6.44's DL1 to DL14 as proposed; BigDev's reading |
+| `8facbdb98` | `007b1ef5f` | records(6.44): DL1 to DL14 approved (-768), story v1.2; new row 6-50 f |
+| `70f34ef9b` | `2a81358a0` | decision(-768): dated line |
+| `61542b4c8` | `0c0f7f991` | records(6.44): story v1.3 |
+| `0fac2dc1f` | `16ccbbbbb` | records(6.44): story v1.4 |
+| `aeb6a974b` | `26488b23a` | note(6.44): the Panel note is SENT (BigDev), three questions, not rule |
+| `8323c9d66` | `8554d7cc5` | decision(-769): Story 6.44's words approved in both languages, Parts 0 |
+| `88837513c` | `b9d7edf05` | records(6.44): the words approved (-769), the Panel note sent; story v |
+| `2606fb955` | `8278657a5` | decision(-770): Trustee-ratified |
+| `f8bc7ea56` | `cca800b15` | note(6.44): the ruling block filled (-770: Q1 A, Q2 A, Q3 A); the ques |
+| `51e0eb81a` | `2b1062638` | records(6.44): the Panel's ruling carried into the story, all A (-770) |
+| `b3ac2bb6f` | `7d730ff21` | records(6.44): the question for counsel WRITTEN, not sent |
+| `76cd4f086` | `53633d6f0` | records(6.44): dev-story started |
+| `be882ae49` | `caa2bb8f7` | refactor(6.44): the family's status read moves from GET .../appeal to  |
+| `eb7b8ab95` | `c6f729169` | feat(6.44): the server works out which of the five steps a request is  |
+| `062e5c4fb` | `fde1d467b` | feat(6.44): "request for support" for "claim" in 77 texts, both langua |
+| `402f2571e` | `2656deb81` | feat(6.44): the wording gate fails a member-facing text that says "cla |
+| `a23c201c4` | `9780fb60c` | feat(6.44): a family's request page starts with the step it is at, or  |
+| `97b268fb3` | `eadee2973` | fix(6.44): nothing on the family's request page is cut |
+| `4e1bb02da` | `05f58374c` | records(6.44): roster Rows 20, 21, 23, 36, 69, 82; 14.1-P-2 built; 6.4 |
+| `7a5fb2a77` | `8a522a53b` | fix(6.44): the certificate notice's upload button keeps its words whol |
+| `9ece29104` | `906609145` | test(6.44): the correction reminder's own test expects the new first w |
+| `ed6d4aa8e` | `48f1d9bfb` | records(6.44): built |
+| `c04a43fc0` | `0fce510c5` | decision(-785): Story 6.44 also builds the helpline's line for a close |
 
 ### File List
 
@@ -400,11 +456,13 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 6.44`, 2026-12-31.
 - `turbo.json`
 - `apps/jobs/tests/claim-correction-send.test.ts`
 - `apps/mobile/components/claim/DeathCertificateNotice.tsx`
+- Task 9: `packages/domain/src/claim/helpline-answer.ts` · `packages/contracts/src/claims/helpline-answer.ts` · `apps/admin/src/modules/helpline-claims/HelplineAnswer.tsx` · `packages/domain/tests/claim/helpline-answer.test.ts` · `packages/domain/tests/integration/claim/helpline-answer.spec.ts` · `apps/api/tests/integration/claims/helpline-answer.spec.ts` · `apps/admin/tests/helpline-answer.test.tsx`
 
 ## Change Log
 
 | Date | Version | What |
 |---|---|---|
+| 2027-01-01 | 1.9 | Validated again, as built, against `main` `4087f6d9c`, and rebased onto it. The helpline's line for a closed collection, which this story and 6.46 had each left to the other, is built here (`2027-01-01-785`; AC15, Task 9). `6.44-D1`, `6.44-D8` and `6.46-D1` discharged or narrowed. Stays `review` |
 | 2027-01-01 | 1.8 | Built (`bmad-dev-story 6.44`): `in-progress` → `review`. Tasks 0 to 7, 8.1 and 8.2 done; 8.3 waits for the pull request. `6.44-D1` to `D8` in `deferred-work.md` |
 | 2026-12-31 | 1.7 | The counsel question written (Task 0.5), ⛔ sent. Of Task 0 only 0.1 is left |
 | 2026-12-31 | 1.6 | The Panel ruled all three A (`2026-12-31-770`): the word in eight more messages, shorter refusal lines, the line for a closed collection as part of step 4. DL5 discharged, Task 6 done, row `6-44a` not needed |

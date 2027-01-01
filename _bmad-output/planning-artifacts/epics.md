@@ -5150,6 +5150,8 @@ As a family that asked for support, I want to see in the app which step my reque
 
 > **2026-12-31, story written** (v1.0, `ready-for-dev`): `6-44-family-claim-status-line-and-request-for-support-word.md`. Settled there, as proposals for BigDev: after a won review and a final approval the family reads the *Approved* step and the good news goes; the word lands together with the line, in separate commits. Found: an approved request never leaves `approved` in the code, so *Collection open* and *Completed* are read from the collection itself, and no ruled line fits the time between its close and the last checked payment. That and two questions about words the Panel approved go to the Panel in one note, RULED 2026-12-31, all A (`-770`): the word also in those messages, shorter refusal lines, and a line for the closed collection as part of step 4. The build decisions and the words are approved (`-768`, `-769`). Validated the same day (v1.1): *Completed* also needs at least one confirmed payment.
 
+> **2027-01-01, BUILT, row in `review`, ⛔ landed.** It also gives the helpline the line for a closed collection, which Story 6.46 had left to it (`2027-01-01-785`).
+
 > **2026-12-31 (Story 6.46):** two of the five lines exist already, in both languages, because the helpline reads them: `status_line.approved` and `status_line.collection_open` in `claim.json`. This story REUSES them and adds the other three beside them: one text, one key. What there is to tell is worked out in `packages/domain/src/claim/helpline-answer.ts`; what is said after a collection has closed is this story's to settle, and the helpline follows it.
 
 ### Story 6.45: Staff Can Say Who a Person Is on a Refused Request Too `[OPS]`

@@ -1789,7 +1789,7 @@ So that I can do it without the app.
 
 **Why:** Google asks for such a web address from every app in which people make an account, and it must work without installing the app again. An email address or a form is enough; the page must say what is kept and why. No page of the site offers it.
 
-**To settle at create-story:** a form, an email address or the helpline, and how the Trust knows that the person asking owns the account; what the page says is kept (the contribution history stays, without the name); what happens for a person who did not finish joining, or is in the lock-in, who today can neither leave nor be erased (to change that may be the Panel's); whether the app's own screen for erasure, which both stores ask for and which does not exist (only its words and the server part, Story 3.12), belongs here or in a row of its own.
+**To settle at create-story:** a form, an email address or the helpline, and how the Trust knows that the person asking owns the account; what the page says is kept (the contribution history stays, without the name); what happens for a person who did not finish joining, or is in the lock-in, who today can neither leave nor be erased (to change that may be the Panel's). The app's own screen for erasure is Story 3.24 (`2027-01-01-779`).
 
 ---
 
@@ -2544,6 +2544,20 @@ real producers.
 **Scope (in brief):** from DigiLocker with the Aadhaar, or typed with a photo of the BACK of the Aadhaar card (first eight digits hidden; also with a field worker's help); *"Do you still live at this address?"* and both addresses kept when they differ; no Aadhaar card means another government photo ID shown to staff; seen by the District Admin, the Pariwar Admin and, after a death is reported, the inspector of that visit.
 
 **Open:** the phone check was made for the front of the card: it must be tried on real backs, and does not work on iPhones yet; DigiLocker may not give the parent's or spouse's name. **Go-live waits for** counsel: may the address be taken and kept, may an Aadhaar card be required, may gender and the name be kept.
+
+### Story 3.24: A Person Can Ask in the App for Their Data to Be Erased `[SURFACE]`
+
+> **Added 2027-01-01** - row `3-24-a-person-can-ask-in-the-app-for-their-data-to-be-erased` (`backlog`), author-commit `2027-01-01-779`, found minting Story 2.11. A stub: `bmad-create-story` writes it. **Needed before go-live.**
+
+As **a person with an account in the app**,
+I want to ask in the app for my account and my data to be erased,
+So that I do not have to call or write to anyone.
+
+**Why:** both app stores ask for a way inside the app that is easy to find, and Apple does not accept a call, an email or a support chat in its place for most apps. Story 3.12 built the server part (`POST /api/v1/member/rtbf`, with a one-time code) and the words (`rtbf.*`); no screen uses them.
+
+**To settle at create-story:** where the entry stands, and how a person who has left still reaches it; a person who did not finish joining, or is in the lock-in, who today can neither leave nor be erased (to change that may be the Panel's); whether leaving and erasing become one path; what the screen says is kept; the refusal when a claim was filed for the member's death (Story 6.38); the words, which were written before the screen.
+
+**Beside it:** Story 2.11, the same request on the website.
 
 ### Story 3.26: A Late or Failed Session Renewal Never Harms the Member's Session `[CORRECTIVE]`
 

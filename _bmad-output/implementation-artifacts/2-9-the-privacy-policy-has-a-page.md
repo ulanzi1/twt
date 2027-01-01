@@ -230,7 +230,7 @@ Rows were read by a word search for "privacy policy" and "privacy notice"; a row
 
 ## Found, not part of this story
 
-Items 1 and 2 are row `2-10` (`2027-01-01-776`). Item 3 is row `2-11` (`2027-01-01-778`).
+Items 1 and 2 are row `2-10` (`2027-01-01-776`). Item 3 is rows `2-11` (the website, `2027-01-01-778`) and `3-24` (the app, `2027-01-01-779`).
 
 1. **The terms can be published in one language only** (F6). A Hindi reader gets whichever language was put in, also on the joining page, where they agree to it. **Needed before go-live.**
 2. **Nobody can publish the terms without calling the API by hand**, and a table in them would come out as loose text (F6).

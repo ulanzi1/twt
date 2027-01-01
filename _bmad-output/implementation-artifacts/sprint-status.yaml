@@ -1,3 +1,4 @@
+# last_updated: 2027-01-01y (ROW 3-24 MINTED (backlog) by `2027-01-01-779` (BigDev: "yes"): 3-24-a-person-can-ask-in-the-app-for-their-data-to-be-erased, needed before go-live; the screen in the app that Story 3.12 left for later. A stub in epics.md; the stub of 2.11 points to it. On story/2-9-the-privacy-policy-has-a-page; not pushed. Records only.)
 # last_updated: 2027-01-01x (ROW 2-11 MINTED (backlog) by `2027-01-01-778` (BigDev: "yes"): 2-11-a-person-can-ask-on-the-website-for-their-account-to-be-deleted, needed before go-live; found writing Story 2.9. A stub in epics.md. Found with it, ⛔ row: the app has no screen for erasure, only the words and the server part (3.12). On story/2-9-the-privacy-policy-has-a-page; not pushed. Records only.)
 # last_updated: 2027-01-01w (s to v are on other branches) (STORY 2.9 - VALIDATED via bmad-create-story validate 2.9 on story/2-9-the-privacy-policy-has-a-page; story v1.2, row stays ready-for-dev. 7 must-fix and 7 smaller, all applied (BigDev: "yes"); DL1 to DL6 and W1 to W7 unchanged. The main one: CI skips a change of .md files only, so the published policy would never have been checked; the files are named .markdown. Also: the friction entry that CI asks for; a quoted date; the link looks up its own words; the forbidden words for the contact, "DPO" included, stand in the story; phone numbers with spaces; tables at 360 px. Read, plus small scripts; no test run; not pushed. Records only.)
 # last_updated: 2027-01-01r (ROW 2-10 MINTED (backlog) by `2027-01-01-776` (BigDev: "yes"): 2-10-the-terms-can-be-published-in-hindi-and-english, needed before go-live; found writing Story 2.9. A stub in epics.md. On story/2-9-the-privacy-policy-has-a-page; not pushed. Records only.)
@@ -22639,7 +22640,7 @@ development_status:
   2-9-the-privacy-policy-has-a-page: ready-for-dev
   # 2-10 - NEW 2027-01-01 (author-commit `2027-01-01-776`): the terms hold one language only and have no way to be published but the API. NEEDED BEFORE GO-LIVE. epics.md "Story 2.10", a stub.
   2-10-the-terms-can-be-published-in-hindi-and-english: backlog
-  # 2-11 - NEW 2027-01-01 (author-commit `2027-01-01-778`): no page of the site lets a person ask for their account to be deleted, and Google asks for one. NEEDED BEFORE GO-LIVE. The app has no screen for erasure either, ⛔ row. epics.md "Story 2.11", a stub.
+  # 2-11 - NEW 2027-01-01 (author-commit `2027-01-01-778`): no page of the site lets a person ask for their account to be deleted, and Google asks for one. NEEDED BEFORE GO-LIVE. The app's own screen is row 3-24. epics.md "Story 2.11", a stub.
   2-11-a-person-can-ask-on-the-website-for-their-account-to-be-deleted: backlog
   epic-2-retrospective: done
 
@@ -23005,6 +23006,8 @@ development_status:
   3-21-face-photo-from-every-member-and-staff-match-it-for-digilocker: backlog
   3-22-pan-number-and-last-four-aadhaar-digits-from-every-member: backlog
   3-23-address-gender-and-a-parents-or-spouses-name-from-every-member: backlog
+  # 3-24 - NEW 2027-01-01 (author-commit `2027-01-01-779`): both app stores ask for erasure inside the app; the server part and the words exist (3.12), no screen does. NEEDED BEFORE GO-LIVE. epics.md "Story 3.24", a stub.
+  3-24-a-person-can-ask-in-the-app-for-their-data-to-be-erased: backlog
   # 2027-01-01 (ledger `2027-01-01ap`): NEW, BigDev, from the deferred items 14.10-D1 and 14.10-D3 of Story 14.10's code review.
   3-26-a-late-or-failed-renewal-never-harms-the-members-session: backlog
   epic-3-retrospective: done

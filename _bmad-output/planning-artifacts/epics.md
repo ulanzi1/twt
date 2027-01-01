@@ -7528,6 +7528,17 @@ So that the form is as clear to me as to anyone else.
 
 **To settle at create-story:** whether the boxes grow, or the example moves to a line of text above each box; whether other forms' boxes have the same fault.
 
+### Story 10.36: The Staff Menu Links to News `[CORRECTIVE]`
+
+> Added 2027-01-01 by BigDev (row `10-36-the-staff-menu-links-to-news`, `backlog`; no story file yet). Seen on the pictures of the staff page in Story 10.31; not caused by it.
+> The page is at `/p/<Pariwar>/news` and nothing in the staff console links to it: who does not know the address cannot find it.
+
+As a Pariwar Admin,
+I want a link to News in the menu,
+So that I can write and publish news without knowing the page's address.
+
+**To settle at create-story:** who sees the link (the page needs `news.manage`); its word; whether the other pages that no menu or page links to get one too (seen by a search of the code, not checked one by one: `banners`, `channel-config`, `custom-fields`, `cycle-freeze`, `degraded-mode`, `directory-publication`, `drive-target`, `feature-flags`, `ground-inspection`, `helpdesk`, `helpdesk/queue`, `helpline`, `moderation/appeals`, `niyamavali`, `nominee-bank-masking`, `r9-voting`, `reconciliation-review`, `reports`).
+
 ---
 
 ## Epic 11a: Public Trust Identity Shell (parallel to Epic 3)

@@ -20,6 +20,7 @@ export type HelplineAnswersResponse = z.output<typeof HelplineAnswersResponse>;
 export const HelplineToldAnswer = z.enum([
   'approved',
   'collection_open',
+  'collection_closed',
   'closed_paid_elsewhere',
   'closed_other_goes_ahead',
   'closed_can_file_again',

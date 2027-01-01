@@ -1,5 +1,5 @@
 // `<HelplineAnswer>` — what the operator reads out when the answer is ⛔ a refusal (Story 6.46, Task 4; AC1, AC3 to AC5, AC8; `2026-12-30-728` item 2,
-// `2026-12-31-767`): approved, the collection open, a won review, a closed request. A refusal is `<HelplineAppeal>`'s, the next card.
+// `2026-12-31-767`): approved, the collection open or closed, a won review, a closed request. A refusal is `<HelplineAppeal>`'s, the next card.
 //
 //   | the server's list says              | any caller       | after the claimant's code         |
 //   | a code is needed                    | the short line   | the answer's own line (`LINE`)    |
@@ -22,6 +22,8 @@ import { familyLine, resolveEn } from './i18n-en.js';
 const LINE: Readonly<Record<HelplineToldAnswer, { readonly key: string; readonly named: boolean }>> = {
   approved: { key: 'status_line.approved', named: false },
   collection_open: { key: 'status_line.collection_open', named: false },
+  // ⭐ Story 6.44 (`2026-12-31-770` Q3 A; `2027-01-01-785`): the app's own line, while the payments are checked.
+  collection_closed: { key: 'status_line.collection_closed', named: false },
   closed_paid_elsewhere: { key: 'answer_helpline.closed_paid_elsewhere', named: true },
   closed_other_goes_ahead: { key: 'answer_helpline.closed_other_goes_ahead', named: true },
   closed_can_file_again: { key: 'answer_helpline.closed_can_file_again', named: false },

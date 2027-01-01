@@ -96,8 +96,15 @@ function unreachable(state: never): never {
   throw new Error(`request-step: a state without an answer: ${String(state)}`);
 }
 
-/** The database does ⛔ prevent two pools for one claim: an open collection wins, then one still being checked, then a finished one. */
 const POOL_ORDER: readonly PoolLifecycleState[] = ['live', 'closed', 'settled', 'spawned'];
+
+/**
+ * Which pool speaks for a claim. The database does ⛔ prevent two for one claim: an open collection wins, then one still being checked, then a finished one.
+ * ⭐ One rule for the app and the helpline (`helpline-answer.ts`), so the two cannot name different collections.
+ */
+export function poolStateOfClaim(states: readonly PoolLifecycleState[]): PoolLifecycleState | null {
+  return POOL_ORDER.find((state) => states.includes(state)) ?? null;
+}
 
 /** The step of ONE request, now. The pool and the alive check are read only for the states that ask for them. */
 export async function readRequestStep(
@@ -123,7 +130,7 @@ export async function readRequestStep(
     .select({ poolId: pools.poolId, state: pools.currentState })
     .from(pools)
     .where(and(eq(pools.pariwarId, pariwarId), eq(pools.claimCaseId, claimCaseId)));
-  const poolState = POOL_ORDER.find((state) => rows.some((r) => r.state === state)) ?? null;
+  const poolState = poolStateOfClaim(rows.map((r) => r.state));
   const settled: PoolId[] = rows.filter((r) => r.state === 'settled').map((r) => r.poolId);
   // Asked only where the answer decides: a claim that is itself `settled`, or whose winning pool is.
   const asks = claimState === 'settled' || poolState === 'settled';

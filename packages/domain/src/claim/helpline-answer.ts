@@ -6,7 +6,8 @@
 //   | any state, the member found alive                                      | ⛔                        |
 //   | `state_trustee_approved`; `approved` with ⛔ pool, or a `spawned` one  | `approved`                |
 //   | `approved`, its pool `live`                                            | `collection_open`         |
-//   | `approved`, its pool `closed` / `settled`; `settled`                   | ⛔ (DL5: row 6-44's line) |
+//   | `approved`, its pool `closed`                                          | `collection_closed`       |
+//   | `approved`, its pool `settled`; `settled`                              | ⛔                        |
 //   | `closed`, the death paid on another request                            | `closed_paid_elsewhere`   |
 //   | `closed` by a request neither refused (under appeal too) nor closed    | `closed_other_goes_ahead` |
 //   | `closed`, every other request refused or closed, a new one ⛔ refused  | `closed_can_file_again`   |
@@ -14,6 +15,9 @@
 //   | any other state, its appeal won, still being looked at                 | `being_reviewed_again`    |
 //   | any other state, its appeal won                                        | `review_won`              |
 //   | anything else                                                          | ⛔                        |
+//
+// ⭐ `collection_closed` came with Story 6.44 (`2026-12-31-770` Q3 A; `2027-01-01-785`): the app's own line. ⛔ After it: "The support has been paid" was ⛔ put to the
+// Panel for the phone.
 //
 // ⚠ A request under appeal has been refused, so it is ⛔ "going ahead"; it still counts as open for "file again". Closed by such a request ⇒ ⛔.
 //
@@ -38,11 +42,13 @@ import { isWonAppealStillUnderReview } from './lapse-exception-read.js';
 import { REFUSED_OR_UNDER_APPEAL_STATES } from './membership-check-read.js';
 import { isClosedHolderGoingAhead, readClosedHolderRefusedBulk, readClosedMemberAliveBulk, readPaymentCommittedClaim } from './one-payment-per-death.js';
 import { readFoundAliveHold } from './refile-guard.js';
+import { poolStateOfClaim } from './request-step.js';
 
 /** Every answer this module gives. All but `being_reviewed_again` are told only after the claimant's code (DL6). */
 export const HELPLINE_ANSWERS = [
   'approved',
   'collection_open',
+  'collection_closed',
   'closed_paid_elsewhere',
   'closed_other_goes_ahead',
   'closed_can_file_again',
@@ -75,7 +81,8 @@ export function helplineAnswerOf(f: HelplineAnswerFacts): HelplineAnswer | null 
       return 'approved';
     case 'approved':
       if (f.pool === null || f.pool === 'spawned') return 'approved';
-      return f.pool === 'live' ? 'collection_open' : null;
+      if (f.pool === 'live') return 'collection_open';
+      return f.pool === 'closed' ? 'collection_closed' : null;
     case 'closed':
       if (f.paidOnAnother) return 'closed_paid_elsewhere';
       if (f.holderGoesAhead) return 'closed_other_goes_ahead';
@@ -92,15 +99,12 @@ export function helplineAnswerOf(f: HelplineAnswerFacts): HelplineAnswer | null 
   }
 }
 
-/** The database does ⛔ prevent two pools for one claim: an open collection wins, then a finished one. */
-const POOL_ORDER: readonly PoolLifecycleState[] = ['live', 'closed', 'settled', 'spawned'];
-
 async function readPoolState(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<PoolLifecycleState | null> {
   const rows = await db
     .selectDistinct({ state: pools.currentState })
     .from(pools)
     .where(and(eq(pools.pariwarId, pariwarId), eq(pools.claimCaseId, claimCaseId)));
-  return POOL_ORDER.find((state) => rows.some((r) => r.state === state)) ?? null;
+  return poolStateOfClaim(rows.map((r) => r.state));
 }
 
 /**

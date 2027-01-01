@@ -15,7 +15,7 @@ import { MOBILES, createNomineeFindingHarness, errCode, type Harness, type Json,
 
 const CORRECTED = '+919876503333';
 const RELATIVE = { name: 'Zzrelative Prasad', mobile: '+919812309999', address: 'ZZ-Ward 4, Patna', relationship: 'brother' };
-const TOLD = ['approved', 'collection_open', 'closed_paid_elsewhere', 'closed_other_goes_ahead', 'closed_can_file_again', 'review_won'] as const;
+const TOLD = ['approved', 'collection_open', 'collection_closed', 'closed_paid_elsewhere', 'closed_other_goes_ahead', 'closed_can_file_again', 'review_won'] as const;
 type Told = (typeof TOLD)[number];
 
 describe.skipIf(!hasDatabase)('Story 6.46 — the helpline tells an answer that is ⛔ a refusal (live DB)', { timeout: 60_000 }, () => {
@@ -86,13 +86,13 @@ describe.skipIf(!hasDatabase)('Story 6.46 — the helpline tells an answer that 
 
   const force = (w: World, state: string) => forceClaimState(h.td, w.claimCaseId, state);
   /** A pool row for the claim: how a drive opens is ⛔ the subject. */
-  const openPool = (w: World) =>
+  const openPool = (w: World, state: 'live' | 'closed' = 'live') =>
     inScope(h.td, w.pariwarId, async (s) => {
       await s.client.query("SET LOCAL app.pool_state_writer = 'on'");
       await s.client.query(
         `INSERT INTO pools (pool_id, pariwar_id, cycle_id, claim_case_id, pool_index, pool_canonical_identifier, support_category, benefit_mechanism, fixed_amount, current_state, state_event_version, public_token)
-         VALUES ($1, $2, $3, $4, 0, $5, 'death_support', 'pool', 100, 'live', 1, $6)`,
-        [randomUUID(), w.pariwarId, randomUUID(), w.claimCaseId, `P-2026-12-${randomUUID()}`, poolDomain.mintPoolPublicToken()],
+         VALUES ($1, $2, $3, $4, 0, $5, 'death_support', 'pool', 100, $7, 1, $6)`,
+        [randomUUID(), w.pariwarId, randomUUID(), w.claimCaseId, `P-2026-12-${randomUUID()}`, poolDomain.mintPoolPublicToken(), state],
       );
       await s.client.query("SET LOCAL app.pool_state_writer = 'off'");
     });
@@ -120,9 +120,9 @@ describe.skipIf(!hasDatabase)('Story 6.46 — the helpline tells an answer that 
     const w = await world(1);
     const op = await h.staff(w, ['helpline_operator']);
     if (told === 'approved') await force(w, 'state_trustee_approved');
-    if (told === 'collection_open') {
+    if (told === 'collection_open' || told === 'collection_closed') {
       await force(w, 'approved');
-      await openPool(w);
+      await openPool(w, told === 'collection_open' ? 'live' : 'closed');
     }
     if (told === 'review_won') {
       await force(w, 'reversed');

@@ -93,6 +93,7 @@ describe('the card', () => {
   it.each([
     ['approved', 'status_line.approved'],
     ['collection_open', 'status_line.collection_open'],
+    ['collection_closed', 'status_line.collection_closed'],
     ['closed_paid_elsewhere', 'answer_helpline.closed_paid_elsewhere'],
     ['closed_other_goes_ahead', 'answer_helpline.closed_other_goes_ahead'],
     ['closed_can_file_again', 'answer_helpline.closed_can_file_again'],

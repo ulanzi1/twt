@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { HELPLINE_ANSWERS, helplineAnswerOf, type HelplineAnswer, type HelplineAnswerFacts } from '../../src/claim/helpline-answer.js';
+import { requestStep } from '../../src/claim/request-step.js';
 import { CLAIM_LIFECYCLE_STATES, type ClaimLifecycleState } from '../../src/schema/claims.js';
 import { POOL_LIFECYCLE_STATES } from '../../src/schema/pools.js';
 
@@ -52,10 +53,16 @@ describe('Story 6.46 — what the helpline can tell', () => {
     [null, 'approved'],
     ['spawned', 'approved'],
     ['live', 'collection_open'],
-    ['closed', null],
+    ['closed', 'collection_closed'],
     ['settled', null],
   ] as const)('approved, its pool %s ⇒ %s', (pool, told) => {
     expect(answer('approved', { pool })).toBe(told);
+  });
+
+  it('⭐ `2027-01-01-785` — while a collection is to open, open or being checked, the phone and the app name the same step; ⛔ after it', () => {
+    const app = (poolState: HelplineAnswerFacts['pool']) => requestStep({ claimState: 'approved', poolState, hasConfirmedPayment: true, foundAlive: false, closedNoResponse: false });
+    for (const pool of [null, 'spawned', 'live', 'closed'] as const) expect(answer('approved', { pool }), String(pool)).toBe(app(pool));
+    expect([answer('approved', { pool: 'settled' }), app('settled')]).toEqual([null, 'completed']);
   });
 
   it('closed: paid on another ⇒ that, before "goes ahead", before "file again"; none of the three ⇒ nothing', () => {
@@ -82,7 +89,7 @@ describe('Story 6.46 — what the helpline can tell', () => {
 
   it('every answer of the tuple can be given', () => {
     const given = new Set([
-      answer('approved'), answer('approved', { pool: 'live' }), answer('closed', { paidOnAnother: true }), answer('closed', { holderGoesAhead: true }),
+      answer('approved'), answer('approved', { pool: 'live' }), answer('approved', { pool: 'closed' }), answer('closed', { paidOnAnother: true }), answer('closed', { holderGoesAhead: true }),
       answer('closed', { canFileAgain: true }), answer('reversed', { appealStatus: 'reversed' }), answer('reversed', { appealStatus: 'reversed', stillUnderReview: true }),
     ]);
     expect([...given].sort()).toEqual([...HELPLINE_ANSWERS].sort());

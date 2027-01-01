@@ -75,10 +75,10 @@ describe.skipIf(!hasDatabase)('Story 6.46 — what the helpline can tell (live D
   }
 
   describe('approved', () => {
-    it('before the commit, after it with ⛔ pool, and with a `spawned` one ⇒ approved; its collection live ⇒ that; closed or settled ⇒ nothing (DL5)', async () => {
+    it('before the commit, after it with ⛔ pool, and with a `spawned` one ⇒ approved; its collection live or closed ⇒ that (`2027-01-01-785`); settled ⇒ nothing', async () => {
       expect(await answer(await at(await death(), 'state_trustee_approved'))).toBe('approved');
       expect(await answer(await at(await death(), 'approved'))).toBe('approved');
-      for (const [state, told] of [['spawned', 'approved'], ['live', 'collection_open'], ['closed', null], ['settled', null]] as const) {
+      for (const [state, told] of [['spawned', 'approved'], ['live', 'collection_open'], ['closed', 'collection_closed'], ['settled', null]] as const) {
         const mid = await death();
         const cid = await at(mid, 'approved');
         await pool(cid, state);
@@ -88,8 +88,8 @@ describe.skipIf(!hasDatabase)('Story 6.46 — what the helpline can tell (live D
       expect(await answer(await at(await death(), 'settled'))).toBeNull();
     });
 
-    it('⭐ two pools for one claim: a live one wins, then a finished one', async () => {
-      for (const [states, told] of [[['settled', 'live', 'spawned'], 'collection_open'], [['spawned', 'closed'], null], [['spawned', 'settled'], null]] as const) {
+    it('⭐ two pools for one claim: a live one wins, then a closed one, then a settled one', async () => {
+      for (const [states, told] of [[['settled', 'live', 'spawned'], 'collection_open'], [['settled', 'closed', 'spawned'], 'collection_closed'], [['spawned', 'settled'], null]] as const) {
         const cid = await at(await death(), 'approved');
         for (const state of states) await pool(cid, state);
         expect(await answer(cid), states.join()).toBe(told);
@@ -130,13 +130,22 @@ describe.skipIf(!hasDatabase)('Story 6.46 — what the helpline can tell (live D
       expect(new Map(await listed(mid) as [string, string][])).toEqual(new Map([[holder, 'approved'], [cid, 'closed_paid_elsewhere']]));
     });
 
-    it('by a paid one; still after THAT one’s collection has closed (DL5)', async () => {
+    it('by a paid one; still after THAT one’s collection has closed, and after it is settled (DL5)', async () => {
       const mid = await death();
       const holder = await at(mid, 'approved');
       const cid = await closedBy(mid, holder, 'death_already_finally_approved');
       expect(await answer(cid)).toBe('closed_paid_elsewhere');
+      // The paid request has its own line while its payments are checked (`2027-01-01-785`). Both rows carry one time here, so ⛔ order.
       await pool(holder, 'closed');
-      expect(await listed(mid)).toEqual([[cid, 'closed_paid_elsewhere']]);
+      const both = await listed(mid);
+      expect(both).toHaveLength(2);
+      expect(both).toEqual(expect.arrayContaining([[cid, 'closed_paid_elsewhere'], [holder, 'collection_closed']]));
+
+      const later = await death();
+      const second = await at(later, 'approved');
+      await pool(second, 'settled');
+      const closed = await closedBy(later, second, 'death_already_finally_approved');
+      expect(await listed(later)).toEqual([[closed, 'closed_paid_elsewhere']]);
     });
 
     it('⭐ the holder refused, or itself closed ⇒ "file again"; ⛔ while a third request is open', async () => {

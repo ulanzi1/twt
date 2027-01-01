@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 2.9: The Privacy Policy Has a Page `[SURFACE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 **Decided:** DL1 to DL6 and the words W1 to W7, all as proposed (BigDev, `2027-01-01-775`). **Nothing is open for the build.** The counsel question is written, ⛔ not sent; it does not hold up the build.
 
@@ -103,9 +103,9 @@ No predicate that gates a member's access to a benefit is added or changed. Join
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0: before any code**
+- [x] **Task 0: before any code**
   - [x] 0.1 BigDev answered DL1 to DL6 and W1 to W7: `2027-01-01-775`, committed alone. `2026-08-28-167` stands: drafts stay private, and only an approved text is copied here.
-  - [ ] 0.2 `git fetch`; rebase if main moved. `pnpm install` in the worktree.
+  - [x] 0.2 `git fetch`; rebase if main moved. `pnpm install` in the worktree.
   - [x] 0.3 The counsel question is WRITTEN: `_bmad-output/planning-artifacts/counsel-question-2027-01-01-2-9-privacy-policy-and-joining.md`. ⛔ Not sent.
 - [ ] **Task 1: words** (AC 1, 8, 9)
   - [ ] 1.1 New namespace `privacy` (`locales/en/privacy.json`, `locales/hi/privacy.json`): `page_title`, `page_intro`, `version_label`, `effective_label`, `empty_title`, `empty_body` (W1 to W6). Register it in `packages/i18n/src/catalog.ts` in all four places (two imports, both catalogs, `KNOWN_NAMESPACES`) and in `microcopy.yaml`'s `copy_globs` beside `terms.json`.

@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 14.10: Each Visitor Counts as One Visitor `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 **Decided:** the row, and that it comes before members use the public site or the app (`2026-12-31-753` item 6); DL1 to DL4, all as proposed (`2026-12-31-766`). Nothing is open. No question for the Panel.
 
@@ -120,7 +120,7 @@ No predicate that gates a member's access to a benefit is added or changed. The 
 - [x] **Task 5 - The app** (AC5.1, AC5.3 no call without a token, AC5.5).
 - [x] **Task 6 - `compose.yaml`, the image check, the trial** (AC4.1, AC4.6, AC6).
 - [x] **Task 7 - Papers and comments** (AC7).
-- [x] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`, `deploy-settings:test`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac. ⚠ 2027-01-01, from the code review: **the full gate has NOT run.** It is the pull request's CI, and is still owed.
+- [x] **Task 8 - Review,** then lint, typecheck, tests of all packages, `microcopy`, `friction-budget`, `deploy-settings:test`; the full gate once, after the review. ⛔ Every test and image build on the server, none on the Mac. ⚠ 2027-01-01, from the code review: **the full gate has NOT run.** It is the pull request's CI, and is still owed. ✅ 2027-01-01: run `53101890035` on PR #467, 57 of 57.
 
 ### Review Findings
 
@@ -308,3 +308,5 @@ Everything ran on `twt-test` (own folder, own database container); nothing on th
 - 2027-01-01: rebased onto `main` `8011fe805`; validated a second time (v1.3), by reading; 8 findings applied: the first staff account's command needs the setting; the check after the first deployment in two parts (F15); the exact censored names; no call without a token after a 429, in place of a change to the payment screen alone; what has landed since; one more old comment; both directions for the scans; the trial's `deps`.
 - 2027-01-01: built, Tasks 1 to 8; status review; one fresh read, 9 findings: 7 applied, 1 was this record, 1 left as AC5 words it; the fixes read again.
 - 2027-01-01: code review (see Review Findings): 7 patches applied, 3 deferred (14.10-D3 to D5), 12 dismissed. ⚠ **AC5.3 as built is narrower than its words:** after a 429 the member's stored token is given only while it has more than 5 seconds left, not merely "not yet expired". It narrows the chance of a 401 for a token that lapses on the way; a phone clock that is far behind can still cause one.
+- 2027-01-01: PR #467 opened, after a rebase onto `main` `1f23fa00d`. ⚠ Lines above that say "not pushed" were true when written.
+- 2027-01-01: **LANDED** on `main` by fast-forward (`scripts/land.sh 467`), `1f23fa00d..9a68f1882`, 13 commits. PR run `53101890035` 57 of 57 on attempt 2: attempt 1 failed by chance in `claim-peer-mesh.test.ts` (a random id held `98765`). The run before it, `53100033434`, failed `friction-budget`: the story had no declaration, added in `9a68f1882`. main's run `53105174882` 57 of 57. Status `done`. ⛔ Not shown: Cloudflare itself, a deployment, a real phone. **Before the next deployment:** `EDGE_AUTH_SECRET` in Dokploy and the same text in Terraform, or the api does not start; then the check of `infra/dokploy/README.md`.

@@ -4,6 +4,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+⭐ **2027-01-01 — Story 14.10 LANDED on `main`** (PR #467, `9a68f1882`): each line about 14.10 in this file that says it is on its branch is now on `main`. 14.10-D1 to D5 stay open, with their triggers.
+
 ⭐ **2027-01-01 — Story 10.31 LANDED on `main`** (PR #466, `fc28b45ec`): each line about 10.31 in this file that says it is on its branch is now on `main`. 10.31-D1 to D5, T1, CR-D1 and CR-D2 stay open, with their triggers.
 
 ## Deferred from: code review of 10-31-a-news-post-is-never-lost.md (2027-01-01; built on branch, ⛔ landed)
@@ -18532,3 +18534,7 @@ All low. Found by reading; ⛔ run. Owner of each: BigDev. Trigger of each: befo
 - **14.10-D3 — a renewal that fails with a 5xx or a lost network sends the call without a token** [`apps/mobile/lib/session.ts` `getAccessToken`]. Older than Story 14.10, which repairs it for a 429 only. In the last 30 seconds the stored token is still good, but `null` is given; if the next call does reach the server it gets 401, and the payment screen says the session expired while `ShepherdContactCard` deletes the saved contact. By reading, ⛔ not reproduced. The worker's file gives the stored token. Owner: NONE YET. Trigger: the next change to `session.ts`.
 - **14.10-D4 — every other 4xx on a renewal signs the member out** [`apps/mobile/lib/session.ts` `refreshAccessToken`; `worker-session.ts`]. Older than Story 14.10, which leaves out 429 only. A 408, or a 403 challenge from Cloudflare if bot rules are ever switched on, deletes a good 90-day session. Whether Cloudflare would challenge the app is not known. Owner: NONE YET. Trigger: before `enable_bot_management` or a challenge rule covers `/api/v1/*`.
 - **14.10-D5 — Terraform can be set so that no address is ever believed** [`infra/cloudflare/variables.tf` `edge_auth_header_name`, `edge_only_ingress_mechanism`]. The servers read `x-twt-edge-auth` only, and require the secret, while the name is a free variable and `tunnel` / `aop_mtls` write no header at all. The defaults are right. Found by reading. Owner: NONE YET. Trigger: the first change to either variable, or the go-live step of roster Row 72 (h)(iii).
+
+## Deferred from: CI of PR #467, story 14-10-each-visitor-counts-as-one-visitor.md (2027-01-01)
+
+- **A test fails by chance when a random id holds `98765`** [`apps/jobs/tests/claim-peer-mesh.test.ts`, the leg "M3 — a colleague signing in with the number the deceased typed for a nominee", `expect(row.rows[0].j).not.toContain('98765')`]. The row it searches holds UUIDs; run `53101890035` attempt 1 drew `…-9598765389a9`. The same file already notes this at a later leg. Older than this story, which does not touch the file. Owner: NONE YET. Trigger: the next change to that file, or a second such failure.

@@ -17,7 +17,7 @@
 //   `UNSCANNED_STATES`), so an omission is a recorded decision, ⛔ a silent gap.
 // ⛔ Synthetic data only (AC12) — every name below is made up.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +32,7 @@ import {
   type PublicSahyogVivranEntry,
 } from '@twt/contracts/src/public-pages/index.ts';
 
+import { pickPolicy } from '../../src/lib/privacy-render.js';
 import type { ListState, StubEndpoint, StubState, VivranFixture } from './stub-api.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -495,6 +496,26 @@ const TERMS: A11yCase[] = [
       await has(p, 'section.tc > dl.tc-meta');
       await has(p, 'section.tc > dl.tc-pinned');
       await hasNo(p, '.tc-empty');
+    },
+  }),
+];
+
+// ── /privacy (`privacy.astro` → `privacy-render.ts`: empty | content) ────────────────────────────────────────────────────────
+// ⭐ The state follows the FOLDER the page reads (Story 2.9): no complete version, `empty`; one, `content`. So the real policy text is
+// scanned from the day it is added, with no edit here; the other state is named in `UNSCANNED_STATES`.
+const POLICY_FOLDER = join(here, '..', '..', 'src', 'privacy-policy');
+const policyPublished = pickPolicy(existsSync(POLICY_FOLDER) ? readdirSync(POLICY_FOLDER) : []) !== null;
+const PRIVACY: A11yCase[] = [
+  scan({
+    route: '/privacy',
+    state: policyPublished ? 'content' : 'empty',
+    path: '/privacy',
+    phase: 'any',
+    status: 200,
+    reached: async (p) => {
+      await has(p, policyPublished ? 'main .privacy-body' : 'section.privacy-empty');
+      await has(p, policyPublished ? 'main dl.privacy-meta' : 'h2.privacy-empty__title');
+      await hasNo(p, policyPublished ? '.privacy-empty' : '.privacy-body');
     },
   }),
 ];
@@ -1263,7 +1284,7 @@ const MEMORIAM: A11yCase[] = [
   }),
 ];
 
-export const CASES: readonly A11yCase[] = [...ROOT, ...NIYAMAVALI, ...TERMS, ...BLOG, ...STATIC, ...MEMBERS, ...SAHYOG, ...SAHYOG_VIVRAN, ...MEMORIAM];
+export const CASES: readonly A11yCase[] = [...ROOT, ...NIYAMAVALI, ...TERMS, ...PRIVACY, ...BLOG, ...STATIC, ...MEMBERS, ...SAHYOG, ...SAHYOG_VIVRAN, ...MEMORIAM];
 
 /**
  * Render-branch states DELIBERATELY not scanned, by name (⛔ silent gaps). Each is either a strict SUBSET of a scanned
@@ -1277,6 +1298,19 @@ export const UNSCANNED_STATES: readonly { route: string; state: string; why: str
       'UNREACHABLE at the tip: `terms.astro` renders `getEffectiveTc`, which reads `legal_review_status = \'approved\'` ' +
       'ONLY, so `buildTcRenderModel` never receives a pending row and the `<aside class="tc-provisional">` arm is dead',
   },
+  policyPublished
+    ? {
+        route: '/privacy',
+        state: 'empty',
+        why: 'UNREACHABLE while a complete version stands in `src/privacy-policy/`: the page shows the newest one (Story 2.9)',
+      }
+    : {
+        route: '/privacy',
+        state: 'content',
+        why:
+          'nothing is published yet: `src/privacy-policy/` holds no complete version, and ⛔ no made-up policy is committed. The case above ' +
+          'turns to `content` by itself on the day a version is added; a made-up one was scanned on the test server (Story 2.9, Task 7.2)',
+      },
   {
     route: '/in-memoriam',
     state: 'filtered-empty',

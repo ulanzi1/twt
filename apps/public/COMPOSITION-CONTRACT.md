@@ -58,12 +58,13 @@ split trigger firing. Recorded in `deferred-work.md` with this trigger.
 ⛔ **`apps/api/src/modules/public-pages/` is deliberately NOT created.** A module with no
 route is a claim that a boundary exists. It lands with its first consumer.
 
-## Public-shell-rendered surfaces (2.5; `/terms` 2.6; `/blog` 10.5; `/members` 11a.2)
+## Public-shell-rendered surfaces (2.5; `/terms` 2.6; `/privacy` 2.9; `/blog` 10.5; `/members` 11a.2)
 
 | Route | Content | Tier | Indexing | Cache policy |
 | --- | --- | --- | --- | --- |
 | `/niyamavali` | Effective Niyamavali clauses + version/diff selectors | `public` | `index,follow` | `edge_cacheable` |
 | `/terms` | Effective T&C version (sanitized `body_html_rendered`) + provisional banner when pending | `public` | `index,follow` | `edge_cacheable` |
+| `/privacy` | The newest Privacy Policy that has both languages, from `src/privacy-policy/` (no database read); before one is published, a line that says so | `public` | `index,follow` | `edge_cacheable` |
 | `/blog` | Published `public`-audience post cards | `public` | `index,follow` | `edge_cacheable` ⚠ header added by 11a.2 |
 | `/blog/[postId]` | One published `public`-audience post | `public` | `index,follow` | `edge_cacheable` ⚠ header added by 11a.2 |
 | `/members` | ⚠ Shell + FR-91 pagination controls + an explicit **not-yet-published** empty state. ⛔ **NO member data is read or rendered** — Story 11a.3 fills it behind its own anti-enumeration safeguards | `public` | `noindex` (FR-75) | `edge_cacheable` ⭐ 11a.3 must re-decide |
@@ -96,7 +97,7 @@ is **structural, not documented discipline**:
 
 ### Cache TTL
 
-`/niyamavali`, `/terms`, `/blog`, `/blog/[postId]` and `/members` set
+`/niyamavali`, `/terms`, `/privacy`, `/blog`, `/blog/[postId]` and `/members` set
 `Cache-Control: public, max-age=60, s-maxage=300` and `Vary: Accept-Language` (the
 default render negotiates language; the `?lang=` toggle produces distinct cache keys).
 `/404` → `public, max-age=60`; `/500` → `no-store`; `/` redirects and sets none.

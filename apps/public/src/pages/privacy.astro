@@ -1,0 +1,106 @@
+---
+// The Privacy Policy (Story 2.9; AC 1 to 4; `2027-01-01-775`). Server-rendered, works with JS disabled, reads no session.
+// The text is the newest version in `src/privacy-policy/` that has BOTH languages; before there is one, the page says so.
+// ALL display logic lives in the tested pure module `lib/privacy-render.ts`. Only the glob stands here: it needs Astro's markdown.
+import type { MarkdownInstance } from 'astro';
+import { getLocale, isLocale, t } from '@twt/i18n';
+import type { Locale } from '@twt/i18n';
+import { passport } from '@twt/domain';
+
+import PublicShell from '../layouts/PublicShell.astro';
+import { getDb } from '../lib/db.server.js';
+import { ACTIVE_PARIWAR_ID } from '../lib/pariwar.server.js';
+import { buildPrivacyRenderModel, renderPrivacyHtml } from '../lib/privacy-render.js';
+
+const tr = (key: string) => t(key, undefined, { locale, namespace: 'privacy' });
+
+// ── Locale + branding (cache-safe: no session, no member state) ──────────────
+const langParam = Astro.url.searchParams.get('lang');
+const acceptLanguage = Astro.request.headers.get('accept-language') ?? undefined;
+const db = getDb().db;
+const passportRow = await passport.getPariwarPassportCached(db, ACTIVE_PARIWAR_ID);
+const locale: Locale = isLocale(langParam)
+  ? langParam
+  : getLocale({ pariwarPassportLocale: passportRow?.localeDefault, acceptLanguage });
+const trustName =
+  (locale === 'hi'
+    ? (passportRow?.displayNameHi ?? passportRow?.displayNameEn)
+    : (passportRow?.displayNameEn ?? passportRow?.displayNameHi)) ?? tr('page_title');
+const branding = passportRow?.brandingBundle ?? null;
+
+// ── The text: one policy for every Pariwar, so no database read ──────────────
+const files = import.meta.glob<MarkdownInstance<{ effective?: unknown }>>('../privacy-policy/v*.markdown', { eager: true });
+const model = buildPrivacyRenderModel(
+  Object.fromEntries(Object.entries(files).map(([name, file]) => [name, file.frontmatter.effective])),
+  locale,
+  {
+    versionLabel: tr('version_label'),
+    effectiveLabel: tr('effective_label'),
+    emptyTitle: tr('empty_title'),
+    emptyBody: tr('empty_body'),
+  },
+);
+const headHtml = renderPrivacyHtml(model);
+const Content = model.bodyFile === null ? null : files[model.bodyFile]!.Content;
+
+// ── Cache headers, as `/terms`: edge-cacheable, no PII/member-state rendered ──
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+Astro.response.headers.set('Vary', 'Accept-Language');
+
+const pageTitle = tr('page_title');
+const pageDescription = tr('page_intro');
+---
+
+<PublicShell
+  locale={locale}
+  title={pageTitle}
+  description={pageDescription}
+  trustName={trustName}
+  branding={branding}
+>
+  <h1 class="privacy-title">{pageTitle}</h1>
+  <p class="privacy-intro">{pageDescription}</p>
+  <div set:html={headHtml} />
+  {Content && <div class="privacy-body"><Content /></div>}
+</PublicShell>
+
+<style>
+  .privacy-title {
+    font-family: var(--font-display-name);
+    color: var(--color-rule-heavy);
+    margin: 0 0 var(--space-block);
+  }
+  .privacy-intro { color: var(--color-rule-heavy); margin-top: 0; }
+  :global(.privacy-meta) { margin: 0 0 var(--space-block); }
+  :global(.privacy-meta div) {
+    display: flex;
+    gap: var(--space-row);
+    padding: 2px 0;
+    border-bottom: var(--border-hairline) dotted var(--color-rule-hairline);
+  }
+  :global(.privacy-meta dt) { color: var(--color-rule-heavy); min-width: 9rem; font-size: 0.9rem; }
+  :global(.privacy-meta dd) { margin: 0; font-family: var(--font-numeric-tabular); }
+  .privacy-body { font-family: var(--font-body-ledger); line-height: 1.6; }
+  :global(.privacy-body h2), :global(.privacy-body h3) { font-family: var(--font-display-parichay); }
+  :global(.privacy-body h2) {
+    border-bottom: var(--border-hairline) solid var(--color-rule-hairline);
+    padding-bottom: var(--space-row);
+  }
+  :global(.privacy-body table) { width: 100%; border-collapse: collapse; margin: var(--space-block) 0; font-size: 0.95rem; }
+  /* `anywhere`, ⛔ the shell's `break-word`: only `anywhere` lets a column get narrower than its longest word, so a table of four
+     columns fits 360 px. ⛔ No scrolling box around the table: it would have to be reachable by keyboard. */
+  :global(.privacy-body th), :global(.privacy-body td) {
+    border: var(--border-hairline) solid var(--color-rule-hairline);
+    padding: var(--space-row);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  :global(.privacy-empty) {
+    border: var(--border-rule) dashed var(--color-rule-hairline);
+    padding: var(--space-page-gutter);
+    text-align: center;
+    color: var(--color-rule-heavy);
+  }
+  :global(.privacy-empty__title) { margin-top: 0; }
+</style>

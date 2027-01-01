@@ -39,6 +39,19 @@ describe('the terms link in the public footer', () => {
     expect(t('page_title', undefined, { locale: 'hi', namespace: 'terms' })).toBe('नियम और शर्तें');
   });
 
+  it('Story 2.9 (AC 8) — the Privacy Policy stands beside the terms, after them, in the same two ways and under the same rule for the address', () => {
+    expect(FOOTER).toMatch(/\{termsLabel\(locale\)\}<\/a> · <a href=\{privacyHref\(locale\)\}>\{privacyLabel\(locale\)\}<\/a>/);
+    for (const lang of ['hi', 'en']) {
+      expect(FOOTER).toContain(`<a href={privacyHref('${lang}')} hreflang="${lang}" lang="${lang}">{privacyLabel('${lang}')}</a>`);
+    }
+    expect(FOOTER.match(/privacyHref\(/g)).toHaveLength(3);
+    expect(SHELL).toContain('const privacyHref = (lang: Locale): string => `/privacy?lang=${lang}`;');
+    expect(SHELL).toContain("const privacyLabel = (lang: Locale): string => t('page_title', undefined, { locale: lang, namespace: 'privacy' });");
+    expect(t('page_title', undefined, { locale: 'en', namespace: 'privacy' })).toBe('Privacy Policy');
+    expect(t('page_title', undefined, { locale: 'hi', namespace: 'privacy' })).toBe('गोपनीयता नीति');
+    expect(existsSync(path.join(SRC, 'pages/privacy.astro'))).toBe(true);
+  });
+
   it('every page renders the shell, or renders nothing (a redirect or an endpoint)', () => {
     const pages = readdirSync(path.join(SRC, 'pages'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.astro'));
     expect(pages.length).toBeGreaterThan(8);

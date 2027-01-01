@@ -205,6 +205,8 @@
   "tc.retry_hint": "Tap to try loading the Terms & Conditions again.",
   "tc.continue_hint": "Tap to proceed to the next step after accepting the terms.",
   "tc.error_generic": "We couldn't record your acceptance just now. Please try again.",
+  "privacy.title": "Privacy Policy",
+  "privacy.link": "Privacy Policy: how we use your information",
   "payment.continue_hint": "Tap to continue. The payment step will be available soon.",
   "payment.title": "Membership fee",
   "payment.intro": "Complete your one-time membership fee to finish joining. You'll pay securely in your UPI app, then confirm here.",

@@ -79,9 +79,9 @@ describe('the home entry routes to the language screen (AC7; LS6 (a))', () => {
     expect(existsSync(join(MOBILE, 'app', '(settings)', 'language.tsx'))).toBe(true)
   })
 
-  it('the home tab mounts it above NotificationSettingsEntry, only the Terms entry (Story 2.8) between', () => {
+  it('the home tab mounts it above NotificationSettingsEntry, only the Terms entry (Story 2.8) and the privacy link (Story 2.9) between', () => {
     const src = raw('app/(tabs)/index.tsx').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-    expect(src).toMatch(/<LanguageSettingsEntry \/>\s*<TermsEntry \/>\s*<NotificationSettingsEntry \/>/)
+    expect(src).toMatch(/<LanguageSettingsEntry \/>\s*<TermsEntry \/>\s*<YStack [^>]*>\s*<PrivacyPolicyLink words="title" \/>\s*<\/YStack>\s*<NotificationSettingsEntry \/>/)
   })
 })
 

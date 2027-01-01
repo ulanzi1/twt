@@ -18,6 +18,7 @@ import {
 import { AppNotificationsEntry } from 'components/notifications/AppNotificationsEntry'
 import { LanguageSettingsEntry } from 'components/settings/LanguageSettingsEntry'
 import { TermsEntry } from 'components/settings/TermsEntry'
+import { PrivacyPolicyLink } from 'components/settings/PrivacyPolicyLink'
 import { MembershipStatusEntry } from 'components/member-status/MembershipStatusEntry'
 import { PoolOnboardingSettingsEntry } from 'components/pool-onboarding/PoolOnboardingSettingsEntry'
 import { LockInClockWidget } from 'components/lock-in/LockInClockWidget'
@@ -140,6 +141,10 @@ export default function YogdaanTab() {
         <LanguageSettingsEntry />
         {/* Story 2.8 (`2026-12-31-755` DL6) — the way back to the terms after joining: a link to the public page. */}
         <TermsEntry />
+        {/* Story 2.9 (`2027-01-01-775` DL4) — the Privacy Policy, a link to the public page like the terms, in the same quiet look. */}
+        <YStack px="$6" py="$3" opacity={0.6}>
+          <PrivacyPolicyLink words="title" />
+        </YStack>
         {/* Story 5.4 — understated notification-settings (WhatsApp opt-in) entry (a member choice). */}
         <NotificationSettingsEntry />
         {/* Story 5.5 — understated Telegram opt-in entry (a member choice; the mirror side-channel). */}

@@ -46,6 +46,7 @@ import { Button, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
 
 import { CallHelplineCTA } from '../../components/claim/CallHelplineCTA'
 import { ClaimProxyFlowShell } from '../../components/claim/ClaimProxyFlowShell'
+import { PrivacyPolicyLink } from '../../components/settings/PrivacyPolicyLink'
 import { claimApi } from '../../lib/claim-api'
 import { useClaimT } from '../../lib/claim-i18n'
 import { useClaimMemberName } from '../../lib/use-claim-member-name'
@@ -205,6 +206,8 @@ export default function ConsentScreen(): React.ReactElement {
             onToggle={() => setClaimTimeDpdpa((v) => !v)}
             label={t('dpdpa.processing')}
           />
+          {/* Story 2.9 (`2027-01-01-775` DL4) — a link to read, ⛔ a second box: nothing waits on it and nothing is recorded. */}
+          <PrivacyPolicyLink words="link" />
         </YStack>
 
         {error ? <Text color="#C0392B">{error}</Text> : null}

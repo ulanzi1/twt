@@ -84,6 +84,11 @@ import {
   SAHYOG_VIVRAN_NOMINEE_ACCOUNT_FIELD_IDS,
 } from '../../../src/lib/surface-fields.js';
 import {
+  buildPrivacyRenderModel,
+  privacySurfaceFieldIds,
+  renderPrivacyHtml,
+} from '../../../src/lib/privacy-render.js';
+import {
   buildTcRenderModel,
   renderTcHtml,
   tcSurfaceFieldIds,
@@ -324,6 +329,35 @@ describe('PII scrape — T&C public render (/terms, FR-74)', () => {
   it('the empty-state render also leaks nothing', () => {
     const emptyHtml = renderTcHtml(buildTcRenderModel(null, [], TC_LABELS));
     expect(detectNakedPii(emptyHtml)).toEqual([]);
+  });
+});
+
+// ── Story 2.9 — the /privacy public surface, in both its states ──────────────
+// ⚠ What is scanned here is what the page composes ABOVE the text. The policy text itself may name the Trust's published contact,
+// so it has its own check, over the real files: `tests/privacy-policy-check.test.ts`.
+describe.each([
+  ['before publication', {}],
+  ['published', { 'v1.hi.markdown': '2027-05-01', 'v1.en.markdown': '2027-05-01' }],
+])('PII scrape — Privacy Policy public render (/privacy, FR-74) — %s', (_state, effectiveByFile) => {
+  const model = buildPrivacyRenderModel(effectiveByFile, 'hi', {
+    versionLabel: 'संस्करण',
+    effectiveLabel: 'इस तिथि से प्रभावी',
+    emptyTitle: 'गोपनीयता नीति अभी प्रकाशित नहीं हुई है',
+    emptyBody: 'कृपया जल्द ही फिर से देखें।',
+  });
+  const html = renderPrivacyHtml(model);
+  const snapshot: RenderSnapshot = { surfaceId: 'privacy', viewerContext: 'public', html, fields: privacySurfaceFieldIds(model) };
+
+  it('the field set is exactly the one the committed matrix declares', () => {
+    const declared = matrix.surfaces.find((s) => s.id === 'privacy')?.fields.map((f) => f.id) ?? [];
+    expect(snapshot.fields).toEqual(['privacy_body', 'privacy_effective', 'privacy_version']);
+    expect([...declared].sort()).toEqual(snapshot.fields);
+  });
+
+  it('evaluateSnapshot passes: no tier leaks + no naked PII; a planted number fails it', () => {
+    const verdict = evaluateSnapshot(matrix, snapshot);
+    expect(verdict).toMatchObject({ status: 'pass', leaks: [], piiMatches: [] });
+    expect(evaluateSnapshot(matrix, { ...snapshot, html: `${html}<p>9876543210</p>` }).status).toBe('fail');
   });
 });
 

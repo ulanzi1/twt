@@ -3721,3 +3721,6 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **A wait:** the check takes a fraction of a second for most files and a few seconds for very long ones. The member's own identity photo may now wait as long as a field worker's (120 s, was 15 s).
 4. **Nothing is added to any flow.** The typed-in identity step's API no longer takes a photo, which the app never sent. A locked file is taken as before.
 ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted. `apps/mobile` is touched; `apps/public` is ⛔ touched.
+
+**Story 2.9 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2027-01-01-775`; 2027-01-01, branch `story/2-9-the-privacy-policy-has-a-page`):** ⛔ step, screen or choice is added for a member, a family or a visitor. One link to the Privacy Policy, in five places: the foot of every public page, the app's home page, the sign-in page, the terms step of joining, and the claim's consent page. It is optional everywhere: nothing is forced, nothing waits on it, and no agreement is added (DL3 A).
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.

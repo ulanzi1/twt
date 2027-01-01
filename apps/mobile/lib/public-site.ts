@@ -30,6 +30,11 @@ export function termsUrl(locale: string): string {
   return `${publicSiteOrigin}/terms?lang=${encodeURIComponent(locale)}`
 }
 
+/** The public Privacy Policy page (Story 2.9). Until the policy is published that page says so. */
+export function privacyUrl(locale: string): string {
+  return `${publicSiteOrigin}/privacy?lang=${encodeURIComponent(locale)}`
+}
+
 /**
  * Build the public Niyamavali URL for `clauseId` in `locale`. The clauseId is SERVER-returned (the
  * lock-in-status read), never hardcoded in the widget — keeping the policy source server-authoritative.

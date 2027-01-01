@@ -483,6 +483,10 @@ scope:
     # Story 2.6 — the `terms` namespace strings (the public /terms surface).
     - packages/i18n/locales/hi/terms.json
     - packages/i18n/locales/en/terms.json
+    # Story 2.9 — the `privacy` namespace strings (the public /privacy page). ⛔ The policy text itself (`apps/public/src/privacy-policy/`)
+    # is not listed: it is the law's and counsel's wording, and has its own checks.
+    - packages/i18n/locales/hi/privacy.json
+    - packages/i18n/locales/en/privacy.json
     # Story 7.8 — the `close-of-cycle` namespace strings (the FR-19 celebration surface
     # Epic 8's Panchayat Noticeboard + Epic 11b's Sahyog Vivran render). Brings the member
     # register + the STRENGTHENED pool-reality-comparison tone rule to bite this copy so a

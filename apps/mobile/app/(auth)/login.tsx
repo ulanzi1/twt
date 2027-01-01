@@ -18,6 +18,7 @@ import { useLocale, useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
+import { PrivacyPolicyLink } from '../../components/settings/PrivacyPolicyLink'
 import { chooseLanguage } from '../../lib/app-language'
 import { memberAuth } from '../../lib/member-api'
 
@@ -94,6 +95,10 @@ export default function LoginScreen() {
       >
         {otherLanguageName}
       </Button>
+      {/* Story 2.9 (`2027-01-01-775` DL4) — readable before a number is given. */}
+      <YStack self="center">
+        <PrivacyPolicyLink words="title" />
+      </YStack>
     </YStack>
   )
 }

@@ -465,6 +465,8 @@ describe('committed matrix — the POPULATED invariants (Story 11a.1)', () => {
         // it ships its own route — the omission is what the route-coverage leg makes safe.
         // ⚠ Story 11b.10 renamed the parameter to the drive's OPAQUE PUBLIC TOKEN.
         '/sahyog-vivran/[driveToken]',
+        // Story 2.9 — the Privacy Policy (`2027-01-01-775`): a text of the Trust's own, no member data.
+        '/privacy',
         '/terms',
         // ⭐ Dated 2026-12-24 (Story 11b.6): the THIRD Epic 11b surface — the route shipped, so the route-coverage leg
         // demanded its declaration; its name form is its OWN ruling (`2026-12-24-625` Q2 B). The "STAYS UNDECLARED"

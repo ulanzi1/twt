@@ -30,7 +30,7 @@ interface Props {
   hideLanguageToggle?: boolean;
   /**
    * A BILINGUAL `trustName` as its two halves: the header and footer render each under its OWN `lang` (a screen
-   * reader voices each in its language), and the footer has one terms link for each (Story 2.8);
+   * reader voices each in its language), and the footer has one terms link and one privacy link for each (Stories 2.8, 2.9);
    * `<title>` keeps `trustName` (a `<title>` cannot mark its parts). Story
    * 6.30's fallback page (code review 2026-10-11).
    */
@@ -52,6 +52,9 @@ function withLang(next: Locale): string {
 // URL: on `/peer-request` and `/invite` that URL carries a code.
 const termsHref = (lang: Locale): string => `/terms?lang=${lang}`;
 const termsLabel = (lang: Locale): string => t('page_title', undefined, { locale: lang, namespace: 'terms' });
+// The same for the Privacy Policy (Story 2.9, `2027-01-01-775` DL4), also from the language alone.
+const privacyHref = (lang: Locale): string => `/privacy?lang=${lang}`;
+const privacyLabel = (lang: Locale): string => t('page_title', undefined, { locale: lang, namespace: 'privacy' });
 
 // Hex-guard the Pariwar-supplied brand colours before they enter an inline style
 // (defense-in-depth against a malformed config value injecting CSS).
@@ -188,10 +191,13 @@ const pageTitle = title === trustName ? title : `${title} · ${trustName}`;
       <p>
         {trustNameParts ? (
           <>
-            <a href={termsHref('hi')} hreflang="hi" lang="hi">{termsLabel('hi')}</a> / <a href={termsHref('en')} hreflang="en" lang="en">{termsLabel('en')}</a>
+            <a href={termsHref('hi')} hreflang="hi" lang="hi">{termsLabel('hi')}</a> / <a href={termsHref('en')} hreflang="en" lang="en">{termsLabel('en')}</a> ·{' '}
+            <a href={privacyHref('hi')} hreflang="hi" lang="hi">{privacyLabel('hi')}</a> / <a href={privacyHref('en')} hreflang="en" lang="en">{privacyLabel('en')}</a>
           </>
         ) : (
-          <a href={termsHref(locale)}>{termsLabel(locale)}</a>
+          <>
+            <a href={termsHref(locale)}>{termsLabel(locale)}</a> · <a href={privacyHref(locale)}>{privacyLabel(locale)}</a>
+          </>
         )}
       </p>
     </footer>

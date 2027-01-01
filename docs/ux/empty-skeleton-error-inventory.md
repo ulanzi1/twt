@@ -79,6 +79,17 @@ architecture L4783) — re-homed to **Story 2.5** by Decision 2026-06-20-054 (AI
 | **Skeleton/loading** | **N/A — server-rendered, no client fetch.** Delivered as complete HTML; no loading phase (same rationale as `/niyamavali`). | — |
 | **Error** | Delegated to the `/500` route: any failure in the frontmatter read (or the `withPublicScope` read) surfaces as the SSR error fallback. | `500.astro` |
 
+## Surface inventory (Story 2.9 — `apps/public` `/privacy`)
+
+### 6a. `/privacy` — the Privacy Policy
+
+| State | Design | Source |
+| --- | --- | --- |
+| **Empty (not published yet)** | The same dashed card as `/terms`: `empty_title` ("The Privacy Policy is not published yet") + `empty_body` ("Please check back soon."). Shown while `src/privacy-policy/` holds no version in both languages. The title, the line under it and the shell still render. Nothing of a draft is shown. | `privacy.astro`; `lib/privacy-render.ts`; keys `privacy:empty_title` / `privacy:empty_body` |
+| **Published** | Version and date, then the text in the page's language, its tables as real tables that fit 360 px with no sideways scrolling. A newer version in one language only is not shown. | `privacy.astro`; `lib/privacy-render.ts` (`pickPolicy`) |
+| **Skeleton/loading** | **N/A — server-rendered, no client fetch.** | — |
+| **Error** | Delegated to the `/500` route (the branding read, or a file with a bad date, which CI refuses first). | `500.astro` |
+
 ### 7. `/members` — Member Directory (Story 11a.3)
 
 ⭐ **What this surface renders today: REAL MEMBER ROWS** — the presentation-resolved name,
@@ -140,8 +151,8 @@ closure criteria are **not relaxed** by this story, and Row 6 stays `in-progress
 
 ## Coverage attestation
 
-- **Surfaces covered:** 7 (the Niyamavali list + version + diff sub-views + 404 + 500 at
-  Story 2.5; `/terms` added at Story 2.6; **`/members` added at Story 11a.2**).
+- **Surfaces covered:** 8 (the Niyamavali list + version + diff sub-views + 404 + 500 at
+  Story 2.5; `/terms` added at Story 2.6; **`/members` added at Story 11a.2**; `/privacy` added at Story 2.9).
 - ⚠ **NOT covered: `/blog` and `/blog/[postId]`** (Story 10.5) — a real, **recorded** gap,
   ⛔ not an oversight discovered later and ⛔ not quietly filled by this story. See the
   section above; routed with a written trigger in `deferred-work.md`.
@@ -156,6 +167,7 @@ closure criteria are **not relaxed** by this story, and Row 6 stays `in-progress
 
 - **Author-committed (Story 2.5):** BigDev (Solo Builder) — the original inventory artifact.
 - **Author-committed (Story 2.6):** BigDev (Solo Builder) — the `/terms` surface row above.
+- **Author-committed (Story 2.9):** BigDev (Solo Builder) — the `/privacy` surface row above; ⛔ no trustee ratification is claimed for it.
 - **Author-committed (Story 11a.2):** BigDev (Solo Builder) — the `/members` surface row and
   the recorded `/blog` gap. ⛔ **No trustee ratification is fabricated or back-dated for it**
   ([[feedback_record_unattested_no_backfill]]); it is carried **un-attested** exactly as the

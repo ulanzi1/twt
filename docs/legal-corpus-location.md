@@ -46,6 +46,35 @@ for the **operative instrument**. ⇒ they are excluded here and tracked there.
 - ⚠ **Amendments are drafting decisions:** routed and recorded **here** *before* the wording changes
   **there**. ⛔ The act of tracking never changes wording.
 
+## When a privacy policy is published
+
+The page is `/privacy` on the public site (Story 2.9, [Decision `2027-01-01-775`](../.decision-log.md#decision-2027-01-01-775)). It
+shows a text only from `apps/public/src/privacy-policy/` in this repository, and that folder holds **only approved texts**. ⛔ A draft
+never goes there: this repository is public, and a text in that folder is on the page at the next deployment.
+
+1. Counsel has approved the text, and the approval is in `.decision-log.md`. A person has read the Hindi.
+2. Copy both languages as `v<N>.hi.markdown` and `v<N>.en.markdown`, with the next number. ⛔ Not `.md`: CI does not run on a change
+   of `.md` files. Both or neither: with one, the page keeps showing the version before, and CI fails. The older files stay.
+3. The top of each file is exactly this, with the quotes, the same in both. `contacts` lists every email address and phone number the
+   text names, and nothing else:
+
+   ```
+   ---
+   effective: "2027-05-01"
+   contacts:
+     - "name@example.org"
+   ---
+   ```
+
+   The date is the day of the deployment or earlier: the page shows the newest version at once, whatever its date says.
+4. Leave out the draft's title, banner, checklist, `[[…]]` placeholders and internal codes. Headings start at `##`; no HTML.
+   The contact is not called a Data Protection Officer (`2026-11-20-468`).
+5. Read the text once more for a toll-free number (`1800 …`): the checks do not see one.
+6. The tests pass (`apps/public/tests/privacy-policy-check.test.ts` names the file and the reason when they do not). Deploy, and look
+   at the page in both languages.
+7. Give the app stores the address `/privacy?lang=en`: Google looks for "privacy policy" in the title.
+8. Close the go-live rows that waited for the text, with the version number.
+
 ## Access
 
 Counsel and trustees may be granted access to `twt-legal` as appropriate.

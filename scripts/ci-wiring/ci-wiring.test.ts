@@ -163,6 +163,9 @@ describe('scripts/ci-text-only.sh — which files are text', () => {
     ['the friction YAML', ['friction-budget.yaml']],
     ['the workflow itself', ['.github/workflows/ci.yml']],
     ['a file whose name only contains .md', ['apps/api/src/a.md.ts']],
+    // Story 2.9 (AC 7) — a new policy text is published by these two files: every check must run on them. ⛔ Named `.md` they would be "text".
+    ['a privacy policy', ['apps/public/src/privacy-policy/v1.hi.markdown', 'apps/public/src/privacy-policy/v1.en.markdown']],
+    ['one of its files beside the decision log', ['.decision-log.md', 'apps/public/src/privacy-policy/v2.en.markdown']],
     ['an empty list', []],
   ])('%s is not text only', (_, files) => expect(ask(...files)).toBe('false'));
 });

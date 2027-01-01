@@ -1,5 +1,5 @@
 // Story 5.14 (Task 7; AC8, AC9; T6) — where the ask lives and what clears it: the card DIRECTLY after `<HomePromptCards />`, the entry
-// DIRECTLY after `<TelegramNotificationSettingsEntry />` (the existing pin — Language above Notification, with Story 2.8's Terms entry between — unbroken); every account
+// DIRECTLY after `<TelegramNotificationSettingsEntry />` (the existing pin — Language above Notification, with Story 2.8's Terms entry and Story 2.9's privacy link between — unbroken); every account
 // change clears the member read and sign-out clears the card's dismissal; ⛔ a `[t]` dependency in the files this story adds.
 
 import { readFileSync } from 'node:fs'
@@ -15,7 +15,7 @@ describe('the home wiring (AC8, AC9)', () => {
     const src = code('app/(tabs)/index.tsx')
     expect(src).toMatch(/<HomePromptCards \/>\s*<AnnouncementChannelsCard \/>/)
     expect(src).toMatch(/<TelegramNotificationSettingsEntry \/>\s*<AnnouncementChannelsEntry \/>/)
-    expect(src).toMatch(/<LanguageSettingsEntry \/>\s*<TermsEntry \/>\s*<NotificationSettingsEntry \/>/)
+    expect(src).toMatch(/<LanguageSettingsEntry \/>\s*<TermsEntry \/>\s*<YStack [^>]*>\s*<PrivacyPolicyLink words="title" \/>\s*<\/YStack>\s*<NotificationSettingsEntry \/>/)
   })
 })
 

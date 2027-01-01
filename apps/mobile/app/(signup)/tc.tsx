@@ -20,6 +20,7 @@ import { useLocale, useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, H2, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
+import { PrivacyPolicyLink } from '../../components/settings/PrivacyPolicyLink'
 import { memberAuth } from '../../lib/member-api'
 
 interface EffectiveTerms {
@@ -190,6 +191,9 @@ export default function TcScreen() {
             {t('tc.read_more')}
           </Text>
         ) : null}
+
+        {/* Story 2.9 (`2027-01-01-775` DL3, DL4) — to read before accepting; ⛔ an agreement of its own, nothing is recorded. */}
+        <PrivacyPolicyLink words="link" />
 
         {/* The accept checkbox — enabled once the terms have been scrolled through. */}
         <Button

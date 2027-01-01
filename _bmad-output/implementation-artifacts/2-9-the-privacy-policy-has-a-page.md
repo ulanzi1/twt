@@ -179,7 +179,7 @@ Rows were read by a word search for "privacy policy" and "privacy notice"; a row
 - ⛔ Reuse `terms_and_conditions_versions` or add a table, route, permission or flag.
 - ⛔ Write the contact's name, address or the Trust's legal name into code or wording files. They come with the text.
 - ⛔ Write a consent record, or use the unused types `dpdpa_data_processing` / `dpdpa_data_sharing` because their names fit.
-- ⛔ Repair the terms page here (see below).
+- ⛔ Repair the terms page here: that is row `2-10`.
 - The word gate fails on "user", "customer", "donor", "report", "receipt", "invoice" in wording files and in listed code files, comments included. `login.tsx` is one of them. The policy files are not in its list: the law's own words may need them.
 
 ### Facts about the tools
@@ -200,7 +200,7 @@ Rows were read by a word search for "privacy policy" and "privacy notice"; a row
 
 ## Found, not part of this story
 
-⛔ None of these has a row. BigDev says which should have one.
+Items 1 and 2 are row `2-10` (`2027-01-01-776`). Item 3 has ⛔ row; BigDev says whether it should.
 
 1. **The terms can be published in one language only** (F6). A Hindi reader gets whichever language was put in, also on the joining page, where they agree to it. **Needed before go-live.**
 2. **Nobody can publish the terms without calling the API by hand**, and a table in them would come out as loose text (F6).
@@ -236,4 +236,4 @@ No new row. Publishing the text is what Rows 8, 19, 22, 27, 31, 38, 40, 53, 54, 
 | Date | Change |
 |---|---|
 | 2027-01-01 | Story created (v1.0). DL1 to DL6 and W1 to W7 proposed. |
-| 2027-01-01 | v1.1: all decided as proposed (`2027-01-01-775`). |
+| 2027-01-01 | v1.1: all decided as proposed (`2027-01-01-775`). Row `2-10` minted for the terms (`-776`). |

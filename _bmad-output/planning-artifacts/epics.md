@@ -1767,6 +1767,18 @@ So that I know it before I agree, and can look it up later.
 
 **To settle at create-story:** published and versioned like the terms (Story 2.6), or in a simpler way; whether joining asks for agreement to it separately from the terms; its links beside those of Story 2.8.
 
+### Story 2.10: The Terms Can Be Published in Hindi and English `[SURFACE]`
+
+> **Added 2027-01-01** - row `2-10-the-terms-can-be-published-in-hindi-and-english` (`backlog`), author-commit `2027-01-01-776`, found writing Story 2.9. A stub: `bmad-create-story` writes it. **Needed before go-live.**
+
+As **a member or a person who is joining**,
+I want to read the terms in my own language,
+So that I understand what I agree to.
+
+**Why:** one version of the terms holds one text, so the public page and the joining step show the same language to everyone. No screen or script publishes a real text, only two API calls do; a table in the text comes out as loose text; and the page's "provisional" banner can never appear, because only approved versions are read. The text is counsel's.
+
+**To settle at create-story:** how the second language is kept, so that one agreement still points to one version; how an approved text is published; what happens to the banner; whether a member's record shows the language they read (the app already sends it).
+
 ---
 
 ## Epic 3: Member Identity & Lifecycle

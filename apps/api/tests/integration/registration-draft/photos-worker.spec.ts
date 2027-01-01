@@ -8,7 +8,7 @@ import { registrationDraft as drafts } from '@twt/domain';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
+import { expectScannedBeforeStored, saidBy, withScan } from '../_safety-scan.js';
 import { hasDatabase } from '../_setup.js';
 import { jpegWithGps } from '../memorial/_fixture.js';
 import { codeOf, draftHarness, type DraftHarness, MINE, mobileNumber, photoFile, type Res, START, type Worker } from './_harness.js';
@@ -76,6 +76,19 @@ describe.skipIf(!hasDatabase)('Story 13.9a — a field worker adds photos (live 
       at: `registration-draft:${draftId}:upload:draft_identity_photo`,
       clean: 200,
     });
+  });
+
+  it('⭐ Story 7.23 — the draft is checked before the scan: ⛔ an audit line names a draft the worker may not save to', async () => {
+    const { w } = await started();
+    const theirs = (await started()).draftId;
+    const unknown = randomUUID();
+    const scan = vi.fn(async () => ({ outcome: 'refused', reason: 'harmful', signature: 'A.Signature' }) as const);
+    await withScan(d.h.deps, scan, async () => {
+      for (const id of [theirs, unknown]) expect(said(await d.photo(w, id))).toEqual([404, 'registration_draft.not_found']);
+    });
+    expect(scan).not.toHaveBeenCalled();
+    const lines = JSON.stringify(d.h.td.auditSink.events.filter((event) => event.type.startsWith('upload.')));
+    for (const id of [theirs, unknown]) expect(lines).not.toContain(id);
   });
 
   it('a second photo of a kind replaces the first; the same key again answers the same and stores nothing', async () => {

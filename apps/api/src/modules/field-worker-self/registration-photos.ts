@@ -3,7 +3,8 @@
 //   `POST /api/v1/field-worker/me/registrations/:draftId/photos?kind=`   multipart, ONE field `file`, `Idempotency-Key`
 //
 // ⭐ THE ORDER OF REFUSALS (AC2). (1) 404, the drafts switch; (2) 403, the guard; (3) 429; (4) 409 `photos_closed`, before the body is read; (5) the key's own
-// answers; (6) the body, by the member upload's own rules and codes, and then the safety scan (Story 7.23); (7) the draft's rules, before anything is stored and again under lock at the end.
+// answers; (6) the body, by the member upload's own rules and codes; (7) the draft's rules, asked before the safety scan (Story 7.23), again before anything is
+// stored, and under lock at the end.
 // ⭐ NO OBJECT WITHOUT A ROW (AC3, P6). The pending row is COMMITTED, then the object is put, then one transaction holds it. Nothing here deletes an object
 // after a COMMIT that may have landed: whatever is not held stays pending, and the hourly job deletes a pending row and its object after an hour. Only a
 // REFUSAL of the last transaction, which is certain, deletes the object at once.
@@ -57,13 +58,23 @@ export function registerFieldWorkerRegistrationPhotoRoutes(app: FastifyInstance,
         request,
         (p, a) => `registration_draft.photo:${p}:${a}:${fieldWorkerId}:${draftId}:${kind}`,
         async (ctx) => {
+          const photo = await readIdentityPhoto(request);
+          const pariwarId = ids.pariwarId(ctx.pariwarId);
+          // Story 7.23 — ⭐ the draft first: a refused scan writes an audit line that names it, so it must be one this worker may save to.
+          const asked = await openScopeTx(deps, pariwarId);
+          try {
+            await drafts.checkDraftSave(asked.client, { pariwarId, fieldWorkerId, draftId });
+          } catch (err) {
+            return mapDraftError(err);
+          } finally {
+            await closeScopeTx(asked, false);
+          }
           const bytes = await scanUpload(
             deps,
             request,
-            await readIdentityPhoto(request),
+            photo,
             uploadDoor('draft_identity_photo', { actorId: ctx.actorId, pariwarId: ctx.pariwarId, record: `registration-draft:${draftId}` }, photoRefused),
           );
-          const pariwarId = ids.pariwarId(ctx.pariwarId);
           const photoId = ids.registrationDraftPhotoId(randomUUID());
           const objectKey = registrationDraftPhotoObjectKey(pariwarId, photoId);
           const storageObjectKeyCiphertext = await drafts.sealDraftValue(objectKey, { pariwarId, draftId }, deps.encryption);

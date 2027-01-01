@@ -311,16 +311,14 @@ describe('Story 3.3c — KycManualSubmitRequest.name (-378 decision 6)', () => {
     expect(KycManualSubmitRequest.safeParse(manual(name)).success).toBe(false);
   });
 
-  it('trims a leading/trailing-space name and leaves dob / photo as they were', () => {
+  it('trims a leading/trailing-space name and leaves dob as it was', () => {
     const parsed = KycManualSubmitRequest.parse({
       name: '  Asha Devi  ',
       dob: '1990-01-01',
-      photo: 'data:image/jpeg;base64,/9j/4AAQ',
     });
     expect(parsed).toEqual({
       name: 'Asha Devi',
       dob: '1990-01-01',
-      photo: 'data:image/jpeg;base64,/9j/4AAQ',
     });
   });
 });

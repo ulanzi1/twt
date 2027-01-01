@@ -529,7 +529,7 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
       return call(`${KYC_BASE}/confirm`, KycStatusResponse, { transactionId }, true);
     },
 
-    /** Submit the manual fallback (name/dob/optional photo) → member.kyc_manual_fallback (auth). */
+    /** Submit the manual fallback (name and dob) → member.kyc_manual_fallback (auth). */
     kycManualSubmit(input: KycManualSubmitRequest): Promise<KycStatusResult> {
       return call(`${KYC_BASE}/manual`, KycStatusResponse, input, true);
     },

@@ -5,6 +5,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type {
+  BankStatementStorage,
+  ClaimDocumentStorage,
+  HelpdeskAttachmentStorage,
+  IdentityDocumentStorage,
+  MemorialPhotoStorage,
+  SelfVerifyScreenshotStorage,
+} from '@twt/contracts';
 import { describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../src/context.js';
@@ -72,9 +80,24 @@ describe('only the one step makes bytes that may be stored', () => {
       // @ts-expect-error plain bytes
       void deps.memorialPhotoStorage.put('k', plain, o);
       // @ts-expect-error plain bytes
-      void deps.identityDocumentStorage.put('k', plain, o);
+      void deps.identityDocumentStorage.put('k', plain, { contentType: 'image/jpeg' });
+      // @ts-expect-error a content type the identity store does not take
+      void deps.identityDocumentStorage.put('k', checked, { contentType: 'application/pdf' });
     };
     expect(put).toBeTypeOf('function'); // asked by `pnpm typecheck`
+  });
+  it('⛔ nor may a checked store be handed on as its plain port, where any bytes could be put', () => {
+    type HandedOn<Store, Port> = Store extends Port ? true : false;
+    // Each is `false`, or `pnpm typecheck` fails: a port whose `put` is a method again would accept the store.
+    const handedOn: [
+      HandedOn<AppDeps['claimDocumentStorage'], ClaimDocumentStorage>,
+      HandedOn<AppDeps['bankStatementStorage'], BankStatementStorage>,
+      HandedOn<AppDeps['selfVerifyScreenshotStorage'], SelfVerifyScreenshotStorage>,
+      HandedOn<AppDeps['helpdeskAttachmentStorage'], HelpdeskAttachmentStorage>,
+      HandedOn<AppDeps['memorialPhotoStorage'], MemorialPhotoStorage>,
+      HandedOn<AppDeps['identityDocumentStorage'], IdentityDocumentStorage>,
+    ] = [false, false, false, false, false, false];
+    expect(handedOn).not.toContain(true);
   });
 });
 

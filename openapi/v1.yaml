@@ -2282,10 +2282,6 @@ components:
           type: string
           minLength: 1
           maxLength: 40
-        photo:
-          type: string
-          maxLength: 7000000
-          pattern: ^data:image\/(jpeg|jpg|png);base64,
       required:
         - name
         - dob

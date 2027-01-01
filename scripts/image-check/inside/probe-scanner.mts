@@ -1,10 +1,12 @@
 // Story 7.23 (AC10) — run INSIDE the api image (`node --import tsx /check/probe-scanner.mts answers|stopped`): the api's own code asks the REAL file scanner,
-// which has the settings of infra/dokploy/compose.yaml. Both ways: what must be refused is refused, and what families send passes, locked files too.
+// which has the settings of infra/dokploy/compose.yaml. Both ways: what must be refused is refused, and what families send passes, locked files too. It also
+// refuses the order to shut down.
 // Ends with code 1 when one answer is not the right one.
 //
 // ⛔ The harmless test text all scanners know (EICAR) stands here in three pieces: written whole, an antivirus program on a developer's machine removes this file.
 // ⛔ Nothing here comes from a real statement; the files are made here, the statements by packages/bank-parsers' own test helper.
 
+import { connect } from 'node:net';
 import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 
 import type { FileScanVerdict } from '/app/packages/contracts/src/index.ts';
@@ -111,5 +113,21 @@ const answers = await Promise.all(
     return ok;
   }),
 );
+
+// ⛔ The scanner has no password: whoever reaches its port could stop it, if its settings allowed that (F10). Asked LAST: a scanner that obeys is gone.
+const order = (command: string): Promise<string> =>
+  new Promise((resolve) => {
+    const [host, port] = process.env.FILE_SCANNER_ADDRESS!.split(':');
+    const socket = connect(Number(port), host, () => socket.write(`z${command}\0`));
+    let heard = '';
+    socket.setTimeout(5_000, () => socket.destroy());
+    socket.on('data', (piece) => (heard += String(piece)));
+    socket.on('error', () => {});
+    socket.on('close', () => resolve(heard.replaceAll('\0', '').trim()));
+  });
+const toShutdown = await order('SHUTDOWN');
+const stays = toShutdown === 'COMMAND UNAVAILABLE' && (await order('PING')) === 'PONG';
+console.log(`${stays ? 'ok   ' : 'WRONG'} the order to shut down: "${toShutdown}"`);
+
 for (const line of reported) console.log(`the log would say: ${line}`);
-process.exit(answers.every(Boolean) ? 0 : 1);
+process.exit(answers.every(Boolean) && stays ? 0 : 1);

@@ -89,7 +89,7 @@ export interface ClaimDocumentStorage {
    * path scoped by pariwar/claim (the caller mints it). Idempotent per key from the caller's
    * perspective — a re-`put` of the same key overwrites the same object.
    */
-  put(key: string, bytes: Uint8Array, opts: { contentType: string }): Promise<void>;
+  put: (key: string, bytes: Uint8Array, opts: { contentType: string }) => Promise<void>; // ⚠ a property, ⛔ a method: see `CheckedOnly` (apps/api lib/scan-upload.ts)
   /**
    * Fetch the stored object bytes at `key`. The OCR parity job reads the document THIS way
    * (Decision D1 — the bytes are multi-MB, so they are NEVER carried in the pg-boss job

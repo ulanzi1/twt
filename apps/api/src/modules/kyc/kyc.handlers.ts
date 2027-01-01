@@ -417,13 +417,12 @@ export function createKycHandlers(deps: AppDeps) {
         }
         const nameCt = await encryptKycField(body.name, pariwarIdStr, enc);
         const dobCt = await encryptKycField(body.dob, pariwarIdStr, enc);
-        const photoCt = body.photo ? await encryptKycField(body.photo, pariwarIdStr, enc) : null;
         await kyc.upsertMemberKycProfile(scopeTx.tx, {
           memberId,
           pariwarId,
           nameCiphertext: nameCt,
           dobCiphertext: dobCt,
-          photoCiphertext: photoCt,
+          photoCiphertext: null,
           aadhaarMaskedId: null,
           verificationStrength: 'self_declared',
           source: 'manual',

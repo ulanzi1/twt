@@ -18,7 +18,7 @@
 //     confirmed v1 path. NEVER logged; NEVER echoed back (the summary uses a presence flag).
 //   · aadhaar_masked_id   → Tier-3 plaintext (`piiColumn(3, …)`): already masked to last-4
 //     at the provider boundary, so it carries no full identifier. NULLABLE — only a
-//     DigiLocker pull yields it; the manual path (name/dob/photo only) has none.
+//     DigiLocker pull yields it; the manual path (name/dob only) has none.
 // The `piiColumn(tier, fieldClass)` annotations feed the Story 1.16b PII-shielding CI gate.
 //
 // ── verification_strength / source are pgEnums (value-aligned with contracts) ─────────
@@ -78,7 +78,7 @@ export const memberKycProfiles = pgTable('member_kyc_profiles', {
   dobCiphertext: piiColumn(1, 'member_kyc')('dob_ciphertext').notNull(),
 
   // Tier-1 envelope ciphertext of the photo (the mapper's base64 `data:` URI). NULLABLE —
-  // the manual path's photo is optional; a DigiLocker pull always carries one.
+  // the manual path takes none (`2027-01-01-782`); a DigiLocker pull always carries one.
   photoCiphertext: piiColumn(1, 'member_kyc')('photo_ciphertext'),
 
   // Tier-3 plaintext masked Aadhaar (last-4 only, masked at the provider boundary).

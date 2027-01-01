@@ -13,7 +13,7 @@
 // contracts `KycTransactionState`). ALL objects `.strict()` (the kyc/ directory discipline).
 //
 // ── PII discipline (Dev Notes §"Member KYC profile — PII discipline") ─────────────────
-// The manual-submit body carries Tier-1 PII (name / dob / photo) — it is a REQUEST body
+// The manual-submit body carries Tier-1 PII (name / dob) — it is a REQUEST body
 // (never logged; the audit trail carries masked-Aadhaar / transactionId only). The
 // member-facing confirmation view (`KycProfileSummaryResponse`) NEVER echoes the raw photo
 // bytes back — it exposes a `photoPresent` boolean + the masked-Aadhaar last-4 only; the
@@ -83,9 +83,10 @@ export type KycConfirmRequest = z.output<typeof KycConfirmRequest>;
 // ── manual fallback ───────────────────────────────────────────────────────────────────
 
 /**
- * `POST /member/kyc/manual` — the self-declared KYC record. `photo` is an optional base64
- * `data:image/…;base64,…` URI (bounded; NEVER logged — pii-scrape discipline). name/dob are
- * the member's typed values; the record is stored `self_declared` awaiting trustee verify.
+ * `POST /member/kyc/manual` — the self-declared KYC record. name/dob are the member's typed
+ * values; the record is stored `self_declared` awaiting trustee verify. ⛔ No file: the `photo`
+ * this took as text was stored unscanned (Story 7.23, `2027-01-01-782`). A photo comes in by the
+ * identity-documents upload.
  * Story 3.3c: `name` is English-only at INPUT (`-227` cl.1 / `-378` decision 6, `-382`) — stored
  * names in any script are ⛔ rewritten, and no output schema here is gated.
  */
@@ -94,11 +95,6 @@ export const KycManualSubmitRequest = z
     // Story 3.3c — `-227` cl.1 / `-378` d6: input-only; ⛔ transliteration, ⛔ backfill.
     name: EnglishScriptName,
     dob: z.string().trim().min(1).max(40),
-    photo: z
-      .string()
-      .regex(/^data:image\/(jpeg|jpg|png);base64,/, 'photo must be a base64 image data-URI')
-      .max(7_000_000)
-      .optional(),
   })
   .strict();
 export type KycManualSubmitRequest = z.output<typeof KycManualSubmitRequest>;

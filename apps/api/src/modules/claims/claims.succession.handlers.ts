@@ -170,7 +170,7 @@ export function createSuccessionHandlers(deps: AppDeps) {
      * earlier one. The row is written AFTER the object; where ⛔ row can exist the object is deleted, best-effort.
      */
     async postPaper(request: FastifyRequest, reply: FastifyReply): Promise<SuccessionProofResponse> {
-      const { actorId, pariwarId } = adminScope(request);
+      const { scopeTx: requestTx, actorId, pariwarId } = adminScope(request);
       const { claimCaseId, successionClaimId } = params(request) as { claimCaseId: string; successionClaimId: string };
       const proofId = ids.claimSuccessionProofId((request.query as { proof_id: string }).proof_id);
       const audited = (fields: Record<string, unknown>) => ({
@@ -206,6 +206,20 @@ export function createSuccessionHandlers(deps: AppDeps) {
       if (buffer.byteLength === 0) {
         refused('empty');
         throw new BadRequestError('The file is empty', 'succession.empty');
+      }
+      // Story 7.23 — ⭐ asked before the scan: a paper already on file answers as the replay even while the scanner is down, and one that cannot be recorded is
+      // refused unscanned, so that the scan's audit line names only a claim and a person that are there.
+      try {
+        const replay = await claim.precheckSuccessionProof(requestTx.tx, {
+          claimCaseId: ids.claimId(claimCaseId), pariwarId, successionClaimId: ids.claimSuccessionClaimId(successionClaimId), actorId, proofId,
+        });
+        if (replay !== null) {
+          void reply.status(200);
+          return { proof_id: proofId, replayed: true };
+        }
+      } catch (err) {
+        refused(auditReason(err));
+        return translateSuccessionRefusal(err);
       }
       // ⛔ Inside the `try` below: its `finally` would ask the store to delete what it never had.
       const bytes = await scanUpload(

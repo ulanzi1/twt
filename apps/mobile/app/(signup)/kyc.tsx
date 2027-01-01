@@ -17,8 +17,8 @@
 //
 // Reachability note (R2): a real first-signup user reaches this step once Story 3.6 wires
 // member-creation-from-`signup_continuation` + the wizard chrome. 3.3b ships the working
-// screen + SDK; E2E reachability completes in 3.6. The Aadhaar-photo CAPTURE control is
-// deferred (needs an image picker dep) — the manual API/encryption already accept a photo.
+// screen + SDK; E2E reachability completes in 3.6. The typed-in step takes no photo
+// (`2027-01-01-782`): photos come in by the identity-documents flow.
 
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { ScrollView } from 'react-native'
@@ -390,8 +390,7 @@ export default function KycScreen() {
           accessibilityLabel={t('kyc.manual_dob')}
           accessibilityHint={t('kyc.manual_dob_required')}
         />
-        {/* Aadhaar-photo capture (kyc.manual_photo) deferred — needs an image-picker dep;
-            the manual API + encryption already accept an optional base64 photo. */}
+        {/* ⛔ No photo here (`2027-01-01-782`): photos come in by the identity-documents flow, which is scanned. */}
         <Button
           theme="accent"
           height={56}

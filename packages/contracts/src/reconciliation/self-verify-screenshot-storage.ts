@@ -49,7 +49,7 @@ export interface SelfVerifyScreenshotStorage {
    * CALLER mints, scoped by pariwar/pool (never PII in the key). Idempotent per key — a re-`put` of the
    * same key overwrites the same object.
    */
-  put(key: string, bytes: Uint8Array, opts: { contentType: string }): Promise<void>;
+  put: (key: string, bytes: Uint8Array, opts: { contentType: string }) => Promise<void>; // ⚠ a property, ⛔ a method: see `CheckedOnly` (apps/api lib/scan-upload.ts)
   /**
    * Fetch the stored object bytes at `key`. The Story 9.8 reviewer reads the screenshot THIS way (or via
    * a signed URL) — the bytes are never carried in an event/job payload (Decision D2 — the event stores

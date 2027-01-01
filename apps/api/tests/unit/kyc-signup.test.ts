@@ -160,25 +160,21 @@ describe('FR-58C manual-fallback seam (AC3; flag-wired at Story 10.8)', () => {
 });
 
 describe('KycManualSubmitRequest contract validation', () => {
-  it('accepts a name + dob (+ optional data-URI photo)', () => {
+  it('accepts a name + dob', () => {
     expect(KycManualSubmitRequest.safeParse({ name: 'Asha Devi', dob: '1990-01-01' }).success).toBe(
       true,
     );
-    expect(
-      KycManualSubmitRequest.safeParse({
-        name: 'Asha Devi',
-        dob: '1990-01-01',
-        photo: 'data:image/jpeg;base64,/9j/4AAQ',
-      }).success,
-    ).toBe(true);
   });
 
-  it('rejects an empty name, an empty dob, a non-data-URI photo, and unknown keys (.strict)', () => {
+  it('⛔ takes no photo: it would be a file stored unscanned (Story 7.23, 2027-01-01-782)', () => {
+    expect(
+      KycManualSubmitRequest.safeParse({ name: 'Asha Devi', dob: '1990-01-01', photo: 'data:image/jpeg;base64,/9j/4AAQ' }).success,
+    ).toBe(false);
+  });
+
+  it('rejects an empty name, an empty dob, and unknown keys (.strict)', () => {
     expect(KycManualSubmitRequest.safeParse({ name: '', dob: '1990-01-01' }).success).toBe(false);
     expect(KycManualSubmitRequest.safeParse({ name: 'Asha', dob: '' }).success).toBe(false);
-    expect(
-      KycManualSubmitRequest.safeParse({ name: 'Asha', dob: '1990', photo: 'not-a-data-uri' }).success,
-    ).toBe(false);
     expect(
       KycManualSubmitRequest.safeParse({ name: 'Asha', dob: '1990', aadhaar: '1234' }).success,
     ).toBe(false);

@@ -131,7 +131,7 @@ export interface BankStatementStorage {
    * CALLER mints, scoped by pariwar/pool (never PII in the key). Idempotent per key — a re-`put` of the
    * same key overwrites the same object.
    */
-  put(key: string, bytes: Uint8Array, opts: { contentType: string }): Promise<void>;
+  put: (key: string, bytes: Uint8Array, opts: { contentType: string }) => Promise<void>; // ⚠ a property, ⛔ a method: see `CheckedOnly` (apps/api lib/scan-upload.ts)
   /**
    * Fetch the stored object bytes at `key`. The Story 9.4 matcher reads the raw statement THIS way to
    * re-parse it deterministically (Decision D2 — 9.3 stores the blob, 9.4 replays it; the bytes are never

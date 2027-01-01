@@ -193,8 +193,11 @@ describe('helpdesk filing form (new.tsx) — AC1/AC4/AC6/AC7 (review-hardening)'
   it('⭐ Story 7.23 — a file the safety scan refused reads as the unsupported one (DL7); a 503 falls to the gentle line and clears nothing', () => {
     expect(form).toMatch(/err\.code === 'helpdesk\.attachment_unsupported_media_type' \|\| err\.code === 'helpdesk\.attachment_refused'\) \{[^}]*setNotice\(t\('new\.error_unsupported'\)\)/)
     expect(form).not.toContain('upload.scanner_unavailable')
-    const failed = form.slice(form.indexOf('Dignified, code-keyed failure copy'))
-    expect(failed.slice(0, failed.indexOf('setBusy(false)'))).not.toMatch(/set(Files|Attachments|Subject|Body)\(/)
+    const from = form.indexOf('Dignified, code-keyed failure copy')
+    expect(from, 'the failure branch is not found').toBeGreaterThan(-1)
+    const to = form.indexOf('setBusy(false)', from)
+    expect(to, 'the end of the failure branch is not found').toBeGreaterThan(from)
+    expect(form.slice(from, to)).not.toMatch(/set(Files|Attachments|Subject|Body)\(/)
   })
 })
 

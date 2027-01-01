@@ -11,7 +11,7 @@
 
 export interface MemorialPhotoStorage {
   /** Store `bytes` at `key` with the given content type (overwrite-safe — the key is a fresh UUID per Send). */
-  put(key: string, bytes: Uint8Array, opts: { contentType: string }): Promise<void>;
+  put: (key: string, bytes: Uint8Array, opts: { contentType: string }) => Promise<void>; // ⚠ a property, ⛔ a method: see `CheckedOnly` (apps/api lib/scan-upload.ts)
   /** A time-limited signed read URL for `key` (the private bucket's only read path). */
   signedReadUrl(key: string, ttlSeconds: number): Promise<string>;
   /** Delete `key` — failure cleanup of THIS request's own `put`, and the erasure (MA15). Best-effort by the caller. */

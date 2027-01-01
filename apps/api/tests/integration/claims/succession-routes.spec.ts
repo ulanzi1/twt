@@ -4,11 +4,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { encryption, member as memberDomain } from '@twt/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { deleteClaimPapersAfterErasure } from '../../../src/modules/claims/claim-paper-erasure.js';
 import { FILE_REFUSED_MESSAGE } from '../../../src/lib/scan-upload.js';
-import { expectScannedBeforeStored, saidBy } from '../_safety-scan.js';
+import { expectScannedBeforeStored, saidBy, withScan } from '../_safety-scan.js';
 import { hasDatabase } from '../_setup.js';
 import { createNomineeFindingHarness, errCode, errOf, type Harness, type Json, type Staff, type World } from './_nominee-finding-world.js';
 
@@ -221,6 +221,51 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the succession routes (live DB)',
     expect(h.audits('admin_claim.succession_paper_rejected', w).map((e) => (e.context as Json).reason)).toEqual([
       ...new Array<string>(3).fill('succession.file_refused'), ...new Array<string>(2).fill('upload.scanner_unavailable'),
     ]);
+  });
+
+  it('⭐ Story 7.23 — a paper already on file answers as the replay while the scanner is down; one that cannot be recorded is refused unscanned', async () => {
+    const w = await h.world(1);
+    const { op, da, trustee } = await people(w);
+    await h.foundAndUpheld(w, { op, da, trustee });
+    const sid = randomUUID();
+    expect((await record(op, w, { succession_claim_id: sid })).statusCode).toBe(201);
+    const proofId = randomUUID();
+    expect((await upload(op, w, sid, '%PDF-1.4 one', 'application/pdf', proofId)).statusCode).toBe(201);
+    const scan = vi.fn(() => Promise.reject(new Error('connect ECONNREFUSED')));
+    const [again, nobody] = await withScan(h.deps, scan, async () => [
+      await upload(op, w, sid, '%PDF-1.4 one', 'application/pdf', proofId),
+      await upload(op, w, randomUUID()),
+    ] as const);
+    expect([again.statusCode, again.json()]).toEqual([200, { proof_id: proofId, replayed: true }]);
+    expect(nobody.statusCode, nobody.body).toBe(404);
+    expect(scan).not.toHaveBeenCalled();
+  });
+
+  it('a person answered while the paper is scanned: the write refuses, and the object it stored is deleted', async () => {
+    const w = await h.world(1);
+    const { op, da, trustee } = await people(w);
+    await h.foundAndUpheld(w, { op, da, trustee });
+    const other = await h.staff(w, ['trustee_panel']);
+    const sid = randomUUID();
+    expect((await record(op, w, { succession_claim_id: sid })).statusCode).toBe(201);
+    expect((await upload(op, w, sid)).statusCode).toBe(201);
+    await h.stepUp(other, h.CONTEXTS.succession);
+    const before = h.td.claimDocumentStorage.store.size;
+    const put = vi.spyOn(h.td.claimDocumentStorage, 'put');
+    // The check before the scan passes; the trustee's no lands while the file is being looked into.
+    const scan = async () => {
+      const no = await act(other, w, sid, 'decline', { note: 'ZZ-DECISION-NOTE', told_missing: 'ZZ-WHAT-WAS-MISSING' });
+      expect(no.statusCode, no.body).toBe(201);
+      return { outcome: 'clean' } as const;
+    };
+    try {
+      const res = await withScan(h.deps, scan, () => upload(op, w, sid, '%PDF-1.4 two'));
+      expect(errCode(res), res.body).toBe('succession.not_waiting');
+      expect(put).toHaveBeenCalledTimes(1);
+      expect(h.td.claimDocumentStorage.store.size).toBe(before);
+    } finally {
+      put.mockRestore();
+    }
   });
 
   it('a District Admin can neither record nor decide; a paper refused leaves ⛔ object behind', async () => {

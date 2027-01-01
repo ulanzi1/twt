@@ -27,9 +27,12 @@ declare const checked: unique symbol;
 /** Bytes that may be stored. */
 export type CheckedBytes = Uint8Array & { readonly [checked]: true };
 
-/** A store that takes only checked bytes. */
-export type CheckedOnly<S extends { put(key: string, bytes: Uint8Array, opts: { contentType: string }): Promise<void> }> = Omit<S, 'put'> & {
-  put(key: string, bytes: CheckedBytes, opts: { contentType: string }): Promise<void>;
+/**
+ * A store that takes only checked bytes. ⭐ It is ⛔ the port: `put` is a PROPERTY in each port and here, so the compiler refuses to hand this store to code
+ * typed with the port, which could put any bytes. A method would be compared both ways and let it through (fenced by tests/unit/scan-upload-fence.test.ts).
+ */
+export type CheckedOnly<S extends { put: (key: string, bytes: Uint8Array, opts: never) => Promise<void> }> = Omit<S, 'put'> & {
+  put: (key: string, bytes: CheckedBytes, opts: Parameters<S['put']>[2]) => Promise<void>;
 };
 
 /** What staff read when the scan refuses a file, and when a file could not be stored: the sentences approved for statements (S1, S2). Three pages print them. */

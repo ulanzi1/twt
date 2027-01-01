@@ -75,7 +75,7 @@ export interface HelpdeskAttachmentStorage {
    * Store `bytes` at `key` with the given content type. `key` is an opaque, non-PII object path the
    * caller mints (scoped by pariwar/ticket). Idempotent per key -- a re-`put` overwrites the object.
    */
-  put(key: string, bytes: Uint8Array, opts: { contentType: string }): Promise<void>;
+  put: (key: string, bytes: Uint8Array, opts: { contentType: string }) => Promise<void>; // ⚠ a property, ⛔ a method: see `CheckedOnly` (apps/api lib/scan-upload.ts)
   /**
    * Mint a short-lived signed READ URL for `key`. `ttlSeconds` is small -- the URL is handed to the
    * owning member's ticket-detail screen and must expire quickly. NEVER long-lived or public.

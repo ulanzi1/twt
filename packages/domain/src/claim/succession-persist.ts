@@ -36,6 +36,7 @@ import { type EffectiveNomineeDeclaration, getEffectiveNomineeDeclaration } from
 import { haveRelativesDisagreed, readNomineeFindingWait, readNomineeInvestigationsOfDeath } from './nominee-finding-approval.js';
 import { NOMINEE_DOUBT_RAISABLE_STATES } from './nominee-lock.js';
 import { appendStepBackToDeath, lockClaimsOfDeath } from './nominee-vote-undo.js';
+import { getClaimCase } from './read.js';
 
 interface ActInput {
   readonly claimCaseId: ClaimId;
@@ -80,14 +81,14 @@ async function openAct(client: pg.PoolClient, input: Omit<ActInput, 'successionC
   return { client, db, claim: locked.claim, all: locked.all, people, refuse };
 }
 
-function personOf(act: Act, id: string): ClaimSuccessionClaimRow {
+function personOf(act: Pick<Act, 'people' | 'refuse'>, id: string): ClaimSuccessionClaimRow {
   const row = act.people.find((p) => sameId(p.successionClaimId, id));
   if (!row) throw act.refuse('person_not_found', 'no such person on this claim');
   return row;
 }
 
 /** DL4 — recorded, decided and taken back while the claim is in review or between the final vote and the commit. */
-function assertInWindow(act: Act): void {
+function assertInWindow(act: Pick<Act, 'claim' | 'refuse'>): void {
   const state = act.claim.currentState;
   if (state === 'approved' || state === 'settled') throw act.refuse('claim_committed', `the claim is '${state}'`);
   if (!(NOMINEE_DOUBT_RAISABLE_STATES as readonly string[]).includes(state)) throw act.refuse('claim_not_in_window', `the claim is '${state}'`);
@@ -147,7 +148,7 @@ function leadsTo(people: readonly ClaimSuccessionClaimRow[], from: ClaimSuccessi
 }
 
 /** ⭐ AC15 — an act on a person who has since been answered is ⛔ replayed as if it still stood. */
-function assertStillRecorded(act: Act, person: ClaimSuccessionClaimRow): void {
+function assertStillRecorded(act: Pick<Act, 'refuse'>, person: ClaimSuccessionClaimRow): void {
   if (person.status !== 'recorded') throw act.refuse('not_waiting', 'this person was answered since');
 }
 
@@ -207,9 +208,11 @@ export interface AddSuccessionProofInput extends ActInput {
   readonly sizeBytes: number;
 }
 
-/** ⭐ DL8 — one more paper. ⛔ It replaces an earlier one. While the person still waits for an answer. */
-export async function addSuccessionProof(client: pg.PoolClient, input: AddSuccessionProofInput): Promise<{ readonly proofId: string; readonly replayed: boolean }> {
-  const act = await openAct(client, input);
+/** What `addSuccessionProof` refuses, and its replay — one rule for the check before the file is scanned and for the write. */
+async function checkProof(
+  act: Pick<Act, 'db' | 'claim' | 'people' | 'refuse'>,
+  input: Pick<AddSuccessionProofInput, 'pariwarId' | 'successionClaimId' | 'proofId' | 'actorId'>,
+): Promise<{ readonly person: ClaimSuccessionClaimRow; readonly replay: { readonly proofId: string; readonly replayed: true } | null }> {
   const person = personOf(act, input.successionClaimId);
   const [same] = await act.db
     .select()
@@ -221,10 +224,36 @@ export async function addSuccessionProof(client: pg.PoolClient, input: AddSucces
       throw act.refuse('id_conflict', 'that id is already used');
     }
     assertStillRecorded(act, person);
-    return { proofId: same.proofId, replayed: true };
+    return { person, replay: { proofId: same.proofId, replayed: true } };
   }
   assertInWindow(act);
   if (person.status !== 'recorded') throw act.refuse('not_waiting', 'this person was already answered — record them again to add papers');
+  return { person, replay: null };
+}
+
+/**
+ * Story 7.23 — asked BEFORE a paper is scanned and stored: a paper already on file answers as the replay, whatever the scanner does now, and a paper that
+ * could not be recorded is refused without being scanned. ⛔ No lock and nothing written: `addSuccessionProof` asks the same again under its locks.
+ */
+export async function precheckSuccessionProof(
+  db: Db,
+  input: Pick<AddSuccessionProofInput, 'claimCaseId' | 'pariwarId' | 'successionClaimId' | 'proofId' | 'actorId'>,
+): Promise<{ readonly proofId: string; readonly replayed: true } | null> {
+  const refuse: Act['refuse'] = (reason, detail, endsOn = null) => new SuccessionRefusedError(input.claimCaseId, reason, detail, endsOn);
+  const claimRow = await getClaimCase(db, input.pariwarId, input.claimCaseId);
+  if (!claimRow) throw refuse('claim_not_found', 'no such claim');
+  const people = await db
+    .select()
+    .from(claimSuccessionClaims)
+    .where(and(eq(claimSuccessionClaims.pariwarId, input.pariwarId), eq(claimSuccessionClaims.claimCaseId, claimRow.claimCaseId)));
+  return (await checkProof({ db, claim: claimRow, people, refuse }, input)).replay;
+}
+
+/** ⭐ DL8 — one more paper. ⛔ It replaces an earlier one. While the person still waits for an answer. */
+export async function addSuccessionProof(client: pg.PoolClient, input: AddSuccessionProofInput): Promise<{ readonly proofId: string; readonly replayed: boolean }> {
+  const act = await openAct(client, input);
+  const { person, replay } = await checkProof(act, input);
+  if (replay !== null) return replay;
   try {
     await act.db.insert(claimSuccessionProofs).values({
       proofId: input.proofId,

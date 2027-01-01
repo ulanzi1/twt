@@ -299,7 +299,8 @@ services:
     environment:
       # ⛔ Without the first three it says "OK" to what it could not look into.
       CLAMD_CONF_AlertExceedsMax: "yes"
-      CLAMD_CONF_MaxFileSize: "400M" # as large as all it unpacks from one file together (MaxScanSize, 400M)
+      CLAMD_CONF_MaxScanSize: "400M" # all it unpacks from one file together; written out because the image's name moves
+      CLAMD_CONF_MaxFileSize: "400M" # as large: at its own 100M, one larger file inside gets "OK"
       CLAMD_CONF_AlertOLE2Macros: "yes"
       CLAMD_CONF_MaxScanTime: "30000" # milliseconds. ⚠ The api waits 35 s (packages/platform-adapters/src/statement-scanner/clamd.ts)
       CLAMD_CONF_StreamMaxLength: "20M" # our largest upload is 10 MiB

@@ -14,7 +14,7 @@
 
 export interface IdentityDocumentStorage {
   /** Store `bytes` at `key` with `Content-Type` and `Cache-Control: private, no-store` (`IDENTITY_DOCUMENT_OBJECT_METADATA`). */
-  put(key: string, bytes: Uint8Array, opts: { contentType: 'image/jpeg' }): Promise<void>;
+  put: (key: string, bytes: Uint8Array, opts: { contentType: 'image/jpeg' }) => Promise<void>; // ⚠ a property, ⛔ a method: see `CheckedOnly` (apps/api lib/scan-upload.ts)
   /** A time-limited signed read URL for `key` — the private bucket's only read path (`IDENTITY_DOCUMENT_URL_TTL_SECONDS`). */
   signedReadUrl(key: string, ttlSeconds: number): Promise<string>;
   /** Delete `key`. Deleting a key that is already gone is NOT an error (a retried sweep must be idempotent). */

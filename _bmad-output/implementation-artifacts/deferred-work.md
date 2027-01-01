@@ -18442,6 +18442,8 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 ⭐ **2026-12-31 — Story 14.9 LANDED on `main`** (PR #458, `b0da2bc52`): each closure above marked "(on its branch, ⛔ landed)" for Story 14.9 is now on `main`. The lines themselves are not edited.
 
+⭐ **2027-01-01 — Story 14.13 LANDED on `main`** (PR #465, `102772978`): each line in this file marked "(Story 14.13; on its branch, ⛔ landed)" or "(code review of Story 14.13; on its branch, ⛔ landed)" is now on `main`. 14.13-D1 and 14.13-D2 stay open, with their owners.
+
 ## Deferred from: code review of 2-8-member-notices-are-short-and-the-terms-carry-the-rest (2026-12-31)
 
 - **Links built on tamagui's `Button` are likely announced as "button"** [`apps/mobile/components/sahyog-vivran/SahyogVivranEntry.tsx`, and other `accessibilityRole="link"` uses on a tamagui `Button`]. `Button` 2.1.0 sets `role="button"` by default, and `role` wins over `accessibilityRole`. Read in the library source, not checked on a device. Passing `role="link"` is the fix to try. The comment there that such a `Button` is not accessible looks out of date (`@tamagui/web` 2.1.0 sets `accessible` when `tabIndex` is 0).

@@ -4,7 +4,7 @@ baseline_commit: 4898bfcb3
 
 # Story 14.13: The Migrations Run on a Real Database `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 **Decided:** the row, and that it comes before the first deployment (code review of 14.9); DL1 to DL4, all as proposed (BigDev, `2026-12-31-764`); DL4 is built in its narrower form (the dated line on `-764`, from the validation). Nothing is open. No question for the Trustee Panel.
 
@@ -116,9 +116,9 @@ so that a new database can be made at all.
   - [x] 4.4 Roster Row 26: a dated line with F10 and F11, and the one question to ask a real instance first: `SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname IN ('postgres', 'cloudsqlsuperuser')`. ⛔ No leg moves.
   - [x] 4.5 ⛔ Not `docs/runbooks/deploy.md` or `job-queue-operations.md`: two trustees signed them, and a material change needs their signature again. If a sentence there becomes wrong, tell BigDev.
   - [x] 4.6 F12 is in `deferred-work.md` as 14.13-D1 (DL2 A), with a dated line: the way out also means handing over the tables' ownership.
-- [ ] **Task 5: finish**
+- [x] **Task 5: finish**
   - [x] 5.1 On the server ⛔ never on the Mac: the new spec, the domain, events and api suites, the RLS specs, `pnpm lint`, `typecheck`; AC4 and AC5 by comparing `pg_dump --schema-only` and `pg_auth_members` before and after.
-  - [ ] 5.2 `bmad-code-review 14.13`; every patch is read by somebody other than its author. The gate is the pull request's CI run, its four image jobs among them: write its number here. ⛔ No `ci:local` on top of it (BigDev, 2026-12-31).
+  - [x] 5.2 `bmad-code-review 14.13`; every patch is read by somebody other than its author. The gate is the pull request's CI run, its four image jobs among them: write its number here. ⛔ No `ci:local` on top of it (BigDev, 2026-12-31). **→ 2027-01-01: PR #465; its run `53055654060`, 57 of 57 on the first attempt, the four image jobs among them; main's run `53057852453`, 57 of 57.**
 
 ### Review Findings
 
@@ -196,7 +196,7 @@ Reviewed `976855e96..ab45c4514` (18 files, +788/-85) with three fresh layers (Bl
 | 16: `done` means landed | covered: story and row stay `review`; Task 5.2 open |
 | 17: a pattern tested both ways | **REAL GAP:** patches 1 and 4 |
 
-**The same families after the patches, 2027-01-01:** 14 is **covered**: every patch was read by readers who did not write it, four rounds, named below. 17 is **covered-by-test**: both directions for each word and each form, 60 one-line breaks each caught, and a random sweep judged by Postgres itself. 16 as before: story and row stay `review` until the pull request has landed.
+**The same families after the patches, 2027-01-01:** 14 is **covered**: every patch was read by readers who did not write it, four rounds, named below. 17 is **covered-by-test**: both directions for each word and each form, 60 one-line breaks each caught, and a random sweep judged by Postgres itself. 16 as before: story and row stay `review` until the pull request has landed. ⭐ **Landed 2027-01-01** (PR #465): family 16 is met; story and row are `done`.
 
 ### The patches, and who read them (2027-01-01; checklist family 14)
 
@@ -378,6 +378,7 @@ Everything ran on the test server twt-test (⛔ nothing on the Mac): work folder
 - **Runbooks (4.5):** `deploy.md` and `job-queue-operations.md` read; no sentence becomes wrong; not touched.
 - ⛔ **Not shown:** anything against Cloud SQL; the api under that login beyond its start and the sign-in; jobs under any login but the superuser.
 - **Open: Task 5.2**, the code review and the pull request's CI run.
+- **2027-01-01: Task 5.2 closed.** Landed by PR #465; nothing of this story is open. What it leaves to others: 14.13-D1 and 14.13-D2 in `deferred-work.md`, row `14-12`, roster Row 26.
 - **Code review, 2027-01-01** (Claude Fable 5.2, `bmad-code-review 14.13`): 2 decisions (BigDev), 12 patches, all applied; the patches were read in four rounds by readers who did not write them, until a round found nothing above low. What was tried is in "The patches, and who read them". `applyMigrations` now always goes through drizzle's `dialect.migrate` with the migrations it has read itself; without a number of old migrations (`oldMigrations`, default 0) every migration gets the stop; `migrate.ts` passes 272.
 
 ### File List
@@ -404,3 +405,5 @@ Everything ran on the test server twt-test (⛔ nothing on the Mac): work folder
 - 2026-12-31: v1.2, validated; 12 findings, all applied (BigDev: "all"). DL4 is built around the statements that read or change rows, not around the whole run (F14; dated line on `-764`). F8, F9 and F11 longer; F14 to F16 new; a cost added to each of DL1 to DL3; AC3, AC6, AC8, AC9, AC10; Tasks 0.2, 1.5 (new), 2.1, 2.4, 3.4a (new), 4.1, 4.2, 4.6, 5.2; traps 7 to 9; the guard in the Dev Notes. A second reader of these changes found 8 points, all applied; two of them were then tried (the narrower guard over all 272; F15). Still `ready-for-dev`.
 - 2026-12-31: BUILT (`bmad-dev-story 14.13`), rebased onto `976855e96`. Tasks 0 to 4 and 5.1 done; 5.2 (code review, pull request) open.
 - 2027-01-01: CODE REVIEW (`bmad-code-review 14.13`, with the three points of an earlier outside review, all confirmed). D1 and D2 decided by BigDev; 12 patches applied; four rounds of readers on the patches. Status stays `review`: not landed.
+- 2027-01-01: rebased onto main `e6033a968`; PR #465 opened. ⚠ Lines above that say "not pushed" or "not landed" were true when written.
+- 2027-01-01: **LANDED** on `main` by fast-forward, `e6033a968..102772978`, 13 commits. PR run `53055654060` and main's run `53057852453`, both 57 of 57. Status `done`. ⛔ Not shown, as before: Cloud SQL; jobs and the public site under their own logins (row `14-12`, roster Row 26).

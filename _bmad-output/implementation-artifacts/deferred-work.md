@@ -4,6 +4,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+⭐ **2027-01-01 — Story 10.31 LANDED on `main`** (PR #466, `fc28b45ec`): each line about 10.31 in this file that says it is on its branch is now on `main`. 10.31-D1 to D5, T1, CR-D1 and CR-D2 stay open, with their triggers.
+
 ## Deferred from: code review of 10-31-a-news-post-is-never-lost.md (2027-01-01; built on branch, ⛔ landed)
 
 - **10.31-CR-D1 — a late first try can drop a post for good.** The 24 hours in which a member who was certainly not reached is tried again count from publication (DL3, AC 8). If the first run comes later than that (the jobs service was down for more than a day after a publication) and that run fails through our own fault (no push key, the key service is away), the notice is marked finished with nobody told, although the 7 days are not over. One alarm says so. Polls share the code; their 24 hours count from the opening (`member-notice.ts`, `tellAudience`). ⭐ Trigger: the first such alarm, or a change to DL3.

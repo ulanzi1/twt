@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 10.31: A News Post Is Never Lost `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 **Decided:** DL0 to DL6 and the staff words W1 to W6 (BigDev, `2026-12-31-752`), all as proposed. The audiences "role" and "cohort" leave the staff page (`-752`, dated line, item 9). Nothing is open. No question for the Trustee Panel (see "Why no Panel question"). Story 5.15 has landed: nothing holds the build.
 
@@ -337,3 +337,5 @@ CHANGED
 
 - 2027-01-01: built by `bmad-dev-story` (Tasks 1 to 8); ready-for-dev -> in-progress -> review.
 - 2027-01-01: code review (`bmad-code-review`): 2 decisions (`-752`, dated line, items 10 and 11), 6 patches applied, 2 deferred; row 5-20 added. The row stays review until the code is on `main`.
+- 2027-01-01: PR #466 opened. ⚠ Lines above that say "not pushed" or "not landed" were true when written.
+- 2027-01-01: **LANDED** on `main` by fast-forward (`scripts/land.sh 466`), `8011fe805..fc28b45ec`, 10 commits. PR run `53095974703` and main's run `53097794237`, both 57 of 57. Status `done`. ⛔ Not shown: a real phone; the jobs service under its production login (nine tables, roster Row 26); the staff page in a browser as the code review changed it.

@@ -2520,6 +2520,18 @@ real producers.
 
 **Open:** the phone check was made for the front of the card: it must be tried on real backs, and does not work on iPhones yet; DigiLocker may not give the parent's or spouse's name. **Go-live waits for** counsel: may the address be taken and kept, may an Aadhaar card be required, may gender and the name be kept.
 
+### Story 3.26: A Late or Failed Session Renewal Never Harms the Member's Session `[CORRECTIVE]`
+
+> Added 2027-01-01 by BigDev (row `3-26-a-late-or-failed-renewal-never-harms-the-members-session`, `backlog`; no story file yet). It takes 14.10-D1 and 14.10-D3 (`deferred-work.md`), found at the code review of Story 14.10 and older than it. Both in `apps/mobile/lib/session.ts`; seen by reading, not reproduced.
+> 1. A renewal still on its way when the member signs out, or when another member signs in on the phone, saves its new tokens over the cleared or newer session; refused late, it clears the newer one. The field worker's file guards against this.
+> 2. A renewal that fails with a 5xx or a lost network sends the call without a token although the stored one is still good. If that call reaches the server, the payment screen says the session has expired and the saved staff contact is deleted.
+
+As a member,
+I want the app to stay as I left it,
+So that signing out keeps me signed out, and a server fault does not sign me out in all but name.
+
+**To settle at create-story:** whether the member's file takes the field worker's guard (the session epoch) as it is; how much time a stored token must have left to be sent after a failed renewal (Story 14.10 keeps 5 seconds after a 429).
+
 ---
 
 ## Epic 4: Niyamavali Rules Engine & Member Validity Service

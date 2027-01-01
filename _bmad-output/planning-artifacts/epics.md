@@ -1779,6 +1779,18 @@ So that I understand what I agree to.
 
 **To settle at create-story:** how the second language is kept, so that one agreement still points to one version; how an approved text is published; what happens to the banner; whether a member's record shows the language they read (the app already sends it).
 
+### Story 2.11: A Person Can Ask on the Website for Their Account to Be Deleted `[SURFACE]`
+
+> **Added 2027-01-01** - row `2-11-a-person-can-ask-on-the-website-for-their-account-to-be-deleted` (`backlog`), author-commit `2027-01-01-778`, found writing Story 2.9. A stub: `bmad-create-story` writes it. **Needed before go-live.**
+
+As **a person who has, or had, an account in the app**,
+I want to ask on the website for my account and my data to be deleted,
+So that I can do it without the app.
+
+**Why:** Google asks for such a web address from every app in which people make an account, and it must work without installing the app again. An email address or a form is enough; the page must say what is kept and why. No page of the site offers it.
+
+**To settle at create-story:** a form, an email address or the helpline, and how the Trust knows that the person asking owns the account; what the page says is kept (the contribution history stays, without the name); what happens for a person who did not finish joining, or is in the lock-in, who today can neither leave nor be erased (to change that may be the Panel's); whether the app's own screen for erasure, which both stores ask for and which does not exist (only its words and the server part, Story 3.12), belongs here or in a row of its own.
+
 ---
 
 ## Epic 3: Member Identity & Lifecycle

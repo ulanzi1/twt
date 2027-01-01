@@ -230,11 +230,11 @@ Rows were read by a word search for "privacy policy" and "privacy notice"; a row
 
 ## Found, not part of this story
 
-Items 1 and 2 are row `2-10` (`2027-01-01-776`). Item 3 has ⛔ row; BigDev says whether it should.
+Items 1 and 2 are row `2-10` (`2027-01-01-776`). Item 3 is row `2-11` (`2027-01-01-778`).
 
 1. **The terms can be published in one language only** (F6). A Hindi reader gets whichever language was put in, also on the joining page, where they agree to it. **Needed before go-live.**
 2. **Nobody can publish the terms without calling the API by hand**, and a table in them would come out as loose text (F6).
-3. **Google also wants a web address where a person can ask for their account to be deleted** (its "User Data" page, read 2027-01-01). No page of the site offers it. Whether the helpline or the leaving page answers this was not looked into.
+3. **Google also wants a web address where a person can ask for their account to be deleted** (its "User Data" page, read 2027-01-01). No page of the site offers it. The app has no screen for it either: the server part and the words exist (Story 3.12), and nothing uses them.
 
 ## Go-live
 

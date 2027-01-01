@@ -2,7 +2,7 @@
 // list renders, the status filter + editor work, and the workflow actions surface server errors with a
 // resolution path. Exercises the real hooks + ErrorBanner + derivation.
 
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,22 +40,12 @@ function post(overrides: Partial<NewsPostResponse>): NewsPostResponse {
 const DRAFT = post({ post_id: 'aaaa1111-1111-1111-1111-111111111111', title: 'A draft', status: 'draft' });
 const SUBMITTED = post({ post_id: 'bbbb2222-2222-2222-2222-222222222222', title: 'Second post', status: 'submitted' });
 
-vi.mock('../src/api/client.js', () => {
-  class ApiError extends Error {
-    public constructor(
-      public readonly status: number,
-      public readonly code: string,
-      message: string,
-    ) {
-      super(message);
-      this.name = 'ApiError';
-    }
-    public get isUnauthorized(): boolean {
-      return this.status === 401;
-    }
-  }
+// ⚠ The real `ApiError` and `isOutcomeUnknown`: the page asks the second what the first says. Only the calls are replaced.
+vi.mock('../src/api/client.js', async (original) => {
+  const client = await original<typeof import('../src/api/client.js')>();
+  const { ApiError } = client;
   return {
-    ApiError,
+    ...client,
     listNewsPosts: vi.fn(async () => ({ items: [DRAFT, SUBMITTED], next_offset: null })),
     getNewsPost: vi.fn(async () => DRAFT),
     createNewsDraft: vi.fn(),
@@ -208,6 +198,44 @@ describe('NewsPage — one notification box, and what is said when nobody knows'
     await user.click(screen.getByTestId('news-publish'));
     await waitFor(() => expect(screen.getByTestId('news-error')).toHaveAttribute('data-code', 'news.outcome_unknown'));
     expect(screen.getByTestId('news-error').textContent).toBe(W5);
+  });
+
+  const APPROVED = post({ post_id: 'cccc3333-3333-3333-3333-333333333333', title: 'Approved one', status: 'approved' });
+
+  it.each<[string, Error]>([
+    ['no answer came', new TypeError('Failed to fetch')],
+    ['the answer could not be read', new SyntaxError('Unexpected token < in JSON')],
+    ['a gateway answered with 502', new ApiError(502, 'http.502', 'Bad Gateway')],
+    ['a gateway answered with 504', new ApiError(504, 'http.504', 'Gateway Timeout')],
+  ])('⭐⭐ %s: W5 is the ONLY text in the box', async (_what, error) => {
+    const user = await open(APPROVED);
+    vi.mocked(publishNewsPost).mockRejectedValue(error);
+    await user.click(screen.getByTestId('news-publish'));
+    expect((await screen.findByTestId('news-error')).textContent).toBe(W5);
+  });
+
+  it('⭐ while a press is on its way no other can be made, and how it ended is shown', async () => {
+    const user = await open(APPROVED, DRAFT);
+    let fail!: (error: Error) => void;
+    vi.mocked(publishNewsPost).mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+    await user.click(screen.getByTestId('news-publish'));
+    await user.click(screen.getByTestId(`news-item-${DRAFT.post_id}`));
+    expect(screen.getByTestId('news-save')).toBeDisabled();
+    expect(screen.getByTestId('news-submit')).toBeDisabled();
+    await user.click(screen.getByTestId('news-save'));
+    expect(updateNewsDraft).not.toHaveBeenCalled();
+    act(() => fail(new ApiError(503, 'news.outcome_unknown', 'send the same request again')));
+    expect((await screen.findByTestId('news-error')).textContent).toBe(W5);
+    expect(screen.getByTestId('news-save')).toBeEnabled();
+  });
+
+  it.each<[NewsPostResponse['audience_scope'], string]>([
+    ['state', 'State name'],
+    ['role', 'Audience selector (state / role / cohort)'],
+    ['cohort', 'Audience selector (state / role / cohort)'],
+  ])('⭐ the box under the audience %s is labelled "%s"', async (scope, label) => {
+    await open(post({ ...DRAFT, audience_scope: scope, audience_scope_value: 'x' }));
+    expect(within(screen.getByTestId('news-audience-value-field')).getByRole('textbox')).toHaveAccessibleName(label);
   });
 
   it('a press that succeeds takes an older refusal away', async () => {

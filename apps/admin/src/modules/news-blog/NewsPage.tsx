@@ -12,7 +12,7 @@ import type { CreateDraftRequest, NewsPostResponse } from '@twt/contracts';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 
-import { ApiError } from '../../api/client.js';
+import { ApiError, isOutcomeUnknown } from '../../api/client.js';
 import {
   useApproveNewsPost,
   useCreateNewsDraft,
@@ -70,7 +70,9 @@ function ErrorBanner({ error }: { error: unknown }): ReactElement | null {
   if (!error) return null;
   const code = error instanceof ApiError ? error.code : 'unknown';
   const message = error instanceof Error ? error.message : 'Something went wrong.';
-  const guidance = newsErrorGuidance(code);
+  // ⚠ Also when no answer came, the answer could not be read or a gateway answered for the server (AC 13): every error here is that of a press.
+  const unknown = code === NEWS_OUTCOME_UNKNOWN_CODE || isOutcomeUnknown(error);
+  const guidance = newsErrorGuidance(unknown ? NEWS_OUTCOME_UNKNOWN_CODE : code);
   return (
     <div
       role="alert"
@@ -78,7 +80,7 @@ function ErrorBanner({ error }: { error: unknown }): ReactElement | null {
       data-code={code}
       className="rounded border-l-4 border-status-fail-border bg-status-fail-bg p-3 text-status-fail-fg"
     >
-      {code === NEWS_OUTCOME_UNKNOWN_CODE ? (
+      {unknown ? (
         <p className="font-semibold">{guidance}</p>
       ) : (
         <>
@@ -108,10 +110,11 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
   const selected = items.find((p) => p.post_id === selectedId) ?? null;
 
   // ⚠ The box shows what the LAST press answered, ⛔ not the first action that has an error: an older refusal would hide "we do not know whether this was
-  // saved". ⛔ No `reset()` of the others: one that is still on its way would offer its button again.
+  // saved". No button can be pressed while a press is on its way (`busy`): a later one would hide how it ended.
   const actions = { create, update, submit, approve, schedule, publish };
   const [lastPress, setLastPress] = useState<keyof typeof actions | null>(null);
   const actionError = lastPress === null ? null : actions[lastPress].error;
+  const busy = Object.values(actions).some((a) => a.isPending);
 
   function loadIntoEditor(p: NewsPostResponse): void {
     setSelectedId(p.post_id);
@@ -280,7 +283,7 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
               </select>
             </Field>
             {['state', 'role', 'cohort'].includes(editor.audienceScope) && (
-              <Field label={t('news.field.audienceValue')} testid="news-audience-value">
+              <Field label={t(editor.audienceScope === 'state' ? 'news.field.stateName' : 'news.field.audienceValue')} testid="news-audience-value">
                 <input className="w-full rounded border px-2 py-1" value={editor.audienceScopeValue} onChange={(e) => setEditor((s) => ({ ...s, audienceScopeValue: e.target.value }))} />
               </Field>
             )}
@@ -306,12 +309,12 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
 
           <div className="flex flex-wrap gap-2">
             {!selected && (
-              <ActionButton testid="news-create" onClick={onCreate} pending={create.isPending}>
+              <ActionButton testid="news-create" onClick={onCreate} pending={busy}>
                 {t('news.action.create')}
               </ActionButton>
             )}
             {selected && isEditable(selected.status as NewsPostStatus) && (
-              <ActionButton testid="news-save" onClick={onSave} pending={update.isPending}>
+              <ActionButton testid="news-save" onClick={onSave} pending={busy}>
                 {t('news.action.save')}
               </ActionButton>
             )}
@@ -325,13 +328,13 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
                   <Field label={t('news.field.reviewer')} testid="news-reviewer">
                     <input className="w-full rounded border px-2 py-1" placeholder="reviewer user id" value={reviewerId} onChange={(e) => setReviewerId(e.target.value)} />
                   </Field>
-                  <ActionButton testid="news-submit" onClick={() => onSubmit(selected.post_id)} pending={submit.isPending}>
+                  <ActionButton testid="news-submit" onClick={() => onSubmit(selected.post_id)} pending={busy}>
                     {t('news.action.submit')}
                   </ActionButton>
                 </div>
               )}
               {canApprove(selected.status as NewsPostStatus) && (
-                <ActionButton testid="news-approve" onClick={() => onApprove(selected.post_id)} pending={approve.isPending}>
+                <ActionButton testid="news-approve" onClick={() => onApprove(selected.post_id)} pending={busy}>
                   {t('news.action.approve')}
                 </ActionButton>
               )}
@@ -340,13 +343,13 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
                   <Field label={t('news.field.schedule')} testid="news-schedule-at">
                     <input type="datetime-local" required className="rounded border px-2 py-1" value={editor.scheduledPublishAt} onChange={(e) => setEditor((s) => ({ ...s, scheduledPublishAt: e.target.value }))} />
                   </Field>
-                  <ActionButton testid="news-schedule" onClick={onSchedule} pending={schedule.isPending || editor.scheduledPublishAt === ''}>
+                  <ActionButton testid="news-schedule" onClick={onSchedule} pending={busy || editor.scheduledPublishAt === ''}>
                     {t('news.action.schedule')}
                   </ActionButton>
                 </div>
               )}
               {canPublish(selected.status as NewsPostStatus) && (
-                <ActionButton testid="news-publish" onClick={() => onPublish(selected.post_id)} pending={publish.isPending}>
+                <ActionButton testid="news-publish" onClick={() => onPublish(selected.post_id)} pending={busy}>
                   {t('news.action.publish')}
                 </ActionButton>
               )}

@@ -19,6 +19,7 @@ const EN: Record<string, string> = {
   'news.field.bodyHi': 'Body (Hindi, Markdown)',
   'news.field.audience': 'Audience',
   'news.field.audienceValue': 'Audience selector (state / role / cohort)',
+  'news.field.stateName': 'State name',
   'news.field.notification': 'Notification',
   'news.field.notify': 'Send members an app notification',
   'news.field.reviewer': 'Reviewer (a different admin)',

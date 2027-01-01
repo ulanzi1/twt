@@ -3807,6 +3807,10 @@ registry.registerPath({
     403: newsForbidden,
     404: errorResponse('Post not found'),
     409: errorResponse('Illegal transition for the post\'s current state'),
+    503: errorResponse(
+      'Nobody knows whether the change was saved: the answer to the commit was lost and the database ' +
+        'could not be asked (news.outcome_unknown). Read the post before trying again',
+    ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -3825,6 +3829,10 @@ registry.registerPath({
     403: newsForbidden,
     404: errorResponse('Post not found'),
     409: errorResponse('Illegal transition for the post\'s current state'),
+    503: errorResponse(
+      'Nobody knows whether the change was saved: the answer to the commit was lost and the database ' +
+        'could not be asked (news.outcome_unknown). Read the post before trying again',
+    ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

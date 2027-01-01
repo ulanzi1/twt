@@ -2,14 +2,11 @@
 //
 // Mirrors `createPgBossReconciliationMatchEnqueuer`: constructs a send-only pg-boss client + the
 // NEWS_PUBLISH queue, and posts a job carrying the ALS envelope + `{ postId, mode }`. `singletonKey =
-// "<postId>:<mode>"` dedups a re-enqueue of the SAME mode (e.g. double-clicking Schedule), while
-// keeping the `scheduled` and `immediate` job for one post on DISTINCT keys — a `schedule()` delayed
-// job and a later out-of-band `publish()` zero-delay job must NOT collide on one singleton slot, or
-// pg-boss silently drops the second `send()` as a duplicate and its fan-out never fires. The DELAYED
-// (`startAfter`) form is used for the scheduled trigger. The apps/jobs worker consumes it (NEVER
-// `boss.work()` here). The fan-out lives in apps/jobs (the member Tier-1 crypto boundary — the 10.4
-// lesson) and is itself idempotent per post (deterministic `alert_id`), so either job firing after
-// the other already published is a safe re-attempt, not a duplicate notification.
+// "<postId>:<mode>"` only labels the job: the queue is `standard`, which de-duplicates nothing. A second job for a post is harmless,
+// because the post's state lets it be published once and a mark per member lets each be told once (apps/jobs `news-publish.ts`).
+// The DELAYED (`startAfter`) form is used for the scheduled trigger, with `priority: 1`: a publication must not wait behind the telling
+// of other posts (Story 10.31, F14). A job that could not be queued, or died, is queued again by apps/jobs `news-sweep.ts`.
+// The apps/jobs worker consumes it (NEVER `boss.work()` here): the sending needs member Tier-1 crypto (the 10.4 lesson).
 
 import {
   createQueueClient,
@@ -43,10 +40,9 @@ export async function createPgBossNewsPublishEnqueuer(connectionString: string):
           traceId: input.traceId,
           payload: { postId: input.postId, mode: input.mode },
         } satisfies JobEnvelope<NewsPublishJobPayload>,
-        // singletonKey = "<postId>:<mode>" dedups a re-enqueue of the SAME mode, without colliding
-        // across modes (see the header note). The scheduled trigger delays until `startAfter`.
+        // The scheduled trigger delays until `startAfter` and then goes first (see the header note).
         input.mode === 'scheduled' && input.at
-          ? { singletonKey: `${input.postId}:scheduled`, startAfter: input.at }
+          ? { singletonKey: `${input.postId}:scheduled`, startAfter: input.at, priority: 1 }
           : { singletonKey: `${input.postId}:immediate` },
       );
     },

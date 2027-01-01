@@ -48,6 +48,31 @@ export function requiresHindi(audienceScope: string): boolean {
   return audienceScope === 'public' || audienceScope === 'members-all';
 }
 
+/**
+ * The audiences a post can be written for (`2026-12-31-752` item 9): `role` and `cohort` reach nobody, so they are not offered. ⚠ A draft that already has
+ * one (`inUse`) still shows it. The contract and the API keep all five.
+ */
+const OFFERED_AUDIENCES: readonly string[] = ['public', 'members-all', 'state'];
+export function audienceOptions(...inUse: readonly (string | undefined)[]): readonly string[] {
+  return [...new Set([...OFFERED_AUDIENCES, ...inUse.filter((a) => a !== undefined)])];
+}
+
+/** A public post is on the website and is sent to nobody (F12). */
+export function notifiesMembers(audienceScope: string): boolean {
+  return audienceScope !== 'public';
+}
+
+/**
+ * Is the box ticked when this post is opened? ⚠ A public post is saved with an empty list, whatever its author would want for another audience: there an
+ * empty list does not say "not ticked", and the box shows ticked again when the audience is changed.
+ */
+export function notifyTicked(post: { readonly audience_scope: string; readonly channels: readonly string[] }): boolean {
+  return !notifiesMembers(post.audience_scope) || post.channels.includes('push');
+}
+
+/** Nobody knows whether the press was saved. ⚠ The server's own sentence for it says "send the same request again": ⛔ never show that here. */
+export const NEWS_OUTCOME_UNKNOWN_CODE = 'news.outcome_unknown';
+
 /** Map a server error code → a user-facing resolution hint (the niyamavali publishErrorGuidance shape). */
 export function newsErrorGuidance(code: string | undefined): string | null {
   switch (code) {
@@ -57,6 +82,8 @@ export function newsErrorGuidance(code: string | undefined): string | null {
       return 'Public and members-all posts require both English and Hindi copy before they can be submitted.';
     case 'news.post_invalid_state':
       return 'This action is not allowed for the post’s current status. Refresh to see the latest state.';
+    case NEWS_OUTCOME_UNKNOWN_CODE:
+      return 'We do not know whether this was saved. Refresh the page and look at the post before you try again.';
     case 'tone_review.required':
       return 'A non-author tone-review sign-off is required before this post can be approved.';
     default:

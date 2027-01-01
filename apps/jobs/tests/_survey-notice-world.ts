@@ -1,4 +1,4 @@
-// A Pariwar with members who have phones, and a push service that answers what a test tells it — Story 7.29.
+// A Pariwar with members who have phones, and a push service that answers what a test tells it — Story 7.29 (polls), Story 10.31 (news).
 //
 // ⚠ Every instant is RELATIVE to the real clock: the marks carry the job's clock, and their clean-up runs on the database's.
 // ⚠ Every Pariwar here is new and its rows are committed: exact counts are per Pariwar.
@@ -6,9 +6,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { createAuditPort, createRenderedMessageHash, type ChannelProvider, type SendResult } from '@twt/channels';
-import { encryption, ids, schema, surveys, withPariwarScope, type CreatedDb } from '@twt/domain';
+import { encryption, geoTree, ids, newsBlog, schema, surveys, withPariwarScope, type CreatedDb } from '@twt/domain';
+import { sql } from 'drizzle-orm';
 
 import type { ContributionNotifyDeps } from '../src/scheduler/contribution-notify.js';
+import { deriveNewsAlertId, runNewsPublish, type NewsPublishPayload, type NewsPublishResult, type NewsPublishWorkerDeps } from '../src/scheduler/news-publish.js';
 import { deriveSurveyAlertId, runSurveyPublish, type SurveyPublishResult } from '../src/scheduler/survey-publish.js';
 
 export const HOUR = 3_600_000;
@@ -179,6 +181,84 @@ export function world(created: CreatedDb) {
         `survey.notice.retry:${deriveSurveyAlertId(surveyId)}:%`,
       ]);
     },
+
+    /** A post for all members that was published an hour ago, unless `over` says otherwise. */
+    async news(over: Partial<typeof schema.newsPosts.$inferInsert> = {}): Promise<string> {
+      const [row] = await created.db
+        .insert(schema.newsPosts)
+        .values({
+          pariwarId: ids.pariwarId(pariwarId),
+          title: 'T',
+          bodyMarkdown: 'B',
+          titleHi: 'श',
+          bodyMarkdownHi: 'ब',
+          audienceScope: 'members-all',
+          channels: ['push'],
+          status: 'published',
+          publishedAt: from(-HOUR),
+          authorActorId: ACTOR,
+          ...over,
+        })
+        .returning();
+      return row!.postId;
+    },
+    /** One that is scheduled for `at`. */
+    scheduled: (at: Date, over: Partial<typeof schema.newsPosts.$inferInsert> = {}) => w.news({ status: 'scheduled', scheduledPublishAt: at, publishedAt: null, ...over }),
+    /** Run the news job; `immediate` unless told otherwise, on the real clock, without a queue. */
+    runNews: (postId: string, over: Partial<Omit<NewsPublishWorkerDeps, 'notify'>> & { mode?: NewsPublishPayload['mode'] } = {}): Promise<NewsPublishResult> => {
+      const { mode = 'immediate', ...deps } = over;
+      return runNewsPublish({ notify, onAlarm: (m) => alarms.push(m), ...deps }, { postId, mode }, pariwarId);
+    },
+    post: async (postId: string) => (await created.pool.query<{ status: string; published_at: Date | null }>('SELECT status, published_at FROM news_posts WHERE post_id = $1', [postId])).rows[0]!,
+    /** The audit lines about this post. */
+    audits: async (postId: string) =>
+      (await created.pool.query<Record<string, unknown>>('SELECT * FROM audit_log_entries WHERE pariwar_id = $1 AND resource_locator = $2', [pariwarId, `news:post:${postId}`])).rows,
+    newsKey: (postId: string, memberId: string): string => `news.publish:${deriveNewsAlertId(postId)}:${memberId}`,
+    async newsMark(postId: string, memberId: string): Promise<string | null> {
+      return (await pool.query<{ status: string }>('SELECT status FROM idempotency_keys WHERE key = $1', [w.newsKey(postId, memberId)])).rows[0]?.status ?? null;
+    },
+    async isNewsFinished(postId: string): Promise<boolean> {
+      return (await pool.query('SELECT 1 FROM idempotency_keys WHERE key = $1 AND status = $2', [newsBlog.newsNoticeDoneKey(postId), 'completed'])).rowCount === 1;
+    },
+    /** What `purgeExpiredKeys` does, for one post's keys only. */
+    async cleanUpNews(postId: string): Promise<void> {
+      await pool.query('DELETE FROM idempotency_keys WHERE expires_at < now() AND (key LIKE $1 OR key LIKE $2 OR key LIKE $3)', [
+        `news.publish:${deriveNewsAlertId(postId)}:%`,
+        `news.notice.%:${postId}`,
+        `news.notice.retry:${deriveNewsAlertId(postId)}:%`,
+      ]);
+    },
+    /** A claim for this member's death. The guard is the projector's own: the trigger refuses a plain insert. */
+    reportDead: (memberId: string) =>
+      withPariwarScope(pool, pariwarId, async (db) => {
+        await db.execute(sql.raw("SET LOCAL app.claim_state_writer = 'on'"));
+        await db.insert(schema.claims).values({
+          claimCaseId: ids.claimId(randomUUID()),
+          pariwarId: ids.pariwarId(pariwarId),
+          deceasedMemberId: ids.memberId(memberId),
+          intakeChannels: ['member_app'],
+          currentState: 'intake_pending',
+          stateEventVersion: 1,
+        });
+      }),
+    /** The published geography: Patna is in Bihar, Lucknow in UP. */
+    geography: () =>
+      withPariwarScope(pool, pariwarId, (db) =>
+        geoTree.createGeoTreeVersion(db, {
+          pariwarId: ids.pariwarId(pariwarId),
+          effectiveAt: from(-DAY),
+          nodes: [
+            { dimension: 'state', value: 'Bihar', parent_dimension: null, parent_value: null },
+            { dimension: 'state', value: 'UP', parent_dimension: null, parent_value: null },
+            { dimension: 'district', value: 'Patna', parent_dimension: 'state', parent_value: 'Bihar' },
+            { dimension: 'district', value: 'Lucknow', parent_dimension: 'state', parent_value: 'UP' },
+          ],
+        }),
+      ),
+    postTo: (memberId: string, district: string) =>
+      withPariwarScope(pool, pariwarId, (db) =>
+        db.insert(schema.memberPostings).values({ postingId: ids.postingId(randomUUID()), memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId), district, isRetirement: false, createdAt: from(-DAY) }),
+      ),
   };
   return w;
 }

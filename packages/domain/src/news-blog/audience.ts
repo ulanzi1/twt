@@ -1,11 +1,11 @@
 // News/Blog audience member-resolution — Story 10.5 (AC5, Load-Bearing Decision 4).
 //
-// Resolves which MEMBERS a published post dispatches to, per its `audience_scope`. Only two scopes
-// are fully wireable today:
-//   · `members-all` → every active/in-grace member in the Pariwar (the states that count as
-//     "reachable/valid" — the [[project_assignability_predicate_is_isvalid_only]] "incl.
-//     active-in-grace" authority, i.e. `VALID_STATES`). NOT a single-state scan (that would silently
-//     drop grace members). NOTE: this is a LIFECYCLE-state scan and is deliberately moderation-blind
+// Resolves which MEMBERS a published post dispatches to, per its `audience_scope`:
+//   · `members-all` → ⭐ every member who has JOINED (Story 10.31, `2026-12-31-752` DL4): the same list as for polls,
+//     `SURVEY_VOTER_STATES`, so also during the waiting period and when the fee has lapsed. ⛔ Not one who has not joined yet
+//     (`pending-kyc`, `pending-fee`) or has left (`withdrawn`, `anonymized`). Until then it was `active` and `active-in-grace`
+//     only, and a new Pariwar's first news would have reached nobody.
+//     NOTE: this is a LIFECYCLE-state scan and is deliberately moderation-blind
 //     (⛔ for a REMOVED member — Story 3.14b, below) —
 //     it is neither `is_valid` (coverage) nor `is_assignable` (roster), which Story 10.17 split apart;
 //     a suspended member still receives Pariwar news, which is the intended reach.
@@ -16,14 +16,14 @@
 //     `noStandingDeathReportSql` — a claim naming the member in this Pariwar, in ANY state, that no
 //     `member_found_innocent` finding has released) as its own conjunct, so the family is not pushed the Trust's news
 //     on the dead member's phone. That chooses the AUDIENCE; it suppresses no delivery already addressed
-//     (`channels/dispatch.ts` stays the single suppression boundary). The news FEED is a read surface and is unchanged.
+//     (`channels/dispatch.ts` stays the single suppression boundary).
 //     ⭐ EXCEPT, too, a REMOVED member (Story 3.14b; `2026-12-12-584` item 3, Q3 A — *"A removed member is not sent news"*;
 //     `2026-12-19-613` DL1 A): both arms add the ONE "removed" predicate (`member/moderation/removed.ts` `notRemovedSql` —
 //     the latest moderation action event on the member's own stream, in this Pariwar, is `terminated`) as a SIBLING
-//     conjunct of the death one. A SUSPENDED member is unchanged (`-584` Q3 A). The PUSH only: the news feed a removed
-//     member who still holds a session reads is unchanged — DELIBERATE (Story 3.14b, -613 DL8; `2026-12-19-618` Q3 A:
-//     "only the pushes stop … until the sign-in switch is turned on"): look again at `3.14b-D2` or the
-//     `termination_access_block` flip.
+//     conjunct of the death one. A SUSPENDED member is unchanged (`-584` Q3 A). The PUSH only (Story 3.14b, -613 DL8;
+//     `2026-12-19-618` Q3 A: "only the pushes stop … until the sign-in switch is turned on"). ⚠ There is no page or feed for news in
+//     the app, and no route a member could read one by (Story 10.31, F6): row `10-32` builds it, and must ask who may read it.
+//     Look again at `3.14b-D2` or the `termination_access_block` flip.
 //   · `public`      → the EMPTY member set: a public post renders on apps/public (web), no push.
 //
 // ── ⭐ `state` RESOLVES (Story 1.19). `role` / `cohort` DO NOT — NOT THE SAME PROBLEM ───────────
@@ -60,16 +60,16 @@ import { notRemovedSql } from '../member/moderation/removed.js';
 import { type MemberLifecycleState, members } from '../schema/members.js';
 import { memberPostings } from '../schema/member_postings.js';
 import type { NewsAudienceScope } from '../schema/news_posts.js';
+import { SURVEY_VOTER_STATES } from '../surveys/audience.js';
 
 /**
- * The member lifecycle states that count as a live dispatch target for `members-all` — `active` and
- * its in-grace sub-state. This is the "who is reachable" authority (a grace member is still a
- * member and still gets announcements); a raw `state = 'active'` scan would wrongly exclude them.
+ * The member lifecycle states that are told of news: everyone who has joined, the SAME list as for polls (Story 10.31, `2026-12-31-752` DL4).
+ * ⛔ Imported, not copied: the two must not drift apart.
  * ⚠ A STATE filter only — it is not the whole audience: from Story 3.14a both dispatch arms also leave out a member
  * whose death report stands (`noStandingDeathReportSql` below), whatever their state; from Story 3.14b, a REMOVED member
  * (`notRemovedSql` below — moderation status `terminated`; a suspended member is unchanged).
  */
-export const NEWS_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = ['active', 'active-in-grace'];
+export const NEWS_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = SURVEY_VOTER_STATES;
 
 /** Optional structured-log sink so the seam note is observable in tests + prod without a console dep. */
 export interface AudienceResolveLogger {
@@ -83,12 +83,11 @@ const defaultLogger: AudienceResolveLogger = {
 };
 
 /**
- * Resolve the member ids a published post dispatches to. `members-all` → active/in-grace member ids, less any member
+ * Resolve the member ids a published post dispatches to. `members-all` → everyone who has joined, less any member
  * whose death report stands (Story 3.14a) and any REMOVED member (Story 3.14b);
- * `public` → `[]`; `state` → the active/in-grace members whose newest posting district sits beneath
+ * `public` → `[]`; `state` → those of them whose newest posting district sits beneath
  * the target state in the published tree; `role`/`cohort` → `[]` + a logged note. The caller (the
- * pg-boss publish worker) builds one `alert_published` alert per returned id and fans out on the
- * post's selected channels.
+ * pg-boss publish worker) sends each one an app notification, and nothing else (`-752` DL0).
  *
  * ⚠ `geo` is OPTIONAL by design (the Story 1.18 `BulkActorContext`/`ReportScopeCtx` posture): every
  * existing caller keeps today's behaviour with no edit, because a caller that supplies none resolves

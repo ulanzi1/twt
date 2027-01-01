@@ -445,16 +445,14 @@ export interface PoolSpawnTriggerEnqueuer {
 /**
  * The News/Blog publish job producer seam (Story 10.5, Task 5) — send-only. The API produces a
  * `NEWS_PUBLISH` job; the apps/jobs worker consumes it (NEVER `boss.work()` here). The fan-out is
- * deliberately in apps/jobs, NOT inline in apps/api — `fanOutAlertToMembers` resolves MEMBER Tier-1
+ * deliberately in apps/jobs, NOT inline in apps/api — it resolves MEMBER Tier-1
  * field crypto, but the apps/api request path carries ADMIN-identity keys (the 10.4 crypto-boundary
- * lesson; [[project_helpdesk_responder_surface_104]]). `mode` distinguishes the two triggers:
- *   · `immediate` — apps/api ALREADY transitioned the post to `published`; the worker only fans out
- *     (no-op unless the post is `published`).
- *   · `scheduled` — enqueued DELAYED (`startAfter`); at fire time the worker transitions
- *     `scheduled → published` then fans out (no-op unless the post is still `scheduled` — the
- *     idempotency spine: a re-scheduled/immediate-published/otherwise-changed post is a clean no-op).
- * `singletonKey = post_id` dedups re-enqueues. Best-effort at the call site; a pg-boss-backed enqueuer
- * in prod/dev, an OPTIONAL capturing fake in tests. `close` drains the send-only client on shutdown.
+ * lesson; [[project_helpdesk_responder_surface_104]]). Always AFTER the COMMIT of the act (Story 10.31). `mode` distinguishes the two triggers:
+ *   · `immediate` — apps/api ALREADY published the post; the worker tells its members.
+ *   · `scheduled` — enqueued DELAYED (`startAfter`); when its time has come the worker publishes the post, unless it is published already, and
+ *     queues an `immediate` job for the telling.
+ * Best-effort at the call site: a job that could not be queued is queued by the check in apps/jobs (`news-sweep.ts`), every 15 minutes. A
+ * pg-boss-backed enqueuer in prod/dev, an OPTIONAL capturing fake in tests. `close` drains the send-only client on shutdown.
  */
 export interface NewsPublishEnqueuer {
   enqueuePublish(input: {
@@ -753,7 +751,7 @@ export interface AppDeps {
   /**
    * News/Blog publish job producer (Story 10.5, Task 5) — send-only. The `schedule` route enqueues a
    * DELAYED `NEWS_PUBLISH` job (`startAfter`, `mode:'scheduled'`); the immediate `publish` route
-   * enqueues a zero-delay job (`mode:'immediate'`) AFTER transitioning the post to `published`. The
+   * enqueues a zero-delay job (`mode:'immediate'`); both AFTER the COMMIT (Story 10.31). The
    * worker owns the audience fan-out (the crypto-boundary — see `NewsPublishEnqueuer`). Best-effort;
    * OPTIONAL — omitted in tests + wherever the pg-boss client is not wired.
    */

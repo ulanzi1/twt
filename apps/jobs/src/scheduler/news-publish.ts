@@ -1,92 +1,68 @@
-// News/Blog scheduled + immediate publish worker — Story 10.5 (Task 5; AC4, AC5).
+// News/Blog publish worker — Story 10.5 (Task 5), rebuilt by Story 10.31 (`2026-12-31-752`): a news post is never lost.
 //
-// The pg-boss consumer of the `NEWS_PUBLISH` queue. Two triggers ride ONE worker (the payload's `mode`
-// selects the behavior), so there is ONE publish-and-fan-out path to reason about:
-//   · `scheduled` — the DELAYED job (enqueued by apps/api `schedule`, `startAfter = scheduled_publish_at`).
-//     At fire time: if the post is STILL `scheduled`, transition it to `published`; if it's ALREADY
-//     `published` (a prior attempt already flipped it, or an admin called `publish()` directly out of
-//     band — see the `queue.ts` mode-scoped `singletonKey` note), skip the transition but still ATTEMPT
-//     the fan-out below. There is no `unschedule`/cancel transition on a post (`status.ts`
-//     `LEGAL_TRANSITIONS`) — a `scheduled` post can only ever end up `published`, never reverted — so
-//     the delayed job firing late always finds one of those two states, never anything else.
-//   · `immediate` — the zero-delay job (enqueued by apps/api `publish` AFTER it transitioned the post to
-//     `published` synchronously). The worker only fans out.
-//   Both modes converge on the SAME fan-out step once the post is `published`; a pg-boss redelivery of
-//   either mode re-attempts fan-out, which is why per-member idempotency below (not a status re-check)
-//   is what actually prevents a duplicate send.
+// The pg-boss consumer of the `NEWS_PUBLISH` queue. It does two things, and each goes by the POST's state, ⛔ not by who queued the job:
+//   1. PUBLISH a scheduled post whose time has come, however late it is found (DL2). Never before its time, and once.
+//   2. TELL its members, by an app notification only (DL0), for 7 days from the publication (DL3).
+// A job is queued by the API (`schedule`: delayed until the time; `publish`: at once) and again by `news-sweep.ts`, every 15 minutes, while a post is
+// late or its members are not all told. So a job may run many times for one post, and two may run at once.
+//
+// ── ⭐ `mode` SAYS ONE THING: MAY THIS JOB TELL (F14) ─────────────────────────────────────────────────────────────────────────────
+// The jobs of this queue run ONE AT A TIME and telling a large Pariwar may take 10 minutes, so the publication of another Pariwar's post would wait
+// behind it. A `scheduled` job therefore never tells: it publishes, queues an `immediate` job at normal priority, and ends. `scheduled` jobs are queued
+// with a higher priority, so a publication waits for the one run that is already at work and for nothing else.
+//
+// ── ⭐ NOT LOST, AND NEVER SENT TWICE ─────────────────────────────────────────────────────────────────────────────────────────────
+// The sending is `member-notice.ts`, shared with polls (Story 7.29). The keys of a post:
+//   · `news.publish:<alert>:<member>` · `news.notice.retry:<alert>:<member>` · `news.notice.run:<post>` · `news.notice.done:<post>`
+// The marks are kept 30 days from the publication and nothing is sent after the first 7, so an old job that fires weeks later tells nobody (F4).
 //
 // ── The fan-out lives HERE, not in apps/api (the 10.4 crypto-boundary lesson) ─────────────────────────
-// `resolveMemberDeliveryContext`/`fanOutAlert` resolve MEMBER Tier-1 field crypto; apps/jobs has the
-// member-field-crypto deps, apps/api's request path carries ADMIN-identity keys
-// ([[project_helpdesk_responder_surface_104]]). So the audience resolution + the `alert_published`
-// fan-out belong in this worker. Providers are unwired ⇒ v1 delivery is a LOG-ONLY fixture
-// ([[project_channels_no_live_dispatch_yet]] retired — live dispatch exists, vendor legs are stubs).
-// The emit + fan-out WIRING is the deliverable (Scope Boundary).
+// Resolving a member's phone needs MEMBER Tier-1 field crypto; apps/jobs has it, apps/api's request path carries ADMIN-identity keys
+// ([[project_helpdesk_responder_surface_104]]).
 //
-// This worker calls the shared composition's PER-MEMBER building blocks (`resolveMemberDeliveryContext`
-// + `fanOutAlert`), not the `fanOutAlertToMembers` batch wrapper — two things this story needs that the
-// batch wrapper doesn't support without changing its signature for every other caller: per-post
-// `channels` restriction (AC5) and a per-member idempotency claim (see `newsMemberKey` below). The
-// contribution-notify-triggers.ts `runContributionNotifyChild` claim/release/recordResult loop is the
-// direct precedent for this shape.
+// ⛔ No transaction is open while a message is being sent: the jobs pool has 2 connections.
 
 import { createHash } from 'node:crypto';
 
 import { Alert } from '@twt/contracts';
-import { geoTree, idempotency, ids, newsBlog, withPariwarScope } from '@twt/domain';
+import { audit, geoTree, ids, newsBlog, withPariwarScope } from '@twt/domain';
 import type { schema } from '@twt/domain';
+import type { Locale } from '@twt/i18n';
 import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 
-import {
-  fanOutAlert,
-  resolveMemberDeliveryContext,
-  serializeFanOutResult,
-  shouldRetryFanOut,
-  type ContributionNotifyDeps,
-  type MemberDeliveryTargets,
-} from './contribution-notify.js';
+import type { ContributionNotifyDeps } from './contribution-notify.js';
+import { noticeCopy, runMemberNotice, truncateNoticeBody, type MemberNoticeResult } from './member-notice.js';
 
 type NewsPostRow = schema.NewsPostRow;
-type NewsChannel = schema.NewsChannel;
 
-/** Namespaced idempotency key for one (post, member) send — the `contribution.notify:` sibling
- *  pattern ([[project_story910_pending_match_retry_substrate]] / `contribution-notify-triggers.ts`
- *  `memberKey`), on its own `news.publish:` prefix so the two families never collide in the shared
- *  keyed store. */
+/** This member was told of this post, or it is not certain that they were not. On its own prefix in the shared keyed store. */
 function newsMemberKey(alertId: string, memberId: string): string {
   return `news.publish:${alertId}:${memberId}`;
 }
 
-/** A post publishes at most once — generous TTL (well past any plausible pg-boss retry/backoff
- *  window or worker-crash-restart gap) so a claim never lapses mid-delivery, unlike the day-N
- *  contribution reminders' short default (those legitimately recur). */
-const NEWS_PUBLISH_MEMBER_IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
-
-/** Restrict a member's resolved delivery targets to the post's selected `channels` (AC5) — a channel
- *  the author didn't select is treated exactly like "no target on file" for that channel, so the
- *  cascade naturally reports `skipped_no_target` rather than attempting a send. Does NOT touch
- *  `fanOutAlert`/`fanOutAlertToMembers` itself (the shared composition's signature is unchanged;
- *  every other caller is unaffected). */
-function restrictTargetsToChannels(targets: MemberDeliveryTargets, channels: readonly NewsChannel[]): MemberDeliveryTargets {
-  const allowed = new Set<string>(channels);
-  return {
-    push: allowed.has('push') ? targets.push : [],
-    whatsapp: allowed.has('whatsapp') ? targets.whatsapp : null,
-    sms: allowed.has('sms') ? targets.sms : null,
-    telegram: allowed.has('telegram') ? targets.telegram : null,
-  };
+/** A member a run could NOT reach: told apart from one not yet tried, who comes first. */
+function newsRetryKey(alertId: string, memberId: string): string {
+  return `news.notice.retry:${alertId}:${memberId}`;
 }
+
+const newsRunKey = (postId: string): string => `news.notice.run:${postId}`;
+
+/** The marks are kept this long from the publication (DL3). ⚠ Far past `NEWS_NOTICE_WINDOW_MS`, the last moment at which anything is sent. */
+const MARKS_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** The NEWS_PUBLISH job payload (structurally aligned with apps/api's `NewsPublishJobPayload`). */
 export interface NewsPublishPayload {
   postId: string;
+  /** `scheduled`: this job publishes and hands the telling on. `immediate`: this job may tell. */
   mode: 'immediate' | 'scheduled';
 }
 
 export interface NewsPublishWorkerDeps {
   /** The shipped contribution-notify fan-out deps (BYPASSRLS pool + member Tier-1 crypto + audit). */
   readonly notify: ContributionNotifyDeps;
+  /** Where a `scheduled` job queues the telling. Without it that job tells at once. */
+  readonly queue?: Pick<QueueClient, 'send'>;
   /** Injectable clock (tests freeze it). Defaults to a real clock. */
   readonly now?: () => Date;
   /** Failure/observability alarm sink — a console stub by default. */
@@ -115,30 +91,14 @@ export function deriveNewsAlertId(postId: string): string {
   return bytesToUuid(bytes);
 }
 
-/** Push-body cap — a broadcast announcement notification is a teaser, not the full article. */
-const NEWS_PUSH_BODY_MAX = 240;
-
 /**
- * Truncate on Unicode CODE POINTS, not UTF-16 code units — `.slice()` on a raw string can bisect a
- * surrogate pair (an emoji, some Devanagari combining sequences), producing a malformed teaser.
- */
-function truncatePushBody(text: string, maxLen: number): string {
-  const codePoints = Array.from(text);
-  if (codePoints.length <= maxLen) return text;
-  return `${codePoints.slice(0, maxLen - 1).join('')}…`;
-}
-
-/**
- * Build the `alert_published` Alert for ONE member from a post (PURE). Reuses the SHIPPED
- * `alert_published` category verbatim (no new category) — `{ title, body }` from the post's
- * producer-formatted copy; the deep-link resolves to `announcements/:alert_id` (already wired).
+ * Build the `alert_published` Alert for ONE member from a post (PURE), in the member's language (`-752` DL6): `locale` is their own choice, else their
+ * Pariwar's. Reuses the SHIPPED `alert_published` category verbatim (no new category).
  *
- * v1 uses the post's English title/body for the push teaser; per-member Hindi localization of the
- * PUSH copy is a documented seam (the post's own hi copy still drives the public/member SURFACE
- * render + the bilingual requirement). Render stays a pure function of the payload.
+ * ⛔ No `opens`: the app has no page for news (F6), so a tap opens Home (Story 5.15, DL7). Row `10-32` builds the page and adds the value.
  */
-export function buildNewsAlert(post: NewsPostRow, memberId: string, now: Date): Alert {
-  const body = truncatePushBody(post.bodyMarkdown, NEWS_PUSH_BODY_MAX);
+export function buildNewsAlert(post: NewsPostRow, memberId: string, now: Date, locale: Locale): Alert {
+  const { title, body } = noticeCopy({ en: { title: post.title, body: post.bodyMarkdown }, hi: { title: post.titleHi, body: post.bodyMarkdownHi } }, locale);
   return Alert.parse({
     alert_id: deriveNewsAlertId(post.postId),
     pariwar_id: post.pariwarId,
@@ -148,125 +108,143 @@ export function buildNewsAlert(post: NewsPostRow, memberId: string, now: Date): 
     created_at: now.toISOString(),
     created_by_actor: 'system',
     alert_category: 'alert_published',
-    payload_data: { title: post.title, body },
+    payload_data: { title, body: truncateNoticeBody(body) },
   });
 }
 
-export interface NewsPublishResult {
-  readonly published: boolean;
-  readonly reason?: 'not-scheduled' | 'not-published' | 'not-found';
-  readonly memberCount?: number;
-}
+type Told = Extract<MemberNoticeResult, { notified: true }>;
 
-/**
- * The worker CORE (pure of pg-boss). Loads the post under Pariwar scope, transitions it to
- * `published` if still `scheduled` (a no-op if some other path already flipped it), resolves the
- * audience, and runs the fan-out. Returns a structured result so tests can assert the no-op arms
- * without a queue.
- */
+export interface NewsPublishResult {
+  /** The post is published, by this run or before it. */
+  readonly published: boolean;
+  /** THIS run published it. */
+  readonly publishedNow?: true;
+  /**
+   * Why this run told nobody. `not-scheduled` / `not-published`: the post is not published, and its time has not come (or it was never scheduled).
+   * `not-due`: published, and nobody is to be told (any more). `handed-on`: an `immediate` job was queued for it. `running`: another run holds the post.
+   */
+  readonly reason?: 'not-scheduled' | 'not-published' | 'not-found' | 'not-due' | 'handed-on' | MemberNoticeReason;
+  readonly memberCount?: number;
+  readonly told?: number;
+  readonly toRetry?: number;
+  readonly stopped?: Told['stopped'];
+  readonly finished?: boolean;
+}
+type MemberNoticeReason = Extract<MemberNoticeResult, { notified: false }>['reason'];
+
+/** The worker CORE (pure of pg-boss). Returns a structured result, so tests can assert the no-op arms without a queue. */
 export async function runNewsPublish(
   deps: NewsPublishWorkerDeps,
   payload: NewsPublishPayload,
   pariwarId: string,
+  trace: { readonly requestId: string; readonly traceId: string } = { requestId: `news.publish:${payload.postId}`, traceId: `news.publish:${payload.postId}` },
 ): Promise<NewsPublishResult> {
-  const now = (deps.now ?? (() => new Date()))();
+  const clock = deps.now ?? (() => new Date());
   const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 
-  // Load + (if still scheduled) transition + resolve audience — all in ONE scoped tx. The status gate
-  // here decides ONLY whether a *transition* is needed, not whether fan-out should run — fan-out
-  // always runs once the post ends up `published`, and its own per-member idempotency claims (below)
-  // are what make a pg-boss redelivery of either mode safe to re-attempt without double-notifying.
-  const gate = await withPariwarScope(deps.notify.pool, pariwarId, async (db) => {
-    const post = await newsBlog.getPost(db, ids.pariwarId(pariwarId), ids.newsPostId(payload.postId));
-    if (!post) return { proceed: false as const, reason: 'not-found' as const };
-
-    const current = post.status === 'scheduled' ? await newsBlog.publish(db, post.pariwarId, post.postId, now) : post;
-    if (current.status !== 'published') {
-      const reason = payload.mode === 'scheduled' ? ('not-scheduled' as const) : ('not-published' as const);
-      return { proceed: false as const, reason };
-    }
-    // ⭐ THE GEO TREE IS LOADED **ONCE**, HERE — inside the SAME `withPariwarScope` callback as the
-    // post read, on the SAME scoped tx (Story 1.19 AC3/AC7). ⛔ Never once per member: this fan-out
-    // runs against a 4L-member Pariwar, and a per-member load is exactly the N+1 AC7 forbids.
-    // A Pariwar with no published tree loads `null`, and the `state` arm then resolves to the EMPTY
-    // set — fail-closed, never a fallback to `members-all` (ADR-0038: no code default geography).
-    const tree = await geoTree.loadGeoTree(db, current.pariwarId, now);
-    const memberIds = await newsBlog.resolveAudienceMemberIds(
-      db,
-      current.pariwarId,
-      current.audienceScope,
-      current.audienceScopeValue,
-      undefined,
-      // ⛔ tree AND instant travel together — the read-time banners predicate bounds its
-      // newest-posting lookup by the same `now`, and a disagreement between the two consumers
-      // would dispatch a post to a member the banner predicate then denies.
-      { tree, now },
-    );
-    return { proceed: true as const, post: current, memberIds };
-  });
-
-  if (!gate.proceed) return { published: false, reason: gate.reason };
-
-  const { post, memberIds } = gate;
-  const alertId = deriveNewsAlertId(post.postId);
-  const store = idempotency.createKeyedStore(deps.notify.pool);
-
-  // Claim each member BEFORE sending — the claim IS the at-most-once guarantee (dispatch() itself has
-  // no built-in idempotency; a redelivered job without this claim would double-send every member who
-  // already received the alert — the contribution-notify-triggers.ts `runContributionNotifyChild`
-  // precedent).
-  const claimed: string[] = [];
-  for (const memberId of memberIds) {
-    const outcome = await store.claim(newsMemberKey(alertId, memberId), NEWS_PUBLISH_MEMBER_IDEMPOTENCY_TTL_SECONDS);
-    if (outcome === 'acquired') claimed.push(memberId);
+  const { post, publishedNow } = await publishIfDue(deps, payload.postId, pariwarId, clock);
+  if (post === null) return { published: false, reason: 'not-found' };
+  if (publishedNow) await recordPublication(deps, post, trace.traceId, alarm);
+  if (post.status !== 'published' || post.publishedAt === null) {
+    return { published: false, reason: payload.mode === 'scheduled' ? 'not-scheduled' : 'not-published' };
   }
+  const done = { published: true, ...(publishedNow ? { publishedNow } : {}) } as const;
+  if (!newsBlog.isNewsNoticeDue(post, clock())) return { ...done, reason: 'not-due' };
 
-  const failed: string[] = [];
-  let inAppOnly = 0;
-  for (const memberId of claimed) {
-    const key = newsMemberKey(alertId, memberId);
+  // ⭐ F14: make way for the next publication. ⚠ Also when it was published already: a post's own job and one from the check can both come.
+  if (payload.mode === 'scheduled' && deps.queue !== undefined) {
     try {
-      const ctx = await withPariwarScope(deps.notify.pool, post.pariwarId, (db) =>
-        resolveMemberDeliveryContext(db, deps.notify.encryption, post.pariwarId, memberId, now),
-      );
-      // Reuse the SHIPPED per-member dispatch core (`fanOutAlert`) — never re-implemented — but
-      // restrict the resolved targets to the post's selected `channels` first (AC5): the shared
-      // `fanOutAlertToMembers` composition has no channel-restriction parameter, so filtering the
-      // targets before this call is the only way to honor a per-post channel selection without
-      // changing that composition's signature for its other callers.
-      const scopedCtx = { ...ctx, targets: restrictTargetsToChannels(ctx.targets, post.channels) };
-      const result = await fanOutAlert(deps.notify, buildNewsAlert(post, memberId, now), scopedCtx);
-      // Review R1 option 1: preserve release-on-failure for redelivery. This best-effort broadcast
-      // adds no job retry; only former fixture successes become terminal `in_app_only` records.
-      if (shouldRetryFanOut(result, scopedCtx)) {
-        failed.push(memberId);
-        await store.release(key).catch((err: unknown) => {
-          alarm(`[jobs] news-publish: failed to release a member claim — ${String(err)}`);
-        });
-        continue;
-      }
-      if (!result.delivered) inAppOnly += 1;
-      await store.recordResult(key, serializeFanOutResult(result)).catch((err: unknown) => {
-        alarm(`[jobs] news-publish: failed to record a member result — ${String(err)}`);
-      });
+      const envelope: JobEnvelope<NewsPublishPayload> = { ...trace, actorId: null, pariwarId, payload: { postId: post.postId, mode: 'immediate' } };
+      await deps.queue.send(QUEUE_NAMES.NEWS_PUBLISH, envelope);
+      return { ...done, reason: 'handed-on' };
     } catch (err) {
-      failed.push(memberId);
-      await store.release(key).catch(() => {});
-      alarm(`[jobs] news-publish: fan-out failed for member ${memberId} of post ${post.postId} — ${String(err)}`);
+      alarm(`[jobs] news-publish: the telling of post ${post.postId} could not be queued, so this run tells its members — ${String(err)}`);
     }
   }
-  if (failed.length > 0) {
-    // Best-effort broadcast (v1): a member whose fan-out failed is logged, NOT retried forever
-    // (unlike the contribution loop, a News/Blog announcement is non-critical broadcast copy).
-    alarm(`[jobs] news-publish: ${failed.length}/${memberIds.length} members not reached, their claims released — not retried by this job; a re-run of it would try them again (a fan-out error, or unreached and retryable under shouldRetryFanOut — Decision -394 item 1) for post ${post.postId} (best-effort broadcast)`);
+
+  const result = await tellMembers(deps, post, post.publishedAt, clock);
+  if (!result.notified) return { ...done, reason: result.reason };
+  const { memberCount, told, toRetry, unproven, stopped, finished } = result;
+  if (finished && memberCount === 0 && post.audienceScope === 'state') {
+    alarm(`[jobs] news-publish: post ${post.postId} is for the state "${post.audienceScopeValue ?? ''}" and reached nobody: no member is posted there, or the name is not the one in the published geography`);
   }
-  if (inAppOnly > 0) {
-    getLogger().info({ component: 'news-publish', inAppOnly, members: memberIds.length, postId: post.postId }, 'members reached in the app only');
-  }
-  return { published: true, memberCount: memberIds.length };
+  getLogger().info({ component: 'news-publish', postId: post.postId, members: memberCount, told, toRetry, unproven, stopped: stopped ?? null, finished }, 'news-publish run');
+  return { ...done, memberCount, told, toRetry, finished, ...(stopped === undefined ? {} : { stopped }) };
 }
 
-/** Register the NEWS_PUBLISH worker on the pg-boss client (boot.ts wires the deps). */
+/** Publish the post if it is scheduled and its time has come; either way, how it stands now. */
+async function publishIfDue(
+  deps: NewsPublishWorkerDeps,
+  postId: string,
+  pariwarId: string,
+  clock: () => Date,
+): Promise<{ readonly post: NewsPostRow | null; readonly publishedNow: boolean }> {
+  const read = (publish: boolean) =>
+    withPariwarScope(deps.notify.pool, pariwarId, async (db) => {
+      const post = await newsBlog.getPost(db, ids.pariwarId(pariwarId), ids.newsPostId(postId));
+      if (!publish || post === null || !newsBlog.isScheduledPostDue(post, clock())) return { post, publishedNow: false };
+      return { post: await newsBlog.publish(db, post.pariwarId, post.postId, clock()), publishedNow: true };
+    });
+  try {
+    return await read(true);
+  } catch (err) {
+    if (!(err instanceof newsBlog.NewsPostStateError)) throw err;
+    return read(false); // another run, or an admin, published it first
+  }
+}
+
+/** The audit line of a publication by the system (FR-51, AC 4), after its COMMIT. ⛔ No name and no words of the post in it; a fault is no reason to stop. */
+async function recordPublication(deps: NewsPublishWorkerDeps, post: NewsPostRow, traceId: string, alarm: (m: string) => void): Promise<void> {
+  const action = 'news.published';
+  try {
+    await audit.writeAuditEntry(deps.notify.pool, {
+      pariwarId: post.pariwarId,
+      actorId: null,
+      actorRole: null,
+      action,
+      resourceLocator: newsBlog.newsResourceLocator(post.postId),
+      requestPayloadHash: createHash('sha256').update(`${action}:${post.postId}`, 'utf8').digest('hex'),
+      responseStatus: 200,
+      traceId,
+    });
+  } catch (err) {
+    alarm(`[jobs] news-publish: post ${post.postId} was published, but its audit line could not be written — ${String(err)}`);
+  }
+}
+
+function tellMembers(deps: NewsPublishWorkerDeps, post: NewsPostRow, publishedAt: Date, clock: () => Date): Promise<MemberNoticeResult> {
+  const { pariwarId, postId } = post;
+  const alertId = deriveNewsAlertId(postId);
+  return runMemberNotice(
+    { notify: deps.notify, clock, ...(deps.onAlarm ? { onAlarm: deps.onAlarm } : {}) },
+    {
+      job: 'news-publish',
+      subject: 'post',
+      subjectId: postId,
+      pariwarId,
+      memberKey: (memberId) => newsMemberKey(alertId, memberId),
+      retryKey: (memberId) => newsRetryKey(alertId, memberId),
+      runKey: newsRunKey(postId),
+      doneKey: newsBlog.newsNoticeDoneKey(postId),
+      retryFrom: publishedAt,
+      retryFromWords: { since: 'its publication', from: 'its publication' },
+      marksUntil: new Date(publishedAt.getTime() + MARKS_KEPT_MS),
+      readAudience: async (db, now) => {
+        // ⭐ The geography is loaded ONCE, on the scoped read of the audience, and only for a post for one state. ⛔ The tree and the instant travel
+        // together (Story 1.19). No published tree ⇒ `null` ⇒ nobody: ⛔ never a fallback to all members (ADR-0038).
+        const tree = post.audienceScope === 'state' ? await geoTree.loadGeoTree(db, pariwarId, now) : null;
+        return newsBlog.resolveAudienceMemberIds(db, pariwarId, post.audienceScope, post.audienceScopeValue, undefined, { tree, now });
+      },
+      buildAlert: (memberId, now, locale) => buildNewsAlert(post, memberId, now, locale),
+      stillDue: async (db, now) => {
+        const current = await newsBlog.getPost(db, pariwarId, postId);
+        return current !== null && newsBlog.isNewsNoticeDue(current, now);
+      },
+    },
+  );
+}
+
+/** Register the NEWS_PUBLISH worker on the pg-boss client (boot.ts wires the deps). It queues the telling on the same client. */
 export async function registerNewsPublishWorker(boss: QueueClient, deps: NewsPublishWorkerDeps): Promise<void> {
   await boss.createQueue(QUEUE_NAMES.NEWS_PUBLISH);
   await boss.work(QUEUE_NAMES.NEWS_PUBLISH, async (jobs: Job[]) => {
@@ -276,7 +254,7 @@ export async function registerNewsPublishWorker(boss: QueueClient, deps: NewsPub
         getLogger().error({ component: 'jobs', id: job.id }, 'news-publish: malformed job envelope — skipping');
         continue;
       }
-      await runNewsPublish(deps, env.payload, env.pariwarId);
+      await runNewsPublish({ queue: boss, ...deps }, env.payload, env.pariwarId, { requestId: env.requestId, traceId: env.traceId });
     }
   });
 }

@@ -318,22 +318,28 @@ export const QUEUE_NAMES = {
    */
   CONTRIBUTION_PENDING_MATCH_RETRY_SWEEP: 'contribution.pending_match_retry.sweep',
   /**
-   * News/Blog scheduled + immediate publish + audience fan-out (Story 10.5, Task 5). The apps/api
-   * `schedule` route enqueues this DELAYED (`startAfter = scheduled_publish_at`, `mode:'scheduled'`);
-   * the immediate `publish` route enqueues it zero-delay (`mode:'immediate'`) AFTER transitioning the
-   * post to `published`. singletonKey = post_id (dedups re-enqueues). The worker re-checks the post's
-   * status (idempotent no-op if the transition already happened or the post moved on), builds one
-   * `alert_published` Alert per resolved audience member, and runs the shipped `fanOutAlertToMembers`
-   * dispatch on the post's selected channels — the fan-out lives HERE (member Tier-1 crypto), never in
-   * the admin-identity apps/api path (the 10.4 crypto-boundary lesson). Job class B (request/event).
+   * News/Blog publication and the telling of its members (Story 10.5, Task 5; Story 10.31). AFTER its COMMIT the apps/api `schedule` route
+   * enqueues this DELAYED (`startAfter = scheduled_publish_at`, `mode:'scheduled'`, `priority: 1`), and the `publish` route at once
+   * (`mode:'immediate'`); NEWS_SWEEP queues it again while a post is late or its members are not all told. A `scheduled` job publishes and
+   * hands the telling to an `immediate` one, so that a publication never waits behind the telling of another post: the jobs of this queue
+   * run one at a time. The queue is `standard`, which de-duplicates nothing: the post's own state makes the publication happen once, and a
+   * mark per member (`news.publish:<alertId>:<memberId>`) that nobody is told twice.
+   * ⛔ An app notification only, never a member's WhatsApp, Telegram or SMS (`2026-12-31-752` DL0). The sending lives in apps/jobs (member
+   * Tier-1 crypto), never in the admin-identity apps/api path (the 10.4 crypto-boundary lesson). Job class B (request/event).
    */
   NEWS_PUBLISH: 'news.publish',
+  /**
+   * The check for a news post that is late or whose members are not all told (Story 10.31; `2026-12-31-752` DL2, DL3): every 15 minutes (IST),
+   * cross-tenant on the BYPASSRLS service pool, it queues NEWS_PUBLISH again for each. ⛔ It publishes and sends nothing itself. Job class C
+   * (background cron).
+   */
+  NEWS_SWEEP: 'news.sweep',
   /**
    * Survey/Poll publish fan-out (Story 10.15, Task 6/10; AC8). When a trustee approves a poll (Story 7.22), apps/api enqueues this AFTER the COMMIT, with
    * `startAfter` = the instant the poll opens; the apps/jobs worker resolves the audience through the SAME `isMemberInSurveyAudience` predicate, builds one
    * `alert_published` Alert (⛔ NO new alert variant and no new event vocabulary — Decision LBD-8) and fans it out per member.
    *
-   * ⭐ There is deliberately NO `mode` discriminator, unlike NEWS_PUBLISH: a survey has no scheduled-publish transition, only a read-time window.
+   * ⭐ There is deliberately NO `mode` discriminator, unlike NEWS_PUBLISH: a survey has no publication for the job to make, only a read-time window.
    *
    * singletonKey = survey_id labels the job; the queue is `standard`, which de-duplicates nothing (a second approval is refused by the poll's state). The fan-out lives
    * in apps/jobs, NEVER in the admin-identity apps/api path: `resolvePushTargets` /

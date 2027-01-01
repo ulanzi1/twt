@@ -2,8 +2,7 @@
 //
 // The News/Blog authoring surface: the paginated status-filtered list, the per-post read, and the
 // workflow writes (create/edit + submit/approve/schedule/publish). Every WRITE runs in the caller's
-// request scope tx (the multi-tenant lifecycle hook COMMITs on a 2xx, ROLLBACKs otherwise); the
-// domain accessors never self-commit. Every transition is audit-logged (Story 1.10 global chain);
+// request scope tx; the domain accessors never self-commit. Every transition is audit-logged (Story 1.10 global chain);
 // `approve` ADDITIONALLY records the non-author tone-review sign-off through the dedicated
 // `ToneReviewAuditSink` (never the raw copy — a `contentHash`).
 //
@@ -11,6 +10,11 @@
 // `publish`/`schedule` do NOT call `fanOutAlertToMembers` — that resolves MEMBER Tier-1 crypto, but
 // this request path carries ADMIN-identity keys ([[project_helpdesk_responder_surface_104]]). They
 // enqueue a `NEWS_PUBLISH` job (best-effort); the apps/jobs worker owns the audience fan-out.
+//
+// ── ⭐ `schedule` AND `publish` COMMIT FIRST, then the audit line, then the job (Story 10.31, F2) ──
+// They commit HERE, ⛔ not in the lifecycle hook after the answer: a worker that is faster than the COMMIT finds the post "not published" and tells
+// nobody, and a line for a change that never landed would be false. When the answer to the COMMIT is lost, Postgres is asked (`settled-commit.ts`).
+// The other four acts queue nothing and still commit in the hook.
 
 import type {
   CreateDraftRequest,
@@ -22,12 +26,13 @@ import type {
 } from '@twt/contracts';
 import { createHash } from 'node:crypto';
 
-import { NewsPostAuthorReviewerError, audit, ids, newsBlog, rbac, type schema } from '@twt/domain';
+import { NewsPostAuthorReviewerError, audit, type Db, ids, newsBlog, rbac, type schema } from '@twt/domain';
 import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { UnauthorizedError } from '../../http-errors.js';
+import { CommitOutcomeUnknownError, commitScopeTx } from '../../lib/settled-commit.js';
 import { loadActorGrants } from '../rbac/index.js';
 import { recordToneReviewSignoff } from '../tone-review/index.js';
 
@@ -102,6 +107,29 @@ export function createNewsBlogHandlers(deps: AppDeps) {
     void audit.writeAuditEntry(deps.servicePool, input).catch((err: unknown) => {
       getLogger().error({ component: 'news-audit', action, err }, 'failed to persist transition audit line');
     });
+  }
+
+  /** One act that a job follows: the act, the answer, the COMMIT, the audit line, and ⛔ only then the job. */
+  async function commitThenQueue(
+    request: FastifyRequest,
+    ctx: ActorCtx,
+    action: 'news.scheduled' | 'news.published',
+    run: (tx: Db) => Promise<NewsPostRow>,
+    job: { readonly mode: 'scheduled'; readonly at: Date } | { readonly mode: 'immediate' },
+  ): Promise<NewsPostResponse> {
+    const scopeTx = request.scopeTx!;
+    const answer = toNewsPostResponse(await run(scopeTx.tx));
+    // `closeScopeTx` marks it closed, so the lifecycle hook's own close does nothing.
+    if ((await commitScopeTx(deps.pool, scopeTx)) !== 'committed') {
+      // ⛔ No line and no job: nobody knows whether the change stands. If it does, the check finds the post (`news-sweep.ts`).
+      request.log.error({ postId: answer.post_id, action }, '[news] the outcome of the COMMIT is unknown: look at the post');
+      throw new CommitOutcomeUnknownError('news.outcome_unknown');
+    }
+    emitTransitionAudit(ctx, action, answer.post_id, 200);
+    await deps.newsPublishQueue
+      ?.enqueuePublish({ postId: answer.post_id, pariwarId: ctx.pariwarId, ...job, requestId: ctx.traceId, actorId: ctx.actorId, traceId: ctx.traceId })
+      .catch((err: unknown) => request.log.warn({ err, postId: answer.post_id }, 'news: the job could not be queued; the check queues it within 15 minutes of its time'));
+    return answer;
   }
 
   return {
@@ -237,50 +265,22 @@ export function createNewsBlogHandlers(deps: AppDeps) {
       return toNewsPostResponse(row);
     },
 
-    /** POST schedule (approved → scheduled) + enqueue the DELAYED publish job. */
+    /** POST schedule (approved → scheduled), then enqueue the DELAYED publish job. */
     async schedule(request: FastifyRequest): Promise<NewsPostResponse> {
       const ctx = ctxOf(request);
       const { postId } = request.params as { postId: string };
       const body = request.body as ScheduleRequest;
       const at = new Date(body.scheduled_publish_at);
       const now = deps.clock();
-      const row = await newsBlog.schedule(request.scopeTx!.tx, ctx.pariwarId, ids.newsPostId(postId), at, now);
-      emitTransitionAudit(ctx, 'news.scheduled', row.postId, 200);
-      // Enqueue the DELAYED publish job (best-effort; the worker owns the fan-out — crypto boundary).
-      await deps.newsPublishQueue
-        ?.enqueuePublish({
-          postId: row.postId,
-          pariwarId: ctx.pariwarId,
-          mode: 'scheduled',
-          at,
-          requestId: ctx.traceId,
-          actorId: ctx.actorId,
-          traceId: ctx.traceId,
-        })
-        .catch((err: unknown) => request.log.warn({ err }, 'news: schedule enqueue failed (the sweep/native delay heals)'));
-      return toNewsPostResponse(row);
+      return commitThenQueue(request, ctx, 'news.scheduled', (tx) => newsBlog.schedule(tx, ctx.pariwarId, ids.newsPostId(postId), at, now), { mode: 'scheduled', at });
     },
 
-    /** POST publish immediately (approved → published) + enqueue the zero-delay fan-out job. */
+    /** POST publish immediately (approved → published), then enqueue the zero-delay job that tells its members (MEMBER Tier-1 crypto lives there). */
     async publish(request: FastifyRequest): Promise<NewsPostResponse> {
       const ctx = ctxOf(request);
       const { postId } = request.params as { postId: string };
       const now = deps.clock();
-      const row = await newsBlog.publish(request.scopeTx!.tx, ctx.pariwarId, ids.newsPostId(postId), now);
-      emitTransitionAudit(ctx, 'news.published', row.postId, 200);
-      // The transition is synchronous (a DB write, no crypto); the audience fan-out is enqueued to the
-      // apps/jobs worker (MEMBER Tier-1 crypto lives there, not in this admin-identity path).
-      await deps.newsPublishQueue
-        ?.enqueuePublish({
-          postId: row.postId,
-          pariwarId: ctx.pariwarId,
-          mode: 'immediate',
-          requestId: ctx.traceId,
-          actorId: ctx.actorId,
-          traceId: ctx.traceId,
-        })
-        .catch((err: unknown) => request.log.warn({ err }, 'news: publish fan-out enqueue failed'));
-      return toNewsPostResponse(row);
+      return commitThenQueue(request, ctx, 'news.published', (tx) => newsBlog.publish(tx, ctx.pariwarId, ids.newsPostId(postId), now), { mode: 'immediate' });
     },
   };
 }

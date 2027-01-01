@@ -9329,8 +9329,9 @@ components:
           type: array
           items:
             type: string
-            enum: *a50
-          maxItems: 4
+            enum:
+              - push
+          maxItems: 1
         scheduled_publish_at:
           type:
             - string
@@ -9378,8 +9379,9 @@ components:
           type: array
           items:
             type: string
-            enum: *a50
-          maxItems: 4
+            enum:
+              - push
+          maxItems: 1
         scheduled_publish_at:
           type:
             - string
@@ -22300,6 +22302,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Nobody knows whether the change was saved: the answer to the commit was lost and the database could not be asked (news.outcome_unknown). Read the post before trying again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/p/{pariwarId}/news/{postId}/publish:
     post:
       summary: Publish an approved post immediately (approved → published) + fan out to the audience
@@ -22351,6 +22359,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: Illegal transition for the post's current state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Nobody knows whether the change was saved: the answer to the commit was lost and the database could not be asked (news.outcome_unknown). Read the post before trying again"
           content:
             application/json:
               schema:

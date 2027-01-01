@@ -1,14 +1,14 @@
 // News/Blog authoring console (Story 10.5, Task 7) — the pariwar-scoped admin surface.
 //
 // Composes the authoring workflow: a status-filtered post list, a create/edit draft editor
-// (title/body + Hindi, audience + selector, channels, schedule), and the status-gated actions
+// (title/body + Hindi, audience + selector, the app notification, schedule), and the status-gated actions
 // (submit → approve(+sign-off) → schedule / publish). The author≠reviewer identity rule is enforced
 // server-side (403); the editor surfaces it as a hint. `pariwarId` is a prop (from the route) so the
 // page is testable without a router. Closest precedent: `niyamavali-admin` (authored copy + review/
 // publish workflow); do NOT cross it with an unrelated module ([[project_story_validate_footguns]]).
 
-import { NEWS_AUDIENCE_SCOPES, NEWS_CHANNELS, NEWS_POST_STATUSES } from '@twt/contracts';
-import type { NewsPostResponse } from '@twt/contracts';
+import { NEWS_POST_STATUSES } from '@twt/contracts';
+import type { CreateDraftRequest, NewsPostResponse } from '@twt/contracts';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 
@@ -23,12 +23,16 @@ import {
   useUpdateNewsDraft,
 } from '../../api/hooks.js';
 import {
+  audienceOptions,
   canApprove,
   canPublish,
   canSchedule,
   canSubmit,
   isEditable,
+  NEWS_OUTCOME_UNKNOWN_CODE,
   newsErrorGuidance,
+  notifiesMembers,
+  notifyTicked,
   requiresHindi,
   statusLabel,
   type NewsPostStatus,
@@ -46,7 +50,8 @@ interface EditorState {
   bodyMarkdownHi: string;
   audienceScope: string;
   audienceScopeValue: string;
-  channels: string[];
+  /** The one box: send members an app notification (`-752` DL0). Kept while the audience is public, where it is hidden and has no effect. */
+  notify: boolean;
   scheduledPublishAt: string;
 }
 
@@ -57,7 +62,7 @@ const emptyEditor: EditorState = {
   bodyMarkdownHi: '',
   audienceScope: 'members-all',
   audienceScopeValue: '',
-  channels: ['push'],
+  notify: true,
   scheduledPublishAt: '',
 };
 
@@ -73,8 +78,14 @@ function ErrorBanner({ error }: { error: unknown }): ReactElement | null {
       data-code={code}
       className="rounded border-l-4 border-status-fail-border bg-status-fail-bg p-3 text-status-fail-fg"
     >
-      <p className="font-semibold">{message}</p>
-      {guidance && <p className="mt-1 text-sm">{guidance}</p>}
+      {code === NEWS_OUTCOME_UNKNOWN_CODE ? (
+        <p className="font-semibold">{guidance}</p>
+      ) : (
+        <>
+          <p className="font-semibold">{message}</p>
+          {guidance && <p className="mt-1 text-sm">{guidance}</p>}
+        </>
+      )}
     </div>
   );
 }
@@ -96,8 +107,11 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
   const items = posts.data?.items ?? [];
   const selected = items.find((p) => p.post_id === selectedId) ?? null;
 
-  const actionError =
-    create.error ?? update.error ?? submit.error ?? approve.error ?? schedule.error ?? publish.error;
+  // ⚠ The box shows what the LAST press answered, ⛔ not the first action that has an error: an older refusal would hide "we do not know whether this was
+  // saved". ⛔ No `reset()` of the others: one that is still on its way would offer its button again.
+  const actions = { create, update, submit, approve, schedule, publish };
+  const [lastPress, setLastPress] = useState<keyof typeof actions | null>(null);
+  const actionError = lastPress === null ? null : actions[lastPress].error;
 
   function loadIntoEditor(p: NewsPostResponse): void {
     setSelectedId(p.post_id);
@@ -108,45 +122,56 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
       bodyMarkdownHi: p.body_markdown_hi ?? '',
       audienceScope: p.audience_scope,
       audienceScopeValue: p.audience_scope_value ?? '',
-      channels: p.channels,
+      notify: notifyTicked(p),
       scheduledPublishAt: p.scheduled_publish_at ?? '',
     });
   }
 
-  function editorToBody() {
+  function editorToBody(): CreateDraftRequest {
     return {
       title: editor.title,
       body_markdown: editor.bodyMarkdown,
       title_hi: editor.titleHi || null,
       body_markdown_hi: editor.bodyMarkdownHi || null,
-      audience_scope: editor.audienceScope as (typeof NEWS_AUDIENCE_SCOPES)[number],
+      audience_scope: editor.audienceScope as CreateDraftRequest['audience_scope'],
       audience_scope_value: editor.audienceScopeValue || null,
-      channels: editor.channels as (typeof NEWS_CHANNELS)[number][],
+      channels: editor.notify && notifiesMembers(editor.audienceScope) ? ['push'] : [],
       scheduled_publish_at: editor.scheduledPublishAt || null,
     };
   }
 
   async function onCreate(): Promise<void> {
+    setLastPress('create');
     const created = await create.mutateAsync(editorToBody());
     loadIntoEditor(created);
   }
 
   async function onSave(): Promise<void> {
     if (!selected) return;
+    setLastPress('update');
     const updated = await update.mutateAsync({ postId: selected.post_id, patch: editorToBody() });
     loadIntoEditor(updated);
   }
 
   async function onSchedule(): Promise<void> {
     if (!selected || editor.scheduledPublishAt === '') return;
+    setLastPress('schedule');
     await schedule.mutateAsync({ postId: selected.post_id, scheduledPublishAt: new Date(editor.scheduledPublishAt).toISOString() });
   }
 
-  function toggleChannel(ch: string): void {
-    setEditor((e) => ({
-      ...e,
-      channels: e.channels.includes(ch) ? e.channels.filter((c) => c !== ch) : [...e.channels, ch],
-    }));
+  async function onSubmit(postId: string): Promise<void> {
+    setLastPress('submit');
+    await submit.mutateAsync({ postId, reviewerId });
+  }
+
+  async function onApprove(postId: string): Promise<void> {
+    setLastPress('approve');
+    await approve.mutateAsync(postId);
+  }
+
+  async function onPublish(postId: string): Promise<void> {
+    setLastPress('publish');
+    await publish.mutateAsync(postId);
   }
 
   return (
@@ -247,7 +272,7 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
             </Field>
             <Field label={t('news.field.audience')} testid="news-audience">
               <select className="w-full rounded border px-2 py-1" value={editor.audienceScope} onChange={(e) => setEditor((s) => ({ ...s, audienceScope: e.target.value }))}>
-                {NEWS_AUDIENCE_SCOPES.map((a) => (
+                {audienceOptions(selected?.audience_scope, editor.audienceScope).map((a) => (
                   <option key={a} value={a}>
                     {a}
                   </option>
@@ -260,15 +285,22 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
               </Field>
             )}
             <fieldset className="space-y-1">
-              <legend className="text-sm font-medium">{t('news.field.channels')}</legend>
-              <div className="flex flex-wrap gap-3">
-                {NEWS_CHANNELS.map((ch) => (
-                  <label key={ch} className="flex items-center gap-1 text-sm">
-                    <input type="checkbox" data-testid={`news-channel-${ch}`} checked={editor.channels.includes(ch)} onChange={() => toggleChannel(ch)} />
-                    {ch}
-                  </label>
-                ))}
-              </div>
+              <legend className="text-sm font-medium">{t('news.field.notification')}</legend>
+              {notifiesMembers(editor.audienceScope) && (
+                <label className="flex items-center gap-1 text-sm">
+                  <input
+                    type="checkbox"
+                    data-testid="news-notify"
+                    aria-describedby="news-notify-hint"
+                    checked={editor.notify}
+                    onChange={(e) => setEditor((s) => ({ ...s, notify: e.target.checked }))}
+                  />
+                  {t('news.field.notify')}
+                </label>
+              )}
+              <p id="news-notify-hint" className="text-xs text-gray-600" data-testid="news-notify-hint">
+                {t(notifiesMembers(editor.audienceScope) ? 'news.hint.noNewsPage' : 'news.hint.publicNotNotified')}
+              </p>
             </fieldset>
           </fieldset>
 
@@ -293,13 +325,13 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
                   <Field label={t('news.field.reviewer')} testid="news-reviewer">
                     <input className="w-full rounded border px-2 py-1" placeholder="reviewer user id" value={reviewerId} onChange={(e) => setReviewerId(e.target.value)} />
                   </Field>
-                  <ActionButton testid="news-submit" onClick={() => submit.mutateAsync({ postId: selected.post_id, reviewerId })} pending={submit.isPending}>
+                  <ActionButton testid="news-submit" onClick={() => onSubmit(selected.post_id)} pending={submit.isPending}>
                     {t('news.action.submit')}
                   </ActionButton>
                 </div>
               )}
               {canApprove(selected.status as NewsPostStatus) && (
-                <ActionButton testid="news-approve" onClick={() => approve.mutateAsync(selected.post_id)} pending={approve.isPending}>
+                <ActionButton testid="news-approve" onClick={() => onApprove(selected.post_id)} pending={approve.isPending}>
                   {t('news.action.approve')}
                 </ActionButton>
               )}
@@ -314,7 +346,7 @@ export function NewsPage({ pariwarId }: NewsPageProps): ReactElement {
                 </div>
               )}
               {canPublish(selected.status as NewsPostStatus) && (
-                <ActionButton testid="news-publish" onClick={() => publish.mutateAsync(selected.post_id)} pending={publish.isPending}>
+                <ActionButton testid="news-publish" onClick={() => onPublish(selected.post_id)} pending={publish.isPending}>
                   {t('news.action.publish')}
                 </ActionButton>
               )}

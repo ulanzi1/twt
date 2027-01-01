@@ -137,6 +137,7 @@ import {
   registerContributionNotifyWorkers,
 } from './scheduler/contribution-notify-triggers.js';
 import { registerNewsPublishWorker } from './scheduler/news-publish.js';
+import { DEFAULT_NEWS_SWEEP_CRON, NEWS_SWEEP_TZ, registerNewsSweepCron } from './scheduler/news-sweep.js';
 import { registerSurveyPublishWorker } from './scheduler/survey-publish.js';
 import { DEFAULT_SURVEY_NOTICE_SWEEP_CRON, registerSurveyNoticeSweepCron, SURVEY_NOTICE_SWEEP_TZ } from './scheduler/survey-notice-sweep.js';
 import { registerModerationNotifyWorker } from './scheduler/moderation-notify.js';
@@ -282,6 +283,8 @@ const CLOSE_CYCLE_ALERT_SWEEP_CRON =
 const SETTLE_CYCLE_SWEEP_CRON = process.env['SETTLE_CYCLE_SWEEP_CRON'] ?? DEFAULT_SETTLE_CYCLE_SWEEP_CRON;
 // Story 7.29 — the check for a poll's notice that is not finished, every 15 minutes (IST). ⚠ It bounds how late a lost notice is found.
 const SURVEY_NOTICE_SWEEP_CRON = process.env['SURVEY_NOTICE_SWEEP_CRON'] ?? DEFAULT_SURVEY_NOTICE_SWEEP_CRON;
+// Story 10.31 — the check for a news post that is late or whose members are not all told, every 15 minutes (IST). ⚠ It bounds how late a lost one is found.
+const NEWS_SWEEP_CRON = process.env['NEWS_SWEEP_CRON'] ?? DEFAULT_NEWS_SWEEP_CRON;
 // Rows older than this (default the 10× TTL constant) are reclaimed. Overridable like the cron cadences.
 const VALIDITY_CACHE_GC_MAX_AGE_SECONDS = Number(
   process.env['VALIDITY_CACHE_GC_MAX_AGE_SECONDS'] ?? validityCache.VALIDITY_CACHE_GC_MAX_AGE_SECONDS,
@@ -424,6 +427,9 @@ async function main(): Promise<void> {
   }
   if (!/^(\S+\s+){4}\S+$/.test(SURVEY_NOTICE_SWEEP_CRON.trim())) {
     throw new RangeError(`[jobs] SURVEY_NOTICE_SWEEP_CRON must be a 5-field cron expression (got "${SURVEY_NOTICE_SWEEP_CRON}")`);
+  }
+  if (!/^(\S+\s+){4}\S+$/.test(NEWS_SWEEP_CRON.trim())) {
+    throw new RangeError(`[jobs] NEWS_SWEEP_CRON must be a 5-field cron expression (got "${NEWS_SWEEP_CRON}")`);
   }
   if (!/^(\S+\s+){4}\S+$/.test(MATCHER_CRON.trim())) {
     throw new RangeError(
@@ -1086,11 +1092,13 @@ async function main(): Promise<void> {
     await registerFraudBanPariwarAdminEmailWorkers(boss, { pool, encryption: jobsEncryption, staffEmail: staffEmail.client });
     await registerMemorialTakedownOverdueWorker(boss, { pool });
 
-    // Story 10.5 (Task 5) — the News/Blog scheduled + immediate publish worker. Reuses the SAME
-    // contribution-notify deps (BYPASSRLS pool + member Tier-1 crypto) for the shipped
-    // `fanOutAlertToMembers` dispatch — the fan-out lives HERE, never in the admin-identity apps/api
-    // path (the 10.4 crypto-boundary lesson). Delayed jobs (scheduled) fire via pg-boss `startAfter`.
+    // Story 10.5 (Task 5) — the News/Blog publish worker. Reuses the SAME contribution-notify deps (BYPASSRLS pool + member Tier-1
+    // crypto): the sending lives HERE, never in the admin-identity apps/api path (the 10.4 crypto-boundary lesson). Delayed jobs
+    // (scheduled) fire via pg-boss `startAfter`.
+    // ⭐ Story 10.31 — it sends an app notification ONLY (`-752` DL0), and the check below queues a post again until it is published and its
+    // telling is finished. The check refuses, with ONE `rls_bound_role` alarm, under a login that cannot read across Pariwars (roster Row 26).
     await registerNewsPublishWorker(boss, { notify: contributionNotifyDeps });
+    await registerNewsSweepCron(boss, { pool, db }, { cron: NEWS_SWEEP_CRON, tz: NEWS_SWEEP_TZ });
 
     // Story 10.15 (Task 10) — the Survey/Poll publish fan-out worker. Same reuse as the News/Blog
     // worker above: the contribution-notify deps carry the BYPASSRLS pool + MEMBER Tier-1 crypto the

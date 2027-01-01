@@ -37,7 +37,19 @@ export {
   listPostsForPariwar,
   listPublishedPublicPosts,
   getPublishedPublicPost,
+  NEWS_POSTS_OWED_MAX,
+  type NewsPostOwed,
+  listNewsPostsOwed,
 } from './read.js';
+
+export {
+  NEWS_CLOCK_LEEWAY_MS,
+  NEWS_NOTICE_WINDOW_MS,
+  NEWS_NOTICE_AUDIENCE_SCOPES,
+  isScheduledPostDue,
+  isNewsNoticeDue,
+  newsNoticeDoneKey,
+} from './notice.js';
 
 export {
   NEWS_DISPATCH_MEMBER_STATES,

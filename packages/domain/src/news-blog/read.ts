@@ -5,13 +5,14 @@
 // `pariwarId` predicate (alongside RLS) is defense-in-depth + matches the `(pariwar_id, status)`
 // index. `listPublishedPublicPosts` is the UNAUTHENTICATED public-surface read (apps/public).
 
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 
 import { clampLimit } from '../pagination.js';
 import type { Db } from '../db.js';
 import type { NewsPostId, PariwarId } from '../ids/index.js';
 import { type NewsPostRow, type NewsPostStatus, newsPosts } from '../schema/news_posts.js';
 import { NewsPostNotFoundError } from './errors.js';
+import { NEWS_NOTICE_AUDIENCE_SCOPES, NEWS_NOTICE_DONE_KEY_PREFIX, NEWS_NOTICE_WINDOW_MS } from './notice.js';
 
 /** Resolve a post by id within the active Pariwar, or null. */
 export async function getPost(
@@ -157,4 +158,51 @@ export async function getPublishedPublicPost(
     )
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** The most posts one check takes; the next one takes the rest. */
+export const NEWS_POSTS_OWED_MAX = 500;
+
+export interface NewsPostOwed {
+  readonly pariwarId: PariwarId;
+  readonly postId: NewsPostId;
+  /** When it should have been published, for a post that still has to be; `null` for one that is published and has members to be told. */
+  readonly scheduledPublishAt: Date | null;
+}
+
+/**
+ * The posts the check must queue again (Story 10.31, AC 1 and 5): first the scheduled ones whose time has come, of EVERY audience, then the published
+ * ones whose telling is due and not finished; the oldest at the head of each. `isScheduledPostDue` and `isNewsNoticeDue` in SQL; the job asks
+ * them again. ⛔ No leeway for the clock here: a post that is due in a moment has its own job.
+ *
+ * ⭐ DELIBERATE (checklist family 9): a CROSS-TENANT read on the service connection, where RLS is bypassed. It is a platform-wide clock, no
+ * tenant's act, and returns ids and one time only; the job opens each Pariwar's own scope. The caller checks `smsDelivery.canReadAcrossPariwars`
+ * first (a login bound by RLS would find nothing and say nothing). RE-EXAMINE when a request-path caller appears, or when it returns more.
+ */
+export async function listNewsPostsOwed(db: Db, at: Date, limit?: number): Promise<NewsPostOwed[]> {
+  const now = sql`${at.toISOString()}::timestamptz`;
+  const toldSince = sql`${new Date(at.getTime() - NEWS_NOTICE_WINDOW_MS).toISOString()}::timestamptz`;
+  const rows = await db
+    .select({ pariwarId: newsPosts.pariwarId, postId: newsPosts.postId, status: newsPosts.status, scheduledPublishAt: newsPosts.scheduledPublishAt })
+    .from(newsPosts)
+    .where(
+      or(
+        and(eq(newsPosts.status, 'scheduled'), sql`${newsPosts.scheduledPublishAt} <= ${now}`),
+        and(
+          eq(newsPosts.status, 'published'),
+          sql`'push' = ANY(${newsPosts.channels})`,
+          inArray(newsPosts.audienceScope, [...NEWS_NOTICE_AUDIENCE_SCOPES]),
+          sql`${newsPosts.publishedAt} > ${toldSince}`,
+          // ⚠ The LITERAL outer column: a Column object would lose its table here and could bind to the inner one.
+          sql`NOT EXISTS (SELECT 1 FROM idempotency_keys k WHERE k.key = ${NEWS_NOTICE_DONE_KEY_PREFIX}::text || "news_posts"."post_id"::text AND k.status = 'completed')`,
+        ),
+      ),
+    )
+    .orderBy(
+      sql`(${newsPosts.status} = 'scheduled') DESC`,
+      sql`CASE WHEN ${newsPosts.status} = 'scheduled' THEN ${newsPosts.scheduledPublishAt} ELSE ${newsPosts.publishedAt} END`,
+      newsPosts.postId,
+    )
+    .limit(clampLimit(limit, { default: NEWS_POSTS_OWED_MAX, cap: NEWS_POSTS_OWED_MAX }));
+  return rows.map((r) => ({ pariwarId: r.pariwarId, postId: r.postId, scheduledPublishAt: r.status === 'scheduled' ? r.scheduledPublishAt : null }));
 }

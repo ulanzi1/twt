@@ -18,6 +18,7 @@ import {
   PublicPostResponse,
   ScheduleRequest,
   SubmitRequest,
+  UpdateDraftRequest,
 } from '../src/news-blog/index.js';
 
 describe('news-blog contract ↔ domain sync-guard', () => {
@@ -49,9 +50,16 @@ describe('news-blog DTO strictness + wire shape', () => {
       title_hi: 'श',
       body_markdown_hi: '# न',
       audience_scope: 'members-all',
-      channels: ['push', 'sms'],
+      channels: ['push'],
     });
     expect(parsed.audience_scope).toBe('members-all');
+  });
+
+  it('⭐ a request asks for an app notification or for nothing (Story 10.31, DL0); a response may still hold all four of an old post', () => {
+    const ask = (channels: string[]) => [CreateDraftRequest.safeParse({ title: 'Hi', body_markdown: 'b', audience_scope: 'state', channels }).success, UpdateDraftRequest.safeParse({ channels }).success];
+    expect([ask([]), ask(['push'])]).toEqual([[true, true], [true, true]]);
+    for (const refused of [['whatsapp'], ['sms'], ['telegram'], ['push', 'sms'], ['push', 'push']]) expect(ask(refused), refused.join()).toEqual([false, false]);
+    expect(NewsPostResponse.shape.channels.safeParse(['push', 'whatsapp', 'sms', 'telegram']).success).toBe(true);
   });
 
   it('CreateDraftRequest rejects an unknown key (.strict)', () => {

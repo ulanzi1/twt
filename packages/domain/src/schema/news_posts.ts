@@ -35,9 +35,9 @@ import type { NewsPostId, PariwarId, UserId } from '../ids/index.js';
 
 /**
  * The audience-scope tuple (FR-51 `public | members-all | state | role | cohort`) — the pgEnum
- * source (`CREATE TYPE news_audience_scope`). `members-all` + `public` dispatch fully; `state` /
- * `role` / `cohort` are stored + rendered but their DISPATCH selector is a documented seam (Story
- * 10.5 Decision 4 — the `members` table has no district/designation/cohort attribute).
+ * source (`CREATE TYPE news_audience_scope`). Members are told of a `members-all` and a `state` post (Story 1.19); a `public` one is on the
+ * website and sent to nobody. `role` / `cohort` reach nobody, because members have no such attribute: the staff page no longer offers them
+ * (Story 10.31, `2026-12-31-752` item 9).
  */
 export const NEWS_AUDIENCE_SCOPES = ['public', 'members-all', 'state', 'role', 'cohort'] as const;
 export const newsAudienceScopeEnum = pgEnum('news_audience_scope', NEWS_AUDIENCE_SCOPES);
@@ -50,8 +50,8 @@ export type NewsAudienceScope = (typeof NEWS_AUDIENCE_SCOPES)[number];
  *   · `draft`     — authored, editable (draft edits allowed ONLY in this state).
  *   · `submitted` — sent for review; `reviewer_actor_id` recorded; edit-locked.
  *   · `approved`  — a non-author reviewer's tone-review sign-off recorded + gate passed.
- *   · `scheduled` — a pg-boss delayed publish job is enqueued.
- *   · `published` — dispatched to the audience; visible on the public/member surface.
+ *   · `scheduled` — published by a delayed pg-boss job, or, when that job is lost, by the next check (`news-sweep.ts`).
+ *   · `published` — its members are told for 7 days (`news-blog/notice.ts`); a `public` one is on the website. ⚠ The app has no page for news (row `10-32`).
  */
 export const NEWS_POST_STATUSES = ['draft', 'submitted', 'approved', 'scheduled', 'published'] as const;
 export const newsPostStatusEnum = pgEnum('news_post_status', NEWS_POST_STATUSES);
@@ -84,11 +84,12 @@ export const newsPosts = pgTable(
     bodyMarkdownHi: text('body_markdown_hi'),
 
     // The audience scope + its optional selector value (the state/role/cohort discriminator; null
-    // for public/members-all). Decision 4: only members-all + public dispatch today.
+    // for public/members-all). Who each scope reaches: `NEWS_AUDIENCE_SCOPES` above.
     audienceScope: newsAudienceScopeEnum('audience_scope').notNull(),
     audienceScopeValue: text('audience_scope_value'),
 
-    // The per-post channel selection (delivery.ts set). Defaults to the empty array.
+    // The per-post channel selection (delivery.ts set). Defaults to the empty array. ⚠ Only `push` has an effect, and the API takes no other (Story
+    // 10.31, `2026-12-31-752` DL0): members are told of news by an app notification or not at all. Posts from before that may hold all four.
     channels: text('channels').array().notNull().$type<NewsChannel[]>().default(sql`'{}'::text[]`),
 
     // Optional scheduled-publish instant (AC4). Null for an immediate/unscheduled post; set when

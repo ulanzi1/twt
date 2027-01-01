@@ -9,7 +9,7 @@
 const EN: Record<string, string> = {
   'news.title': 'News / Blog',
   'news.subtitle':
-    'Author member-facing announcements. Every post goes through a non-author tone review before it can publish, and dispatches to the chosen channels at the chosen time.',
+    'Write announcements for members. A different admin reviews every post before it can be published.',
   'news.new': 'New post',
   'news.filter.all': 'All statuses',
   'news.list.empty': 'No posts yet. Create the first one.',
@@ -19,7 +19,8 @@ const EN: Record<string, string> = {
   'news.field.bodyHi': 'Body (Hindi, Markdown)',
   'news.field.audience': 'Audience',
   'news.field.audienceValue': 'Audience selector (state / role / cohort)',
-  'news.field.channels': 'Channels',
+  'news.field.notification': 'Notification',
+  'news.field.notify': 'Send members an app notification',
   'news.field.reviewer': 'Reviewer (a different admin)',
   'news.field.schedule': 'Scheduled publish time',
   'news.action.save': 'Save draft',
@@ -29,6 +30,11 @@ const EN: Record<string, string> = {
   'news.action.schedule': 'Schedule',
   'news.action.publish': 'Publish now',
   'news.hint.bilingual': 'Public and members-all posts require both English and Hindi copy.',
+  // Story 10.31 (`2026-12-31-752` item 8): approved words, used exactly.
+  'news.hint.publicNotNotified': 'A public post appears on the website. No member is notified.',
+  // ⚠ Until row `10-32` builds the page for news in the app.
+  'news.hint.noNewsPage':
+    'The app has no page for news yet. Members read only the notification: the title and about the first 240 characters.',
   'news.hint.reviewer': 'The reviewer must be a different admin — you cannot review your own post.',
 };
 

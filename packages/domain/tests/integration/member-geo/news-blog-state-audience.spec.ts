@@ -138,15 +138,18 @@ describe.skipIf(!hasDatabase)('news-blog `state` dispatch audience (AC3, AC7)', 
     expect(bihar).not.toContain(inPatnaB);
   });
 
-  // The `members-all` arm's reachability rule must survive into the geo arm: a grace member is
-  // still a member and still gets announcements. A raw `state = 'active'` scan would drop them.
-  it('includes active-in-grace members and excludes unreachable lifecycle states', async () => {
+  // The `members-all` arm's rule must survive into the geo arm: everyone who has joined, also while waiting and when the fee has
+  // lapsed (Story 10.31, DL4). A raw `state = 'active'` scan would drop them.
+  it('includes everyone who has joined and excludes who has not', async () => {
     const { client, tx } = getTx();
     const active = await seedMember(tx, PARIWAR_A, { state: 'active' });
     const grace = await seedMember(tx, PARIWAR_A, { state: 'active-in-grace' });
     const pending = await seedMember(tx, PARIWAR_A, { state: 'pending-kyc' });
+    const unpaid = await seedMember(tx, PARIWAR_A, { state: 'pending-fee' });
     const lapsed = await seedMember(tx, PARIWAR_A, { state: 'lapsed-unpaid' });
-    for (const m of [active, grace, pending, lapsed]) {
+    const waiting = await seedMember(tx, PARIWAR_A, { state: 'lock-in' });
+    const unchecked = await seedMember(tx, PARIWAR_A, { state: 'pending-valid' });
+    for (const m of [active, grace, pending, unpaid, lapsed, waiting, unchecked]) {
       await seedMemberPosting(tx, PARIWAR_A, m, 'Patna', { createdAt: POSTED });
     }
 
@@ -157,8 +160,11 @@ describe.skipIf(!hasDatabase)('news-blog `state` dispatch audience (AC3, AC7)', 
     const bihar = await resolveAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', undefined, { tree, now: NOW });
     expect(bihar).toContain(active);
     expect(bihar).toContain(grace);
+    expect(bihar).toContain(lapsed);
+    expect(bihar).toContain(waiting);
+    expect(bihar).toContain(unchecked);
     expect(bihar).not.toContain(pending);
-    expect(bihar).not.toContain(lapsed);
+    expect(bihar).not.toContain(unpaid);
   });
 
   // ⛔ NO NORMALIZATION, end-to-end against real stored text.

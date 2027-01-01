@@ -88,7 +88,7 @@ describe.skipIf(!hasDatabase)('news/blog admin surface — E2E (:5433)', () => {
       title_hi: 'स्वागत',
       body_markdown_hi: '# नमस्ते',
       audience_scope: 'members-all',
-      channels: ['push', 'sms'],
+      channels: ['push'],
       ...overrides,
     };
   }

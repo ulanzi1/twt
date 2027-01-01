@@ -4,7 +4,7 @@
 // author≠reviewer identity rejections (submit + approve), the tone-review-gate integration at
 // approve (sign-off recorded + content-bound), schedule/publish transitions, the paginated
 // status-filtered list (membership-not-counts + tenant isolation), the public read, and
-// resolveAudienceMemberIds (members-all = active/in-grace, public/seam = empty).
+// resolveAudienceMemberIds (members-all = everyone who has joined, public/seam = empty).
 //
 // RLS-in-tests (Story 1.6): seed as the Docker superuser (RLS bypassed), then `enterAppScope`
 // (SET LOCAL ROLE twt_app + scope) to exercise the accessors under tenant scope. afterEach ROLLBACK.
@@ -223,13 +223,16 @@ describe.skipIf(!hasDatabase)('news_posts workflow + audience', () => {
     expect(ids).not.toContain(mem.postId);
   });
 
-  it('resolveAudienceMemberIds: members-all = active/in-grace; public/seam = empty', async () => {
+  it('resolveAudienceMemberIds: members-all = everyone who has joined (Story 10.31, DL4); public/seam = empty', async () => {
     const { tx, client } = getTx();
     // seed as superuser BEFORE entering scope
     const active = await seedMember(tx, PARIWAR_A, { state: 'active' });
     const grace = await seedMember(tx, PARIWAR_A, { state: 'active-in-grace' });
     const pending = await seedMember(tx, PARIWAR_A, { state: 'pending-kyc' });
+    const unpaid = await seedMember(tx, PARIWAR_A, { state: 'pending-fee' });
     const lapsed = await seedMember(tx, PARIWAR_A, { state: 'lapsed-unpaid' });
+    const waiting = await seedMember(tx, PARIWAR_A, { state: 'lock-in' });
+    const unchecked = await seedMember(tx, PARIWAR_A, { state: 'pending-valid' });
     const otherTenant = await seedMember(tx, PARIWAR_B, { state: 'active' }); // other tenant
 
     await enterAppScope(client, PARIWAR_A);
@@ -239,8 +242,11 @@ describe.skipIf(!hasDatabase)('news_posts workflow + audience', () => {
     // other tenant's member are OUT.
     expect(membersAll).toContain(active);
     expect(membersAll).toContain(grace);
+    expect(membersAll).toContain(lapsed);
+    expect(membersAll).toContain(waiting);
+    expect(membersAll).toContain(unchecked);
     expect(membersAll).not.toContain(pending);
-    expect(membersAll).not.toContain(lapsed);
+    expect(membersAll).not.toContain(unpaid);
     expect(membersAll).not.toContain(otherTenant);
 
     // `public` renders on the web; no member push. Polarity is inverted vs the BANNERS predicate,

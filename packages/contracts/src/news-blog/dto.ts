@@ -15,6 +15,11 @@ import { NewsAudienceScope, NewsChannel, NewsPostStatus } from './enums.js';
 const Title = z.string().min(1).max(300);
 const BodyMarkdown = z.string().min(1).max(50_000);
 const AudienceScopeValue = z.string().min(1).max(120);
+/**
+ * What an author may ask for: that members get an app notification, or not (Story 10.31; `2026-12-31-752` DL0). ⛔ The RESPONSE keeps all four
+ * channels: posts written before that hold them, and only `push` has an effect.
+ */
+const RequestedChannels = z.array(z.literal('push')).max(1);
 
 // ── Requests ───────────────────────────────────────────────────────────────────
 
@@ -27,7 +32,7 @@ export const CreateDraftRequest = z
     body_markdown_hi: BodyMarkdown.nullish(),
     audience_scope: NewsAudienceScope,
     audience_scope_value: AudienceScopeValue.nullish(),
-    channels: z.array(NewsChannel).max(4),
+    channels: RequestedChannels,
     scheduled_publish_at: Iso8601Datetime.nullish(),
   })
   .strict();
@@ -42,7 +47,7 @@ export const UpdateDraftRequest = z
     body_markdown_hi: BodyMarkdown.nullish(),
     audience_scope: NewsAudienceScope.optional(),
     audience_scope_value: AudienceScopeValue.nullish(),
-    channels: z.array(NewsChannel).max(4).optional(),
+    channels: RequestedChannels.optional(),
     scheduled_publish_at: Iso8601Datetime.nullish(),
   })
   .strict();

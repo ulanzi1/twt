@@ -1912,6 +1912,13 @@
       "when": 1798287540000,
       "tag": "0276_registration-draft-photos",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1798287600000,
+      "tag": "0277_news-posts-jobs-login",
+      "breakpoints": true
     }
   ]
 }

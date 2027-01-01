@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 2.9: The Privacy Policy Has a Page `[SURFACE]`
 
-Status: review
+Status: done
 
 **Decided:** DL1 to DL6 and the words W1 to W7, all as proposed (BigDev, `2027-01-01-775`). **Nothing is open for the build.** The counsel question is written, ⛔ not sent; it does not hold up the build.
 
@@ -198,6 +198,8 @@ Code review 2027-01-01 (`bmad-code-review 2.9`), diff `8011fe805..4d81f5cc5`: Bl
 
 **Rebased for the pull request** onto `main` at `e9cbd4962`: the commit ids written above changed. `4d81f5cc5` is now `ad6ff3d2d`, and `91d50902f` is now `2d4935413`.
 
+**Landed 2027-01-01:** PR #469, on `main` by fast-forward, `e9cbd4962..ca7e8c8c4`. The PR's run 53114018320 and `main`'s run 53115862534 passed, 57/57. `code-escrow-mirror` is red on this push as on the one before: its destination is not set (Story 0.3), older than this story. ⛔ Not deployed, and no policy is published.
+
 ## What the published text must say
 
 For BigDev and counsel, not for the build. Collected from the go-live rows, so that one list goes to counsel with the draft.
@@ -377,3 +379,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), 2027-01-01.
 | 2027-01-01 | v1.2: validated. The files are `.markdown`, so that CI runs on them; the friction entry; the quoted date; the link finds its own words; the rules for the text written out, "DPO" and spaced numbers included; tables at 360 px; seven smaller ones. No decision changed. |
 | 2027-01-01 | Built; status review. The consent page scrolls, the sign-in link stays (`-780`); row `3-25` minted for a fault found on the terms step (`-781`). |
 | 2027-01-01 | Code review: 12 fixes applied (the checks on the text read the shown page, with one plain rule for numbers; the sign-in page scrolls), 3 older faults deferred (2.9-D1 to D3). The fixes read three times. |
+| 2027-01-01 | Landed (PR #469); status done. |

@@ -3188,6 +3188,23 @@ So that its messages still get to me by WhatsApp or SMS.
 
 **And** the story first settles how the server knows that an address no longer reaches the member.
 
+### Story 5.20: The WhatsApp Sentence Says What Is Sent `[CORRECTIVE]`
+
+> Added 2027-01-01 by BigDev (`2026-12-31-752`, dated line, item 10; row 5-20, from the code review of Story 10.31). Wanted before go-live. Backlog: no story file yet.
+> The WhatsApp step of signup says *"When an app notification does not reach you, TWT will send the notice on WhatsApp instead. You will also find all the notifications in app."* (`waSignup.intro`; the reminder, `waSignup.popup_body`, says much the same). News and polls are sent only as app notifications, and the app has no page for news until row `10-32`.
+
+As a member deciding about WhatsApp messages,
+I want the app to say what TWT really sends there,
+So that I do not wait for a message that will not come.
+
+**Acceptance Criteria:**
+
+**Given** the WhatsApp step and its reminder, in English and Hindi
+**When** a member reads them
+**Then** what they say is true for every kind of notice, also news and polls
+
+**And** the story first settles whether the Trustee Panel must approve the new words.
+
 ---
 
 ## Epic 6: Claim Filing, Peer Verification, Ground Inspection & Internal Appeal

@@ -4,6 +4,11 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 10-31-a-news-post-is-never-lost.md (2027-01-01; built on branch, ⛔ landed)
+
+- **10.31-CR-D1 — a late first try can drop a post for good.** The 24 hours in which a member who was certainly not reached is tried again count from publication (DL3, AC 8). If the first run comes later than that (the jobs service was down for more than a day after a publication) and that run fails through our own fault (no push key, the key service is away), the notice is marked finished with nobody told, although the 7 days are not over. One alarm says so. Polls share the code; their 24 hours count from the opening (`member-notice.ts`, `tellAudience`). ⭐ Trigger: the first such alarm, or a change to DL3.
+- **10.31-CR-D2 — adds to `10.31-D1`.** The check queues one job every 15 minutes for each unfinished post, and the queue (`standard`) keeps them all. With two or more posts that each need several 10-minute runs, jobs pile up, and the telling of a newer post waits behind them (publishing does not: it has priority). And when the 7 days end with members not yet tried, no alarm says how many. Polls queue the same way. ⭐ Trigger: the same as `7.29-D1`.
+
 ## Deferred from: dev-story of 10-31-a-news-post-is-never-lost.md (2027-01-01, `2026-12-31-752`; built on branch, ⛔ landed)
 
 - **10.31-D1 — a large Pariwar:** members with a phone are sent to one after another, as `7.29-D1`, now for news too; the 7 days bound it. ⭐ Trigger: the same as `7.29-D1`.

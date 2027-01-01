@@ -156,6 +156,23 @@ No predicate that gates a member's access to a benefit is added or changed. DL4 
   - [x] 7.4 The staff page in Chromium and WebKit. BigDev looks at it.
 - [x] **Task 8: records.** `epics.md` 10.31 and 10.5 (its lines on `channels[]`, "per-post selectable", and "on selected channels": a dated note, ⛔ an edit); `deferred-work.md`: the news half of "No `try`/`catch` around the pg-boss job loop …", and the new items below. Correct what becomes false in `packages/queue/src/index.ts` (NEWS_PUBLISH), `apps/api/src/context.ts` (`NewsPublishEnqueuer`, `newsPublishQueue`), `news-blog/queue.ts`, `boot.ts`, `schema/news_posts.ts`, and the header of `survey-publish.ts` ("SIMPLER THAN `news-publish.ts`"). Sprint row and ledger.
 
+### Review Findings
+
+Code review 2027-01-01 (`bmad-code-review 10.31`), `main...3ef37e279`, code and tests; three layers, none failed. Read in the code; nothing was run. 2 decisions (answered "1A 2A", now patches), 4 patches, 2 deferred, 8 dismissed.
+
+- [x] [Review][Patch] **Medium. The app promises a WhatsApp message that news no longer sends, and nothing tracks it** — `waSignup.intro`: *"When an app notification does not reach you, TWT will send the notice on WhatsApp instead. You will also find all the notifications in app."* Before this story news did try WhatsApp (F8); now it does not, and the app has no page for news (F6). Polls already do the same. `-752` "Not covered" says this was never put to BigDev in a question. No sprint row or deferred item holds it [`packages/i18n/locales/en/common.json:507`] — **Decided 2027-01-01 (BigDev, "1A"):** add a backlog row, wanted before go-live, to make the sentence match what is sent. The row also settles whether the Panel must approve the new words. ⛔ The sentence is not changed here.
+- [x] [Review][Patch] **Low. The staff page still names "role / cohort"** — the label *"Audience selector (state / role / cohort)"* is shown for every post for one state, although `-752` item 9 took both audiences off the page. New words for staff need approval [`apps/admin/src/modules/news-blog/i18n-en.ts:21`] — **Decided 2027-01-01 (BigDev, "2A"):** the label reads *"State name"* for a state post; a draft that already has `role` or `cohort` keeps the label it has.
+- [x] [Review][Patch] **Medium. W5 is not shown when no answer comes, the answer cannot be read, or a gateway answers (502, 503, 504)** — only `news.outcome_unknown` gets it; a dropped connection shows the browser's *"Failed to fetch"*, and staff may press again (AC 13). `isOutcomeUnknown` in `api/client.ts` already names these cases and other staff pages use it [`apps/admin/src/modules/news-blog/NewsPage.tsx`, `ErrorBanner`]
+- [x] [Review][Patch] **Low. A later press hides the failure of an earlier one** — while Publish is still on its way, Save can be pressed (each button is disabled only by its own action); the box then never shows how Publish ended, also not W5. Fix: no action button while any action is on its way [`apps/admin/src/modules/news-blog/NewsPage.tsx`, `actionError`, `ActionButton`]
+- [x] [Review][Patch] **Low. No test holds the API's `priority: 1`** — required by the Tests table (F14 row); the API tests use a capturing queue, so deleting it from the real enqueuer leaves all green. As `apps/api/tests/unit/survey-publish-enqueuer.test.ts` [`apps/api/src/modules/news-blog/queue.ts`]
+- [x] [Review][Patch] **Low. "Known limits" names too few of the tables the jobs login cannot read** — it names `members` and `member_device_tokens`; the telling reads more, and no migration grants them to `twt_service` (nine in all, listed there). Correct the line and add a dated line on roster Row 26 [this file, "Known limits"; `docs/launch-gate-inventory/inventory-roster.md`, Row 26]
+- [x] [Review][Defer] **Medium. A first try more than 24 hours after publication, which fails through our own fault, ends the notice with nobody told** [`apps/jobs/src/scheduler/member-notice.ts:371`] — deferred: it follows DL3 and AC 8; it needs two faults together
+- [x] [Review][Defer] **Low. Large Pariwars: waiting jobs for news pile up, and no alarm says who was left out after 7 days** [`apps/jobs/src/scheduler/news-sweep.ts:54`] — deferred with `10.31-D1`: the same pattern as polls
+
+Dismissed: a second send at the first start for posts the old job sent (the story's "Do not": nothing is deployed, else stop and ask) · a lost audit line (declared in "Known limits") · Markdown shown as typed (`10.31-D2`) · old `role` / `cohort` / SMS-only drafts that tell nobody (AC 9, AC 13) · sweep tests on a re-used database · publishing up to one minute early (Task 1.3) · a title of spaces only · two files missing from the File List.
+
+**Applied 2027-01-01** (BigDev, "1"): all six. The fix diff was read by a second agent before the commit; it found no fault in the code, and two tables missing from the list (added, then the list was proved on the server). Tried on `twt-test`: the four new groups of tests each fail without their fix (4 mutants, 4 caught); staff console 4,258 tests in 161 files green; typecheck and lint of `apps/admin` and `apps/api`, `microcopy:check` and `i18n:check` green. ⛔ Not run: the full gate (the pull request's CI does that), a browser pass of the changed page.
+
 ## Tests
 
 | AC | Test (each new one is seen to fail without its fix) |
@@ -203,7 +220,7 @@ Reuse `_survey-notice-world.ts` (members with phones, a push service that answer
 - No phone receives anything until row `5-15` is live (Android), `5-17` (iPhones). Until row `10-32`, a member who has no phone registered never learns of a post for members.
 - A process that dies between the COMMIT of a publication and its audit line, or that never gets the answer to that COMMIT, leaves no line: the post is published and told, ⛔ recorded. As for every act that commits first.
 - An old phone that stays signed in still counts as reached: row `5-19`, before go-live.
-- No migration gives the jobs login the right to read `members` or `member_device_tokens`; roster Row 26 owns that. 0277 covers `news_posts` only.
+- No migration gives the jobs login the right to read nine tables the telling reads: `members`, `member_device_tokens`, `claims`, `claim_nominee_findings`, `member_postings`, `geo_tree_versions`, `pariwar_wa_config`, `pariwar_wa_templates` and `pariwar_telegram_config` (the last three also for news, which sends only app notifications). Roster Row 26 owns that. 0277 covers `news_posts` only. (Found by the code review, 2027-01-01, on a test server, as a `BYPASSRLS` login in `twt_service`, for a post for one state with WhatsApp and Telegram on.)
 - Google's own library repeats a send after a broken connection; a push key broken for more than 24 hours loses the message, with an alarm each run. Both as for polls (7.29).
 - Alarms go to the log only; there is no other place yet (`deferred-work.md`, "No real alerting sink").
 
@@ -280,6 +297,7 @@ NEW
 - `apps/jobs/tests/news-notice-live.test.ts`
 - `apps/jobs/tests/news-sweep.test.ts`
 - `apps/api/tests/integration/news-blog/news-saved-first.spec.ts`
+- `apps/api/tests/unit/news-publish-enqueuer.test.ts` (code review)
 
 CHANGED
 - `_bmad-output/implementation-artifacts/10-31-a-news-post-is-never-lost.md`
@@ -299,6 +317,7 @@ CHANGED
 - `apps/jobs/src/scheduler/survey-publish.ts`
 - `apps/jobs/tests/_survey-notice-world.ts`
 - `apps/jobs/tests/news-publish.test.ts`
+- `docs/launch-gate-inventory/inventory-roster.md` (code review)
 - `openapi/v1.yaml`
 - `packages/contracts/scripts/emit-openapi.ts`
 - `packages/contracts/src/news-blog/dto.ts`
@@ -317,3 +336,4 @@ CHANGED
 ### Change Log
 
 - 2027-01-01: built by `bmad-dev-story` (Tasks 1 to 8); ready-for-dev -> in-progress -> review.
+- 2027-01-01: code review (`bmad-code-review`): 2 decisions (`-752`, dated line, items 10 and 11), 6 patches applied, 2 deferred; row 5-20 added. The row stays review until the code is on `main`.

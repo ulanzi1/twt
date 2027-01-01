@@ -1,0 +1,231 @@
+---
+baseline_commit: 8011fe805
+---
+
+# Story 7.23: A Real Safety Scan of Uploaded Files `[CORRECTIVE]`
+
+Status: ready-for-dev
+
+**Open:** DL1 to DL7 are PROPOSED, ⛔ not answered (BigDev's; see "Build decisions"). Task 0.2 records the answers before any code. No question for the Trustee Panel (see "Gate").
+
+<!--
+v1.0 (2027-01-01) - CREATED by bmad-create-story 7.23, worktree .claude/worktrees/7-23-safety-scan, branch story/7-23-a-real-safety-scan-of-uploaded-files, at origin/main 8011fe805. No upstream:
+push the first time with an explicit refspec. Not validated. No repo code was written.
+NUMBERS, seen 2027-01-01 over all worktrees: decision id next free -776 | migration, permission key, flag, event type: NONE needed. Re-take before writing one.
+"Tried" = run on twt-test on 2027-01-01 against the official ClamAV images 1.4.7 and 1.5.5, with made-up files and the harmless EICAR test text (scripts: ~/t723; containers removed).
+"Read" = read in the code or in ClamAV's papers. ⛔ No real statement was sent to the test server.
+-->
+
+## Story
+
+As a **member of the Trust's staff who opens files that families and members send**,
+I want each file checked for harmful content before it is stored,
+so that opening a family's bank statement cannot harm the Trust's computers.
+
+## Why this story exists
+
+The scan that runs today (`createNoOpStatementScanner`) says "clean" to every file. Since Story 7.17 staff open families' files on office computers. A real scan is a condition for the first real drive: roster Row 81 (i),
+[`2026-12-27-676`](../../.decision-log.md#decision-2026-12-27-676). That entry asks this story four things: which uploads, which scanner (and that no family's file leaves the Trust's servers without a decision), what a
+person is told, and what happens while the scanner is down.
+
+## What was found
+
+| # | Fact | How known |
+|---|---|---|
+| F1 | **13 uploads store a person's file; 2 call the scan** (bank statement, payment screenshot). `-676` counted nine others; there are 11 now (6.43 and 13.9a came after). The list is in AC2 | Read |
+| F2 | The seam is ready: a port (`StatementScanner`), scan before store in both callers, a 503 when it fails, and words for both cases. Only `deps.ts` decides which scanner is used | Read |
+| F3 | **ClamAV's server (`clamd`) finds the test virus** alone, in a zip, in a zip in a zip, and attached to a PDF: 6 to 13 ms. It works with no network at all, so **no file leaves the machine.** Only its signature updates come from the internet | Tried |
+| F4 | ⛔ **By default it says "OK" to what it could not check:** a file beyond its limits, and an Excel file with macros, the usual way to attack an office computer. `AlertExceedsMax` and `AlertOLE2Macros` change that | Tried |
+| F5 | ⛔ **Today's limit of 1.5 s, tried twice, refuses genuine files.** An ordinary PDF of 20,000 lines (163 KB) took 4.0 s, a 50-megapixel photo 1.6 s, an Excel file of 60,000 rows (5.9 MB, just over our cap) over 5 s. The test server has 16 cores; a smaller machine will be slower | Tried |
+| F6 | ⛔ **Five slow files would stop everybody.** A timeout counts as "scanner down" in `ResilientCall`, and after 5 in a row every upload is refused for 30 s. A small zip (0.9 MB) that unpacks to 900 MB took 14.5 s | Tried, read |
+| F7 | **A locked file cannot be looked into.** It answers "OK", also with the test virus inside. `AlertEncrypted` would refuse every locked file, and banks send locked statements, which Story 7.19 accepts | Tried |
+| F8 | Memory: 0.95 GB, and **1.86 GB for about 12 s at each signature update.** Scans went on meanwhile (slowest 62 ms). ClamAV's papers ask for 3 to 4 GB. Ready 16 s after its start | Tried |
+| F9 | 30 files of 3 MiB at once: all answered, 1.6 s in all | Tried |
+| F10 | ⚠ `clamd` has no password: whoever reaches its port can use it, its order to shut down included. 1.5 can refuse that order (`EnableShutdownCommand no`, tried); 1.4.7 shows no such setting | Tried, read |
+| F11 | The official image takes settings as variables (`CLAMD_CONF_<Name>`), so Dokploy needs no extra file | Tried |
+| F12 | The image comes with signatures that were 19 days old, and it downloaded new ones at its start. `clamd` had not taken them up minutes later (its own check is every 10 minutes) | Tried |
+| F13 | ⛔ **The screenshot's refusal does not say why in the audit log:** `context` is stored only as a hash. The bank statement's line names the reason in `resource_locator`; the screenshot's does not | Read |
+| F14 | ⚠ Many uploads hold a database connection while the file arrives and is stored: the screenshot, the member's certificate, the staff pages (through the request's own transaction). There are 10. A scanner that hangs would use them up | Read |
+| F15 | BigDev's 16 sample files: none holds a macro, 3 PDFs carry encryption. Counted on this Mac; ⛔ not scanned | Measured |
+
+## Build decisions: PROPOSED, for BigDev (all are the author's)
+
+| DL | Question | Proposed, and its cost | Other option, and its cost |
+|---|---|---|---|
+| **DL1** | Which scanner? | **A: ClamAV 1.5, free, in its own container beside the api.** No file leaves our server. Cost: about 2 GB more memory on the production machine, one more part to keep running, and it finds known harm, ⛔ not everything | **B:** an outside scanning company. Less to run, often finds more. Cost: families' bank statements go to another company, so the Panel and counsel come first |
+| **DL2** | Which uploads? | **A: all 13, by one shared step,** and the compiler refuses a new upload that skips it. Cost: a larger change, and every upload depends on the scanner (DL3). It replaces DL15 of [`2026-12-30-734`](../../.decision-log.md#decision-2026-12-30-734) ("⛔ virus scan, as for other claim papers") | **B:** only the two of Row 81 (i). Smaller. Cost: staff still open unscanned claim papers, letters and helpdesk files |
+| **DL3** | The scanner is down | **A: nothing is stored, on all 13; the person is asked to try again.** Cost: while it is down nobody can send a death certificate, sign-up photo or statement. `epics.md` already says this for the first two | **B:** for the other 11, store and scan later. Cost: a waiting state, a job, and staff pages that must hide such files: a story of its own |
+| **DL4** | A locked file | **A: taken, as today.** It is stored unlooked-into; the staff runbook says so and asks that the computer's own antivirus is on. Cost: harm inside a locked file is not found by us | **B:** refuse locked files. Cost: many families' statements are refused, against Story 7.19 |
+| **DL5** | An Excel file with macros | **A: refused.** Cost: if a bank ever sends one, the family is asked for a fresh copy, which will not help; the helpline must (none in the samples, F15) | **B:** taken. Cost: the commonest attack on an office computer passes unless its exact form is known |
+| **DL6** | A file it cannot finish checking (30 s, or the unpacked size) | **A: refused, with the same words.** Cost: a very large genuine file could be refused; the log says which reason, so we would see it | **B:** taken. Cost: a file made to be slow passes |
+| **DL7** | The words | **A: no new sentence for a member or a family;** each door uses the nearest approved one (AC5). Staff read on every page the sentence they have for statements. Cost: two are not exact: a refused certificate reads *"The upload didn't go through. You can try again…"*, a refused helpdesk file *"That file type isn't supported…"* | **B:** one new exact sentence. Cost: a Panel note, and a wait |
+
+**Gate (template section 0): the author's.** It is how the Trust protects its own computers. No rule, no benefit and nobody's view of family data changes, and no new sentence reaches a family (DL7 A). ⛔ DL1 B or DL7 B would go to the Panel.
+
+## Policy meaning (AI-10-1)
+
+No predicate that gates a member's access to a benefit is added or changed. There is one more reason why a file is not taken. In the member's words: *"If the Trust's check finds my file unsafe, or cannot check it just
+now, it is not kept and I am asked to send it again; my request itself is not refused for that."* Not checked against the Niyamavali: there is no benefit condition to check.
+
+## Acceptance Criteria
+
+*(Written for A everywhere. A different answer changes them: Task 0.2.)*
+
+**AC1 - A real scan.** With `FILE_SCANNER_ADDRESS` set (`host:port`), the api sends each file to `clamd` (`zINSTREAM`) and reads its answer:
+- `stream: OK` ⇒ clean. `… FOUND` ⇒ refused, whatever the name. ⛔ **Anything else** (`… ERROR`, an empty answer, a closed connection, a text we do not know) ⇒ "could not be checked", ⛔ never clean.
+- The refusal has one of three reasons, from the signature's name: `macros` (`Heuristics.OLE2.ContainsMacros…`), `not_checkable` (`Heuristics.Limits.Exceeded…`), else `harmful`.
+
+**AC2 - Every upload (DL2).** Before anything is stored, these 13 are scanned, and **what is scanned is exactly what is stored** (after a photo's hidden data is stripped or it is turned):
+
+| # | Upload | Where (`apps/api/src/modules/`) |
+|---|---|---|
+| 1, 2 | Bank statement; payment screenshot | `reconciliation/handlers.ts`; `self-verify/handlers.ts` |
+| 3 | Claim paper: app and helpline | `claims/claims.documents.handlers.ts` |
+| 4 | Succession paper | `claims/claims.succession.handlers.ts` |
+| 5 | Paper for a review: app and taken in by staff | `claims/claims.appeal-family.handlers.ts` (`storePaper`) |
+| 6, 7, 8 | Delivery screenshot of the correction, closure and certificate letters | `claims.correction-chase`, `claims.correction-closure`, `claims.certificate-reminder` (`.handlers.ts`) |
+| 9 | Ground-visit photo | `claims/claims.ground-inspection.handlers.ts` |
+| 10 | Helpdesk attachments: each one; one refused ⇒ no ticket | `helpdesk/member-handlers.ts` |
+| 11, 12 | Identity photo: member's own; field worker's | `kyc-documents/handlers.ts`; `field-worker-self/registration-photos.ts` |
+| 13 | Memorial photo | `memorial/handlers.ts` |
+
+- The bank statement is scanned BEFORE the reader opens it, as today. In 11 and 12 the scan comes before the row is written and before the object is put; in 10 before `openScopeTx`.
+- A refused upload leaves nothing: no object, no row, no event, no ticket, no job, and its Idempotency-Key is free again.
+- The darkened copy the server draws itself (`postDarken`) is no upload and is not scanned.
+
+**AC3 - It cannot be forgotten.** In `AppDeps` the six upload stores take only `CheckedBytes` in `put`. Plain bytes do not compile. Only `lib/scan-upload.ts` makes them: `scanUpload(…)`, and `madeByServer(…)` for the darkened copy. ⛔ No cast to `CheckedBytes` elsewhere in `src`.
+
+**AC4 - Recorded.** Every refusal and every "could not be checked" writes one audit line whose `resource_locator` names the upload and the reason, in small letters (F13):
+- 1 and 2 keep their own event types; the screenshot's gets a locator. The other 11 use two new types, `upload.file_refused` and `upload.scanner_unavailable`, with `upload:<door>:<reason>`. Doors with their own "rejected" line (4, 5) keep it too.
+- The log line also has the signature's name. ⛔ Never the file's name, its content, an object key, or a mobile.
+
+**AC5 - What the person reads (DL7).** No new member or family sentence, no Hindi change:
+
+| Upload | Code, status | App shows | Staff page shows |
+|---|---|---|---|
+| 1 | `reconciliation.file_quarantined` 400, as today | as today | as today (S1) |
+| 2 | `self_verify.file_quarantined` 400, as today | as today | — |
+| 3 | `claim_document.file_refused` 400 | `document.upload_failed` (what an unknown code gives) | S1 |
+| 4, 9 | `succession.file_refused`, `ground_inspection.file_refused` 400 | — | S1 |
+| 5 | `appeal.paper_refused` **415** | `appeal.paper_not_readable` (by its status) | S1 |
+| 6, 7, 8 | `correction_letter.` / `closure_letter.` / `certificate_letter.file_refused` 400 | — | S1 |
+| 10 | `helpdesk.attachment_refused` 400 | `new.error_unsupported` | — |
+| 11, 12 | `kyc_documents.refused` 400, in `PERMANENT_UPLOAD_CODES` ⇒ a retake | `kyc_documents.refused_check_failed` | — |
+| 13 | `memorial.photo_refused` 400 | `send.photo_type` | — |
+
+S1, approved for statements: *"This file was refused by the safety scan. Get a fresh copy and try again."*
+**Could not be checked:** 503. Uploads 1 and 2 keep `…storage_unavailable`. The others get `upload.scanner_unavailable`, and the apps and staff pages show what they show today when saving fails; the draft, the typed words and the picked file stay. ⛔ For 11 and 12 a 503 is no retake. `memorial` maps it to `send.try_again`.
+
+**AC6 - Slow is not down.** `clamd` stops after 30 s (`MaxScanTime`) and answers `FOUND` (`not_checkable`); the api waits 35 s, **once, without a second try**. So a slow file never counts as an outage (F6). First the api asks `PING` and waits 2 s, so a scanner that hangs is found before a file is sent (F14). All uploads share ONE breaker, made once in `deps.ts`.
+
+**AC7 - Never silently off.** In production without `FILE_SCANNER_ADDRESS` the api starts, writes one error line, and refuses every upload with the 503 (the rule of the missing buckets, Story 14.9). ⛔ The pass-everything scanner is never used when `NODE_ENV=production`. In development and CI's ordinary tests it stays the default. A malformed address stops the start and names the setting.
+
+**AC8 - The deployment.** `infra/dokploy/compose.yaml` gets a fifth service, `clamav`:
+- image `clamav/clamav:1.5`; the settings of "Dev Notes"; a named volume on `/var/lib/clamav`, so updates survive a deployment; the same size-rotated log as the others.
+- ⛔ No published port, no Traefik label. It is on a network of its own with the api only: ⛔ not `default`, where `jobs` and `public` are (F10). That network must let it out to the internet for updates.
+- ⛔ The api does not wait for it (`depends_on`): sign-in must work when the scanner is broken.
+
+**AC9 - Old signatures are seen.** After a scan, at most every 6 hours, the api asks `VERSION` in the background. Signatures older than 7 days, or a date it cannot read ⇒ one error line. Uploads go on.
+
+**AC10 - CI asks the real scanner.** The image check of `api` starts the `clamav` of the real `compose.yaml` and, from inside the api's container with the api's own code: a clean file passes; the test text is refused; with the scanner stopped the answer is "could not be checked".
+
+**AC11 - Papers.** See Task 6. Row 81 (i) is called met only when this has landed; that the scan RUNS in production stays with Row 81 (a).
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Before any code**
+  - [ ] 0.1 `git fetch`; rebase if `main` has code; `pnpm install` in this worktree. Look for a branch that touches an upload of AC2 or `compose.yaml` (14.10 and 10.31 are open).
+  - [ ] 0.2 BigDev's answers to DL1 to DL7 as ONE decision entry, committed alone. It names DL15 of `-734` as replaced (DL2 A). If an answer is not A, change the ACs AND these tasks first.
+- [ ] **Task 1 - The scanner** (AC1, AC6, AC7, AC9)
+  - [ ] 1.1 `packages/platform-adapters/src/statement-scanner/clamd.ts`: `createClamdScanner({ host, port, … })` on Node's own `net`, ⛔ no new package. `PING`, `INSTREAM`, `VERSION`; each a connection of its own, always destroyed at the end.
+  - [ ] 1.2 The verdict's `reason` becomes one of the three, plus `signature` for the log. Rename the port to `FileScanner` / `deps.fileScanner`: it is no longer about statements. Correct its "no-op in v1" comments (`statement-storage.ts`, `context.ts`, `deps.ts`).
+  - [ ] 1.3 `resolveFileScanner(env, report)` beside it: real, refusing (production, unset) or pass-everything. ⛔ Not a `Proxy` (see `bucket-storage/resolve.ts`).
+  - [ ] 1.4 One `ResilientCall('file-scanner', { attempts: 1, timeoutMs: 40_000 })` for the api; remove the two `scannerCall`s. The adapter's own 35 s must end first.
+- [ ] **Task 2 - The shared step** (AC2, AC3, AC4): `apps/api/src/lib/scan-upload.ts` with `CheckedBytes`, `CheckedOnly<Store>` (Dev Notes), `scanUpload`, `madeByServer`; the two audit types in `audit-sink.ts`; `AppDeps`' six stores narrowed. Then follow the compiler through the 13.
+- [ ] **Task 3 - The 13 uploads** (AC2, AC5). ⛔ Read each handler whole first. Traps:
+  - [ ] 3.1 `storage()` in `claims.appeal-family` and `askPhotoStore` turn every error into their own: scan OUTSIDE them.
+  - [ ] 3.2 `postPaper` (succession) and `storePaper` delete the object in `finally`: scan before that `try`, or a refusal asks the store to delete what never was.
+  - [ ] 3.3 `readIdentityPhoto` is shared by 11 and 12 and has no `deps`: scan in the callers, after it. In 12 before `insertPendingDraftPhoto`.
+  - [ ] 3.4 `readLetterScreenshotUpload` is shared by 6, 7, 8: scan there, with its `prefix`, so that it returns `CheckedBytes`.
+  - [ ] 3.5 Where the error is translated (`translateSuccessionRefusal`, `translate`, `mapDraftError`), an `ApiError` must come through unchanged: test it.
+- [ ] **Task 4 - The screens** (AC5): `death-certificate-upload-outcome.ts` (nothing to add, a test), `(helpdesk)/new.tsx`, `CaptureStep.tsx`, `memorial-copy.ts`; admin: S1 in the word tables of `helpline-claims`, `nominee-finding`, `appeal-family`, `correction-chase`, `correction-closure`, `certificate-reminders`, `ground-inspection`. ⚠ Look first how each page finds its words (by code, suffix or status).
+- [ ] **Task 5 - Deployment and CI** (AC8, AC10): `compose.yaml`, `compose.check.yaml`, `check.sh`, a probe under `scripts/image-check/inside/`. `pnpm deploy-settings:test` must pass with the address written in `compose.yaml`.
+  - [ ] 5.1 On `twt-test` with THESE settings: the files of F3 to F7 again; that `PING` answers while 10 slow scans run (⛔ not tried yet; if it does not, AC6's `PING` must go); that new signatures are taken up within 10 minutes; the time of a 5 MiB Excel and a 10 MB PDF with the container held to 2 cores.
+- [ ] **Task 6 - Papers** (AC11): `infra/dokploy/README.md` (five applications, the setting, memory, the network); `docs/runbooks/staff-bank-statement-list.md` (DL4: a locked file was not looked into; keep the computer's antivirus on); a short runbook "the file scanner does not answer" + its row in `runbooks/README.md`; ADR-0034 addendum (scan before store, ⛔ no staging bucket as architecture §3.6 says; which scanner and why); `docs/degradation-policy/surface-inventory.md` lines 69, 75 and 76 ("No virus scan"); `deferred-work.md` lines 5632, 5707, 16139 closed; `epics.md` 7.23; roster Row 81 (i).
+- [ ] **Task 7 - Review and landing:** code review; the patches read by someone who did not write them; lint, typecheck, tests, `microcopy`; then the PR's green CI.
+
+## Tests
+
+⛔ All tests run on `twt-test`, ⛔ never on the Mac. ⛔ **Never write the EICAR text whole in a file of the repo:** antivirus programs on a developer's machine would remove the file. Build it from three pieces at run time.
+
+**Both directions (AI-11a-4):** it refuses what it must (test text alone, in a zip, attached to a PDF, a macro file, a file beyond the limits) and lets through what it must (CSV, `.xls`, `.xlsx`, PDF, JPEG, **a locked Excel and a locked PDF**, the 20,000-line PDF). These need the real scanner: Task 5's check.
+
+- **Adapter,** against a small fake server in the test: each answer of AC1; an answer in two pieces; a close before the answer; a refused connection; a server that never answers; no `PONG`; an address with a typo; 10 MiB arrives byte for byte.
+- **`scanUpload`:** each reason, the audit row **as stored** (read `audit_log_entries`, ⛔ only the fake sink), nothing forbidden in the log; the breaker is shared by two doors; a slow file that ends in `FOUND` does not open it.
+- **All 13 (API, live database), one table of doors:** refused ⇒ its code and status, `put` never called, no row, no event; scanner down ⇒ 503, the same; clean ⇒ as today. Helpdesk: the second of three files refused ⇒ no ticket, nothing stored. 11 and 12: the same key with another photo works afterwards.
+- **Mobile and admin:** each code shows AC5's sentence; 503 on a photo keeps the photo.
+- **`deps`:** production without the setting ⇒ the refusing scanner and one line; `compose.yaml`: `clamav` shares no network with `jobs` or `public` and publishes no port.
+- **Prove red:** unknown answer taken as clean; the scan after `put`; a second try added; the locator left out.
+- ⚠ `apps/api/tests/integration` files that call `deps.…Storage.put` with plain bytes (`identity-documents-review`, `delivery-and-correction`, `sahyog-vivran-memorial-photo`, `reconciliation/upload-core`) may stop compiling: put through the fake store itself. ⛔ Do not weaken the type.
+
+## Dev Notes
+
+### The container's settings (tried through the environment, but for the 30 s: 5 s was tried)
+
+```yaml
+CLAMD_CONF_AlertExceedsMax: "yes"      # F4, DL6
+CLAMD_CONF_AlertOLE2Macros: "yes"      # F4, DL5
+CLAMD_CONF_MaxScanTime: "30000"        # milliseconds
+CLAMD_CONF_StreamMaxLength: "20M"      # our largest upload is 10 MiB; more ⇒ "INSTREAM size limit exceeded. ERROR"
+CLAMD_CONF_EnableShutdownCommand: "no" # needs 1.5
+FRESHCLAM_CHECKS: "4"                  # the image's own default is once a day
+```
+
+⛔ Leave `AlertEncrypted` off (F7, DL4). ⛔ Leave `ConcurrentDatabaseReload` on: off saves the second GB, but scans wait during an update. Why 1.5 and not the long-term 1.4: F10. 1.4 gets fixes until August 2027; 1.5 until four
+months after 1.7. Both had security fixes four times in 2026, so the image must be pulled anew at a deployment (`pull_policy`): check how Dokploy does it. ⚠ After its end of life a version gets no signatures: AC9 would show it.
+
+### The protocol
+
+`zINSTREAM\0`, then for each piece a 4-byte length (big-endian) and the bytes, then a length of 0. The answer ends with `\0`. Seen: `stream: OK`, `stream: Eicar-Test-Signature FOUND`, `stream: Heuristics.OLE2.ContainsMacros.VBA FOUND`,
+`stream: Heuristics.Limits.Exceeded.MaxScanTime FOUND`, `INSTREAM size limit exceeded. ERROR`, `PONG`, `ClamAV 1.5.5/28210/Sun Dec 13 06:26:32 2026`. ⚠ On an ERROR the server may close while we still write: an `EPIPE` must not hide the answer or go unhandled.
+
+### The type (compiled on `twt-test`: a real store fits; plain bytes and a fresh copy are refused)
+
+```ts
+declare const checked: unique symbol;
+export type CheckedBytes = Uint8Array & { readonly [checked]: true };
+export type CheckedOnly<S extends { put(k: string, b: Uint8Array, o: { contentType: string }): Promise<void> }> =
+  Omit<S, 'put'> & { put(key: string, bytes: CheckedBytes, opts: { contentType: string }): Promise<void> };
+```
+
+### What must stay
+
+- The order inside the bank statement's upload (its file header) and ⛔ no database connection held while it is scanned (`2026-12-27-686`).
+- ⛔ Every existing refusal (size, type, empty) comes before the scan, with its code.
+- The phone waits 120 s for an upload; 35 s here plus the reader's 30 s fit.
+- `apps/jobs` stores no uploaded file and gets no scanner.
+
+### Not in this story
+
+Files stored before it (none are real: nothing is deployed). Scanning again when new signatures come. Looking inside a locked file with its password. Moving the uploads of F14 off their database connection: write it in `deferred-work.md` with AC6's answer.
+
+### Previous stories
+
+7.17 (staff open the files), 7.19 (the reader, the order, locked files), 7.25 (the family's page and its words by code), 14.9 (one rule for a missing setting, the image check, the settings gate): reuse their patterns. From their reviews:
+an audit `context` is only a hash; a retry sentence must fit its cause; a person other than the author reads each fix before it lands.
+
+### References
+
+- [`2026-12-27-676`](../../.decision-log.md#decision-2026-12-27-676) with its dated line; `-734` DL15; `-686`; `-681`. `epics.md` Story 7.23. Roster Row 81 (i).
+- Code: `apps/api/src/deps.ts:573`, `context.ts:737`, `modules/reconciliation/handlers.ts:266`, `modules/self-verify/handlers.ts:146`, `modules/reconciliation/resilience.ts`; `packages/platform-adapters/src/statement-scanner/no-op.ts`, `src/bucket-storage/resolve.ts`.
+- ClamAV, read 2027-01-01: [Docker](https://docs.clamav.net/manual/Installing/Docker.html), [protocol](https://docs.clamav.net/manual/Usage/ClamdProtocol.html), [versions](https://docs.clamav.net/faq/faq-eol.html), [releases of 2026](https://blog.clamav.net/2026/).
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List

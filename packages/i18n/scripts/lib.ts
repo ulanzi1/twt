@@ -169,13 +169,16 @@ export interface FamilyWordInput extends ParityInput {
 
 /**
  * The word a family does ⛔ read. English: a word that STARTS with "claim" (claims, claimant; ⛔ "reclaim"). Hindi: दावा, दावे, दावों and what is built on them (दावेदार).
+ * "क्लेम" is the same word in Hindi letters. BOTH patterns read BOTH languages: an English word can stand in a Hindi text.
  * ⚠ In JavaScript `\b` knows ASCII letters only, so `/\bदावा\b/` never matches: the Hindi side says itself that ⛔ letter or vowel sign stands before the word ("पैदावार").
  */
-const FAMILY_WORD = { en: /\bclaim/i, hi: /(?<![\p{L}\p{M}])दाव(ा|े|ों)/u } as const;
+const FAMILY_WORD = /\bclaim|(?<![\p{L}\p{M}])(?:दाव(?:ा|े|ों)|क्लेम)/iu;
+/** What the check finds. Some Hindi keyboards put an invisible joiner inside a word: it is taken out first. */
+const saysFamilyWord = (text: string): string | null => FAMILY_WORD.exec(text.replace(/[\u200C\u200D]/g, ''))?.[0] ?? null;
 
 /**
- * Story 6.44 (AC10, AC14) — a member-facing text that says "claim" / "दावा" must have a line in the exceptions; a line there must name such a text, that still says it, and
- * give a reason. Pure, like `checkParity`.
+ * Story 6.44 (AC10, AC14) — a member-facing text OF THE LOCALE FILES that says "claim" / "दावा" must have a line in the exceptions; a line there must name such a text, that still says it, and
+ * give a reason. ⛔ Read here: a text that stands elsewhere (a constant in code, a seed, `deferred-work.md` `6.44-D9`). Pure, like `checkParity`.
  */
 export function checkFamilyWord(input: FamilyWordInput): ParityFinding[] {
   const findings: ParityFinding[] = [];
@@ -184,7 +187,7 @@ export function checkFamilyWord(input: FamilyWordInput): ParityFinding[] {
   for (const locale of locales) {
     for (const [namespace, catalog] of Object.entries(input[locale])) {
       for (const [key, value] of Object.entries(catalog)) {
-        const found = FAMILY_WORD[locale].exec(value);
+        const found = saysFamilyWord(value);
         if (found === null || !isMemberText(input.classification, namespace, key)) continue;
         if (Object.hasOwn(input.exceptions, `${namespace}:${key}`)) continue;
         findings.push({
@@ -192,7 +195,7 @@ export function checkFamilyWord(input: FamilyWordInput): ParityFinding[] {
           namespace,
           key,
           message:
-            `says '${found[0]}' — a family reads "request for support" / "सहायता का अनुरोध" (after the first mention "request" / "अनुरोध"), ` +
+            `says '${found}' — a family reads "request for support" / "सहायता का अनुरोध" (after the first mention "request" / "अनुरोध"), ` +
             'or give it a line with its reason in packages/i18n/claim-word-exceptions.json',
         });
       }
@@ -209,7 +212,7 @@ export function checkFamilyWord(input: FamilyWordInput): ParityFinding[] {
       add('the text no longer exists — remove the line');
     } else if (!isMemberText(input.classification, namespace, key)) {
       add('the text is not checked (a `$` key or an admin-facing namespace) — remove the line');
-    } else if (!texts.some((t) => t.value !== undefined && FAMILY_WORD[t.locale].test(t.value))) {
+    } else if (!texts.some((t) => t.value !== undefined && saysFamilyWord(t.value) !== null)) {
       add('the text no longer says the word, in either language — remove the line');
     }
   }

@@ -56,15 +56,16 @@ neighbour sitting with you, not the bureaucracy moving you through a queue* (UX 
     protection remove the need for it?
   - **Nothing leaves a screen before the terms really say it.** A notice never replaces the
     Trust's own duty.
+  - **Words the Panel approved** change only by a new Panel decision. A notice the law requires is
+    checked with counsel first.
+  - A text over 30 words needs a line, with its reason, in `packages/i18n/long-texts.json`.
 - **"Request for support", never "claim".** To a family or a member we say *request for support* /
   *सहायता का अनुरोध*, not *claim* / *दावा*: a request, not a right (the Trustee Panel,
   `2026-12-16-596` Q3 B). Say it in full where a text stands alone (a text message, a page title,
   the first mention); after that *request* / *अनुरोध*. The claimant is *the person making this
   request*. Staff pages still say "claim". An exception needs a line, with its reason, in
-  `packages/i18n/claim-word-exceptions.json` (Story 6.44).
-  - **Words the Panel approved** change only by a new Panel decision. A notice the law requires is
-    checked with counsel first.
-  - A text over 30 words needs a line, with its reason, in `packages/i18n/long-texts.json`.
+  `packages/i18n/claim-word-exceptions.json` (Story 6.44). The check reads the locale files only:
+  a text that stands in code or in a letter is yours to look at.
 
 The architecture frames this as the four felt goals, in priority order: **dignified
 belonging → quiet trust → agency without anxiety → held-ness under grief** (UX L307–L316).

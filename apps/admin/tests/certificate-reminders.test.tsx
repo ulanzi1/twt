@@ -164,7 +164,10 @@ describe('the "Certificate reminders" list (Story 6.19d)', () => {
 
   it('the letter form STATES what the letter must say, and a missing field is SAID (⛔ a silently disabled button)', () => {
     wrap(<CertificateRemindersList pariwarId={PARIWAR} items={[item()]} />);
-    expect(screen.getByTestId('certificate-letter-must-say')).toHaveTextContent('clearly shows the date of death');
+    expect(screen.getByTestId('certificate-letter-must-say')).toHaveTextContent(
+      // Word for word (`2027-01-01-786` item 1).
+      /^The letter must say: the family’s request for support still needs a death certificate that clearly shows the date of death, and how to send it — in the app or through the helpline\.$/,
+    );
     expect(screen.getByTestId('certificate-letter-record')).not.toBeDisabled();
     fireEvent.click(screen.getByTestId('certificate-letter-record'));
     expect(screen.getByRole('alert')).toHaveTextContent('Enter the posting date and the tracking number.');

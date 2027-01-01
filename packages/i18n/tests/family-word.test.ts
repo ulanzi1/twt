@@ -21,10 +21,15 @@ describe('checkFamilyWord — what it catches', () => {
     expect(formatFinding(findings[0]!)).toContain('claim-word-exceptions.json');
   });
 
-  it.each(['आपका दावा खुला है', 'इस दावे के लिए', 'दावों की जाँच', 'दावेदार का नाम', 'दावा', '“दावा”', '(दावे)'])('Hindi: %s', (text) => {
+  it.each(['आपका दावा खुला है', 'इस दावे के लिए', 'दावों की जाँच', 'दावेदार का नाम', 'दावा', '“दावा”', '(दावे)', 'आपका क्लेम', 'क्लेम की स्थिति', 'क्\u200Dलेम', 'दा\u200Cवा'])('Hindi: %s', (text) => {
     const findings = run({}, { common: { a: text } });
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ file: 'locales/hi/common.json', key: 'a' });
+  });
+
+  it('⭐ the word in the OTHER language’s text: "claim" in a Hindi one, "दावा" in an English one', () => {
+    expect(run({}, { common: { a: 'आपका Claim खुला है', b: 'claim ID' } }).map((f) => `${f.file}:${f.key}`)).toEqual(['locales/hi/common.json:a', 'locales/hi/common.json:b']);
+    expect(run({ common: { a: 'Your दावा' } }).map((f) => f.file)).toEqual(['locales/en/common.json']);
   });
 
   it('⭐ both languages are read, each on its own: a clean one does ⛔ hide the other', () => {
@@ -39,7 +44,7 @@ describe('checkFamilyWord — what it lets through', () => {
     expect(run({ common: { a: text } })).toEqual([]);
   });
 
-  it.each(['दावत में आइए', 'अच्छी पैदावार', 'सहायता का अनुरोध', 'दवा', 'बदाव'])('Hindi: %s', (text) => {
+  it.each(['दावत में आइए', 'अच्छी पैदावार', 'सहायता का अनुरोध', 'दवा', 'बदाव', 'क्लेश', 'Reclaim के लिए'])('Hindi: %s', (text) => {
     expect(run({}, { common: { a: text } })).toEqual([]);
   });
 

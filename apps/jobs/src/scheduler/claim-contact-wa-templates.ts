@@ -6,8 +6,10 @@
 // the two Meta body variables, in that order — pinned by a lockstep test calling the REAL `t()`. ⛔ Header, ⛔ footer, ⛔ buttons
 // (so ⛔ quick-reply STOP is offered — the worker reads only a typed STOP). Category UTILITY; each template CREATED with
 // `message_send_ttl_seconds` = 43200 (12 h — Meta's maximum for a utility template; a message ⛔ delivered within 12 h is dropped
-// and reads as no delivered report — T24; the check is an accepted risk, `-367` decision 4). Every body STARTS and ENDS with
-// words and its two variables are ⛔ adjacent (Meta's "leading or trailing parameters" rule is ⛔ hit — F4).
+// and reads as no delivered report — T24; the check is an accepted risk, `-367` decision 4). Every body STARTS with
+// words and its two variables are ⛔ adjacent. ⚠ Meta lists *"Variables cannot be at the start or end of the template"* (2388299): since Story 6.44 the ENGLISH
+// certificate body ends with its second variable and a full stop, as the neighbours' reminder does (`peer-mesh-wa-templates.ts`) — only Meta answers whether that
+// counts as the end (roster Row 36, dated line). The other three end with words (F4).
 // If Meta files or re-files a template as MARKETING, the operator UNSETS that Pariwar's key (⇒ `skipped:whatsapp_not_configured`)
 // — ⛔ re-worded here (a wording change is the Panel's). A later change to an SMS text must re-submit BOTH its SMS registration and
 // its Meta template (T8). ⭐ Both changed with Story 6.44 (`2026-12-31-769`), before anything was registered.

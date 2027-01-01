@@ -600,8 +600,10 @@ describe('the directee, the closure letter, the helpline, the highlight', () => 
       />,
     );
     const mustSay = screen.getByTestId('closure-letter-must-say').textContent ?? '';
-    expect(mustSay).toContain('closed because the family did not respond');
-    expect(mustSay).toContain('a new claim can be filed through the helpline or the District Admin');
+    // Word for word (`2027-01-01-786` item 1).
+    expect(mustSay).toBe(
+      'The letter must say: (1) the request for support was closed because the family did not respond, and (2) a new request can be filed through the helpline or the District Admin.',
+    );
   });
 
   it('⭐ code review patch (2026-10-02) — the "Record the posted letter" button is clickable, ⛔ silently disabled: a missing field is SAID', () => {

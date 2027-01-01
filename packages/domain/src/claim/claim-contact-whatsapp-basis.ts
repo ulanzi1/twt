@@ -42,8 +42,10 @@ export function evaluateClaimantWhatsappBasis(fact: ClaimContactAgreementFact | 
   const version = claimContactAgreementVersion(copyVersion);
   if (version === undefined) return { eligible: false, reason: 'unknown_version' };
   if (!version.namesWhatsapp) return { eligible: false, reason: 'old_wording' };
-  // Any locale but `en` must have a reviewed Hindi — an unrecorded locale fails closed with the Hindi reason.
-  if (payload['locale'] !== 'en' && !version.hiReviewed) return { eligible: false, reason: 'hindi_not_reviewed' };
+  // English as it is; Hindi once a person reviewed it. ⛔ Any other value, and ⛔ value at all, fails closed with the Hindi reason — also on a version whose Hindi IS
+  // reviewed: nobody knows which words that person saw (Story 6.44, code review).
+  const locale = payload['locale'];
+  if (locale !== 'en' && !(locale === 'hi' && version.hiReviewed)) return { eligible: false, reason: 'hindi_not_reviewed' };
   return { eligible: true, copyVersion: copyVersion as string };
 }
 

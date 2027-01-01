@@ -40,9 +40,11 @@ export const MEMBER_APPEAL_INITIATE_MUTATION_OPTIONS = {
 
 export interface AppealStatusSectionProps {
   claimCaseId: string
+  /** Story 6.44 — the page says already that the request is closed, and this card still holds an older answer: ⛔ card (`requestPageView`). */
+  hidden?: boolean
 }
 
-export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): React.ReactElement | null {
+export function AppealStatusSection({ claimCaseId, hidden = false }: AppealStatusSectionProps): React.ReactElement | null {
   const t = useClaimT()
   const client = useQueryClient()
   const { session } = useSession()
@@ -57,7 +59,7 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
   const [fileError, setFileError] = useState(false)
 
   const status = appealStatusToRender(q)
-  if (status === undefined || !hasAppealSomethingToSay(status)) return null
+  if (hidden || status === undefined || !hasAppealSomethingToSay(status)) return null
 
   const { refetch } = q
   const announceOpenAppeal = (s: MemberClaimStatusResponse): boolean => {

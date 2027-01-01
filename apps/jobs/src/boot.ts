@@ -1024,7 +1024,7 @@ async function main(): Promise<void> {
     // starts for new reports, then, 09:00–20:00 only, one child per due step) and the child that sends ONE Meta template DIRECTLY
     // through THE one WhatsApp client cache and the fail-loud secret resolver (I5 — ⛔ `dispatch()`, ⛔ an SMS fallback). Day one
     // sends ⛔ thing: every Pariwar's switch is OFF until provisioned (Row 35 (a)), the claim-contact template names are unset until
-    // roster Row 36 closes, and the agreement's v2 Hindi is ⛔ yet reviewed (I2 — a Hindi agreement is ⛔ a basis until it is).
+    // roster Row 36 closes. (An agreement given in Hindi under version 2 is ⛔ a basis: its Hindi was ⛔ reviewed, I2. Version 3's was, Story 6.44.)
     await registerContactLadderWhatsappWorkers(boss, {
       ...claimCorrectionDeps,
       nomineeCallsCleared: CLAIM_NOMINEE_CALLS_CLEARED,

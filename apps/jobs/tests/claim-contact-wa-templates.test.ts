@@ -1,7 +1,7 @@
 // The claimant's WhatsApp step — the template bodies ↔ the reminder that failed — the LOCKSTEP (Story 6.37d, Task 5; AC5; WS9,
 // I6, T8, T9). In both chases and both locales the REAL `t('correction_sms.reminder' | 'certificate_sms.reminder')` (⛔ a stub, ⛔ a
 // hand copy of the JSON — [[feedback_stub_must_call_not_transcribe]]) with the two Meta variables as its values renders EXACTLY
-// the body; each variable lands once, in order; ⛔ two variables adjacent; every body starts and ends with words (F4); the
+// the body; each variable lands once, in order; ⛔ two variables adjacent; every body starts with words, and all but the English certificate one end with words (F4); the
 // language map is exactly `en` / `hi`; the key family and the purposes; and ⛔ marker of the SMS registry in the file.
 
 import { readFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ describe('the claim-contact WhatsApp bodies (WS9 / I6 — the same words as the 
     expect(rendered).toBe(CLAIM_CONTACT_WA_BODY[chase][locale]);
   });
 
-  it.each(CASES)('%s / %s — each variable once, in order; ⛔ adjacent; ⛔ a third; starts and ends with words (F4)', (chase, locale) => {
+  it.each(CASES)('%s / %s — each variable once, in order; ⛔ adjacent; ⛔ a third; ⛔ one at the start, ⛔ a bare one at the end (F4)', (chase, locale) => {
     const body = CLAIM_CONTACT_WA_BODY[chase][locale];
     for (const v of ['{{1}}', '{{2}}']) expect(body.split(v), v).toHaveLength(2);
     expect(body.indexOf('{{1}}')).toBeLessThan(body.indexOf('{{2}}'));
@@ -37,6 +37,10 @@ describe('the claim-contact WhatsApp bodies (WS9 / I6 — the same words as the 
     expect(body.startsWith('{{')).toBe(false);
     expect(body.trimEnd().endsWith('}}')).toBe(false);
     expect(body).not.toContain('TWT');
+  });
+
+  it('Story 6.44 — the English certificate body ends `{{2}}.` (only Meta answers whether that is "trailing", roster Row 36); the other three end with words', () => {
+    expect(CASES.filter(([chase, locale]) => /\}\}[.।]$/.test(CLAIM_CONTACT_WA_BODY[chase][locale]))).toEqual([['certificate', 'en']]);
   });
 
   it('T9 — the language map is EXACTLY en / hi (⛔ en_US, ⛔ en_IN)', () => {

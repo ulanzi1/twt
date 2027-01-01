@@ -26,6 +26,7 @@
 //   · a CLOSED request says so once (DL9): the line and ONE helpline button. The certificate notice ("This request has been closed…") is left out while the line
 //     stands — ⛔ when the step could ⛔ be read — and the line has ⛔ button where the appeal card brings its own.
 //   · closed or completed, nobody ever named ⇒ ⛔ contact card: "Their name will appear here" would be a promise.
+//   What stands and who brings the helpline button is decided in ONE place, `requestPageView` (`lib/request-status.ts`), also for a reading that is late or failed.
 
 import { useCallback, useRef, useState } from 'react'
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
@@ -34,12 +35,13 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { Button, H2, Paragraph, YStack } from 'tamagui'
 
 import { AppealStatusSection } from '../../components/claim/AppealStatusSection'
+import { CallHelplineCTA } from '../../components/claim/CallHelplineCTA'
 import { DeathCertificateNotice } from '../../components/claim/DeathCertificateNotice'
 import { RequestStatusLine } from '../../components/claim/RequestStatusLine'
 import { ShepherdContactCard } from '../../components/claim/ShepherdContactCard'
 import { appealStatusToRender, hasAppealSomethingToSay, useMemberClaimStatusQuery } from '../../components/claim/useMemberClaimStatusQuery'
 import { useClaimT } from '../../lib/claim-i18n'
-import { requestStatusView } from '../../lib/request-status'
+import { requestPageView } from '../../lib/request-status'
 import { useDeathCertificateStatus } from '../../lib/use-death-certificate-status'
 
 export default function ShepherdScreen(): React.ReactElement {
@@ -52,10 +54,15 @@ export default function ShepherdScreen(): React.ReactElement {
 
   // The same key as <AppealStatusSection>'s, so ONE request serves both. The line needs the last read to have SUCCEEDED; the appeal card keeps its last good one.
   const claimStatus = useMemberClaimStatusQuery(claimCaseId)
-  const line = requestStatusView(claimStatus.data, claimStatus.isSuccess, certificate)
   const shown = appealStatusToRender(claimStatus)
-  const hasAppealCard = shown !== undefined && hasAppealSomethingToSay(shown)
-  const isOver = line.kind === 'closed' || (line.kind === 'step' && line.step === 5)
+  const page = requestPageView({
+    answer: shown,
+    lastReadOk: claimStatus.isSuccess,
+    // ⛔ `isError`: with ⛔ data a new try sets the query back to "pending", and the page would blink on every focus.
+    neverRead: shown === undefined && claimStatus.errorUpdateCount > 0,
+    certificate,
+    hasAppealCard: shown !== undefined && hasAppealSomethingToSay(shown),
+  })
 
   // ONE replacement screen per press — a double tap would push two, and after the top one's upload the
   // lower one's stale read would still offer the picker (a second upload while the first is processing,
@@ -80,8 +87,8 @@ export default function ShepherdScreen(): React.ReactElement {
         <H2 lineHeight="$10">{t('shepherd.screen_title')}</H2>
         {claimCaseId ? (
           <>
-            <RequestStatusLine view={line} helplineButton={!hasAppealCard} />
-            {certificate.notice && line.kind !== 'closed' ? (
+            <RequestStatusLine view={page.line} helplineButton={page.lineHelpline} noticeSaysClosed={page.noticeSaysClosed} />
+            {certificate.notice && page.notice ? (
               <DeathCertificateNotice
                 notice={certificate.notice}
                 onUploadPress={() => {
@@ -91,8 +98,10 @@ export default function ShepherdScreen(): React.ReactElement {
                 }}
               />
             ) : null}
-            <ShepherdContactCard claimCaseId={claimCaseId} hideWhenUnassigned={isOver} />
-            <AppealStatusSection claimCaseId={claimCaseId} />
+            <ShepherdContactCard claimCaseId={claimCaseId} unassigned={page.unassigned} helplineButton={page.contactHelpline} />
+            {page.pageHelpline ? <CallHelplineCTA /> : null}
+            {/* ⛔ Mounted later: it reads the same query, and a second user that mounts after the answer asks for it again. */}
+            <AppealStatusSection claimCaseId={claimCaseId} hidden={!page.appealCard} />
           </>
         ) : (
           <Paragraph color="$colorPress">{t('shepherd.not_assigned')}</Paragraph>

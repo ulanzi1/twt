@@ -101,7 +101,7 @@ function main(): void {
 
   const word = checkFamilyWord({ en, hi, classification, exceptions });
   if (word.length === 0) {
-    console.log(`✓ family word check passed — ${Object.keys(exceptions).length} texts keep "claim", each with its reason in claim-word-exceptions.json`);
+    console.log(`✓ family word check passed (the locale files only) — ${Object.keys(exceptions).length} texts keep "claim", each with its reason in claim-word-exceptions.json`);
   } else {
     for (const f of word) console.error(`  ✗ ${formatFinding(f)}`);
     console.error(`\n✗ family word check FAILED with ${word.length} finding(s). The rule: docs/tone-guide.md §1, "Request for support".`);

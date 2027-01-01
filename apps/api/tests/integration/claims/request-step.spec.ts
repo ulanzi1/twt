@@ -122,30 +122,56 @@ describe.skipIf(!hasDatabase)('Story 6.44 — the step of a request, over HTTP (
     expect(res.body).not.toMatch(/suspicion|held_by|trigger/);
   });
 
-  it('⭐ AC7 — one waits for a correction, one has an open doubt, one simply waits: the whole answer is the same but for the id', async () => {
-    const worlds = [await h.world(1), await h.world(1), await h.world(1)] as const;
+  /** The family's whole answer, but for the id. */
+  const answerOf = async (w: World) => {
+    const { claim_case_id, ...rest } = await status(w);
+    expect(claim_case_id).toBe(w.claimCaseId);
+    return rest;
+  };
+
+  it('⭐ AC7 — one waits for a correction, one has an open doubt, one for a visit about the death, one simply waits: the whole answer is the same but for the id', async () => {
+    const worlds = [await h.world(1), await h.world(1), await h.world(1), await h.world(1)] as const;
     for (const w of worlds) await ok(h.approve(await h.staff(w, ['district_admin']), w));
-    const [correction, doubt, plain] = worlds;
+    const [correction, doubt, plain, visit] = worlds;
     await ok(
       h.post(await h.staff(correction, ['pariwar_admin']), `/api/v1/p/${correction.pariwarId}/admin/cycle-freeze/decision`, {
         claim_case_id: correction.claimCaseId, action: 'return_to_district_admin', reason_code: 'other', rationale: 'ZZ-CORRECTION', must_act: 'family',
       }),
     );
     await ok(h.raise(await h.staff(doubt, ['helpline_operator']), doubt));
+    await h.td.pool.query(
+      `INSERT INTO claim_ground_inspections (claim_case_id, pariwar_id, district, inspection_stage, inspection_site_type, inspector_actor_id, scheduled_at, status)
+       VALUES ($1, $2, 'ZZ-VISIT', 'corroboration', 'family_residence', $3, now(), 'scheduled')`,
+      [visit.claimCaseId, visit.pariwarId, randomUUID()],
+    );
     const answers = [];
-    for (const w of worlds) {
-      const { claim_case_id, ...rest } = await status(w);
-      expect(claim_case_id).toBe(w.claimCaseId);
-      answers.push(rest);
-    }
+    for (const w of worlds) answers.push(await answerOf(w));
     expect(answers[2]).toMatchObject({ claim_state: 'verifier_approved', request_step: 'being_checked' });
     expect(answers[0]).toEqual(answers[2]);
     expect(answers[1]).toEqual(answers[2]);
-    // The two are really waiting for something: the claim is under correction, and the doubt is open.
+    expect(answers[3]).toEqual(answers[2]);
+    // They are really waiting for something: the claim is under correction, and the doubt is open.
     const count = async (sql: string, id: string) => (await h.td.pool.query(sql, [id])).rowCount;
     const returned = `SELECT 1 FROM claim_state_trustee_decisions WHERE claim_case_id = $1 AND outcome = 'returned_for_correction' AND superseded_at IS NULL`;
     expect([await count(returned, correction.claimCaseId), await count(returned, plain.claimCaseId)]).toEqual([1, 0]);
     expect((await h.view(await h.staff(doubt, ['district_admin']), doubt)).investigations).toHaveLength(1);
+  });
+
+  it('⭐ AC7 — after the vote: one was sent on to the nine trustees, one simply waits for its collection: the same whole answer', async () => {
+    const [nine, plain] = [await h.world(1), await h.world(1)];
+    for (const w of [nine, plain]) {
+      await ok(h.approve(await h.staff(w, ['district_admin']), w));
+      await ok(h.vote(await h.staff(w, ['pariwar_admin']), w));
+    }
+    const routed = await h.td.pool.query(
+      `INSERT INTO claim_state_trustee_decisions (claim_case_id, pariwar_id, phase, outcome, reason_code, actor_id, actor_display)
+       VALUES ($1, $2, 'routing', 'routed_to_r9', 'r9_special_case', $3, 'ZZ-ROUTER')`,
+      [nine.claimCaseId, nine.pariwarId, randomUUID()],
+    );
+    expect(routed.rowCount).toBe(1);
+    const waits = await answerOf(plain);
+    expect(waits).toMatchObject({ claim_state: 'state_trustee_approved', request_step: 'approved' });
+    expect(await answerOf(nine)).toEqual(waits);
   });
 
   it('another member’s request answers 404 `claim.not_found`, the same as one that is not there', async () => {

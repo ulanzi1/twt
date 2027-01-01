@@ -22,6 +22,7 @@ const mock = vi.hoisted(() => ({
   push: vi.fn(),
   appState: new Set<(state: string) => void>(),
   focus: new Set<() => void>(),
+  blur: new Set<() => void>(),
 }))
 
 vi.mock('react-native', async () => {
@@ -55,9 +56,10 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ claimCaseId: CLAIM }),
   useFocusEffect: (cb: () => void) => {
     useEffect(() => {
+      const leave = cb() as unknown as (() => void) | undefined
       mock.focus.add(cb)
-      cb()
-      return () => void mock.focus.delete(cb)
+      if (leave) mock.blur.add(leave)
+      return () => { mock.focus.delete(cb); if (leave) mock.blur.delete(leave); leave?.() }
     }, [cb])
   },
 }))
@@ -80,6 +82,7 @@ vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: { me
 vi.mock('../../lib/announce', () => ({ announce: vi.fn() }))
 
 import ShepherdScreen from '../../app/(claim)/shepherd'
+import { announce } from '../../lib/announce'
 import { memberClaimStatusKey } from '../../components/claim/member-claim-status-cache'
 
 type Step = MemberClaimStatusResponse['request_step']
@@ -90,6 +93,7 @@ const status = (request_step: Step, over: Partial<MemberClaimStatusResponse> = {
 })
 const NAMED = { status: 'assigned', display_name: 'Anita', role_label: 'District Admin', contact: { phone: '+919999999999', whatsapp: null } }
 const NOBODY = { status: 'not_assigned' }
+const NO_CHANNEL = { ...NAMED, contact: { phone: null, whatsapp: null } }
 const noticeOf = (s: string, uploadAllowed = false) => ({ freshRead: {}, notice: { status: s, replacementReason: null, reassurance: null, uploadAllowed, identityCheckWaiting: false } })
 const ACCEPTED = noticeOf('accepted')
 const MISSING = noticeOf('missing', true)
@@ -118,9 +122,11 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 5, refetchOnWindowFocus: false, refetchOnReconnect: false } } })
   mock.locale = 'en'
   mock.certificate = ACCEPTED
+  vi.mocked(announce).mockReset()
   for (const f of [mock.getShepherd, mock.getClaimStatus, mock.refetchCertificate, mock.push]) f.mockReset()
   mock.appState.clear()
   mock.focus.clear()
+  mock.blur.clear()
 })
 afterEach(() => {
   cleanup()
@@ -170,8 +176,9 @@ for (const locale of ['en', 'hi'] as const) {
     it('F6 — the contact card never says that the checking has yet to begin', async () => {
       mock.locale = locale
       await show(status('being_checked'), NOBODY)
-      expect(text('shepherd-card-not-assigned')).toContain(claimT('shepherd.not_assigned'))
-      expect(body()).not.toMatch(/once we begin|nothing you need to do|जाँच शुरू करेंगे|आपको कुछ करने की आवश्यकता नहीं है। *$/)
+      // The card's OWN words, all of them: the step above it may say "You do not need to do anything".
+      expect(text('shepherd-card-not-assigned')).toBe(claimT('shepherd.title') + claimT('shepherd.not_assigned'))
+      expect(text('shepherd-card-not-assigned')).not.toMatch(/once we begin|need to do|जाँच|आवश्यकता/)
     })
   })
 }
@@ -197,6 +204,98 @@ describe('AC6 — every closure says so once', () => {
     mock.certificate = ACCEPTED
     await show(status('completed'), NOBODY)
     expect(order()).toEqual(['request-status-step', 'death-certificate-notice'])
+  })
+
+  it.each<[string, Partial<MemberClaimStatusResponse>]>([
+    ['⛔ appeal card', { claim_state: 'closed' }],
+    ['with the appeal card, which brings the button', { claim_state: 'denied', closed_no_response: true }],
+  ])('⭐ ONE helpline button also when the contact card would bring its own (%s): a named person without a number; the card could ⛔ be loaded', async (_, over) => {
+    mock.certificate = noticeOf(over.claim_state === 'closed' ? 'closed' : 'not_needed')
+    await show(status('closed', over), NO_CHANNEL)
+    expect(has('shepherd-contact-arranging')).toBe(true)
+    expect(helplineButtons()).toBe(1)
+    cleanup()
+    client.clear()
+    mock.getClaimStatus.mockResolvedValue(status('closed', over))
+    mock.getShepherd.mockRejectedValue(new Error('offline'))
+    render(createElement(QueryClientProvider, { client }, createElement(ShepherdScreen)))
+    await waitFor(() => expect(has('request-status-closed') && has('shepherd-card-error')).toBe(true))
+    expect(helplineButtons()).toBe(1)
+  })
+
+  it('the control: on a request that is ⛔ closed the contact card keeps its button in both states', async () => {
+    await show(status('being_checked'), NO_CHANNEL)
+    expect(helplineButtons()).toBe(1)
+    cleanup()
+    client.clear()
+    mock.getClaimStatus.mockResolvedValue(status('being_checked'))
+    mock.getShepherd.mockRejectedValue(new Error('offline'))
+    render(createElement(QueryClientProvider, { client }, createElement(ShepherdScreen)))
+    await waitFor(() => expect(has('request-status-step') && has('shepherd-card-error')).toBe(true))
+    expect(helplineButtons()).toBe(1)
+  })
+
+  it.each<[Step, string]>([['closed', 'closed'], ['completed', 'approved']])('⭐ %s, nobody named: a failed re-read takes the line off, and ⛔ brings the promise of a name', async (s, claim_state) => {
+    await show(status(s, { claim_state: claim_state as MemberClaimStatusResponse['claim_state'] }), NOBODY)
+    expect(has('shepherd-card-not-assigned')).toBe(false)
+    mock.getClaimStatus.mockRejectedValue(new ApiError(500, 'internal', 'boom'))
+    act(() => { for (const fn of mock.focus) fn() })
+    await waitFor(() => expect(queryState()?.status).toBe('error'))
+    await waitFor(() => expect(has('request-status-step') || has('request-status-closed')).toBe(false))
+    expect(has('shepherd-card-not-assigned')).toBe(false)
+    // ⛔ An empty page: with ⛔ line and ⛔ name there is still a way to call.
+    expect(helplineButtons()).toBe(1)
+  })
+
+  it('⭐ closed for no response, a named person without a number, and the re-read fails ⇒ still ONE button (the appeal card keeps its own)', async () => {
+    mock.certificate = noticeOf('not_needed')
+    await show(status('closed', { claim_state: 'denied', closed_no_response: true }), NO_CHANNEL)
+    mock.getClaimStatus.mockRejectedValue(new ApiError(500, 'internal', 'boom'))
+    act(() => { for (const fn of mock.focus) fn() })
+    await waitFor(() => expect(has('request-status-closed')).toBe(false))
+    expect(order()).toEqual(['shepherd-card-assigned', 'appeal-status-card'])
+    expect(helplineButtons()).toBe(1)
+  })
+
+  it('⭐ the FIRST reading failed ⇒ ⛔ promise of a name, one way to call; a new try does ⛔ make the page blink', async () => {
+    mock.certificate = { freshRead: null, notice: null }
+    mock.getClaimStatus.mockRejectedValue(new ApiError(500, 'internal', 'boom'))
+    mock.getShepherd.mockResolvedValue(NOBODY)
+    render(createElement(QueryClientProvider, { client }, createElement(ShepherdScreen)))
+    await waitFor(() => expect(queryState()?.status).toBe('error'))
+    await waitFor(() => expect(helplineButtons()).toBe(1))
+    expect(order()).toEqual([])
+    mock.getClaimStatus.mockReturnValue(new Promise(() => undefined))
+    act(() => { for (const fn of mock.focus) fn() })
+    await waitFor(() => expect(queryState()?.status).toBe('pending'))
+    expect([helplineButtons(), has('shepherd-card-loading'), has('shepherd-card-not-assigned')]).toEqual([1, false, false])
+  })
+
+  it('⭐ the contact card is in before the first answer ⇒ ⛔ promise of a name until the answer says that the request goes on', async () => {
+    let answer!: (v: unknown) => void
+    mock.getClaimStatus.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    mock.getShepherd.mockResolvedValue(NOBODY)
+    render(createElement(QueryClientProvider, { client }, createElement(ShepherdScreen)))
+    await waitFor(() => expect(mock.getShepherd).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    expect([has('shepherd-card-loading'), has('shepherd-card-not-assigned')]).toEqual([true, false])
+    act(() => answer(status('being_checked')))
+    await waitFor(() => expect(has('shepherd-card-not-assigned')).toBe(true))
+  })
+
+  it('⭐ the certificate reading says "closed" before the step does ⇒ the notice alone: ⛔ "You do not need to do anything" over it, ⛔ promise of a name, one button', async () => {
+    mock.certificate = noticeOf('closed')
+    await show(status('being_checked', { claim_state: 'verification_in_progress' }), NOBODY)
+    expect(order()).toEqual(['death-certificate-notice'])
+    expect(body()).not.toContain(claimT('status_line.being_checked'))
+    expect(helplineButtons()).toBe(1)
+  })
+
+  it('⭐ closed in the middle of a review, the certificate reading first ⇒ the notice alone; ⛔ the older answer’s stage line under it', async () => {
+    mock.certificate = noticeOf('closed')
+    await show(status(null, { claim_state: 'appeal_stage_1', appeal_status: 'open', current_stage: '1' }))
+    expect(order()).toEqual(['death-certificate-notice', 'shepherd-card-assigned'])
+    expect(helplineButtons()).toBe(1)
   })
 
   it('the step could ⛔ be read ⇒ the certificate notice says "closed" as before', async () => {
@@ -253,11 +352,89 @@ describe('AC4 — never an untrue line', () => {
   })
 })
 
-it('AC5 — a refused family’s page: ⛔ line, the same cards in the same order', async () => {
+it('AC5 — a refused family’s page: ⛔ line, the same cards in the same order, and ONE request on opening', async () => {
   mock.certificate = noticeOf('not_needed')
   await show(status(null, { claim_state: 'denied', can_initiate: true, refusal_reason: 'not_a_member_when_died' }))
   expect(order()).toEqual(['shepherd-card-assigned', 'appeal-status-card'])
   expect(text('appeal-eligible-line')).toBe(claimT('appeal.refused_not_member'))
+  await waitFor(() => expect(queryState()?.fetchStatus).toBe('idle'))
+  expect(mock.getClaimStatus).toHaveBeenCalledTimes(1)
+})
+
+describe('what newly stands on top while the page is in front is spoken, once (family 13 (d))', () => {
+  /** The page reads again, and that reading is IN (⛔ the older one). */
+  const again = async (next: MemberClaimStatusResponse | Error) => {
+    const n = mock.getClaimStatus.mock.calls.length
+    if (next instanceof Error) mock.getClaimStatus.mockRejectedValue(next)
+    else mock.getClaimStatus.mockResolvedValue(next)
+    act(() => { for (const fn of mock.appState) fn('active') })
+    await waitFor(() => expect(mock.getClaimStatus.mock.calls.length).toBeGreaterThan(n))
+    await waitFor(() => expect(queryState()).toMatchObject({ fetchStatus: 'idle', status: next instanceof Error ? 'error' : 'success' }))
+  }
+  const said = () => vi.mocked(announce).mock.calls
+  const stepSaid = (n: number, s: string) => [`${claimT('status_line.step', { step: n, title: claimT(`status_line.title.${s}`) })}. ${claimT(`status_line.${s}`)}`, { queue: true }]
+
+  it('⭐ the first line when it is in, then each new one, title and sentence; the same one again is ⛔ news', async () => {
+    await show(status('being_checked'))
+    await waitFor(() => expect(said()).toEqual([stepSaid(2, 'being_checked')]))
+    await again(status('being_checked'))
+    expect(said()).toHaveLength(1)
+    await again(status('approved'))
+    await waitFor(() => expect(said()).toHaveLength(2))
+    expect(said()[1]).toEqual(stepSaid(3, 'approved'))
+    await again(status('closed', { claim_state: 'closed' }))
+    await waitFor(() => expect(said()).toHaveLength(3))
+    expect(said()[2]).toEqual([claimT('status_line.closed'), { queue: true }])
+  })
+
+  it('⭐ the certificate notice says "closed" first ⇒ that is spoken, and ⛔ a second time when the line says it', async () => {
+    mock.certificate = noticeOf('closed')
+    await show(status('being_checked'))
+    await waitFor(() => expect(said()).toEqual([[claimT('closed.body'), { queue: true }]]))
+    await again(status('closed', { claim_state: 'closed' }))
+    await waitFor(() => expect(has('request-status-closed')).toBe(true))
+    expect(said()).toHaveLength(1)
+  })
+
+  it('⭐ "document needed" is spoken, and after the upload the step', async () => {
+    mock.certificate = MISSING
+    const page = await show(status('being_checked'))
+    await waitFor(() => expect(said()).toEqual([[claimT('status_line.document_needed'), { queue: true }]]))
+    mock.certificate = noticeOf('awaiting_review')
+    page.rerender(createElement(QueryClientProvider, { client }, createElement(ShepherdScreen)))
+    await waitFor(() => expect(said()).toHaveLength(2))
+    expect(said()[1]).toEqual(stepSaid(2, 'being_checked'))
+  })
+
+  it('the closed line, then a failed re-read while the notice says "closed" ⇒ ⛔ said again', async () => {
+    mock.certificate = noticeOf('closed')
+    await show(status('closed', { claim_state: 'closed' }))
+    await waitFor(() => expect(said()).toHaveLength(1))
+    await again(new ApiError(500, 'internal', 'boom'))
+    await waitFor(() => expect(has('death-certificate-notice')).toBe(true))
+    expect(said()).toHaveLength(1)
+  })
+
+  it('a line that went away and came back is spoken again: it was gone for everybody', async () => {
+    await show(status('approved'))
+    await again(new ApiError(500, 'internal', 'boom'))
+    await waitFor(() => expect(has('request-status-step')).toBe(false))
+    expect(said()).toHaveLength(1)
+    await again(status('approved'))
+    await waitFor(() => expect(said()).toHaveLength(2))
+  })
+
+  it('⭐ ⛔ while another page lies on top; on the way back, what is new', async () => {
+    await show(status('being_checked'))
+    await waitFor(() => expect(said()).toHaveLength(1))
+    act(() => { for (const leave of mock.blur) leave() })
+    await again(status('approved'))
+    await waitFor(() => expect(text('request-status-sentence')).toBe(claimT('status_line.approved')))
+    expect(said()).toHaveLength(1)
+    act(() => { for (const fn of mock.focus) fn() })
+    await waitFor(() => expect(said()).toHaveLength(2))
+    expect(said()[1]).toEqual(stepSaid(3, 'approved'))
+  })
 })
 
 it('AC8 — read on opening, on focus and when the app comes back; the line and the card share ONE request each time', async () => {

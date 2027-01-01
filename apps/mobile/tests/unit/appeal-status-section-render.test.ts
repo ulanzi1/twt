@@ -674,8 +674,8 @@ describe('AC7 — appeal.file_error is relationship.error\'s approved words, byt
 
 // ── TR7 — the mount, pinned (typed routes prove nothing in a worktree) ─────────────────────────────────────────────────
 describe('the claim screen mounts the section (source pin)', () => {
-  it('`(claim)/shepherd.tsx` renders <AppealStatusSection claimCaseId={claimCaseId} />', () => {
+  it('`(claim)/shepherd.tsx` renders <AppealStatusSection> always, `hidden` or not (⛔ mounted later: it would ask again)', () => {
     const src = readFileSync(path.join(repoRoot, 'apps/mobile/app/(claim)/shepherd.tsx'), 'utf8')
-    expect(src).toMatch(/<AppealStatusSection claimCaseId=\{claimCaseId\} \/>/)
+    expect(src).toMatch(/<AppealStatusSection claimCaseId=\{claimCaseId\} hidden=\{!page\.appealCard\} \/>/)
   })
 })

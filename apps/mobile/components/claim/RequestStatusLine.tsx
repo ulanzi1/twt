@@ -5,10 +5,17 @@
 // The headings' taller `lineHeight` keeps the Hindi vowel signs whole at a large letter size (seen cut at 2× on the emulator, 2026-12-31).
 // ⛔ A date, a count, an amount, who is checking, or why a request waits.
 //
+// Whatever newly stands here while the page is in front is spoken, once (checklist family 13 (d)). The first line too: it comes after the page has opened, when its
+// readings are in. What changed while another page lay on top (the upload page) is spoken on the way back. Queued, so on iOS it does ⛔ cut off what is being read.
+//
 // What to show is `lib/request-status.ts`'s; the page asks it (`shepherd.tsx`), because the cards below depend on the answer too.
 
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { useFocusEffect } from 'expo-router'
 import { H4, Paragraph, YStack } from 'tamagui'
 
+import { announce } from '../../lib/announce'
 import { useClaimT } from '../../lib/claim-i18n'
 import type { RequestStatusView } from '../../lib/request-status'
 import { CallHelplineCTA } from './CallHelplineCTA'
@@ -17,10 +24,39 @@ export interface RequestStatusLineProps {
   readonly view: RequestStatusView
   /** `false` — another card on the page has the helpline button already (the appeal card always does): ⛔ two for one closed request. */
   readonly helplineButton: boolean
+  /** The certificate notice below says "closed" before the line does: ⛔ line here, but the news is spoken from here — once, ⛔ again when the line says it. */
+  readonly noticeSaysClosed: boolean
 }
 
-export function RequestStatusLine({ view, helplineButton }: RequestStatusLineProps): React.ReactElement | null {
+/** What stands, as one word; `null` — nothing to say. */
+function newsOf(view: RequestStatusView, noticeSaysClosed: boolean): string | null {
+  return view.kind === 'none' ? (noticeSaysClosed ? 'closed' : null) : view.kind === 'step' ? view.lineKey : view.kind
+}
+
+export function RequestStatusLine({ view, helplineButton, noticeSaysClosed }: RequestStatusLineProps): React.ReactElement | null {
   const t = useClaimT()
+
+  const [inFront, setInFront] = useState(false)
+  useFocusEffect(
+    useCallback(() => {
+      setInFront(true)
+      return () => setInFront(false)
+    }, []),
+  )
+  const news = newsOf(view, noticeSaysClosed)
+  const spoken = useRef<string | null>(null)
+  useEffect(() => {
+    if (!inFront || news === spoken.current) return
+    spoken.current = news
+    if (news === null) return
+    announce(
+      view.kind === 'step'
+        ? `${t('status_line.step', { step: view.step, title: t(view.titleKey) })}. ${t(view.lineKey)}`
+        : t(view.kind === 'none' ? 'closed.body' : view.kind === 'closed' ? 'status_line.closed' : 'status_line.document_needed'),
+      { queue: true },
+    )
+  }, [news, inFront]) // ⛔ `t`: a fresh function on every render
+
   switch (view.kind) {
     case 'none':
       return null

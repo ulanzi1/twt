@@ -9,8 +9,9 @@
 //   · assigned, ≥1 channel  → name + role + Call / WhatsApp deep-links.
 //   · assigned, no channel  → name + role + "contact being arranged" + the helpline CTA (AC3 defensive —
 //                             never a dead "your point of contact" with no action).
-//   · not_assigned          → "not named yet, the name will appear here"; ⭐ Story 6.44 (DL9): nothing at all on a closed or completed request (`hideWhenUnassigned`).
+//   · not_assigned          → "not named yet, the name will appear here"; ⭐ Story 6.44 (DL9): nothing at all on a closed or completed request (`unassigned`).
 //   · offline / error       → the last cached read (read-only) with an offline note, else an error + CTA.
+// ⭐ Story 6.44 (AC6) — the CTA of the two states that have one is left out where the page has a helpline button already (`helplineButton={false}`).
 //
 // The contact snapshot is deliberately member-facing controlled staff-contact data (that IS the feature),
 // so caching it locally for the offline view is intentional (NON-member-PII).
@@ -39,8 +40,10 @@ export interface ShepherdContactCardProps {
   claimCaseId: string
   /** Injectable fetcher (tests pass a fake); defaults to the live member-claim client. */
   fetchShepherd?: (claimCaseId: string) => Promise<MemberShepherdResponse>
-  /** ⭐ Story 6.44 (DL9) — the request is closed or completed: when nobody was ever named, ⛔ card (⛔ promise of a name). Every other state stays. */
-  hideWhenUnassigned?: boolean
+  /** ⭐ Story 6.44 (DL9) — when nobody was named: say so; `hide` — the request is over, ⛔ card (⛔ promise of a name); `wait` — ⛔ known yet, the card as it loads. */
+  unassigned?: 'say' | 'wait' | 'hide'
+  /** `false` — the page already has a helpline button (AC6: one on a closed request): ⛔ a second one here. */
+  helplineButton?: boolean
 }
 
 type LoadState =
@@ -56,7 +59,8 @@ function waLink(e164: string): string {
 export function ShepherdContactCard({
   claimCaseId,
   fetchShepherd,
-  hideWhenUnassigned = false,
+  unassigned = 'say',
+  helplineButton = true,
 }: ShepherdContactCardProps): React.ReactElement | null {
   const t = useClaimT()
   const [state, setState] = useState<LoadState>({ phase: 'loading' })
@@ -88,7 +92,10 @@ export function ShepherdContactCard({
     }
   }, [claimCaseId, fetchShepherd])
 
-  if (state.phase === 'loading') {
+  const notNamed = state.phase === 'ready' && state.data.status === 'not_assigned'
+  if (notNamed && unassigned === 'hide') return null
+
+  if (state.phase === 'loading' || (notNamed && unassigned === 'wait')) {
     return (
       <YStack borderWidth={1} borderColor="$borderColor" p="$4" testID="shepherd-card-loading">
         <Paragraph color="$colorPress">{t('shepherd.title')}</Paragraph>
@@ -101,7 +108,7 @@ export function ShepherdContactCard({
       <YStack borderWidth={1} borderColor="$borderColor" p="$4" gap="$3" testID="shepherd-card-error">
         <H4 lineHeight="$9">{t('shepherd.title')}</H4>
         <Paragraph color="$colorPress">{t('shepherd.error')}</Paragraph>
-        <CallHelplineCTA />
+        {helplineButton ? <CallHelplineCTA /> : null}
       </YStack>
     )
   }
@@ -109,7 +116,6 @@ export function ShepherdContactCard({
   const { data, offline } = state
 
   if (data.status === 'not_assigned') {
-    if (hideWhenUnassigned) return null
     return (
       <YStack borderWidth={1} borderColor="$borderColor" p="$4" gap="$2" testID="shepherd-card-not-assigned">
         <H4 lineHeight="$9">{t('shepherd.title')}</H4>
@@ -162,7 +168,7 @@ export function ShepherdContactCard({
         // AC3 defensive — a live shepherd with no channel: never a dead CTA.
         <YStack gap="$2" testID="shepherd-contact-arranging">
           <Paragraph color="$colorPress">{t('shepherd.contact_being_arranged')}</Paragraph>
-          <CallHelplineCTA />
+          {helplineButton ? <CallHelplineCTA /> : null}
         </YStack>
       )}
 

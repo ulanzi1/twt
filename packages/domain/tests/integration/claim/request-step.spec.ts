@@ -16,7 +16,7 @@ import {
   poolId as toPoolId,
   type ClaimId,
 } from '../../../src/ids/index.js';
-import { RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE } from '../../../src/reconciliation/events.js';
+import { RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE, RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE } from '../../../src/reconciliation/events.js';
 import type { PoolLifecycleState } from '../../../src/schema/pools.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, PARIWAR_B, enterAppScope, seedOpenMemberStream, seedPool } from '../_helpers.js';
@@ -179,12 +179,14 @@ describe.skipIf(!hasDatabase)('Story 6.44 — the step of a request (live DB)', 
       expect(list.length > 0, `${why}: the contributors list`).toBe(expected);
     }
 
-    it('⭐ none; rejected only; confirmed; reversed; confirmed again; one reversed beside one that stands', async () => {
+    it('⭐ none; entered; entered and rejected; confirmed; reversed; confirmed again; one reversed beside one that stands', async () => {
       const p = randomUUID();
       await check(p, false, 'nobody paid');
-      await event(PARIWAR_A, 'contribution.utr-attested', { poolId: p, memberId: randomUUID() });
-      await check(p, false, 'a number entered, ⛔ confirmed');
       const member = randomUUID();
+      await event(PARIWAR_A, 'contribution.utr-attested', { poolId: p, memberId: member });
+      await check(p, false, 'a number entered, ⛔ confirmed');
+      await event(PARIWAR_A, RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE, { poolId: p, memberId: member });
+      await check(p, false, 'the same number, rejected');
       const first = await pay(p, member);
       await check(p, true, 'confirmed');
       await reverse(p, first);

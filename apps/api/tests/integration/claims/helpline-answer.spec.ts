@@ -185,7 +185,7 @@ describe.skipIf(!hasDatabase)('Story 6.46 — the helpline tells an answer that 
       expect(await ok(verify(op, w, second))).toEqual({ verified: false });
     });
 
-    it('a request still being checked, a refused one, one under appeal, and one whose collection has closed ⇒ ⛔ on the list, 409 on both', async () => {
+    it('a request still being checked, a refused one, one under appeal, and one that is `settled` ⇒ ⛔ on the list, 409 on both', async () => {
       const w = await world(1);
       const op = await h.staff(w, ['helpline_operator']);
       for (const state of ['verification_in_progress', 'denied', 'appeal_stage_1', 'settled']) {

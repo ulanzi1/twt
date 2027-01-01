@@ -52,11 +52,12 @@ describe('evaluateClaimantWhatsappBasis', () => {
     }
   });
 
-  it('⛔ an unrecorded locale fails closed with the Hindi reason', () => {
-    expect(evaluateClaimantWhatsappBasis({ revoked: false, payload: { copyVersion: V2 } })).toEqual({
-      eligible: false,
-      reason: 'hindi_not_reviewed',
-    });
+  it('⛔ an unrecorded or unknown locale fails closed with the Hindi reason — on v3 too, whose Hindi IS reviewed', () => {
+    for (const copyVersion of [V2, V3]) {
+      for (const payload of [{ copyVersion }, { copyVersion, locale: null }, { copyVersion, locale: 'mr' }, { copyVersion, locale: 'HI' }]) {
+        expect(evaluateClaimantWhatsappBasis({ revoked: false, payload }), JSON.stringify(payload)).toEqual({ eligible: false, reason: 'hindi_not_reviewed' });
+      }
+    }
   });
 
   it('⭐ v1 (texts and post only) ⇒ old_wording — in either language', () => {

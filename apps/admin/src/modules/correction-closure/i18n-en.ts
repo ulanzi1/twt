@@ -201,7 +201,8 @@ export const correctionClosureEn = {
     nav: 'Closure letters',
     heading: 'Closure letters to post',
     intro: 'For each person below the closure could not be sent by text: their number is known not to work.',
-    mustSay: 'The letter must say: (1) the claim was closed because the family did not respond, and (2) a new claim can be filed through the helpline or the District Admin.',
+    // Story 6.44 (`2027-01-01-786` item 1) — what a FAMILY reads says "request for support", ⛔ "claim".
+    mustSay: 'The letter must say: (1) the request for support was closed because the family did not respond, and (2) a new request can be filed through the helpline or the District Admin.',
     empty: 'No closure letter is owed.',
     loading: 'Loading…',
     loadError: 'The list could not be loaded.',

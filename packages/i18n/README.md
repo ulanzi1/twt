@@ -131,6 +131,11 @@ needs a line in `long-texts.json` (`"<namespace>:<key>": "<why it stays long>"`)
 text is gone, is short again or has no reason fails too. `$` keys are not counted. The rule behind it
 is `docs/tone-guide.md` §1, "Short notices".
 
+And it checks **the word** (Story 6.44): a member-facing text, English or Hindi, that says "claim" / "दावा" / "क्लेम"
+needs a line in `claim-word-exceptions.json` (the same shape: key, then why it keeps the word); a line whose text is gone,
+no longer says the word or has no reason fails too. Only the locale files are read, not texts that stand in code. The rule
+behind it is `docs/tone-guide.md` §1, "Request for support".
+
 On a violation it **names the offending file + key** and exits non-zero:
 
 ```text

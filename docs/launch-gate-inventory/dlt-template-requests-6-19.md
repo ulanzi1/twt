@@ -202,6 +202,8 @@ string the District Admin's correction queue shows (D33(a)); **(2) the Pariwar's
 and `apps/jobs/tests/claim-correction-sms-templates.test.ts` proves the real `t()` renders EXACTLY the text below and that this sheet
 carries it. ⚠ The **Hindi** is agent-authored and ⛔ not yet human-reviewed — its review is a go-live gate (`-267` §6,
 `inventory-roster.md`); a reviewed change means re-registering.
+⭐ *Dated 2027-01-01 (Story 6.44):* the sentence about the review is out of date. BigDev read the first Hindi on 2026-10-01 (row 20, closed) and
+the words below on 2026-12-31 (`2026-12-31-769`).
 
 | # | Registered text |
 |---|---|
@@ -218,6 +220,7 @@ being checked — `-259` detail 3): it states the requirement every certificate 
 one was refused. ⛔ No name, ⛔ no deadline. The copy is `certificate_sms.reminder` in `packages/i18n/locales/{en,hi}/claim.json`; the
 registry entry is `certificate_reminder` (`2026-10-03-276` CR7). ⚠ The **Hindi** is agent-authored and ⛔ not yet human-reviewed — go-live
 gate **row 21** (`inventory-roster.md`, `certificate-reminder-hindi-human-review`); a reviewed change means re-registering.
+⭐ *Dated 2027-01-01 (Story 6.44):* BigDev read the Hindi below on 2026-12-31 (`2026-12-31-769`); whether that closes row 21 is BigDev's to say.
 
 | # | Registered text |
 |---|---|

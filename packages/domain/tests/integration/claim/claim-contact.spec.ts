@@ -490,9 +490,9 @@ describe.skipIf(!hasDatabase)('the claim contact record — writer, chain and ch
       expect(res.agreementOnFileEarlierWording).toBe(true);
     });
 
-    it('⭐ Story 6.37d — an ignored tick over a v2 agreement is ⛔ the earlier wording; a recorded one never is', async () => {
+    it.each([['version 2', V2_PAYLOAD], ['the current version', CURRENT_PAYLOAD]] as const)('⭐ Story 6.37d — an ignored tick over an agreement of %s is ⛔ the earlier wording; a recorded one never is', async (_, payload) => {
       const { tx, cid, mid } = await setup();
-      const first = await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, CURRENT_PAYLOAD('en')) }));
+      const first = await writeClaimContact(tx, member(tx, cid, mid, { recordAgreement: agreement(tx, cid, payload('en')) }));
       expect(first.agreementOnFileEarlierWording).toBe(false);
       await forceState(tx, cid, 'verifier_approved');
       const res = await writeClaimContact(tx, helpline(tx, cid, { agreed: true }));

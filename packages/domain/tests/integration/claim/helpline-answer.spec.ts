@@ -272,8 +272,8 @@ describe.skipIf(!hasDatabase)('Story 6.46 — what the helpline can tell (live D
       expect(await answer(cid)).toBeNull();
     });
 
-    it('an `approved` claim, its pool `spawned`, `live`; on the PAYING claim when another held this one; one whose review was won', async () => {
-      for (const state of ['spawned', 'live'] as const) {
+    it('an `approved` claim, its pool `spawned`, `live`, `closed`; on the PAYING claim when another held this one; one whose review was won', async () => {
+      for (const state of ['spawned', 'live', 'closed'] as const) {
         const mid = await death();
         const cid = await at(mid, 'approved');
         await pool(cid, state);

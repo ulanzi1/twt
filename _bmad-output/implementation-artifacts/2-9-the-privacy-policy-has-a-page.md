@@ -4,7 +4,7 @@ baseline_commit: 8011fe805
 
 # Story 2.9: The Privacy Policy Has a Page `[SURFACE]`
 
-Status: in-progress
+Status: review
 
 **Decided:** DL1 to DL6 and the words W1 to W7, all as proposed (BigDev, `2027-01-01-775`). **Nothing is open for the build.** The counsel question is written, ⛔ not sent; it does not hold up the build.
 
@@ -107,11 +107,11 @@ No predicate that gates a member's access to a benefit is added or changed. Join
   - [x] 0.1 BigDev answered DL1 to DL6 and W1 to W7: `2027-01-01-775`, committed alone. `2026-08-28-167` stands: drafts stay private, and only an approved text is copied here.
   - [x] 0.2 `git fetch`; rebase if main moved. `pnpm install` in the worktree.
   - [x] 0.3 The counsel question is WRITTEN: `_bmad-output/planning-artifacts/counsel-question-2027-01-01-2-9-privacy-policy-and-joining.md`. ⛔ Not sent.
-- [ ] **Task 1: words** (AC 1, 8, 9)
-  - [ ] 1.1 New namespace `privacy` (`locales/en/privacy.json`, `locales/hi/privacy.json`): `page_title`, `page_intro`, `version_label`, `effective_label`, `empty_title`, `empty_body` (W1 to W6). Register it in `packages/i18n/src/catalog.ts` in all four places (two imports, both catalogs, `KNOWN_NAMESPACES`) and in `microcopy.yaml`'s `copy_globs` beside `terms.json`.
-  - [ ] 1.2 `common.json`, both languages: `privacy.title` (W1), `privacy.link` (W7). A test holds `common:privacy.title` equal to `privacy:page_title`.
-- [ ] **Task 2: the page** (AC 1 to 4, 7)
-  - [ ] 2.1 Folder `apps/public/src/privacy-policy/`, files `v<N>.hi.markdown` and `v<N>.en.markdown`. ⛔ Never `.md` (F13). The version is the number in the file's name and stands nowhere else. The top part holds exactly this, the date and each contact in double quotes (F14). `contacts` holds only email addresses and phone numbers, the same in both files; a name or a postal address stands in the text:
+- [x] **Task 1: words** (AC 1, 8, 9)
+  - [x] 1.1 New namespace `privacy` (`locales/en/privacy.json`, `locales/hi/privacy.json`): `page_title`, `page_intro`, `version_label`, `effective_label`, `empty_title`, `empty_body` (W1 to W6). Register it in `packages/i18n/src/catalog.ts` in all four places (two imports, both catalogs, `KNOWN_NAMESPACES`) and in `microcopy.yaml`'s `copy_globs` beside `terms.json`.
+  - [x] 1.2 `common.json`, both languages: `privacy.title` (W1), `privacy.link` (W7). A test holds `common:privacy.title` equal to `privacy:page_title`.
+- [x] **Task 2: the page** (AC 1 to 4, 7)
+  - [x] 2.1 Folder `apps/public/src/privacy-policy/`, files `v<N>.hi.markdown` and `v<N>.en.markdown`. ⛔ Never `.md` (F13). The version is the number in the file's name and stands nowhere else. The top part holds exactly this, the date and each contact in double quotes (F14). `contacts` holds only email addresses and phone numbers, the same in both files; a name or a postal address stands in the text:
     ```
     ---
     effective: "2027-05-01"
@@ -120,15 +120,15 @@ No predicate that gates a member's access to a benefit is added or changed. Join
     ---
     ```
     ⛔ No policy text is committed by this story, and no other file goes into the folder; the explanation goes to Task 6.1.
-  - [ ] 2.2 `apps/public/src/lib/privacy-render.ts`, pure:
+  - [x] 2.2 `apps/public/src/lib/privacy-render.ts`, pure:
     - `pickPolicy(fileNames)`: from the names alone, the highest version that has both languages, or none. Compare versions as numbers.
     - the model: `hasContent`, `bodyFile` (the file whose text is shown, or null), `version`, `effective` (`DD-MM-YYYY`), `labels`. Field ids through `deriveFieldIds`, which throws on a key without an entry: `bodyFile` → `privacy_body`, `version` → `privacy_version`, `effective` → `privacy_effective`; `hasContent` and `labels` → `null`.
     - `renderPrivacyHtml(model)`: the empty section, or the version and date block. The policy text itself is not in it.
     - ⛔ While it runs it imports nothing but `./surface-fields.js`: the a11y job loads it (Task 4.3), and its loader breaks on `@twt/i18n` and the root of `@twt/contracts`. Types may be imported.
-  - [ ] 2.3 `apps/public/src/pages/privacy.astro`, thin, after `terms.astro`. `import.meta.glob('../privacy-policy/v*.markdown', { eager: true })` goes HERE, not in the lib: vitest runs without Astro's markdown. Render the chosen file's `<Content />` inside `.privacy-body`. No new dependency: Astro reads markdown itself, tables included. Same locale and branding lines as `terms.astro`, same literal `Cache-Control` and `Vary`.
-  - [ ] 2.4 Style through `:global(.privacy-body …)`. `th` and `td` get `overflow-wrap: anywhere` (as `.sahyog__table td` has it): the shell's `break-word` does not make a table narrower, and the draft has a table of four columns. ⛔ No scrolling box around a table: axe wants such a box reachable by keyboard.
-- [ ] **Task 3: the checks on the text** (AC 5, 6)
-  - [ ] 3.1 One pure function (file names + contents in, list of problems out) and a test that runs it over the real folder. An empty folder passes. It reads the top part itself, line by line, and refuses any other form; ⛔ no YAML package. The rules:
+  - [x] 2.3 `apps/public/src/pages/privacy.astro`, thin, after `terms.astro`. `import.meta.glob('../privacy-policy/v*.markdown', { eager: true })` goes HERE, not in the lib: vitest runs without Astro's markdown. Render the chosen file's `<Content />` inside `.privacy-body`. No new dependency: Astro reads markdown itself, tables included. Same locale and branding lines as `terms.astro`, same literal `Cache-Control` and `Vary`.
+  - [x] 2.4 Style through `:global(.privacy-body …)`. `th` and `td` get `overflow-wrap: anywhere` (as `.sahyog__table td` has it): the shell's `break-word` does not make a table narrower, and the draft has a table of four columns. ⛔ No scrolling box around a table: axe wants such a box reachable by keyboard.
+- [x] **Task 3: the checks on the text** (AC 5, 6)
+  - [x] 3.1 One pure function (file names + contents in, list of problems out) and a test that runs it over the real folder. An empty folder passes. It reads the top part itself, line by line, and refuses any other form; ⛔ no YAML package. The rules:
 
     | Refused | Must still pass |
     |---|---|
@@ -139,31 +139,31 @@ No predicate that gates a member's access to a benefit is added or changed. Join
     | "Data Protection Officer" in any case; `DPO` in capitals, as a whole word; डेटा संरक्षण अधिकारी; डाटा संरक्षण अधिकारी; डेटा प्रोटेक्शन ऑफिसर; डीपीओ | the declared `dpo@…` address; "Data Protection Board"; भारतीय डेटा संरक्षण बोर्ड |
     | an email or number of AC 6 that is not declared | the declared ones, in the text in any spacing |
 
-  - [ ] 3.2 For AC 6 run `detectNakedPii` from `@twt/contracts` twice, over the text and over a copy without the single spaces and hyphens between digits, and treat the declared contacts the same way. ⛔ Do not change `detectNakedPii`: other pages depend on it.
-  - [ ] 3.3 Both directions for every row (AI-11b-6), on made-up strings: one that must fail and the one beside it that must pass. AC 6: each form of F15.
-  - [ ] 3.4 `pickPolicy`: none, one complete, two complete, the newer one incomplete, version 10 after version 9; a `v1.hi.md` is not picked.
-  - [ ] 3.5 AC 7: a case in `scripts/ci-wiring/ci-wiring.test.ts`: the two policy files, alone and with `.decision-log.md`, are not text only.
-- [ ] **Task 4: registers that fail without the new page** (AC 4)
-  - [ ] 4.1 `packages/contracts/public-pages/public-vs-private-matrix.yaml`: surface `privacy`, route `/privacy`, `index`, `edge_cacheable`; fields `privacy_body`, `privacy_version`, `privacy_effective`, all `public`. And `'/privacy'` in the route list of `packages/contracts/tests/public-pages.test.ts`.
-  - [ ] 4.2 `apps/public/tests/integration/public-pages/scrape-test.spec.ts`: a `/privacy` leg, like the terms one, both states, over `renderPrivacyHtml`. The policy text is checked by Task 3, not here.
-  - [ ] 4.3 `apps/public/tests/a11y/routes.ts`: a case for `/privacy`, phase `any`. The state follows the folder (`readdirSync` + `pickPolicy`): no complete version, scan `empty`; one, scan `content`. Name the other one in `UNSCANNED_STATES` with the reason. So the real text is scanned on the day it is added.
-  - [ ] 4.4 `apps/public/COMPOSITION-CONTRACT.md` (both tables that list `/terms`) and `docs/ux/empty-skeleton-error-inventory.md` (a section after the `/terms` one).
-  - [ ] 4.5 `friction-budget.md`: a new block that starts `**Story 2.9 disposition (`, in the form of the Story 2.8 one. The `friction-budget` job fails without it, because `apps/mobile` and `apps/public` are touched. Say: one optional link in five places, nothing forced, nothing waits on it; the baseline is not changed.
-- [ ] **Task 5: the links** (AC 8 to 11)
-  - [ ] 5.1 `PublicShell.astro` footer: `privacyHref(lang)` and `privacyLabel(lang)` beside the terms', in both branches (one language, two languages). Extend `public-shell-terms-link.test.ts`; its terms assertions stay as they are, so the terms link stays first.
-  - [ ] 5.2 `privacyUrl(locale)` in `apps/mobile/lib/public-site.ts`, like `termsUrl`.
-  - [ ] 5.3 One component `apps/mobile/components/settings/PrivacyPolicyLink.tsx`, after `TermsEntry.tsx`: it takes WHICH words (`'title'` for W1, `'link'` for W7) and looks them up itself with `useT()`. ⛔ Not a label passed in: on `consent.tsx` `t` is `useClaimT()`, which reads the claim file only and would not find `privacy.link`. `accessible={true}`, `role="link"` (without it tamagui says "button"), `Linking.openURL` inside `try`.
-  - [ ] 5.4 Place it: home, directly after `<TermsEntry />`; `(auth)/login.tsx`, under the language switch; `(signup)/tc.tsx`, directly above the tick-box (below the "read to the end" line), W7; `(claim)/consent.tsx`, under the box, W7. ⛔ Nothing else in those files changes. ⛔ `consent.tsx` keeps ONE box.
-  - [ ] 5.5 Tests that hold the order of the home page and will fail: `announcement-channels-source-pins.test.ts`, `language-source-pins.test.ts`; and `offer-section-render.test.ts` needs the new component mocked. Change the expected order; do not loosen them.
-  - [ ] 5.6 New tests: the address in both languages; each place shows the link with its words and opens the right address; a failed open does not throw; AC 10 for the terms step, the sign-in page and the consent page.
-- [ ] **Task 6: documents** (AC 12)
-  - [ ] 6.1 `docs/legal-corpus-location.md`, a section "When a privacy policy is published": counsel approved it and the approval is in the decision log; a person read the Hindi; copy the two files as `v<N>.hi.markdown` and `v<N>.en.markdown` with the next number (⛔ not `.md`: CI would not run); quote the date, and let it be the day of the deployment or earlier, because the page shows the newest version at once; leave out the draft's banner, checklist, placeholders and internal codes; read for a toll-free number (AC 6); the tests pass; deploy; give the app stores `/privacy?lang=en` (Google looks for "privacy policy" in the title); then close the go-live rows that asked for it, with the version number.
-  - [ ] 6.2 A dated line at roster Row 8: the page exists, the contact is published when the text is. ⛔ No new row.
-  - [ ] 6.3 `docs/tone-review-checklist.md`: one row for W1 to W7.
-- [ ] **Task 7: proof**
-  - [ ] 7.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full run is the pull request's CI.
-  - [ ] 7.2 ⚠ The page WITH a text has nothing to show in CI until go-live. On the server, in an uncommitted copy: two made-up files with a table of four columns, long words in it, and a long list, build, `test:a11y`, and a look at 360 px in both languages. Record it, then confirm with `git status` that no made-up file is left.
-  - [ ] 7.3 Emulator, Hindi and English, font 1.0 and 2.0: the four places in the app, and TalkBack's word "link" on one of them. On the sign-in page also with the keyboard open.
+  - [x] 3.2 For AC 6 run `detectNakedPii` from `@twt/contracts` twice, over the text and over a copy without the single spaces and hyphens between digits, and treat the declared contacts the same way. ⛔ Do not change `detectNakedPii`: other pages depend on it.
+  - [x] 3.3 Both directions for every row (AI-11b-6), on made-up strings: one that must fail and the one beside it that must pass. AC 6: each form of F15.
+  - [x] 3.4 `pickPolicy`: none, one complete, two complete, the newer one incomplete, version 10 after version 9; a `v1.hi.md` is not picked.
+  - [x] 3.5 AC 7: a case in `scripts/ci-wiring/ci-wiring.test.ts`: the two policy files, alone and with `.decision-log.md`, are not text only.
+- [x] **Task 4: registers that fail without the new page** (AC 4)
+  - [x] 4.1 `packages/contracts/public-pages/public-vs-private-matrix.yaml`: surface `privacy`, route `/privacy`, `index`, `edge_cacheable`; fields `privacy_body`, `privacy_version`, `privacy_effective`, all `public`. And `'/privacy'` in the route list of `packages/contracts/tests/public-pages.test.ts`.
+  - [x] 4.2 `apps/public/tests/integration/public-pages/scrape-test.spec.ts`: a `/privacy` leg, like the terms one, both states, over `renderPrivacyHtml`. The policy text is checked by Task 3, not here.
+  - [x] 4.3 `apps/public/tests/a11y/routes.ts`: a case for `/privacy`, phase `any`. The state follows the folder (`readdirSync` + `pickPolicy`): no complete version, scan `empty`; one, scan `content`. Name the other one in `UNSCANNED_STATES` with the reason. So the real text is scanned on the day it is added.
+  - [x] 4.4 `apps/public/COMPOSITION-CONTRACT.md` (both tables that list `/terms`) and `docs/ux/empty-skeleton-error-inventory.md` (a section after the `/terms` one).
+  - [x] 4.5 `friction-budget.md`: a new block that starts `**Story 2.9 disposition (`, in the form of the Story 2.8 one. The `friction-budget` job fails without it, because `apps/mobile` and `apps/public` are touched. Say: one optional link in five places, nothing forced, nothing waits on it; the baseline is not changed.
+- [x] **Task 5: the links** (AC 8 to 11)
+  - [x] 5.1 `PublicShell.astro` footer: `privacyHref(lang)` and `privacyLabel(lang)` beside the terms', in both branches (one language, two languages). Extend `public-shell-terms-link.test.ts`; its terms assertions stay as they are, so the terms link stays first.
+  - [x] 5.2 `privacyUrl(locale)` in `apps/mobile/lib/public-site.ts`, like `termsUrl`.
+  - [x] 5.3 One component `apps/mobile/components/settings/PrivacyPolicyLink.tsx`, after `TermsEntry.tsx`: it takes WHICH words (`'title'` for W1, `'link'` for W7) and looks them up itself with `useT()`. ⛔ Not a label passed in: on `consent.tsx` `t` is `useClaimT()`, which reads the claim file only and would not find `privacy.link`. `accessible={true}`, `role="link"` (without it tamagui says "button"), `Linking.openURL` inside `try`.
+  - [x] 5.4 Place it: home, directly after `<TermsEntry />`; `(auth)/login.tsx`, under the language switch; `(signup)/tc.tsx`, directly above the tick-box (below the "read to the end" line), W7; `(claim)/consent.tsx`, under the box, W7. ⛔ Nothing else in those files changes. ⛔ `consent.tsx` keeps ONE box.
+  - [x] 5.5 Tests that hold the order of the home page and will fail: `announcement-channels-source-pins.test.ts`, `language-source-pins.test.ts`; and `offer-section-render.test.ts` needs the new component mocked. Change the expected order; do not loosen them.
+  - [x] 5.6 New tests: the address in both languages; each place shows the link with its words and opens the right address; a failed open does not throw; AC 10 for the terms step, the sign-in page and the consent page.
+- [x] **Task 6: documents** (AC 12)
+  - [x] 6.1 `docs/legal-corpus-location.md`, a section "When a privacy policy is published": counsel approved it and the approval is in the decision log; a person read the Hindi; copy the two files as `v<N>.hi.markdown` and `v<N>.en.markdown` with the next number (⛔ not `.md`: CI would not run); quote the date, and let it be the day of the deployment or earlier, because the page shows the newest version at once; leave out the draft's banner, checklist, placeholders and internal codes; read for a toll-free number (AC 6); the tests pass; deploy; give the app stores `/privacy?lang=en` (Google looks for "privacy policy" in the title); then close the go-live rows that asked for it, with the version number.
+  - [x] 6.2 A dated line at roster Row 8: the page exists, the contact is published when the text is. ⛔ No new row.
+  - [x] 6.3 `docs/tone-review-checklist.md`: one row for W1 to W7.
+- [x] **Task 7: proof**
+  - [x] 7.1 Tests on the server `twt-test`, ⛔ never on the Mac. Touched packages first; the full run is the pull request's CI.
+  - [x] 7.2 ⚠ The page WITH a text has nothing to show in CI until go-live. On the server, in an uncommitted copy: two made-up files with a table of four columns, long words in it, and a long list, build, `test:a11y`, and a look at 360 px in both languages. Record it, then confirm with `git status` that no made-up file is left.
+  - [x] 7.3 Emulator, Hindi and English, font 1.0 and 2.0: the four places in the app, and TalkBack's word "link" on one of them. On the sign-in page also with the keyboard open.
 
 ## What the published text must say
 
@@ -253,13 +253,82 @@ No new row. Publishing the text is what Rows 8, 19, 22, 27, 31, 38, 40, 53, 54, 
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2027-01-01.
+
 ### Debug Log References
+
+- **Task 0.2:** `origin/main` had not moved since 8011fe805; no rebase. Tests ran on `twt-test` only (`~/work-2-9`, container `twt-2-9-pg` on 5499, stopped, kept for the code review).
+- **Order of work:** tests and code were written in the same step, so there is no red run first. In its place **25 mutants**: 24 of the checks, the page's model, the footer link and the app's link, and one that takes the scroll out of the consent page. 24 were caught at once; one (`no joined pass`) survived, a case was added (`234 567 890 123`), and it is caught.
+- **Suites, from the clean commit:** mobile 4,908; public 1,018 (22 skipped: two files that need a database, not touched here); i18n 205. Before the last fix, which touches only the app: contracts 2,195, the CI wiring 31, the wording gate's own 453, the friction gate's own 38. Lint and types of mobile and public, parity and length, the wording gate, the public-pages gate and the friction gate against `main` pass. ⛔ Not run: the other packages and the database suites; the pull request's CI runs them.
+- **`a11y-axe`, twice:** the repository as it is (`/privacy` in state `empty`), and a throwaway copy with two made-up files (state `content`): both pass, ⛔ new exemption.
+- **Task 7.2, 360 px, Chromium, built site, both languages:** version 1 with a table of four columns, 45-letter words in it and a list of 40: nothing scrolls sideways, the table is 312 px wide. Nor do nine other addresses with the new footer. The answer is 200 with the same cache header as the terms, and no cookie. The copy is deleted; no made-up file is left.
+- **Static weight:** 14,666 bytes in all (ceiling 512,000), no JavaScript.
+- **Emulator (Pixel_9, a made-up person, the real API from `twt-test`):**
+
+| Place | hi 1.0 | hi 2.0 | en 1.0 | en 2.0 |
+|---|---|---|---|---|
+| Home, under the terms | seen | seen | seen | seen |
+| Sign-in page | seen, also with the keyboard | seen, also with the keyboard | seen | seen |
+| Terms step | seen | seen | seen | seen |
+| Claim's consent page | seen | seen | seen | seen |
+
+  The link opened our own page in Chrome, in Hindi. **AC 10**, out to Chrome and back: the number on the sign-in page, the open tick-box with its tick on the terms step, and the tick on the consent page were all as before; ⛔ consent record was written. **TalkBack:** "Privacy Policy: how we use your information. Link".
+- **Two faults of this build, found on the phone and repaired:** on Home the link stood 19 dp further left than its neighbours; on the consent page it pushed "Continue" under "Call us" at font 2.0 (`-780`: the page scrolls now).
+- **The keyboard covers the link on the sign-in page** while it is open. BigDev: leave it (`-780`).
 
 ### Completion Notes List
 
 - 2027-01-01, create-story: ultimate context engine analysis completed - comprehensive developer guide created.
+- **Built as decided.** `/privacy` shows the newest version that has both languages, from two files of the public site; none is published, and the page says so. Links in the five places. ⛔ Agreement, consent record, table, permission, flag or dependency added.
+- **One step beyond the story's text, by BigDev's decision `-780`:** `consent.tsx` also got a scroll. Task 5.4 says nothing else changes there.
+- **The check of AC 6 sees more than Task 3.2 asks, because AC 6 does:** `detectNakedPii` misses a landline whose area code starts with 1 to 5 (Delhi 011, Mumbai 022, Kolkata 033) and a number right after a hyphen or a full stop. The new function sees those, and also Hindi digits and an area code in brackets. `detectNakedPii` is not changed. It can refuse a harmless run of 10 to 12 digits; the message then names the last four.
+- `<?` is refused with the other raw HTML, and `NFR-`, `AC-`, `ADR-` with the other internal codes.
+- The check lives in `apps/public/tests/`, not in the site's code: nothing of it is needed while the site runs.
+- **Found, older than this story:** the tick-box on the terms step sometimes stays locked at the end of the text: row `3-25` (`-781`). On the same page the terms' `&` is shown as `&#x26;` (noted in that row's stub).
+- **For the code review:** decision ids `-775` to `-777` also stand on the branch of 7.23; the later lander renumbers.
 
 ### File List
+
+- changed: `.decision-log.md`
+- new: `_bmad-output/implementation-artifacts/2-9-the-privacy-policy-has-a-page.md`
+- changed: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- new: `_bmad-output/planning-artifacts/counsel-question-2027-01-01-2-9-privacy-policy-and-joining.md`
+- changed: `_bmad-output/planning-artifacts/epics.md`
+- changed: `apps/mobile/app/(auth)/login.tsx`
+- changed: `apps/mobile/app/(claim)/consent.tsx`
+- changed: `apps/mobile/app/(signup)/tc.tsx`
+- changed: `apps/mobile/app/(tabs)/index.tsx`
+- new: `apps/mobile/components/settings/PrivacyPolicyLink.tsx`
+- changed: `apps/mobile/lib/public-site.ts`
+- changed: `apps/mobile/tests/unit/announcement-channels-source-pins.test.ts`
+- changed: `apps/mobile/tests/unit/language-source-pins.test.ts`
+- changed: `apps/mobile/tests/unit/offer-section-render.test.ts`
+- new: `apps/mobile/tests/unit/privacy-policy-link-render.test.ts`
+- changed: `apps/public/COMPOSITION-CONTRACT.md`
+- changed: `apps/public/src/layouts/PublicShell.astro`
+- new: `apps/public/src/lib/privacy-render.ts`
+- new: `apps/public/src/pages/privacy.astro`
+- changed: `apps/public/tests/a11y/routes.ts`
+- changed: `apps/public/tests/integration/public-pages/scrape-test.spec.ts`
+- new: `apps/public/tests/privacy-policy-check.test.ts`
+- new: `apps/public/tests/privacy-policy-check.ts`
+- new: `apps/public/tests/privacy-render.test.ts`
+- changed: `apps/public/tests/public-shell-terms-link.test.ts`
+- changed: `docs/launch-gate-inventory/inventory-roster.md`
+- changed: `docs/legal-corpus-location.md`
+- changed: `docs/tone-review-checklist.md`
+- changed: `docs/ux/empty-skeleton-error-inventory.md`
+- changed: `friction-budget.md`
+- changed: `microcopy.yaml`
+- changed: `packages/contracts/public-pages/public-vs-private-matrix.yaml`
+- changed: `packages/contracts/tests/public-pages.test.ts`
+- changed: `packages/i18n/locales/en/common.json`
+- new: `packages/i18n/locales/en/privacy.json`
+- changed: `packages/i18n/locales/hi/common.json`
+- new: `packages/i18n/locales/hi/privacy.json`
+- changed: `packages/i18n/src/catalog.ts`
+- new: `packages/i18n/tests/privacy-copy.test.ts`
+- changed: `scripts/ci-wiring/ci-wiring.test.ts`
 
 ## Change Log
 
@@ -268,3 +337,4 @@ No new row. Publishing the text is what Rows 8, 19, 22, 27, 31, 38, 40, 53, 54, 
 | 2027-01-01 | Story created (v1.0). DL1 to DL6 and W1 to W7 proposed. |
 | 2027-01-01 | v1.1: all decided as proposed (`2027-01-01-775`). Row `2-10` minted for the terms (`-776`). |
 | 2027-01-01 | v1.2: validated. The files are `.markdown`, so that CI runs on them; the friction entry; the quoted date; the link finds its own words; the rules for the text written out, "DPO" and spaced numbers included; tables at 360 px; seven smaller ones. No decision changed. |
+| 2027-01-01 | Built; status review. The consent page scrolls, the sign-in link stays (`-780`); row `3-25` minted for a fault found on the terms step (`-781`). |

@@ -1,3 +1,4 @@
+# last_updated: 2027-01-01ag (STORY 2.9 - BUILT via bmad-dev-story on story/2-9-the-privacy-policy-has-a-page; row in-progress -> review. /privacy in Hindi and English, its text checked by CI, links in five places; nothing is published yet and the page says so. Mobile 4,908, public 1,018, contracts 2,195, i18n 205 tests on twt-test; 25 mutants caught, one after a case was added; axe in both states; the emulator walk in both languages at 1.0 and 2.0. From the phone: the claim's consent page scrolls (`2027-01-01-780`); row 3-25 (`-781`). Open: the code review; the pull request's CI, which runs the database suites. Not pushed.)
 # last_updated: 2027-01-01af (ab to ae are on other branches) (ROW 3-25 MINTED (backlog) by `2027-01-01-781` (BigDev, by selection): 3-25-the-terms-tick-box-opens-at-the-end-of-the-text, needed before go-live; found on the emulator building Story 2.9, older than it. A stub in epics.md. On story/2-9-the-privacy-policy-has-a-page; not pushed. Records only.)
 # last_updated: 2027-01-01aa (z is on another branch) (STORY 2.9 - DEV STARTED via bmad-dev-story on story/2-9-the-privacy-policy-has-a-page; row ready-for-dev -> in-progress. origin/main had not moved since 8011fe805, nothing to rebase. Not pushed.)
 # last_updated: 2027-01-01y (ROW 3-24 MINTED (backlog) by `2027-01-01-779` (BigDev: "yes"): 3-24-a-person-can-ask-in-the-app-for-their-data-to-be-erased, needed before go-live; the screen in the app that Story 3.12 left for later. A stub in epics.md; the stub of 2.11 points to it. On story/2-9-the-privacy-policy-has-a-page; not pushed. Records only.)
@@ -22639,7 +22640,7 @@ development_status:
   # 2-9 - NEW 2026-12-31 (author-commit `2026-12-31-755` item 9): no page shows a privacy policy, and several go-live rows ask for a published one. NEEDED BEFORE GO-LIVE. epics.md "Story 2.9", a stub.
   # 2027-01-01 (ledger `2027-01-01q`): story v1.1; DL1 to DL6 and W1 to W7 decided (`2027-01-01-775`); the counsel question is written, ⛔ not sent.
   # 2027-01-01 (ledger `2027-01-01w`): validated, story v1.2; no decision changed.
-  2-9-the-privacy-policy-has-a-page: in-progress
+  2-9-the-privacy-policy-has-a-page: review
   # 2-10 - NEW 2027-01-01 (author-commit `2027-01-01-776`): the terms hold one language only and have no way to be published but the API. NEEDED BEFORE GO-LIVE. epics.md "Story 2.10", a stub.
   2-10-the-terms-can-be-published-in-hindi-and-english: backlog
   # 2-11 - NEW 2027-01-01 (author-commit `2027-01-01-778`): no page of the site lets a person ask for their account to be deleted, and Google asks for one. NEEDED BEFORE GO-LIVE. The app's own screen is row 3-24. epics.md "Story 2.11", a stub.
